@@ -72,7 +72,13 @@ beforeEach(() => {
 });
 
 describe('Allowed addresses', () => {
-  it('lists each address with where it came from, and only an added one can be removed', () => {
+  it('lists each address with where it came from, and only an added one can be removed', ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 6) });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     renderAddresses();
     expect(
       screen.getByRole('heading', { name: /Allowed addresses/ }).textContent,

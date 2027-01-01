@@ -5048,7 +5048,7 @@ export class StationRuntime {
             count === 0 ? '0' : count === 1 ? '1' : count <= 3 ? '2-3' : '4+';
           const profile = new DistributionProfileService(
             homeDir,
-            undefined,
+            snapshot.config.distributionProfile,
             this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
           );
           const home = deriveWorkspaceHomeRoleStatus({

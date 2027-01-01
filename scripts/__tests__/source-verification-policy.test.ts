@@ -977,6 +977,174 @@ describe('source verification reconciler API boundary', () => {
       expect.objectContaining({ state: 'success' }),
     );
   });
+  test('a skipped journeys leg on a slim PR run does not block an otherwise green source proof', async () => {
+    const { state, execute } = fixture();
+    state.jobs.get(10)?.push({
+      id: 41,
+      name: 'fast-checks journeys',
+      status: 'completed',
+      conclusion: 'skipped',
+    });
+    expect((await execute()).state).toBe('success');
+  });
+  test('a zero-compute deferred run with plan and statics skipped reads pending with the arming hint', async () => {
+    const { state, execute } = fixture();
+    state.jobs.set(10, [
+      {
+        id: 1,
+        name: 'PR source admission',
+        status: 'completed',
+        conclusion: 'success',
+      },
+      {
+        id: 2,
+        name: 'fast-checks plan',
+        status: 'completed',
+        conclusion: 'skipped',
+      },
+      {
+        id: 3,
+        name: 'fast-checks statics',
+        status: 'completed',
+        conclusion: 'skipped',
+      },
+      {
+        id: 4,
+        name: 'Fork pull-request smoke',
+        status: 'completed',
+        conclusion: 'skipped',
+      },
+      {
+        id: 5,
+        name: 'fast-checks',
+        status: 'completed',
+        conclusion: 'success',
+        steps: [{ name: HEAVY_DEFERRED_STEP, conclusion: 'success' }],
+      },
+    ]);
+    expect(await execute()).toEqual({
+      state: 'pending',
+      description: CHEAP_ONLY_DESCRIPTION,
+    });
+  });
+  test('a Windows run skipped with trusted classifier confirmation passes both Source verification policy and Landing proof', async () => {
+    const { state, execute } = fixture();
+    state.heavyMode = 'when-armed';
+    state.jobs.set(10, [
+      {
+        id: 1,
+        name: 'PR source admission',
+        status: 'completed',
+        conclusion: 'success',
+      },
+      {
+        id: 2,
+        name: 'fast-checks plan',
+        status: 'completed',
+        conclusion: 'success',
+      },
+      {
+        id: 3,
+        name: 'fast-checks statics',
+        status: 'completed',
+        conclusion: 'success',
+      },
+      {
+        id: 4,
+        name: 'fast-checks journeys',
+        status: 'completed',
+        conclusion: 'skipped',
+      },
+      {
+        id: 5,
+        name: 'Fork pull-request smoke',
+        status: 'completed',
+        conclusion: 'skipped',
+      },
+      {
+        id: 6,
+        name: 'fast-checks',
+        status: 'completed',
+        conclusion: 'success',
+        steps: [
+          { name: HEAVY_RAN_STEP, conclusion: 'success' },
+          { name: LANDING_PROOF_STEP, conclusion: 'success' },
+        ],
+      },
+    ]);
+    state.platforms = [
+      {
+        ...structuredClone(run),
+        id: 124,
+        workflow_id: 124,
+        path: '.github/workflows/windows-pr-verification.yml',
+      },
+      {
+        ...structuredClone(run),
+        id: 125,
+        workflow_id: 125,
+        path: '.github/workflows/build-ios.yml',
+      },
+    ];
+    state.jobs.set(124, [
+      {
+        id: 201,
+        run_id: 124,
+        run_attempt: 1,
+        head_sha: head,
+        name: 'Classify Windows PR inputs',
+        status: 'completed',
+        conclusion: 'success',
+        steps: [
+          {
+            name: 'Confirm no Windows-specific inputs',
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      } as Job,
+      {
+        id: 202,
+        run_id: 124,
+        run_attempt: 1,
+        head_sha: head,
+        name: 'Windows PR portable floor',
+        status: 'completed',
+        conclusion: 'skipped',
+        steps: [],
+      } as Job,
+    ]);
+    state.jobs.set(125, [
+      {
+        id: 301,
+        run_id: 125,
+        run_attempt: 1,
+        head_sha: head,
+        name: 'classify',
+        status: 'completed',
+        conclusion: 'success',
+        steps: [
+          {
+            name: 'Confirm no native iOS inputs',
+            status: 'completed',
+            conclusion: 'success',
+          },
+        ],
+      } as Job,
+      {
+        id: 302,
+        run_id: 125,
+        run_attempt: 1,
+        head_sha: head,
+        name: 'build-ios-verification',
+        status: 'completed',
+        conclusion: 'skipped',
+        steps: [],
+      } as Job,
+    ]);
+    expect((await execute()).state).toBe('success');
+    expect(state.landings.at(-1)?.state).toBe('success');
+  });
   test('a failed journeys leg overrides an apparently green aggregate', async () => {
     const { state, execute } = fixture();
     state.jobs.get(10)?.push({
@@ -1658,10 +1826,9 @@ describe('source verification reconciler API boundary', () => {
     });
     expect(workflow.on.workflow_run).toEqual({
       workflows: ['PR: CI', 'PR: Windows', 'PR: iOS build'],
-      // `requested` publishes pending for a first attempt, `in_progress` for
-      // a re-run attempt (GitHub sends no `requested` for re-runs), and
-      // `completed` the verdict.
-      types: ['requested', 'in_progress', 'completed'],
+      // Only `completed` fires the publisher so requested/in_progress events
+      // across CI, Windows and iOS do not spawn skipped runs.
+      types: ['completed'],
     });
     const steps = workflow.jobs.reconcile.steps;
     expect(steps.filter((step) => step.run).map((step) => step.run)).toEqual([
@@ -1793,25 +1960,18 @@ describe('publisher admission for PR: CI lifecycle events', () => {
     );
 
   test.each([
-    // A first attempt gets pending from `requested`; its `in_progress` is
-    // redundant and takes no runner.
-    ['requested', 1, true],
+    ['requested', 1, false],
     ['in_progress', 1, false],
-    // GitHub sends no `requested` for a re-run, so the re-run attempt's
-    // start is what replaces the previous attempt's verdict with pending.
-    ['in_progress', 2, true],
-    ['in_progress', 3, true],
+    ['in_progress', 2, false],
     ['completed', 1, true],
     ['completed', 2, true],
   ] as const)(
     'a source run %s on attempt %i runs the reconcile: %s',
     (action, attempt, expected) => {
       expect(admits(action, attempt)).toBe(expected);
-      // A merge group publishes from its own last job, so its `requested` run
-      // would only hold that job's lock while waiting for a runner.
       expect(
         admits(action, attempt, 'Source verification', 'merge_group'),
-      ).toBe(expected && action !== 'requested');
+      ).toBe(expected);
     },
   );
 
@@ -1872,18 +2032,19 @@ describe('publisher admission for PR: CI lifecycle events', () => {
     },
   );
 
-  test('runs only for PR and merge-group CI runs on main', () => {
-    expect(admits('in_progress', 2, 'Source verification', 'push')).toBe(false);
+  test('runs only for completed PR and merge-group CI runs on main', () => {
+    expect(admits('completed', 1, 'Source verification', 'push')).toBe(false);
     expect(
       Boolean(
         evaluateGithubExpression(guard, {
           ref: 'refs/heads/feature',
           event_name: 'workflow_run',
           event: {
-            action: 'in_progress',
+            action: 'completed',
             workflow_run: {
+              path: '.github/workflows/ci.yml',
               event: 'pull_request_target',
-              run_attempt: 2,
+              run_attempt: 1,
               display_title: 'Source verification',
             },
           },

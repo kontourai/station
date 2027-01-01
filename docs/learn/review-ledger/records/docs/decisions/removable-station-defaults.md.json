@@ -1,0 +1,93 @@
+{
+  "path": "docs/decisions/removable-station-defaults.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Defines which choices a distribution may supply and the minimum host behavior that must survive removal.",
+
+  "limits": "The template route and SDK change are implemented here. Proposed distribution, workflow and view paths still need installed and cross-device evidence.",
+
+  "sources": [
+    "docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md",
+
+    "docs/decisions/agent-proposed-automations.md",
+
+    "docs/design/extensibility-audit.md",
+
+    "docs/reference/sdk.md",
+
+    "examples/portable-author-kit/plugin.json",
+
+    "examples/registry/default.json",
+
+    "packages/contracts/src/agent-plugin.ts",
+
+    "packages/contracts/src/agent.ts",
+
+    "packages/contracts/src/distribution.ts",
+
+    "packages/contracts/src/layout.ts",
+
+    "packages/contracts/src/required-slots.ts",
+
+    "packages/contracts/src/setup-bundle.ts",
+
+    "packages/contracts/src/standing-agents.ts",
+
+    "packages/contracts/src/task-approval.ts",
+
+    "packages/contracts/src/user-profile.ts",
+
+    "packages/contracts/src/workflow.ts",
+
+    "packages/sdk/src/query-domains/acpWorkspace.ts",
+
+    "packages/sdk/src/query-domains/agentAdmin.ts",
+
+    "packages/sdk/src/work-lanes.ts",
+
+    "src-server/providers/llm/builtin-acp-engines.ts",
+
+    "src-server/providers/llm/defaults.ts",
+
+    "src-server/routes/agents/__tests__/templates.routes.test.ts",
+
+    "src-server/routes/agents/templates.ts",
+
+    "src-server/runtime/tools/vended-tool-compat.ts",
+
+    "src-server/services/agents/skill-service.ts",
+
+    "src-server/services/automation/stepped-engine.ts",
+
+    "src-server/services/chat-apps/chat-channel-adapter-registry.ts",
+
+    "src-server/services/flow/flow-agents-skills-source.ts",
+
+    "src-server/services/learning-review/learning-review-service.ts",
+
+    "src-server/services/open-factory/open-factory-agent-host.ts",
+
+    "src-server/services/orchestration/project-supervision.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/services/plugins/plugin-manifest-loader.ts",
+
+    "src-server/services/plugins/plugin-operational-contributions.ts",
+
+    "src-server/services/projects/attention-projection.ts",
+
+    "src-server/services/projects/project-room-coordinator.ts",
+
+    "src-server/services/projects/task-brief.ts",
+
+    "src-server/services/pull-requests/pull-request-review-guide.ts",
+
+    "src-ui/src/views/task-experiences.ts"
+  ],
+
+  "checks": []
+}

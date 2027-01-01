@@ -1020,6 +1020,10 @@
 
     "packages/sdk/src/__tests__/project-work-facts.test.ts",
 
+    "src-server/routes/agents/templates.ts",
+
+    "src-server/routes/agents/__tests__/templates.routes.test.ts",
+
     "packages/sdk/src/client/conversation-open-parser.ts",
 
     "packages/sdk/src/client/conversation-open.ts",
