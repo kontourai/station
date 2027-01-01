@@ -450,7 +450,9 @@ Project proof lanes share this setup. Each run deletes its own Keychain
 on exit and leaves the user's login Keychain alone.
 
 The packaged WebView opens setup info twice with the same generated
-identity and a fresh home each time. Both launches must show the same
+identity and a fresh home each time. On a locked or asleep screen the
+fixture records whether the window was hidden and reports it visible so
+the connection probe can run. Both launches must show the same
 public key and thumbprint while the route still needs confirmation.
 The test checks that its Keychain account was absent before setup,
 present after both launches and absent after cleanup. This covers local

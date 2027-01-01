@@ -20,6 +20,12 @@ console.log('    Error: expect(locator).toBeVisible() failed ${SECRET}');
 console.error('[e2e] Station server failure ${SECRET}');
 if (process.argv.includes('--lane=native-relay-key-prepare')) {
   console.log('[relay-proof] preparing key');
+  console.log('[relay-proof] process started');
+  console.log('[relay-proof] driver connected');
+  console.log('[relay-proof] WebView hidden');
+  console.log('[relay-proof] WebView visible');
+  console.log('[relay-proof] waiting for Home');
+  console.log('[relay-proof] WebView hidden ${SECRET}');
   console.log('[relay-proof] requesting metadata ${SECRET}');
   console.log('[relay-proof] ${SECRET}');
 }
@@ -146,7 +152,16 @@ it('keeps quiet about a crash, and about a command that names no spec', () => {
 it('only names known stages of the private packaged WebView check', () => {
   const { status, out } = run(null, { lane: 'native-relay-key-prepare' });
   expect(status).toBe(1);
-  expect(out).toContain('Packaged WebView: preparing key');
+  expect(
+    out.split('\n').filter((line) => line.startsWith('Packaged WebView:')),
+  ).toEqual([
+    'Packaged WebView: preparing key',
+    'Packaged WebView: process started',
+    'Packaged WebView: driver connected',
+    'Packaged WebView: WebView hidden',
+    'Packaged WebView: WebView visible',
+    'Packaged WebView: waiting for Home',
+  ]);
   expect(out).not.toContain('requesting metadata');
   expect(out).not.toContain('SECRET');
 });
