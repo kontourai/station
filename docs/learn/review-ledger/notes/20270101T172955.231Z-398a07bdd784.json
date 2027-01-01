@@ -1,0 +1,19 @@
+{
+  "revision": "2f415cbd42fe752285d089c86e1dc67405df0892",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the historical route inventory and the slice 1 decision. The decoder still reads the Station chat route exercised by the SDK integration tests. The change leaves ownership of both message routes intact.","inputs":["docs/design/ai-sdk-engine-consolidation.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced both SDK callers through the shared line decoder. Focused SDK and route tests cover fragmented UTF-8 tool output, text and completion callbacks, errors, cancellation and turn keys. Line assembly leaves the public results and retry contract unchanged. No live provider was exercised.","inputs":["docs/reference/sdk.md","packages/sdk/src/api-agent-runtime.ts","packages/sdk/src/query-domains/chatRuntimeStream.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the SDK import and conversation helpers. The private decoder joins text within a single response and changes no shared exports, message shapes or plugin build contracts.","inputs":["docs/reference/shared.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked the example's invoke calls and Agent selection. Neither uses the changed streamMessage reader. Permissions and launch retry guidance still apply.","inputs":["examples/enterprise-layout/README.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"Checked the Ask handler and fixed prompt action. Decoding fragmented chat lines changes neither Dock navigation nor the source data sent by this example.","inputs":["examples/knowledge-docs-starter/README.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"Traced compile.ts to invokeAgent. It still requests and checks structured output independently of streamMessage and the new line decoder.","inputs":["examples/meeting-notes/README.md","packages/sdk/src/api-agent-runtime.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the chat and Dock callbacks, tool invocation and export guidance. The new line decoder is internal to the two streaming readers. The plugin entry points and host callbacks are unchanged.","inputs":["packages/sdk/README.md","packages/sdk/src/api-agent-runtime.ts"]}
+  ]
+}

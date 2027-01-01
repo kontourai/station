@@ -535,4 +535,39 @@ describe('UI CSS slop policy', () => {
     );
     expect(overrides(button)).toHaveLength(1);
   });
+
+  it('flags CSS capitalize, small-caps, uppercase, tracking and small-em declarations', () => {
+    for (const [css, expected] of [
+      ['.probe { text-transform: capitalize }', 'capitalize'],
+      [
+        '.probe { font: small-caps var(--st-label) var(--k-font-ui) }',
+        'small-caps',
+      ],
+      ['.probe { font-variant: small-caps }', 'small-caps'],
+      ['.probe { font-variant-caps: all-small-caps }', 'small-caps'],
+      ['.probe { font-feature-settings: "smcp" }', 'small-caps'],
+      ['.probe { font-feature-settings: "c2sc" 1 }', 'small-caps'],
+      ['.probe { text-transform: uppercase }', 'uppercase'],
+      ['.probe { letter-spacing: var(--st-label-tracking) }', 'letter-spacing'],
+      ['.probe { font-size: 0.64em }', 'font-size-small-em'],
+    ] as const) {
+      expect(kinds(css), css).toContain(expected);
+    }
+    expect(
+      kinds(
+        '.probe { padding: 0 0px; gap: var(--k-space-1, 4px); text-transform: none; font-variant-caps: normal; font-feature-settings: "smcp" off, "c2sc" 0 }',
+      ),
+    ).toEqual([]);
+  });
+
+  it('flags inline text transforms and small-caps in script', () => {
+    for (const [source, expected] of [
+      ['<p style={{ textTransform: "capitalize" }} />', 'capitalize'],
+      ['<p style={{ fontVariant: "small-caps" }} />', 'small-caps'],
+      ['<p style={{ fontVariantCaps: "all-small-caps" }} />', 'small-caps'],
+      [`<p style={{ fontFeatureSettings: '"smcp"' }} />`, 'small-caps'],
+    ] as const) {
+      expect(inlineKinds(source), source).toContain(expected);
+    }
+  });
 });

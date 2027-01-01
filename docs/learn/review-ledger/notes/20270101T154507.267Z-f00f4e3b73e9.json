@@ -1,0 +1,13 @@
+{
+  "revision": "d890624642018f2ac6dcc149e5475858bf371ec6",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Preserving .attention-item__meta height when confirmedDecision clears a wrapped kind label changes neither the approval API/configuration semantics nor the pre-decision inspect-request captures.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Preserving .attention-item__meta height when confirmedDecision clears a wrapped kind label changes neither the approval API/configuration semantics nor the pre-decision inspect-request captures.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Preserving .attention-item__meta height when confirmedDecision clears a wrapped kind label changes neither the approval API/configuration semantics nor the pre-decision inspect-request captures.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Preserving .attention-item__meta height when confirmedDecision clears a wrapped kind label changes neither the approval API/configuration semantics nor the pre-decision inspect-request captures.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]}
+  ]
+}

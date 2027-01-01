@@ -262,7 +262,8 @@ jobs:
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_INCREMENTAL: '0'
-        run: node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
+        run: >-
+          node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
 
   # The packaged app reads its files from its own bundle, which no browser spec
   # does: Home, the pages that load late, and one opened while Station does not

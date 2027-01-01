@@ -17,18 +17,17 @@ const example = resolve('examples/unblock-review/package');
 const namespace = 'io.kontourai.station';
 const skill = 'skills/release-review/SKILL.md';
 const host = 'http://127.0.0.1:17461';
-vi.mock('../commands/core-api.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../commands/core-api.js')>()),
-  resolveApiBaseDetailed: () => ({
-    apiBase: 'http://127.0.0.1:17461',
-    source: 'loopback',
-  }),
-}));
 
 let enabled = true;
 let requests: unknown[] = [];
 let preview: Record<string, unknown> = {};
 beforeEach(() => {
+  const root = makeTempDir('review-station-');
+  vi.stubEnv('STATION_ROOT', root);
+  vi.stubEnv('STATION_HOME', join(root, 'instances', 'local'));
+  vi.stubEnv('STATION_INVOKED_CWD', root);
+  vi.stubEnv('STATION_TARGET', undefined);
+  vi.stubEnv('STATION_PORT', '17461');
   enabled = true;
   requests = [];
   preview = {};
@@ -56,7 +55,10 @@ beforeEach(() => {
     throw new Error(`Unexpected request: ${url}`);
   });
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
 
 async function run(action: string, dir: string, ...args: string[]) {
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});

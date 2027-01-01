@@ -1,0 +1,17 @@
+{
+  "revision": "890b631fdc6da40375e2a6e73adf02c2c533d799",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the WebDriver lane selection, temporary Keychain lifecycle and Project pilot prerequisites. The manual relay and Project lanes now create the unlocked store in the isolated test home. Production recovery, sidecar ownership, broker approval, mobile proof and the recorded pilot results are unchanged.","inputs":["docs/guides/native-shell-verification.md","scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Verified that setup now occurs inside the shared shell launcher on both hosted and local Macs. The same public metadata, restart and removal checks run. The other daily checks and the manual paid voice opt-in are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Traced the five real macOS Keychain checks through the shell launcher. Each explicit run gets its own Keychain for the lifetime of the test process, including WebView restarts. The default sweep, profile isolation, release and user recovery paths are unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced the five real macOS Keychain checks through the shell launcher. Each explicit run gets its own Keychain for the lifetime of the test process, including WebView restarts. The default sweep, profile isolation, release and user recovery paths are unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Traced the five real macOS Keychain checks through the shell launcher. Each explicit run gets its own Keychain for the lifetime of the test process, including WebView restarts. The default sweep, profile isolation, release and user recovery paths are unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The existing weekly check still runs the packaged entry point. The test exercises the isolated wrapper and checks error propagation and removal of its home on success, failure and cleanup error.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "065699741a1849b86f2196fd309a8e999dd0a83b",
+
+  "notes": [
+    {"path":"docs/user/workspace-checkpoints.md","note":"Rechecked the retention failure path. A failed Git read defers cleanup and leaves refs available. Verified both resolution and metadata timeouts with an over-limit sweep. The guide's warning about cleanup and its restore workflow remain accurate.","inputs":["src-server/services/checkpoints/checkpoint-ref-store.ts"]}
+  ]
+}

@@ -654,6 +654,27 @@ test('the brief holds only reviewed memory, labelled as background, and waits on
   expect(two.text).not.toContain('Postgres');
 });
 
+test('the brief preserves the longest UTF-16 prefix that fits with the ellipsis', async () => {
+  const h = await setup();
+  const prefix = `${'日'.repeat(151)}é`;
+  const memory = claim({
+    subject: 'Development',
+    property: 'release-notes',
+    value: `${prefix}📈${'日'.repeat(1000)}`,
+    excerpt: 'Release steps',
+  });
+  await h.seed(memory);
+  await h.post(`/memory/queue/${itemOf(memory.id)}/decision`, {
+    outcome: 'accept',
+  });
+  const brief = await h.json(await h.get('/memory/brief'));
+  // The label and prefix occupy 506 bytes. Only the high surrogate fits.
+  expect(brief.entries).toEqual([
+    `[stated · confirmed] Development: release-notes = ${prefix}\ud83d...`,
+  ]);
+  expect(brief.bytes).toBe(512);
+});
+
 test('the brief leaves out sealed memory and unreviewed memory unless asked', async () => {
   const h = await setup();
   await h.seed(

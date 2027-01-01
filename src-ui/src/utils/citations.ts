@@ -105,6 +105,20 @@ function safeSliceEnd(value: string, end: number): number {
   return code >= 0xd800 && code <= 0xdbff ? end - 1 : end;
 }
 
+function citationSuffix(raw: string, to: number): string {
+  let suffix = '';
+  for (
+    let i = to;
+    i < raw.length && suffix.length < CITATION_CONTEXT_CHARS;
+    i += 1
+  ) {
+    const character = raw[i];
+    if (!/\s/u.test(character)) suffix += character;
+    else if (!suffix.endsWith(' ')) suffix += ' ';
+  }
+  return suffix;
+}
+
 /**
  * The selector for `raw.slice(start, end)`. Outer whitespace is trimmed from
  * the selection first; null when nothing but whitespace was selected.
@@ -119,24 +133,27 @@ export function createTextQuoteSelector(
   while (from < to && /\s/u.test(raw[from])) from += 1;
   while (to > from && /\s/u.test(raw[to - 1])) to -= 1;
   if (from === to) return null;
-  const normalized = normalizeCitationText(raw);
-  // First normalized index whose raw index is >= from.
-  let nStart = normalized.map.findIndex((rawIndex) => rawIndex >= from);
-  if (nStart < 0) nStart = normalized.text.length;
-  const nEnd = nStart + collapse(raw.slice(from, to)).length;
-  const prefixStart = safeSliceStart(
-    normalized.text,
-    Math.max(0, nStart - CITATION_CONTEXT_CHARS),
-  );
-  const suffixEnd = safeSliceEnd(
-    normalized.text,
-    Math.min(normalized.text.length, nEnd + CITATION_CONTEXT_CHARS),
-  );
+  const text = raw.slice(from, to);
+  // After trimming, no whitespace run crosses a selection boundary. Only
+  // repeated whitespace changes the offset, so normalize single whitespace
+  // characters just in the context we keep.
+  const before = raw
+    .slice(0, Number.isNaN(from) ? raw.length : Math.ceil(from))
+    .replace(/\s{2,}/gu, ' ');
+  const prefix = collapse(before.slice(-CITATION_CONTEXT_CHARS));
+  // DOM offsets are integers. For other numeric inputs retain the original
+  // normalized end, since slice truncates offsets but the offset map rounds up.
+  const suffix =
+    Number.isInteger(from) && Number.isInteger(to)
+      ? citationSuffix(raw, to)
+      : collapse(raw)
+          .slice(before.length + collapse(text).length)
+          .slice(0, CITATION_CONTEXT_CHARS);
   return {
-    text: raw.slice(from, to),
-    prefix: normalized.text.slice(prefixStart, nStart),
-    suffix: normalized.text.slice(nEnd, suffixEnd),
-    start: nStart,
+    text,
+    prefix: prefix.slice(safeSliceStart(prefix, 0)),
+    suffix: suffix.slice(0, safeSliceEnd(suffix, suffix.length)),
+    start: before.length,
   };
 }
 

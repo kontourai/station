@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
@@ -24,7 +24,9 @@ import {
 } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { ConversationForkContextError } from '../../../services/orchestration/conversation-fork-context.js';
 import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
+import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { dedicatedConversationOwnersFrom } from '../../../services/scheduling/scheduled-conversation-runs.js';
+import { createConversationIntentSummaryEvidenceCatalog } from '../../../services/session-summary/conversation-intent-summary-source.js';
 import { resolveRuntimeAgent } from '../../agents/runtime-agent-resolver.js';
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
@@ -490,7 +492,7 @@ describe('Conversation Routes', () => {
     );
   });
 
-  test('persists cataloged Task/turn refs as related evidence, never verification, and rechecks source watermark', async () => {
+  test('rechecks saved Task evidence after link, permission and watermark changes', async () => {
     const adapter = createMockAdapter();
     adapter.getMessages.mockResolvedValue([
       { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'ship it' }] },
@@ -501,31 +503,48 @@ describe('Conversation Routes', () => {
       },
     ]);
     const summaries = new Map<string, any>();
-    const catalog = {
-      observe: vi.fn().mockResolvedValue([
+    const home = makeForkDir('station-summary-');
+    const taskGraph = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+    });
+    await taskGraph.createTask({ projectId: 'demo', title: 'Plan' });
+    await taskGraph.createTask({ projectId: 'demo', title: 'Ship' });
+    const [task, laterTask] = taskGraph.listTasks();
+    const turn = {
+      kind: 'turn',
+      sessionId: 'session-1',
+      turnId: 'turn-1',
+    } as const;
+    await taskGraph.createTaskReference(task.id, {
+      ...turn,
+      sessionId: 'other',
+    });
+    const graphPath = join(home, 'task-graph.json');
+    const unrelated = readFileSync(graphPath);
+    await taskGraph.createTaskReference(task.id, turn);
+    const readAssistantTurn = vi.fn().mockResolvedValue({
+      status: 'found',
+      projectSlug: 'demo',
+    });
+    const catalog = createConversationIntentSummaryEvidenceCatalog({
+      taskGraph,
+      sessionQueries: { readAssistantTurn },
+    });
+    const window = {
+      watermark: 10,
+      events: [
         {
-          kind: 'task-turn',
-          taskId: 'task-1',
-          turnId: 'turn-1',
-          eventId: 'event-1',
-          authorized: true,
+          event: {
+            eventId: 'event-1',
+            threadId: 'session-1',
+            turnId: 'turn-1',
+            method: 'turn.completed',
+          },
         },
-      ]),
+      ],
     };
     const reader = {
-      readConversationEventWindow: vi.fn().mockResolvedValue({
-        watermark: 10,
-        events: [
-          {
-            event: {
-              eventId: 'event-1',
-              threadId: 'session-1',
-              turnId: 'turn-1',
-              method: 'turn.completed',
-            },
-          },
-        ],
-      }),
+      readConversationEventWindow: vi.fn().mockResolvedValue(window),
     };
     vi.mocked(generateSessionSummary).mockResolvedValueOnce({
       version: 2,
@@ -592,7 +611,7 @@ describe('Conversation Routes', () => {
     expect(generated.data.relatedEvidenceRefs).toEqual([
       {
         kind: 'task-turn',
-        taskId: 'task-1',
+        taskId: task.id,
         turnId: 'turn-1',
         eventId: 'event-1',
       },
@@ -604,15 +623,31 @@ describe('Conversation Routes', () => {
         unavailableReason: 'not-captured-by-station',
       },
     ]);
-    expect(catalog.observe).toHaveBeenCalled();
+    const stale = async () => {
+      const response = await app.request('/station/conversations/c1/summary');
+      expect(response.status).toBe(200);
+      return (await json(response)).data.stale;
+    };
+    readAssistantTurn.mockClear();
+    writeFileSync(graphPath, unrelated);
+    expect(await stale()).toBe(true);
+    expect(readAssistantTurn).not.toHaveBeenCalled();
+    await taskGraph.createTaskReference(task.id, turn);
+    expect(await stale()).toBe(false);
+    readAssistantTurn.mockResolvedValueOnce({ status: 'not-found' });
+    expect(await stale()).toBe(true);
     reader.readConversationEventWindow.mockResolvedValueOnce({
+      ...window,
       watermark: 11,
-      events: [],
     });
-    expect(
-      (await json(await app.request('/station/conversations/c1/summary'))).data
-        .stale,
-    ).toBe(true);
+    expect(await stale()).toBe(true);
+
+    // A later Task can gain a reference during an earlier answer lookup.
+    readAssistantTurn.mockImplementationOnce(async () => {
+      await taskGraph.createTaskReference(laterTask.id, turn);
+      return { status: 'found', projectSlug: 'demo' };
+    });
+    expect(await stale()).toBe(true);
   });
 
   test('uses the event window current successor Session for the quiescence gate', async () => {

@@ -340,8 +340,10 @@ test.describe('compatibility-aware reconnect', () => {
       await inbox.click();
       const inboxFailure = page.getByText("Couldn't load the inbox.");
       const noticesFailure = page.getByText("Couldn't load notifications.");
-      // A part asks four times before it says so.
-      await expect(inboxFailure).toBeVisible({ timeout: 15_000 });
+      const waiting = page.getByRole('status').filter({
+        hasText: "Couldn't load the inbox. Comes back with Station.",
+      });
+      await expect(waiting).toBeVisible({ timeout: 15_000 });
       // The notices also failed, and leave the outage to the connection state.
       await expect(noticesFailure).toHaveCount(0);
       const retry = (failure: Locator) =>
@@ -351,21 +353,22 @@ test.describe('compatibility-aware reconnect', () => {
           .getByRole('button', { name: 'Retry', exact: true });
       for (const width of [390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
-        await expect(inboxFailure).toBeVisible();
-        await retry(inboxFailure).click({ trial: true });
+        await expect(waiting).toBeVisible();
+        await expect(waiting.getByRole('button')).toHaveCount(0);
+        await expect(retry(inboxFailure)).toHaveCount(0);
         await page.screenshot({
           path: testInfo.outputPath(`inbox-failed-${width}.png`),
         });
       }
 
-      // One part can load again and the other still cannot: it is asked for,
-      // and keeps its message and Retry.
+      // Retry becomes useful once Station answers but the inbox still cannot load.
       const before = inboxRequests;
       await page.setViewportSize({ width: 390, height: 844 });
       await setStation(true);
       await expect(noticesFailure).toHaveCount(0);
-      await retry(inboxFailure).click({ trial: true, timeout: 1_000 });
       await expect.poll(() => inboxRequests).toBeGreaterThan(before);
+      await expect(waiting).toHaveCount(0);
+      await retry(inboxFailure).click({ trial: true });
       await expect(inboxFailure).toBeVisible();
       await page.screenshot({
         path: testInfo.outputPath('inbox-failed-twice.png'),
@@ -1181,9 +1184,16 @@ test.describe('compatibility-aware reconnect', () => {
               const {
                 data: { id: modelId },
               } = (await created.json()) as { data: { id: string } };
+              // The saved address points at a missing local endpoint. The
+              // second check cannot confirm it, but it is still editable.
+              await expect(
+                page.getByRole('alert', {
+                  name: 'Provider saved, not confirmed',
+                }),
+              ).toContainText('Open the provider and choose Retry check.');
               await page
                 .getByRole('button', {
-                  name: 'Open provider page',
+                  name: 'Open provider',
                   exact: true,
                 })
                 .tap();
@@ -2206,11 +2216,20 @@ test.describe('compatibility-aware reconnect', () => {
               .getByRole('button', { name: 'Check', exact: true })
               .tap();
             expect((await check).postDataJSON()).toEqual({ confirmed: true });
+            const readiness = page.getByRole('region', {
+              name: `${updatedName} readiness`,
+              exact: true,
+            });
             await expect(
-              page.getByRole('status').filter({
-                hasText: `${updatedName} didn't answer. Check its settings under Advanced, then try again.`,
+              readiness.getByRole('heading', {
+                name: 'Check failed',
+                exact: true,
               }),
             ).toBeVisible();
+            await expect(readiness).toContainText(failedCheck.smoke.reason);
+            await expect(
+              page.getByRole('button', { name: 'Check again', exact: true }),
+            ).toBeEnabled();
 
             const manage = page.getByRole('button', {
               name: `Manage ${updatedName}`,

@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2027-01-01T19:58:36Z | nightly-desktop | 0.2.0-nightly.20270101.1 | `a4410f9` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53181173221) |
+| 2027-01-01T19:58:36Z | nightly-android | 0.2.0-nightly.20270101.1 | `a4410f9` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53181173221) |
+| 2027-01-01T19:02:40Z | nightly-npm | 0.13.0-nightly.20270101.53181173221 | `a4410f9` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/53181173221) |
 | 2027-01-01T11:17:36Z | nightly-desktop | 0.2.0-nightly.20270101 | `0b196dc` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53124203527) |
 | 2027-01-01T11:17:36Z | nightly-android | 0.2.0-nightly.20270101 | `0b196dc` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53124203527) |
 | 2027-01-01T10:28:34Z | nightly-npm | 0.13.0-nightly.20270101.53124203527 | `0b196dc` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/53124203527) |
@@ -753,6 +756,333 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2027-01-01T19:58:36Z · nightly-desktop · 0.2.0-nightly.20270101.1
+
+- Ship SHA: `a4410f987e88254adadcf407f681502483292416`
+- Artifact built at: `2027-01-01T18:52:21.209Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 53181173221)
+
+### Changelog
+
+Commits since `0b196dc` ([full sha](https://github.com/kontourai/station/commit/0b196dce618d0502995e5895113fadb8debf7b64)):
+
+**Features**
+
+- [#7210](https://github.com/kontourai/station/pull/7210) feat(reviews): inspect blocked Tasks and save a private live Layout
+- [#7219](https://github.com/kontourai/station/pull/7219) feat(reviews): compare two orders on one observation and remove Orbit presets
+
+**Fixes**
+
+- [#7233](https://github.com/kontourai/station/pull/7233) fix(ci): recognize completed Windows runs in Main Health
+- [#7232](https://github.com/kontourai/station/pull/7232) fix(ci): preserve the Actions checkout path for nested browser suites
+- [#7231](https://github.com/kontourai/station/pull/7231) fix(chat): restore only validated text from saved remote tabs
+- [#7230](https://github.com/kontourai/station/pull/7230) fix(desktop): patch the zbus D-Bus service deadlock
+- [#7229](https://github.com/kontourai/station/pull/7229) fix(attention): keep incomplete Task questions visible without claiming a row
+- [#7227](https://github.com/kontourai/station/pull/7227) fix(e2e): unblock extended specs, preview write budget and git identity
+- [#7226](https://github.com/kontourai/station/pull/7226) fix(ui): keep wrapped attention headers and narrow inbox rows steady
+- [#7225](https://github.com/kontourai/station/pull/7225) fix(deps): remediate js-yaml and glob advisories
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): sanitize the review conflict response
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): keep review changes from interrupting running turns
+- [#7221](https://github.com/kontourai/station/pull/7221) fix(checkpoints): defer retention when a batched Git read fails
+- [#7220](https://github.com/kontourai/station/pull/7220) fix(previews): refresh open Task apps when another client changes a preview
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(cli): compare shared reviews against the original package
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): use shared choice menus and attach private view notices
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): shorten the private save explanation
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): clarify how to reopen unavailable reviews
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): allow saving another copy and verify access before showing a cached view
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): recheck saved layouts in Main and docked panes
+
+**Docs**
+
+- [#7233](https://github.com/kontourai/station/pull/7233) docs: record review of Windows tracker recovery
+- [#7232](https://github.com/kontourai/station/pull/7232) docs: refresh the restart evidence review after exercising both surfaces
+- [#7232](https://github.com/kontourai/station/pull/7232) docs: record review of the chat restart evidence
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record transcript turn rail review
+- [#7231](https://github.com/kontourai/station/pull/7231) docs(basis): record review of Session inventory continuation handling
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record event content spill review
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record review of phone activity snooze reads
+- [#7231](https://github.com/kontourai/station/pull/7231) docs(memory): record review of brief byte limits and route coverage
+- [#7230](https://github.com/kontourai/station/pull/7230) docs: review native build and recovery guidance for the zbus patch
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record attention compatibility review
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: verify combined Task graph projections against their callers
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record Task view snapshot review
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record review of keyed session project resolution
+- [#7229](https://github.com/kontourai/station/pull/7229) docs(acp): record review of tool output truncation
+- [#7229](https://github.com/kontourai/station/pull/7229) docs(contracts): record attention lookup review
+- [#7227](https://github.com/kontourai/station/pull/7227) docs: record review notes for E2E runner safe.directory fixes
+- [#7228](https://github.com/kontourai/station/pull/7228) docs(review): record review notes for Wave-2 test-audit manifest and test updates
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): confirm the busy review response
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): record install route import review
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): record review lifecycle and active turn checks
+- [#7221](https://github.com/kontourai/station/pull/7221) docs(checkpoints): record failed batch cleanup review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record TaskGraph recovery and summary evidence review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record cascade recovery review
+- [#7220](https://github.com/kontourai/station/pull/7220) docs: record preview refresh and reconnect review
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(cli): record review directory and Station selection checks
+- [#7221](https://github.com/kontourai/station/pull/7221) docs(checkpoints): record retention read review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record Work Board canvas behavior review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record ownership replay review after query optimization
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(layouts): record private review ownership checks
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(defaults): record review of the coordinator and Orbit decision
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(defaults): distinguish Orbit drafts and review ordering from routing
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record shared menu journey review
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record the managed test isolation change
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record private review and placement checks
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): explain private ownership, project access and app boundaries
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(reviews): record ranking and Orbit setup review
+
+**Other**
+
+- [#7236](https://github.com/kontourai/station/pull/7236) test(ci): check product journey isolation in the runner plan
+- [#7232](https://github.com/kontourai/station/pull/7232) test(e2e): exercise current chat settings and restart surfaces
+- [#7232](https://github.com/kontourai/station/pull/7232) test(e2e): cover All Tasks on phones and target the current chat and Task controls
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(chat): skip UTF-8 encoding for oversized retained text
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(basis): index appended Session inventory rows per group
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(ui): reuse transcript turn ticks between hover previews
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(orchestration): avoid scanning earlier event spills for every leaf
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(orchestration): avoid rebuilding plain transcript prefixes during shortening
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(notifications): read personal snoozes once per phone activity list
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(memory): bound UTF-8 truncation by the brief entry budget
+- [#7228](https://github.com/kontourai/station/pull/7228) test(ci): restore ADR 0018 authenticated-stream-inventory auth guard
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(home): match Needs you requests in lane order by ID
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(projects): clone only the requested turn reference scope and links
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(server): clone only the requested Task on cached view reads
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(orchestration): resolve a session's project by thread ID
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(acp): trim escaped tool output in one pass and copy ASCII tails
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(contracts): index open requests once per attention read
+- [#7228](https://github.com/kontourai/station/pull/7228) test(ci): prune Wave-2 UI source-echo and duplicate slow script tests
+- [#7223](https://github.com/kontourai/station/pull/7223) style(plugins): order review transaction imports
+- [#7221](https://github.com/kontourai/station/pull/7221) test(checkpoints): inject failures at the batch commands after discovery
+- [#7221](https://github.com/kontourai/station/pull/7221) test(chat): verify summary freshness without spying on unrelated reads
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(chat): skip repeated Task reads for unrelated summary turns
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(orchestration): skip empty descendant walks during cascade recovery
+- [#7221](https://github.com/kontourai/station/pull/7221) test(projects): verify restart cleanup through worktree outcomes
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(ui): reuse Work Board pins while panning the canvas
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(checkpoints): batch retention reads and verify each ref before cleanup
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(projects): read the Task graph once when discovering deferred worktrees
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(orchestration): scan ownership event IDs once on EventStore open
+- [#7210](https://github.com/kontourai/station/pull/7210) test(reviews): isolate the managed plugin and private Layout journey
+- [#7219](https://github.com/kontourai/station/pull/7219) refactor(coordinator): leave grouping to the Project brief and request
+
+## 2027-01-01T19:58:36Z · nightly-android · 0.2.0-nightly.20270101.1
+
+- Ship SHA: `a4410f987e88254adadcf407f681502483292416`
+- Artifact built at: `2027-01-01T18:46:38.653Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 53181173221)
+
+### Changelog
+
+Commits since `0b196dc` ([full sha](https://github.com/kontourai/station/commit/0b196dce618d0502995e5895113fadb8debf7b64)):
+
+**Features**
+
+- [#7210](https://github.com/kontourai/station/pull/7210) feat(reviews): inspect blocked Tasks and save a private live Layout
+- [#7219](https://github.com/kontourai/station/pull/7219) feat(reviews): compare two orders on one observation and remove Orbit presets
+
+**Fixes**
+
+- [#7233](https://github.com/kontourai/station/pull/7233) fix(ci): recognize completed Windows runs in Main Health
+- [#7232](https://github.com/kontourai/station/pull/7232) fix(ci): preserve the Actions checkout path for nested browser suites
+- [#7231](https://github.com/kontourai/station/pull/7231) fix(chat): restore only validated text from saved remote tabs
+- [#7230](https://github.com/kontourai/station/pull/7230) fix(desktop): patch the zbus D-Bus service deadlock
+- [#7229](https://github.com/kontourai/station/pull/7229) fix(attention): keep incomplete Task questions visible without claiming a row
+- [#7227](https://github.com/kontourai/station/pull/7227) fix(e2e): unblock extended specs, preview write budget and git identity
+- [#7226](https://github.com/kontourai/station/pull/7226) fix(ui): keep wrapped attention headers and narrow inbox rows steady
+- [#7225](https://github.com/kontourai/station/pull/7225) fix(deps): remediate js-yaml and glob advisories
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): sanitize the review conflict response
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): keep review changes from interrupting running turns
+- [#7221](https://github.com/kontourai/station/pull/7221) fix(checkpoints): defer retention when a batched Git read fails
+- [#7220](https://github.com/kontourai/station/pull/7220) fix(previews): refresh open Task apps when another client changes a preview
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(cli): compare shared reviews against the original package
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): use shared choice menus and attach private view notices
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): shorten the private save explanation
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): clarify how to reopen unavailable reviews
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): allow saving another copy and verify access before showing a cached view
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): recheck saved layouts in Main and docked panes
+
+**Docs**
+
+- [#7233](https://github.com/kontourai/station/pull/7233) docs: record review of Windows tracker recovery
+- [#7232](https://github.com/kontourai/station/pull/7232) docs: refresh the restart evidence review after exercising both surfaces
+- [#7232](https://github.com/kontourai/station/pull/7232) docs: record review of the chat restart evidence
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record transcript turn rail review
+- [#7231](https://github.com/kontourai/station/pull/7231) docs(basis): record review of Session inventory continuation handling
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record event content spill review
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record review of phone activity snooze reads
+- [#7231](https://github.com/kontourai/station/pull/7231) docs(memory): record review of brief byte limits and route coverage
+- [#7230](https://github.com/kontourai/station/pull/7230) docs: review native build and recovery guidance for the zbus patch
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record attention compatibility review
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: verify combined Task graph projections against their callers
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record Task view snapshot review
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record review of keyed session project resolution
+- [#7229](https://github.com/kontourai/station/pull/7229) docs(acp): record review of tool output truncation
+- [#7229](https://github.com/kontourai/station/pull/7229) docs(contracts): record attention lookup review
+- [#7227](https://github.com/kontourai/station/pull/7227) docs: record review notes for E2E runner safe.directory fixes
+- [#7228](https://github.com/kontourai/station/pull/7228) docs(review): record review notes for Wave-2 test-audit manifest and test updates
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): confirm the busy review response
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): record install route import review
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): record review lifecycle and active turn checks
+- [#7221](https://github.com/kontourai/station/pull/7221) docs(checkpoints): record failed batch cleanup review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record TaskGraph recovery and summary evidence review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record cascade recovery review
+- [#7220](https://github.com/kontourai/station/pull/7220) docs: record preview refresh and reconnect review
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(cli): record review directory and Station selection checks
+- [#7221](https://github.com/kontourai/station/pull/7221) docs(checkpoints): record retention read review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record Work Board canvas behavior review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record ownership replay review after query optimization
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(layouts): record private review ownership checks
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(defaults): record review of the coordinator and Orbit decision
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(defaults): distinguish Orbit drafts and review ordering from routing
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record shared menu journey review
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record the managed test isolation change
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record private review and placement checks
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): explain private ownership, project access and app boundaries
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(reviews): record ranking and Orbit setup review
+
+**Other**
+
+- [#7236](https://github.com/kontourai/station/pull/7236) test(ci): check product journey isolation in the runner plan
+- [#7232](https://github.com/kontourai/station/pull/7232) test(e2e): exercise current chat settings and restart surfaces
+- [#7232](https://github.com/kontourai/station/pull/7232) test(e2e): cover All Tasks on phones and target the current chat and Task controls
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(chat): skip UTF-8 encoding for oversized retained text
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(basis): index appended Session inventory rows per group
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(ui): reuse transcript turn ticks between hover previews
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(orchestration): avoid scanning earlier event spills for every leaf
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(orchestration): avoid rebuilding plain transcript prefixes during shortening
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(notifications): read personal snoozes once per phone activity list
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(memory): bound UTF-8 truncation by the brief entry budget
+- [#7228](https://github.com/kontourai/station/pull/7228) test(ci): restore ADR 0018 authenticated-stream-inventory auth guard
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(home): match Needs you requests in lane order by ID
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(projects): clone only the requested turn reference scope and links
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(server): clone only the requested Task on cached view reads
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(orchestration): resolve a session's project by thread ID
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(acp): trim escaped tool output in one pass and copy ASCII tails
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(contracts): index open requests once per attention read
+- [#7228](https://github.com/kontourai/station/pull/7228) test(ci): prune Wave-2 UI source-echo and duplicate slow script tests
+- [#7223](https://github.com/kontourai/station/pull/7223) style(plugins): order review transaction imports
+- [#7221](https://github.com/kontourai/station/pull/7221) test(checkpoints): inject failures at the batch commands after discovery
+- [#7221](https://github.com/kontourai/station/pull/7221) test(chat): verify summary freshness without spying on unrelated reads
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(chat): skip repeated Task reads for unrelated summary turns
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(orchestration): skip empty descendant walks during cascade recovery
+- [#7221](https://github.com/kontourai/station/pull/7221) test(projects): verify restart cleanup through worktree outcomes
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(ui): reuse Work Board pins while panning the canvas
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(checkpoints): batch retention reads and verify each ref before cleanup
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(projects): read the Task graph once when discovering deferred worktrees
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(orchestration): scan ownership event IDs once on EventStore open
+- [#7210](https://github.com/kontourai/station/pull/7210) test(reviews): isolate the managed plugin and private Layout journey
+- [#7219](https://github.com/kontourai/station/pull/7219) refactor(coordinator): leave grouping to the Project brief and request
+
+## 2027-01-01T19:02:40Z · nightly-npm · 0.13.0-nightly.20270101.53181173221
+
+- Ship SHA: `a4410f987e88254adadcf407f681502483292416`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20270101.53181173221 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `0b196dc` ([full sha](https://github.com/kontourai/station/commit/0b196dce618d0502995e5895113fadb8debf7b64)):
+
+**Features**
+
+- [#7210](https://github.com/kontourai/station/pull/7210) feat(reviews): inspect blocked Tasks and save a private live Layout
+- [#7219](https://github.com/kontourai/station/pull/7219) feat(reviews): compare two orders on one observation and remove Orbit presets
+
+**Fixes**
+
+- [#7233](https://github.com/kontourai/station/pull/7233) fix(ci): recognize completed Windows runs in Main Health
+- [#7232](https://github.com/kontourai/station/pull/7232) fix(ci): preserve the Actions checkout path for nested browser suites
+- [#7231](https://github.com/kontourai/station/pull/7231) fix(chat): restore only validated text from saved remote tabs
+- [#7230](https://github.com/kontourai/station/pull/7230) fix(desktop): patch the zbus D-Bus service deadlock
+- [#7229](https://github.com/kontourai/station/pull/7229) fix(attention): keep incomplete Task questions visible without claiming a row
+- [#7227](https://github.com/kontourai/station/pull/7227) fix(e2e): unblock extended specs, preview write budget and git identity
+- [#7226](https://github.com/kontourai/station/pull/7226) fix(ui): keep wrapped attention headers and narrow inbox rows steady
+- [#7225](https://github.com/kontourai/station/pull/7225) fix(deps): remediate js-yaml and glob advisories
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): sanitize the review conflict response
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): keep review changes from interrupting running turns
+- [#7221](https://github.com/kontourai/station/pull/7221) fix(checkpoints): defer retention when a batched Git read fails
+- [#7220](https://github.com/kontourai/station/pull/7220) fix(previews): refresh open Task apps when another client changes a preview
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(cli): compare shared reviews against the original package
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): use shared choice menus and attach private view notices
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): shorten the private save explanation
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): clarify how to reopen unavailable reviews
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): allow saving another copy and verify access before showing a cached view
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): recheck saved layouts in Main and docked panes
+
+**Docs**
+
+- [#7233](https://github.com/kontourai/station/pull/7233) docs: record review of Windows tracker recovery
+- [#7232](https://github.com/kontourai/station/pull/7232) docs: refresh the restart evidence review after exercising both surfaces
+- [#7232](https://github.com/kontourai/station/pull/7232) docs: record review of the chat restart evidence
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record transcript turn rail review
+- [#7231](https://github.com/kontourai/station/pull/7231) docs(basis): record review of Session inventory continuation handling
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record event content spill review
+- [#7231](https://github.com/kontourai/station/pull/7231) docs: record review of phone activity snooze reads
+- [#7231](https://github.com/kontourai/station/pull/7231) docs(memory): record review of brief byte limits and route coverage
+- [#7230](https://github.com/kontourai/station/pull/7230) docs: review native build and recovery guidance for the zbus patch
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record attention compatibility review
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: verify combined Task graph projections against their callers
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record Task view snapshot review
+- [#7229](https://github.com/kontourai/station/pull/7229) docs: record review of keyed session project resolution
+- [#7229](https://github.com/kontourai/station/pull/7229) docs(acp): record review of tool output truncation
+- [#7229](https://github.com/kontourai/station/pull/7229) docs(contracts): record attention lookup review
+- [#7227](https://github.com/kontourai/station/pull/7227) docs: record review notes for E2E runner safe.directory fixes
+- [#7228](https://github.com/kontourai/station/pull/7228) docs(review): record review notes for Wave-2 test-audit manifest and test updates
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): confirm the busy review response
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): record install route import review
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(plugins): record review lifecycle and active turn checks
+- [#7221](https://github.com/kontourai/station/pull/7221) docs(checkpoints): record failed batch cleanup review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record TaskGraph recovery and summary evidence review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record cascade recovery review
+- [#7220](https://github.com/kontourai/station/pull/7220) docs: record preview refresh and reconnect review
+- [#7223](https://github.com/kontourai/station/pull/7223) docs(cli): record review directory and Station selection checks
+- [#7221](https://github.com/kontourai/station/pull/7221) docs(checkpoints): record retention read review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record Work Board canvas behavior review
+- [#7221](https://github.com/kontourai/station/pull/7221) docs: record ownership replay review after query optimization
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(layouts): record private review ownership checks
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(defaults): record review of the coordinator and Orbit decision
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(defaults): distinguish Orbit drafts and review ordering from routing
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record shared menu journey review
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record the managed test isolation change
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): record private review and placement checks
+- [#7210](https://github.com/kontourai/station/pull/7210) docs(reviews): explain private ownership, project access and app boundaries
+- [#7219](https://github.com/kontourai/station/pull/7219) docs(reviews): record ranking and Orbit setup review
+
+**Other**
+
+- [#7236](https://github.com/kontourai/station/pull/7236) test(ci): check product journey isolation in the runner plan
+- [#7232](https://github.com/kontourai/station/pull/7232) test(e2e): exercise current chat settings and restart surfaces
+- [#7232](https://github.com/kontourai/station/pull/7232) test(e2e): cover All Tasks on phones and target the current chat and Task controls
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(chat): skip UTF-8 encoding for oversized retained text
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(basis): index appended Session inventory rows per group
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(ui): reuse transcript turn ticks between hover previews
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(orchestration): avoid scanning earlier event spills for every leaf
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(orchestration): avoid rebuilding plain transcript prefixes during shortening
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(notifications): read personal snoozes once per phone activity list
+- [#7231](https://github.com/kontourai/station/pull/7231) perf(memory): bound UTF-8 truncation by the brief entry budget
+- [#7228](https://github.com/kontourai/station/pull/7228) test(ci): restore ADR 0018 authenticated-stream-inventory auth guard
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(home): match Needs you requests in lane order by ID
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(projects): clone only the requested turn reference scope and links
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(server): clone only the requested Task on cached view reads
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(orchestration): resolve a session's project by thread ID
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(acp): trim escaped tool output in one pass and copy ASCII tails
+- [#7229](https://github.com/kontourai/station/pull/7229) perf(contracts): index open requests once per attention read
+- [#7228](https://github.com/kontourai/station/pull/7228) test(ci): prune Wave-2 UI source-echo and duplicate slow script tests
+- [#7223](https://github.com/kontourai/station/pull/7223) style(plugins): order review transaction imports
+- [#7221](https://github.com/kontourai/station/pull/7221) test(checkpoints): inject failures at the batch commands after discovery
+- [#7221](https://github.com/kontourai/station/pull/7221) test(chat): verify summary freshness without spying on unrelated reads
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(chat): skip repeated Task reads for unrelated summary turns
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(orchestration): skip empty descendant walks during cascade recovery
+- [#7221](https://github.com/kontourai/station/pull/7221) test(projects): verify restart cleanup through worktree outcomes
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(ui): reuse Work Board pins while panning the canvas
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(checkpoints): batch retention reads and verify each ref before cleanup
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(projects): read the Task graph once when discovering deferred worktrees
+- [#7221](https://github.com/kontourai/station/pull/7221) perf(orchestration): scan ownership event IDs once on EventStore open
+- [#7210](https://github.com/kontourai/station/pull/7210) test(reviews): isolate the managed plugin and private Layout journey
+- [#7219](https://github.com/kontourai/station/pull/7219) refactor(coordinator): leave grouping to the Project brief and request
 
 ## 2027-01-01T11:17:36Z · nightly-desktop · 0.2.0-nightly.20270101
 

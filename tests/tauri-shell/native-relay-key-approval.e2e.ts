@@ -68,11 +68,32 @@ async function readProof(
         driver.execute(
           () =>
             location.protocol === 'tauri:' &&
-            document.readyState === 'complete',
+            Boolean(document.querySelector('main .start-composer textarea')),
         ),
-      { timeout: 60_000, timeoutMsg: 'Packaged WebView did not load.' },
+      {
+        timeout: 60_000,
+        timeoutMsg: 'Packaged local Station did not reach Home.',
+      },
     );
+    console.log('[relay-proof] opening saved routes');
     await driver.navigateApp('/connections/computers');
+    // The local Station stays active. Preparing a key must not select the route.
+    async function assertRouteNeedsSetup() {
+      const routes = await driver.execute(() =>
+        Array.from(
+          document.querySelectorAll(
+            'section[aria-label="Saved broker routes"] .connections-computers__row',
+          ),
+          (row) => ({
+            name: row.querySelector('.page-row__label')?.textContent?.trim(),
+            status: row
+              .querySelector('.connections-computers__state')
+              ?.textContent?.trim(),
+          }),
+        ),
+      );
+      assert.deepEqual(routes, [{ name: route.name, status: 'Setup needed' }]);
+    }
     let prepare: string | undefined;
     await driver.waitUntil(
       async () => {
@@ -87,6 +108,8 @@ async function readProof(
       },
     );
     assert.ok(prepare);
+    await assertRouteNeedsSetup();
+    console.log('[relay-proof] requesting metadata');
     await driver.clickElement(prepare);
     await driver.waitUntil(
       async () =>
@@ -119,6 +142,7 @@ async function readProof(
         ),
       );
     });
+    console.log('[relay-proof] verifying metadata and storage');
     assert.ok(metadata);
     assert.equal(metadata.App, APP_IDENTIFIER);
     assert.equal(metadata.Channel, 'dev');
@@ -137,13 +161,7 @@ async function readProof(
         document.querySelector('.relay-route-key-approval')?.textContent ?? '',
     );
     assert.match(trustStatus, /Station needs confirmation/u);
-    const routeStatus = await driver.execute(
-      () =>
-        document.querySelector(
-          'section[aria-label="Saved broker routes"] .connections-computers__state',
-        )?.textContent ?? '',
-    );
-    assert.equal(routeStatus.trim(), 'In use · setup needed');
+    await assertRouteNeedsSetup();
     return { publicKey, thumbprint: metadata['Key thumbprint'] };
   } finally {
     await fixture.stop();
@@ -153,6 +171,7 @@ async function readProof(
 async function main() {
   if (process.platform !== 'darwin')
     throw new Error('native relay keyring shell proof requires macOS');
+  console.log('[relay-proof] checking fixture ownership');
   const clientInstanceId = randomUUID();
   const account = proofAccount(clientInstanceId);
   const brokerPort = await findFreePortOutside(20_000, 8);
@@ -170,9 +189,12 @@ async function main() {
     'fixture proof account already exists',
   );
   try {
+    console.log('[relay-proof] preparing key');
     const prepared = await readProof(route);
     // A fresh WebView and home must recover the same install key from macOS.
+    console.log('[relay-proof] recovering key');
     assert.deepEqual(await readProof(route), prepared);
+    console.log('[relay-proof] checking cleanup');
   } finally {
     removeOwnedProofKey(account);
   }

@@ -15,6 +15,7 @@ import type {
 } from '@kontourai/station-contracts/work-follow-up';
 import {
   compareWorkReview,
+  type WorkReviewDraftState,
   type WorkReviewSelection,
 } from '@kontourai/station-contracts/work-review';
 import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
@@ -495,7 +496,7 @@ test('review drafts stay private, inactive and independent of work reads across 
     const response = await open().request(path);
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toContain('no-store');
-    return (await response.json()).data;
+    return ((await response.json()) as { data: WorkReviewDraftState }).data;
   };
   expect(await read()).toEqual({
     current: null,
