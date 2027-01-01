@@ -1425,7 +1425,7 @@ export function registerPluginInstallRoutes(
         return c.json({ success: false, ...fields, error: message }, status);
       }
       if (error instanceof PluginReviewBusyError)
-        return c.json({ success: false, error: error.message }, 409);
+        return c.json({ success: false, error: errorMessage(error) }, 409);
       if (error instanceof PluginInstallationPending)
         return c.json(
           {
