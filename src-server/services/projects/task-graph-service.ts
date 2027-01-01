@@ -2878,8 +2878,10 @@ export class TaskGraphService {
    */
   readTaskTurnReferenceScope(taskId: string): { projectId: string } | null {
     try {
-      const task = this.readStore().tasks.find((item) => item.id === taskId);
-      return task ? { projectId: task.projectId } : null;
+      return this.loadStoreForRead(({ tasks }) => {
+        const task = tasks.find((item) => item.id === taskId);
+        return task ? { projectId: task.projectId } : null;
+      });
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
       const raw = this.store.read() as unknown;
@@ -4835,13 +4837,15 @@ export class TaskGraphService {
    * runtime-route composition seam.
    */
   readTaskTurnReferenceLinks(taskId: string): RelationGraphLink[] | null {
-    let links: RelationGraphLink[];
+    let links: RelationGraphLink[] | null;
     try {
-      const data = this.readStore();
-      if (!data.tasks.some((task) => task.id === taskId)) return null;
-      links = data.links.filter(
-        (link) => link.sourceId === taskId && isTaskTurnReferenceLink(link),
-      );
+      links = this.loadStoreForRead((data) => {
+        if (!data.tasks.some((task) => task.id === taskId)) return null;
+        return data.links.filter(
+          (link) => link.sourceId === taskId && isTaskTurnReferenceLink(link),
+        );
+      });
+      if (!links) return null;
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
       const raw = this.store.read() as unknown;
