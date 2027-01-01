@@ -811,7 +811,7 @@ export type SessionInventoryCursor = {
   groupId: string;
   /** The exact event-store sequence observed when the rowset was folded. */
   highWater: number;
-  /** SHA-256 of the complete descriptor rowset through `highWater`. */
+  /** SHA-256 over the dialect and descriptors of the issuing event page or full folded group. */
   contentDigest: string;
   position: number;
   pageSize?: number;
@@ -4020,9 +4020,10 @@ export class EventStore extends SessionListingReader {
     } = {},
   ): SessionInventoryEventRead {
     const currentHighWater = this.readSessionInventoryHighWater(threadId);
-    // A continuation owns its earlier watermark. Later appends belong to a
-    // fresh inventory read; a deletion/mutation below the watermark is caught
-    // by the descriptor digest at the caller, rather than shifted forward.
+    // The caller rechecks the issuing page at its frozen watermark. Seek
+    // past earlier sequences without decoding their payloads again. The
+    // id breaks ties at the cursor sequence, which the index includes.
+    const { continuation } = input;
     const highWater = input.frozenHighWater ?? currentHighWater;
     const limit = Math.min(
       SESSION_INVENTORY_EVENT_PAGE_MAX + 1,
@@ -4032,6 +4033,13 @@ export class EventStore extends SessionListingReader {
       ? SESSION_INVENTORY_GROUP_METHODS[input.group]
       : SESSION_INVENTORY_EVENT_METHODS;
     const placeholders = methods.map(() => '?').join(', ');
+    // With both sequence bounds SQLite can choose the thread index and
+    // walk unrelated events between sparse matches. A single method keeps
+    // the history index in sequence order without sorting the whole group.
+    const methodIndex =
+      continuation && methods.length === 1
+        ? 'INDEXED BY idx_events_history_projection'
+        : '';
     // The transcript read this listing's unresolved rows are checked against:
     // this thread, frozen at this read's high-water mark.
     this.inventoryTranscriptRead = { threadId, highWater };
@@ -4059,7 +4067,7 @@ export class EventStore extends SessionListingReader {
                  'length', json_extract(value, '$.size')
                )) FROM json_each(json_extract(payload, '$.attachments'))
              ) ELSE '[]' END AS attachments
-           FROM orchestration_events
+           FROM orchestration_events ${methodIndex}
            WHERE thread_id = ?
              AND sequence <= ?
              AND method IN (${placeholders})
@@ -4085,11 +4093,7 @@ export class EventStore extends SessionListingReader {
                        THEN ${UNRESOLVED_COMPLETION_STANDS_SQL_FUNCTION}(id)
                        ELSE 1 END = 1
              )
-             AND (
-               ? IS NULL
-               OR sequence > ?
-               OR (sequence = ? AND id > ?)
-             )
+             ${continuation ? 'AND (sequence, id) > (?, ?)' : ''}
            ORDER BY sequence ASC, id ASC
            LIMIT ?`,
         )
@@ -4097,10 +4101,9 @@ export class EventStore extends SessionListingReader {
           threadId,
           highWater,
           ...methods,
-          input.continuation?.sequence ?? null,
-          input.continuation?.sequence ?? 0,
-          input.continuation?.sequence ?? 0,
-          input.continuation?.eventId ?? '',
+          ...(continuation
+            ? [continuation.sequence, continuation.eventId]
+            : []),
           limit + 1,
         )
         .map((row) => this.projectSessionInventoryEventRow(row));
