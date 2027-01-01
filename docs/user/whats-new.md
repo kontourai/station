@@ -4,6 +4,38 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2027-01-01
 
+Nightly desktop `0.2.0-nightly.20270101.1` · Nightly for Android `0.2.0-nightly.20270101.1` · Nightly npm package `0.13.0-nightly.20270101.53181173221`
+
+[`a4410f9`](https://github.com/kontourai/station/commit/a4410f987e88254adadcf407f681502483292416)
+
+### Features
+
+- [#7210](https://github.com/kontourai/station/pull/7210) feat(reviews): inspect blocked Tasks and save a private live Layout
+- [#7219](https://github.com/kontourai/station/pull/7219) feat(reviews): compare two orders on one observation and remove Orbit presets
+
+### Fixes
+
+- [#7233](https://github.com/kontourai/station/pull/7233) fix(ci): recognize completed Windows runs in Main Health
+- [#7232](https://github.com/kontourai/station/pull/7232) fix(ci): preserve the Actions checkout path for nested browser suites
+- [#7231](https://github.com/kontourai/station/pull/7231) fix(chat): restore only validated text from saved remote tabs
+- [#7230](https://github.com/kontourai/station/pull/7230) fix(desktop): patch the zbus D-Bus service deadlock
+- [#7229](https://github.com/kontourai/station/pull/7229) fix(attention): keep incomplete Task questions visible without claiming a row
+- [#7227](https://github.com/kontourai/station/pull/7227) fix(e2e): unblock extended specs, preview write budget and git identity
+- [#7226](https://github.com/kontourai/station/pull/7226) fix(ui): keep wrapped attention headers and narrow inbox rows steady
+- [#7225](https://github.com/kontourai/station/pull/7225) fix(deps): remediate js-yaml and glob advisories
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): sanitize the review conflict response
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): keep review changes from interrupting running turns
+- [#7221](https://github.com/kontourai/station/pull/7221) fix(checkpoints): defer retention when a batched Git read fails
+- [#7220](https://github.com/kontourai/station/pull/7220) fix(previews): refresh open Task apps when another client changes a preview
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(cli): compare shared reviews against the original package
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): use shared choice menus and attach private view notices
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): shorten the private save explanation
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): clarify how to reopen unavailable reviews
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): allow saving another copy and verify access before showing a cached view
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): recheck saved layouts in Main and docked panes
+
+## 2027-01-01
+
 Nightly desktop `0.2.0-nightly.20270101` · Nightly for Android `0.2.0-nightly.20270101` · Nightly npm package `0.13.0-nightly.20270101.53124203527`
 
 [`0b196dc`](https://github.com/kontourai/station/commit/0b196dce618d0502995e5895113fadb8debf7b64)
@@ -3077,13 +3109,3 @@ Command line only. Native staging did not finish.
 - [#7126](https://github.com/kontourai/station/pull/7126) fix(push-gateway): pin signing libraries to the versions main installs
 - [#7125](https://github.com/kontourai/station/pull/7125) fix(desktop): build a Windows MSI that passes its own check again
 - [#7129](https://github.com/kontourai/station/pull/7129) fix(ci): run the push-gateway pin check when either manifest changes
-
-## 2026-12-29
-
-Nightly npm package `0.13.0-nightly.20261229.52535999069`
-
-[`4d76e11`](https://github.com/kontourai/station/commit/4d76e11d88caad0448b9b19cec50cb9f39fb31b4)
-
-Command line only. Native staging did not finish.
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
