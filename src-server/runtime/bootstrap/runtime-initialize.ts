@@ -299,7 +299,10 @@ export interface InitializeRuntimeDeps {
     enableExperienceExecution?: () => void;
     discoverSkills: (...args: any[]) => Promise<void>;
     /** archive#895 wave A: resolve a skill id to its installed on-disk directory. */
-    getSkill: (id: string) => Promise<{ path?: string }>;
+    getSkill: (
+      id: string,
+      bindings?: AgentSpec['skillBindings'],
+    ) => Promise<{ path?: string }>;
   };
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -761,9 +764,9 @@ export async function initializeRuntime(
       readIntegrationInstanceId(configLoader.getProjectHomeDir(), id),
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
-    resolveSkillDir: async (id) => {
+    resolveSkillDir: async (id, bindings) => {
       try {
-        const skill = await skillService.getSkill(id);
+        const skill = await skillService.getSkill(id, bindings);
         return skill.path || null;
       } catch {
         return null;

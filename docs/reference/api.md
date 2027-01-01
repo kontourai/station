@@ -3849,6 +3849,11 @@ already-effective full-access default without raising it follows the existing
 write authorization; an unreadable prior Agent is not evidence of that state.
 See [configuration](config.md#agentjson) for admitted file fields.
 
+Creating an Agent without `skills` saves an empty list. The server binds new
+names to their current sources. To copy a reviewed selection, include both
+`skills` and `skillBindings` from the source Agent. See the
+[SDK contract](sdk.md#agent-skill-assignment).
+
 **Request Body**:
 ```json
 {
@@ -3903,6 +3908,8 @@ PUT /agents/:slug
 ```
 
 Send the agent fields being edited. Omitted fields keep their saved values.
+Send `skills: []` to clear the list and its source bindings. Resending a list
+of names keeps bindings for names already assigned, even if unavailable.
 To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
 An object supplied for `guardrails` replaces that whole block, so include
 any other inference settings you want to keep.
@@ -10336,7 +10343,19 @@ external-engine approval.
 
 ### Global Conversation Lookup
 
+`GET /api/conversations?source=runtime` pages recorded conversations by ID
+across Agents. Keep the source on subsequent requests with `cursor` set to
+the previous `nextCursor`. The optional `archived` and `delegated` flags
+describe the selected execution. When `fileHistoryAvailable` is true, page
+`source=store&excludeRuntime=true` separately for personal chats without runtime history.
+A filtered page can be empty and still have a continuation.
+Omitting the source keeps the bounded mixed personal view. Older hosts may
+ignore the runtime selector and omit the availability flag.
+
 `GET /api/conversations/:id` returns `{success: true, data}` or 404 when not found.
+With `includeWorkspace=true`, authorized runtime lookups also request the
+observed workspace, linked pull requests and rename permission. Older hosts
+may omit these fields.
 The [lookup handler](../../src-server/routes/chat/conversations.ts) first resolves runtime-owned conversations under the request authority, returning
 404 when that read is denied. A successor Session ID must also pass the exact
 Session read check before returning its conversation and current execution

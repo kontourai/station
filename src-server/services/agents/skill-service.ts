@@ -1,3 +1,7 @@
+import {
+  type AgentSkillBindings,
+  matchesSkillSource,
+} from '@kontourai/station-contracts/agent';
 import type {
   SkillExperienceDefinitionV1,
   SkillExperienceIdentityV1,
@@ -195,6 +199,16 @@ function preservedFrontmatterLines(source: string): string[] {
   return preserved;
 }
 
+async function localSourceId(directory: string): Promise<string> {
+  const stat = await lstat(directory, { bigint: true });
+  return recordRevision([
+    directory,
+    stat.dev.toString(),
+    stat.ino.toString(),
+    stat.birthtimeNs.toString(),
+  ]);
+}
+
 /**
  * A discovered skill plus the Station-owned metadata its own frontmatter
  * declared. Captured at discovery, where the file is already open, so a
@@ -202,6 +216,7 @@ function preservedFrontmatterLines(source: string): string[] {
  * has no `skill.json` to mirror into — still gets its declarations honoured.
  */
 interface RegisteredSkill extends ResolvedSkill {
+  sourceId: string;
   sourceCurrent?: () => boolean;
   declaredCommand?: SkillCommand;
   declaredVariables?: SkillVariable[];
@@ -220,6 +235,7 @@ interface RegisteredSkill extends ResolvedSkill {
 
 /** What `listSkills()` answers, per skill. */
 export interface SkillListing {
+  sourceId: string;
   name: string;
   description: string;
   version?: string;
@@ -681,6 +697,7 @@ export class SkillService {
           validateAgentSkills: source.validateAgentSkills === true,
           containmentRoot: source.containmentRoot,
           sourceCurrent: source.isCurrent,
+          canonical: source,
         });
       } catch (e) {
         this.logger.warn('Canonical skill source scan failed', {
@@ -745,6 +762,12 @@ export class SkillService {
         resources: skill.resources,
         location: skill.location,
         declaredCommand: skill.command,
+        sourceId: recordRevision([
+          skill.source,
+          skill.location,
+          skill.body,
+          skill.resources,
+        ]),
         provided: {
           source: skill.source,
           legacyIds: skill.legacyIds,
@@ -780,6 +803,7 @@ export class SkillService {
     dir: string,
     depth = 0,
     options: {
+      canonical?: CanonicalSkillSource;
       maxDepth?: number;
       validateAgentSkills?: boolean;
       containmentRoot?: string;
@@ -879,7 +903,20 @@ export class SkillService {
             }
           }
 
+          // A writable directory survives edits. A different installation at
+          // that path must not inherit the previous installation's assignments.
+          const source = options.canonical;
+          const sourceId = source
+            ? recordRevision([
+                source.label,
+                source.packageRevision?.contentDigest,
+                relative(source.root, entryDir),
+                content,
+                resources,
+              ])
+            : await localSourceId(entryDir);
           found.set(properties.name, {
+            sourceId,
             name: properties.name,
             description: properties.description,
             body,
@@ -903,17 +940,25 @@ export class SkillService {
 
   // ── Prompt Generation (Tier 1) ─────────────────────────
 
-  /** The skills an Agent assigned `skillNames` has now; all without a list. */
-  private assignedSkills(skillNames?: string[]): RegisteredSkill[] {
+  private assignedSkills(
+    skillNames: string[] = [],
+    bindings?: AgentSkillBindings,
+  ): RegisteredSkill[] {
+    if (!skillNames.length) return [];
+    const names = new Set(skillNames);
     return Array.from(this.registry.values()).filter(
       (skill) =>
+        names.has(skill.name) &&
         skill.sourceCurrent?.() !== false &&
-        (skillNames === undefined || skillNames.includes(skill.name)),
+        matchesSkillSource(skill, bindings),
     );
   }
 
-  getSkillCatalogPrompt(skillNames?: string[]): string {
-    const filtered = this.assignedSkills(skillNames);
+  getSkillCatalogPrompt(
+    skillNames: string[] = [],
+    bindings?: AgentSkillBindings,
+  ): string {
+    const filtered = this.assignedSkills(skillNames, bindings);
     if (filtered.length === 0) return '';
 
     const entries = filtered.map((s) => ({
@@ -937,14 +982,16 @@ export class SkillService {
    * name them, from `getSkillCatalogPrompt`. It exists for an Agent whose
    * assigned skill isn't there yet, because that skill can come back.
    */
-  getSkillTool(skillNames?: string[]): {
+  getSkillTool(
+    skillNames: string[] = [],
+    bindings?: AgentSkillBindings,
+  ): {
     name: string;
     description: string;
     parameters: object;
     execute: (input: any) => Promise<any>;
   } | null {
-    if (skillNames ? skillNames.length === 0 : this.registry.size === 0)
-      return null;
+    if (!skillNames.length) return null;
     const schema = toReadToolSchema([], { toolName: 'activate_skill' });
 
     return {
@@ -969,10 +1016,13 @@ export class SkillService {
       },
       execute: async (input: any) => {
         const start = Date.now();
-        const result = handleSkillRead(this.assignedSkills(skillNames), {
-          name: input.name,
-          resource: input.resource,
-        });
+        const result = handleSkillRead(
+          this.assignedSkills(skillNames, bindings),
+          {
+            name: input.name,
+            resource: input.resource,
+          },
+        );
         skillActivations.add(1, { skill: input.name || 'unknown' });
         skillActivationDuration.record(Date.now() - start, {
           skill: input.name || 'unknown',
@@ -1031,6 +1081,7 @@ export class SkillService {
       const variables = mergeSkillVariables(s.body, s.declaredVariables);
       return {
         name: s.name,
+        sourceId: s.sourceId,
         description: s.description,
         installed: true,
         ...(command ? { command } : {}),
@@ -1485,7 +1536,15 @@ export class SkillService {
    * substitutes nothing. `loadDeclaredMetadata` is what the write path reads
    * when it needs the declarations back.
    */
-  async getSkill(name: string): Promise<SkillDetail> {
+  async getSkill(
+    name: string,
+    bindings?: AgentSkillBindings,
+  ): Promise<SkillDetail> {
+    if (bindings) {
+      const registered = this.registry.get(name);
+      if (!registered || !matchesSkillSource(registered, bindings))
+        throw new Error('The assigned skill source is unavailable.');
+    }
     skillOps.add(1, { operation: 'get' });
     // ONE decoration site for four answers. The writability projection is a
     // fact about the PACKAGE, not about which of the four reads found it, so

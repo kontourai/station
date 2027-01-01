@@ -889,8 +889,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`focused-tests.yml`](../../.github/workflows/focused-tests.yml) | — | **Tool: Focused tests** | manual dispatch on main for a public branch of this repository. |
 | [`fresh-home-walkthrough.yml`](../../.github/workflows/fresh-home-walkthrough.yml) | Fresh-home walkthrough | **Nightly: Fresh-home walkthrough** | UTC schedule: `0 10 * * *`; manual dispatch. |
 | [`full-regression.yml`](../../.github/workflows/full-regression.yml) | Hosted full regression | **Main: Full qualification** | reused by `Main: Publish packages`, `Main: Qualification`, `PR: CI`, `Release: Publish`, `Release: Stage`. |
-| [`first-paint-aa.yml`](../../.github/workflows/first-paint-aa.yml) | Cold Home first-paint qualification | **Cold Home first-paint A/A** | Manual dispatch against a pinned main SHA. Ten independent hosted A/A comparisons. |
-| [`gallery-pr-check.yml`](../../.github/workflows/gallery-pr-check.yml) | Gallery PR check | **PR: Gallery** | PR events, capturing the head merged into the current base (capture skipped for drafts and the release PR); merge queue (capture skipped). |
+| [`gallery-pr-check.yml`](../../.github/workflows/gallery-pr-check.yml) | Gallery PR check | **PR: Gallery** | PR events, capturing the head merged into the current base (skipped for drafts, the unarmed release PR, and unarmed PRs under `STATION_PR_HEAVY_CHECKS=when-armed`); merge queue (capture skipped). |
 | [`install-smoke.yml`](../../.github/workflows/install-smoke.yml) | Portable Install Smoke | **PR: Install smoke** | reused by `Delivery validation`; manual dispatch. |
 | [`interactive-workspace-performance.yml`](../../.github/workflows/interactive-workspace-performance.yml) | Interactive Workspace Performance | **Tool: Interactive workspace performance** | manual dispatch. |
 | [`internal-testflight.yml`](../../.github/workflows/internal-testflight.yml) | Internal iOS TestFlight cohort | **Release: Internal TestFlight cohort** | manual dispatch. |
@@ -900,7 +899,6 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`main-guardian.yml`](../../.github/workflows/main-guardian.yml) | — | **Main: Guardian** | after `PR: CI` `push` runs on `main`; manual dispatch. |
 | [`main-health.yml`](../../.github/workflows/main-health.yml) | Main pipeline health | **Main: Health** | after `Nightly`, `Nightly: Gallery`, `Main: Qualification health`, `Main: Container smoke`, `Main: Daily-driver baseline`, `Main: Browser journeys`, `Main: Engine compatibility`, `Weekly: Engine installers`, `PR: Secret scan`, `Repo: Dependency advisory`, `PR: Security analysis`, `Main: Android tests`, `PR: iOS build`, `PR: Windows`, `Repo: Docs freshness sweep`, `Repo: Backlog policy`, `Repo: Dated TODO sweep`, `Repo: Starved PR report`, `Repo: Duplicate sweep`, `Nightly: Fresh-home walkthrough`, `Nightly: iOS Rust cache`, `Main: Seatbelt kernel legs`, `Main: Room copy across operating systems`, filtered to runs on `main`. |
 | [`main-qualification.yml`](../../.github/workflows/main-qualification.yml) | Main qualification | **Main: Qualification** | UTC schedule: `17 */6 * * *`; manual dispatch. |
-| [`merge-queue-regression.yml`](../../.github/workflows/merge-queue-regression.yml) | Merge integration | **Diagnostic (manual): Merge integration** | manual full-corpus diagnosis, never a required check; automatic integration belongs to `PR: CI`. |
 | [`native-store-preflight.yml`](../../.github/workflows/native-store-preflight.yml) | Native store credential preflight | **Tool: Native store preflight** | manual dispatch. |
 | [`nightly-fleet-staging.yml`](../../.github/workflows/nightly-fleet-staging.yml) | Nightly fleet staging | **Nightly: Fleet staging** | reused by `Nightly`. |
 | [`nightly-gallery.yml`](../../.github/workflows/nightly-gallery.yml) | Nightly gallery | **Nightly: Gallery** | UTC schedule: `30 7 * * *`; manual dispatch. |
@@ -927,7 +925,7 @@ also serve release/Nightly callers and the shared delivery-validation workflow.
 | [`source-availability.yml`](../../.github/workflows/source-availability.yml) | Source availability | **Main: Source availability** | main pushes. |
 | [`starved-pr-report.yml`](../../.github/workflows/starved-pr-report.yml) | Starved pull request report | **Repo: Starved PR report** | UTC schedule: `17 * * * *`; manual dispatch. |
 | [`testflight-delivery.yml`](../../.github/workflows/testflight-delivery.yml) | Deliver iOS TestFlight channel | **Release: TestFlight delivery** | reused by `Nightly: Native cohort`, `Nightly: Native staging`, `Release: Stage`, `Release: Internal TestFlight cohort`. |
-| [`windows-pr-verification.yml`](../../.github/workflows/windows-pr-verification.yml) | Windows PR Verification | **PR: Windows** | PR events (floor skipped for drafts and the unarmed release PR); merge queue; main pushes (floor skipped when the merge queue already verified that exact SHA). |
+| [`windows-pr-verification.yml`](../../.github/workflows/windows-pr-verification.yml) | Windows PR Verification | **PR: Windows** | PR events (skipped for drafts, the unarmed release PR, unarmed PRs under `STATION_PR_HEAVY_CHECKS=when-armed`, and ordinary PRs whose classifier confirms no Windows-specific inputs unless `full-checks` is set); merge queue; main pushes (floor skipped when the merge queue already verified that exact SHA). |
 | [`windows-vitest-diagnostic.yml`](../../.github/workflows/windows-vitest-diagnostic.yml) | Windows Full Vitest Diagnostic | **Tool: Windows full vitest diagnostic** | manual dispatch. |
 
 ### Retirement candidates for owner review
@@ -1394,19 +1392,31 @@ Independent workflows can still start and enforce the frozen install checks.
 
 The repository variable `STATION_PR_HEAVY_CHECKS` chooses when a
 same-repository pull request runs the heavy part of `PR: CI`. With the
-variable unset or set to `every-push`, every push runs the full checks.
-With `when-armed`, an unarmed push plans the tests and runs `Repository
-source scans`. The aggregate records the deferral and source verification
-stays pending. Arming runs the affected-test shards, static checks (including
-lint, typechecks and `git diff --check`), critical browser journeys, UI bundle
-report and delivery validation. The pinned actionlint download waits for
-the jobs that use it. This avoids reserving a static check slot twice when
-a contributor opens and then arms the same revision.
+variable unset or set to `every-push`, every push runs the PR inner-loop checks.
+With `when-armed`, an unarmed push without `full-checks` is zero-compute:
+`fast-checks-plan`, `fast-checks-shard`, `fast-checks-statics`,
+`fast-checks-journeys`, `repo-scans`, `ui-bundle-delta`, `delivery-plan`,
+`actionlint-artifact`, `PR: Gallery`, `PR: Windows`, and `PR: iOS build` all
+skip. Only lightweight PR admission, PR title policy, and Secret Scan run; the
+`fast-checks` aggregate records the deferral without checkout or Node setup,
+and `Source verification policy` stays pending. Arming runs the slim Linux PR
+inner loop: `fast-checks-plan`, affected-test shards (capped at six shards on
+slim PRs, with Chromium restored only on slices whose tests use Playwright),
+and `fast-checks-statics` (lint, typechecks, Veritas readiness, `git diff
+--check`, and workspace smoke, with no Chromium). Slow outer-loop checks —
+`fast-checks-journeys`, `Repository source scans`, `UI entry bundle delta`, and
+delivery validation — stay off ordinary `pull_request_target` runs and run on
+coalesced `push: main`, `merge_group`, `workflow_dispatch`, or when the
+`full-checks` label is set on the PR. The pinned actionlint download waits for
+the jobs that use it. This avoids spending compute on iterative pushes and
+keeps armed PR feedback fast on GitHub's hosted pool.
 
-The merge queue runs the journeys again in its static checks. Delivery
-validation runs only on pull requests and in scheduled main qualification. Merge
-groups, pushes to `main`, manual dispatches and fork pull requests always run
-everything. The `PR source admission` job decides with
+The merge queue and coalesced pushes to `main` run the full outer loop
+including `fast-checks journeys`, `Repository source scans`, and `UI entry
+bundle delta`. Delivery validation runs on PRs carrying `full-checks` and in
+scheduled main qualification. Merge groups, pushes to `main`, manual dispatches
+and fork pull requests always run heavy checks. The `PR source admission` job
+decides with
 [`pr-heavy-checks-decision.mjs`](../../scripts/pr-heavy-checks-decision.mjs)
 and prints its reason; anything it cannot read decides heavy.
 
@@ -1441,11 +1451,14 @@ automation app's release PR retains its exception. The merge queue still
 runs the Windows floor and classifies native iOS inputs on every candidate.
 
 With deferral enabled, source approval also requires the latest Windows
-and iOS evidence for the same PR head on a compatible base. A skipped iOS
-build needs a successful base-controlled classification explicitly confirming
-no native inputs. Platform completions can wake the publisher if CI finishes
-first. It reads both platforms again before publishing. A verified head
-from before rollout keeps its prior approval until a new admission runs.
+and iOS evidence for the same PR head on a compatible base. A skipped Windows
+floor needs a successful base-controlled classification explicitly confirming
+no Windows-specific inputs (`Confirm no Windows-specific inputs`). A skipped
+iOS build needs a successful base-controlled classification explicitly
+confirming no native inputs (`Confirm no native iOS inputs`). Platform
+completions can wake the publisher if CI finishes first. It reads both
+platforms again before publishing. A verified head from before rollout keeps
+its prior approval until a new admission runs.
 
 Before statics also moved to arming, the 2026-11-09 to 11-16 sample
 put the estimated saving for `PR: CI` alone at roughly 350–480 runner-minutes a day (about 3,330 a week: 11,871 heavy minutes
@@ -1457,9 +1470,11 @@ pull request and confirm its `Decide whether the heavy checks run` step prints
 prints which path it took: `head already verified: cheap`, `not verified:
 heavy` or `status unreadable: heavy`.
 
-Every heavy run executes the full browser smoke and the full Windows floor. No
-part of them is left to the merge queue, because the same run has to be enough
-for a landing without it.
+On a pull request, an ordinary armed run executes the slim Linux inner loop
+and runs Windows or iOS platform builds only when their classifiers find
+Windows-specific or native inputs (or when `full-checks` is set). Coalesced
+pushes to `main`, merge groups, and `full-checks` runs execute the full browser
+journeys, repository source scans, and cold Home probe.
 
 ### Landing without the merge queue
 
@@ -1469,14 +1484,18 @@ which of them GitHub requires.
 **On a pull request** the source publisher sets a second status,
 `Landing proof`. It succeeds only when all of this is true for the exact head:
 
-- One `PR: CI` run holds everything: the sharded affected-test plan valid for
-  that head, all its shards, statics, the browser journeys, the repository
-  source scans, and the cold Home start measured against the merge base. The
-  `fast-checks` job judges that and records it in the step
+- One `PR: CI` run holds the slim PR inner loop: the sharded affected-test plan
+  valid for that head, all its shards, and `fast-checks statics`. When the
+  outer-loop jobs (`fast-checks journeys`, `Repository source scans`, and
+  `Cold Home first paint`) ran — for example under `full-checks` or in a merge
+  group — they must also succeed; on ordinary slim PR runs they are skipped by
+  design. The `fast-checks` job judges that and records it in the step
   `Record complete landing proof`; the publisher reads only that record.
-- The newest `PR: Windows` run passed its complete floor.
+- The newest `PR: Windows` run passed its complete floor, or the trusted Linux
+  classifier confirmed that no Windows-specific input changed
+  (`Confirm no Windows-specific inputs`).
 - The newest `PR: iOS build` run built, or the trusted classifier confirmed that
-  no native input changed.
+  no native input changed (`Confirm no native iOS inputs`).
 
 GitHub can mark the iOS workflow as failed when a Mac request never
 reached a runner. For both pull request statuses, the publisher accepts
@@ -1565,8 +1584,8 @@ rollout is described in [releasing](releasing.md#qualification-cadence-and-evide
 On GitHub's runners, ordinary PRs and trains share ten FIFO slots for
 affected tests. The PR number rotates shards 1–5 through five slots. Shards
 6–10 use the same rotation in a second set, and 11–16 reuse the slots for
-1–6. Each of the two jobs for static checks and browser journeys has its
-own slots. For ordinary PRs each uses three by the PR number's last digit
+1–6. `fast-checks-statics` and `fast-checks-journeys` are separate jobs, each
+with its own slots. For ordinary PRs each uses three by the PR number's last digit
 (0, 2, 4 and 6 `even`, 1, 3 and 5 `odd`, 7, 8 and 9 `third`). For a train
 (a `train/…` branch in this repository), each uses two by PR number parity.
 Merge groups have independent slots. A
@@ -4019,8 +4038,7 @@ producer skips too. No consumer falls back to fetching the archive itself. `scri
 job by digest and admits exactly one reviewed download step in the statics and
 fork jobs.
 
-The legacy plan lane (used only for a candidate that predates the sharded
-lane) and the completion workflow still install actionlint inline from the
+The completion workflow still installs actionlint inline from the
 release URL; that residual is unchanged. Artifacts expire after seven days:
 re-running only the failed jobs after that cannot download the producer's
 artifact, so rerun the whole workflow. The pinned actions' behavior (ID mode,
@@ -4851,7 +4869,15 @@ After five minutes the runner names the file in a warning and lets it continue.
 A start without an end locates unfinished work. Only the shard receipt records
 the verdict. The existing twenty-minute budget still applies to the shard.
 
-A run can execute up to ten shards concurrently (`max-parallel: 10`).
+A run can execute up to four shards concurrently on `pull_request_target`
+(`max-parallel: 4`) and up to ten on `merge_group`, `push`, and
+`workflow_dispatch` (`max-parallel: 10`). Ordinary slim PR runs also cap
+affected-test sharding at six slices (`STATION_FAST_CHECKS_MAX_SHARDS=6`),
+while `full-checks`, `merge_group`, `push`, and `workflow_dispatch` keep the
+adaptive cap of up to sixteen slices. `fast-checks-shard.mjs slice` also
+emits `requires-chromium=true|false` by checking whether any file in that
+slice (or its relative test helpers) needs Playwright/Chromium; shard legs
+with `requires-chromium=false` skip Chromium cache restore and installation.
 With enough runners, ten legs fit in one wave and sixteen in two. The
 [shared slots](releasing.md) can delay PRs. Coordinate manual starts with
 the CI owner. Run one full-width train at a time and queue nothing behind
@@ -4876,15 +4902,18 @@ still run, so one run names every failure. A killed or unstarted Vitest child
 and the budget do end it. The receipt's `files` is the plan; `filesRun` counts
 the files of groups with a complete result, and `groupsNotRun` and the summary
 line name the others. (`npm run test:changed` on a developer's machine still
-stops at the first failing group.) Meanwhile, the `fast-checks-statics` matrix runs
-`ci:fast` with `STATION_CI_FAST_SCOPE=statics` and performance smoke in one
-job. Its sibling runs browser smoke and enforces the entry CSS budget on
-the fresh browser startup build. The separate
+stops at the first failing group.) Meanwhile, `fast-checks-statics` runs
+`ci:fast` with `STATION_CI_FAST_SCOPE=statics` and workspace performance smoke
+in one job without Chromium. Separate `fast-checks-journeys` runs browser smoke
+and enforces the entry CSS budget on the fresh browser startup build for
+`merge_group`, `push: main`, `workflow_dispatch`, and PRs carrying
+`full-checks`. The separate
 [Cold Home first paint](development.md#cold-home-first-paint) job measures
-pre-paint JavaScript on the exact merge-group pair. On full runs,
-`fast-checks` requires the plan and both matrix jobs to succeed. A
-[deferred run](#heavy-checks-when-armed) requires a successful plan and
-skipped statics and shards. It supplies no execution proof.
+pre-paint JavaScript on the exact merge-group pair. On heavy runs,
+`fast-checks` requires the plan and `fast-checks-statics` to succeed, and
+requires `fast-checks-journeys` to succeed whenever it runs (not skipped on
+slim PR runs). A [deferred run](#heavy-checks-when-armed) skips plan, shards,
+statics, and journeys completely (zero compute) and supplies no execution proof.
 The `aggregate` command independently validates empty-plan omission or proves
 that each allocated shard ran its exact slice. Each nonempty resource group also
 compares Vitest’s reported file identities with its planned files; missing,
@@ -4899,16 +4928,11 @@ into deferral. The unresolved obligation remains for main/release full
 qualification. This catches mapped caller failures before queue admission without
 claiming that the PR completed global verification.
 Local `npm run ci:fast` and fork-smoke still run the whole lane unsharded.
-Transitionally, a pull request branched before the sharded lane (no
-`scripts/fast-checks-shard.mjs`) runs its whole unsharded `ci:fast` in
-`fast-checks-plan` instead, its shards skip, and on full runs
-`fast-checks` requires that job and `fast-checks-statics`. Legacy candidates
-therefore run statics twice on full runs and once on deferred runs. That path is
-removed once open pull requests have merged `main`.
 
 The `fast-checks` check, reconciled by the required `Source verification
-policy` context, covers critical browser smoke before merge, through
-`fast-checks-statics`.
+policy` context, covers critical browser smoke before merge through
+`fast-checks-journeys` on `merge_group`, `push: main`, `workflow_dispatch`, and
+`full-checks` PR runs.
 The required repository-governance evidence rejects moving that suite into an
 optional/manual dependency or swallowing its result. Product-law observations
 use named structured results: missing, skipped, or unavailable evidence is not

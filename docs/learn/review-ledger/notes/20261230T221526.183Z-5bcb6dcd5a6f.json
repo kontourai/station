@@ -1,0 +1,235 @@
+{
+  "revision": "863d71f87ae93fd027b051f388702894015277b8",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Compared the standard and minimal policy with authenticated startup reads, source withdrawal, a previously approved pane, reinstall and restart. Traced the tracker brief and separated source observations and planned browser checks from executed behavior. The profile does not control discovery of optional catalogs or grant permission.","inputs":["docs/guides/distribution-profiles.md","src-server/services/plugins/distribution-profile-service.ts","src-server/runtime/__tests__/minimal-host-startup.test.ts","tests/minimal-host.spec.ts","src-server/routes/plugins/plugin-home-role-routes.ts","src-server/services/plugins/workspace-home-role-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the required-slot prose against the request-time contribution lookup and the existing grant file. Excluding the source lapses an intact override without erasing approval or changing the built-in Chat fallback.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"README.md","note":"Checked references to installation, SDK panes, recovery and Home assignment. Clarifying which pane sources are eligible leaves grant authority, host recovery and plugin APIs intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked references to installation, SDK panes, recovery and Home assignment. Clarifying which pane sources are eligible leaves grant authority, host recovery and plugin APIs intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked references to installation, SDK panes, recovery and Home assignment. Clarifying which pane sources are eligible leaves grant authority, host recovery and plugin APIs intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked references to installation, SDK panes, recovery and Home assignment. Clarifying which pane sources are eligible leaves grant authority, host recovery and plugin APIs intact.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Traced Home standing, candidate projection and the distinct-origin approval path. All now share startup source policy while still checking live installation, eligibility, visibility and bytes. The response shape, fallback and approval boundary are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Traced Home standing, candidate projection and the distinct-origin approval path. All now share startup source policy while still checking live installation, eligibility, visibility and bytes. The response shape, fallback and approval boundary are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Traced Home standing, candidate projection and the distinct-origin approval path. All now share startup source policy while still checking live installation, eligibility, visibility and bytes. The response shape, fallback and approval boundary are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Traced Home standing, candidate projection and the distinct-origin approval path. All now share startup source policy while still checking live installation, eligibility, visibility and bytes. The response shape, fallback and approval boundary are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced Home standing, candidate projection and the distinct-origin approval path. All now share startup source policy while still checking live installation, eligibility, visibility and bytes. The response shape, fallback and approval boundary are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The plugin router passes the instance catalog to Home only. Checked route ownership, slot resolution, installation and operator restrictions against the module and API descriptions.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The plugin router passes the instance catalog to Home only. Checked route ownership, slot resolution, installation and operator restrictions against the module and API descriptions.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The plugin router passes the instance catalog to Home only. Checked route ownership, slot resolution, installation and operator restrictions against the module and API descriptions.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the daily facts callback against the documented home_replaced boolean and the cited bootstrap responsibilities. Consulting startup profile policy excludes lapsed overrides from that fact without altering event fields, enrollment, network setup or other runtime services.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the sole composition change against the cited routes and operator sign-in and step-up flows. The existing catalog is passed to the plugin router for Home eligibility only. No endpoint, authorization middleware, session, Project, sign-in or recovery screen contract changed.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the authoring requirement that a failed override return to built-in Home. An excluded source with an installed manifest now reports pane-disabled and continues to require explicit consent.","inputs":["src-server/services/plugins/workspace-home-role-service.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"Checked the authoring requirement that a failed override return to built-in Home. An excluded source with an installed manifest now reports pane-disabled and continues to require explicit consent.","inputs":["src-server/services/plugins/workspace-home-role-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the new extended Chat journey against the bucket descriptions and named selections. It does not enter PR smoke, smoke-live, multiplayer or layout parity coverage and uses its own temporary Station and stand-in engine.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the new extended Chat journey against the bucket descriptions and named selections. It does not enter PR smoke, smoke-live, multiplayer or layout parity coverage and uses its own temporary Station and stand-in engine.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the new extended Chat journey against the bucket descriptions and named selections. It does not enter PR smoke, smoke-live, multiplayer or layout parity coverage and uses its own temporary Station and stand-in engine.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked the new extended Chat journey against the bucket descriptions and named selections. It does not enter PR smoke, smoke-live, multiplayer or layout parity coverage and uses its own temporary Station and stand-in engine.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked the new extended Chat journey against the bucket descriptions and named selections. It does not enter PR smoke, smoke-live, multiplayer or layout parity coverage and uses its own temporary Station and stand-in engine.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "ab7a5ea7c2d5bf86ddacd7feade07b08e5c8b537",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Project and Task room guidance against RoomConversation and groupRows. The five-minute grouping window, local day dividers, history loading and scroll behavior are unchanged. Mounted Chromium renders matched for local times, stacked rows, edit titles and action labels across English, German and Arabic in Denver and Tokyo. No guide text needed to change.","inputs":["src-ui/src/components/room/RoomConversation.tsx"]}
+  ]
+}

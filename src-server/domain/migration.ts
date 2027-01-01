@@ -16,11 +16,16 @@ import { OpenToOthersError } from '@kontourai/station-shared/station-home-folder
 import { createLogger } from '../utils/logger.js';
 import { FileStorageAdapter } from './file-storage-adapter.js';
 import { runOrchestrationEventMigration } from './migrations/003-orchestration-events.js';
+import { stagePersonalBoardRecovery } from './migrations/personal-board-recovery.js';
 
 const logger = createLogger({ name: 'startup-migration' });
 
 /** Owner-scoped layout stores, never the pre-projects legacy format (#2060). */
-const RESERVED_LAYOUT_ROOTS = new Set(['personal', 'instance']);
+const RESERVED_LAYOUT_ROOTS = new Set([
+  'personal',
+  'instance',
+  'personal-board-recovery',
+]);
 
 /**
  * The pre-projects `layouts/<name>/layout.json` shape: a `LayoutDefinition`,
@@ -56,6 +61,11 @@ export async function runStartupMigrations(
   projectHomeDir: string,
 ): Promise<void> {
   runOrchestrationEventMigration(projectHomeDir);
+  if ((await stagePersonalBoardRecovery(projectHomeDir)) === 'refused') {
+    logger.warn(
+      'Personal Board recovery is incomplete. Original Layouts remain in place. Check the recovery inventory before cutover.',
+    );
+  }
 
   // Seed default provider connections (runs every startup, idempotent)
   const storageAdapter = new FileStorageAdapter(projectHomeDir);

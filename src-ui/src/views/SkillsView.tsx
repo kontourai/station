@@ -821,7 +821,7 @@ export function SkillsView({
         Use
       </Button>
     ) : null;
-  const attached = selected ? skillUsers(selected.name, agents) : [];
+  const attached = selected ? skillUsers(selected, agents) : [];
   const added = skillAddedAt(selected, selectedSkillDetail?.installedAt);
 
   return (

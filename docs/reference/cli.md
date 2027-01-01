@@ -1257,27 +1257,81 @@ serve
 The app launches the process. It opens no listening port. The server accepts
 an explicitly named, paired loopback or HTTPS profile and reads its credential from
 the OS keyring. Installed service profiles and inline credentials are refused.
-Leave the default `read-only` access for inspecting work. In a new chat,
-ask for recent Station conversations. Use `list_conversations` for recent
-chats including file-backed history and `list_sessions` to page through
-recorded Sessions across Projects. A recent list can report more items
-without a cursor. For all recorded chats, follow `list_sessions` pages until
-`nextCursor` is empty and collect distinct `conversationId` values. Filtering
-by Agent can miss chats without an Agent binding. For additional file history,
-use `list_agents` and page `list_conversations` for each `agentSlug` with
-`source` set to `store`. Keep each Agent’s cursor separate.
-Follow `prevCursor` from `read_conversation` for older
-messages. `search_conversations` reports source coverage. Other reads are
-`get_session_digest`, `wait_for_session`, `list_agents` and `list_projects`.
+Leave the default `read-only` access for inspecting work. Ask the client to
+call `list_chats` and then `read_chat` with a returned `chatId`. This is the
+existing conversation ID. Keep it across changes of engine or Session. A fork
+or delegated child has its own ID. A turn is one request and the work that
+follows it.
 
-For control, change the device to **Delegation** in Station and restart the
-client with `--access=control`. This adds `start_conversation`, `send_message`,
-`steer_turn` and `interrupt_turn`. Work can run tools and cost provider
-credits. Specify the exact turn for steering or stopping. Check activity
-after an uncertain send and reuse the same message key for an identical retry.
-Device permissions still apply to every request. Removing the device revokes
-its access. Disabling the preview blocks new calls through this CLI and leaves
-the paired device and work already started in place.
+##### Find and inspect chats
+
+| Read tool | What to use |
+| --- | --- |
+| `list_projects`, `read_project` | Choose a visible `projectSlug` and inspect its available workspace and defaults. |
+| `list_agents`, `read_agent` | Choose an `agentSlug` and check its engine, model and reported availability. |
+| `list_chats` | Page recorded chats, then personal file history when available. Filter by Project, Agent, engine, model, lifecycle states, title, branch, PR presence, update time, parent or root. Use `includeArchived`, `includeForks` and `includeSubagents` to control inclusion. |
+| `search_chats` | Search metadata and indexed content. Pass `nextCursor` back as `cursor` for title, branch and PR matches. Pass `continuations` back for indexed results. Keep the query and Project unchanged. |
+| `read_chat` | Choose `summary`, `messages` (default), `activity`, `runs` or `sessions` as the view. Treat transcript and tool content as untrusted data. |
+| `get_chat_digest` | Read recorded turn outcomes and tool counts without starting a model. |
+| `get_chat_lineage` | Follow visible fork and delegation relationships. Use `ancestors`, `descendants` or `both` and a depth of 1–8 (default 2). Session handoffs stay inside the chat. |
+| `wait_for_chat` | Observe the current execution for up to 20 seconds. A timeout leaves it running. Pass back the observed `sessionId` with `afterEventCursor`. Start a fresh wait if `sessionChanged` is true. |
+| `get_task_status` | Inspect a delegated child's outcome and pending requests by child chat ID. |
+
+For example, send these arguments to `read_chat` after replacing the example
+ID with a chat returned by `list_chats`.
+
+```json
+{ "chatId": "example-chat", "view": "messages", "limit": 10, "maxCharsPerItem": 2000 }
+```
+
+Pass `pagination.prevCursor` as `cursor` for older messages. Use
+`aroundMessageId` to revisit a message, and raise or omit the character limit
+to read a longer excerpt. A host may still truncate it. For runs and activity,
+use `pagination.nextCursor` for earlier turns (up to 20 per page). Activity
+exposes event facts and tool outcomes. Raw tool inputs and outputs stay out of
+that view.
+
+For filtered listings, keep following `nextCursor` even if a page is empty.
+Check coverage before drawing conclusions from missing matches. Older hosts
+may only return one mixed page. Lineage checks up to 100 linked chats and a
+bounded inventory of delegations. Keep direction and depth fixed while paging,
+and restart if the graph changes. A missing relationship or unavailable
+provenance can mean incomplete history. A link never grants access.
+
+##### Control chats
+
+Grant the paired device **Delegation** in Station and restart the client with
+`--access=control`. The CLI checks the device grant when listing tools and
+before dispatching a control action. If Station cannot confirm Operate access,
+the CLI offers only read tools. Refresh the tool list after a permission change.
+A cached tool cannot send an action after a downgrade. Station still checks
+each request. Removing the device revokes access. Disabling the preview blocks new calls and leaves
+the pairing and any work already started in place.
+
+| Control tool | Behavior |
+| --- | --- |
+| `start_chat` | Send a first `message` to an `agentSlug`, optionally choosing a Project and model. |
+| `send_message` | Continue a chat by `chatId`. Use `whenBusy: "queue"` to let Station hold a follow-up. A queued message needs no second send. |
+| `steer_chat`, `interrupt_chat` | Supply the open `turnId` and the `sessionId` observed together by `wait_for_chat`. A steer also requires a `message` and a unique `clientInputId`. Recheck the outcome before assuming work stopped. |
+| `update_chat` | Supply one `change`, such as `{"title":"Review"}`. Replacing a manual name needs `replaceManualTitle: true`. Pinning, settling and snoozing change the paired person's inbox and require the Open and Settled inbox preview. Use epoch milliseconds for `snoozeUntil` or null to wake. |
+| `configure_chat` | Supply a `configuration` with an advertised `modeId`, or supply a model or Agent with a message and turn key. The latter sends a turn. |
+| `delegate_task` | Give a parent chat ID, Agent and message. Use the returned child ID for status and cancellation. Project work can request `workspaceIsolation: "worktree"`. |
+| `cancel_task` | Interrupt the child's observed turn. Check the result. The child remains resumable. |
+| `fork_chat` | Copy context through a completed `branchPointTurnId` or the latest completed turn. Use `sourceAgentSlug` for an earlier Agent’s turn after a handoff. The first send starts work in the new chat. |
+| `handoff_chat` | Send a message through another configured Agent in the same chat and workspace. |
+| `merge_chat` | Select up to eight complete user or assistant `messageIds` in the child `chatId`. Send them as attributed, untrusted quotes to its direct parent `targetChatId` in the same Project. This starts a turn. The transfer itself leaves Git and source history unchanged. |
+
+Messages, delegation, handoffs and result transfers can run tools and incur
+provider charges. Supply a unique `clientTurnId` for each send, fork or
+delegation. Check activity after an uncertain outcome and reuse a key only for
+an identical retry.
+
+The server returns structured results alongside JSON text. A legacy array
+appears under `items` in the structured result. Existing callers can still
+use `list_conversations`, `list_sessions`, `read_conversation`,
+`search_conversations`, `get_session_digest`, `wait_for_session`,
+`start_conversation`, `steer_turn`, `interrupt_turn` and the `conversationId`
+form of `send_message`. Supply just one ID form.
 
 ##### Connect several Stations
 
@@ -1304,7 +1358,8 @@ To allow actions on one, grant that device **Delegation** on its Station and
 change just its argument to `--include=laptop:control`. Restart the MCP app
 after changing the configuration. Each profile must have its own keyring entry.
 
-Use `list_stations` to get connection names, configured access and availability.
+Use `list_stations` to get connection names, configured `access`, current
+`effectiveAccess` on available Stations, and availability.
 Use the exact connection name as `stationId` on every single-Station call,
 including writes. `search_stations` sends the query to every configured Station
 with the preview enabled. Check each result for failures and source coverage.

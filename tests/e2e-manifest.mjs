@@ -546,7 +546,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/start-files.spec.ts':
       'browser-local API and file fixtures installed before navigation; the spec writes nothing',
     'tests/task-first-home.spec.ts':
-      'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
+      'browser-local API fixtures installed before navigation; each invocation retains diagnostic JSON and PNGs, including separate desktop captures before and after resizing, under its own testInfo.outputPath',
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
@@ -875,6 +875,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'A chat with a name, a message, a file and a result did a Task’s work, and the Task was renamed and moved meanwhile. After its deletion every file and every table of the Station’s folder is searched for its words, also after a new start. Live because only the real Station has all its stores. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/minimal-host.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Owns an isolated Station and a stand-in engine. Withdraw starter layouts, answer a question in Chat, restart and stop the next turn through the live shell.',
     exceptions: [],
   },
   {
