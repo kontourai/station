@@ -2874,7 +2874,7 @@ describe('StationAgentAdapter', () => {
     },
     {
       name: 'unterminated overflow',
-      chunks: ['x'.repeat(64)],
+      chunks: ['x'.repeat(suffix.length + 3)],
       terminal: 'runtime.error',
     },
   ])(
