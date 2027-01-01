@@ -2903,8 +2903,8 @@ export class TaskGraphService {
 
   /** Non-persisting counterpart to `readTask` for capability intent binding. */
   readTaskView(taskId: string): TaskRecord | null {
-    return (
-      this.readStoreView().tasks.find((task) => task.id === taskId) ?? null
+    return this.loadStoreForRead(
+      (data) => data.tasks.find((task) => task.id === taskId) ?? null,
     );
   }
 
