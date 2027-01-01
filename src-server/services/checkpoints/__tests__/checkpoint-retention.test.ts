@@ -127,6 +127,50 @@ describe('CheckpointRetentionService', () => {
     ).resolves.toEqual(captured);
   });
 
+  it.each(['resolution', 'metadata'])(
+    'defers an over-limit sweep after a single Git %s failure',
+    async (stage) => {
+      const { repo, stationHome, index, refs, captured } =
+        await capturedThread();
+      const service = new CheckpointRetentionService(index, refs, stationHome, {
+        maxRefsPerThread: 2,
+      });
+      const run = git.execGit;
+      let failed = false;
+      const spy = vi
+        .spyOn(git, 'execGit')
+        .mockImplementation((args, options) => {
+          const command = git.gitSubcommand(args);
+          const reading =
+            stage === 'resolution'
+              ? command === 'cat-file' || command === 'rev-parse'
+              : command === 'log' || command === 'show';
+          if (reading && !failed) {
+            failed = true;
+            return Promise.reject(
+              Object.assign(new Error('Git timed out'), { killed: true }),
+            );
+          }
+          return run(args, options);
+        });
+      try {
+        await expect(service.sweepThread('thread-1')).resolves.toMatchObject({
+          status: 'deferred',
+          removed: 0,
+        });
+        expect(failed).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+      await expect(
+        refs.listCheckpointsForRetention({
+          repoDir: repo,
+          threadId: 'thread-1',
+        }),
+      ).resolves.toEqual(captured);
+    },
+  );
+
   it('reclaims excess real Git refs and keeps the live baseline readable', async () => {
     const { repo, stationHome, index, refs, captured } = await capturedThread();
     const service = new CheckpointRetentionService(index, refs, stationHome, {

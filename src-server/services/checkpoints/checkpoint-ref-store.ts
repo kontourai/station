@@ -766,7 +766,8 @@ export class CheckpointRefStore {
   }
 
   /** Only accept a complete, ordered set of ordinary checkpoint commits.
-   * Any uncertainty sends the group through the individual reader. */
+   * Unsupported refs use individual reads. Never retry a failed Git command
+   * into a successful sweep that could delete refs. */
   private async readRetentionBatch(
     repository: CheckpointRepository,
     threadId: string,
@@ -779,20 +780,39 @@ export class CheckpointRefStore {
       if (!ref || ref.includes('..')) return null;
       refs.push(ref);
     }
-    const git = (args: string[]) =>
-      execGit([...repository.repoArgs, ...args], {
-        cwd: repository.top,
-        timeout: this.gitTimeoutMs,
-      });
-    const resolved = await git(['rev-parse', '--revs-only', ...refs, '--']);
-    const commits = resolved.stdout.trimEnd().split('\n');
-    if (
-      resolved.stderr ||
-      commits.length !== ids.length ||
-      !commits.every((sha) => OBJECT_ID.test(sha)) ||
-      new Set(commits).size !== commits.length
-    )
-      return null;
+    const unreadable = new Error('checkpoint batch is not readable');
+    const git = async (args: string[], input?: string) => {
+      try {
+        return await execGit([...repository.repoArgs, ...args], {
+          cwd: repository.top,
+          timeout: this.gitTimeoutMs,
+          input,
+        });
+      } catch {
+        // Raw command errors can include repository paths and all ref names.
+        throw unreadable;
+      }
+    };
+    const resolved = await git(
+      ['cat-file', '--batch-check=%(objectname) %(objecttype) %(rest)'],
+      refs.map((ref) => `${ref} ${ref}\n`).join(''),
+    );
+    const rows = resolved.stdout.split('\n');
+    if (rows.pop() !== '' || rows.length !== ids.length) throw unreadable;
+    const commits: string[] = [];
+    for (const [i, row] of rows.entries()) {
+      if (row === `${refs[i]} missing`) {
+        throw new Error(`checkpoint ${ids[i]} is not readable`);
+      }
+      const [sha, type, ref, extra] = row.split(' ');
+      if (!OBJECT_ID.test(sha) || ref !== refs[i] || extra !== undefined)
+        throw unreadable;
+      if (type === 'commit') commits.push(sha);
+      else if (type !== 'blob' && type !== 'tree' && type !== 'tag')
+        throw unreadable;
+    }
+    if (resolved.stderr) throw unreadable;
+    if (new Set(commits).size !== ids.length) return null;
 
     // log only formats commits. show could emit arbitrary blob contents
     // into the record stream. Check every full id before using its metadata.
@@ -810,19 +830,16 @@ export class CheckpointRefStore {
       fields.pop() !== '' ||
       fields.length !== 3 * ids.length
     )
-      return null;
+      throw unreadable;
     const checkpoints: CapturedCheckpoint[] = [];
     for (const [i, checkpointId] of ids.entries()) {
       const commitSha = fields[3 * i];
       const treeSha = fields[3 * i + 1];
       const body = fields[3 * i + 2];
       const capturedAt = CAPTURED_AT.exec(body)?.[1];
-      if (
-        commitSha !== commits[i] ||
-        !OBJECT_ID.test(treeSha) ||
-        !body.startsWith(`station checkpoint ${refs[i]} (`) ||
-        !capturedAt
-      )
+      if (commitSha !== commits[i] || !OBJECT_ID.test(treeSha))
+        throw unreadable;
+      if (!body.startsWith(`station checkpoint ${refs[i]} (`) || !capturedAt)
         return null;
       checkpoints.push({
         checkpointId,
@@ -855,7 +872,7 @@ export class CheckpointRefStore {
             repository,
             input.threadId,
             group,
-          ).catch(() => null);
+          );
           if (batch) {
             checkpoints.push(...batch);
             continue;
