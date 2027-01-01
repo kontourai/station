@@ -72,7 +72,14 @@ export async function runPluginShare(
     throw new Error(
       `Expected one package and supported --key=value options for plugin ${action}.`,
     );
-  const target = resolveApiBaseDetailed(parsed);
+  const base = flag('base'),
+    upstream = flag('upstream'),
+    take = flag('take');
+  if ((base || upstream || take) && !(base && upstream))
+    throw new Error('Compare with both --base and --upstream.');
+  // Here --base names the original review directory, never a Station home.
+  const { base: _reviewBase, ...targetFlags } = parsed.flags;
+  const target = resolveApiBaseDetailed({ ...parsed, flags: targetFlags });
   if (target.source !== 'active-local' && target.source !== 'loopback')
     throw new Error('Use the active local Station for review transfer.');
   configureApiCredential(parsed, target.apiBase);
@@ -147,11 +154,6 @@ export async function runPluginShare(
     throw new Error(
       'Preview first. Supply both --out and --confirm to write a copy.',
     );
-  const base = flag('base'),
-    upstream = flag('upstream'),
-    take = flag('take');
-  if ((base || upstream || take) && !(base && upstream))
-    throw new Error('Compare with both --base and --upstream.');
   const update =
     base && upstream
       ? {
