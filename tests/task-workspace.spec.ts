@@ -240,11 +240,9 @@ test.describe
       await expect(
         page.getByText('Kept “local.md” as an immutable Task output.'),
       ).toBeVisible();
-      await expect(
-        page
-          .getByRole('list', { name: 'Task outputs' })
-          .getByText(/^sha256:[a-f0-9]{64}$/),
-      ).toBeVisible();
+      const outputs = page.getByRole('list', { name: 'Task outputs' });
+      await outputs.getByLabel('Details of local.md', { exact: true }).click();
+      await expect(outputs.getByText(/^sha256:[a-f0-9]{64}$/)).toBeVisible();
       // The output is a snapshot, not a pointer back into the worktree.
       writeFileSync(join(primaryRepo, 'local.md'), 'changed after promotion\n');
       rmSync(join(primaryRepo, 'local.md'));
