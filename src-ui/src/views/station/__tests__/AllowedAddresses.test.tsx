@@ -6,7 +6,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
   query: {
@@ -63,6 +63,7 @@ function renderAddresses(channel = admin()) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 11, 6) });
   vi.clearAllMocks();
   state.query.data = LIST;
   state.query.isPending = false;
@@ -70,6 +71,8 @@ beforeEach(() => {
   state.query.error = null;
   state.query.refetch.mockResolvedValue({});
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe('Allowed addresses', () => {
   it('lists each address with where it came from, and only an added one can be removed', ({
@@ -224,12 +227,7 @@ describe('Allowed addresses', () => {
         ...LIST,
         viewerCanChange: false,
         addresses: [
-          ...LIST.addresses.slice(0, 3),
-          {
-            origin: 'https://notes-box.example.net',
-            kind: 'added',
-            addedAt: new Date(2026, 10, 20, 12).getTime(),
-          },
+          ...LIST.addresses,
           {
             origin: 'https://old-box.example.net',
             kind: 'added',
@@ -237,16 +235,10 @@ describe('Allowed addresses', () => {
           },
         ],
       };
-      vi.useFakeTimers({ toFake: ['Date'] });
-      vi.setSystemTime(new Date(2026, 11, 6));
-      try {
-        renderAddresses();
-        expect(screen.getByText('Added Nov 20')).toBeTruthy();
-        expect(screen.getByText('Added Nov 20, 2025')).toBeTruthy();
-        expect(screen.queryByText(/Added by you/)).toBeNull();
-      } finally {
-        vi.useRealTimers();
-      }
+      renderAddresses();
+      expect(screen.getByText('Added Nov 20')).toBeTruthy();
+      expect(screen.getByText('Added Nov 20, 2025')).toBeTruthy();
+      expect(screen.queryByText(/Added by you/)).toBeNull();
     });
 
     it('asks the same question for every address, the one this page is on included', () => {

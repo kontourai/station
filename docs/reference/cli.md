@@ -1232,11 +1232,27 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
-The setup panel uses the connected loopback or HTTPS address
-and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
-For example, for a Station listening on port 3242, run this once and approve
-the matching number in Station.
+Give each app its own connection name. On a computer with a full desktop
+installation, choose **Pair this app** and approve the matching number in
+**Devices with access** or **Notifications**. Copy the command and arguments
+into the other app’s local stdio settings, or copy the JSON configuration.
+Keep each path together as one argument, including any spaces.
+
+The bundled server updates with Station, including Nightly. On Windows,
+disconnect the MCP server before updating so the installer can replace the
+running program. Reconnect the client after the update on any platform.
+
+If you already paired a dedicated device for this app, enter its connection
+name and replace the old MCP configuration once. The arguments include the
+desktop’s profile directory. Copy the new paths if you move the installation
+or switch release channels. If the credential is missing or revoked, pair
+under a new name and replace the configuration in your client.
+
+For a client on another computer, connect to Station over HTTPS and select
+**Use Station CLI instead**. The CLI instructions also work from the web,
+mobile, client-only builds and AppImage. Install the CLI on the computer
+running the MCP client. For a local Station listening on port 3242, run this
+once and approve the matching number in Station.
 
 ```bash
 station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242
@@ -1276,6 +1292,17 @@ follows it.
 | `get_chat_lineage` | Follow visible fork and delegation relationships. Use `ancestors`, `descendants` or `both` and a depth of 1–8 (default 2). Session handoffs stay inside the chat. |
 | `wait_for_chat` | Observe the current execution for up to 20 seconds. A timeout leaves it running. Pass back the observed `sessionId` with `afterEventCursor`. Start a fresh wait if `sessionChanged` is true. |
 | `get_task_status` | Inspect a delegated child's outcome and pending requests by child chat ID. |
+
+An externally attached chat can have a readable transcript without an
+assigned Station agent. When only its read-only session is available,
+`read_chat` reports read-only access and `get_chat_lineage` marks coverage
+as partial because fork metadata is missing. `wait_for_chat` can observe
+that session when its identity matches the chat. It grants no control.
+
+Check `messageCountSource` before comparing counts. Runtime inventory
+estimates messages from turn starts and completions. For the number of
+readable messages, use the `transcript` count from `read_chat` or the focus
+chat in `get_chat_lineage`.
 
 For example, send these arguments to `read_chat` after replacing the example
 ID with a chat returned by `list_chats`.
