@@ -88,17 +88,29 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       });
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const [reviewResponse] = await Promise.all([
+    const [reviewResponse, screenResponse] = await Promise.all([
       page.waitForResponse(
         (response) =>
           /\/api\/tasks\/[^/]+\/review$/.test(
             new URL(response.url()).pathname,
           ) && response.request().method() === 'GET',
       ),
+      prefix === 'screens'
+        ? page.waitForResponse(
+            (response) =>
+              /\/api\/tasks\/[^/]+\/review\/captures\/[^/]+\/content$/.test(
+                new URL(response.url()).pathname,
+              ) && response.request().method() === 'GET',
+          )
+        : undefined,
       page.goto(reviewUrl),
     ]);
     expect(reviewResponse.ok()).toBe(true);
     await reviewResponse.finished();
+    if (screenResponse) {
+      expect(screenResponse.ok()).toBe(true);
+      expect(await screenResponse.finished()).toBeNull();
+    }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByRole('article', { name: /^Thread \d+$/ }).first(),
