@@ -10,6 +10,7 @@ import {
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
+  openAnswerDelivery,
   openChatRegion,
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -160,10 +161,7 @@ test.describe('buffered answer delivery (#585)', () => {
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
 
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
-    const delivery = page.getByLabel('Answer delivery');
+    const delivery = await openAnswerDelivery(page);
     const originalStationDelivery = await readStationAnswerDelivery(page);
     const savedChoice = page.waitForResponse(
       (response) =>
@@ -180,7 +178,8 @@ test.describe('buffered answer delivery (#585)', () => {
       originalStationDelivery,
     );
     await expect(delivery).toHaveValue('buffered');
-    await page.getByRole('button', { name: 'Done' }).click();
+    await page.goBack();
+    await openChatRegion(page);
 
     await emit(page, 'session.started', { sessionId: SESSION_ID });
     await emit(page, 'turn.started', { prompt: 'Buffer this answer.' });
@@ -250,9 +249,11 @@ test.describe('buffered answer delivery (#585)', () => {
       payload: { toolName: 'read_file' },
     });
     await expect(transcript).toContainText('Visible at approval boundary.');
-    await expect(
-      page.getByRole('button', { name: 'This chat — Needs approval' }),
-    ).toBeVisible();
+    const waiting = page.getByRole('button', {
+      name: 'Details — Waiting',
+      exact: true,
+    });
+    await expect(waiting).toBeVisible();
 
     await emit(page, 'content.text-delta', {
       itemId: 'answer-1',
@@ -270,9 +271,7 @@ test.describe('buffered answer delivery (#585)', () => {
       requestId: 'approval-1',
       status: 'approved',
     });
-    await expect(
-      page.getByRole('button', { name: 'This chat — Needs approval' }),
-    ).toBeHidden();
+    await expect(waiting).toBeHidden();
     await expect(
       transcript.locator('p').filter({ hasText: /^Visible at / }),
     ).toHaveText([
@@ -292,12 +291,11 @@ test.describe('buffered answer delivery (#585)', () => {
     await settleBrowserFrames(page);
     await expect(transcript).not.toContainText('Flushed by disabling.');
 
-    await page
-      .getByRole('button', { name: 'Chat settings', exact: true })
-      .click();
-    await page.getByLabel('Answer delivery').selectOption('token');
+    await openAnswerDelivery(page);
+    await delivery.selectOption('token');
+    await page.goBack();
+    await openChatRegion(page);
     await expect(transcript).toContainText('Flushed by disabling.');
-    await page.getByRole('button', { name: 'Done' }).click();
 
     await emit(page, 'content.text-delta', {
       turnId: 'turn-buffered-2',

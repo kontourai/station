@@ -176,7 +176,11 @@ export function hiddenHostEnginesEnv(
 let runner;
 export function isolatedRunnerEnv(names = []) {
   if (!runner) {
-    runner = hiddenHostEnginesEnv(withValidatedNodePath());
+    // A nested suite verifies the Actions mount against its real checkout
+    // before trusting that directory in its own temporary Git config.
+    runner = hiddenHostEnginesEnv(withValidatedNodePath(), undefined, [
+      'GITHUB_WORKSPACE',
+    ]);
     process.once('exit', () => {
       rmSync(runner.remove, { recursive: true, force: true });
     });
