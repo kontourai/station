@@ -68,11 +68,31 @@ async function readProof(
         driver.execute(
           () =>
             location.protocol === 'tauri:' &&
-            document.readyState === 'complete',
+            Boolean(document.querySelector('main .start-composer textarea')),
         ),
-      { timeout: 60_000, timeoutMsg: 'Packaged WebView did not load.' },
+      {
+        timeout: 60_000,
+        timeoutMsg: 'Packaged local Station did not reach Home.',
+      },
     );
     await driver.navigateApp('/connections/computers');
+    // The local Station stays active. Preparing a key must not select the route.
+    async function assertRouteNeedsSetup() {
+      const routes = await driver.execute(() =>
+        Array.from(
+          document.querySelectorAll(
+            'section[aria-label="Saved broker routes"] .connections-computers__row',
+          ),
+          (row) => ({
+            name: row.querySelector('.page-row__label')?.textContent?.trim(),
+            status: row
+              .querySelector('.connections-computers__state')
+              ?.textContent?.trim(),
+          }),
+        ),
+      );
+      assert.deepEqual(routes, [{ name: route.name, status: 'Setup needed' }]);
+    }
     let prepare: string | undefined;
     await driver.waitUntil(
       async () => {
@@ -87,6 +107,7 @@ async function readProof(
       },
     );
     assert.ok(prepare);
+    await assertRouteNeedsSetup();
     await driver.clickElement(prepare);
     await driver.waitUntil(
       async () =>
@@ -137,13 +158,7 @@ async function readProof(
         document.querySelector('.relay-route-key-approval')?.textContent ?? '',
     );
     assert.match(trustStatus, /Station needs confirmation/u);
-    const routeStatus = await driver.execute(
-      () =>
-        document.querySelector(
-          'section[aria-label="Saved broker routes"] .connections-computers__state',
-        )?.textContent ?? '',
-    );
-    assert.equal(routeStatus.trim(), 'In use · setup needed');
+    await assertRouteNeedsSetup();
     return { publicKey, thumbprint: metadata['Key thumbprint'] };
   } finally {
     await fixture.stop();
