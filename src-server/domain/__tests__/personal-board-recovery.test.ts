@@ -101,14 +101,14 @@ function seed(
   const bytes = `${JSON.stringify(layout, null, 2)}\n`;
   writeFileSync(source, bytes);
   const hash = (s: string) => createHash('sha256').update(s).digest('hex');
-  const folder = join(
+  const tempBackupDir = join(
     home,
     'layouts',
     'personal-board-recovery',
     hash(principal.id),
   );
-  const backup = join(folder, `${hash(slug)}.${hash(bytes)}.json`);
-  return { source, bytes, folder, backup };
+  const backup = join(tempBackupDir, `${hash(slug)}.${hash(bytes)}.json`);
+  return { source, bytes, tempBackupDir, backup };
 }
 
 function routes(home: string, principal: typeof alice, member = true) {
@@ -188,7 +188,9 @@ test('upgrade preserves mixed and draft-only work per owner, ordinary tabs and P
     [
       'complete.json',
       'inventory.json',
-      ...[desk.folder, draft.folder].map((p) => p.slice(root.length + 1)),
+      ...[desk.tempBackupDir, draft.tempBackupDir].map((p) =>
+        p.slice(root.length + 1),
+      ),
     ].sort(),
   );
   const manifest = readFileSync(join(root, 'inventory.json'), 'utf8');
@@ -229,7 +231,7 @@ test('upgrade preserves mixed and draft-only work per owner, ordinary tabs and P
     expect(JSON.parse(readFileSync(item.backup, 'utf8'))).toEqual({
       bytes: item.bytes,
     });
-    expect(readdirSync(item.folder)).toHaveLength(1);
+    expect(readdirSync(item.tempBackupDir)).toHaveLength(1);
     if (process.platform !== 'win32')
       expect(lstatSync(item.backup).mode & 0o077).toBe(0);
   }
@@ -267,7 +269,7 @@ test('upgrade preserves mixed and draft-only work per owner, ordinary tabs and P
   const before = lstatSync(desk.backup).ino;
   await runStartupMigrations(home);
   expect(lstatSync(desk.backup).ino).toBe(before);
-  expect(readdirSync(desk.folder)).toHaveLength(1);
+  expect(readdirSync(desk.tempBackupDir)).toHaveLength(1);
 });
 
 test('a revoked Project subject stays hidden and its owner can still erase the private copy', async () => {
@@ -346,7 +348,7 @@ test('interrupted staging resumes once without overwriting a verified copy', asy
   const first = seed(home, 'a', { dashboard });
   const second = seed(home, 'b', { dashboardProposal });
   const root = join(home, 'layouts', 'personal-board-recovery');
-  mkdirSync(first.folder, { recursive: true, mode: 0o700 });
+  mkdirSync(first.tempBackupDir, { recursive: true, mode: 0o700 });
   mkdirSync(second.backup);
   expect(await stagePersonalBoardRecovery(home)).toBe('refused');
   expect(existsSync(first.backup)).toBe(true);
@@ -362,7 +364,7 @@ test('interrupted staging resumes once without overwriting a verified copy', asy
   expect(JSON.parse(readFileSync(second.backup, 'utf8')).bytes).toBe(
     second.bytes,
   );
-  expect(readdirSync(first.folder)).toHaveLength(2);
+  expect(readdirSync(first.tempBackupDir)).toHaveLength(2);
 });
 
 test('deletion during interrupted recovery removes only this owner’s partial copy', async () => {
@@ -370,7 +372,7 @@ test('deletion during interrupted recovery removes only this owner’s partial c
   const mine = seed(home, 'desk', { dashboardProposal });
   const peer = seed(home, 'desk', { dashboardProposal }, bob);
   const partial = (item: typeof mine) => {
-    mkdirSync(item.folder, { recursive: true, mode: 0o700 });
+    mkdirSync(item.tempBackupDir, { recursive: true, mode: 0o700 });
     const file = `${item.backup}.123.${randomUUID()}.tmp`;
     writeFileSync(file, item.bytes.slice(0, -8));
     return file;
@@ -408,7 +410,7 @@ test.each(['source', 'copy', 'owner'] as const)(
     expect(await stagePersonalBoardRecovery(home)).toBe('refused');
     expect(readFileSync(path, 'utf8')).toBe(next);
     expect(existsSync(receipt)).toBe(false);
-    expect(readdirSync(item.folder)).toHaveLength(1);
+    expect(readdirSync(item.tempBackupDir)).toHaveLength(1);
   },
 );
 
