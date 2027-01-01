@@ -12,8 +12,9 @@ history are deleted. This is a prelaunch change to the default catalog.
 At Station `dccb282c341`, an empty temporary home with
 `@kontourai/flow-agents@11.5.1` disclosed 26 Skills in 5,711 characters when
 the selection was omitted. With no package roots the same service disclosed
-zero characters. All rows below come from that version. Their source paths
-are relative to the package. Append the name and `/SKILL.md` to each heading.
+zero characters. Each table lists a directory in that package. For example,
+the Builder Skill named `deliver` lives at
+`@kontourai/flow-agents/kits/builder/skills/deliver/SKILL.md`.
 Counts are JavaScript string lengths of the **single selected** catalog
 (including instructions) and activated body. Each row used the same path.
 
@@ -36,7 +37,9 @@ the instructions. They are not grants. Optional means use only for the named
 practice. Author examples require adaptation. Retired applies to automatic
 Station distribution only. No entry has comparative evidence for recommendation.
 
-### General — `skills/`
+### General
+
+Package directory `@kontourai/flow-agents/skills/`
 
 | Skill | Catalog / body | Disposition | Evidence and replacement |
 | --- | ---: | --- | --- |
@@ -47,7 +50,9 @@ Station distribution only. No entry has comparative evidence for recommendation.
 | github-cli | 435 / 2802 | Optional | Requires GitHub CLI access. Keep provider operations in the configured GitHub integration. |
 | search-first | 467 / 2547 | Optional | Suggests external registries and installation. Try the narrower [local search example](../../examples/search-before-building/skills/search-before-building/SKILL.md). |
 
-### Builder — `kits/builder/skills/`
+### Builder
+
+Package directory `@kontourai/flow-agents/kits/builder/skills/`
 
 | Skill | Catalog / body | Disposition | Evidence and replacement |
 | --- | ---: | --- | --- |
@@ -71,7 +76,9 @@ Station distribution only. No entry has comparative evidence for recommendation.
 | tdd-workflow | 498 / 2650 | Optional | Requires test-first evidence through plan and execution. Choose Builder's test-first profile. |
 | verify-work | 489 / 8111 | Optional | Records command evidence in a trust bundle. Use Builder verification for the selected run. |
 
-### Knowledge — `kits/knowledge/skills/`
+### Knowledge
+
+Package directory `@kontourai/flow-agents/kits/knowledge/skills/`
 
 | Skill | Catalog / body | Disposition | Evidence and replacement |
 | --- | ---: | --- | --- |
