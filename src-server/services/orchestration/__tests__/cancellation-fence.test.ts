@@ -188,6 +188,85 @@ test('a stale cancellation target cannot commit a request or subtree stop intent
   }
 });
 
+function unprojectedStops(parent: string) {
+  const path = join(makeTempDir('cascade-recovery-'), 'events.sqlite');
+  const store = new EventStore(path);
+  const base = {
+    provider: 'codex',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  } as const;
+  try {
+    store.appendEvent({
+      ...base,
+      eventId: 'cancel',
+      threadId: 'leaf',
+      sessionId: 'leaf',
+      method: 'session.cancellation-requested',
+      action: 'cancel',
+    });
+    const session = { ...base, threadId: parent, sessionId: parent };
+    store.appendEvent({
+      ...session,
+      eventId: 'start',
+      method: 'session.started',
+    });
+    store.reserveOwnershipStart('starting', {
+      stationDelegationProvenance: 'caller-derived',
+      delegation: { parentSessionId: parent },
+    });
+    store.appendEvent({
+      ...session,
+      eventId: 'exit',
+      method: 'session.exited',
+      reason: 'stopped',
+    });
+  } finally {
+    store.close();
+  }
+  const db = new DatabaseSync(path);
+  try {
+    db.exec(`DELETE FROM orchestration_cancellation_fences;
+      DELETE FROM orchestration_cascade_stop_intents;`);
+  } finally {
+    db.close();
+  }
+  return path;
+}
+
+test('reopen recovers a leaf request and a reserved child in trigger order', () => {
+  const store = new EventStore(unprojectedStops('parent'));
+  try {
+    expect(store.pendingCascadeStops()).toMatchObject([
+      { parentId: 'leaf', childId: 'leaf', terminalId: 'cancel' },
+      { parentId: 'parent', childId: 'starting', terminalId: 'exit' },
+    ]);
+  } finally {
+    store.close();
+  }
+});
+
+test('a malformed terminal decoding to a reserved parent fails recovery atomically', () => {
+  const path = unprojectedStops('parent\uFFFD');
+  const db = new DatabaseSync(path);
+  try {
+    // SQLite compares the raw bytes, but the driver decodes invalid UTF-8 as U+FFFD.
+    db.exec(
+      `UPDATE orchestration_events SET thread_id = 'parent' || x'FF' WHERE id = 'exit'`,
+    );
+    expect(() => new EventStore(path)).toThrow(
+      'Cascade parent terminal is unavailable',
+    );
+    expect(
+      db.prepare('SELECT * FROM orchestration_cascade_stop_intents').all(),
+    ).toEqual([]);
+    expect(
+      db.prepare('SELECT * FROM orchestration_cancellation_fences').all(),
+    ).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
 test('a durable parent terminal records one child stop intent and fence across reopen', () => {
   const path = join(makeTempDir('cascade-intent-'), 'events.sqlite');
   const store = new EventStore(path);
