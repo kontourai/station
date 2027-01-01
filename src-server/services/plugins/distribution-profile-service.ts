@@ -729,7 +729,8 @@ export class DistributionProfileService {
     return result;
   }
 
-  private pluginIsAllowed(pluginName: string): boolean {
+  /** Source policy only. Inclusion never grants permission to load a plugin. */
+  pluginIsAllowed(pluginName: string): boolean {
     return this.profile.registrySources.some(
       (source) =>
         source.kind === 'local' &&

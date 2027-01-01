@@ -1,0 +1,7 @@
+{
+  "revision": "87d0816b07f43edbdd49f3e32de61c09f21a0d66",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"Added test-audit authoring-gate and test-proliferation discipline to Test evidence and tightened Start here/Landing/Review prose to remain within ROOT_BUDGET (6100/6144 bytes, 1491/1536 tokens) while preserving all universal markers, links, and governance block. Verified with node scripts/agent-instructions-gate.mjs and scripts/__tests__/agent-instructions-gate.test.ts (12/12 pass).","inputs":["AGENTS.md"]}
+  ]
+}

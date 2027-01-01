@@ -879,6 +879,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/minimal-host.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Owns an isolated Station and a stand-in engine. Withdraw starter layouts, answer a question in Chat, restart and stop the next turn through the live shell.',
+    exceptions: [],
+  },
+  {
     path: 'tests/restart-while-asked.spec.ts',
     bucket: 'extended',
     surface: 'Chat / Orchestration',

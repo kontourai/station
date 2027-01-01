@@ -52,7 +52,15 @@
 
     "src-ui/src/views/work-follow-up/ReviewObservation.tsx",
 
-    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"
+    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx",
+
+    "src-server/runtime/__tests__/minimal-host-startup.test.ts",
+
+    "tests/minimal-host.spec.ts",
+
+    "src-server/routes/plugins/plugin-home-role-routes.ts",
+
+    "src-server/services/plugins/workspace-home-role-service.ts"
   ],
 
   "checks": [

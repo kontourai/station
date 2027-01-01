@@ -189,3 +189,69 @@ Customize › Tools › Add tool server › From the list. [Source management](.
 adds catalogs; it does not grant, install or enable every entry. Distribution
 profiles still decide which installed layouts a Project can use. Removing or
 disabling a marketplace preserves installed packages and profile policy.
+
+## Reproduce the minimal host check
+
+To try the layout policy yourself, set `"distributionProfile": "minimal"` in
+an [isolated Station home's](development.md) `config/app.json` and restart.
+Keep the same build when comparing it with `standard`. In an authenticated
+session, inspect `/api/registry/layouts` and `/api/plugins/home-role` together.
+A healthy minimal home has no starter layouts and resolves both built-in slots.
+
+The profile also limits which installed plugin panes can hold Home. After a
+restart that excludes the source, the pane leaves the picker, new requests
+for it fail and the existing override lapses. Station keeps the grant file.
+Restoring eligibility can restore the override if the original approval
+still matches. Revoke the grant to forget that choice. Excluding a source
+does not uninstall a package or stop its code.
+
+From a checkout with [development dependencies](development.md) installed,
+run the following checks. They create temporary homes and use loopback ports.
+
+```sh
+npm run test:focused -- src-server/runtime/__tests__/minimal-host-startup.test.ts
+npm run build:connect
+npm run typecheck:e2e
+npm run test:fixtures:check
+npm run test:e2e:extended -- --spec=tests/minimal-host.spec.ts
+npm run test:e2e:product -- --spec=tests/shell-safe-mode.spec.ts
+```
+
+The [runtime check](../../src-server/runtime/__tests__/minimal-host-startup.test.ts)
+records the identifiers returned by each inventory route in test annotations.
+It compares fresh homes with a used home containing a Task note, a separate
+account and an earlier Home grant. It checks a stale Coding request and a chat
+start without a configured engine. To withdraw optional sources it switches
+`registryUrl` to a local catalog offering one replacement, sets
+`STATION_MCP_CURATED_REGISTRY=off` and points `FLOW_AGENTS_SKILLS_ROOT` at a
+missing directory. It then admits local packages only, installs and removes
+each author's test pane in turn and reopens the same work after restart.
+
+The [browser check](../../tests/minimal-host.spec.ts) changes only the layout
+profile. It uses a local stand-in engine for a question, an answer, a return
+from Settings to the saved Session and a stopped turn. The
+[Safe mode check](../../tests/shell-safe-mode.spec.ts) separately exercises
+shell recovery when a required surface fails.
+
+### What to look for
+
+The following is a snapshot of the December 30, 2026 checkout before the
+remaining extractions. Counts can change as content moves.
+
+| Surface | Observed on both fresh profiles unless noted | Why |
+| --- | --- | --- |
+| Layouts and slots | Standard had three installed layouts plus Review on offer. Minimal had no layouts. Both had Home and Chat. | The profile filters layout sources. The shell supplies the two defaults. |
+| Skills | 26 at `/api/skills` | The [source resolver](../../src-server/services/flow/flow-agents-skills-source.ts) discovers the installed Flow Agents package and its kits. |
+| Agents and templates | Station at `/api/agents` and Coding, Research and Chat at `/api/templates?type=agent` | The host supplies an Agent and starter templates independently of layouts. |
+| Plugin offers | 13 at `/api/registry/plugins`, none installed at `/api/plugins` | The fallback [example manifest](../../examples/registry/default.json) and [sibling catalog](../../examples/registry/kontour.json) supply six and seven entries respectively. |
+| Tool suggestions | 20 at `/api/registry/integrations` | Nine host entries, six manifest entries and five curated suggestions. The nine remained after withdrawal. |
+| Task prompts | A linked work item adds tracker guidance | The [brief builder](../../src-server/services/projects/task-brief.ts) includes it directly. This is a source observation. |
+
+An offer or a discovered Skill alone says nothing about execution, selection
+or consent. The checks leave Skill selection (#7166), bundled source enrollment
+(#7167), tracker guidance (#7168), Task tabs (#7169) and template extraction
+(#7154) to their respective owners. They use local example packages with inert
+bundles and a seeded earlier grant. They do not verify publisher identity,
+a signed distribution (#3004), a real model, network isolation, or the fate
+of every outstanding approval. The runtime check exercises a stale layout
+request separately from the browser's valid saved Session link.
