@@ -82,9 +82,16 @@ export function ReviewExample({ draft }: { draft: WorkReviewDraft }) {
               </strong>
             )}
             {row.title} ·{' '}
-            {order === 'oldest-first'
-              ? `Blocked since ${row.waitSince?.slice(0, 10)}`
-              : `Waiting chats · ${row.linkedPullWaits?.count}`}
+            {order === 'oldest-first' ? (
+              <>
+                Blocked since{' '}
+                <time dateTime={row.waitSince ?? undefined}>
+                  {row.waitSince?.slice(0, 10)}
+                </time>
+              </>
+            ) : (
+              `Waiting chats · ${row.linkedPullWaits?.count}`
+            )}
           </li>
         ))}
       </ol>

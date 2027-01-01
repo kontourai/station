@@ -10,6 +10,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { Dialog } from '../../components/Dialog';
@@ -123,6 +124,12 @@ function valueLabel<K extends keyof WorkReviewDraft>(
 ) {
   const options: Record<string, string> = choices[key];
   return options[draft[key]];
+}
+
+// The phone sheet may be scrolled to the last choice when the preview replaces it.
+function focusChanges(heading: HTMLHeadingElement | null) {
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView?.({ block: 'nearest' });
 }
 
 function EditReview({
@@ -291,14 +298,14 @@ function EditReview({
           {review ? (
             <>
               <div aria-live="polite">
-                <strong>
+                <h3 key={base.revision} ref={focusChanges} tabIndex={-1}>
                   {latest.isSuccess && 'Compared with latest · '}
                   {changed.length
                     ? 'Changes'
                     : base.current
                       ? 'Saved choices'
                       : 'No saved draft'}
-                </strong>
+                </h3>
                 <ul>
                   {(changed.length ? changed : fields).map((key) => (
                     <li key={key}>
@@ -365,23 +372,35 @@ function EditReview({
                   </small>
                 </LastingState>
               )}
-              <div className="work-actions">
-                <Button onClick={() => update(weeklyReview)}>
-                  Copy weekly starter
-                </Button>
-                {base.previous && (
-                  <Button
-                    onClick={() => base.previous && update(base.previous)}
-                  >
-                    Restore previous draft
+              <ActionRow
+                primaryFirst
+                primary={
+                  <Button onClick={() => update(weeklyReview)}>
+                    Copy weekly starter
                   </Button>
-                )}
-                {changed.length > 0 && (
-                  <Button onClick={() => update(original)}>
-                    Reset changes
-                  </Button>
-                )}
-              </div>
+                }
+                secondary={
+                  base.previous && (
+                    <Button
+                      onClick={() => base.previous && update(base.previous)}
+                    >
+                      Restore previous draft
+                    </Button>
+                  )
+                }
+                overflowLabel="More draft actions"
+                overflow={
+                  changed.length
+                    ? [
+                        {
+                          key: 'reset',
+                          label: 'Reset changes',
+                          onSelect: () => update(original),
+                        },
+                      ]
+                    : []
+                }
+              />
               <div className="review-draft__choices">
                 {fields.map((key) => (
                   <div key={key} className="work-note">

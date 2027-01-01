@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonList } from '../../components/state';
@@ -21,11 +22,27 @@ export default function WorkFollowUpEntry({
   if (!scope?.isCurrent()) return null;
   return (
     <div>
-      <Button aria-expanded={open} onClick={() => setOpen(!open)}>
-        {open ? 'Hide follow-ups' : 'Follow-ups'}
-      </Button>
-      <Button onClick={() => setDialog('review')}>Review blocked Tasks…</Button>
-      <Button onClick={() => setDialog('draft')}>Draft review…</Button>
+      <ActionRow
+        primaryFirst
+        primary={
+          <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+            {open ? 'Hide follow-ups' : 'Follow-ups'}
+          </Button>
+        }
+        secondary={
+          <Button onClick={() => setDialog('review')}>
+            Review blocked Tasks…
+          </Button>
+        }
+        overflowLabel="More review actions"
+        overflow={[
+          {
+            key: 'draft',
+            label: 'Draft review…',
+            onSelect: () => setDialog('draft'),
+          },
+        ]}
+      />
       {dialog === 'draft' && (
         <LazyBoundary
           load={loadDraft}

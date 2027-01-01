@@ -1219,7 +1219,7 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 ### Draft a private review
 
 On a personal Station, turn on **Work map** in **Settings → Advanced →
-Feature previews**. Open **All Tasks → Draft review…** to
+Feature previews**. Open **All Tasks → More review actions (⋯) → Draft review…** to
 start without a chat or model. **Copy weekly starter** proposes a review
 of blocked Tasks with a coordinator, a release reviewer and the Project plan.
 
@@ -1238,7 +1238,8 @@ Customer impact and internal tooling need a source. Unknowns stay visible.
 3. **Save inactive** keeps one private draft on this Station. It grants
    nothing, installs no Skills and schedules no work. Turning off Work map
    hides the draft and keeps it for when you return.
-4. Reopen from **All Tasks**. **Restore previous draft** previews the last
+4. Reopen from **All Tasks → More review actions (⋯)**.
+   **Restore previous draft** previews the last
    saved choices. Review and save to finish. After an interrupted save, retry
    the same choices. If another device saved first, choose **Compare latest**
    and check the differences.
@@ -1246,7 +1247,7 @@ Customer impact and internal tooling need a source. Unknowns stay visible.
 Choose **Preview draft → Ranking and view** to copy a sentence with just the
 ranking and destination. This works with oldest block or most waiting chats
 first. Nothing is sent automatically. On their own Station the recipient can
-use the sentence in chat or open **Draft review…** from **All Tasks** and
+use the sentence in chat or open **Draft review…** under **More review actions** and
 select those choices directly. The sentence carries no package, Project,
 agent, tool, filter, schedule or list presentation.
 

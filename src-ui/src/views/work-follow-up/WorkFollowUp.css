@@ -173,6 +173,16 @@
   grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
   align-items: start;
 }
+.review-draft h3 {
+  margin: 0;
+  scroll-margin-block-start: var(--k-space-4);
+}
+.review-draft :is(ol, ul) {
+  padding-inline-start: var(--k-space-5);
+}
+.review-draft time {
+  white-space: nowrap;
+}
 .review-draft summary {
   cursor: pointer;
   max-inline-size: 100%;

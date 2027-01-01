@@ -446,7 +446,12 @@ for (const width of [320, 390, 1440]) {
       await page.goto('http://station.test/');
       await page.addStyleTag({ content: css });
       await page.addScriptTag({ content: script });
-      await page.getByRole('button', { name: 'Draft review…' }).press('Enter');
+      await page
+        .getByRole('button', { name: 'More review actions' })
+        .press('Enter');
+      await page
+        .getByRole('menuitem', { name: 'Draft review…' })
+        .press('Enter');
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
       await dialog
@@ -469,6 +474,12 @@ for (const width of [320, 390, 1440]) {
       ).toBeLessThanOrEqual(1);
       await page.screenshot({ path: testInfo.outputPath('draft.png') });
       await dialog.getByRole('button', { name: 'Review changes' }).click();
+      const heading = dialog.getByRole('heading', {
+        name: 'Changes',
+        exact: true,
+      });
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await expect(heading).toBeFocused();
       await expect(
         dialog.getByRole('list').last().getByRole('listitem').first(),
       ).toContainText('Release notes');
@@ -548,9 +559,10 @@ managed(
     }
     const dialog = page.getByRole('dialog');
     const open = async () => {
-      const trigger = page.getByRole('button', { name: 'Draft review…' });
+      const trigger = page.getByRole('button', { name: 'More review actions' });
       await expect(trigger).toBeVisible({ timeout: 30_000 });
       await trigger.click();
+      await page.getByRole('menuitem', { name: 'Draft review…' }).click();
     };
     async function save(width: number) {
       await dialog.getByRole('button', { name: 'Review changes' }).click();
