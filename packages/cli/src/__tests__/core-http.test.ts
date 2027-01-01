@@ -3385,12 +3385,14 @@ describe('CLI core commands over HTTP', () => {
   }, 3000);
 
   test('#168 consumeSseFrames extension: onSnapshot fires for the snapshot frame and threadId-scoped filtering is unchanged (regression for sendMessage/watchApprovalEvents callers)', async () => {
-    function sseResponse(frames: string[]): Response {
+    function sseResponse(frames: (string | Uint8Array)[]): Response {
       const encoder = new TextEncoder();
       const stream = new ReadableStream<Uint8Array>({
         start(controller) {
           for (const frame of frames) {
-            controller.enqueue(encoder.encode(frame));
+            controller.enqueue(
+              typeof frame === 'string' ? encoder.encode(frame) : frame,
+            );
           }
           controller.close();
         },
@@ -3398,9 +3400,12 @@ describe('CLI core commands over HTTP', () => {
       return new Response(stream);
     }
 
-    const snapshotFrame = `data: ${JSON.stringify({
-      sessions: [{ threadId: 'thread-a' }],
-    })}\n\n`;
+    const session = { threadId: 'thread-a', title: `${'x'.repeat(2100)}🙂` };
+    const snapshotFrame = `event: orchestration:snapshot\ndata: ${JSON.stringify(
+      {
+        sessions: [session],
+      },
+    )}\n\n`;
     const threadAFrame = `data: ${JSON.stringify({
       threadId: 'thread-a',
       method: 'turn.started',
@@ -3430,9 +3435,16 @@ describe('CLI core commands over HTTP', () => {
     // threadId supplied AND onSnapshot supplied: the snapshot frame reaches
     // onSnapshot instead of onFrame; per-thread filtering is unchanged.
     const snapshots: Array<Array<Record<string, unknown>>> = [];
+    // Split the UTF-8 title and the frame delimiter across one-byte reads,
+    // then deliver both events in the same read. An unfinished tail is ignored.
+    const bytes = new TextEncoder().encode(snapshotFrame.slice(0, -1));
+    const response = sseResponse([
+      ...Array.from(bytes, (byte) => Uint8Array.of(byte)),
+      `\ndata: [DONE]\n\n${threadBFrame}${threadAFrame}data: {`,
+    ]);
     const scopedFramesWithSnapshot: Array<Record<string, unknown>> = [];
     await consumeSseFrames({
-      response: sseResponse([snapshotFrame, threadAFrame, threadBFrame]),
+      response,
       threadId: 'thread-a',
       signal: new AbortController().signal,
       onSnapshot: (sessions) => snapshots.push(sessions),
@@ -3441,7 +3453,8 @@ describe('CLI core commands over HTTP', () => {
         return undefined;
       },
     });
-    expect(snapshots).toEqual([[{ threadId: 'thread-a' }]]);
+    expect(response.body?.locked).toBe(false);
+    expect(snapshots).toEqual([[session]]);
     expect(scopedFramesWithSnapshot).toEqual([
       { threadId: 'thread-a', method: 'turn.started' },
     ]);
