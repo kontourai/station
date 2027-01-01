@@ -39,13 +39,13 @@ export default function WorkReview(props: Props) {
   const { navigate } = useNavigationActions();
   const initial = saved && savedReview(saved);
   const fallback = !enabled
-    ? 'Enable Work map in Feature previews to review blocked Tasks.'
+    ? 'Work map is off. Turn it on in settings.'
     : !online
       ? 'Offline. Reconnect to check access.'
       : !scope?.isCurrent()
         ? 'Reconnect to this Station.'
         : saved && !initial
-          ? 'This view is incompatible. Choose a Project in All Tasks.'
+          ? 'This view is incompatible. Open the Task list to choose a Project.'
           : null;
   if (fallback || !scope)
     return (

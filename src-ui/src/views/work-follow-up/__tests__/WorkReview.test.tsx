@@ -346,7 +346,7 @@ test('no Project read for mismatched subjects, unknown definitions or disabled p
   }).unmount();
   host.enabled = false;
   mount({ saved });
-  expect(screen.getByText(/Enable Work map/)).toBeTruthy();
+  expect(screen.getByText(/Work map is off/)).toBeTruthy();
   expect(requests).not.toHaveBeenCalled();
 });
 
