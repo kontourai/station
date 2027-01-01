@@ -32,7 +32,7 @@ describe('agents view utils', () => {
     ).toMatchObject({ skills: [] });
   });
   test('changing engines never opts an unassigned agent into connection defaults', () => {
-    const saved = formFromAgent({ name: 'Writer' });
+    const saved = formFromAgent({ slug: 'writer', name: 'Writer' });
     expect(
       buildAgentUpdatePayload(
         {
