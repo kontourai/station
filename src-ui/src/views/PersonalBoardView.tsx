@@ -26,6 +26,9 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   const { updateParams } = useNavigationActions();
   const setActiveTabId = (tab: string) => updateParams({ tab });
 
+  if (board?.config.workReview !== undefined)
+    return <SavedWorkReview query={query} slug={boardSlug} />;
+
   const layout = layoutWorkspaceShape(board, {
     annotateAgentRef: (item) => item,
     reviewPluginAction: (item) => item,
@@ -56,9 +59,6 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
       />
     );
   }
-
-  if (board.config.workReview !== undefined)
-    return <SavedWorkReview query={query} slug={boardSlug} />;
 
   const activeTab =
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??
