@@ -38,6 +38,7 @@ The copies below support Station development and contract tests. The
 | [Builder Delivery Viewer](builder-delivery-viewer/README.md) | Builder delivery artifacts through a server module |
 | [Survey Review Workbench](survey-review-workbench/README.md) | Review workflow and trusted server module |
 | [Fieldwork Review](fieldwork-review/README.md) | Project-confined Fieldwork review application |
+| [Task update drafts](task-updates/README.md) | Importable Markdown Skills for a milestone note or a private handoff |
 
 ## Knowledge And Data
 
