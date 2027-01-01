@@ -102,7 +102,8 @@ given; the engineering reading that follows them says where it adds rules.
    - Project policy decides whether members may attach personal layouts. The
      default is the project's own panes only; outside plugins need the project
      admin to allow them.
-   - Promotion is the sharing path, as it already is for Boards.
+   - Promotion moves the original into a Project and changes its audience.
+     Sharing a reusable definition is separate (#7161).
    - Add clone: project layout to personal copy.
 7. **Layout contract fields** that any layout may declare:
    - `primary: 'chat' | none`. The layout claims the centre for chat, the
@@ -1787,25 +1788,16 @@ record must round-trip.
 
 ### c. Board UX
 
-- The Boards section header and `+` are always visible, including with zero
-  Boards.
-- Add or arrange panes on a Board, from the D2-visible set, via the existing
-  `PUT /api/me/layouts/:slug`.
-- Reorder Boards.
-- "Save as my layout" (from slice b).
-- Instance-shared Boards: route and UI for their authors (OPEN-8), listed
-  after personal Boards and marked shared.
+[Retiring Personal Boards](../decisions/personal-boards.md) supersedes the
+always-visible Boards header, first-Board button and dedicated editor tests.
+Keep #2997 with the shell owner. From an empty library, save a private view,
+arrange permitted panes and reopen in order on a second device. Verify a
+Project clone leaves the shared source intact and another member cannot
+list or fetch the private copy. Recheck Project policy on save and read.
 
-Acceptance:
-
-- A new user with zero Boards sees the `+`.
-- Adding a pane persists across reload and a second device.
-- Reorder persists.
-- A principal without authorship cannot create or edit an instance Board
-  (403). A member sees it as read-only.
-
-Proof: a real-browser spec for the first-Board path and add-pane, and route
-tests for instance-Board authority. Hiding the `+` again must fail the first.
+Instance-wide publishing still needs a separate authorship decision (OPEN-8)
+and read-only member proof. Sharing a reusable definition grants no such
+rights. Slice i2 concerns the Console Board pane and retains its own migration.
 
 ### d1. Trust records, signer and digest pinning, migration [security]
 

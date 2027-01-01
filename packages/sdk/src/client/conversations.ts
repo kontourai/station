@@ -4,27 +4,40 @@
  * `packages/cli`'s `agents conversations`/`agents messages` verbs, and
  * `station-control-agent-tools.ts`'s `list_conversations`/
  * `get_conversation_messages`/`delete_conversation` tools.
- *
- * `renameConversation` and `fetchConversationById` are intentionally left
- * out of this module — the audit's triplication table does not name them as
- * duplicated (rename has no CLI/station-control leg; `fetchConversationById`
- * targets the distinct `/api/conversations/:id` global-lookup route, not
- * this `/agents/:slug/conversations[...]` family).
  */
 
 import type {
   ConversationDeletionPreview,
   ConversationForkRelation,
+  ConversationListItem,
   ConversationReadPage,
 } from '@kontourai/station-contracts/orchestration';
 import { envelopeError } from './api-error-message';
+import {
+  type ConversationEnvelope,
+  readConversationEnvelope,
+} from './conversation-envelope';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
 import { rethrowDeadline } from './request-deadline';
 
-interface ConversationEnvelope<T> {
-  success: boolean;
-  data?: T;
-  error?: string;
+/** A paired person can rename a chat or clear a manual name with an empty title. */
+export async function renameChat(
+  apiBase: string,
+  agentSlug: string,
+  conversationId: string,
+  title: string,
+  opts?: ClientRequestOptions,
+): Promise<{ title?: string }> {
+  const response = await mutateJson(
+    `${apiBase}/agents/${encodeURIComponent(agentSlug)}/conversations/${encodeURIComponent(conversationId)}`,
+    'PATCH',
+    opts,
+    { title },
+  );
+  const result = await readConversationEnvelope<{ title?: string }>(response);
+  if (!response.ok || !result.success || !result.data)
+    throw envelopeError(response, result, 'Failed to rename conversation');
+  return { title: result.data.title };
 }
 
 /** Authorized paged history across every execution Session of a Conversation. */
@@ -68,30 +81,6 @@ export interface ConversationMessageSearchResult {
 }
 
 /**
- * The parsed envelope. A failure whose body is not JSON (a proxy's HTML 502)
- * throws the envelope helper's `StationHttpError` with the status it arrived
- * under (#2708); an unreadable 2xx is a protocol failure and rethrows the
- * parse error.
- */
-async function readConversationEnvelope<T>(
-  response: Response,
-): Promise<ConversationEnvelope<T>> {
-  try {
-    return (await response.json()) as ConversationEnvelope<T>;
-  } catch (error) {
-    rethrowDeadline(error);
-    if (!response.ok) {
-      throw envelopeError(
-        response,
-        undefined,
-        `Conversation API error: ${response.status}`,
-      );
-    }
-    throw error;
-  }
-}
-
-/**
  * `GET /api/conversations/search` — bounded, server-authorized transcript
  * search. This client-layer form is also used for protected peer reads over
  * an SSH tunnel; its caller supplies the remote peer bearer in `opts`.
@@ -129,6 +118,8 @@ export async function searchConversationMessages(
 }
 
 export interface ConversationInventoryPage<T = unknown> {
+  /** On a global runtime page, whether a separate file history can be paged. */
+  fileHistoryAvailable?: boolean;
   items: T[];
   hasMore: boolean;
   nextCursor?: string;
@@ -138,10 +129,10 @@ export interface ConversationInventoryOptions extends ClientRequestOptions {
   cursor?: string;
   limit?: number;
   /**
-   * `store`: only the chats saved as files, all of them, page by page. An
-   * older Station ignores it and answers with its mixed page.
+   * Page the recorded runtime inventory or file history independently.
+   * Older hosts can ignore this and return a single mixed compatibility page.
    */
-  source?: 'store';
+  source?: 'runtime' | 'store';
 }
 
 export interface ForkConversationResult {
@@ -307,28 +298,31 @@ export async function deleteConversation(
 
 /**
  * `GET /api/conversations` — the global conversation-inventory endpoint
- * (S2 of #1302: conversation-surface consolidation). Folds the
- * orchestration session projection (every agent) and every registered
- * memory adapter's file-store conversations into one recency-capped,
- * deduped list. Ships dark: no query domain hook consumes this yet — a
- * later slice (S3/S4 of #1302) rewrites the ⌘O picker and history panel
- * over it.
+ * The default personal view combines recent file and recorded chats.
+ * To page through history, request runtime first, then store when available.
  */
 export async function listConversationInventory(
   apiBase: string,
-  options?: ConversationInventoryOptions,
-): Promise<ConversationInventoryPage> {
+  options?: ConversationInventoryOptions & {
+    /** On store pages, skip files whose runtime chat is already listed. */
+    excludeRuntime?: boolean;
+  },
+): Promise<ConversationInventoryPage<ConversationListItem>> {
   const params = new URLSearchParams();
   if (options?.cursor) params.set('cursor', options.cursor);
   if (options?.limit !== undefined) params.set('limit', String(options.limit));
   if (options?.source) params.set('source', options.source);
+  if (options?.source === 'store' && options.excludeRuntime)
+    params.set('excludeRuntime', 'true');
   const query = params.size ? `?${params.toString()}` : '';
   const response = await getJson(
     `${apiBase}/api/conversations${query}`,
     options,
   );
   const result =
-    await readConversationEnvelope<ConversationInventoryPage>(response);
+    await readConversationEnvelope<
+      ConversationInventoryPage<ConversationListItem>
+    >(response);
   if (!result.success) {
     throw envelopeError(
       response,
@@ -337,6 +331,58 @@ export async function listConversationInventory(
     );
   }
   return result.data ?? { items: [], hasMore: false };
+}
+
+export interface ChatInventoryPage {
+  items: ConversationListItem[];
+  nextCursor: string | null;
+  /** An older host or a missing continuation prevented a complete history read. */
+  partial: boolean;
+}
+
+/**
+ * Page recorded chats first, then any remaining personal files. Pass the
+ * opaque cursor back unchanged, even after an empty page. Older hosts can
+ * return a mixed personal page without advertising the file history.
+ */
+export async function listChatInventory(
+  apiBase: string,
+  options?: Omit<ConversationInventoryOptions, 'source'> & {
+    source?: 'runtime' | 'history';
+  },
+): Promise<ChatInventoryPage> {
+  const runtimeOnly = options?.source === 'runtime';
+  const cursor = options?.cursor;
+  if (
+    cursor !== undefined &&
+    (!/^(store|runtime):.{0,4096}$/.test(cursor) ||
+      (runtimeOnly && cursor.startsWith('store:')))
+  )
+    throw new RangeError('Invalid chat cursor.');
+  const source = cursor?.startsWith('store:') ? 'store' : 'runtime';
+  const after = cursor?.slice(source.length + 1) || undefined;
+  const page = await listConversationInventory(apiBase, {
+    ...options,
+    source,
+    excludeRuntime: source === 'store',
+    cursor: after,
+  });
+  const nextCursor = page.hasMore
+    ? page.nextCursor && page.nextCursor !== after
+      ? `${source}:${page.nextCursor}`
+      : null
+    : !runtimeOnly && source === 'runtime' && page.fileHistoryAvailable === true
+      ? 'store:'
+      : null;
+  return {
+    items: runtimeOnly
+      ? page.items.filter((item) => item.source === 'runtime')
+      : page.items,
+    nextCursor,
+    partial:
+      (page.hasMore && !nextCursor) ||
+      (source === 'runtime' && page.fileHistoryAvailable === undefined),
+  };
 }
 
 /**

@@ -261,7 +261,13 @@ export function GlobalFind({
     enabled: !!scope?.isCurrent() && wantRecentTasks && !inspector,
   });
   const wantChats = kind === 'All' || kind === 'Chats';
+  // Start with the recent mix. Clearing a search must retain pages already loaded.
+  const browsedHistory = useRef(false);
+  useLayoutEffect(() => {
+    if (wantChats && !guided) browsedHistory.current = true;
+  }, [guided, wantChats]);
   const inventory = useConversationInventoryQuery({
+    source: guided && !browsedHistory.current ? undefined : 'history',
     readTarget: scope
       ? { targetApiBase: scope.apiBase, requestScope: scope }
       : undefined,
@@ -343,7 +349,7 @@ export function GlobalFind({
   if (
     wantChats &&
     scope?.isCurrent() &&
-    inventory.isSuccess &&
+    (inventory.isSuccess || inventory.loadMoreError) &&
     inventory.isFetchedAfterMount
   ) {
     // Linked pull requests preview: a chat also matches by the number,
@@ -352,6 +358,9 @@ export function GlobalFind({
       string,
       ConversationPullRequestLinkObservation[]
     >();
+    const queryText = needle.toLowerCase();
+    const matchesChat = (field?: string) =>
+      Boolean(field?.toLowerCase().includes(queryText));
     const chats = (inventory.data ?? [])
       .filter((chat) => {
         if (projectId && chat.projectSlug !== projectId) return false;
@@ -363,9 +372,11 @@ export function GlobalFind({
             return true;
           }
         }
-        return (chat.title || chat.agentSlug)
-          .toLowerCase()
-          .includes(needle.toLowerCase());
+        return [
+          chat.title,
+          chat.agentSlug,
+          chat.observedWorkspace?.branch,
+        ].some(matchesChat);
       })
       .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     const recentPreview = guided;
@@ -393,7 +404,9 @@ export function GlobalFind({
         detail:
           matchedPullRequest?.status.state === 'current'
             ? matchedPullRequest.status.title
-            : chat.projectSlug && projectName(chat.projectSlug),
+            : needle && matchesChat(chat.observedWorkspace?.branch)
+              ? chat.observedWorkspace?.branch
+              : chat.projectSlug && projectName(chat.projectSlug),
         action:
           chat.controlMode === 'read-only-attached'
             ? 'Read session'
@@ -551,7 +564,8 @@ export function GlobalFind({
     inventory.isSuccess &&
     inventory.isFetchedAfterMount &&
     !inventory.isFetching &&
-    !inventory.hasMore;
+    !inventory.hasMore &&
+    !inventory.partial;
   const showEmpty =
     needle &&
     !hasMatches &&
@@ -686,13 +700,28 @@ export function GlobalFind({
       )}
       {wantChats && inventory.isError && (
         <ErrorState
-          title="Chats unavailable"
+          title={
+            inventory.loadMoreError
+              ? "Couldn't load older chats"
+              : 'Chats unavailable'
+          }
           action={
-            <Button onClick={() => void inventory.refetch()}>
+            <Button
+              onClick={() =>
+                void (inventory.loadMoreError
+                  ? inventory.loadMore()
+                  : inventory.refetch())
+              }
+            >
               Retry chats
             </Button>
           }
         />
+      )}
+      {wantChats && inventory.partial && (
+        <StatusChip role="status" tone="caution">
+          Partial chat history
+        </StatusChip>
       )}
       {moreRecentChats && (
         <Button
@@ -706,15 +735,18 @@ export function GlobalFind({
           Show all chats
         </Button>
       )}
-      {wantChats && inventory.hasMore && !moreRecentChats && (
-        <Button
-          variant="secondary"
-          disabled={inventory.isFetching}
-          onClick={() => void inventory.fetchNextPage()}
-        >
-          Load more chats
-        </Button>
-      )}
+      {wantChats &&
+        inventory.hasMore &&
+        !inventory.loadMoreError &&
+        !moreRecentChats && (
+          <Button
+            variant="secondary"
+            disabled={inventory.isFetching}
+            onClick={() => void inventory.fetchNextPage()}
+          >
+            Load more chats
+          </Button>
+        )}
       {wantRecentTasks && recent.isError && (
         <ErrorState
           title="Recent Tasks unavailable"
