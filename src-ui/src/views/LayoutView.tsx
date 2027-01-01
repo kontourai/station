@@ -32,7 +32,7 @@ import {
 import { useSlashCommandHandler } from '../hooks/useSlashCommandHandler';
 import { LayoutRenderer } from '../layouts';
 import { focusWorkspacePaneHostAction } from '../workspace-panes/workspacePaneHostActionFocus';
-import { LayoutRecovery } from './apps/SavedLayoutContent';
+import { hasSavedContent, LayoutRecovery } from './apps/SavedLayoutContent';
 import './LayoutView.css';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import {
@@ -391,6 +391,9 @@ export function LayoutView({
       />
     );
   }
+
+  if (layoutData && !layout.tabs.length && hasSavedContent(layoutData))
+    return <LayoutRecovery layout={layoutData} />;
 
   return (
     <SDKAdapter layout={layout}>

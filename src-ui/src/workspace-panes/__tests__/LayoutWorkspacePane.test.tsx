@@ -265,6 +265,7 @@ describe('a Board as a pane', () => {
     }) as HTMLTextAreaElement;
     expect(field.readOnly).toBe(true);
     expect(JSON.parse(field.value)).toEqual(draft);
+    expect(renderer.layouts).toHaveLength(0);
     expect(screen.queryByLabelText('Saved dashboard')).toBeNull();
   });
 

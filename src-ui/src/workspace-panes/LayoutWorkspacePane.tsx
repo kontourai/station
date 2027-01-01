@@ -315,6 +315,8 @@ export function LayoutWorkspacePane({
         }
       : shape;
   if (!layout) return null;
+  if (!layout.tabs.length && hasSavedContent(record.data))
+    return <LayoutRecovery layout={record.data} />;
   const activeTab =
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??
     layout.tabs[0];
