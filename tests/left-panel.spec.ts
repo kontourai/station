@@ -93,6 +93,12 @@ async function open(page: Page, width: number) {
       );
     },
   );
+  // "staging" matches a title. The parallel transcript search has no hits.
+  await page.route('**/api/conversations/search?query=staging', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json([]))
+      : route.fallback(),
+  );
   // The hover card's read, when the mouse comes to rest on a chat.
   await page.route(
     /\/api\/orchestration\/sessions\/c\d\/inventory\?/,

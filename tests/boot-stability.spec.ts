@@ -213,12 +213,13 @@ const shiftSummary = (report: BootStabilityReport) =>
 /**
  * The layout shift that moved one region: Layout Instability names up to
  * five moved elements per shift, and the probe sums each element's share.
- * The region must have been on screen, so an absent one cannot pass.
+ * Require the region on the settled screen. A child that appeared with
+ * its parent and stayed still has no pop event of its own.
  */
 function shiftOf(report: BootStabilityReport, region: string) {
   expect(
-    report.events.some((event) => event.key.includes(region)),
-    `${region} was on screen`,
+    report.visibleKeys.some((key) => key.includes(region)),
+    `${region} was visible at settlement`,
   ).toBe(true);
   return report.layoutShift.topSources
     .filter((source) => source.node.includes(region))
