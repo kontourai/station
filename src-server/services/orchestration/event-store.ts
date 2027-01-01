@@ -20120,32 +20120,41 @@ export class EventStore extends SessionListingReader {
          WHERE id = 1`,
       )
       .get() as { last_global_sequence: number } | undefined;
+    // Count every event toward the yield and cursor. Probe the method index
+    // by rowid so only the two inputs to projectMessageSearchEvent need a
+    // table read, even when the window is entirely tool progress.
     const events = this.db
       .prepare(
-        `SELECT id, provider, thread_id, turn_id, method, payload, created_at,
-                global_sequence
-         FROM orchestration_events
-         WHERE global_sequence > ?
-         ORDER BY global_sequence ASC
+        `SELECT batch.global_sequence, e.id, e.provider, e.thread_id, e.turn_id,
+                e.method, e.payload, e.created_at
+         FROM orchestration_events batch
+         LEFT JOIN orchestration_events e INDEXED BY idx_events_method
+           ON e.rowid = batch.rowid AND e.method IN ('turn.started', 'turn.completed')
+         WHERE batch.global_sequence > ?
+         ORDER BY batch.global_sequence ASC
          LIMIT ?`,
       )
       .all(
         cursor?.last_global_sequence ?? 0,
         MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE,
-      ) as Array<{
-      id: string;
-      provider: CanonicalRuntimeEvent['provider'];
-      thread_id: string;
-      turn_id: string | null;
-      method: CanonicalRuntimeEvent['method'];
-      payload: string;
-      created_at: string;
-      global_sequence: number;
-    }>;
+      ) as Array<
+      | { global_sequence: number; payload: null }
+      | {
+          global_sequence: number;
+          id: string;
+          provider: CanonicalRuntimeEvent['provider'];
+          thread_id: string;
+          turn_id: string | null;
+          method: CanonicalRuntimeEvent['method'];
+          payload: string;
+          created_at: string;
+        }
+    >;
     if (events.length === 0) return false;
     this.db.exec('BEGIN IMMEDIATE');
     try {
       for (const event of events) {
+        if (event.payload === null) continue;
         const payload = parseMessageSearchEvent(event.payload);
         if (!payload) continue;
         this.projectMessageSearchEvent(
