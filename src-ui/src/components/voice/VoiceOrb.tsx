@@ -126,6 +126,9 @@ function Orb({
     !checking &&
     // One row to set up and one that waits on the same setup is no choice.
     (canRecord || !call.needs);
+  const dialogOpen = entry?.setupOpen === true || (unavailable && showReason);
+  const dialog =
+    dialogOpen || (!isTranscribing && !checking && (needsSetup || unavailable));
   const name = isTranscribing
     ? 'Cancel transcription'
     : checking
@@ -154,8 +157,8 @@ function Orb({
       }}
       aria-disabled={(unavailable && !isTranscribing && !menu) || undefined}
       aria-busy={isTranscribing || checking || undefined}
-      aria-haspopup={menu ? 'menu' : undefined}
-      aria-expanded={menu ? menuOpen : undefined}
+      aria-haspopup={menu ? 'menu' : dialog ? 'dialog' : undefined}
+      aria-expanded={menu ? menuOpen : dialog ? dialogOpen : undefined}
       aria-label={name}
       title={
         isTranscribing

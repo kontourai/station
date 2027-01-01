@@ -199,7 +199,7 @@ test.describe('Pending message queue (#613)', () => {
     await expect(composer).toHaveValue('queued alpha');
     await composer.fill('queued alpha edited');
     await page
-      .getByRole('region', { name: 'Queue', exact: true })
+      .getByRole('region', { name: 'Dock', exact: true })
       .getByRole('button', { name: 'Save', exact: true })
       .click();
     await expect(
