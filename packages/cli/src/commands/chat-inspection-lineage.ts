@@ -1,10 +1,13 @@
 import { createHash } from 'node:crypto';
-import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import {
   DelegationApiError,
   listDelegatedTasks,
 } from '@kontourai/station-sdk/client';
-import { chatSummary, lookupChat } from './chat-inspection-summary.js';
+import {
+  chatSummary,
+  type InspectedChat,
+  lookupChat,
+} from './chat-inspection-summary.js';
 import type { ChatRequestOptions } from './chat-mcp-tools.js';
 
 /** The local task inventory is bounded. A truncated page cannot prove a root. */
@@ -38,7 +41,7 @@ interface Edge {
   branchPointTurnId?: string;
 }
 
-function links(row: ConversationListItem, parents: Map<string, string>) {
+function links(row: InspectedChat, parents: Map<string, string>) {
   const parent = parents.get(row.id);
   const from = row.forkProvenance?.forkedFrom;
   const up: Edge[] = [];
@@ -83,9 +86,10 @@ interface LineageQuery {
 // is a position in the visible graph and never supplies ids or read authority.
 export async function lineagePage(
   base: string,
-  focus: ConversationListItem,
+  focus: InspectedChat,
   query: LineageQuery,
   opts: ChatRequestOptions,
+  missingForkMetadata = false,
 ) {
   const { parentByChat, truncated } = await chatRelations(base, opts);
   const seen = new Set([focus.id]);
@@ -95,15 +99,15 @@ export async function lineagePage(
     ancestor: boolean;
     id: string;
   }[] = [];
-  let incomplete = truncated;
+  let incomplete = truncated || missingForkMetadata;
   let rootChatId: string | undefined;
-  function visit(row: ConversationListItem, distance: number) {
+  function visit(row: InspectedChat, distance: number) {
     const { up, down } = links(row, parentByChat);
     if (
       query.direction !== 'descendants' &&
       distance <= 0 &&
       !up.length &&
-      !truncated
+      !incomplete
     )
       rootChatId = row.id;
     if (Math.abs(distance) >= query.depth) return;
@@ -170,8 +174,7 @@ export async function lineagePage(
     throw new Error('Lineage changed or cursor is invalid. Restart the query.');
   const end = offset + query.limit;
   return {
-    chat: chatSummary(focus),
-    rootChatId,
+    ...(rootChatId ? { rootChatId } : {}),
     nodes: nodes.slice(offset, end),
     edges: edges.slice(offset, end),
     coverage: incomplete ? 'partial' : 'complete',

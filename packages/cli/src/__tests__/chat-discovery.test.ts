@@ -18,6 +18,7 @@ const ok = (data: unknown) => Response.json({ success: true, data });
 const row = {
   id: 'a',
   title: 'Fix billing',
+  messageCount: 15,
   source: 'runtime',
   provider: 'codex',
   agentSlug: 'helper',
@@ -192,7 +193,15 @@ test('discovery filters recorded chats and continues past empty pages to file hi
   };
   const page = await call('list_chats', filters);
   expect(page).toMatchObject({
-    chats: [{ chatId: 'a', status: 'running', engine: 'codex' }],
+    chats: [
+      {
+        chatId: 'a',
+        status: 'running',
+        engine: 'codex',
+        messageCount: 15,
+        messageCountSource: 'inventory',
+      },
+    ],
     nextCursor: 'runtime:next',
     coverage: 'complete',
   });

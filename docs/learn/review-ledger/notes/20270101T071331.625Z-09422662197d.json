@@ -1,0 +1,7 @@
+{
+  "revision": "e87c48f389efd3d752cb04044520b31cd42ce282",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Rechecked the decision after #7205. Task apps require an installed pane, current grants and a Task mode. Replaced the deleted resolver citation. Checked the review contract and manifest reader. A lineage digest records an author claim. The declared review remains separate from a validated identity and carries no permission or activation.","inputs":["docs/decisions/removable-station-defaults.md","packages/contracts/src/agent-plugin.ts","src-server/services/plugins/agent-plugin-loader.ts","src-server/services/plugins/plugin-manifest-loader.ts","src-ui/src/views/task-experiences.ts","src-ui/src/views/task-workspace/TaskApps.tsx"]}
+  ]
+}

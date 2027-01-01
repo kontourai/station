@@ -76,7 +76,7 @@
   IntOp $1 $1 + 1
   Goto station_server_look
   station_server_stays:
-  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still finishing its work. Wait a moment, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
+  MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is still in use. Disconnect Station in any MCP clients, wait a moment, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait
   Goto station_server_cancelled
   station_app_open:
   MessageBox MB_ICONEXCLAMATION|MB_RETRYCANCEL "Station is open again. Close it, then press Retry. Nothing was changed." /SD IDCANCEL IDRETRY station_server_wait

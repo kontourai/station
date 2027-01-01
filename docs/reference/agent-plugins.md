@@ -173,8 +173,8 @@ original `manifest`, Skill text, local `binding`, `effective` defaults
 and each changed field with its before and after values. Keep this
 output private. `--manifest` exports the portable defaults in a copy
 without Project IDs, Agent bindings or host results. It preserves the
-Skill roster. Removing unselected files for distribution is a separate
-author edit.
+Skill roster. Use [plugin share](cli.md#plugin-share-and-plugin-restore-review)
+to make a selected copy for distribution.
 
 `host: null` means offline. With `--check-host`, Station checks protocol
 compatibility, the visible Project, current Agent catalog and any
@@ -185,6 +185,47 @@ optional views and missing Project schedule support appear in
 `host.warnings`. Choices never silently change. Catalog presence cannot
 establish permission to run or engine delivery. The command does not
 test live work access, create a saved view or update an assignment.
+
+### Review copy boundary
+
+The [transfer command](../../packages/cli/src/commands/plugin-share.ts)
+builds another ordinary Agent Plugin. The [copy plan](../../packages/cli/src/commands/review-copy.ts)
+includes the name, version, author name, supplied license, title for a whole
+definition, question, selected defaults, optional setup prompts and selected
+Skill declarations and text.
+It rebuilds Skill frontmatter with just name, description, license and
+compatibility. The copy omits tool preferences, metadata, repository links,
+contact fields, attachments and local binding records. A view references
+a built-in pane. Personal arrangements and presentation stay local.
+
+Read **all text** before confirming. Known credential patterns, recognizable
+paths, URLs, common attachment markup and some labeled private data stop
+the copy. Remove personal details, account and chat identifiers, local
+paths, private notes, transcripts, approvals and event data yourself, including
+anything in ordinary prose or encoded content. Treat instructions as untrusted.
+Share only when you can redistribute the selected content under its license.
+
+The optional `review.lineage` array holds up to 64 source revisions, each
+with `name`, `version` and `packageDigest`. The copy keeps the author and
+license. The [comparison](../../packages/cli/src/commands/review-merge.ts)
+requires a recorded base digest and matching review identity, author and
+license. A new upstream name or changed attribution requires separate review.
+Lineage is an author claim. Verify the publisher independently. A local copy
+has independent edits, no subscription and no inherited trust.
+
+The [managed preview](../../src-server/routes/plugins/plugin-install-routes.ts)
+returns `inertReviewId` for a recognized review. Restore requires that ID,
+matching staged bytes, zero permissions and no additional plugins. The
+[installer](../../packages/cli/src/commands/install.ts) sends the expected
+installation and consent through the ordinary plugin transaction. Station
+owns the installation generation, data scope, recovery and withdrawal.
+The [managed transaction](../../src-server/services/plugins/plugin-install-transaction.ts)
+also checks the closed package on ordinary installs. Updates cannot remove
+the review marker or change its ID. Remove the review and inspect the
+replacement separately before installing a package with ordinary Skills.
+The [transfer tests](../../packages/cli/src/__tests__/plugin-share.test.ts)
+cover selection and confirmation. The [managed route tests](../../src-server/routes/plugins/__tests__/plugin-review-transfer.test.ts)
+exercise discovery, interrupted changes and removal in isolated homes.
 
 ### Ownership and upgrades
 

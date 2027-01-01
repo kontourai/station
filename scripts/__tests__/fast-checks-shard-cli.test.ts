@@ -410,7 +410,7 @@ describe('fast-checks shard runner (child process)', () => {
     });
     expect(slice.status, slice.stderr).toBe(0);
     expect(readFileSync(output, 'utf8')).toBe(
-      'empty=true\nrequires-zsh=false\n',
+      'empty=true\nrequires-zsh=false\nrequires-chromium=false\n',
     );
 
     const run = cli(
@@ -479,7 +479,54 @@ describe('fast-checks shard runner (child process)', () => {
       );
       expect(slice.status, slice.stderr).toBe(0);
       expect(readFileSync(output, 'utf8'), file).toBe(
-        `empty=false\nrequires-zsh=${requiresZsh}\n`,
+        `empty=false\nrequires-zsh=${requiresZsh}\nrequires-chromium=false\n`,
+      );
+    }
+  });
+
+  test('reports requires-chromium only for slices that touch browser/Playwright tests or helpers', () => {
+    const { directory, head } = repository();
+    mkdirSync(join(directory, 'src-ui/src/__tests__'), { recursive: true });
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/plain.test.ts'),
+      'export const x = 1;\n',
+    );
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/direct-pw.test.tsx'),
+      "import { chromium } from '@playwright/test';\nexport const b = chromium;\n",
+    );
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/helper.ts'),
+      "import { chromium } from '@playwright/test';\nexport const launch = () => chromium.launch();\n",
+    );
+    writeFileSync(
+      join(directory, 'src-ui/src/__tests__/via-helper.test.tsx'),
+      "import { launch } from './helper.js';\nexport const run = launch;\n",
+    );
+    const fixtures = [
+      ['src-ui/src/__tests__/plain.test.ts', false],
+      ['src-ui/src/__tests__/widget.browser.test.tsx', true],
+      ['src-ui/src/__tests__/layout.chromium.test.tsx', true],
+      ['src-ui/src/__tests__/direct-pw.test.tsx', true],
+      ['src-ui/src/__tests__/via-helper.test.tsx', true],
+    ] as const;
+    const files = fixtures.map(([file]) => file);
+    writeFileSync(
+      join(directory, 'plan.json'),
+      JSON.stringify({ ...planFor(head, files), shardCount: files.length }),
+    );
+    for (const [index, [file, requiresChromium]] of fixtures.entries()) {
+      const output = join(directory, `chromium-output-${index}`);
+      const slice = cli(
+        ['slice', '--plan=plan.json', `--shard=${index + 1}/${files.length}`],
+        {
+          cwd: directory,
+          env: { GITHUB_OUTPUT: output },
+        },
+      );
+      expect(slice.status, slice.stderr).toBe(0);
+      expect(readFileSync(output, 'utf8'), file).toBe(
+        `empty=false\nrequires-zsh=false\nrequires-chromium=${requiresChromium}\n`,
       );
     }
   });
@@ -1553,16 +1600,13 @@ describe('sharding a real selection', () => {
   });
 });
 
-describe('transitional legacy path: the base-controlled shell in ci.yml (child process, #2709)', () => {
+describe('aggregate part-result enforcement in ci.yml (child process)', () => {
   type Step = { id?: string; name?: string; run?: string };
   const jobs = (
     load(readFileSync(join(root, '.github/workflows/ci.yml'), 'utf8')) as {
       jobs: Record<string, { steps: Step[] }>;
     }
   ).jobs;
-  const detectRun = jobs['fast-checks-plan'].steps.find(
-    (step) => step.id === 'mode',
-  )?.run;
   const partResultsRun = jobs['fast-checks'].steps.find(
     (step) => step.name === 'Require every fast-checks part job to succeed',
   )?.run;
@@ -1577,80 +1621,94 @@ describe('transitional legacy path: the base-controlled shell in ci.yml (child p
     return runWorkflowShell(script, cwd, env, 30_000);
   }
 
-  function detect(withScript: boolean) {
-    const { directory } = repository();
-    if (!withScript) rmSync(join(directory, 'scripts/fast-checks-shard.mjs'));
-    const output = join(directory, 'github-output');
-    writeFileSync(output, '');
-    const result = bash(detectRun, directory, { GITHUB_OUTPUT: output });
-    expect(result.status, result.stderr).toBe(0);
-    return readFileSync(output, 'utf8');
-  }
-
   const needs = (
-    legacy: string | undefined,
-    results: Partial<Record<string, string>> = {},
+    results: Partial<{
+      plan: string;
+      empty: string;
+      shard: string;
+      statics: string;
+      journeys: string;
+      heavy: string;
+      admitted: string;
+      fullChecks: string;
+    }> = {},
   ) => ({
     classify: { result: 'skipped', outputs: {} },
+    'pr-admission': {
+      result: 'success',
+      outputs: {
+        admitted: results.admitted ?? 'true',
+        heavy: results.heavy ?? 'true',
+        'full-checks': results.fullChecks ?? 'false',
+      },
+    },
     'fast-checks-plan': {
       result: results.plan ?? 'success',
-      outputs: legacy === undefined ? {} : { legacy },
+      outputs: { empty: results.empty ?? 'false' },
     },
     'fast-checks-shard': { result: results.shard ?? 'success', outputs: {} },
     'fast-checks-statics': {
       result: results.statics ?? 'success',
       outputs: {},
     },
+    'fast-checks-journeys': {
+      result: results.journeys ?? 'skipped',
+      outputs: {},
+    },
   });
   const aggregateReason = 'The Ubuntu aggregate step requires Bash and jq.';
-  const partResults = (value: unknown) =>
-    bash(partResultsRun, root, { NEEDS: JSON.stringify(value) }).status;
+  const partResults = (value: unknown, event = 'pull_request_target') =>
+    bash(partResultsRun, root, {
+      NEEDS: JSON.stringify(value),
+      EVENT: event,
+    }).status;
 
-  test('a candidate with the sharded lane is never legacy', () => {
-    expect(detect(true)).toBe('legacy=false\n');
-  });
-
-  test('a candidate without the sharded lane is legacy', () => {
-    expect(detect(false)).toBe('legacy=true\n');
-  });
-
-  test('the sharded branch requires every part, shards included', (ctx) => {
+  test('slim PR inner loop requires plan, shards and statics, and allows skipped journeys', (ctx) => {
     ctx.skip(process.platform === 'win32', aggregateReason);
-    expect(partResults(needs('false'))).toBe(0);
+    expect(partResults(needs({ journeys: 'skipped' }))).toBe(0);
+    expect(partResults(needs({ journeys: 'success' }))).toBe(0);
+    for (const journeys of ['failure', 'cancelled'])
+      expect(partResults(needs({ journeys })), journeys).toBe(1);
     for (const shard of ['skipped', 'cancelled', 'failure'])
-      expect(partResults(needs('false', { shard })), shard).toBe(1);
+      expect(partResults(needs({ shard })), shard).toBe(1);
   });
 
-  test('a legacy candidate passes only when its unsharded ci:fast and the statics passed', (ctx) => {
+  test('empty plan allows skipped shards while requiring plan and statics', (ctx) => {
     ctx.skip(process.platform === 'win32', aggregateReason);
-    expect(partResults(needs('true', { shard: 'skipped' }))).toBe(0);
-    // A failing legacy ci:fast fails fast-checks-plan, and so the check.
-    for (const plan of ['failure', 'cancelled'])
-      expect(partResults(needs('true', { plan, shard: 'skipped' })), plan).toBe(
-        1,
-      );
+    expect(partResults(needs({ empty: 'true', shard: 'skipped' }))).toBe(0);
     expect(
-      partResults(needs('true', { statics: 'failure', shard: 'skipped' })),
+      partResults(
+        needs({ empty: 'true', shard: 'skipped', statics: 'failure' }),
+      ),
     ).toBe(1);
-    // Shards that ran on a legacy candidate mean the gating broke.
-    expect(partResults(needs('true'))).toBe(1);
   });
 
-  test.for([
-    ['missing', undefined],
-    ['empty', ''],
-    ['garbled', 'yes'],
-    ['padded', 'true '],
-  ])('a %s legacy output is not legacy and fails', ([_name, legacy], ctx) => {
+  test('merge_group, push, workflow_dispatch and full-checks PRs require journeys to succeed', (ctx) => {
     ctx.skip(process.platform === 'win32', aggregateReason);
-    expect(partResults(needs(legacy, { shard: 'skipped' }))).toBe(1);
-    expect(partResults(needs(legacy))).toBe(1);
+    for (const event of ['merge_group', 'push', 'workflow_dispatch']) {
+      expect(partResults(needs({ journeys: 'success' }), event), event).toBe(0);
+      expect(partResults(needs({ journeys: 'skipped' }), event), event).toBe(1);
+    }
+    expect(
+      partResults(needs({ fullChecks: 'true', journeys: 'success' })),
+    ).toBe(0);
+    expect(
+      partResults(needs({ fullChecks: 'true', journeys: 'skipped' })),
+    ).toBe(1);
   });
 
-  test('a sharded candidate whose shards were skipped fails, end to end from detection', (ctx) => {
+  test('zero-compute deferred PR runs require plan, shards, statics and journeys all skipped', (ctx) => {
     ctx.skip(process.platform === 'win32', aggregateReason);
-    const legacy = detect(true).trim().split('=')[1];
-    expect(partResults(needs(legacy, { shard: 'skipped' }))).toBe(1);
+    const deferred = {
+      heavy: 'false',
+      plan: 'skipped',
+      shard: 'skipped',
+      statics: 'skipped',
+      journeys: 'skipped',
+    };
+    expect(partResults(needs(deferred))).toBe(0);
+    expect(partResults(needs({ ...deferred, plan: 'success' }))).toBe(1);
+    expect(partResults(needs({ ...deferred, statics: 'success' }))).toBe(1);
   });
 });
 

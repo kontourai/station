@@ -1,0 +1,11 @@
+{
+  "revision": "ac9b5cf432314c0a6a4181dca224b1754793b0b1",
+
+  "notes": [
+    {"path":"examples/task-updates/README.md","note":"Checked both Markdown drafts and their README against the import, editing, replacement, preview and reopening test. Literal file URLs let the scanner identify both fixtures. The same files still pass through the real import route. Preview, model and write boundaries are unchanged.","inputs":["src-server/routes/agents/__tests__/task-update-skills.test.ts"]},
+
+    {"path":"examples/task-updates/kontour-milestone.md","note":"Checked both Markdown drafts and their README against the import, editing, replacement, preview and reopening test. Literal file URLs let the scanner identify both fixtures. The same files still pass through the real import route. Preview, model and write boundaries are unchanged.","inputs":["src-server/routes/agents/__tests__/task-update-skills.test.ts"]},
+
+    {"path":"examples/task-updates/private-handoff.md","note":"Checked both Markdown drafts and their README against the import, editing, replacement, preview and reopening test. Literal file URLs let the scanner identify both fixtures. The same files still pass through the real import route. Preview, model and write boundaries are unchanged.","inputs":["src-server/routes/agents/__tests__/task-update-skills.test.ts"]}
+  ]
+}

@@ -194,7 +194,7 @@ jobs:
           # The image review reports DISABLED without calling the API while
           # accounts are absent (#2318); the credential stays wired for then.
           STATION_CI_ACCOUNTS: absent
-          OPENAI_API_KEY: ${{ secrets.CODEX_REVIEW_API_KEY || secrets.OPENAI_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.CODEX_REVIEW_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.CODEX_REVIEW_BASE_URL || 'https://api.openai.com/v1' }}
           UI_REVIEW_MODEL: ${{ vars.UI_REVIEW_MODEL || 'gpt-5.6-sol' }}
         run: node scripts/usability-feedback.mjs

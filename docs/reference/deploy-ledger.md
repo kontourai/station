@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2027-01-01T11:17:36Z | nightly-desktop | 0.2.0-nightly.20270101 | `0b196dc` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53124203527) |
+| 2027-01-01T11:17:36Z | nightly-android | 0.2.0-nightly.20270101 | `0b196dc` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53124203527) |
+| 2027-01-01T10:28:34Z | nightly-npm | 0.13.0-nightly.20270101.53124203527 | `0b196dc` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/53124203527) |
 | 2026-12-31T16:53:58Z | nightly-desktop | 0.2.0-nightly.20261231.1 | `6f8a08b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
 | 2026-12-31T16:53:58Z | nightly-android | 0.2.0-nightly.20261231.1 | `6f8a08b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
 | 2026-12-31T15:59:01Z | nightly-npm | 0.13.0-nightly.20261231.52993257523 | `6f8a08b` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
@@ -750,6 +753,408 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2027-01-01T11:17:36Z · nightly-desktop · 0.2.0-nightly.20270101
+
+- Ship SHA: `0b196dce618d0502995e5895113fadb8debf7b64`
+- Artifact built at: `2027-01-01T10:23:00.609Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 53124203527)
+
+### Changelog
+
+Commits since `6f8a08b` ([full sha](https://github.com/kontourai/station/commit/6f8a08b2b6410c66c1ada6cb05eb621e05197a9e)):
+
+**Features**
+
+- [#7193](https://github.com/kontourai/station/pull/7193) feat(desktop): bundle the conversation MCP and pair apps from Station
+- [#7204](https://github.com/kontourai/station/pull/7204) feat(layouts): stage private Board recovery and inspect saved work
+- [#7217](https://github.com/kontourai/station/pull/7217) feat(plugins): review and restore selected local copies
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): identify a checks blocker only from a unique disclosed PR
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): expose scoped work facts and explain supervision waits
+- [#7198](https://github.com/kontourai/station/pull/7198) feat(plugins): inspect and remix a review without running it
+- [#7205](https://github.com/kontourai/station/pull/7205) feat(tasks): open installed Task panes from Details and retire placeholder tabs
+
+**Fixes**
+
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): preserve exact branchScopedArgs call for evidence-check-execution gate
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): remove unused exports in local receipt and freshness helpers
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(contracts): read the latest follow-up on older TypeScript targets
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): supply the preview query and use defined heading and output colors
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): support older TypeScript targets and type skill turn fixtures
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): clarify pane controls and remove remaining product-specific fallback
+- [#7196](https://github.com/kontourai/station/pull/7196) fix(ci): prevent nested gate concurrency and isolate Vitest lanes
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): publish the inventory link and group package attribution
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(apps): clarify how to refresh a changed view
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(layouts): clear partial recovery files on resume and deletion
+- [#7195](https://github.com/kontourai/station/pull/7195) fix(ci): repair outer-loop qualification, label manifest, guardian closure and fresh-home GitHub check
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): observe attached chats, identify count sources and clarify update copy
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): inspect authorized attached chats without assuming agent metadata
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): pin the paired profile directory and clarify Windows updates
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): bind review consent to the local source and check isolation
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): prevent review updates from enabling inherited Skills
+- [#7198](https://github.com/kontourai/station/pull/7198) fix(plugins): keep review Skills out of Agent discovery
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(projects): separate personal coordinator reads from shared deployments
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): require explicit sources for Flow Agent Skills
+- [#7203](https://github.com/kontourai/station/pull/7203) fix(plugins): respect distribution sources when resolving Home
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): make skill selection explicit and bind activation to reviewed sources
+- [#7200](https://github.com/kontourai/station/pull/7200) fix(tasks): keep tracker posting conventions out of Task briefs
+- [#7197](https://github.com/kontourai/station/pull/7197) fix(agents): retire generic presets and filter saved templates by type
+
+**CI / workflow**
+
+- [#7218](https://github.com/kontourai/station/pull/7218) ci: retire in-CI codex qualification repair and trim brittle workflow pins
+- [#7206](https://github.com/kontourai/station/pull/7206) ci: keep lightweight pre-push static gates off heavy-check-slot and add reuse tests
+- [#7206](https://github.com/kontourai/station/pull/7206) ci: speed up local agent loop with Veritas receipt reuse, focused slot bypass, transfer scoping, and test freshness filtering
+- [#7202](https://github.com/kontourai/station/pull/7202) ci: slim PR inner loop and make unarmed pushes zero-compute
+- [#7194](https://github.com/kontourai/station/pull/7194) ci: codify test-audit discipline, prune UI source-echo tests, and add bounded flake retry classification
+
+**Docs**
+
+- [#7218](https://github.com/kontourai/station/pull/7218) docs: record review notes for qualification repair and workflow test cleanup
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record verification of the packaged inventory
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): identify inventory paths by their Flow Agents package
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(plugins): record review of Skill discovery and activation checks
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(reviews): verify managed transfer and local setup boundaries
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(defaults): point the Task destination decision at installed panes
+- [#7216](https://github.com/kontourai/station/pull/7216) docs(layouts): verify recovery guidance against the temporary fixture
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(contracts): verify latest follow-up projection for SDK consumers
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record Agent registry lifecycle evidence
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): review merged assignment and package guidance
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record review of merged host guidance
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): reconcile the host decision with scoped work reads
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): verify package metadata and discovery evidence
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): confirm package fixture coverage after pinning both files
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of Task update fixture reads
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): record contract compatibility review
+- [#7206](https://github.com/kontourai/station/pull/7206) docs: record review note for check-prepush-static-gates.mjs
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): confirm the example catalog reference remains current
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record the local package walkthrough review
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): add the removable package walkthrough to the examples catalog
+- [#7206](https://github.com/kontourai/station/pull/7206) docs: record documentation review notes for local agent loop scripts
+- [#7209](https://github.com/kontourai/station/pull/7209) docs(testing): use saved Station terminology for CLI targets
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record attribution and public inventory review
+- [#7205](https://github.com/kontourai/station/pull/7205) docs(settings): link Task authors to the published repository guide
+- [#7204](https://github.com/kontourai/station/pull/7204) docs: review access-change guidance in app details
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record Session continuity review
+- [#7209](https://github.com/kontourai/station/pull/7209) docs(testing): distinguish view preferences from inactive review copies
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): publish skill assignment fields in OpenAPI
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of the Task update example catalog
+- [#7200](https://github.com/kontourai/station/pull/7200) docs(examples): catalog the two Task update drafts and their preview steps
+- [#7204](https://github.com/kontourai/station/pull/7204) docs: record interrupted recovery and appearance checks
+- [#7202](https://github.com/kontourai/station/pull/7202) docs: record review-ledger updates for slim PR CI inner loop
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record minimal Chat decision and stop checks
+- [#7194](https://github.com/kontourai/station/pull/7194) docs: record review notes for agent instructions and corpus runner
+- [#7195](https://github.com/kontourai/station/pull/7195) docs: record review notes for outer-loop CI and GitHub account fixes
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: record verification of attached waits and chat counts
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: confirm launch arguments and attached identity checks
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: record verification of attached session inspection
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: verify the desktop MCP setup and native runtime contract
+- [#7204](https://github.com/kontourai/station/pull/7204) docs(layouts): record review of recovery and inspection paths
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record watch identity evidence review
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record scoped work and supervision review
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record package discovery and activation review
+- [#7205](https://github.com/kontourai/station/pull/7205) docs(tasks): record review of Task pane admission and migration
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record review of minimal startup and Home eligibility
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): record skill assignment review against caller behavior
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): clarify skill bindings in API and command guidance
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of Task brief and optional draft Skills
+- [#7197](https://github.com/kontourai/station/pull/7197) docs: record the template contract and ownership review
+
+**Other**
+
+- [#7206](https://github.com/kontourai/station/pull/7206) test(ci): expect lightweight static-gates to push without a heavy-check slot
+- [#7217](https://github.com/kontourai/station/pull/7217) test(plugins): verify review isolation with explicit Skill snapshots
+- [#7216](https://github.com/kontourai/station/pull/7216) test(layouts): identify temporary recovery directories in the scan boundary
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): initialize the home schema before opening the Agent registry
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): check persisted source bindings through managed package replacement
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): type the transfer cleanup list independently of the host factory
+- [#7193](https://github.com/kontourai/station/pull/7193) test(ui): share a fixed calendar date for allowed address labels
+- [#7205](https://github.com/kontourai/station/pull/7205) test(tasks): expand output details before checking the fingerprint
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): check the reviewed payload through Station and validate the example title
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): anchor the package manifest and instructions for test selection
+- [#7200](https://github.com/kontourai/station/pull/7200) test(tasks): make both draft Skill fixture paths discoverable
+- [#7206](https://github.com/kontourai/station/pull/7206) test: isolate unpinned test freshness describe block to fix stale helper shadowing
+- [#7197](https://github.com/kontourai/station/pull/7197) test(ui): pin the calendar year for allowed address labels
+- [#7197](https://github.com/kontourai/station/pull/7197) test(ui): pin the calendar year for automation creation labels
+- [#7193](https://github.com/kontourai/station/pull/7193) test(ui): pin the calendar year for automation creation labels
+- [#7203](https://github.com/kontourai/station/pull/7203) test(chat): follow the resumed conversation into its current Session
+- [#7201](https://github.com/kontourai/station/pull/7201) test(agents): exercise engine changes with a persisted Agent identity
+- [#7203](https://github.com/kontourai/station/pull/7203) test(chat): select the gate by role and verify both persisted turns
+- [#7196](https://github.com/kontourai/station/pull/7196) perf(ci): parallelize static gates, product-law batches, and lightweight typecheck lanes
+- [#7193](https://github.com/kontourai/station/pull/7193) test(mcp): reject mismatched session identities and verify clipboard feedback
+- [#7217](https://github.com/kontourai/station/pull/7217) test(cli): format the changed review source assertion
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): check the stored edit immediately after stale plan refusal
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): qualify selected Skill transfer across isolated homes
+- [#7198](https://github.com/kontourai/station/pull/7198) test(plugins): pin both bindings to the formatted review fixture
+
+## 2027-01-01T11:17:36Z · nightly-android · 0.2.0-nightly.20270101
+
+- Ship SHA: `0b196dce618d0502995e5895113fadb8debf7b64`
+- Artifact built at: `2027-01-01T10:21:07.394Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 53124203527)
+
+### Changelog
+
+Commits since `6f8a08b` ([full sha](https://github.com/kontourai/station/commit/6f8a08b2b6410c66c1ada6cb05eb621e05197a9e)):
+
+**Features**
+
+- [#7193](https://github.com/kontourai/station/pull/7193) feat(desktop): bundle the conversation MCP and pair apps from Station
+- [#7204](https://github.com/kontourai/station/pull/7204) feat(layouts): stage private Board recovery and inspect saved work
+- [#7217](https://github.com/kontourai/station/pull/7217) feat(plugins): review and restore selected local copies
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): identify a checks blocker only from a unique disclosed PR
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): expose scoped work facts and explain supervision waits
+- [#7198](https://github.com/kontourai/station/pull/7198) feat(plugins): inspect and remix a review without running it
+- [#7205](https://github.com/kontourai/station/pull/7205) feat(tasks): open installed Task panes from Details and retire placeholder tabs
+
+**Fixes**
+
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): preserve exact branchScopedArgs call for evidence-check-execution gate
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): remove unused exports in local receipt and freshness helpers
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(contracts): read the latest follow-up on older TypeScript targets
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): supply the preview query and use defined heading and output colors
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): support older TypeScript targets and type skill turn fixtures
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): clarify pane controls and remove remaining product-specific fallback
+- [#7196](https://github.com/kontourai/station/pull/7196) fix(ci): prevent nested gate concurrency and isolate Vitest lanes
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): publish the inventory link and group package attribution
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(apps): clarify how to refresh a changed view
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(layouts): clear partial recovery files on resume and deletion
+- [#7195](https://github.com/kontourai/station/pull/7195) fix(ci): repair outer-loop qualification, label manifest, guardian closure and fresh-home GitHub check
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): observe attached chats, identify count sources and clarify update copy
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): inspect authorized attached chats without assuming agent metadata
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): pin the paired profile directory and clarify Windows updates
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): bind review consent to the local source and check isolation
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): prevent review updates from enabling inherited Skills
+- [#7198](https://github.com/kontourai/station/pull/7198) fix(plugins): keep review Skills out of Agent discovery
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(projects): separate personal coordinator reads from shared deployments
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): require explicit sources for Flow Agent Skills
+- [#7203](https://github.com/kontourai/station/pull/7203) fix(plugins): respect distribution sources when resolving Home
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): make skill selection explicit and bind activation to reviewed sources
+- [#7200](https://github.com/kontourai/station/pull/7200) fix(tasks): keep tracker posting conventions out of Task briefs
+- [#7197](https://github.com/kontourai/station/pull/7197) fix(agents): retire generic presets and filter saved templates by type
+
+**CI / workflow**
+
+- [#7218](https://github.com/kontourai/station/pull/7218) ci: retire in-CI codex qualification repair and trim brittle workflow pins
+- [#7206](https://github.com/kontourai/station/pull/7206) ci: keep lightweight pre-push static gates off heavy-check-slot and add reuse tests
+- [#7206](https://github.com/kontourai/station/pull/7206) ci: speed up local agent loop with Veritas receipt reuse, focused slot bypass, transfer scoping, and test freshness filtering
+- [#7202](https://github.com/kontourai/station/pull/7202) ci: slim PR inner loop and make unarmed pushes zero-compute
+- [#7194](https://github.com/kontourai/station/pull/7194) ci: codify test-audit discipline, prune UI source-echo tests, and add bounded flake retry classification
+
+**Docs**
+
+- [#7218](https://github.com/kontourai/station/pull/7218) docs: record review notes for qualification repair and workflow test cleanup
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record verification of the packaged inventory
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): identify inventory paths by their Flow Agents package
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(plugins): record review of Skill discovery and activation checks
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(reviews): verify managed transfer and local setup boundaries
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(defaults): point the Task destination decision at installed panes
+- [#7216](https://github.com/kontourai/station/pull/7216) docs(layouts): verify recovery guidance against the temporary fixture
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(contracts): verify latest follow-up projection for SDK consumers
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record Agent registry lifecycle evidence
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): review merged assignment and package guidance
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record review of merged host guidance
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): reconcile the host decision with scoped work reads
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): verify package metadata and discovery evidence
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): confirm package fixture coverage after pinning both files
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of Task update fixture reads
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): record contract compatibility review
+- [#7206](https://github.com/kontourai/station/pull/7206) docs: record review note for check-prepush-static-gates.mjs
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): confirm the example catalog reference remains current
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record the local package walkthrough review
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): add the removable package walkthrough to the examples catalog
+- [#7206](https://github.com/kontourai/station/pull/7206) docs: record documentation review notes for local agent loop scripts
+- [#7209](https://github.com/kontourai/station/pull/7209) docs(testing): use saved Station terminology for CLI targets
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record attribution and public inventory review
+- [#7205](https://github.com/kontourai/station/pull/7205) docs(settings): link Task authors to the published repository guide
+- [#7204](https://github.com/kontourai/station/pull/7204) docs: review access-change guidance in app details
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record Session continuity review
+- [#7209](https://github.com/kontourai/station/pull/7209) docs(testing): distinguish view preferences from inactive review copies
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): publish skill assignment fields in OpenAPI
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of the Task update example catalog
+- [#7200](https://github.com/kontourai/station/pull/7200) docs(examples): catalog the two Task update drafts and their preview steps
+- [#7204](https://github.com/kontourai/station/pull/7204) docs: record interrupted recovery and appearance checks
+- [#7202](https://github.com/kontourai/station/pull/7202) docs: record review-ledger updates for slim PR CI inner loop
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record minimal Chat decision and stop checks
+- [#7194](https://github.com/kontourai/station/pull/7194) docs: record review notes for agent instructions and corpus runner
+- [#7195](https://github.com/kontourai/station/pull/7195) docs: record review notes for outer-loop CI and GitHub account fixes
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: record verification of attached waits and chat counts
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: confirm launch arguments and attached identity checks
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: record verification of attached session inspection
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: verify the desktop MCP setup and native runtime contract
+- [#7204](https://github.com/kontourai/station/pull/7204) docs(layouts): record review of recovery and inspection paths
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record watch identity evidence review
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record scoped work and supervision review
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record package discovery and activation review
+- [#7205](https://github.com/kontourai/station/pull/7205) docs(tasks): record review of Task pane admission and migration
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record review of minimal startup and Home eligibility
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): record skill assignment review against caller behavior
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): clarify skill bindings in API and command guidance
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of Task brief and optional draft Skills
+- [#7197](https://github.com/kontourai/station/pull/7197) docs: record the template contract and ownership review
+
+**Other**
+
+- [#7206](https://github.com/kontourai/station/pull/7206) test(ci): expect lightweight static-gates to push without a heavy-check slot
+- [#7217](https://github.com/kontourai/station/pull/7217) test(plugins): verify review isolation with explicit Skill snapshots
+- [#7216](https://github.com/kontourai/station/pull/7216) test(layouts): identify temporary recovery directories in the scan boundary
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): initialize the home schema before opening the Agent registry
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): check persisted source bindings through managed package replacement
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): type the transfer cleanup list independently of the host factory
+- [#7193](https://github.com/kontourai/station/pull/7193) test(ui): share a fixed calendar date for allowed address labels
+- [#7205](https://github.com/kontourai/station/pull/7205) test(tasks): expand output details before checking the fingerprint
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): check the reviewed payload through Station and validate the example title
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): anchor the package manifest and instructions for test selection
+- [#7200](https://github.com/kontourai/station/pull/7200) test(tasks): make both draft Skill fixture paths discoverable
+- [#7206](https://github.com/kontourai/station/pull/7206) test: isolate unpinned test freshness describe block to fix stale helper shadowing
+- [#7197](https://github.com/kontourai/station/pull/7197) test(ui): pin the calendar year for allowed address labels
+- [#7197](https://github.com/kontourai/station/pull/7197) test(ui): pin the calendar year for automation creation labels
+- [#7193](https://github.com/kontourai/station/pull/7193) test(ui): pin the calendar year for automation creation labels
+- [#7203](https://github.com/kontourai/station/pull/7203) test(chat): follow the resumed conversation into its current Session
+- [#7201](https://github.com/kontourai/station/pull/7201) test(agents): exercise engine changes with a persisted Agent identity
+- [#7203](https://github.com/kontourai/station/pull/7203) test(chat): select the gate by role and verify both persisted turns
+- [#7196](https://github.com/kontourai/station/pull/7196) perf(ci): parallelize static gates, product-law batches, and lightweight typecheck lanes
+- [#7193](https://github.com/kontourai/station/pull/7193) test(mcp): reject mismatched session identities and verify clipboard feedback
+- [#7217](https://github.com/kontourai/station/pull/7217) test(cli): format the changed review source assertion
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): check the stored edit immediately after stale plan refusal
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): qualify selected Skill transfer across isolated homes
+- [#7198](https://github.com/kontourai/station/pull/7198) test(plugins): pin both bindings to the formatted review fixture
+
+## 2027-01-01T10:28:34Z · nightly-npm · 0.13.0-nightly.20270101.53124203527
+
+- Ship SHA: `0b196dce618d0502995e5895113fadb8debf7b64`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20270101.53124203527 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `6f8a08b` ([full sha](https://github.com/kontourai/station/commit/6f8a08b2b6410c66c1ada6cb05eb621e05197a9e)):
+
+**Features**
+
+- [#7193](https://github.com/kontourai/station/pull/7193) feat(desktop): bundle the conversation MCP and pair apps from Station
+- [#7204](https://github.com/kontourai/station/pull/7204) feat(layouts): stage private Board recovery and inspect saved work
+- [#7217](https://github.com/kontourai/station/pull/7217) feat(plugins): review and restore selected local copies
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): identify a checks blocker only from a unique disclosed PR
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): expose scoped work facts and explain supervision waits
+- [#7198](https://github.com/kontourai/station/pull/7198) feat(plugins): inspect and remix a review without running it
+- [#7205](https://github.com/kontourai/station/pull/7205) feat(tasks): open installed Task panes from Details and retire placeholder tabs
+
+**Fixes**
+
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): preserve exact branchScopedArgs call for evidence-check-execution gate
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): remove unused exports in local receipt and freshness helpers
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(contracts): read the latest follow-up on older TypeScript targets
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): supply the preview query and use defined heading and output colors
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): support older TypeScript targets and type skill turn fixtures
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): clarify pane controls and remove remaining product-specific fallback
+- [#7196](https://github.com/kontourai/station/pull/7196) fix(ci): prevent nested gate concurrency and isolate Vitest lanes
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): publish the inventory link and group package attribution
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(apps): clarify how to refresh a changed view
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(layouts): clear partial recovery files on resume and deletion
+- [#7195](https://github.com/kontourai/station/pull/7195) fix(ci): repair outer-loop qualification, label manifest, guardian closure and fresh-home GitHub check
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): observe attached chats, identify count sources and clarify update copy
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): inspect authorized attached chats without assuming agent metadata
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): pin the paired profile directory and clarify Windows updates
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): bind review consent to the local source and check isolation
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): prevent review updates from enabling inherited Skills
+- [#7198](https://github.com/kontourai/station/pull/7198) fix(plugins): keep review Skills out of Agent discovery
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(projects): separate personal coordinator reads from shared deployments
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): require explicit sources for Flow Agent Skills
+- [#7203](https://github.com/kontourai/station/pull/7203) fix(plugins): respect distribution sources when resolving Home
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): make skill selection explicit and bind activation to reviewed sources
+- [#7200](https://github.com/kontourai/station/pull/7200) fix(tasks): keep tracker posting conventions out of Task briefs
+- [#7197](https://github.com/kontourai/station/pull/7197) fix(agents): retire generic presets and filter saved templates by type
+
+**CI / workflow**
+
+- [#7218](https://github.com/kontourai/station/pull/7218) ci: retire in-CI codex qualification repair and trim brittle workflow pins
+- [#7206](https://github.com/kontourai/station/pull/7206) ci: keep lightweight pre-push static gates off heavy-check-slot and add reuse tests
+- [#7206](https://github.com/kontourai/station/pull/7206) ci: speed up local agent loop with Veritas receipt reuse, focused slot bypass, transfer scoping, and test freshness filtering
+- [#7202](https://github.com/kontourai/station/pull/7202) ci: slim PR inner loop and make unarmed pushes zero-compute
+- [#7194](https://github.com/kontourai/station/pull/7194) ci: codify test-audit discipline, prune UI source-echo tests, and add bounded flake retry classification
+
+**Docs**
+
+- [#7218](https://github.com/kontourai/station/pull/7218) docs: record review notes for qualification repair and workflow test cleanup
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record verification of the packaged inventory
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): identify inventory paths by their Flow Agents package
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(plugins): record review of Skill discovery and activation checks
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(reviews): verify managed transfer and local setup boundaries
+- [#7217](https://github.com/kontourai/station/pull/7217) docs(defaults): point the Task destination decision at installed panes
+- [#7216](https://github.com/kontourai/station/pull/7216) docs(layouts): verify recovery guidance against the temporary fixture
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(contracts): verify latest follow-up projection for SDK consumers
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record Agent registry lifecycle evidence
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): review merged assignment and package guidance
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record review of merged host guidance
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): reconcile the host decision with scoped work reads
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): verify package metadata and discovery evidence
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): confirm package fixture coverage after pinning both files
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of Task update fixture reads
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): record contract compatibility review
+- [#7206](https://github.com/kontourai/station/pull/7206) docs: record review note for check-prepush-static-gates.mjs
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): confirm the example catalog reference remains current
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record the local package walkthrough review
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): add the removable package walkthrough to the examples catalog
+- [#7206](https://github.com/kontourai/station/pull/7206) docs: record documentation review notes for local agent loop scripts
+- [#7209](https://github.com/kontourai/station/pull/7209) docs(testing): use saved Station terminology for CLI targets
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record attribution and public inventory review
+- [#7205](https://github.com/kontourai/station/pull/7205) docs(settings): link Task authors to the published repository guide
+- [#7204](https://github.com/kontourai/station/pull/7204) docs: review access-change guidance in app details
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record Session continuity review
+- [#7209](https://github.com/kontourai/station/pull/7209) docs(testing): distinguish view preferences from inactive review copies
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): publish skill assignment fields in OpenAPI
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of the Task update example catalog
+- [#7200](https://github.com/kontourai/station/pull/7200) docs(examples): catalog the two Task update drafts and their preview steps
+- [#7204](https://github.com/kontourai/station/pull/7204) docs: record interrupted recovery and appearance checks
+- [#7202](https://github.com/kontourai/station/pull/7202) docs: record review-ledger updates for slim PR CI inner loop
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record minimal Chat decision and stop checks
+- [#7194](https://github.com/kontourai/station/pull/7194) docs: record review notes for agent instructions and corpus runner
+- [#7195](https://github.com/kontourai/station/pull/7195) docs: record review notes for outer-loop CI and GitHub account fixes
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: record verification of attached waits and chat counts
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: confirm launch arguments and attached identity checks
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: record verification of attached session inspection
+- [#7193](https://github.com/kontourai/station/pull/7193) docs: verify the desktop MCP setup and native runtime contract
+- [#7204](https://github.com/kontourai/station/pull/7204) docs(layouts): record review of recovery and inspection paths
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record watch identity evidence review
+- [#7199](https://github.com/kontourai/station/pull/7199) docs(projects): record scoped work and supervision review
+- [#7213](https://github.com/kontourai/station/pull/7213) docs(skills): record package discovery and activation review
+- [#7205](https://github.com/kontourai/station/pull/7205) docs(tasks): record review of Task pane admission and migration
+- [#7203](https://github.com/kontourai/station/pull/7203) docs: record review of minimal startup and Home eligibility
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): record skill assignment review against caller behavior
+- [#7201](https://github.com/kontourai/station/pull/7201) docs(agents): clarify skill bindings in API and command guidance
+- [#7200](https://github.com/kontourai/station/pull/7200) docs: record review of Task brief and optional draft Skills
+- [#7197](https://github.com/kontourai/station/pull/7197) docs: record the template contract and ownership review
+
+**Other**
+
+- [#7206](https://github.com/kontourai/station/pull/7206) test(ci): expect lightweight static-gates to push without a heavy-check slot
+- [#7217](https://github.com/kontourai/station/pull/7217) test(plugins): verify review isolation with explicit Skill snapshots
+- [#7216](https://github.com/kontourai/station/pull/7216) test(layouts): identify temporary recovery directories in the scan boundary
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): initialize the home schema before opening the Agent registry
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): check persisted source bindings through managed package replacement
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): type the transfer cleanup list independently of the host factory
+- [#7193](https://github.com/kontourai/station/pull/7193) test(ui): share a fixed calendar date for allowed address labels
+- [#7205](https://github.com/kontourai/station/pull/7205) test(tasks): expand output details before checking the fingerprint
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): check the reviewed payload through Station and validate the example title
+- [#7213](https://github.com/kontourai/station/pull/7213) test(skills): anchor the package manifest and instructions for test selection
+- [#7200](https://github.com/kontourai/station/pull/7200) test(tasks): make both draft Skill fixture paths discoverable
+- [#7206](https://github.com/kontourai/station/pull/7206) test: isolate unpinned test freshness describe block to fix stale helper shadowing
+- [#7197](https://github.com/kontourai/station/pull/7197) test(ui): pin the calendar year for allowed address labels
+- [#7197](https://github.com/kontourai/station/pull/7197) test(ui): pin the calendar year for automation creation labels
+- [#7193](https://github.com/kontourai/station/pull/7193) test(ui): pin the calendar year for automation creation labels
+- [#7203](https://github.com/kontourai/station/pull/7203) test(chat): follow the resumed conversation into its current Session
+- [#7201](https://github.com/kontourai/station/pull/7201) test(agents): exercise engine changes with a persisted Agent identity
+- [#7203](https://github.com/kontourai/station/pull/7203) test(chat): select the gate by role and verify both persisted turns
+- [#7196](https://github.com/kontourai/station/pull/7196) perf(ci): parallelize static gates, product-law batches, and lightweight typecheck lanes
+- [#7193](https://github.com/kontourai/station/pull/7193) test(mcp): reject mismatched session identities and verify clipboard feedback
+- [#7217](https://github.com/kontourai/station/pull/7217) test(cli): format the changed review source assertion
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): check the stored edit immediately after stale plan refusal
+- [#7209](https://github.com/kontourai/station/pull/7209) test(cli): qualify selected Skill transfer across isolated homes
+- [#7198](https://github.com/kontourai/station/pull/7198) test(plugins): pin both bindings to the formatted review fixture
 
 ## 2026-12-31T16:53:58Z · nightly-desktop · 0.2.0-nightly.20261231.1
 

@@ -7,6 +7,7 @@ import type {
 } from '@kontourai/station-contracts/plugin';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { hasPluginAgentEngineOverride } from '../../domain/plugin-agent-operator-overrides.js';
@@ -861,6 +862,22 @@ export function registerPluginInstallRoutes(
             400,
           );
         }
+        if (read.reviewDeclared) {
+          try {
+            inspectPluginReview(tempDir);
+          } catch {
+            return c.json(
+              {
+                valid: false,
+                error:
+                  'Invalid no-code review. Check the selected Skills and remove undeclared files, code or permissions.',
+                components: [],
+                conflicts: [],
+              },
+              400,
+            );
+          }
+        }
         const { manifest, format } = read;
         // Preview refuses exactly what install refuses, through the SAME scan
         // (`collectPluginPromptFiles`). A preview that reported "valid" for a
@@ -1154,6 +1171,9 @@ export function registerPluginInstallRoutes(
           manifest,
           hasBundle: existsSync(join(tempDir, 'dist', 'bundle.js')),
           installationRevision,
+          // Older hosts can treat the same files as inherited Skills. A review
+          // restore must positively identify a reader that keeps them dormant.
+          inertReviewId: read.stationExtension?.reviewId,
           registryTrustRevision,
           registryTrust: pluginRegistryTrust({
             state: 'observed',

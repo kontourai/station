@@ -1,0 +1,11 @@
+{
+  "revision": "689d6c1b607147adf5394aee9e826a87a1105276",
+
+  "notes": [
+    {"path":"docs/guides/deployment.md","note":"Checked the interrupted JSON publish case against writeJsonFile. Resume and ordinary deletion now clear partial text for the owner, ID and exact revision under the source lock. The upgrade lifecycle and refusal guidance still apply.","inputs":["docs/guides/deployment.md","src-server/domain/__tests__/personal-board-recovery.test.ts","src-server/domain/migrations/personal-board-recovery.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"Reviewed how the new inspector journey selects the saved Appearance mode. It does not replace or extend the historical review's authoring screenshots or device coverage.","inputs":["docs/reviews/personal-boards-20261016/README.md","tests/personal-board-authoring.spec.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Rechecked the keyboard inspection journey and saved preference restoration against Details. This changes test setup for light and dark modes without changing user steps or the preview boundary.","inputs":["docs/user/personal-boards.md","tests/personal-board-authoring.spec.ts"]}
+  ]
+}

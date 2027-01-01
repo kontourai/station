@@ -214,3 +214,19 @@ export function inspectPluginReview(directory: string, local?: unknown) {
     changes,
   };
 }
+
+/** Rebuild the portable Skill without local metadata or tool preferences. */
+export function portableReviewSkill(text: string): string {
+  const { metadata, body } = parseFrontmatter(text);
+  const lines = ['---'];
+  for (const key of [
+    'name',
+    'description',
+    'license',
+    'compatibility',
+  ] as const) {
+    const value = metadata[key];
+    if (value !== undefined) lines.push(`${key}: ${JSON.stringify(value)}`);
+  }
+  return [...lines, '---', '', body.trim(), ''].join('\n');
+}

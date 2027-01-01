@@ -1,0 +1,7 @@
+{
+  "revision": "a865e0ad3c41f604005f6c50055ed4b4ae656d4e",
+
+  "notes": [
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Checked the async test principal gate and confirmed the fixture checks the stored body immediately after the rejected import as well as after a normal skip. The guide still separates fixture authority from real sign-in.","inputs":["docs/guides/qualifying-station-defaults.md","packages/cli/src/__tests__/setup-bundle-transfer.test.ts"]}
+  ]
+}

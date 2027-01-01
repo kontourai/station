@@ -879,6 +879,16 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
+    path: 'tests/minimal-host.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Owns an isolated Station and a stand-in engine. Withdraw starter layouts, answer a question in Chat, restart and stop the next turn through the live shell.',
+    exceptions: [],
+  },
+  {
     path: 'tests/restart-while-asked.spec.ts',
     bucket: 'extended',
     surface: 'Chat / Orchestration',
@@ -2321,7 +2331,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct/Deliver/Learn/Operate authority and unavailable-state boundaries (including hostile owner-shaped metadata), task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
+      'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct inspection with untrusted references, installed Task app execution and withdrawal, task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
     exceptions: [],
   },
   {

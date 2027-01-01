@@ -1,0 +1,25 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/testing.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]},
+
+    {"path":"scripts/evals/README.md","note":"Only test:focused moved its heavy-check-slot check into scripts/run-focused-tests.mjs for >15 files; no other scripts changed.","inputs":["package.json#/scripts"]}
+  ]
+}

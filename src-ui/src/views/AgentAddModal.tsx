@@ -1,13 +1,17 @@
+import { matchesSkillSource } from '@kontourai/station-contracts/agent';
+import type { Skill } from '@kontourai/station-contracts/catalog';
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { CheckboxGlyph } from '../components/Checkbox';
 import { Dialog } from '../components/Dialog';
 import { SkeletonList } from '../components/state';
+import { selectAgentSkills } from './agent-editor/agentsViewUtils';
 import type { AgentFormData } from './agent-editor/types';
+import { skillOriginTag } from './skills/skill-view-utils';
 
 interface AgentAddModalProps {
   type: 'skills';
-  availableSkills: any[];
+  availableSkills: Skill[];
   form: AgentFormData;
   setForm: React.Dispatch<React.SetStateAction<AgentFormData>>;
   onClose: () => void;
@@ -64,13 +68,15 @@ export function AgentAddModal({
       {type === 'skills' &&
         availableSkills
           .filter(
-            (s: any) =>
+            (s) =>
               !q ||
               s.name.toLowerCase().includes(q) ||
               s.description?.toLowerCase().includes(q),
           )
-          .map((skill: any) => {
-            const enabled = form.skills.includes(skill.name);
+          .map((skill) => {
+            const enabled =
+              form.skills.includes(skill.name) &&
+              matchesSkillSource(skill, form.skillBindings);
             return (
               <button
                 type="button"
@@ -78,17 +84,23 @@ export function AgentAddModal({
                 className={`editor__tool-item${enabled ? ' editor__tool-item--active' : ''}`}
                 aria-pressed={enabled}
                 onClick={() => {
-                  setForm((f: any) => ({
-                    ...f,
-                    skills: enabled
-                      ? f.skills.filter((s: string) => s !== skill.name)
-                      : [...f.skills, skill.name],
-                  }));
+                  setForm((f) => {
+                    const others = f.skills.filter(
+                      (name) => name !== skill.name,
+                    );
+                    return selectAgentSkills(
+                      f,
+                      enabled ? others : [...others, skill.name],
+                      skill,
+                    );
+                  });
                 }}
               >
                 <CheckboxGlyph checked={enabled} />
                 <div className="editor__tool-info">
-                  <div className="editor__tool-name">{skill.name}</div>
+                  <div className="editor__tool-name">
+                    {skill.name} · {skillOriginTag(skill)}
+                  </div>
                   {skill.description && (
                     <div className="editor__tool-desc">{skill.description}</div>
                   )}

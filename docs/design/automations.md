@@ -1214,8 +1214,9 @@ Task graph and Git source/patch application, with fixture worker and GitHub
 transports. Neither establishes live inference/billing or hosted operation.
 The ordinary Docker bridge permits outbound traffic; desktop UID mapping remains
 unverified. No source or action is enabled by
-installation. CI's `QUALIFICATION_REPAIR_AGENT` selector is unchanged; Station's
-poller is configured independently and requires no AI key in GitHub CI.
+installation. CI's `QUALIFICATION_REPAIR_AGENT` selector now accepts only
+`station` or unset (in-CI `codex` repair is retired); Station's poller is
+configured independently and requires no AI key in GitHub CI.
 
 ## 1. Problem and constraints
 
@@ -1242,10 +1243,10 @@ Four findings shape the design.
    [`qualification-repair.yml`](../../.github/workflows/qualification-repair.yml)
    and [`qualification-repair.mjs`](../../scripts/qualification-repair.mjs)
    keep one episode per P1 issue marker, keyed by the first failing
-   `run.id`, with one bounded attempt (`retry=true` tries again) and the
-   protected-path checks in a separate credential-free `publish` job. Only
-   the AI `repair` job needs replacing, and #3438 makes it opt-in through
-   `QUALIFICATION_REPAIR_AGENT`.
+   `run.id`, and hand off to Station or a maintainer via `needs-owner` (the
+   in-CI `codex` repair/publish jobs are retired; `QUALIFICATION_REPAIR_AGENT`
+   accepts `station` or unset, and protected-path validation lives in
+   `packages/contracts/src/qualification-repair-policy.mjs`).
 3. **"Hook" is taken.**
    [`agent-hooks.ts`](../../src-server/runtime/agents/agent-hooks.ts) is the
    agent lifecycle and tool-approval layer, and git hooks and Claude hooks
@@ -1679,8 +1680,9 @@ episode.
   token. The repo side sets `QUALIFICATION_REPAIR_AGENT=station` (the
   selector #3438 added). The full case works here with no AI keys in CI.
 - **S5.** UI, CLI and MCP parity, the Activity origin, and notifications.
-- **S6.** Fold the inbound-webhook audit and `SchedulerEvent` sources in,
-  then remove `OPENAI_API_KEY`.
+- **S6.** Fold the inbound-webhook audit and `SchedulerEvent` sources in.
+  (The in-CI `openai/codex-action` repair job and workflow references to
+  `secrets.OPENAI_API_KEY` are already retired.)
 
 ## 9. Owner decisions
 
