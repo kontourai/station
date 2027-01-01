@@ -87,7 +87,12 @@ function ensureActiveModelOption(
   return [
     {
       id: currentModelId,
-      name: modelIdentityLabel(currentModelId, models),
+      name: modelIdentityLabel(
+        currentModelId,
+        providerId
+          ? models.filter((model) => model.providerId === providerId)
+          : models,
+      ),
       providerId,
       providerName,
       providerType,

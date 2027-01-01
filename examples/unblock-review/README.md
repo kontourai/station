@@ -1,7 +1,10 @@
 # What can I unblock?
 
 Use Station CLI with `plugin review` support and Node 24. Copy this folder
-anywhere. The [package](package/plugin.json) needs only JSON and Markdown.
+outside your Station home and leave it uninstalled. Older hosts can expose
+all three Skills to Agents on install. Hosts with review support keep these
+Skills out of discovery even when you preview a binding.
+The [package](package/plugin.json) needs only JSON and Markdown.
 Keep the two sample bindings outside it. From this directory, run
 
 ```sh

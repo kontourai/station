@@ -119,8 +119,8 @@ export default function ConversationMcpSetup({
                   <strong>{write ? 'Control' : 'Read only'}</strong>
                   <span className="station-access-option__detail">
                     {write
-                      ? 'Also start, reply, steer and stop turns. Work can spend provider credits.'
-                      : 'Find and read chats across Projects, including messages and Agent activity.'}
+                      ? 'Also manage chats, delegate work and send messages. Work can spend provider credits.'
+                      : 'Find chats and read their messages, activity and related chats.'}
                   </span>
                 </span>
               </label>

@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { groupRows, ROOM_GROUP_WINDOW_MS } from '../groupRows';
+import {
+  groupRows,
+  ROOM_GROUP_WINDOW_MS,
+  roomFullTime,
+  roomShortTime,
+} from '../groupRows';
 
 // Local wall-clock instants, so day boundaries hold in any time zone.
 const at = (day: number, hour: number, minute: number, second = 0) =>
@@ -116,4 +121,9 @@ describe('groupRows', () => {
     ]);
     expect(placed.map((row) => row.stackPrevious)).toEqual([false, false]);
   });
+});
+
+test('invalid room timestamps retain the native date fallback', () => {
+  expect(roomShortTime('not a time')).toBe('Invalid Date');
+  expect(roomFullTime('not a time')).toBe('Invalid Date');
 });
