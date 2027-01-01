@@ -337,7 +337,7 @@ describe('AgentPluginLoader', () => {
   );
 
   test.each(['valid', 'unsupported', 'null'])(
-    'keeps a %s review out of inherited and explicitly selected Skills',
+    'keeps review Skills out of snapshots and explicit selections (%s)',
     async (variant) => {
       const stationHome = home();
       skill(plugin(stationHome), 'portable');
@@ -382,19 +382,26 @@ describe('AgentPluginLoader', () => {
         { canonicalSources: () => loader.skillSources() },
       );
       await service.discoverSkills(stationHome);
-      expect(service.listSkills().map((entry) => entry.name)).toEqual([
-        'portable',
-      ]);
-      expect(service.getSkillCatalogPrompt()).toContain('portable');
+      const available = service.listSkills();
+      const snapshot = available.map((entry) => entry.name);
+      expect(snapshot).toEqual(['portable']);
+      const bindings = {
+        mode: 'inherit' as const,
+        sources: Object.fromEntries(available.map((s) => [s.name, s.sourceId])),
+      };
+      expect(service.getSkillCatalogPrompt()).toBe('');
+      expect(service.getSkillTool()).toBeNull();
       expect(service.getSkillCatalogPrompt(names)).toBe('');
       expect(service.getSkillTool([])).toBeNull();
-      const inherited = service.getSkillTool()!;
+      const catalog = service.getSkillCatalogPrompt(snapshot, bindings);
+      expect(catalog).toContain('portable');
+      const inherited = service.getSkillTool(snapshot, bindings)!;
       const explicit = service.getSkillTool(names)!;
       expect((await inherited.execute({ name: 'portable' })).content).toContain(
         '# portable',
       );
       for (const name of names) {
-        expect(service.getSkillCatalogPrompt()).not.toContain(name);
+        expect(catalog).not.toContain(name);
         expect(await inherited.execute({ name })).toHaveProperty('error');
         expect(await explicit.execute({ name })).toHaveProperty('error');
       }

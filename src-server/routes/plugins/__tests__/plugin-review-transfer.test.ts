@@ -130,7 +130,7 @@ function station() {
     );
     return selected;
   }
-  async function inherited() {
+  async function discoveredNames() {
     const loader = new AgentPluginLoader({
       projectHomeDir: home,
       journal: () => journal,
@@ -151,26 +151,26 @@ function station() {
     preview,
     approve,
     post,
-    inherited,
+    discoveredNames,
     recovery,
     reconcile,
     current: () => journal.currentInstallation(name),
   };
 }
 
-test('managed review install, invalid manifest, changed bytes and removal never expose Skills to inherited Agents', async () => {
+test('managed review install, invalid manifest, changed bytes and removal keep review Skills out of discovery', async () => {
   const a = station();
   const installed = await a.install();
   expect(a.current().state).toBe('observed');
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   expect(getPluginGrants(a.home, name)).toEqual([]);
   const path = join(installed.packageRoot, 'plugin.json');
   const original = readFileSync(path, 'utf8');
   writeFileSync(path, '{');
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   writeFileSync(path, original);
   appendFileSync(join(installed.packageRoot, skill), 'Changed after review.');
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   writeFileSync(
     join(installed.packageRoot, skill),
     readFileSync(join(a.source, skill)),
@@ -178,7 +178,7 @@ test('managed review install, invalid manifest, changed bytes and removal never 
   const removal = await a.app.request(`/${name}`, { method: 'DELETE' });
   expect(await removal.json()).toMatchObject({ success: true });
   expect(a.current().state).toBe('not-observed');
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   const invalid = JSON.parse(original);
   invalid.extensions['io.kontourai.station'].review.defaults.order = 'unknown';
   writeFileSync(join(a.source, 'plugin.json'), JSON.stringify(invalid));
@@ -190,7 +190,7 @@ test('managed review install, invalid manifest, changed bytes and removal never 
   });
 });
 
-test('ordinary managed update cannot turn a review into inherited Skills even with approval for the new bytes', async () => {
+test('ordinary managed update cannot expose review Skills through discovery even with approval for the new bytes', async () => {
   const a = station();
   await a.install();
   const before = a.current();
@@ -213,7 +213,7 @@ test('ordinary managed update cannot turn a review into inherited Skills even wi
   expect(attempt.ok).toBe(false);
   expect(await attempt.text()).toMatch(/cannot remove or replace the review/);
   expect(a.current()).toEqual(before);
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
 });
 
 test('managed updates protect two Stations, reject stale approvals, compensate interruption and restore prior bytes without reviving grants', async () => {
@@ -232,7 +232,7 @@ test('managed updates protect two Stations, reject stale approvals, compensate i
   expect(await disabled.json()).toEqual({ success: true });
   expect(a.recovery.isDisabled(name)).toBe(true);
   expect(b.recovery.isDisabled(name)).toBe(false);
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   await grantPermissions(a.home, name, ['ui.confirm']);
   expect(getPluginGrants(a.home, name)).toContain('ui.confirm');
   const stale = await a.approve();
@@ -256,7 +256,7 @@ test('managed updates protect two Stations, reject stale approvals, compensate i
   writeFileSync(join(a.source, skill), readFileSync(join(example, skill)));
   const undo = await a.install();
   expect(inspectPluginReview(undo.packageRoot).source).toEqual(baseline);
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   expect(
     await (await a.app.request(`/${name}`, { method: 'DELETE' })).json(),
   ).toMatchObject({ success: true });
@@ -265,8 +265,8 @@ test('managed updates protect two Stations, reject stale approvals, compensate i
   const again = await a.install();
   expect(again.dataRoot).not.toBe(first.dataRoot);
   expect(getPluginGrants(a.home, name)).toEqual([]);
-  expect(await a.inherited()).toEqual(['local-control']);
+  expect(await a.discoveredNames()).toEqual(['local-control']);
   expect(b.current()).toEqual(otherRevision);
   expect(inspectPluginReview(other.packageRoot).source).toEqual(baseline);
-  expect(await b.inherited()).toEqual(['local-control']);
+  expect(await b.discoveredNames()).toEqual(['local-control']);
 });
