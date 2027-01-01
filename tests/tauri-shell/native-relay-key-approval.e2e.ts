@@ -75,6 +75,7 @@ async function readProof(
         timeoutMsg: 'Packaged local Station did not reach Home.',
       },
     );
+    console.log('[relay-proof] opening saved routes');
     await driver.navigateApp('/connections/computers');
     // The local Station stays active. Preparing a key must not select the route.
     async function assertRouteNeedsSetup() {
@@ -108,6 +109,7 @@ async function readProof(
     );
     assert.ok(prepare);
     await assertRouteNeedsSetup();
+    console.log('[relay-proof] requesting metadata');
     await driver.clickElement(prepare);
     await driver.waitUntil(
       async () =>
@@ -140,6 +142,7 @@ async function readProof(
         ),
       );
     });
+    console.log('[relay-proof] verifying metadata and storage');
     assert.ok(metadata);
     assert.equal(metadata.App, APP_IDENTIFIER);
     assert.equal(metadata.Channel, 'dev');
@@ -168,6 +171,7 @@ async function readProof(
 async function main() {
   if (process.platform !== 'darwin')
     throw new Error('native relay keyring shell proof requires macOS');
+  console.log('[relay-proof] checking fixture ownership');
   const clientInstanceId = randomUUID();
   const account = proofAccount(clientInstanceId);
   const brokerPort = await findFreePortOutside(20_000, 8);
@@ -185,9 +189,12 @@ async function main() {
     'fixture proof account already exists',
   );
   try {
+    console.log('[relay-proof] preparing key');
     const prepared = await readProof(route);
     // A fresh WebView and home must recover the same install key from macOS.
+    console.log('[relay-proof] recovering key');
     assert.deepEqual(await readProof(route), prepared);
+    console.log('[relay-proof] checking cleanup');
   } finally {
     removeOwnedProofKey(account);
   }

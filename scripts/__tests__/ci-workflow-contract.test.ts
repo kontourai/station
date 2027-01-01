@@ -6,6 +6,7 @@ import vm from 'node:vm';
 import { load } from 'js-yaml';
 import ts from 'typescript-api';
 import { describe, expect, it, vi } from 'vitest';
+import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
   ANDROID_BUILD_TOOLS_VERSION,
   ANDROID_NDK_VERSION,
@@ -14,6 +15,7 @@ import {
   REVIEWED_SECRET_SCAN_REUSABLE_WORKFLOW_SHA,
   readWorkflowDocuments,
 } from '../actionlint-gate.mjs';
+import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 import { readPnpmLockfile } from '../lib/pnpm-lockfile.mjs';
 import {
@@ -2711,14 +2713,13 @@ describe('every pinned Playwright image matches the lockfile', () => {
     expect(speech?.run).toContain(
       'map(.kind) == ["download", "short", "long"]',
     );
-    expect(
-      steps.some(
-        (step) =>
-          step.if === "matrix.check == 'keychain'" &&
-          step.run ===
-            'node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
-      ),
-    ).toBe(true);
+    const proof = steps.find((step) =>
+      step.run?.includes('--lane=native-relay-key-prepare'),
+    );
+    expect(proof?.if).toBe("matrix.check == 'keychain'");
+    expect(proof?.run).toContain(
+      'node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare',
+    );
     const live = steps.filter((step) => step.env?.OPENAI_API_KEY);
     expect(live).toHaveLength(1);
     expect(live[0].if).toBe(
@@ -2728,6 +2729,75 @@ describe('every pinned Playwright image matches the lockfile', () => {
       'voice-realtime-live-smoke.mjs --provider openai-realtime-compatible',
     );
   });
+
+  const makeRunnerTemp = trackTempDirs();
+  it.skipIf(process.platform === 'win32').each([
+    [0, 0, 0],
+    [7, 0, 7],
+    [0, 1, 1],
+  ])(
+    'restores the runner Keychain after proof exit %i and cleanup exit %i',
+    (proof, cleanup, expected) => {
+      const { jobs } = load(workflow('daily-driver.yml')) as {
+        jobs: { macos: { steps: { run?: string }[] } };
+      };
+      const step = jobs.macos.steps.find(({ run }) =>
+        run?.includes('--lane=native-relay-key-prepare'),
+      );
+      const directory = makeRunnerTemp('mac-runner-');
+      // Exercise the job with no access to the host's security tool.
+      const reply = spawnSyncBounded(
+        'bash',
+        [
+          '-c',
+          `
+      PATH=/nonexistent
+      security() {
+        case "$1" in
+          default-keychain)
+            if [[ $# == 3 ]]; then echo '    "/runner/key chain"'
+            else echo "default $5"; fi ;;
+          create-keychain) : > "$4"; echo "create $4" ;;
+          unlock-keychain) echo "unlock $4" ;;
+          set-keychain-settings) ;;
+          delete-keychain) echo "delete $2"; return "$CLEANUP" ;;
+          *) return 99 ;;
+        esac
+      }
+      mktemp() { echo "$RUNNER_TEMP"; }
+      openssl() { echo temporary; }
+      node() { echo proof; return "$PROOF"; }
+      ${step?.run ?? 'exit 99'}
+    `,
+        ],
+        {
+          encoding: 'utf8',
+          timeout: 5000,
+          env: {
+            PATH: '/usr/bin:/bin',
+            RUNNER_TEMP: directory,
+            PROOF: String(proof),
+            CLEANUP: String(cleanup),
+          },
+        },
+      );
+      expect(reply.status, reply.stderr).toBe(expected);
+      expect(
+        reply.stdout
+          .replaceAll(directory, '/fixture')
+          .trim()
+          .split('\n')
+          .slice(-6),
+      ).toEqual([
+        'create /fixture/proof.keychain-db',
+        'unlock /fixture/proof.keychain-db',
+        'default /fixture/proof.keychain-db',
+        'proof',
+        'default /runner/key chain',
+        'delete /fixture/proof.keychain-db',
+      ]);
+    },
+  );
 
   it('opens the packaged macOS app only by hand, with read rights, no secret and a time limit', () => {
     const { on, jobs } = load(workflow('daily-driver.yml')) as {
