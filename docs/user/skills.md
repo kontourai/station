@@ -2,23 +2,6 @@
 
 Open **Customize › Skills** to find reusable instructions for agents. **Your skills** includes skills you wrote or imported, skills added from Browse, and skills supplied by apps. Use **Has a command** to find skills with a slash command.
 
-Station no longer lists every skill that ships with Flow Agents. Your own
-skills, Project skills and separate installations stay in place. Flow checks
-and Knowledge access work independently.
-
-Open a skill from an app to see its package name, version and listed author
-when available. The app supplies the author name. Check the source you
-installed before trusting it. **Package** identifies a read-only source
-that an operator configured.
-
-Before removing an app, check which agents use its skills and which Tasks
-refer to them. Removing the app withdraws all its skills. To stop using one
-on a single agent, remove it in the agent’s Skills settings and save.
-If a skill is missing after an upgrade, review and install the intended
-package, then choose its skill in those settings. Check the instructions
-even if the name looks familiar. See the [inventory and local installation
-example](../design/skill-package-inventory.md).
-
 Use **New skill** to write one, import a Markdown file, or browse published skills. **Import from Codex…** appears when Station can read your Codex prompts.
 
 Choose **New skill › Import a .md file** to add one or more Markdown files.
@@ -35,6 +18,25 @@ A skill’s detail shows how often it ran, its word count, its command and input
 If the same skill is saved in another tab, by an agent or by another person while you edit it, what you typed stays. When you both changed the same field, Station says so. **Compare** shows both versions, and nothing newer is replaced until you choose **Replace with mine**.
 
 **Browse** shows published skills from the sources used in **Apps › Discover**. Select a skill to read its instructions, then choose **Add to my skills**. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on **Offer to every agent**.
+
+## Check the source before removing a skill
+
+Station no longer lists every skill that ships with Flow Agents. Your own
+skills, Project skills and separate installations stay in place. Flow checks
+and Knowledge access work independently.
+
+Open a skill from an app to see its package name, version and listed author
+when available. The app supplies the author name. Check the source you
+installed before trusting it. **Package** identifies a read-only source
+that an operator configured.
+
+Before removing an app, check which agents use its skills and which Tasks
+refer to them. Removing the app withdraws all its skills. To stop using one
+on a single agent, remove it in the agent’s Skills settings and save.
+If a skill is missing after an upgrade, review and install the intended
+package, then choose its skill in those settings. Check the instructions
+even if the name looks familiar. See the [inventory and local installation
+example](https://github.com/kontourai/station/blob/main/docs/design/skill-package-inventory.md).
 
 To remove a local skill, open it in **Your skills** and choose **More skill actions (⋯) › Remove**. Save or discard any edits first. Confirming **Remove** permanently deletes the local skill and its files.
 

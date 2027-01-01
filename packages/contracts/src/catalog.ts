@@ -845,10 +845,10 @@ export interface SkillWriteRefusal {
 }
 
 export interface Skill extends RegistryItem {
-  /** Portable manifest attribution only. The acquisition record owns trust. */
-  pluginAuthor?: string;
   name: string;
   source?: string;
+  /** Portable manifest attribution only. The acquisition record owns trust. */
+  pluginAuthor?: string;
   /**
    * May Station write this skill's own package — the server's writability
    * predicate PROJECTED, never re-derived here. Absent means the server did

@@ -220,12 +220,12 @@ interface RegisteredSkill extends ResolvedSkill {
 
 /** What `listSkills()` answers, per skill. */
 export interface SkillListing {
-  installedPluginName?: string;
-  pluginAuthor?: string;
   name: string;
   description: string;
   version?: string;
   source?: string;
+  installedPluginName?: string;
+  pluginAuthor?: string;
   path?: string;
   installed?: boolean;
   provenance?: SkillProvenance;
