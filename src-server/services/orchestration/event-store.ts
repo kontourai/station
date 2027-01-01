@@ -17425,6 +17425,19 @@ export class EventStore extends SessionListingReader {
     );
   }
 
+  /** Recovery removes the live boundary only after publishing the interruption.
+   * A normal terminal has its own retirement witness and must use that path. */
+  closedPreparedBoundaryId(threadId: string, invocationId: string) {
+    const row = this.cachedStatement(
+      `SELECT p.boundary_id FROM orchestration_prepared_turns p
+       WHERE p.thread_id = ? AND p.invocation_id = ?
+         AND p.terminal_retirement IS NULL
+         AND NOT EXISTS (SELECT 1 FROM orchestration_turn_boundaries b
+                         WHERE b.boundary_id = p.boundary_id)`,
+    ).get(threadId, invocationId) as { boundary_id: string } | undefined;
+    return row?.boundary_id;
+  }
+
   preparedInvocationForClientTurn(
     threadId: string,
     clientTurnId: string,

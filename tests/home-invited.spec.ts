@@ -341,7 +341,7 @@ for (const width of [390, 1440])
       const mine = home(page).getByRole('region', { name: 'Your chats' });
       await expect(mine.getByRole('listitem')).toHaveCount(3);
       await expect(mine.getByRole('listitem')).toHaveText([
-        /^Move the opening hours.*Question/s,
+        /^Move the opening hours.*Needs you/s,
         /^Tidy the footer.*Working/s,
         /^Check the contact form/,
       ]);

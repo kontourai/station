@@ -226,12 +226,24 @@ test.describe
       ).toContainText('Evening gate check', { timeout: 30_000 });
       await pictures(page, 'inbox-needs-you');
 
+      // After Mark done the list is already empty. Leaving the chat before
+      // Station accepts Continue can cancel the request.
+      const continueChat = async () => {
+        const sent = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'POST' &&
+            new URL(response.url()).pathname === '/api/orchestration/chat',
+        );
+        await carryOn(page).click();
+        expect((await sent).ok()).toBe(true);
+        await expect.poll(() => listed(page), { timeout: 30_000 }).toEqual([]);
+      };
+
       // Cut off again while Continue works: one entry, with the newest reason.
       const continueAndRestart = async () => {
         station.hold(true);
         await page.goto(address);
-        await carryOn(page).click();
-        await expect.poll(() => listed(page), { timeout: 30_000 }).toEqual([]);
+        await continueChat();
         await page.goto(automation('gate-check'));
         await expect(runs(page).first()).toContainText('Working', {
           timeout: 30_000,
@@ -247,10 +259,9 @@ test.describe
       // Marked done, the entry goes; the run is still what it was.
       await page.goto(`${station.live.ui}/?dock=open&maximize=true`);
       await page
-        .getByRole('region', { name: 'Chats', exact: true })
+        .getByRole('complementary', { name: 'Chats', exact: true })
         .getByRole('region', { name: /^Needs you/ })
-        .locator('.inbox-row__open')
-        .first()
+        .getByRole('button', { name: /^Evening gate check\b/ })
         .click({ button: 'right' });
       await page.getByRole('menuitem', { name: 'Mark done' }).click();
       await page.getByRole('button', { name: 'Dismiss notification' }).click();
@@ -262,8 +273,7 @@ test.describe
 
       station.hold(false);
       await page.goto(address);
-      await carryOn(page).click();
-      await expect.poll(() => listed(page), { timeout: 30_000 }).toEqual([]);
+      await continueChat();
       await says(page, 'gate-check', 'Worked');
       await expect(runs(page).first()).not.toContainText('Station restarted');
       await pictures(page, 'page-after-continue');
