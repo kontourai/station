@@ -127,7 +127,7 @@ describe('CheckpointRetentionService', () => {
     ).resolves.toEqual(captured);
   });
 
-  it.each(['resolution', 'metadata'])(
+  it.each(['cat-file', 'log'])(
     'defers an over-limit sweep after a single Git %s failure',
     async (stage) => {
       const { repo, stationHome, index, refs, captured } =
@@ -140,12 +140,7 @@ describe('CheckpointRetentionService', () => {
       const spy = vi
         .spyOn(git, 'execGit')
         .mockImplementation((args, options) => {
-          const command = git.gitSubcommand(args);
-          const reading =
-            stage === 'resolution'
-              ? command === 'cat-file' || command === 'rev-parse'
-              : command === 'log' || command === 'show';
-          if (reading && !failed) {
+          if (!failed && git.gitSubcommand(args) === stage) {
             failed = true;
             return Promise.reject(
               Object.assign(new Error('Git timed out'), { killed: true }),
