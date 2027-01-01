@@ -429,16 +429,16 @@ test('two manifest-only authors change priority over the same evidence with no r
   };
   const snapshot = structuredClone(facts);
   const [impact, oldest] = [bundled, independent].map((path) => {
-    expect(readdirSync(path)).toEqual(['plugin.json']);
     const { source, skills, manifest } = inspectPluginReview(path);
     expect(skills).toEqual([]);
     expect(Object.keys(manifest.extensions!)).toEqual(['io.kontourai.station']);
-    expect(readFileSync(join(path, 'plugin.json'), 'utf8')).not.toMatch(
-      /src-(ui|server)|@kontourai\/station-|import\s*\(/,
-    );
     const directory = join(home, 'config', 'reviews', source.name);
     mkdirSync(directory, { recursive: true });
     cpSync(path, directory, { recursive: true });
+    expect(readdirSync(directory)).toEqual(['plugin.json']);
+    expect(readFileSync(join(directory, 'plugin.json'), 'utf8')).not.toMatch(
+      /src-(ui|server)|@kontourai\/station-|import\s*\(/,
+    );
     const policy = readDistributionReview(
       {
         source: 'local',
