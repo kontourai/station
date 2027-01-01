@@ -2736,66 +2736,60 @@ describe('every pinned Playwright image matches the lockfile', () => {
     [7, 0, 7],
     [0, 1, 1],
   ])(
-    'restores the runner Keychain after proof exit %i and cleanup exit %i',
+    'isolates the WebView Keychain through proof exit %i and cleanup exit %i',
     (proof, cleanup, expected) => {
-      const { jobs } = load(workflow('daily-driver.yml')) as {
-        jobs: { macos: { steps: { run?: string }[] } };
-      };
-      const step = jobs.macos.steps.find(({ run }) =>
-        run?.includes('--lane=native-relay-key-prepare'),
-      );
       const directory = makeRunnerTemp('mac-runner-');
-      // Exercise the job with no access to the host's security tool.
       const reply = spawnSyncBounded(
         'bash',
         [
           '-c',
           `
-      PATH=/nonexistent
+      original="$HOME"
       security() {
+        [[ "$HOME" != "$original" ]] || return 98
         case "$1" in
           default-keychain)
-            if [[ $# == 3 ]]; then echo '    "/runner/key chain"'
-            else echo "default $5"; fi ;;
-          create-keychain) : > "$4"; echo "create $4" ;;
-          unlock-keychain) echo "unlock $4" ;;
+            if [[ $# == 3 ]]; then
+              [[ -f "$HOME/selected" ]] || return 1
+              cat "$HOME/selected"
+            else printf '    "%s"\\n' "$5" > "$HOME/selected"; fi ;;
+          create-keychain) : > "$4"; echo create ;;
+          unlock-keychain) echo unlock ;;
           set-keychain-settings) ;;
-          delete-keychain) echo "delete $2"; return "$CLEANUP" ;;
+          delete-keychain) echo delete; return "$CLEANUP" ;;
           *) return 99 ;;
         esac
       }
-      mktemp() { echo "$RUNNER_TEMP"; }
       openssl() { echo temporary; }
-      node() { echo proof; return "$PROOF"; }
-      ${step?.run ?? 'exit 99'}
+      proof() {
+        [[ -f "$HOME/selected" && "$HOME" == "$USERPROFILE" ]] || return 97
+        echo proof
+        return "$PROOF"
+      }
+      source "$1" proof
     `,
+          'fixture',
+          resolve('scripts/with-test-keychain.sh'),
         ],
         {
           encoding: 'utf8',
           timeout: 5000,
           env: {
             PATH: '/usr/bin:/bin',
-            RUNNER_TEMP: directory,
+            HOME: directory,
             PROOF: String(proof),
             CLEANUP: String(cleanup),
           },
         },
       );
       expect(reply.status, reply.stderr).toBe(expected);
-      expect(
-        reply.stdout
-          .replaceAll(directory, '/fixture')
-          .trim()
-          .split('\n')
-          .slice(-6),
-      ).toEqual([
-        'create /fixture/proof.keychain-db',
-        'unlock /fixture/proof.keychain-db',
-        'default /fixture/proof.keychain-db',
+      expect(reply.stdout.trim().split('\n')).toEqual([
+        'create',
+        'unlock',
         'proof',
-        'default /runner/key chain',
-        'delete /fixture/proof.keychain-db',
+        'delete',
       ]);
+      expect(readdirSync(directory)).toEqual([]);
     },
   );
 
