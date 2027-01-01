@@ -518,7 +518,7 @@
     "better-call": "1.4.5",
     "esbuild": "^0.28.2",
     "fallow": "^3.59.1",
-    "glob": "^15.0.9",
+    "glob": "^15.0.18",
     "js-tiktoken": "1.0.21",
     "jsdom": "^31.0.1",
     "node-datachannel": "0.33.7",
