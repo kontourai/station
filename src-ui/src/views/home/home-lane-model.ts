@@ -367,9 +367,33 @@ export function computeStableActiveOrder(
   const byStableId = new Map(activeItems.map((item) => [item.stableId, item]));
   const order = previousOrder.flatMap((id) => byStableId.get(id) ?? []);
   const kept = new Set(order);
-  const incoming = activeItems
-    .filter((item) => !kept.has(item))
-    .sort((a, b) => compareTaskRecency(b, a));
+  const incoming = activeItems.filter((item) => !kept.has(item));
+  if (
+    incoming.length > 1 &&
+    !incoming.some((item) => seen.has(item.stableId)) &&
+    activeItems.every((item) => Number.isFinite(item.updatedAt))
+  ) {
+    // Even if activity has left the kept rows out of recency order, an
+    // older arrival can never go before a kept row a newer one passed.
+    incoming.sort(compareTaskRecency);
+    const merged: string[] = [];
+    let next = 0;
+    for (const row of order) {
+      while (
+        next < incoming.length &&
+        compareTaskRecency(incoming[next], row) < 0
+      ) {
+        merged.push(incoming[next++].stableId);
+      }
+      merged.push(row.stableId);
+    }
+    while (next < incoming.length) merged.push(incoming[next++].stableId);
+    return merged;
+  }
+
+  // Wakeups jump to the front, and invalid timestamps can make recency
+  // non-transitive. Preserve the original insertion sequence in both cases.
+  incoming.sort((a, b) => compareTaskRecency(b, a));
   for (const item of incoming) {
     const at = seen.has(item.stableId)
       ? 0
