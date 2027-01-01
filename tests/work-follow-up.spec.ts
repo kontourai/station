@@ -684,18 +684,26 @@ managed(
       await expect(
         review.getByRole('button', { name: `Open Task ${title}` }),
       ).toBeVisible();
-      await review
-        .getByRole('combobox', { name: 'Ranking' })
-        .selectOption('oldest-first');
-      const presentation = review.getByRole('combobox', {
-        name: 'Presentation',
+      await review.getByRole('button', { name: /^Ranking,/ }).press('Enter');
+      await page
+        .getByRole('menuitemradio', { name: 'Oldest wait first' })
+        .click();
+      const presentation = review.getByRole('button', {
+        name: /^Presentation,/,
       });
-      await presentation.press('g');
-      await expect(presentation).toHaveValue('grouped');
+      await presentation.press('Enter');
+      await page.keyboard.press('g');
+      const grouped = page.getByRole('menuitemradio', {
+        name: 'Grouped by rank',
+      });
+      await expect(grouped).toBeFocused();
+      await grouped.press('Enter');
+      await expect(presentation).toHaveAccessibleName(
+        'Presentation, Grouped by rank',
+      );
       await expect(review.getByText(/Wait time unknown/)).toBeVisible();
-      await review
-        .getByRole('combobox', { name: 'Separate app' })
-        .selectOption(app.id);
+      await review.getByRole('button', { name: /^Separate app,/ }).click();
+      await page.getByRole('menuitemradio', { name: app.name }).click();
       await review.getByRole('button', { name: 'Save as my view' }).click();
       await review
         .getByRole('textbox', { name: 'View name' })
@@ -722,8 +730,8 @@ managed(
       for (const width of [1440, 390, 320]) {
         await page.setViewportSize({ width, height: 900 });
         await expect(
-          page.getByRole('combobox', { name: 'Presentation' }),
-        ).toHaveValue('grouped');
+          page.getByRole('button', { name: 'Presentation, Grouped by rank' }),
+        ).toBeVisible();
         await expect(work.getByText(/Wait time unknown/)).toBeVisible();
         expect(
           await work.evaluate((el) => el.scrollWidth - el.clientWidth),
