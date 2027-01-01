@@ -197,7 +197,7 @@ export interface EnrichedAgentDeps {
    */
   loadAgent: (slug: string) => Promise<AgentSpec>;
   /** Registry-aware catalog (`AgentService.listAgents`). Same projection. */
-  listAgents?: () => Promise<AgentMetadata[]>;
+  listAgents?: (slugFilter?: string) => Promise<AgentMetadata[]>;
   /** Exact public ids owned by the registry. Runtime wiring must provide this. */
   getDefaultAgentIds?: () => Promise<ReadonlySet<string>>;
   defaultModel: string;
@@ -451,11 +451,11 @@ const CATALOG_RETRY_DELAY_MS = 150;
  */
 export function agentCatalogReadSeam(agentService: {
   getAgent: (slug: string) => Promise<AgentSpec>;
-  listAgents: () => Promise<AgentMetadata[]>;
+  listAgents: (slugFilter?: string) => Promise<AgentMetadata[]>;
 }): Pick<EnrichedAgentDeps, 'loadAgent' | 'listAgents'> {
   return {
     loadAgent: (slug) => agentService.getAgent(slug),
-    listAgents: () => agentService.listAgents(),
+    listAgents: (slugFilter) => agentService.listAgents(slugFilter),
   };
 }
 
@@ -465,9 +465,9 @@ const ASSISTANT_ENGINE_WAIT_MS = 20_000;
 export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
   const app = new Hono();
 
-  async function listMetadata(): Promise<AgentMetadata[]> {
+  async function listMetadata(slugFilter?: string): Promise<AgentMetadata[]> {
     return deps.listAgents
-      ? deps.listAgents()
+      ? deps.listAgents(slugFilter)
       : Array.from(deps.agentMetadataMap.values());
   }
 
@@ -984,7 +984,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
       engineIdentities,
       knownProjectSlugs,
     ] = await Promise.all([
-      listMetadata(),
+      listMetadata(options.slugFilter),
       defaultAgentIds(),
       safeRuntimeConnections(options.attributionTimeoutMs),
       safeEngineIdentities(),
@@ -1220,7 +1220,7 @@ export function createEnrichedAgentRoutes(deps: EnrichedAgentDeps) {
     const slug = param(c, 'slug');
     try {
       const [metadata, defaults] = await Promise.all([
-        listMetadata(),
+        listMetadata(slug),
         defaultAgentIds(),
       ]);
       const selected = metadata.find((agent) => agent.slug === slug);

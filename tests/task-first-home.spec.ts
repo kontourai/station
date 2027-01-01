@@ -26,6 +26,7 @@ import {
 } from './helpers/orchestration';
 import { chooseChatRegionRow } from './helpers/region-placement';
 import { closeRunSetup, runSetupControl } from './helpers/run-setup';
+import { readDocumentFontsReady } from './helpers/screenshot-capture-sequence';
 import {
   type HomeHistoryRefresh,
   json,
@@ -3251,12 +3252,21 @@ for (const surface of ['Home', 'Task'] as const) {
             direction: field.selectionDirection,
           }),
         );
-        for (const width of [1440, 390, 844, 1440]) {
+        expect(selection.end).toBeGreaterThan(selection.start);
+        for (const [width, suffix] of [
+          [1440, '-before'],
+          [390, ''],
+          [844, ''],
+          [1440, '-after'],
+        ] as const) {
           await page.setViewportSize({ width, height: 900 });
+          await page.evaluate(readDocumentFontsReady);
+          expect(await page.evaluate(() => window.innerWidth)).toBe(width);
           await expect(composer, `${surface} draft at ${width}px`).toHaveValue(
             draft,
           );
           await expect(composer).toBeFocused();
+          await expect(composer).toBeInViewport({ ratio: 1 });
           await expect
             .poll(() =>
               composer.evaluate(
@@ -3279,13 +3289,28 @@ for (const surface of ['Home', 'Task'] as const) {
                 document.documentElement.clientWidth + 1,
             ),
           ).toBe(true);
-          if (width === 390 || width === 844) {
-            await testInfo.attach(`compact-draft-${width}`, {
-              body: await page.screenshot(),
-              contentType: 'image/png',
-            });
-          }
+          const label = `compact-draft-${width}${suffix}`;
+          const name = `${label}.png`;
+          await page.screenshot({ path: testInfo.outputPath(name) });
+          await testInfo.attach(label, {
+            path: testInfo.outputPath(name),
+            contentType: 'image/png',
+          });
         }
+        expect(
+          testInfo.attachments
+            .filter(
+              ({ name, contentType }) =>
+                name.startsWith('compact-draft-') &&
+                contentType === 'image/png',
+            )
+            .map(({ name }) => name),
+        ).toEqual([
+          'compact-draft-1440-before',
+          'compact-draft-390',
+          'compact-draft-844',
+          'compact-draft-1440-after',
+        ]);
         await composer.fill('A visible line\n'.repeat(12));
         await expect
           .poll(() =>

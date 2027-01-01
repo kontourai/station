@@ -10,7 +10,7 @@ export function phoneChatDetailsControls(page: Page) {
   };
 }
 
-// The status chip opens folded Details. The settings button opens Setup,
+// Target the status chip specifically. The gear also opens folded Details,
 // and a chat title can itself start with “Details”.
 export function desktopChatDetailsTrigger(page: Page) {
   return page

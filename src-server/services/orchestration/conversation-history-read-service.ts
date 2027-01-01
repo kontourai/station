@@ -25,6 +25,7 @@ export interface ConversationHistoryPage {
 }
 
 interface HistoryInput {
+  includeExecutionFlags?: boolean;
   authority: SessionReadAuthority;
   limit: number;
   cursor?: string;
@@ -317,6 +318,9 @@ export class ConversationHistoryReadService {
       const item: ConversationListItem = {
         id: record.conversationId,
         source: 'runtime',
+        ...(input.includeExecutionFlags
+          ? { archived: summary.archived, delegated: summary.delegated }
+          : {}),
         // A personal pre-agent record is authorized before it reaches this
         // projection; Station is its explicit compatibility presentation.
         agentSlug: publicAgentIdFromRuntimeKey(record.agentSlug ?? 'station'),
