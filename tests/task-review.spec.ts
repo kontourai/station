@@ -275,7 +275,18 @@ async function clipShots(page: Page, testInfo: TestInfo, reviewUrl: string) {
       ]);
       expect(saved.ok()).toBe(true);
     }
-    await page.goto(reviewUrl);
+    // The Review list can arrive while the selected Plan is still loading.
+    const planPath = `/api${new URL(reviewUrl).pathname}/review/items/plan/`;
+    const [planResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname.startsWith(planPath),
+      ),
+      page.goto(reviewUrl),
+    ]);
+    expect(planResponse.ok()).toBe(true);
+    expect(await planResponse.finished()).toBeNull();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.locator('.task-review .review-document__markdown'),
