@@ -87,8 +87,10 @@ records a `uses_skill` link. That historical name does not select a package.
 Open Factory worker Skills keep their own file and shadowing rules. A local
 override wins over package discovery. Check the actual source before changing
 an assignment. A missing catalog entry means the instructions are unavailable.
-Keep the reference for investigation or explicitly remove it and choose the
-reviewed replacement. Never assume an identical name proves continuity.
+Selections saved through the Agent editor or API now bind each Skill to its
+source. A changed package can leave the old selection unavailable, even if a
+Skill has the same name. Review the new source, remove the old entry, save,
+then attach the replacement. Inspect legacy name-only records separately.
 
 The [operator override](../../src-server/services/flow/flow-agents-skills-source.ts)
 `FLOW_AGENTS_SKILLS_ROOT` still selects one directory of Skill folders.
@@ -111,8 +113,9 @@ npm run test:focused -- src-server/runtime/bootstrap/__tests__/skill-package-enr
 The first reads each real dependency root explicitly and compares activation
 with its file. The second builds the production service bundle and reopens the
 home and installation journal. It exercises a Skill-only package and a second
-author's package through the managed installer. It tests suspended admission,
-detaching a Skill, removal and explicit reattachment after offline installation.
+author's package through the managed installer. It saves assignments through Agent routes, suspends admission, removes and
+restores packages offline, and checks an unchanged source binding against
+a same-name replacement across restarts before explicit reattachment.
 Suspending package admission is distinct from disabling a plugin's browser
 code. These tests do not run an external model or restart a desktop process.
 

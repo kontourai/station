@@ -7,6 +7,7 @@ import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { createAgentRoutes } from '../../../routes/agents/agents.js';
 import { buildPlugin } from '../../../routes/plugins/plugin-bundles.js';
 import type { SkillService } from '../../../services/agents/skill-service.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
@@ -45,47 +46,64 @@ async function boot(home: string) {
     projectHomeDir: home,
     journal: () => journal,
   });
-  const { skillService }: { skillService: SkillService } =
-    createRuntimeServiceBundle(
-      {
-        projectHomeDir: home,
-        configLoader,
-        agentPluginLoader,
-        logger,
-        port: 45167,
-        eventBus: new EventBus(),
-        orchestrationEventStore: store,
-        approvalRegistry: new ApprovalRegistry(logger),
-        tasks: () => [],
-        environmentSecurityService: {
-          authorizeCredential: () => false,
-          credentialLocality: () => undefined,
-          verifyCredential: () => false,
-          identifyDevice: () => null,
-          resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
-        },
-        monitoringEvents: new EventEmitter(),
-        memoryAdapters: new Map(),
-        activeAgents: new Map(),
-        agentMetadataMap: new Map(),
-        agentSpecs: new Map(),
-        agentTools: new Map(),
-        agentHooks: new Map(),
-        mcpCustody: new MCPLocalConnectionCustody(),
-        mcpConfigs: new Map(),
-        mcpConnectionStatus: new Map(),
-        integrationMetadata: new Map(),
-        toolNameMapping: new Map(),
-        resetAllRuntimeProjections: async (reset) => reset(),
-        usageAggregatorRef: { get: () => undefined },
-        persistEvent: async () => {},
-        bootstrapVoiceAgent: async () => {},
-        resolveVectorDbProvider: () => undefined,
-        resolveEmbeddingProvider: () => undefined,
+  const services = createRuntimeServiceBundle(
+    {
+      projectHomeDir: home,
+      configLoader,
+      agentPluginLoader,
+      logger,
+      port: 45167,
+      eventBus: new EventBus(),
+      orchestrationEventStore: store,
+      approvalRegistry: new ApprovalRegistry(logger),
+      tasks: () => [],
+      environmentSecurityService: {
+        authorizeCredential: () => false,
+        credentialLocality: () => undefined,
+        verifyCredential: () => false,
+        identifyDevice: () => null,
+        resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
       },
-      { createConnectionService: () => ({}), createACPManager: () => ({}) },
-    );
+      monitoringEvents: new EventEmitter(),
+      memoryAdapters: new Map(),
+      activeAgents: new Map(),
+      agentMetadataMap: new Map(),
+      agentSpecs: new Map(),
+      agentTools: new Map(),
+      agentHooks: new Map(),
+      mcpCustody: new MCPLocalConnectionCustody(),
+      mcpConfigs: new Map(),
+      mcpConnectionStatus: new Map(),
+      integrationMetadata: new Map(),
+      toolNameMapping: new Map(),
+      resetAllRuntimeProjections: async (reset) => reset(),
+      usageAggregatorRef: { get: () => undefined },
+      persistEvent: async () => {},
+      bootstrapVoiceAgent: async () => {},
+      resolveVectorDbProvider: () => undefined,
+      resolveEmbeddingProvider: () => undefined,
+    },
+    { createConnectionService: () => ({}), createACPManager: () => ({}) },
+  );
+  const skillService: SkillService = services.skillService;
   await skillService.discoverSkills(home, 'notes');
+  const agents = createAgentRoutes(
+    services.agentService,
+    skillService,
+    (op) => op(() => {}),
+    () => undefined,
+  );
+  const reader = { name: 'Reader', prompt: 'Inspect the supplied material.' };
+  async function save(method: 'POST' | 'PUT', body: object) {
+    const response = await agents.request(method === 'POST' ? '/' : '/reader', {
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    expect(await response.json()).toMatchObject({ success: true });
+    expect(response.ok).toBe(true);
+  }
+  const selection = () => configLoader.loadAgent('reader');
   const deps: PluginInstallTransactionDeps = {
     projectHomeDir: home,
     pluginsDir: join(home, 'plugins'),
@@ -121,15 +139,18 @@ async function boot(home: string) {
       await skillService.discoverSkills(home, 'notes');
     },
     remove: (id: string) => uninstallInstalledPlugin(id, deps),
-    async assign(skills: string[]) {
-      await configLoader.saveAgent('reader', {
-        name: 'Reader',
-        prompt: 'Inspect the supplied material.',
-        skills,
-      });
+    create: () => save('POST', reader),
+    seedLegacy: (name: string) =>
+      configLoader.saveAgent('reader', { ...reader, skills: [name] }),
+    assign: (skills: string[]) => save('PUT', { skills }),
+    selection,
+    async catalog() {
+      const { skills, skillBindings } = await selection();
+      return skillService.getSkillCatalogPrompt(skills, skillBindings);
     },
-    async selection() {
-      return (await configLoader.loadAgent('reader')).skills;
+    async tool() {
+      const { skills, skillBindings } = await selection();
+      return skillService.getSkillTool(skills, skillBindings);
     },
   };
 }
@@ -137,14 +158,12 @@ async function boot(home: string) {
 test('a clean runtime offers no dependency Skills, even for a saved Builder reference', async () => {
   vi.stubEnv('FLOW_AGENTS_SKILLS_ROOT', undefined);
   const runtime = await boot(temp('station-plain-skills-'));
-  await runtime.assign(['review-work']);
+  await runtime.seedLegacy('review-work');
   const skills = runtime.skillService;
   expect(skills.listSkills().map((s) => s.name)).toEqual([]);
-  expect(skills.getSkillCatalogPrompt(await runtime.selection())).toBe('');
+  expect(await runtime.catalog()).toBe('');
   expect(
-    await skills
-      .getSkillTool(['review-work'])
-      ?.execute({ name: 'review-work' }),
+    await (await runtime.tool())?.execute({ name: 'review-work' }),
   ).toHaveProperty('error');
 });
 
@@ -165,6 +184,13 @@ test('an operator can supply one root and remove it without losing local or Proj
   }
   vi.stubEnv('FLOW_AGENTS_SKILLS_ROOT', root);
   let runtime = await boot(home);
+  await runtime.create();
+  expect((await runtime.selection()).skills).toEqual([]);
+  expect(await runtime.tool()).toBeNull();
+  await runtime.assign(['selected']);
+  expect(
+    await (await runtime.tool())?.execute({ name: 'selected' }),
+  ).toMatchObject({ content: 'Operator' });
   expect(await runtime.skillService.getSkill('selected')).toMatchObject({
     source: 'flow-agents',
     writable: false,
@@ -174,6 +200,7 @@ test('an operator can supply one root and remove it without losing local or Proj
   vi.stubEnv('FLOW_AGENTS_SKILLS_ROOT', join(home, 'missing'));
   await runtime.close();
   runtime = await boot(home);
+  expect(await runtime.catalog()).toBe('');
   expect(
     runtime.skillService
       .listSkills()
@@ -214,24 +241,32 @@ function writePackage(
   );
 }
 
-test('replacing a package with a same-named Skill requires a deliberate new choice after detaching', async () => {
+test('a different package cannot take over a saved Skill after restart', async () => {
   vi.stubEnv('FLOW_AGENTS_SKILLS_ROOT', undefined);
   const home = temp('station-rebind-');
   const name = 'search-before-building';
-  const original = await boot(home);
-  await original.assign(['search-first']);
-  await original.install(searchPackage);
-  expect(
-    original.skillService.getSkillCatalogPrompt(await original.selection()),
-  ).toBe('');
-  await original.assign([name]);
-  const tool = original.skillService.getSkillTool(await original.selection());
+  let runtime = await boot(home);
+  await runtime.seedLegacy('search-first');
+  await runtime.install(searchPackage);
+  expect(await runtime.catalog()).toBe('');
+  await runtime.assign([name]);
+  const pinned = (await runtime.selection()).skillBindings;
+  const original = runtime.skillService.listSkills()[0];
+  expect(original.sourceId).toBeTruthy();
+  expect(pinned).toEqual({
+    mode: 'selected',
+    sources: { [name]: original.sourceId },
+  });
+  const tool = await runtime.tool();
   expect(await tool?.execute({ name })).toMatchObject({
     content: expect.stringContaining('Inspect an actual caller'),
   });
-  await original.remove(name);
-  await original.assign([]);
-  const replacement = await boot(home);
+  await runtime.remove(name);
+  expect(await tool?.execute({ name })).toHaveProperty('error');
+  await runtime.close();
+
+  runtime = await boot(home);
+  expect(await runtime.catalog()).toBe('');
   const other = temp('other-search-');
   writePackage(
     other,
@@ -240,22 +275,34 @@ test('replacing a package with a same-named Skill requires a deliberate new choi
     name,
     'Check the interview archive.',
   );
-  await replacement.install(other);
-  expect(await tool?.execute({ name })).toHaveProperty('error');
-  expect(
-    replacement.skillService.getSkillCatalogPrompt(
-      await replacement.selection(),
-    ),
-  ).toBe('');
-  expect(replacement.skillService.listSkills()).toMatchObject([
-    { name, source: 'agent-plugin:field-notes' },
-  ]);
-  await replacement.assign([name]);
-  expect(
-    await replacement.skillService
-      .getSkillTool(await replacement.selection())
-      ?.execute({ name }),
-  ).toMatchObject({ content: 'Check the interview archive.' });
+  await runtime.install(other);
+  await runtime.close();
+
+  runtime = await boot(home);
+  const replacement = runtime.skillService.listSkills()[0];
+  expect(replacement).toMatchObject({
+    name,
+    source: 'agent-plugin:field-notes',
+  });
+  expect(replacement.sourceId).not.toBe(original.sourceId);
+  expect((await runtime.selection()).skillBindings).toEqual(pinned);
+  expect(await runtime.catalog()).toBe('');
+  expect(await (await runtime.tool())?.execute({ name })).toHaveProperty(
+    'error',
+  );
+  await expect(runtime.skillService.getSkill(name, pinned)).rejects.toThrow(
+    'unavailable',
+  );
+  await runtime.assign([]);
+  expect((await runtime.selection()).skillBindings).toBeUndefined();
+  expect(await runtime.tool()).toBeNull();
+  await runtime.assign([name]);
+  expect((await runtime.selection()).skillBindings?.sources[name]).toBe(
+    replacement.sourceId,
+  );
+  expect(await (await runtime.tool())?.execute({ name })).toMatchObject({
+    content: 'Check the interview archive.',
+  });
 });
 
 test.each([
@@ -297,7 +344,8 @@ test.each([
     let runtime = await boot(home);
     const note = join(home, 'notes.md');
     writeFileSync(note, 'Preserve these observations.');
-    await runtime.assign([]);
+    await runtime.create();
+    expect((await runtime.selection()).skills).toEqual([]);
     await runtime.install(source);
     expect(runtime.skillService.listSkills()).toMatchObject([
       {
@@ -309,17 +357,13 @@ test.each([
         writable: false,
       },
     ]);
-    expect(
-      runtime.skillService.getSkillTool(await runtime.selection()),
-    ).toBeNull();
+    expect(await runtime.tool()).toBeNull();
     await runtime.assign([name]);
     await runtime.close();
     runtime = await boot(home);
-    expect(await runtime.selection()).toEqual([name]);
-    expect(
-      runtime.skillService.getSkillCatalogPrompt(await runtime.selection()),
-    ).toContain(name);
-    const tool = runtime.skillService.getSkillTool(await runtime.selection());
+    expect((await runtime.selection()).skills).toEqual([name]);
+    expect(await runtime.catalog()).toContain(name);
+    const tool = await runtime.tool();
     expect(await tool?.execute({ name })).toMatchObject({
       content: expect.stringContaining(marker),
     });
@@ -345,14 +389,12 @@ test.each([
     );
     await runtime.install(source);
     expect((await runtime.skillService.getSkill(name)).version).toBe('1.1.0');
+    expect(await runtime.catalog()).toBe('');
+    expect(await tool?.execute({ name })).toHaveProperty('error');
     await runtime.assign([]);
-    expect(
-      runtime.skillService.getSkillCatalogPrompt(await runtime.selection()),
-    ).toBe('');
+    expect(await runtime.catalog()).toBe('');
     await runtime.assign([name]);
-    const updated = runtime.skillService.getSkillTool(
-      await runtime.selection(),
-    );
+    const updated = await runtime.tool();
     expect(await updated?.execute({ name })).toMatchObject({
       content: expect.stringContaining('List missing evidence.'),
     });
@@ -360,21 +402,15 @@ test.each([
     expect(await updated?.execute({ name })).toHaveProperty('error');
     await runtime.close();
     runtime = await boot(home);
-    expect(await runtime.selection()).toEqual([name]);
+    expect((await runtime.selection()).skills).toEqual([name]);
     expect(runtime.skillService.listSkills()).toEqual([]);
-    expect(
-      runtime.skillService.getSkillCatalogPrompt(await runtime.selection()),
-    ).toBe('');
+    expect(await runtime.catalog()).toBe('');
     await runtime.assign([]);
     await runtime.install(source);
-    expect(
-      runtime.skillService.getSkillTool(await runtime.selection()),
-    ).toBeNull();
+    expect(await runtime.tool()).toBeNull();
     await runtime.assign([name]);
     expect(readFileSync(note, 'utf8')).toBe('Preserve these observations.');
-    const rebound = runtime.skillService.getSkillTool(
-      await runtime.selection(),
-    );
+    const rebound = await runtime.tool();
     expect(await rebound?.execute({ name })).toMatchObject({
       content: expect.stringContaining(marker),
     });
