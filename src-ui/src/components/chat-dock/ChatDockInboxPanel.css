@@ -6,19 +6,6 @@
   outline: none;
 }
 
-/* The panel's column, shared with the slot that holds it while the panel's
-   chunk loads (`ChatDockInboxSlot`), so the conversation beside it lays out
-   at its final width once rather than moving over when the panel arrives. */
-.chat-dock-inbox,
-.chat-dock-inbox-slot {
-  flex: 0 1 var(--chat-dock-inbox-size, 300px);
-  --chat-dock-inbox-width: clamp(240px, 24vw, 360px);
-  width: var(--chat-dock-inbox-size, var(--chat-dock-inbox-width));
-  min-width: 240px;
-  max-width: var(--chat-dock-inbox-size, 360px);
-  min-height: 0;
-}
-
 .chat-dock-inbox {
   position: relative;
   display: flex;
@@ -243,20 +230,6 @@
   .chat-dock-inbox__section-header
   .action-overflow__trigger[aria-expanded="true"] {
   opacity: 1;
-}
-
-/* A folded display (Book posture) with the dock open across the crease: the
-   Inbox takes exactly the side before it and the conversation starts after
-   it, so neither list rows nor the transcript run across the valley.
-   `useFoldSplit` on `.chat-dock__workspace` writes the lengths. The panel's
-   own width bounds yield to the crease, like SplitPaneLayout's list. */
-.chat-dock__workspace[data-fold-split="vertical"]
-  > :is(.chat-dock-inbox, .chat-dock-inbox-slot) {
-  --chat-dock-inbox-width: var(--fold-split-start);
-  flex: 0 0 var(--fold-split-start);
-  min-width: 0;
-  max-width: none;
-  margin-right: var(--fold-split-gap);
 }
 
 .inbox-row__pull-request {
