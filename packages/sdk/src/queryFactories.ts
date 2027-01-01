@@ -188,10 +188,17 @@ export const conversationQueries = {
    * feeds (inbox/history/picker, later slices) are read at the same
    * cadence as the session list they fold in.
    */
-  inventory: (target?: ConnectionReadTarget) => {
+  inventory: (
+    target?: ConnectionReadTarget,
+    source?: 'runtime' | 'history',
+  ) => {
     target = captureConnectionReadTarget(target);
     return {
-      queryKey: connectionQueryKey('conversation-inventory', target),
+      queryKey: connectionQueryKey(
+        'conversation-inventory',
+        target,
+        ...(source ? [{ source }] : []),
+      ),
       staleTime: 10 * 1000,
     };
   },

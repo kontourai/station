@@ -546,7 +546,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/start-files.spec.ts':
       'browser-local API and file fixtures installed before navigation; the spec writes nothing',
     'tests/task-first-home.spec.ts':
-      'browser-local API fixtures installed before navigation; filesystem writes retain diagnostic JSON only at unique testInfo.outputPath locations owned by each test invocation',
+      'browser-local API fixtures installed before navigation; each invocation retains diagnostic JSON and PNGs, including separate desktop captures before and after resizing, under its own testInfo.outputPath',
   },
   parallelSafe: [
     'tests/new-project-choices.spec.ts',
