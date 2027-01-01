@@ -197,7 +197,16 @@ function ReviewEditor({
   }
   return (
     <div className="work-review">
-      {offer && (
+      {useOffer && selection.isError ? (
+        <ErrorState
+          variant="compact"
+          title="Suggested ranking unavailable"
+          description="Choose a ranking or review Tasks without one."
+          action={
+            <Button onClick={() => void selection.refetch()}>Retry</Button>
+          }
+        />
+      ) : offer ? (
         <div>
           <h3>{offer.question}</h3>
           <details>
@@ -209,17 +218,9 @@ function ReviewEditor({
             </p>
           </details>
         </div>
-      )}
-      {useOffer && selection.isError && (
-        <ErrorState
-          variant="compact"
-          title="Suggested ranking unavailable"
-          description="Choose a ranking or review Tasks without one."
-          action={
-            <Button onClick={() => void selection.refetch()}>Retry</Button>
-          }
-        />
-      )}
+      ) : useOffer && selection.isPending ? (
+        <SkeletonList count={1} label="Loading suggested ranking" />
+      ) : null}
       <p>Read-only · No model use. Each Project is ranked separately.</p>
       <div className="work-review__controls">
         {picker(0)}

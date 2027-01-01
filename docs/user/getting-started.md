@@ -1017,7 +1017,7 @@ On a standard Station, **What can I unblock?** starts with the most chats
 waiting. Expand **Suggested by** to see the package and revision. Change
 **Ranking** to **Oldest wait first** or **No ranking** to make your own
 choice. A saved view keeps its own ranking. If the
-[optional package](../guides/distribution-profiles.md#offer-a-review-order)
+[optional package](https://github.com/kontourai/station/blob/main/docs/guides/distribution-profiles.md#offer-a-review-order)
 is missing, you can still inspect the Tasks and choose a ranking.
 
 **Ranking** proposes a Task in each Project using the recorded wait time
