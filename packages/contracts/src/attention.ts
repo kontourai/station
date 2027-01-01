@@ -1353,6 +1353,13 @@ export interface NeedsYou {
   notSentOf(ids: Iterable<string | undefined>): number;
 }
 
+function requestOwnerIds(request: AttentionItem) {
+  if (isEngineRequest(request)) return undefined;
+  return request.kind === 'task-question'
+    ? [request.source?.taskId]
+    : [request.conversationId, request.sessionId];
+}
+
 /**
  * Whether a request is one chat's or Task's. `ids` are its conversation and
  * every Session it has run in, and for a Task also its own id. A question left
@@ -1362,11 +1369,8 @@ export function isRequestOf(
   request: AttentionItem,
   ids: Iterable<string | undefined>,
 ): boolean {
-  if (isEngineRequest(request)) return false;
-  const names =
-    request.kind === 'task-question'
-      ? [request.source.taskId]
-      : [request.conversationId, request.sessionId];
+  const names = requestOwnerIds(request);
+  if (!names) return false;
   for (const id of ids) if (id && names.includes(id)) return true;
   return false;
 }
@@ -1377,7 +1381,7 @@ function requestChat(request: AttentionItem): string | undefined {
   return (
     request.conversationId ??
     request.sessionId ??
-    (request.kind === 'task-question' ? request.source.taskId : undefined)
+    (request.kind === 'task-question' ? request.source?.taskId : undefined)
   );
 }
 
@@ -1386,11 +1390,36 @@ function countChats(requests: readonly AttentionItem[]): number {
     .size;
 }
 
+function indexRequests(open: readonly AttentionItem[]) {
+  const byId = new Map<string, number[]>();
+  for (const [position, request] of open.entries()) {
+    for (const id of requestOwnerIds(request) ?? []) {
+      if (!id) continue;
+      const positions = byId.get(id);
+      if (positions) positions.push(position);
+      else byId.set(id, [position]);
+    }
+  }
+  return byId;
+}
+
 export function needsYou(read: NeedsYouRead | undefined): NeedsYou {
   const open = (read?.items ?? []).filter(isNeedsYouAttentionItem);
+  // Only lists need the index. Keep it local to this attention read.
+  let byId: Map<string, number[]> | undefined;
   const of = (ids: Iterable<string | undefined>) => {
-    const names = [...ids];
-    return open.filter((request) => isRequestOf(request, names));
+    byId ??= indexRequests(open);
+    let matches: Set<number> | undefined;
+    for (const id of ids) {
+      const positions = id && byId.get(id);
+      if (!positions) continue;
+      matches ??= new Set();
+      for (const position of positions) matches.add(position);
+    }
+    // Several ids can name one entry. Preserve repeated entries and read order.
+    return matches
+      ? [...matches].sort((a, b) => a - b).map((position) => open[position])
+      : [];
   };
   return {
     known: read !== undefined,

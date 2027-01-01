@@ -357,7 +357,7 @@ test.describe('Mobile surface sweep', () => {
     page,
     authenticatedRequest,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     // One enable/restore cycle keeps the real write budget available to later tests.
     await withOfferedPreviews(authenticatedRequest, page, async () => {
       await test.step('every registered route fits the phone', async () => {

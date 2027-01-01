@@ -420,7 +420,6 @@ test.describe
           env,
         );
       expect((await preview(true)).ok).toBe(true);
-      await page.reload();
       await expect(toggle).toBeVisible();
       await expect(brief).toHaveCount(0);
       await toggle.focus();
@@ -428,6 +427,14 @@ test.describe
       await expect(brief.getByRole('heading', { name: title })).toBeVisible();
       await expect(brief.getByText('To do · normal priority')).toBeVisible();
       await expect(direct).toBeVisible();
+      expect((await preview(false)).ok).toBe(true);
+      await expect(brief).toHaveCount(0);
+      await expect(toggle).toHaveCount(0);
+      await expect(direct).toBeVisible();
+      expect((await preview(true)).ok).toBe(true);
+      await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      await toggle.click();
+      await expect(brief.getByRole('heading', { name: title })).toBeVisible();
       await page.reload();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(brief).toHaveCount(0);

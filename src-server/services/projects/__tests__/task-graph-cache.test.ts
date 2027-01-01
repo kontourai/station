@@ -79,22 +79,25 @@ describe('Task graph read snapshots', () => {
     expect(readFileSync(path, 'utf8')).toBe(source);
   });
 
-  test('copies only the requested task on a hit and keeps nested data private', () => {
-    const { service, path, graph } = fixture();
-    const secondId = '33333333-3333-4333-8333-333333333333';
-    graph.tasks.push({ ...graph.tasks[0], id: secondId, title: 'Task B' });
-    writeFileSync(path, JSON.stringify(graph));
-    expect(service.readTask(taskId)?.title).toBe('Task A');
+  test.each(['readTask', 'readTaskView'] as const)(
+    '%s copies only the requested task on a hit and keeps nested data private',
+    (reader) => {
+      const { service, path, graph } = fixture();
+      const secondId = '33333333-3333-4333-8333-333333333333';
+      graph.tasks.push({ ...graph.tasks[0], id: secondId, title: 'Task B' });
+      writeFileSync(path, JSON.stringify(graph));
+      expect(service.readTask(taskId)?.title).toBe('Task A');
 
-    const clone = vi.spyOn(globalThis, 'structuredClone');
-    const second = service.readTask(secondId)!;
-    expect(clone).toHaveBeenCalledExactlyOnceWith(second);
-    second.title = 'caller edit';
-    second.workspaceBinding!.availability = 'available';
-    expect(service.readTask(secondId)).toMatchObject(graph.tasks[1]);
-    expect(service.readTask('missing')).toBeNull();
-    expect(service.listTasks()).toHaveLength(2);
-  });
+      const clone = vi.spyOn(globalThis, 'structuredClone');
+      const second = service[reader](secondId)!;
+      expect(clone).toHaveBeenCalledExactlyOnceWith(second);
+      second.title = 'caller edit';
+      second.workspaceBinding!.availability = 'available';
+      expect(service[reader](secondId)).toMatchObject(graph.tasks[1]);
+      expect(service[reader]('missing')).toBeNull();
+      expect(service.listTasks()).toHaveLength(2);
+    },
+  );
 
   test('keeps valid deep reference metadata readable without retaining caller mutations', async () => {
     const { service, path, graph } = fixture();

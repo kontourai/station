@@ -101,6 +101,7 @@
 }
 
 .chat-row .inbox-row__project-line {
+  gap: var(--k-space-1);
   color: var(--k-text-muted);
 }
 

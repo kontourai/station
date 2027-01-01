@@ -4,7 +4,7 @@ import type {
 } from '@kontourai/station-contracts';
 import { useSetSpatialBoardCameraMutation } from '@kontourai/station-sdk/spatial-board';
 import type { PointerEvent } from 'react';
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { BoardMutationError } from './SpatialBoardControls';
 import { SpatialPin } from './SpatialBoardPins';
 import {
@@ -35,16 +35,33 @@ function isCanvasBackground(
   );
 }
 
+type SpatialBoardCanvasProps = {
+  board: SpatialBoard;
+  pins: readonly SpatialBoard['pins'][number][];
+  resolution: ReadonlyMap<string, SpatialBoardResolvedPin>;
+};
+
+const CanvasPins = memo(function CanvasPins({
+  board,
+  pins,
+  resolution,
+}: SpatialBoardCanvasProps) {
+  return pins.map((pin) => (
+    <SpatialPin
+      board={board}
+      pin={pin}
+      resolution={resolution.get(pin.id)}
+      key={pin.id}
+    />
+  ));
+});
+
 /** Camera panning follows the same preview/commit rule as pin interactions. */
 export function SpatialBoardCanvas({
   board,
   pins,
   resolution,
-}: {
-  board: SpatialBoard;
-  pins: readonly SpatialBoard['pins'][number][];
-  resolution: ReadonlyMap<string, SpatialBoardResolvedPin>;
-}) {
+}: SpatialBoardCanvasProps) {
   const camera = useSetSpatialBoardCameraMutation();
   const [preview, setPreview] = useState<SpatialBoard['camera'] | null>(null);
   const pan = useRef<Pan | null>(null);
@@ -114,14 +131,7 @@ export function SpatialBoardCanvas({
           height: plane.height,
         }}
       >
-        {pins.map((pin) => (
-          <SpatialPin
-            board={board}
-            pin={pin}
-            resolution={resolution.get(pin.id)}
-            key={pin.id}
-          />
-        ))}
+        <CanvasPins board={board} pins={pins} resolution={resolution} />
       </div>
       <BoardMutationError error={camera.error} />
     </section>

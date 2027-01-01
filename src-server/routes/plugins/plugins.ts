@@ -112,6 +112,7 @@ export function createPluginRoutes(
       'service' | 'resolvePrincipal' | 'listKnownPrincipals'
     >;
     applyConfigurationMutation: AgentConfigurationMutationRunner;
+    hasActiveTurns?: () => boolean;
     refreshKitObservability?: () => void;
     settleProviderAdapterRetirements: () => Promise<void>;
     reconcileEngineConnections?: (
@@ -406,6 +407,7 @@ export function createPluginRoutes(
       buildPlugin(dir, name, logger, manifest),
   });
   registerPluginLifecycleRoutes(app, {
+    hasActiveTurns: runtime?.hasActiveTurns,
     managesUpdates: (name) => rollouts?.manages(name) ?? false,
     agentEngineChoice: runtime?.agentEngineChoice,
     onTelemetryRemoval: runtime?.onTelemetryRemoval,
@@ -442,6 +444,7 @@ export function createPluginRoutes(
     projectHomeDir,
   });
   registerPluginInstallRoutes(app, {
+    hasActiveTurns: runtime?.hasActiveTurns,
     browserRecovery,
     recoveryInventoryPreview: runtime?.recoveryInventoryPreview,
     agentEngineChoice: runtime?.agentEngineChoice,

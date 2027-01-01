@@ -6297,6 +6297,8 @@ export function configureRuntimeRoutes(
           : undefined,
         installationHost: context.pluginInstallationHost,
         applyConfigurationMutation: context.applyAgentConfigurationMutation,
+        hasActiveTurns: () =>
+          context.orchestrationService.listActiveTurnThreadIds().length > 0,
         refreshKitObservability: () =>
           kitObservabilityRegistry.discoverInstalled([
             join(context.configLoader.getProjectHomeDir(), 'kits'),
