@@ -93,6 +93,9 @@ import {
  * stays healthy for the next boundary.
  */
 const CHECKPOINT_GIT_TIMEOUT_MS = 60_000;
+const RETENTION_BATCH_SIZE = 64;
+const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
+const CAPTURED_AT = /captured-at=(\S+)/;
 
 /** Fixed committer/author identity so checkpoint commits never depend on the
  * user's git config being set (they would otherwise fail `commit-tree` in a
@@ -687,7 +690,7 @@ export class CheckpointRefStore {
       const body = bodyLines.join('\n');
       // captured-at trailer first (exact, millisecond-precise — L1);
       // %aI second-granularity is only the fallback for a foreign commit.
-      const trailer = /captured-at=(\S+)/.exec(body)?.[1];
+      const trailer = CAPTURED_AT.exec(body)?.[1];
       const capturedAt =
         trailer ??
         (await git(['show', '-s', '--format=%aI', commit])).stdout.trim();
@@ -762,6 +765,76 @@ export class CheckpointRefStore {
     }
   }
 
+  /** Only accept a complete, ordered set of ordinary checkpoint commits.
+   * Any uncertainty sends the group through the individual reader. */
+  private async readRetentionBatch(
+    repository: CheckpointRepository,
+    threadId: string,
+    ids: string[],
+  ): Promise<CapturedCheckpoint[] | null> {
+    const refs: string[] = [];
+    for (const id of ids) {
+      const ref = checkpointRefName(threadId, id);
+      // Even valid path segments can mean a revision range to Git.
+      if (!ref || ref.includes('..')) return null;
+      refs.push(ref);
+    }
+    const git = (args: string[]) =>
+      execGit([...repository.repoArgs, ...args], {
+        cwd: repository.top,
+        timeout: this.gitTimeoutMs,
+      });
+    const resolved = await git(['rev-parse', '--revs-only', ...refs, '--']);
+    const commits = resolved.stdout.trimEnd().split('\n');
+    if (
+      resolved.stderr ||
+      commits.length !== ids.length ||
+      !commits.every((sha) => OBJECT_ID.test(sha)) ||
+      new Set(commits).size !== commits.length
+    )
+      return null;
+
+    // log only formats commits. show could emit arbitrary blob contents
+    // into the record stream. Check every full id before using its metadata.
+    const result = await git([
+      'log',
+      '--no-walk=unsorted',
+      '-s',
+      '-z',
+      '--format=%H%x00%T%x00%B',
+      ...commits,
+    ]);
+    const fields = result.stdout.split('\0');
+    if (
+      result.stderr ||
+      fields.pop() !== '' ||
+      fields.length !== 3 * ids.length
+    )
+      return null;
+    const checkpoints: CapturedCheckpoint[] = [];
+    for (const [i, checkpointId] of ids.entries()) {
+      const commitSha = fields[3 * i];
+      const treeSha = fields[3 * i + 1];
+      const body = fields[3 * i + 2];
+      const capturedAt = CAPTURED_AT.exec(body)?.[1];
+      if (
+        commitSha !== commits[i] ||
+        !OBJECT_ID.test(treeSha) ||
+        !body.startsWith(`station checkpoint ${refs[i]} (`) ||
+        !capturedAt
+      )
+        return null;
+      checkpoints.push({
+        checkpointId,
+        commitSha,
+        treeSha,
+        repoRoot: repository.top,
+        capturedAt,
+      });
+    }
+    return checkpoints;
+  }
+
   /** Retention variant: repository/Git failures are not an empty ref set. */
   async listCheckpointsForRetention(input: {
     repoDir: string;
@@ -775,19 +848,29 @@ export class CheckpointRefStore {
       { timeoutMs: this.gitTimeoutMs },
       async (repository) => {
         const checkpoints: CapturedCheckpoint[] = [];
-        for (const checkpointId of await this.threadCheckpointIds(
-          repository,
-          input.threadId,
-        )) {
-          const read = await this.readCheckpointIn(
+        const ids = await this.threadCheckpointIds(repository, input.threadId);
+        for (let i = 0; i < ids.length; i += RETENTION_BATCH_SIZE) {
+          const group = ids.slice(i, i + RETENTION_BATCH_SIZE);
+          const batch = await this.readRetentionBatch(
             repository,
             input.threadId,
-            checkpointId,
-          );
-          if (read.status !== 'ok' || !read.checkpoint) {
-            throw new Error(`checkpoint ${checkpointId} is not readable`);
+            group,
+          ).catch(() => null);
+          if (batch) {
+            checkpoints.push(...batch);
+            continue;
           }
-          checkpoints.push(read.checkpoint);
+          for (const checkpointId of group) {
+            const read = await this.readCheckpointIn(
+              repository,
+              input.threadId,
+              checkpointId,
+            );
+            if (read.status !== 'ok' || !read.checkpoint) {
+              throw new Error(`checkpoint ${checkpointId} is not readable`);
+            }
+            checkpoints.push(read.checkpoint);
+          }
         }
         return checkpoints.sort((a, b) =>
           a.capturedAt.localeCompare(b.capturedAt),
