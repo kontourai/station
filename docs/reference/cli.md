@@ -210,7 +210,7 @@ Error: Unknown agents action: lst. Did you mean 'list'? Use 'list', 'get', 'crea
 
 $ station plugin bogus
 Unknown command: plugin bogus
-Valid plugin actions: install, preview, list, recovery-backups, remove, info, recover, update, registry, init, create, build, dev, review, experience.
+Valid plugin actions: install, preview, list, recovery-backups, remove, info, recover, update, registry, init, create, build, dev, review, share, restore-review, experience.
 Run `station --help` for the command list.
 ```
 
@@ -1232,11 +1232,27 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
-The setup panel uses the connected loopback or HTTPS address
-and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
-For example, for a Station listening on port 3242, run this once and approve
-the matching number in Station.
+Give each app its own connection name. On a computer with a full desktop
+installation, choose **Pair this app** and approve the matching number in
+**Devices with access** or **Notifications**. Copy the command and arguments
+into the other app’s local stdio settings, or copy the JSON configuration.
+Keep each path together as one argument, including any spaces.
+
+The bundled server updates with Station, including Nightly. On Windows,
+disconnect the MCP server before updating so the installer can replace the
+running program. Reconnect the client after the update on any platform.
+
+If you already paired a dedicated device for this app, enter its connection
+name and replace the old MCP configuration once. The arguments include the
+desktop’s profile directory. Copy the new paths if you move the installation
+or switch release channels. If the credential is missing or revoked, pair
+under a new name and replace the configuration in your client.
+
+For a client on another computer, connect to Station over HTTPS and select
+**Use Station CLI instead**. The CLI instructions also work from the web,
+mobile, client-only builds and AppImage. Install the CLI on the computer
+running the MCP client. For a local Station listening on port 3242, run this
+once and approve the matching number in Station.
 
 ```bash
 station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242
@@ -1276,6 +1292,17 @@ follows it.
 | `get_chat_lineage` | Follow visible fork and delegation relationships. Use `ancestors`, `descendants` or `both` and a depth of 1–8 (default 2). Session handoffs stay inside the chat. |
 | `wait_for_chat` | Observe the current execution for up to 20 seconds. A timeout leaves it running. Pass back the observed `sessionId` with `afterEventCursor`. Start a fresh wait if `sessionChanged` is true. |
 | `get_task_status` | Inspect a delegated child's outcome and pending requests by child chat ID. |
+
+An externally attached chat can have a readable transcript without an
+assigned Station agent. When only its read-only session is available,
+`read_chat` reports read-only access and `get_chat_lineage` marks coverage
+as partial because fork metadata is missing. `wait_for_chat` can observe
+that session when its identity matches the chat. It grants no control.
+
+Check `messageCountSource` before comparing counts. Runtime inventory
+estimates messages from turn starts and completions. For the number of
+readable messages, use the `transcript` count from `read_chat` or the focus
+chat in `get_chat_lineage`.
 
 For example, send these arguments to `read_chat` after replacing the example
 ID with a chat returned by `list_chats`.
@@ -5518,6 +5545,94 @@ switches audiences. Check `comparison.coverage` before interpreting the
 A page may omit the most important item. Room shares currently lack recorded
 waits, so both orders defer blocked items. The command makes no model call
 and cannot dispatch work. Keep the report private.
+
+### `plugin share` and `plugin restore-review`
+
+Turn on **Portable setup bundles** under **Settings → Advanced → Feature
+previews** on your local Station. Both commands check the switch with the
+running Station. You can work without internet access. No upload or
+publication takes place. With the switch off, you can still inspect a local
+package with `plugin review` and remove an installation with `plugin remove`.
+
+**Make a copy.** From the [example](../../examples/unblock-review/README.md)
+directory, inspect the exact manifest and Skill text first.
+
+```sh
+station plugin share package --parts=all
+station plugin share package --parts=order,view,skill:release-review --name=team-review
+```
+
+Use `all` for the whole definition or start with `order`. Add any of
+`coordinator`, `reviewer`, `view`, `routine`, `setup` and `skill:<name>`,
+separated by commas. A role brings its selected Skills. A Skill brings
+its required Skills, with a reason for each inclusion. Selecting a Skill
+alone assigns no role. The question and attribution travel with the rule.
+Unselected roles, the view and the routine are set to `null`. Setup
+questions are limited to the Project and retained parts.
+Use `--binding=mine.json` to include your selected overrides explicitly.
+The Project and Agent IDs stay local. Use `--version=1.1.0` to label an edit.
+
+Check every outgoing string against the [privacy checklist](agent-plugins.md#review-copy-boundary).
+Keep the terminal output private. Repeat the exact selection with the
+`confirm` value from that preview and a new directory. Send only that directory.
+
+```sh
+station plugin share package --parts=order,view,skill:release-review --name=team-review --confirm="$confirmation" --out=team
+```
+
+**Receive a copy.** Inspect it first. To keep fewer parts, run `plugin share`
+again and use the resulting directory. Set the new package digest, your own
+Project ID and the Agents for retained roles in a separate binding. The host
+check reports missing Agents, unsupported Skill selections and optional
+pane or schedule warnings. It saves no choices.
+
+```sh
+station plugin review team
+station plugin review team --binding=mine.json --check-host
+station plugin restore-review team
+station plugin restore-review team --confirm="$restoreConfirmation"
+station plugin info team-review
+```
+
+The restore preview shows the incoming text, permissions and target
+installation. Use its fresh `confirm` value for `restoreConfirmation`.
+Station checks the staged bytes, grant revision and expected installation.
+A host without dormant review support, a changed preview, a permission request
+or another plugin dependency stops the operation. The package stays inactive
+even when its managed installation is ready. No Agent gains a Skill, no view
+is created and no schedule starts. Keep the directory for updates and undo.
+
+**Review an update.** Keep an unchanged upstream directory (`package`),
+your copy (`team`) and a proposed upstream revision (`incoming`). Inspect
+the new files and license. Compare each changed part against the recorded
+base. The default keeps every local choice, including deletions.
+`conflict: true` marks a part both sides changed differently.
+Use `--take` for just the changes you want. Choices include the role,
+order, view, routine, setup questions as a group, `question`, `title` (whole definition only) or an individual
+`skill:<name>` with its dependencies. Check the resulting content before
+writing a new directory.
+
+```sh
+station plugin review incoming
+station plugin share team --parts=all --base=package --upstream=incoming
+station plugin share team --parts=all --base=package --upstream=incoming --take=order --version=1.1.0
+station plugin share team --parts=all --base=package --upstream=incoming --take=order --version=1.1.0 --confirm="$editConfirmation" --out=next
+```
+
+Station binds a managed local installation to the original source path.
+Outside Station's home, rename `team` to an unused `previous` and move
+`next` to `team`. Preview `station plugin restore-review team --replace=previous`
+and repeat with its `--confirm` value. A same-named replacement needs the
+exact previous directory. To undo, put the two directories back in reverse
+order and repeat the replacement review. Inspect and rebind local choices
+whenever the digest changes.
+
+If interrupted, inspect `station plugin info team-review` before another
+write. Follow the [managed recovery instructions](#plugin-recover-name)
+for a pending installation. Remove it with `station plugin remove team-review`.
+Keep your working copies and private bindings separately. Station can retain
+old code and data for recovery. Removal leaves existing work in place and
+does not cancel independent runs or revoke separately granted access.
 
 ### `plugin experience inspect|review`
 

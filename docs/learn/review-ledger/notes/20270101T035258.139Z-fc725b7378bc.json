@@ -1,0 +1,17 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Added fail-closed exact-SHA Veritas readiness receipt reuse via scripts/lib/local-verified-sha.mjs (with STATION_PREPUSH_NO_REUSE=1 escape hatch) and exported STATION_PREPUSH_LOCAL_SHAS for transfer scoping; all pre-push enforcement contracts remain intact.","inputs":[".githooks/pre-push"]},
+
+    {"path":"AGENTS.md","note":"Added fail-closed exact-SHA Veritas readiness receipt reuse via scripts/lib/local-verified-sha.mjs (with STATION_PREPUSH_NO_REUSE=1 escape hatch) and exported STATION_PREPUSH_LOCAL_SHAS for transfer scoping; all pre-push enforcement contracts remain intact.","inputs":[".githooks/pre-push"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Added fail-closed exact-SHA Veritas readiness receipt reuse via scripts/lib/local-verified-sha.mjs (with STATION_PREPUSH_NO_REUSE=1 escape hatch) and exported STATION_PREPUSH_LOCAL_SHAS for transfer scoping; all pre-push enforcement contracts remain intact.","inputs":[".githooks/pre-push"]},
+
+    {"path":"docs/guides/development.md","note":"Added fail-closed exact-SHA Veritas readiness receipt reuse via scripts/lib/local-verified-sha.mjs (with STATION_PREPUSH_NO_REUSE=1 escape hatch) and exported STATION_PREPUSH_LOCAL_SHAS for transfer scoping; all pre-push enforcement contracts remain intact.","inputs":[".githooks/pre-push"]},
+
+    {"path":"docs/guides/testing.md","note":"Added fail-closed exact-SHA Veritas readiness receipt reuse via scripts/lib/local-verified-sha.mjs (with STATION_PREPUSH_NO_REUSE=1 escape hatch) and exported STATION_PREPUSH_LOCAL_SHAS for transfer scoping; all pre-push enforcement contracts remain intact.","inputs":[".githooks/pre-push"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Added fail-closed exact-SHA Veritas readiness receipt reuse via scripts/lib/local-verified-sha.mjs (with STATION_PREPUSH_NO_REUSE=1 escape hatch) and exported STATION_PREPUSH_LOCAL_SHAS for transfer scoping; all pre-push enforcement contracts remain intact.","inputs":[".githooks/pre-push"]}
+  ]
+}

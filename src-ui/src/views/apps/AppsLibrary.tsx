@@ -231,6 +231,11 @@ function Library({
         <AppDetailsDialog
           key={editor.board?.slug ?? 'new'}
           board={editor.board}
+          listedBoard={
+            query.isSuccess && !query.isPaused
+              ? boards.find((item) => item.slug === editor.board?.slug)
+              : undefined
+          }
           takenSlugs={boards.map((board) => board.slug)}
           returnFocusTarget={initialReturnFocusTarget}
           onClose={() => setEditor(null)}

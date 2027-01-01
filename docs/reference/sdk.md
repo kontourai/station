@@ -44,6 +44,23 @@ accepts `{ requestScope }` as its fourth argument. Pass a captured
 authority checks apply through credential resolution, dispatch and reading the
 receipt. This does not make a server command reversible.
 
+## Agent skill assignment
+
+Use `fetchAgentCatalog` or `getAgent` from the React-free client to read
+`skills` and `skillBindings` together. Match each name to the `sourceId` returned
+by `fetchSystemSkills`. The contracts helper `matchesSkillSource` checks that
+identity. A missing or mismatched source is unavailable.
+
+Send `skills: []` to clear. New API agents default to that list. Omitting
+`skills` from an update preserves the assignment. When assigning names, the
+server records current sources for new names and keeps existing bindings
+for retained names. Send the reviewed `skillBindings` with
+the names to preserve source identities across a copy or edit. Its `mode` is
+`selected` for individual choices or `inherit` for a snapshot of the current
+catalog. Its `sources` maps names to opaque IDs. Both modes use only the saved
+names. See [Skill assignment](../guides/agent-configuration.md#skill-assignment)
+for the prelaunch change to older omitted values and external engines.
+
 ## Work lanes and Standing Agents
 
 `useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. The
@@ -750,6 +767,16 @@ policy and personal account connection remain distinct operations. See the
 [API reference](api.md#project-tool-library).
 
 ## Agent development entry
+
+**Template API change.** The SDK removed `useAgentTemplatesQuery` and
+`AgentTemplate` along with the Coding Assistant, Research Agent and Chat
+presets. For saved templates, use `useTemplatesQuery('agent')`. The
+[template route](../../src-server/routes/agents/templates.ts) matches
+`GET /api/templates?type=agent` against the stored type exactly. It returns
+an empty list when nothing matches. Omit `type` to list all stored templates.
+Read `name` and `config` from the [saved record](../../packages/contracts/src/layout.ts)
+instead of the former preset fields `label` and `form`. Existing Agents and
+conversations need no migration.
 
 `@kontourai/station-sdk/agent` is the React-free Agent authoring and execution
 entry. The SDK root and owning UI subpaths remain the plug-in UI surface;

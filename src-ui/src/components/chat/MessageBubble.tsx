@@ -914,9 +914,20 @@ function MessageBubbleComponent({
         editAndResend ||
         editUnsent),
   );
+  const reviewMessage =
+    activeSession.followUpEnabled &&
+    canExportContent &&
+    !replaying &&
+    !sender &&
+    !msg.fromPrompt &&
+    msg.role === 'user' &&
+    !undelivered
+      ? textContent
+      : undefined;
   const userMessageMenu =
     msg.role === 'user' &&
-    (textMenuActions ||
+    (reviewMessage ||
+      textMenuActions ||
       restorePoint ||
       (openChatDetails && textContent) ||
       menuTaskTarget ||
@@ -940,6 +951,7 @@ function MessageBubbleComponent({
           restorePoint,
           onCopyText:
             openChatDetails && textContent ? () => onCopy(copyText) : undefined,
+          reviewMessage,
           taskTarget: menuTaskTarget,
           handleRef: userMenuHandle,
           ...(userWithheld ? { withheld: userWithheld } : {}),

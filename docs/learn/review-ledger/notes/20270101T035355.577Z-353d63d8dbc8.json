@@ -1,0 +1,15 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Exempts edits to existing unpinned internal test files not referenced in document prose from marking reviews stale; pinned test files, deleted test files, value bindings, append-only notes, and production sources remain strictly enforced.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Exempts edits to existing unpinned internal test files not referenced in document prose from marking reviews stale; pinned test files, deleted test files, value bindings, append-only notes, and production sources remain strictly enforced.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Exempts edits to existing unpinned internal test files not referenced in document prose from marking reviews stale; pinned test files, deleted test files, value bindings, append-only notes, and production sources remain strictly enforced.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/guides/documentation.md","note":"Exempts edits to existing unpinned internal test files not referenced in document prose from marking reviews stale; pinned test files, deleted test files, value bindings, append-only notes, and production sources remain strictly enforced.","inputs":["scripts/lib/documentation-freshness.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Exempts edits to existing unpinned internal test files not referenced in document prose from marking reviews stale; pinned test files, deleted test files, value bindings, append-only notes, and production sources remain strictly enforced.","inputs":["scripts/lib/documentation-freshness.mjs"]}
+  ]
+}

@@ -34,6 +34,11 @@ and can show the provider as secondary detail. Selection uses the exact
 `ModelOption.id`. The catalog route describes an available choice. Turn and
 usage records carry their own serving evidence.
 
+An installed `Skill` listing in [catalog.ts](../../packages/contracts/src/catalog.ts)
+can carry `installedPluginName`, `version` and `pluginAuthor`. The author
+is optional manifest text. Only the acquisition record establishes source
+trust. Older hosts can omit attribution.
+
 Use `@kontourai/station-contracts/*` when you need stable API/domain shapes shared across `src-server`, `packages/sdk`, `packages/cli`, plugins, or tests. New code should import these modules directly instead of reaching through `@kontourai/station-shared`.
 
 [Plugin update settings](../../packages/contracts/src/plugin.ts) expose
@@ -764,6 +769,19 @@ named by a recorded checks blocker. It requires a unique direct match and an
 observed snapshot. The same change can appear on multiple Tasks. Never sum
 their counts. Missing evidence stays unknown. A zero count means no observed
 waits for that change. Room publications currently omit both kinds of evidence.
+
+### Private review drafts
+
+[WorkReviewDraft](../../packages/contracts/src/work-review.ts) describes
+choices for the Work map editor. Only `oldest-first` and `downstream-impact`
+are orders that `compareWorkReview` can use. Keep `customer-impact` and
+`undecided` unresolved. A filter or weekday is a request. A role names a
+suggested Skill, without binding it to an Agent. Presentation is local.
+The draft carries no package identity, live work, transcript or authority.
+
+Use [the private draft endpoint](api.md#personal-work-map) with
+`SaveWorkReviewDraft` and the revision from `WorkReviewDraftState`.
+A draft stays separate from the plugin manifest and local review binding.
 
 ### Private review views
 

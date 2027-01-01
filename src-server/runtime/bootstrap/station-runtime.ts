@@ -369,6 +369,7 @@ import {
   buildRuntimeAgentInstance,
   prepareRuntimeAgentInstance,
   type RuntimeAgentPreparationState,
+  registerGlobalTools,
 } from '../agents/runtime-agent-builder.js';
 import {
   reloadRuntimeAgents,
@@ -5386,13 +5387,8 @@ export class StationRuntime {
         .filter(([slug]) => slug !== 'default')
         .map(([, tools]) => tools),
     ];
-    for (const tools of ordered) {
-      for (const tool of tools) {
-        if (!this.globalToolRegistry.has(tool.name)) {
-          this.globalToolRegistry.set(tool.name, tool);
-        }
-      }
-    }
+    for (const tools of ordered)
+      registerGlobalTools(this.globalToolRegistry, tools);
   }
 
   private async bootstrapVoiceAgent(): Promise<void> {

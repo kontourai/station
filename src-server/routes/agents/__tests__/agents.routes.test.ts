@@ -87,9 +87,13 @@ function setup() {
     getAgentCatalog: AgentService.prototype.getAgentCatalog,
   });
   const skillService = {
-    listSkills: vi
-      .fn()
-      .mockReturnValue([{ name: 'known-skill', description: 'A skill' }]),
+    listSkills: vi.fn().mockReturnValue([
+      {
+        name: 'known-skill',
+        description: 'A skill',
+        sourceId: 'a'.repeat(64),
+      },
+    ]),
   };
   const reinitialize = vi.fn(
     async <T>(

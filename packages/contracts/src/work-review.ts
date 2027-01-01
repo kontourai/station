@@ -138,3 +138,25 @@ export function compareWorkReview(
     ),
   };
 }
+
+/** Private proposals only. No transcript, installed identity, binding or authority. */
+export interface WorkReviewDraft {
+  order: Order | 'customer-impact' | 'undecided';
+  scope: 'all' | 'exclude-tooling' | 'releases';
+  trigger: 'manual' | 'weekly' | 'monday' | 'friday';
+  coordinator: 'none' | 'coordinate';
+  reviewer: 'none' | 'release-review' | 'evidence-review';
+  destination: 'chat' | 'plan';
+  presentation: 'compact' | 'grouped';
+}
+
+export interface WorkReviewDraftState {
+  revision: string | null;
+  current: WorkReviewDraft | null;
+  previous: WorkReviewDraft | null;
+}
+
+export interface SaveWorkReviewDraft {
+  expectedRevision: string | null;
+  draft: WorkReviewDraft;
+}

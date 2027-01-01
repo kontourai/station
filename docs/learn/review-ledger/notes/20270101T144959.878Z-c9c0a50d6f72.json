@@ -1,0 +1,7 @@
+{
+  "revision": "840a9861a8c10410da02c7d1fb665b74be3743a7",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked the Orbit draft builder and setup, coordinator routing instructions, Project brief and CLI comparison against the decision. Removed preset claims, linked the editable example, and distinguished read-only comparisons from execution.","inputs":["docs/decisions/removable-station-defaults.md","packages/contracts/src/standing-agents.ts","src-server/services/projects/project-room-coordinator.ts"]}
+  ]
+}

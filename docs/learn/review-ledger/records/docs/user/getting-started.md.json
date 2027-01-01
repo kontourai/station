@@ -454,7 +454,21 @@
 
     "src-ui/src/components/OfflineSavedCopies.tsx",
 
-    "src-ui/src/views/work-follow-up/WorkReview.tsx"
+    "src-ui/src/views/work-follow-up/ReviewDraft.tsx",
+
+    "src-ui/src/views/work-follow-up/ReviewExample.tsx",
+
+    "src-ui/src/views/work-follow-up/review-proposal.ts",
+
+    "src-ui/src/views/work-follow-up/__tests__/ReviewDraft.test.tsx",
+
+    "src-ui/src/components/chat/TurnActionsMenu.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkFollowUpEntry.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkReview.tsx",
+
+    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"
   ],
 
   "checks": [

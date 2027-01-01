@@ -459,3 +459,93 @@ test('two manifest-only authors change priority over the same evidence with no r
   expect(oldest.selected).toEqual(impact.alternative);
   expect(facts).toEqual(snapshot);
 });
+
+test('review drafts stay private, inactive and independent of work reads across restarts and competing saves', async () => {
+  const home = temp('review-');
+  let owner = true;
+  let enabled = true;
+  const open = () =>
+    createWorkFollowUpRoutes(
+      new WorkFollowUp({
+        home,
+        enabled: () => enabled,
+        owner: () => owner,
+        inputs: () => {
+          throw new Error('Unexpected live work read');
+        },
+        hasTurn: () => false,
+      }),
+    );
+  const path = '/review-draft';
+  const draft = {
+    order: 'customer-impact',
+    scope: 'exclude-tooling',
+    trigger: 'monday',
+    coordinator: 'none',
+    reviewer: 'release-review',
+    destination: 'chat',
+    presentation: 'compact',
+  };
+  const post = (value: unknown, expectedRevision: string | null = null) =>
+    open().request(path, {
+      method: 'POST',
+      body: JSON.stringify({ draft: value, expectedRevision }),
+    });
+  const read = async () => {
+    const response = await open().request(path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    return (await response.json()).data;
+  };
+  expect(await read()).toEqual({
+    current: null,
+    previous: null,
+    revision: null,
+  });
+  for (const extra of [
+    { enabled: true },
+    { schedule: '*' },
+    { grants: ['write'] },
+    { message: 'secret' },
+    { reviewer: 'unknown' },
+  ])
+    expect((await post({ ...draft, ...extra })).status).toBe(400);
+  expect((await post(draft)).status).toBe(200);
+  const first = await read();
+  expect(first).toEqual({
+    current: draft,
+    revision: expect.any(String),
+    previous: null,
+  });
+  const alternatives = ['grouped', 'compact'].map((presentation) => ({
+    ...draft,
+    presentation,
+    order: 'oldest-first',
+  }));
+  const responses = await Promise.all(
+    alternatives.map((value) => post(value, first.revision)),
+  );
+  expect(responses.map((response) => response.status).sort()).toEqual([
+    200, 409,
+  ]);
+  const winner = alternatives[responses.findIndex((response) => response.ok)];
+  const second = await read();
+  expect(second.current).toEqual(winner);
+  expect(second.previous).toEqual(draft);
+  expect((await post(winner, first.revision)).status).toBe(200);
+  expect(await read()).toEqual(second);
+  expect((await post(second.previous, second.revision)).status).toBe(200);
+  const restored = await read();
+  expect(restored.current).toEqual(draft);
+  expect(restored.revision).not.toEqual(first.revision);
+  expect((await post(winner, first.revision)).status).toBe(409);
+  owner = false;
+  expect((await open().request(path)).status).toBe(403);
+  expect((await post(winner, restored.revision)).status).toBe(403);
+  owner = true;
+  enabled = false;
+  expect((await open().request(path)).status).toBe(404);
+  expect((await post(winner, restored.revision)).status).toBe(404);
+  enabled = true;
+  expect(await read()).toEqual(restored);
+});
