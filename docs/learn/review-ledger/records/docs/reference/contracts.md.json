@@ -498,7 +498,11 @@
 
     "src-server/services/projects/project-work-facts.ts",
 
-    "packages/contracts/src/project-supervision.ts"
+    "packages/contracts/src/project-supervision.ts",
+
+    "packages/contracts/src/work-review.ts",
+
+    "src-server/services/projects/work-review-draft.ts"
   ],
 
   "checks": [

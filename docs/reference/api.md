@@ -2026,6 +2026,19 @@ requests return 404. Other callers are refused. Reads are private, no-store.
   as revision. Settings carry their own revision. Invalid input returns 400
   and a stale edit or changed source returns 409. Refetch after a write.
 
+- `GET /api/pull-request-feedback/work-map/review-draft` returns the
+  personal owner's [draft state](contracts.md#private-review-drafts).
+  Initially `current`, `previous` and `revision` are null. An older Station
+  may return 404. Check the preview and update Station if needed.
+- `POST /api/pull-request-feedback/work-map/review-draft` takes
+  `{expectedRevision, draft}` up to 2 KiB. Use the last returned revision.
+  A change saves the old draft as `previous` and returns the new state.
+  An identical retry returns the current state without rotating history.
+  For a different stale edit (409), read again and compare before saving.
+  To undo, submit `previous` against the current revision. Invalid choices
+  and additional fields return 400. The [store](../../src-server/services/projects/work-review-draft.ts)
+  holds choices only. No Task, schedule, grant or message is created.
+
 ## Read Project work facts
 
 Use `projection=work-facts&projectId=<local-id>` on the GETs below.

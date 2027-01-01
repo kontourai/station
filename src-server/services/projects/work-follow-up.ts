@@ -25,6 +25,7 @@ import {
   workFactsPage,
 } from './project-work-facts.js';
 import { projectWork, sameSource, type WorkInputs } from './work-map.js';
+import { WorkReviewDraftStore } from './work-review-draft.js';
 
 const id = z
   .string()
@@ -149,6 +150,7 @@ export class WorkEditError extends Error {
   }
 }
 export class WorkFollowUp {
+  readonly drafts: WorkReviewDraftStore;
   private file: JsonFileStore<State>;
   private running = false;
   private lastTick?: number;
@@ -173,6 +175,9 @@ export class WorkFollowUp {
       hasTurn(sessionId: string, turnId: string): boolean;
     },
   ) {
+    this.drafts = new WorkReviewDraftStore(deps.home, (request) =>
+      this.allowed(request),
+    );
     this.file = new JsonFileStore<State>(
       join(deps.home, 'work-follow-up.json'),
       {

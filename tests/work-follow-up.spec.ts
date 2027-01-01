@@ -1,4 +1,6 @@
-import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 import { expect, mergeTests } from '@playwright/test';
 import { build } from 'esbuild';
 import { test as authenticated } from './helpers/authenticated-request';
@@ -404,7 +406,218 @@ for (const width of [390, 1440])
     });
   }
 
+for (const width of [320, 390, 1440]) {
+  for (const theme of ['light', 'dark']) {
+    test(`Private draft at ${width} in ${theme} previews and saves without reading the Work map`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.route(
+        'http://station.test/api/**',
+        rejectUnexpectedFixtureRequest,
+      );
+      await page.route('http://station.test/', (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><div id="root"></div></body></html>`,
+        }),
+      );
+      const path = 'http://station.test/api/pull-request-feedback/work-map';
+      const saves: unknown[] = [];
+      await page.route(`${path}/review-draft`, (route) => {
+        const request = route.request();
+        if (request.method() === 'POST') {
+          const edit = request.postDataJSON();
+          saves.push(edit);
+          return route.fulfill({
+            json: {
+              success: true,
+              data: { current: edit.draft, previous: null, revision: 'one' },
+            },
+          });
+        }
+        return route.fulfill({
+          json: {
+            success: true,
+            data: { current: null, previous: null, revision: null },
+          },
+        });
+      });
+      await page.goto('http://station.test/');
+      await page.addStyleTag({ content: css });
+      await page.addScriptTag({ content: script });
+      await page
+        .getByRole('button', { name: 'More review actions' })
+        .press('Enter');
+      await page
+        .getByRole('menuitem', { name: 'Draft review…' })
+        .press('Enter');
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      await dialog
+        .getByRole('button', { name: 'Ranking, Most waiting chats first' })
+        .click();
+      await page
+        .getByRole('menuitemradio', { name: 'Oldest block first' })
+        .click();
+      await dialog
+        .getByRole('button', { name: 'Reviewer, Release review Skill' })
+        .click();
+      await page
+        .getByRole('menuitemradio', { name: 'Evidence review Skill' })
+        .click();
+      await expect(
+        dialog.getByRole('button', { name: 'Reviewer, Evidence review Skill' }),
+      ).toBeVisible();
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath('draft.png') });
+      await dialog.getByRole('button', { name: 'Review changes' }).click();
+      const heading = dialog.getByRole('heading', {
+        name: 'Changes',
+        exact: true,
+      });
+      await expect(heading).toBeInViewport({ ratio: 1 });
+      await expect(heading).toBeFocused();
+      await expect(
+        dialog.getByRole('list').last().getByRole('listitem').first(),
+      ).toContainText('Release notes');
+      await expect(dialog.getByText(/Blocked since 2026-04-09/)).toBeVisible();
+      expect(saves).toHaveLength(0);
+      expect(
+        await dialog.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({ path: testInfo.outputPath('review.png') });
+      await dialog.getByRole('button', { name: 'Save inactive' }).click();
+      await expect(dialog.getByText(/Saved privately/)).toBeVisible();
+      expect(saves).toEqual([
+        {
+          expectedRevision: null,
+          draft: {
+            order: 'oldest-first',
+            scope: 'all',
+            trigger: 'weekly',
+            coordinator: 'coordinate',
+            reviewer: 'evidence-review',
+            destination: 'plan',
+            presentation: 'compact',
+          },
+        },
+      ]);
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect(dialog).toHaveCount(0);
+    });
+  }
+}
+
 const managed = mergeTests(authenticated, test);
+managed(
+  'inactive review survives reload and restore without new jobs or grants',
+  async ({ page, authenticatedRequest: api }, testInfo) => {
+    managed.setTimeout(120_000);
+    const home = process.env.STATION_E2E_HOME ?? '';
+    if (!home || !isAbsolute(home) || process.env.STATION_E2E_RUNNER !== '1')
+      throw new Error('Requires a runner-owned temporary Station.');
+    const path = join(home, 'work-review-draft.json');
+    const files = [path, `${path}.previous`];
+    expect(files.filter(existsSync)).toEqual([]);
+    const base = resolveE2EApiBase();
+    const url = `${base}/api/feature-previews`;
+    const previews = await api.get(url);
+    expect(previews.status()).toBe(200);
+    const offered: { id: string; enabled: boolean }[] = (await previews.json())
+      .data;
+    const preview = offered.find((p) => p.id === 'work-follow-up');
+    if (!preview) throw new Error('Work map unavailable.');
+    async function setEnabled(enabled: boolean) {
+      const response = await writePreviewFixture(() =>
+        api.put(`${url}/work-follow-up`, { data: { enabled } }),
+      );
+      expect(response.status(), await response.text()).toBe(200);
+    }
+    async function effects() {
+      const jobs = await api.get(`${base}/scheduler/jobs`);
+      expect(jobs.status()).toBe(200);
+      const rows: { name: string; enabled: boolean }[] = (await jobs.json())
+        .data;
+      const grants = [
+        'config/delegation-grants.json',
+        'security/autopilot-grants.json',
+        'security/unattended-tool-grants.json',
+        'plugin-grants.json',
+      ];
+      return {
+        jobs: rows.map(({ name, enabled }) => [name, enabled]).sort(),
+        grants: grants.map((file) => {
+          const source = join(home, file);
+          return existsSync(source)
+            ? createHash('sha256').update(readFileSync(source)).digest('hex')
+            : null;
+        }),
+      };
+    }
+    const dialog = page.getByRole('dialog');
+    const open = async () => {
+      const trigger = page.getByRole('button', { name: 'More review actions' });
+      await expect(trigger).toBeVisible({ timeout: 30_000 });
+      await trigger.click();
+      await page.getByRole('menuitem', { name: 'Draft review…' }).click();
+    };
+    async function save(width: number) {
+      await dialog.getByRole('button', { name: 'Review changes' }).click();
+      await expect(dialog.getByText(/Saving starts no work/)).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`preview-${width}.png`),
+      });
+      await dialog.getByRole('button', { name: 'Save inactive' }).click();
+      await expect(dialog.getByText(/Saved privately/)).toBeVisible();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    try {
+      if (!preview.enabled) await setEnabled(true);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/tasks');
+      await open();
+      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      const before = await effects();
+      await save(1440);
+      expect(existsSync(path)).toBe(true);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload();
+      await open();
+      await dialog.getByRole('button', { name: 'When, Weekly' }).click();
+      await page.getByRole('menuitemradio', { name: 'Mondays' }).click();
+      await save(390);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await open();
+      await expect(
+        dialog.getByRole('button', { name: 'When, Mondays' }),
+      ).toBeVisible();
+      await dialog
+        .getByRole('button', { name: 'Restore previous draft' })
+        .click();
+      await expect(
+        dialog.getByRole('button', { name: 'When, Weekly' }),
+      ).toBeVisible();
+      await save(320);
+      const result = await api.get(
+        `${base}/api/pull-request-feedback/work-map/review-draft`,
+      );
+      expect(result.status()).toBe(200);
+      expect((await result.json()).data).toMatchObject({
+        current: { trigger: 'weekly' },
+        previous: { trigger: 'monday' },
+      });
+      expect(await effects()).toEqual(before);
+    } finally {
+      for (const file of files) rmSync(file, { force: true });
+      if (!preview.enabled) await setEnabled(false);
+    }
+  },
+);
+
 managed(
   'blocked Task review saves a private view, opens a separate installed pane and survives removal',
   async ({ page, authenticatedRequest: api }, testInfo) => {

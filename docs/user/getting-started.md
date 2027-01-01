@@ -1216,6 +1216,45 @@ of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
 
+### Draft a private review
+
+On a personal Station, turn on **Work map** in **Settings → Advanced →
+Feature previews**. Open **All Tasks → More review actions (⋯) → Draft review…** to
+start without a chat or model. **Copy weekly starter** proposes a review
+of blocked Tasks with a coordinator, a release reviewer and the Project plan.
+
+Or open the actions on your own sent chat message and choose **Draft review…**.
+Try “Put customer-impacting blockers first, leave out internal tooling and
+show it to me every Monday.” Check the three proposed choices. Station matches
+a few phrases locally and ignores other wording. Sending the original chat
+message is a normal model turn. Opening the draft adds no turn.
+Customer impact and internal tooling need a source. Unknowns stay visible.
+
+1. Change any choice. To revise just one later, try “Use the evidence reviewer”
+   or “Show a grouped list” from another message.
+2. Choose **Review changes**. Switch **Example** to check missing access or
+   an empty Project. The examples use sample data. **Back** lets you correct
+   the choices. **Cancel** lets you discard them.
+3. **Save inactive** keeps one private draft on this Station. It grants
+   nothing, installs no Skills and schedules no work. Turning off Work map
+   hides the draft and keeps it for when you return.
+4. Reopen from **All Tasks → More review actions (⋯)**.
+   **Restore previous draft** previews the last
+   saved choices. Review and save to finish. After an interrupted save, retry
+   the same choices. If another device saved first, choose **Compare latest**
+   and check the differences.
+
+Choose **Preview draft → Ranking and view** to copy a sentence with just the
+ranking and destination. This works with oldest block or most waiting chats
+first. Nothing is sent automatically. On their own Station the recipient can
+use the sentence in chat or open **Draft review…** under **More review actions** and
+select those choices directly. The sentence carries no package, Project,
+agent, tool, filter, schedule or list presentation.
+
+With a saved ranking, choose **Preview draft → Try on live Tasks…** and
+select a Project. This uses only the ranking and list presentation. The
+draft stays inactive. You can return to it with **Back to draft**.
+
 ### Use the Chat workspace preview
 
 Turn on **Chat workspace** in **Settings → Advanced → Feature previews**.
