@@ -519,6 +519,10 @@ export class PersonalLayoutService {
     const board = this.get(owner, layoutSlug);
     if (board === undefined) return undefined;
     if (hasSavedDashboard(board.config)) throw new SavedContentConflict();
+    if (board.config.workReview !== undefined)
+      throw new PersonalBoardMoveConflict(
+        'A private work review cannot move to a Project.',
+      );
     const projectOwner: LayoutOwner = { kind: 'project', projectSlug };
     const project = this.#store.getProject(projectSlug);
     const layouts = this.#store.listOwnedLayouts(projectOwner);

@@ -18,7 +18,12 @@ const OTHER_LAYOUT = '2e72df33-8a5c-4393-97a1-12af02cd334d';
 const PROJECT = 'f2e27d8e-dd81-4fe3-9d6e-9de369389b01';
 
 const sdk = vi.hoisted(() => ({
-  boards: [] as { id: string; slug: string; name: string }[],
+  boards: [] as {
+    id: string;
+    slug: string;
+    name: string;
+    personalOnly?: true;
+  }[],
   boardRecords: {} as Record<string, unknown>,
   projects: [] as { id: string; slug: string; name: string }[],
   layoutsByProject: {} as Record<
@@ -53,6 +58,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     sdk.calls.push(`board:${slug ?? ''}`);
     return {
       data: slug ? sdk.boardRecords[slug] : undefined,
+      isFetchedAfterMount: true,
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -238,6 +244,45 @@ afterEach(() => {
 });
 
 describe('a Board as a pane', () => {
+  test('the dock lets the owner recover a draft-only layout from its original placement', () => {
+    sdk.boards[0].personalOnly = true;
+    const draft = { name: 'Keep this private' };
+    sdk.boardRecords['my-board'] = {
+      ...sdk.boards[0],
+      owner: { kind: 'principal', principal: { id: 'alice' } },
+      config: { dashboardProposal: draft },
+    };
+    render(
+      <LayoutWorkspacePane
+        instance={instanceFor({ kind: 'board', layoutId: LAYOUT })}
+      />,
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inspect saved content' }),
+    );
+    const field = screen.getByRole('textbox', {
+      name: 'Unpublished proposal',
+    }) as HTMLTextAreaElement;
+    expect(field.readOnly).toBe(true);
+    expect(JSON.parse(field.value)).toEqual(draft);
+    expect(screen.queryByLabelText('Saved dashboard')).toBeNull();
+  });
+
+  test('a reused slug cannot substitute a different private review in a dock', () => {
+    sdk.boardRecords['my-board'] = {
+      id: OTHER_LAYOUT,
+      slug: 'my-board',
+      config: { workReview: { version: 1 } },
+    };
+    render(
+      <LayoutWorkspacePane
+        instance={instanceFor({ kind: 'board', layoutId: LAYOUT })}
+      />,
+    );
+    expect(screen.getByText('Private view unavailable')).toBeTruthy();
+    expect(renderer.layouts).toHaveLength(0);
+  });
+
   /**
    * Reverting the renderer to read the record by ID (or by the dock's
    * project) reds the first assertion: the SDK's read is slug-keyed, and the

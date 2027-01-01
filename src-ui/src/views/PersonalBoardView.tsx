@@ -13,17 +13,14 @@ import {
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
 import { describeStationFailure } from '../utils/stationFailure';
-import { LayoutRecovery } from './apps/SavedLayoutContent';
+import { hasSavedContent, LayoutRecovery } from './apps/SavedLayoutContent';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import { AgentSetup } from './plugin-management/AgentSetup';
+import { SavedWorkReview } from './work-follow-up/SavedWorkReview';
 
 export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
-  const {
-    data: board,
-    isLoading,
-    error,
-    refetch,
-  } = usePersonalLayoutQuery(boardSlug);
+  const query = usePersonalLayoutQuery(boardSlug);
+  const { data: board, isLoading, error, refetch } = query;
   const [refreshKey, setRefreshKey] = useState(0);
   const activeTabId = useNavigation((state) => state.activeTab);
   const { updateParams } = useNavigationActions();
@@ -60,13 +57,15 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
     );
   }
 
+  if (board.config.workReview !== undefined)
+    return <SavedWorkReview query={query} slug={boardSlug} />;
+
   const activeTab =
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??
     layout.tabs[0];
 
   if (layout.tabs.length === 0)
-    return board.config.dashboard !== undefined ||
-      board.config.dashboardProposal !== undefined ? (
+    return hasSavedContent(board) ? (
       <LayoutRecovery layout={board} />
     ) : (
       <Empty

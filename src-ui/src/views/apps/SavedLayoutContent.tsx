@@ -12,12 +12,15 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import './AppsLibrary.css';
 
+export function hasSavedContent(layout: LayoutConfig) {
+  return (
+    layout.config.dashboard !== undefined ||
+    layout.config.dashboardProposal !== undefined
+  );
+}
+
 export function LayoutRecovery({ layout }: { layout: LayoutConfig }) {
-  if (
-    layout.config.dashboard === undefined &&
-    layout.config.dashboardProposal === undefined
-  )
-    return null;
+  if (!hasSavedContent(layout)) return null;
   return (
     <section
       className="apps-library__form layout-recovery"

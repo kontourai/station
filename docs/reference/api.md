@@ -4661,7 +4661,10 @@ dashboard and proposal. No endpoint serves private recovery files.
 ### List my layouts
 
 `GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
-in the order the owner stored (below); layouts not in it follow by slug.
+in the order the owner stored. Remaining layouts follow by slug.
+Private work reviews and layouts with saved dashboards or proposals have
+`personalOnly: true`. Omit the move to Project action. Promotion returns 409
+and leaves the owner's Layout in place.
 
 ### Reorder my apps
 

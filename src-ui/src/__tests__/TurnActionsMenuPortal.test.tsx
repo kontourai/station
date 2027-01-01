@@ -104,3 +104,18 @@ describe('the turn actions menu escapes the message bubble', () => {
     expect(menu.style.right).toBe('');
   });
 });
+
+test('only eligible answers offer a local blocked Task review beside follow-up', () => {
+  const taskTarget = { sessionId: 's', turnId: 't', projectId: 'research' };
+  const menu = render(<TurnActionsMenu inline taskTarget={taskTarget} />);
+  expect(screen.queryByText('Review blocked Tasks…')).toBeNull();
+  menu.rerender(
+    <TurnActionsMenu
+      inline
+      taskTarget={{ ...taskTarget, followUpMessageId: 'answer' }}
+    />,
+  );
+  expect(
+    screen.getByRole('button', { name: 'Review blocked Tasks…' }),
+  ).toBeTruthy();
+});

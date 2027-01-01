@@ -414,7 +414,10 @@ export function createPersonalLayoutRoutes(
           visible.push({
             ...item,
             ...(layoutSubject(record) ? { presentation: 'tabs' } : {}),
-            ...(hasSavedDashboard(record.config) ? { personalOnly: true } : {}),
+            ...(record.config.workReview !== undefined ||
+            hasSavedDashboard(record.config)
+              ? { personalOnly: true }
+              : {}),
           });
       }
       return c.json({ success: true, data: visible });

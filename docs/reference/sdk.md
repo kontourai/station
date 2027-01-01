@@ -2974,6 +2974,14 @@ authentication.
 Fetches one of the caller's own Boards. Cache key:
 `['me', 'layouts', layoutSlug]`. Disabled when `layoutSlug` is undefined.
 
+For a direct request, import `getPersonalLayout(apiBase, layoutSlug, opts)`
+and `createPersonalLayout(apiBase, body, opts)` from
+`@kontourai/station-sdk/client`. Pass the current authority in
+`opts.requestScope`. To associate a private arrangement with a Project,
+include `subject: { kind: 'project', projectSlug }` in the create body.
+The signed-in principal owns the Layout. Use the list entry’s
+`personalOnly` flag to omit promotion for a private review.
+
 ### `useCreatePersonalLayoutMutation(options?)`
 
 Creates a Board. Invalidates `['me', 'layouts']` on success.

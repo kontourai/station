@@ -1,0 +1,49 @@
+{
+  "revision": "f592c70934e91ad81fe3b6de227a52f430d84155",
+
+  "notes": [
+    {"path":"README.md","note":"Checked linked CLI commands. Comparison requires explicit host access and adds no installation requirement.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked the historical Playbook decision. Review instructions remain Markdown Skills, with no Playbook CLI action restored.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked local CLI boundaries. The work-review export is a pure projection over existing public Project data.","inputs":["docs/architecture.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI reference boundary. Host inspection remains separate from installation and execution.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Project coordinator keeps routing, authority and dispatch. Changing its guidance does not move the service or the context owner.","inputs":["docs/architecture/module-map.md","src-server/services/projects/project-room-coordinator.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked triage commands against plugin review help. No change to evidence collection or report filing.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the personal coordinator split. Grouping preferences neither start a manual proposal nor disclose it to shared Task channels.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the public export against Task room requests. Explicit room observations introduce no publication or write authority.","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/glossary.md","note":"Orbit still manages recurring responsibilities and uses a selected Agent. Only the starter suggestions and their names were retired.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the coordinator frame against context delivery. The same bounded Task report and Project instructions remain in use.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked CLI authoring paths. Plugin review comparisons leave plugin experience inspection and receipts unchanged.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Work map, Task collaboration, Orbit and coordinator preview boundaries. The comparison adds one explicit read without activation.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public contracts and CLI links. The additional projection needs no server import and changes no connection setup.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked coordinator routing and Orbit creation. The protocol, API shape, patch choices and startup rules are unchanged.","inputs":["docs/reference/api.md","packages/contracts/src/standing-agents.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked help and the CLI binding flow. A fixture returned two rankings from one authorized page using five GETs in total.","inputs":["docs/reference/cli.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked work-review exports, evidence scope and partial coverage. Recorded migration for removed Orbit starter exports.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed Orbit local creation and existing chat setup. Coordinator guidance now explains grouping without promising a fixed Task count.","inputs":["docs/user/settings.md","packages/contracts/src/standing-agents.ts","src-ui/src/views/standing-agents/OrbitSetup.tsx","src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx"]},
+
+    {"path":"examples/unblock-review/README.md","note":"Checked the explicit comparison and manual Orbit copy examples. Limited the claims to recorded evidence and separate activation.","inputs":["examples/unblock-review/README.md","packages/cli/src/commands/plugin-review.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked CLI help and Station targeting. Review comparison uses the same host selection and credential resolver.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/help.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The new contracts helper consumes one supplied page without I/O, ambient clock or service dependencies.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Checked subpath guidance and the coordinator entry. The pure work-review addition leaves routing and settings unchanged.","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked troubleshooting command references. The extra plugin review flag has no effect on report selection, collection or filing.","inputs":["packages/shared/src/troubleshoot-playbook.md","packages/cli/src/help.ts"]}
+  ]
+}
