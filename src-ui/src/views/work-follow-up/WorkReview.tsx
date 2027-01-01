@@ -265,7 +265,9 @@ function ReviewEditor({
             )}
             <ReviewObservation
               key={JSON.stringify(
-                view.projects.map((p) => JSON.stringify(p)).sort(),
+                view.projects
+                  .map(({ id, slug }) => [id, slug])
+                  .sort(([a], [b]) => a.localeCompare(b)),
               )}
               scope={scope}
               view={view}

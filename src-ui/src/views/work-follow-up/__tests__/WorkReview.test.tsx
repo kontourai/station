@@ -202,6 +202,12 @@ test('reorders and regroups the same evidence without dispatch, saves settings o
     projectId: 'a',
     policy: { order: 'downstream-impact', packageDigest: 'source' },
   });
+  expect(
+    screen
+      .getByRole('status', { name: 'Loading blocked Tasks' })
+      .getAttribute('aria-busy'),
+  ).toBe('true');
+  expect(screen.queryByRole('button', { name: 'Save as my view' })).toBeNull();
   expect(await screen.findByText('Proposed · Schema')).toBeTruthy();
   expect(screen.getByText(/1 chat waiting on this change/)).toBeTruthy();
   choose('Presentation', 'grouped');
@@ -214,7 +220,9 @@ test('reorders and regroups the same evidence without dispatch, saves settings o
   choose('Show', 'ranked');
   expect(screen.queryByText('Unverified')).toBeNull();
   expect(requests).toHaveBeenCalledTimes(1);
-  requests.mockImplementationOnce(async () => ok({ slug: 'review-copy' }));
+  requests.mockImplementationOnce(async () =>
+    ok({ slug: 'review-copy', name: 'Blocked Tasks' }),
+  );
   click('Save as my view');
   click('Save privately');
   await screen.findByRole('button', { name: 'Open saved view' });
@@ -340,4 +348,37 @@ test('no Project read for mismatched subjects, unknown definitions or disabled p
   mount({ saved });
   expect(screen.getByText(/Enable Work map/)).toBeTruthy();
   expect(requests).not.toHaveBeenCalled();
+});
+
+test('a second save after editing keeps both views private and uses a new identity', async () => {
+  mount({ projectSlug: 'web' });
+  await screen.findByText('Private release');
+  choose('Second Project', 'b');
+  await screen.findByText('Private paper');
+  requests
+    .mockClear()
+    .mockImplementation(async () =>
+      ok({ slug: 'review-copy', name: 'Both teams' }),
+    );
+  click('Save as my view');
+  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
+    target: { value: 'Both teams' },
+  });
+  click('Save privately');
+  await screen.findByRole('button', { name: 'Open saved view' });
+  choose('Presentation', 'grouped');
+  click('Save a private copy');
+  click('Save privately');
+  await screen.findByRole('button', { name: 'Open saved view' });
+  expect(requests).toHaveBeenCalledTimes(2);
+  const [first, second] = requests.mock.calls.map(([, init]) =>
+    JSON.parse(String(init?.body)),
+  );
+  expect(first.subject).toBeUndefined();
+  expect(first.config.workReview.projects).toEqual(projects);
+  expect(first.config.workReview.presentation).toBe('compact');
+  expect(second.slug).not.toBe(first.slug);
+  expect(second.subject).toBeUndefined();
+  expect(second.name).toBe('Both teams copy');
+  expect(second.config.workReview.presentation).toBe('grouped');
 });
