@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   existsSync,
   lstatSync,
@@ -353,13 +353,37 @@ test('interrupted staging resumes once without overwriting a verified copy', asy
   expect(existsSync(join(root, 'complete.json'))).toBe(false);
   const identity = lstatSync(first.backup).ino;
   renameSync(second.backup, join(home, 'obstruction'));
+  const partial = `${second.backup}.123.${randomUUID()}.tmp`;
+  writeFileSync(partial, second.bytes.slice(0, -8));
   await runStartupMigrations(home);
+  expect(existsSync(partial)).toBe(false);
   expect(existsSync(join(root, 'complete.json'))).toBe(true);
   expect(lstatSync(first.backup).ino).toBe(identity);
   expect(JSON.parse(readFileSync(second.backup, 'utf8')).bytes).toBe(
     second.bytes,
   );
   expect(readdirSync(first.folder)).toHaveLength(2);
+});
+
+test('deletion during interrupted recovery removes only this owner’s partial copy', async () => {
+  const home = temp('partial-layouts-');
+  const mine = seed(home, 'desk', { dashboardProposal });
+  const peer = seed(home, 'desk', { dashboardProposal }, bob);
+  const partial = (item: typeof mine) => {
+    mkdirSync(item.folder, { recursive: true, mode: 0o700 });
+    const file = `${item.backup}.123.${randomUUID()}.tmp`;
+    writeFileSync(file, item.bytes.slice(0, -8));
+    return file;
+  };
+  const ownPartial = partial(mine);
+  const otherPartial = partial(peer);
+  const response = await routes(home, alice).request('/layouts/desk', {
+    method: 'DELETE',
+  });
+  expect(response.status).toBe(200);
+  expect(existsSync(mine.source)).toBe(false);
+  expect(existsSync(ownPartial)).toBe(false);
+  expect(readFileSync(otherPartial, 'utf8')).toBe(peer.bytes.slice(0, -8));
 });
 
 test.each(['source', 'copy', 'owner'] as const)(

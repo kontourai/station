@@ -7,6 +7,7 @@ import {
   type LayoutConfig,
   layoutOwner,
 } from '@kontourai/station-contracts/layout';
+import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { createPrivateDirectorySync } from '@kontourai/station-shared/station-home-folder';
 import { layoutReferencedPluginIds } from '../../services/layouts/layout-pane-reference.js';
@@ -165,6 +166,31 @@ function copyPath(root: string, record: Source) {
   return join(folder, `${record.id}.${record.revision}.json`);
 }
 
+// The JSON publisher can leave a partial file if the process dies before
+// rename. The source lock excludes a live publisher for this exact revision.
+function discardInterruptedWrites(
+  folder: string,
+  id: string,
+  revision: string,
+) {
+  const prefix = `${id}.${revision}.json.`;
+  for (const name of readdirSync(folder)) {
+    if (
+      !name.startsWith(prefix) ||
+      !/^\d+\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.tmp$/.test(
+        name.slice(prefix.length),
+      )
+    )
+      continue;
+    const path = join(folder, name);
+    const stat = lstatSync(path);
+    if (!stat.isFile() || stat.nlink !== 1)
+      throw new Error('Unexpected recovery temporary file');
+    unlinkSync(path);
+    fsyncDirectorySync(folder);
+  }
+}
+
 /** Called under the source lock before replacement or removal. A dismissed
  * proposal, changed note or deleted Layout must not survive in this snapshot. */
 export function forgetPersonalBoardSnapshot(
@@ -185,6 +211,8 @@ export function forgetPersonalBoardSnapshot(
   privateDirectory(root);
   privateDirectory(folder);
   const prefix = digest(layout.id);
+  const source = join(layoutOwnerDirectory(home, owner), `${layout.slug}.json`);
+  discardInterruptedWrites(folder, prefix, digest(read(source, limit)));
   for (const name of readdirSync(folder)) {
     if (
       !name.startsWith(`${prefix}.`) ||
@@ -204,6 +232,7 @@ export function forgetPersonalBoardSnapshot(
     )
       throw new Error('Recovery copy identity mismatch');
     unlinkSync(path);
+    fsyncDirectorySync(folder);
   }
 }
 
@@ -216,6 +245,11 @@ function current(record: Source) {
 async function stage(root: string, record: Source) {
   const path = copyPath(root, record);
   const bytes = current(record);
+  discardInterruptedWrites(
+    join(root, record.owner),
+    record.id,
+    record.revision,
+  );
   // Preserve the original JSON text, including extension fields and whitespace.
   if (!lstatSync(path, { throwIfNoEntry: false })) {
     await writeJsonFile(

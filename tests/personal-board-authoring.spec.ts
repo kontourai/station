@@ -1220,6 +1220,10 @@ for (const colorScheme of ['light', 'dark'] as const) {
       expect(response.ok()).toBe(true);
     };
     const address = `${API}/api/me/boards/${slug}`;
+    const preferences = `${API}/api/me/preferences`;
+    const initial = await authenticatedRequest.get(preferences);
+    expect(initial.ok()).toBe(true);
+    const priorTheme = (await initial.json()).data.values.theme;
     const definition = {
       version: 1,
       name: slug,
@@ -1263,9 +1267,30 @@ for (const colorScheme of ['light', 'dark'] as const) {
       });
       expect(propose.status()).toBe(200);
       const before = (await propose.json()).data;
-      await page.emulateMedia({ colorScheme });
       await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/appearance');
+      const mode = page
+        .getByRole('radiogroup', { name: 'Mode', exact: true })
+        .getByText(colorScheme === 'light' ? 'Light' : 'Dark', { exact: true });
+      await expect(mode).toBeVisible();
+      if (priorTheme !== colorScheme) {
+        const change = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/me/preferences' &&
+            response.request().method() === 'PATCH' &&
+            response.request().postDataJSON()?.theme === colorScheme,
+        );
+        await mode.click();
+        expect(await (await change).json()).toMatchObject({
+          success: true,
+          data: { values: { theme: colorScheme } },
+        });
+      }
       await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      );
       await page
         .getByRole('button', { name: 'Your apps', exact: true })
         .click();
@@ -1274,6 +1299,11 @@ for (const colorScheme of ['light', 'dark'] as const) {
         .click();
       const inspect = page.getByRole('button', {
         name: 'Inspect saved content',
+      });
+      await expect(inspect).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`details-${colorScheme}.png`),
+        animations: 'disabled',
       });
       await inspect.focus();
       await page.keyboard.press('Enter');
@@ -1292,12 +1322,17 @@ for (const colorScheme of ['light', 'dark'] as const) {
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
         await page.screenshot({
           path: testInfo.outputPath(`inspect-${width}-${colorScheme}.png`),
+          animations: 'disabled',
         });
       }
       const after = await authenticatedRequest.get(address);
       expect(after.status()).toBe(200);
       expect((await after.json()).data).toEqual(before);
     } finally {
+      const restore = await authenticatedRequest.patch(preferences, {
+        data: { theme: priorTheme ?? null },
+      });
+      expect(restore.ok()).toBe(true);
       await toggle(preview.enabled);
       expect(
         (
