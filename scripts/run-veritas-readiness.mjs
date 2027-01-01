@@ -49,6 +49,30 @@ function branchScopedArgs(args) {
   });
 }
 
+const rawArgs = process.argv.slice(2);
+const flagValue = (args, flag) => {
+  const at = args.lastIndexOf(flag);
+  return at >= 0 ? args[at + 1] : undefined;
+};
+const rootCwd = flagValue(rawArgs, '--root') ?? process.cwd();
+const isPartialOrSkipped =
+  rawArgs.includes('--skip-evidence-check') ||
+  rawArgs.includes('--check') ||
+  rawArgs.some((arg) => arg.startsWith('--check='));
+
+const receiptHelperUrl = new URL(
+  './lib/local-verified-sha.mjs',
+  import.meta.url,
+);
+const receiptHelper = existsSync(receiptHelperUrl)
+  ? await import(receiptHelperUrl.href)
+  : null;
+const startedAtMs = Date.now();
+const beforeIdentity =
+  !isPartialOrSkipped && receiptHelper
+    ? receiptHelper.readCleanGitIdentity({ cwd: rootCwd, env })
+    : null;
+
 const entry = fileURLToPath(
   new URL(
     '../node_modules/@kontourai/veritas/bin/veritas.mjs',
@@ -57,7 +81,7 @@ const entry = fileURLToPath(
 );
 const child = spawnSync(
   process.execPath,
-  [entry, 'readiness', ...branchScopedArgs(process.argv.slice(2))],
+  [entry, 'readiness', ...branchScopedArgs(rawArgs)],
   {
     env,
     stdio: 'inherit',
@@ -65,4 +89,36 @@ const child = spawnSync(
   },
 );
 if (child.error) throw child.error;
-process.exitCode = child.status ?? 1;
+const exitCode = child.status ?? 1;
+if (
+  exitCode === 0 &&
+  !isPartialOrSkipped &&
+  receiptHelper &&
+  beforeIdentity?.clean
+) {
+  const afterIdentity = receiptHelper.readCleanGitIdentity({
+    cwd: rootCwd,
+    env,
+  });
+  if (
+    afterIdentity.clean &&
+    afterIdentity.headSha === beforeIdentity.headSha &&
+    afterIdentity.treeSha === beforeIdentity.treeSha &&
+    afterIdentity.baseSha === beforeIdentity.baseSha
+  ) {
+    const artifact = receiptHelper.checksFromLatestVeritasArtifact({
+      cwd: rootCwd,
+      env,
+      minTimestampMs: startedAtMs - 1000,
+    });
+    if (artifact && artifact.checks.length > 0) {
+      receiptHelper.writeVerifiedShaReceipt({
+        cwd: rootCwd,
+        checks: artifact.checks,
+        merge: true,
+        env,
+      });
+    }
+  }
+}
+process.exitCode = exitCode;

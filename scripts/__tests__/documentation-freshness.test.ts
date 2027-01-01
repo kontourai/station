@@ -2351,4 +2351,98 @@ describe('Nightly freshness sweep (#2923)', () => {
     expect(control.status).not.toBe(0);
     expect(control.stderr).toContain('refused package import');
   });
+
+  it('ignores edits to unpinned internal test files while enforcing pinned test files, deleted test files, and production sources', async () => {
+    const f = fixture();
+    f.write(
+      'src-server/mod/__tests__/internal.test.ts',
+      'export const t = 1;\n',
+    );
+    f.write('src-server/mod/__tests__/pinned.test.ts', 'export const p = 1;\n');
+    f.write(
+      'docs/a.md',
+      '# Guide A\n\nProof lives in `src-server/mod/__tests__/pinned.test.ts`.\n',
+    );
+    commit(f.root, 'add test sources and pinned reference');
+    expect(
+      run(f.root, 'migrate-review-ledger.mjs', ['--path-only']).status,
+    ).toBe(0);
+    editRecord(f.root, 'docs/a.md', (record) => {
+      record.sources = [
+        'src/a.ts',
+        'src-server/mod/__tests__/internal.test.ts',
+        'src-server/mod/__tests__/pinned.test.ts',
+      ];
+    });
+    expect(
+      record_(f.root, [
+        'docs/a.md',
+        '--note',
+        'Reviewed guide and sources.',
+        '--rereview',
+      ]).status,
+    ).toBe(0);
+    commit(f.root, 'record v3 review with test sources');
+    git(f.root, ['switch', '-qc', 'feature']);
+
+    // 1. Editing an unpinned internal test file does NOT mark docs/a.md stale.
+    f.write(
+      'src-server/mod/__tests__/internal.test.ts',
+      'export const t = 2;\n',
+    );
+    commit(f.root, 'edit unpinned internal test');
+    const unpinnedScoped = await checkDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+    });
+    expect(unpinnedScoped.blocking).toEqual([]);
+    const unpinnedStrict = await checkDocumentationFreshness({
+      root: f.root,
+      env: strict,
+    });
+    expect(unpinnedStrict.blocking).toEqual([]);
+
+    // 2. Editing a test file explicitly mentioned in docs/a.md STILL marks it stale.
+    f.write('src-server/mod/__tests__/pinned.test.ts', 'export const p = 2;\n');
+    commit(f.root, 'edit pinned test');
+    const pinnedScoped = await checkDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+    });
+    expect(pinnedScoped.blocking).toContainEqual(
+      expect.objectContaining(
+        stale('review', 'docs/a.md', [
+          'src-server/mod/__tests__/pinned.test.ts',
+        ]),
+      ),
+    );
+    git(f.root, ['reset', '--hard', 'HEAD~1']);
+
+    // 3. Deleting an unpinned cited test file STILL flags the dangling citation.
+    rmSync(join(f.root, 'src-server/mod/__tests__/internal.test.ts'));
+    commit(f.root, 'delete cited test');
+    const deletedScoped = await checkDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+    });
+    expect(deletedScoped.blocking).toContainEqual(
+      expect.objectContaining(
+        stale('review', 'docs/a.md', [
+          'src-server/mod/__tests__/internal.test.ts',
+        ]),
+      ),
+    );
+    git(f.root, ['reset', '--hard', 'HEAD~1']);
+
+    // 4. Editing a production source file STILL marks docs/a.md stale.
+    f.write('src/a.ts', 'export const a = 99;\n');
+    commit(f.root, 'edit production source');
+    const prodScoped = await checkDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+    });
+    expect(prodScoped.blocking).toContainEqual(
+      expect.objectContaining(stale('review', 'docs/a.md', ['src/a.ts'])),
+    );
+  });
 });

@@ -49,6 +49,49 @@ function noteRedactions(changes, before) {
   return redacted;
 }
 
+const INTERNAL_TEST_SOURCE_PATTERN =
+  /(?:^|\/)(?:__tests__|__test-utils__)\/|\.(?:test|spec)\.[cm]?[jt]sx?$|^tests\/.+\.(?:[cm]?[jt]sx?|mjs|cjs)$/i;
+
+/**
+ * Whether a repo-relative source file is an internal test or test-utility
+ * file. Editing a test file alone does not alter documented behavior unless
+ * the document itself explicitly references that test file.
+ *
+ * @param {string} filePath
+ */
+export function isInternalTestSourcePath(filePath) {
+  const normalized = String(filePath).replaceAll('\\', '/');
+  return INTERNAL_TEST_SOURCE_PATTERN.test(normalized);
+}
+
+/**
+ * Whether `input` on a documentation review entry is an unpinned internal
+ * test file that should not force boilerplate review notes when edited.
+ *
+ * Never exempts:
+ * - the reviewed document itself (`input === entry.path`),
+ * - JSON/YAML value pointer bindings (`input !== bindingFile(input)`),
+ * - test files explicitly mentioned (by path or filename) in the document text,
+ * - or entries whose document text cannot be read (fail closed).
+ *
+ * @param {{ path: string }} entry
+ * @param {string} input
+ * @param {() => string | null} readDocumentText
+ */
+export function isUnpinnedInternalTestInput(entry, input, readDocumentText) {
+  if (!entry || input === entry.path) return false;
+  const file = bindingFile(input);
+  if (input !== file) return false;
+  if (!isInternalTestSourcePath(file)) return false;
+  const docText = readDocumentText();
+  if (typeof docText !== 'string') return false;
+  const base = file.split('/').at(-1) ?? '';
+  if (docText.includes(file) || (base && docText.includes(base))) {
+    return false;
+  }
+  return true;
+}
+
 /** Compare human decisions across layouts, ignoring old derived bindings. */
 export function reviewDecisionChanged(before, after) {
   const decision = (entry) =>
@@ -215,6 +258,24 @@ export function deriveReviewHistory(root, state, committedNotes) {
       .filter(Boolean),
   );
   const reader = createLearningSourceReader(root);
+  const docTextCache = new Map();
+  const readDocText = (docPath) => {
+    if (!docTextCache.has(docPath)) {
+      try {
+        docTextCache.set(
+          docPath,
+          reader.exists(docPath) ? reader.read(docPath).toString('utf8') : null,
+        );
+      } catch {
+        docTextCache.set(docPath, null);
+      }
+    }
+    return docTextCache.get(docPath);
+  };
+  const unpinnedTestInput = (entry, input) =>
+    !capturePaths.has(entry.path) &&
+    reader.exists(bindingFile(input)) &&
+    isUnpinnedInternalTestInput(entry, input, () => readDocText(entry.path));
   const workingNoteChanges = [
     ...[...dirty]
       .filter((file) => committedNoteFiles.has(file) && !reader.exists(file))
@@ -363,6 +424,7 @@ export function deriveReviewHistory(root, state, committedNotes) {
               release.changelogs.has(file)))
         )
           continue;
+        if (unpinnedTestInput(entry, input)) continue;
         const a = blobs.get(`${commit.revision}^1:${file}`);
         const b = blobs.get(`${commit.revision}:${file}`);
         if (
@@ -434,7 +496,8 @@ export function deriveReviewHistory(root, state, committedNotes) {
     ))
       for (const input of note.inputs ?? []) outstanding.delete(input);
     for (const input of inputs(entry))
-      if (dirty.has(bindingFile(input))) outstanding.add(input);
+      if (dirty.has(bindingFile(input)) && !unpinnedTestInput(entry, input))
+        outstanding.add(input);
     entry.historyChanges = [...outstanding].sort();
     entry.reviewBaseline = baseline;
   }

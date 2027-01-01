@@ -272,12 +272,34 @@ async function main() {
     return;
   }
 
-  console.log(`Static gates: checking — ${decision.reason}.`);
+  const noReuse =
+    process.env.STATION_PREPUSH_NO_REUSE === '1' ||
+    process.env.STATION_PREPUSH_NO_REUSE === 'true';
+  const verifiedSet = noReuse
+    ? new Set()
+    : new Set(
+        String(process.env.STATION_VERITAS_VERIFIED_CHECKS ?? '')
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      );
+  const gatesToRun = decision.gates.filter((name) => !verifiedSet.has(name));
+  const reusedCount = decision.gates.length - gatesToRun.length;
+  if (gatesToRun.length === 0) {
+    console.log(
+      `Static gates: skipped — all ${decision.gates.length} required gate(s) already verified by Veritas receipt.`,
+    );
+    return;
+  }
+
+  console.log(
+    `Static gates: checking — ${decision.reason}.${reusedCount > 0 ? ` (${reusedCount} gate(s) reused from Veritas receipt)` : ''}`,
+  );
   if (!(await holdHeavyCheckSlotForProcess('pre-push:static-gates'))) {
     process.exitCode = 1;
     return;
   }
-  const failed = decision.gates.filter((name) => runRatchet(name) !== 0);
+  const failed = gatesToRun.filter((name) => runRatchet(name) !== 0);
   if (failed.length > 0) {
     console.error(failureNote(failed));
     process.exitCode = PREPUSH_FINDING_EXIT;
