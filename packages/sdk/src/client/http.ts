@@ -56,6 +56,7 @@ import {
   hasStationEnvelopeMarker,
   observeStationResponse,
 } from './station-envelope';
+import { createStreamTextSplitter } from './stream-text';
 
 // Defined beside the envelope rule that builds it (#2708), so the rule and
 // the error need no import cycle; every existing `./http` import still works.
@@ -2211,9 +2212,7 @@ export async function consumeSseResponse(
   if (!response.body) throw new Error('SSE response body is unavailable');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  const blocks: string[] = [];
-  const fragments: string[] = [];
-  let carry = '';
+  const splitFrames = createStreamTextSplitter('event');
   const cancelReader = () => {
     void reader.cancel().catch(() => {});
   };
@@ -2223,27 +2222,11 @@ export async function consumeSseResponse(
     while (!signal.aborted) {
       const chunk = await reader.read();
       stopWatchdog.touch();
-      const text = carry + decoder.decode(chunk.value, { stream: !chunk.done });
-      const frames = text.split(/\r?\n\r?\n/);
-      const tail = frames.pop() ?? '';
-      for (const frame of frames) {
-        fragments.push(frame);
-        const parts = blocks.length ? blocks.concat(fragments) : fragments;
-        const lines = parts.join('').split(/\r?\n/);
-        blocks.length = 0;
-        fragments.length = 0;
-        const result = dispatchSseFrame(lines, onMessage);
+      const text = decoder.decode(chunk.value, { stream: !chunk.done });
+      for (const frame of splitFrames(text)) {
+        const result = dispatchSseFrame(frame.split(/\r?\n/), onMessage);
         if (result.accepted) onCheckpoint(result);
       }
-      // Only the last three characters can begin a split CRLF CRLF delimiter.
-      // Keep earlier text out of the next scan, even for a multi-MB snapshot.
-      if (tail.length > 3) fragments.push(tail.slice(0, -3));
-      // Batch tiny reads without repeatedly copying earlier blocks.
-      if (fragments.length === 1024) {
-        blocks.push(fragments.join(''));
-        fragments.length = 0;
-      }
-      carry = tail.slice(-3);
       if (chunk.done) break;
     }
   } finally {
