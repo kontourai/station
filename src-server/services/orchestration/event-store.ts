@@ -4021,8 +4021,8 @@ export class EventStore extends SessionListingReader {
   ): SessionInventoryEventRead {
     const currentHighWater = this.readSessionInventoryHighWater(threadId);
     // The caller rechecks the issuing page at its frozen watermark. Seek
-    // past earlier sequences without decoding their payloads again. The
-    // id breaks ties at the cursor sequence, which the index includes.
+    // past earlier sequences without decoding their payloads again.
+    // The index covers sequence. ORDER BY id breaks ties within it.
     const { continuation } = input;
     const highWater = input.frozenHighWater ?? currentHighWater;
     const limit = Math.min(

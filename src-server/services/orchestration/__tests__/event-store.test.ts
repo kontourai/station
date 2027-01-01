@@ -1487,6 +1487,18 @@ describe('EventStore', () => {
         prompt: `body-${index}-must-not-cross-the-descriptor-seam`,
         metadata: { secret: `metadata-${index}` },
       });
+      if (index >= 20) {
+        store.appendEvent({
+          eventId: `delta-${index}`,
+          provider: 'claude',
+          threadId,
+          turnId: `turn-${index}`,
+          createdAt: `2026-08-26T00:00:${index}.000Z`,
+          method: 'content.text-delta',
+          itemId: 'text',
+          delta: 'unrelated',
+        });
+      }
     }
     // Split equal sequences across a page boundary. The later id must
     // survive the seek even though its sequence matches the cursor.
