@@ -1,0 +1,21 @@
+{
+  "path": "examples/search-before-building/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Reviewed local installation, assignment and removal against the portable package and the runtime enrollment test.",
+
+  "limits": "Service tests use a local artifact. No CLI session, live model, desktop or remote distribution qualification.",
+
+  "sources": [
+    "examples/search-before-building/plugin.json",
+
+    "examples/search-before-building/skills/search-before-building/SKILL.md",
+
+    "src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"
+  ],
+
+  "checks": []
+}
