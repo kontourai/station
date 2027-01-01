@@ -2104,6 +2104,18 @@ function createTaskGraphStore(storePath: string, maxReadBytes?: number) {
   );
 }
 
+function mostRecentlyUpdatedFirst(a: TaskRecord, b: TaskRecord): number {
+  return b.updatedAt.localeCompare(a.updatedAt);
+}
+
+function isTaskTurnReferenceLink(link: RelationGraphLink): boolean {
+  return (
+    link.sourceType === 'task' &&
+    link.targetType === 'turn' &&
+    link.relationType === 'references_turn'
+  );
+}
+
 /** Owner-private worker read: the same canonical parser and recovery as TaskGraph. */
 export function readTaskGraphForIsolatedSearch(
   storePath: string,
@@ -2113,7 +2125,7 @@ export function readTaskGraphForIsolatedSearch(
     createTaskGraphStore(storePath, maxReadBytes).read(),
     storePath,
   );
-  return data.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return data.tasks.sort(mostRecentlyUpdatedFirst);
 }
 
 // One serialized document plus its validated snapshot, at most 4 MiB of UTF-16 text.
@@ -2757,7 +2769,30 @@ export class TaskGraphService {
     const tasks = this.readStore().tasks;
     return tasks
       .filter((task) => !projectId || task.projectId === projectId)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      .sort(mostRecentlyUpdatedFirst);
+  }
+
+  /**
+   * Only rule out an empty reverse lookup. A match needs the entire recent
+   * Task window in list order: later Tasks can gain or lose links while
+   * the caller awaits authorization for an earlier one.
+   */
+  listRecentTaskIdsIfTurnReferenced(
+    matches: (targetId: string) => boolean,
+    limit: number,
+  ): string[] {
+    return this.loadStoreForRead(({ tasks, links }) => {
+      if (
+        !links.some(
+          (link) => isTaskTurnReferenceLink(link) && matches(link.targetId),
+        )
+      )
+        return [];
+      return [...tasks]
+        .sort(mostRecentlyUpdatedFirst)
+        .slice(0, limit)
+        .map((task) => task.id);
+    });
   }
 
   countProjectTasks(projectRefs: readonly string[]): number {
@@ -4805,11 +4840,7 @@ export class TaskGraphService {
       const data = this.readStore();
       if (!data.tasks.some((task) => task.id === taskId)) return null;
       links = data.links.filter(
-        (link) =>
-          link.sourceType === 'task' &&
-          link.sourceId === taskId &&
-          link.targetType === 'turn' &&
-          link.relationType === 'references_turn',
+        (link) => link.sourceId === taskId && isTaskTurnReferenceLink(link),
       );
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
