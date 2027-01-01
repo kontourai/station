@@ -1025,7 +1025,6 @@ export const PROCESS_HEAVY_VITEST_FILES = Object.freeze([
   // commit/remote), the same shape as the desktop-build-manifest fixture.
   'src-server/runtime/routes/__tests__/runtime-routes-project-contribution-auth.test.ts',
   'scripts/__tests__/docs-reference-gate.test.ts',
-  'scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts',
   // One bounded node child proving the cli-doc parity entry point.
   'scripts/__tests__/cli-doc-parity.test.ts',
   // Bounded node children run the CLI ↔ Station Control parity entry point
