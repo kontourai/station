@@ -7273,6 +7273,45 @@ describe('EventStore', () => {
     );
   });
 
+  test('seeks the newest timestamp across all methods of an upgraded thread, regardless of sequence', () => {
+    store.close();
+    const path = join(dir, 'legacy-event-times.sqlite');
+    const early = '2026-08-01T00:00:00.000Z';
+    const late = '2026-08-02T00:00:00.000Z';
+    const methods = ['', 'future.α', 'future.α', 'turn.started'];
+    seedLegacyOrchestrationEvents(path, [
+      ...methods.map((method, i) => ({
+        id: `short-${i}`,
+        threadId: 'short',
+        method,
+        createdAt: i === 1 ? late : early,
+        sequence: i + 1,
+      })),
+      // More distinct methods than a normal transcript. The maximum is
+      // tied beyond the seek budget and a later arrival has an older time.
+      ...Array.from({ length: 100 }, (_, i) => ({
+        id: `wide-${i}`,
+        threadId: 'wide',
+        method: `custom.${i}`,
+        createdAt: i === 97 || i === 98 ? '2026-08-03T00:00:00.000Z' : early,
+        sequence: i + 1,
+      })),
+    ]);
+    store = new EventStore(path);
+    expect(store.latestEventCreatedAtByThread('missing')).toBeUndefined();
+    expect(store.latestEventCreatedAtByThread('wide')).toBe(
+      '2026-08-03T00:00:00.000Z',
+    );
+    const [read] = capturePreparedStatements(store, () =>
+      expect(store.latestEventCreatedAtByThread('short')).toBe(late),
+    );
+    // A thread-only index search still walks every delta on a cold poll.
+    const plan = capturedPlan(store, read);
+    expect(plan).toContain('thread_id=? AND method=?');
+    expect(plan).toContain('thread_id=? AND method>?');
+    expect(plan).not.toContain('TEMP B-TREE');
+  });
+
   test('reads finite lifecycle facts with one method-specific indexed query per method', () => {
     const threadId = 'thread-finite-lifecycle-facts';
     store.appendEvent({

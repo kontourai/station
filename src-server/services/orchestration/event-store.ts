@@ -13378,13 +13378,27 @@ export class EventStore extends SessionListingReader {
    * that synchronous `.all()` starved identity probes and wedged the service.
    */
   latestEventCreatedAtByThread(threadId: string): string | undefined {
-    const row = this.db
-      .prepare(
-        `SELECT MAX(created_at) AS latest
-         FROM orchestration_events
-         WHERE thread_id = ?`,
-      )
-      .get(threadId) as { latest: string | null } | undefined;
+    // The index orders timestamps within each method. Seek from one method
+    // to the next, taking its maximum in the same snapshot. After 32 methods,
+    // scan the remaining range once so arbitrary method names cannot turn
+    // a high-cardinality thread into two seeks per event.
+    const row = this.cachedStatement(
+      `WITH RECURSIVE methods(method, remaining) AS (
+         SELECT MIN(method), 32 FROM orchestration_events INDEXED BY idx_events_turn_window
+         WHERE thread_id = ?1
+         UNION ALL
+         SELECT (SELECT MIN(e.method) FROM orchestration_events e INDEXED BY idx_events_turn_window
+                 WHERE e.thread_id = ?1 AND e.method > methods.method), remaining - 1
+         FROM methods WHERE method IS NOT NULL AND remaining > 0
+       )
+       SELECT MAX(CASE WHEN remaining = 0 THEN
+         (SELECT MAX(created_at) FROM orchestration_events INDEXED BY idx_events_turn_window
+          WHERE thread_id = ?1 AND method >= methods.method)
+       ELSE
+         (SELECT MAX(created_at) FROM orchestration_events INDEXED BY idx_events_turn_window
+          WHERE thread_id = ?1 AND method = methods.method)
+       END) AS latest FROM methods`,
+    ).get(threadId) as { latest: string | null } | undefined;
     return row?.latest ?? undefined;
   }
 
