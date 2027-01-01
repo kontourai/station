@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { npmBuildInvocation } from './lib/desktop-build-command.mjs';
@@ -224,7 +224,13 @@ function main() {
     ?.slice('--lane='.length);
   const build = process.argv.slice(2).includes('--build');
   const binary = resolveShellBinary(requested, build);
-  const revision = spawnSync('git', ['rev-parse', 'HEAD'], {
+  const realRoot = realpathSync(root);
+  const safeArgs = [
+    '-c',
+    `safe.directory=${root}`,
+    ...(realRoot !== root ? ['-c', `safe.directory=${realRoot}`] : []),
+  ];
+  const revision = spawnSync('git', [...safeArgs, 'rev-parse', 'HEAD'], {
     cwd: root,
     env: isolatedRunnerEnv(),
     encoding: 'utf8',
