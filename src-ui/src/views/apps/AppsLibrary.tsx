@@ -141,8 +141,8 @@ function Library({
         )}
         {!query.isPending && !query.isError && boards.length === 0 && (
           <Empty
-            label="No saved views or apps"
-            description="Open Discover to find apps you can add."
+            label="Find your first app"
+            description="Choose Discover in the sidebar to browse apps."
             icon={<DashboardGlyph />}
           />
         )}
