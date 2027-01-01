@@ -565,7 +565,7 @@ export function matchesSkillSource(
   return (
     !bindings ||
     (skill.sourceId !== undefined &&
-      Object.hasOwn(bindings.sources, skill.name) &&
+      Object.prototype.hasOwnProperty.call(bindings.sources, skill.name) &&
       bindings.sources[skill.name] === skill.sourceId)
   );
 }

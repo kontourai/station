@@ -142,7 +142,7 @@ test('instructions name the skills there are now, not those at set-up', async ()
   );
 });
 
-test.each([
+test.each<{ skills: string[] | undefined; expected: string[] }>([
   { skills: undefined, expected: [] },
   { skills: [], expected: [] },
   { skills: ['review'], expected: ['review'] },
@@ -191,7 +191,7 @@ test.each([
           sources,
         },
       }),
-      tools: { autoApprove: ['activate_skill'] },
+      tools: { mcpServers: [], autoApprove: ['activate_skill'] },
     });
     const model = new MockLanguageModelV3({
       doGenerate: async ({ prompt, tools }) => {
