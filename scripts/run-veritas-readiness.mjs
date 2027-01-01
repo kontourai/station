@@ -78,7 +78,7 @@ const entry = fileURLToPath(
 );
 const child = spawnSync(
   process.execPath,
-  [entry, 'readiness', ...branchScopedArgs(rawArgs)],
+  [entry, 'readiness', ...branchScopedArgs(process.argv.slice(2))],
   {
     env,
     stdio: 'inherit',
