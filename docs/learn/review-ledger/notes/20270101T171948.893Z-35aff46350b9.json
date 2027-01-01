@@ -1,0 +1,11 @@
+{
+  "revision": "08cfbe643312ca818ecacac46e747529027267df",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"The delegated chat restart test now locates the blocked status under Details. It still verifies the same interrupted outcome, transcript and persisted receipt without replaying the provider call. The execution map and restart guarantees remain accurate.","inputs":["tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"The delegated chat restart test now locates the blocked status under Details. It still verifies the same interrupted outcome, transcript and persisted receipt without replaying the provider call. The execution map and restart guarantees remain accurate.","inputs":["tests/native-conversation-restart.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The delegated chat restart test now locates the blocked status under Details. It still verifies the same interrupted outcome, transcript and persisted receipt without replaying the provider call. The execution map and restart guarantees remain accurate.","inputs":["tests/native-conversation-restart.spec.ts"]}
+  ]
+}
