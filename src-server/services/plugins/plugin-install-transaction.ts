@@ -573,6 +573,14 @@ export interface PluginLifecycleEventBus {
   emit: (event: ServerEventName, data?: Record<string, unknown>) => void;
 }
 
+export class PluginReviewBusyError extends Error {
+  constructor() {
+    super(
+      'Changing this review would interrupt a running turn. Try again when no turns are running.',
+    );
+  }
+}
+
 /** The person decided about an installation that is not this one any more. */
 export class PluginChangedSinceReviewError extends Error {
   constructor() {
@@ -604,6 +612,7 @@ export function pluginRemovalRevision(
 }
 
 export interface PluginInstallTransactionDeps {
+  hasActiveTurns?: () => boolean;
   /** Removal only: refuse unless `name` still has this removal revision. */
   reviewedRemoval?: { name: string; revision: string };
   beforeTelemetryRemoval?: (
@@ -4499,6 +4508,10 @@ async function installPluginFromSourceUnderContext(
         (entry.generation !== undefined &&
           recovery.dependencies.get(entry.id)?.generation === entry.generation),
     );
+    // Even an inactive review reloads the Agent registry. Check inside the
+    // configuration lease, before quiescing anything or changing its revision.
+    if (staged.stationExtension?.reviewId && deps.hasActiveTurns?.())
+      throw new PluginReviewBusyError();
     if (hadExistingPlugin) {
       eventSubscriptionQuiescence =
         (await deps.quiesceEventSubscriptions?.(pluginName)) ?? null;
@@ -5665,7 +5678,7 @@ async function uninstallPluginUnderPublication(
   } catch {
     // The authoritative manifest read below owns the uninstall refusal.
   }
-  const { manifest, refused } = await readManifestForRemoval(
+  const { manifest, refused, reviewId } = await readManifestForRemoval(
     join(pluginDir, 'plugin.json'),
     installedPluginName,
     agentsDir,
@@ -5751,6 +5764,7 @@ async function uninstallPluginUnderPublication(
     projectHomeDir,
     installedPluginName,
   );
+  if (reviewId && deps.hasActiveTurns?.()) throw new PluginReviewBusyError();
   const eventSubscriptionQuiescence =
     (await deps.quiesceEventSubscriptions?.(pluginName)) ?? null;
   let serverQuiescence: PluginPublicServerQuiescence;

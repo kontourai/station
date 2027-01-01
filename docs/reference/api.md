@@ -8448,6 +8448,10 @@ the copy and match the staged digest. A missing ID cannot establish support.
 Preview and install reject extra files or executable contributions in a review.
 An update must retain its review ID. Installing an ordinary plugin in its
 place requires separate removal and approval.
+Changing a review reloads the Agent registry. The local plugin routes
+return 409 if a turn is running when Station checks a review install,
+update, recovery or removal. Wait for the turn to finish and preview the
+change again. This check does not apply to withdrawing permissions.
 The optional top-level `hasBundle` reports whether the staged
 source already contains `dist/bundle.js`. It is not a manifest field or runtime
 readiness. Installation can build client code from `manifest.entrypoint` even

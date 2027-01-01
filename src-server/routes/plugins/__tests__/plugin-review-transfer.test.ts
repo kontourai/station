@@ -38,7 +38,7 @@ afterEach(() => {
   for (const store of stores.splice(0)) store.close();
 });
 
-function station() {
+function station(hasActiveTurns = () => false) {
   const home = temp('station-review-');
   const source = join(home, 'review');
   cpSync(example, source, { recursive: true });
@@ -56,6 +56,7 @@ function station() {
   const logger = createLogger({ name: 'review-transfer' });
   const reconcile = vi.fn(async () => {});
   const deps = {
+    hasActiveTurns,
     projectHomeDir: home,
     pluginsDir,
     agentsDir: join(home, 'agents'),
@@ -217,7 +218,8 @@ test('ordinary managed update cannot expose review Skills through discovery even
 });
 
 test('managed updates protect two Stations, reject stale approvals, compensate interruption and restore prior bytes without reviving grants', async () => {
-  const a = station(),
+  let busy = false;
+  const a = station(() => busy),
     b = station();
   const first = await a.install(),
     other = await b.install();
@@ -243,6 +245,18 @@ test('managed updates protect two Stations, reject stale approvals, compensate i
   expect(await denied.text()).toMatch(/permissions changed/);
   const baseline = inspectPluginReview(a.source).source;
   appendFileSync(join(a.source, skill), 'Local edit.');
+  const approved = await a.approve();
+  const before = a.current();
+  busy = true;
+  const update = await a.post('/install', approved);
+  const removal = await a.app.request(`/${name}`, { method: 'DELETE' });
+  for (const result of [update, removal]) {
+    expect(result.status).toBe(409);
+    expect(await result.text()).toMatch(/turn.*running/i);
+  }
+  expect(a.current()).toEqual(before);
+  expect(readFileSync(work, 'utf8')).toBe('keep');
+  busy = false;
   a.reconcile.mockRejectedValueOnce(new Error('interrupted review update'));
   const failed = await a.post('/install', await a.approve());
   expect(failed.ok).toBe(false);

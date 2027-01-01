@@ -55,6 +55,7 @@ import {
   capturePluginRegistryAcquisition,
   installPluginFromSource,
   type PluginInstallTransactionDeps,
+  PluginReviewBusyError,
   pluginRemovalRevision,
   previewInstalledPluginRecovery,
   readPluginAgentDeclaredExecution,
@@ -140,6 +141,7 @@ export interface PluginAgentEngineChoiceDeps {
 }
 
 interface PluginInstallRouteDeps {
+  hasActiveTurns?: () => boolean;
   browserRecovery?: PluginBrowserRecovery;
   recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   agentEngineChoice?: PluginAgentEngineChoiceDeps;
@@ -641,6 +643,7 @@ export function registerPluginInstallRoutes(
   });
 
   const recoveryDependencies: PluginInstallTransactionDeps = {
+    hasActiveTurns: deps.hasActiveTurns,
     agentsDir,
     pluginsDir,
     projectHomeDir,
@@ -1339,6 +1342,7 @@ export function registerPluginInstallRoutes(
               packageMcpJournal: deps.packageMcpJournal,
               installationHost: deps.installationHost,
               ...(deps.installTrust ? { installTrust: deps.installTrust } : {}),
+              hasActiveTurns: deps.hasActiveTurns,
               beginConfigurationMutation: beginMutation,
               buildPlugin: (pluginDir, name, manifest) =>
                 buildPlugin(pluginDir, name, logger, manifest),
@@ -1420,6 +1424,8 @@ export function registerPluginInstallRoutes(
         const { status, message, ...fields } = trustRefusal;
         return c.json({ success: false, ...fields, error: message }, status);
       }
+      if (error instanceof PluginReviewBusyError)
+        return c.json({ success: false, error: errorMessage(error) }, 409);
       if (error instanceof PluginInstallationPending)
         return c.json(
           {
