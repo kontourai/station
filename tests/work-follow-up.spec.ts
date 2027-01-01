@@ -408,7 +408,7 @@ for (const width of [390, 1440])
 
 for (const width of [320, 390, 1440]) {
   for (const theme of ['light', 'dark']) {
-    test(`Private draft at ${width} in ${theme} previews and saves without reading the Work map`, async ({
+    test(`Private draft at ${width} in ${theme} rechecks a missing suggestion and saves without loading Tasks`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 800 });
@@ -423,6 +423,15 @@ for (const width of [320, 390, 1440]) {
         }),
       );
       const path = 'http://station.test/api/pull-request-feedback/work-map';
+      let checks = 0;
+      await page.route(
+        (url) => url.href === `${path}?projection=review-selection`,
+        (route) => {
+          expect(route.request().method()).toBe('GET');
+          checks++;
+          return route.fulfill({ json: { success: true, data: null } });
+        },
+      );
       const saves: unknown[] = [];
       await page.route(`${path}/review-draft`, (route) => {
         const request = route.request();
@@ -453,15 +462,24 @@ for (const width of [320, 390, 1440]) {
         .getByRole('menuitem', { name: 'Draft review…' })
         .press('Enter');
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      expect(checks).toBe(0);
+      await dialog.getByRole('button', { name: 'Check suggestion' }).click();
+      const recheck = dialog.getByRole('button', {
+        name: 'No suggestion · Recheck',
+      });
+      await recheck.click();
+      await expect(recheck).toBeEnabled();
+      expect(checks).toBe(2);
+      await dialog.getByRole('button', { name: 'When, On request' }).click();
+      await page.getByRole('menuitemradio', { name: 'Weekly' }).click();
       await dialog
-        .getByRole('button', { name: 'Ranking, Most waiting chats first' })
+        .getByRole('button', { name: 'Ranking, Choose later' })
         .click();
       await page
         .getByRole('menuitemradio', { name: 'Oldest block first' })
         .click();
       await dialog
-        .getByRole('button', { name: 'Reviewer, Release review Skill' })
+        .getByRole('button', { name: 'Reviewer, No reviewer' })
         .click();
       await page
         .getByRole('menuitemradio', { name: 'Evidence review Skill' })
@@ -498,9 +516,9 @@ for (const width of [320, 390, 1440]) {
             order: 'oldest-first',
             scope: 'all',
             trigger: 'weekly',
-            coordinator: 'coordinate',
+            coordinator: 'none',
             reviewer: 'evidence-review',
-            destination: 'plan',
+            destination: 'chat',
             presentation: 'compact',
           },
         },
@@ -580,7 +598,14 @@ managed(
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/tasks');
       await open();
-      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      await dialog.getByRole('button', { name: 'Check suggestion' }).click();
+      await expect(dialog.getByText('What can I unblock?')).toBeVisible();
+      await expect(
+        dialog.getByRole('button', { name: 'Ranking, Choose later' }),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Copy ranking' }).click();
+      await dialog.getByRole('button', { name: 'When, On request' }).click();
+      await page.getByRole('menuitemradio', { name: 'Weekly' }).click();
       const before = await effects();
       await save(1440);
       expect(existsSync(path)).toBe(true);
@@ -607,7 +632,13 @@ managed(
       );
       expect(result.status()).toBe(200);
       expect((await result.json()).data).toMatchObject({
-        current: { trigger: 'weekly' },
+        current: {
+          trigger: 'weekly',
+          order: 'downstream-impact',
+          coordinator: 'none',
+          reviewer: 'none',
+          destination: 'chat',
+        },
         previous: { trigger: 'monday' },
       });
       expect(await effects()).toEqual(before);
@@ -696,7 +727,25 @@ managed(
       await expect(
         review.getByRole('button', { name: `Open Task ${title}` }),
       ).toBeVisible();
-      await review.getByRole('button', { name: /^Ranking,/ }).press('Enter');
+      await expect(
+        review.getByRole('heading', { name: 'What can I unblock?' }),
+      ).toBeVisible();
+      const ranking = review.getByRole('button', { name: /^Ranking,/ });
+      await expect(ranking).toHaveAccessibleName('Ranking, Most chats waiting');
+      await review.getByText(/Suggested by Kontour/).click();
+      await expect(review.getByText(/unblock · sha256:/)).toBeVisible();
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 960 });
+        await expect(ranking).toBeVisible();
+        expect(
+          await review.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        await page.screenshot({
+          path: testInfo.outputPath(`suggestion-${width}.png`),
+        });
+      }
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await ranking.press('Enter');
       await page
         .getByRole('menuitemradio', { name: 'Oldest wait first' })
         .click();

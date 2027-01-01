@@ -59,6 +59,17 @@ the restrictive page document and page-only proxy bootstrap used by the
 [HTML reply sandbox](../decisions/html-replies.md). It also validates bounded page references for event-window projection. It
 carries no MCP tool or session bridge and does not publish or store pages.
 
+## Inspect a manifest-only review
+
+The [regular-file reader](../../packages/shared/src/regular-file.ts) exposes
+`readBoundedRegularBytesSync(path, maxBytes)` from
+`@kontourai/station-shared/regular-file`. It returns a Buffer or null.
+After checking that a package contains only its manifest, the review
+inspector uses the exact bytes it parsed for `manifestOnlyPluginDigest(bytes)`
+from `@kontourai/station-shared/plugin-tree-digest`. The digest identifies
+the reviewed content. Inclusion in a distribution gives no permission to
+install it, invoke an Agent or read work.
+
 ## Sample workspace
 
 `@kontourai/station-shared/sample-workspace` exports

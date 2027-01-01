@@ -2019,6 +2019,11 @@ requests return 404. Other callers are refused. Reads are private, no-store.
   with the previous revision. A delta includes every current key in order
   and the changed rows. Drop keys absent from the response. A response
   without keys replaces the entire snapshot.
+- `GET /api/pull-request-feedback/work-map?projection=review-selection`
+  returns `{success: true, data: WorkReviewSelection | null}`. Only the
+  [selected package](../guides/distribution-profiles.md#offer-a-review-order)
+  is inspected. Missing, incompatible and changed packages yield null.
+  No Project inventory or local bindings are read.
 - `POST /api/pull-request-feedback/work-map` accepts a strict
   [WorkEdit](../../packages/contracts/src/work-follow-up.ts), up to 12 KiB.
   A create requires a UUID and an accessible Task incarnation or session.
