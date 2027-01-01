@@ -36,7 +36,11 @@ export function retainChatTranscript(
   let remaining = MAX_TEXT_BYTES;
   for (const row of rows.slice(-MAX_ROWS).reverse()) {
     let content = row.content;
-    while (new TextEncoder().encode(content).length > remaining)
+    // UTF-8 uses at least one byte per UTF-16 code unit.
+    while (
+      content.length > remaining ||
+      new TextEncoder().encode(content).length > remaining
+    )
       content = content.slice(Math.ceil(content.length / 4));
     if (content) kept.unshift({ ...row, content });
     remaining -= new TextEncoder().encode(content).length;
