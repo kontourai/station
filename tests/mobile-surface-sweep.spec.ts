@@ -49,6 +49,7 @@ const DESTINATIONS = {
   '/standing-agents': ['heading', 'Orbit'],
   '/station': ['group', 'Server controls'],
   '/station/fleet': ['region', 'Execution hosts'],
+  '/tasks': ['heading', 'All Tasks'],
 } as const;
 
 const SWEEP_AGENT_SLUG = 'e2e-sweep-agent';

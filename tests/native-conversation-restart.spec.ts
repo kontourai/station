@@ -432,7 +432,7 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       await expect(transcript).toContainText(partial, { timeout: 30_000 });
       await expect.soft(transcript).toContainText(warning);
       await expect
-        .soft(page.getByRole('button', { name: /^This chat — Blocked/ }))
+        .soft(page.getByRole('button', { name: /^Details — Blocked/ }))
         .toBeVisible();
       for (const name of ['Continue', 'Needs you']) {
         const row = page
