@@ -32,6 +32,19 @@
 <p><strong>Browse</strong> shows published skills from the sources used in <strong>Apps › Discover</strong>. Select a skill to read its instructions, then choose <strong>Add to my skills</strong>. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on <strong>Offer to every agent</strong>.</p>
 <p>To remove a local skill, open it in <strong>Your skills</strong> and choose <strong>More skill actions (⋯) › Remove</strong>. Save or discard any edits first. Confirming <strong>Remove</strong> permanently deletes the local skill and its files.</p>
 <p>You can also remove a published skill from <strong>Browse</strong>. Select it and confirm <strong>Remove</strong>. Agents that use a removed skill lose it in new chats.</p>
+<h2 id="draft-a-task-update">Draft a Task update</h2>
+<p>Linking an issue to a Task never requests a post. To prepare a note, save <a href="https://github.com/kontourai/station/blob/main/examples/task-updates/kontour-milestone.md">Kontour's milestone Skill</a> as a Markdown file and import it as described above. For a private shift change, import the <a href="https://github.com/kontourai/station/blob/main/examples/task-updates/private-handoff.md">private handoff</a> instead. It puts the next check first. You can edit either copy or remove it without changing the Task or its memory.</p>
+<ol>
+<li>Check the latest Task summary and evidence. In a Task chat you can ask the Agent to refresh its context with <code>get_task_brief</code>.
+</li>
+<li>Choose <strong>Use</strong>. Enter a verified outcome, a check with its revision or date, and what remains. Supply only facts safe to share with the selected Agent. If evidence is old or missing, enter “unknown” and phrase the outcome as a question.
+</li>
+<li>Open <strong>Preview instructions</strong>. The last four lines form a draft you can review without running a model. The preview substitutes exactly what you type. Check for private details and unsupported claims yourself.
+</li>
+<li>Choose <strong>Cancel</strong> to stop there. <strong>Start chat</strong> sends the instructions and inputs to the chosen Agent in a new chat and may incur model charges. It does not carry over the Task chat. Choose an Agent without shell or write access for drafting. A Skill cannot restrict an engine's permissions.
+</li>
+</ol>
+<p>Neither example asks the Agent to contact anyone. Any later tracker write needs separate permission and confirmation of the destination and text.</p>
           </article>
         </div>
       </main>
