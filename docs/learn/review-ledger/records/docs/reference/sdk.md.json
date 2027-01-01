@@ -1016,6 +1016,10 @@
 
     "src-ui/src/__tests__/action-control-focus.browser.test.tsx",
 
+    "packages/sdk/src/client/project-work-facts.ts",
+
+    "packages/sdk/src/__tests__/project-work-facts.test.ts",
+
     "src-server/routes/agents/templates.ts",
 
     "src-server/routes/agents/__tests__/templates.routes.test.ts",

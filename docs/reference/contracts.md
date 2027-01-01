@@ -718,6 +718,29 @@ view of local evidence. An observed merge, a completed Task and acceptance of a
 particular revision are independent. The projection grants no access, publishes
 no transcript, and cannot assign, execute or accept work.
 
+### Project work facts
+
+`ProjectWorkFacts` in the same subpath describes one Project and audience.
+The revision covers the disclosed inventory, claims and coordinator slots
+before paging. `observedAt` stamps the read. Each row identifies its Task
+incarnation, status, title and evidence route. A room row also identifies
+the publication. Only private rows can include Task update and outcome
+times, recorded repair or checks blockers, PR evidence and the last
+supervision observation. A checks blocker names a PR only when the stored
+watch label matches one disclosed PR with an explicit or Task-declared
+link. Ambiguous, potentially clipped and branch-only matches leave the
+identity unknown. The recorded blocker and the PR's current status are
+independent. An absent detail is unknown. A claim records a
+Session's statement and may name a Task ID without its creation time. It
+grants no lock. A null claim list or slot count means unavailable.
+
+`taskDependencies` is `unknown`. A parent describes hierarchy. A disclosed
+PR wait relates a chat to a PR. Neither establishes which other Tasks a
+change would unblock. A view looking for the missing source holding up the
+most research conclusions must report insufficient evidence if it has only
+these rows. A reader can separately offer oldest Task first using
+`taskCreatedAt`, which cannot establish time spent blocked.
+
 ## Integration status and Task write-back
 
 The chat-app subpath retains `CHAT_APP_IDS` as a compatibility alias for
