@@ -14,7 +14,6 @@ import { releaseVersioningOutputsBetween } from './release-versioning-review.mjs
 import { bindingFile } from './review-binding.mjs';
 import {
   createReviewInputComparator,
-  isInternalTestSourcePath,
   isUnpinnedInternalTestInput,
   reviewDecisionChanged,
 } from './review-history.mjs';
@@ -34,8 +33,6 @@ import {
   withReviewHistory,
 } from './review-ledger-store.mjs';
 import { redactReviewNoteHosts } from './review-note-privacy.mjs';
-
-export { isInternalTestSourcePath, isUnpinnedInternalTestInput };
 
 /**
  * One owner decides when a stale recorded review or capture blocks (#2923).

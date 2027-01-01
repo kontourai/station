@@ -2,6 +2,11 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { delimiter, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  checksFromLatestVeritasArtifact,
+  readCleanGitIdentity,
+  writeVerifiedShaReceipt,
+} from './lib/local-verified-sha.mjs';
 
 const env = { ...process.env };
 if (process.platform === 'win32') {
@@ -60,18 +65,10 @@ const isPartialOrSkipped =
   rawArgs.includes('--check') ||
   rawArgs.some((arg) => arg.startsWith('--check='));
 
-const receiptHelperUrl = new URL(
-  './lib/local-verified-sha.mjs',
-  import.meta.url,
-);
-const receiptHelper = existsSync(receiptHelperUrl)
-  ? await import(receiptHelperUrl.href)
-  : null;
 const startedAtMs = Date.now();
-const beforeIdentity =
-  !isPartialOrSkipped && receiptHelper
-    ? receiptHelper.readCleanGitIdentity({ cwd: rootCwd, env })
-    : null;
+const beforeIdentity = !isPartialOrSkipped
+  ? readCleanGitIdentity({ cwd: rootCwd, env })
+  : null;
 
 const entry = fileURLToPath(
   new URL(
@@ -90,13 +87,8 @@ const child = spawnSync(
 );
 if (child.error) throw child.error;
 const exitCode = child.status ?? 1;
-if (
-  exitCode === 0 &&
-  !isPartialOrSkipped &&
-  receiptHelper &&
-  beforeIdentity?.clean
-) {
-  const afterIdentity = receiptHelper.readCleanGitIdentity({
+if (exitCode === 0 && !isPartialOrSkipped && beforeIdentity?.clean) {
+  const afterIdentity = readCleanGitIdentity({
     cwd: rootCwd,
     env,
   });
@@ -106,13 +98,13 @@ if (
     afterIdentity.treeSha === beforeIdentity.treeSha &&
     afterIdentity.baseSha === beforeIdentity.baseSha
   ) {
-    const artifact = receiptHelper.checksFromLatestVeritasArtifact({
+    const artifact = checksFromLatestVeritasArtifact({
       cwd: rootCwd,
       env,
       minTimestampMs: startedAtMs - 1000,
     });
     if (artifact && artifact.checks.length > 0) {
-      receiptHelper.writeVerifiedShaReceipt({
+      writeVerifiedShaReceipt({
         cwd: rootCwd,
         checks: artifact.checks,
         merge: true,

@@ -28,16 +28,16 @@ import { join, resolve } from 'node:path';
 import { spawnSyncBounded } from './bounded-capture.mjs';
 import { invokedDirectly } from './module-entry.mjs';
 
-export const VERITAS_RECEIPT_VERSION = 1;
+const VERITAS_RECEIPT_VERSION = 1;
 export const VERITAS_RECEIPT_FILE = 'station-veritas-readiness-receipt.json';
 export const VERITAS_RECEIPT_MAX_AGE_MS = 30 * 60_000;
-export const PREPUSH_NO_REUSE_ENV = 'STATION_PREPUSH_NO_REUSE';
+const PREPUSH_NO_REUSE_ENV = 'STATION_PREPUSH_NO_REUSE';
 
 /**
  * Maps Veritas `repo-map.json` evidence check IDs to the canonical pre-push
  * check identifiers they prove when passing on a clean working tree.
  */
-export const VERITAS_CHECK_ID_MAP = Object.freeze({
+const VERITAS_CHECK_ID_MAP = Object.freeze({
   'style-standard': ['lint:check'],
   'repo-governance': ['proof:repo-governance'],
   'documentation-truth': ['docs:freshness:check'],
@@ -129,7 +129,7 @@ function isNoReuseEnabled(env, argv = []) {
  * @param {{ cwd?: string, git?: (args: string[]) => string | null }} [options]
  * @returns {string | null}
  */
-export function resolveReceiptPath({
+function resolveReceiptPath({
   cwd = process.cwd(),
   git = createGitRunner(cwd),
 } = {}) {

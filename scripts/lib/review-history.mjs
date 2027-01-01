@@ -59,7 +59,7 @@ const INTERNAL_TEST_SOURCE_PATTERN =
  *
  * @param {string} filePath
  */
-export function isInternalTestSourcePath(filePath) {
+function isInternalTestSourcePath(filePath) {
   const normalized = String(filePath).replaceAll('\\', '/');
   return INTERNAL_TEST_SOURCE_PATTERN.test(normalized);
 }
