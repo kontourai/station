@@ -46,7 +46,13 @@
 
     "src-server/routes/orchestration/__tests__/work-follow-up.test.ts",
 
-    "scripts/lib/bundled-registry.mjs"
+    "scripts/lib/bundled-registry.mjs",
+
+    "src-ui/src/views/work-follow-up/WorkReview.tsx",
+
+    "src-ui/src/views/work-follow-up/ReviewObservation.tsx",
+
+    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"
   ],
 
   "checks": [

@@ -452,7 +452,9 @@
 
     "src-ui/src/__tests__/answer-quotes.test.ts",
 
-    "src-ui/src/components/OfflineSavedCopies.tsx"
+    "src-ui/src/components/OfflineSavedCopies.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkReview.tsx"
   ],
 
   "checks": [
