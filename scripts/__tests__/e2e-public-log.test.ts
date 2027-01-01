@@ -25,6 +25,9 @@ if (process.argv.includes('--lane=native-relay-key-prepare')) {
   console.log('[relay-proof] WebView hidden');
   console.log('[relay-proof] WebView visible');
   console.log('[relay-proof] waiting for Home');
+  console.log('[relay-proof] local server answered');
+  console.log('[relay-proof] page preparing');
+  console.log('[relay-proof] page preparing ${SECRET}');
   console.log('[relay-proof] WebView hidden ${SECRET}');
   console.log('[relay-proof] requesting metadata ${SECRET}');
   console.log('[relay-proof] ${SECRET}');
@@ -161,6 +164,8 @@ it('only names known stages of the private packaged WebView check', () => {
     'Packaged WebView: WebView hidden',
     'Packaged WebView: WebView visible',
     'Packaged WebView: waiting for Home',
+    'Packaged WebView: local server answered',
+    'Packaged WebView: page preparing',
   ]);
   expect(out).not.toContain('requesting metadata');
   expect(out).not.toContain('SECRET');

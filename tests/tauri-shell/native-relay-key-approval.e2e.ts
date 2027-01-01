@@ -77,18 +77,56 @@ async function readProof(
     const visibility = await reportVisible(driver);
     console.log(`[relay-proof] WebView ${visibility}`);
     console.log('[relay-proof] waiting for Home');
-    await driver.waitUntil(
-      async () =>
-        driver.execute(
-          () =>
-            location.protocol === 'tauri:' &&
-            Boolean(document.querySelector('main .start-composer textarea')),
-        ),
-      {
-        timeout: 60_000,
-        timeoutMsg: 'Packaged local Station did not reach Home.',
-      },
-    );
+    try {
+      await driver.waitUntil(
+        async () => {
+          const state = await driver.execute(() => {
+            if (document.hidden) return 'hidden';
+            return location.protocol === 'tauri:' &&
+              document.querySelector('main .start-composer textarea')
+              ? 'home'
+              : 'waiting';
+          });
+          // A runner can lock after WebKit first reported a visible page.
+          if (state === 'hidden') {
+            await reportVisible(driver);
+            console.log('[relay-proof] WebView hidden');
+          }
+          return state === 'home';
+        },
+        {
+          timeout: 60_000,
+          timeoutMsg: 'Packaged local Station did not reach Home.',
+        },
+      );
+    } catch (error) {
+      // Keep the original failure. Neither the response nor page text belongs
+      // in the public log, even on a fresh fixture.
+      const response = await fetch(
+        `http://127.0.0.1:${fixture.serverPort}/api/system/status`,
+        { signal: AbortSignal.timeout(3000), redirect: 'manual' },
+      ).catch(() => undefined);
+      console.log(
+        response
+          ? '[relay-proof] local server answered'
+          : '[relay-proof] local server unreachable',
+      );
+      await response?.body?.cancel().catch(() => {});
+      const stage = await driver
+        .execute(() => {
+          if (document.querySelector('[data-access-checking]'))
+            return 'checking access';
+          if (document.querySelector('.desktop-setup__choices'))
+            return 'desktop setup';
+          if (document.querySelector('.station-preparing')) return 'preparing';
+          if (document.querySelector('.station-startup')) return 'startup';
+          if (document.querySelector('main')) return 'main without composer';
+          return 'no main';
+        })
+        .catch(() => 'unavailable');
+      console.log(`[relay-proof] page ${stage}`);
+      throw error;
+    }
     console.log('[relay-proof] opening saved routes');
     await driver.navigateApp('/connections/computers');
     // The local Station stays active. Preparing a key must not select the route.
