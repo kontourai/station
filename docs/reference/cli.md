@@ -210,7 +210,7 @@ Error: Unknown agents action: lst. Did you mean 'list'? Use 'list', 'get', 'crea
 
 $ station plugin bogus
 Unknown command: plugin bogus
-Valid plugin actions: install, preview, list, recovery-backups, remove, info, recover, update, registry, init, create, build, dev, review, experience.
+Valid plugin actions: install, preview, list, recovery-backups, remove, info, recover, update, registry, init, create, build, dev, review, share, restore-review, experience.
 Run `station --help` for the command list.
 ```
 
@@ -5536,6 +5536,94 @@ selected Station's authenticated catalogs. Required failures exit nonzero.
 Read `host.warnings` for optional view and schedule gaps. Inspection never
 installs, activates or invokes the review. Try the
 [worked example](../../examples/unblock-review/README.md).
+
+### `plugin share` and `plugin restore-review`
+
+Turn on **Portable setup bundles** under **Settings → Advanced → Feature
+previews** on your local Station. Both commands check the switch with the
+running Station. You can work without internet access. No upload or
+publication takes place. With the switch off, you can still inspect a local
+package with `plugin review` and remove an installation with `plugin remove`.
+
+**Make a copy.** From the [example](../../examples/unblock-review/README.md)
+directory, inspect the exact manifest and Skill text first.
+
+```sh
+station plugin share package --parts=all
+station plugin share package --parts=order,view,skill:release-review --name=team-review
+```
+
+Use `all` for the whole definition or start with `order`. Add any of
+`coordinator`, `reviewer`, `view`, `routine`, `setup` and `skill:<name>`,
+separated by commas. A role brings its selected Skills. A Skill brings
+its required Skills, with a reason for each inclusion. Selecting a Skill
+alone assigns no role. The question and attribution travel with the rule.
+Unselected roles, the view and the routine are set to `null`. Setup
+questions are limited to the Project and retained parts.
+Use `--binding=mine.json` to include your selected overrides explicitly.
+The Project and Agent IDs stay local. Use `--version=1.1.0` to label an edit.
+
+Check every outgoing string against the [privacy checklist](agent-plugins.md#review-copy-boundary).
+Keep the terminal output private. Repeat the exact selection with the
+`confirm` value from that preview and a new directory. Send only that directory.
+
+```sh
+station plugin share package --parts=order,view,skill:release-review --name=team-review --confirm="$confirmation" --out=team
+```
+
+**Receive a copy.** Inspect it first. To keep fewer parts, run `plugin share`
+again and use the resulting directory. Set the new package digest, your own
+Project ID and the Agents for retained roles in a separate binding. The host
+check reports missing Agents, unsupported Skill selections and optional
+pane or schedule warnings. It saves no choices.
+
+```sh
+station plugin review team
+station plugin review team --binding=mine.json --check-host
+station plugin restore-review team
+station plugin restore-review team --confirm="$restoreConfirmation"
+station plugin info team-review
+```
+
+The restore preview shows the incoming text, permissions and target
+installation. Use its fresh `confirm` value for `restoreConfirmation`.
+Station checks the staged bytes, grant revision and expected installation.
+A host without dormant review support, a changed preview, a permission request
+or another plugin dependency stops the operation. The package stays inactive
+even when its managed installation is ready. No Agent gains a Skill, no view
+is created and no schedule starts. Keep the directory for updates and undo.
+
+**Review an update.** Keep an unchanged upstream directory (`package`),
+your copy (`team`) and a proposed upstream revision (`incoming`). Inspect
+the new files and license. Compare each changed part against the recorded
+base. The default keeps every local choice, including deletions.
+`conflict: true` marks a part both sides changed differently.
+Use `--take` for just the changes you want. Choices include the role,
+order, view, routine, setup questions as a group, `question`, `title` (whole definition only) or an individual
+`skill:<name>` with its dependencies. Check the resulting content before
+writing a new directory.
+
+```sh
+station plugin review incoming
+station plugin share team --parts=all --base=package --upstream=incoming
+station plugin share team --parts=all --base=package --upstream=incoming --take=order --version=1.1.0
+station plugin share team --parts=all --base=package --upstream=incoming --take=order --version=1.1.0 --confirm="$editConfirmation" --out=next
+```
+
+Station binds a managed local installation to the original source path.
+Outside Station's home, rename `team` to an unused `previous` and move
+`next` to `team`. Preview `station plugin restore-review team --replace=previous`
+and repeat with its `--confirm` value. A same-named replacement needs the
+exact previous directory. To undo, put the two directories back in reverse
+order and repeat the replacement review. Inspect and rebind local choices
+whenever the digest changes.
+
+If interrupted, inspect `station plugin info team-review` before another
+write. Follow the [managed recovery instructions](#plugin-recover-name)
+for a pending installation. Remove it with `station plugin remove team-review`.
+Keep your working copies and private bindings separately. Station can retain
+old code and data for recovery. Removal leaves existing work in place and
+does not cancel independent runs or revoke separately granted access.
 
 ### `plugin experience inspect|review`
 

@@ -817,9 +817,17 @@
       "tools": ["remove_plugin"],
       "note": "MCP is a proposal; CLI removes directly."
     },
+    "plugin restore-review": {
+      "exempt": "local-host",
+      "reason": "Reviews a local artifact and its previous copy on the Station host before operator consent through managed installation."
+    },
     "plugin review": {
       "exempt": "local-host",
       "reason": "Inspects local author files and private binding drafts. Optional catalog reads use the existing SDK."
+    },
+    "plugin share": {
+      "exempt": "local-host",
+      "reason": "Reviews private local files and writes a selected copy to a new directory on this computer."
     },
     "plugin update": {
       "tools": ["update_plugin"],
