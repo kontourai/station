@@ -62,7 +62,12 @@ function npmRun(args) {
   // rustup needs the installed toolchain, never the host Cargo credentials.
   run(invocation.command, invocation.args, {
     env: {
-      ...isolatedRunnerEnv(['SDKROOT', 'DEVELOPER_DIR']),
+      ...isolatedRunnerEnv([
+        'SDKROOT',
+        'DEVELOPER_DIR',
+        'CARGO_PROFILE_DEV_DEBUG',
+        'CARGO_INCREMENTAL',
+      ]),
       RUSTUP_HOME: process.env.RUSTUP_HOME ?? join(homedir(), '.rustup'),
     },
   });
@@ -97,6 +102,7 @@ export const SHELL_E2E_LANES = [
     // that load late, and one opened while Station does not answer.
     name: 'packaged-start',
     spec: 'tests/tauri-shell/packaged-start.e2e.ts',
+    inputs: ['STATION_TAURI_E2E_OLDER_BINARY'],
     manual: true,
     packaged: true,
   },
