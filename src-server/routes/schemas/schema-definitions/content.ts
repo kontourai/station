@@ -549,6 +549,14 @@ export const workflowUpdateSchema = z.object({
 // Agents
 export const agentCreateSchema = z
   .object({
+    skills: z.array(z.string().min(1)).optional(),
+    skillBindings: z
+      .object({
+        mode: z.enum(['inherit', 'selected']),
+        sources: z.record(z.string().regex(/^[a-f0-9]{64}$/)),
+      })
+      .strict()
+      .optional(),
     name: z.string().min(1).max(100),
     slug: z
       .string()

@@ -153,6 +153,8 @@ export interface PluginReviewV1 {
   version: '1.0';
   id: string;
   question: string;
+  /** Author-reported revisions used to make this copy. Never a publisher or installation credential. */
+  lineage?: Array<{ name: string; version: string; packageDigest: string }>;
   skills: Array<{ name: string; requires?: string[] }>;
   defaults: ReviewDefaultsV1;
   setup?: Partial<

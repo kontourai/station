@@ -64,16 +64,47 @@ import {
   sharedModelChange,
 } from './shared-task-models.js';
 
-function validateSkills(
-  skills: string[] | undefined,
+function bindSkills(
+  input: Pick<AgentSpec, 'skills' | 'skillBindings'>,
   skillService: SkillService,
+  previous?: AgentSpec,
 ): string | null {
-  if (!skills || skills.length === 0) return null;
-  const installed = new Set(skillService.listSkills().map((s) => s.name));
-  const unknown = skills.filter((s) => !installed.has(s));
-  if (unknown.length > 0) {
-    return `Unknown skills: ${unknown.join(', ')}`;
+  const { skills, skillBindings } = input;
+  if (!skills)
+    return skillBindings ? 'Include the skill list with its sources.' : null;
+  if (new Set(skills).size !== skills.length)
+    return 'Each skill can be selected once.';
+  if (!skills.length) {
+    delete input.skillBindings;
+    return null;
   }
+  // A saved pin may currently be missing. A copy must carry it unchanged,
+  // even when another source now claims that name.
+  const installed = new Map(
+    skillService.listSkills().map((s) => [s.name, s.sourceId]),
+  );
+  const sources: Record<string, string> = Object.create(null);
+  const unknown: string[] = [];
+  for (const name of skills) {
+    const source =
+      skillBindings && Object.hasOwn(skillBindings.sources, name)
+        ? skillBindings.sources[name]
+        : previous?.skillBindings &&
+            previous.skills?.includes(name) &&
+            Object.hasOwn(previous.skillBindings.sources, name)
+          ? previous.skillBindings.sources[name]
+          : installed.get(name);
+    if (source) sources[name] = source;
+    else unknown.push(name);
+  }
+  if (unknown.length) return `Unknown skills: ${unknown.join(', ')}`;
+  const retainedMode = isDeepStrictEqual(previous?.skills, skills)
+    ? previous?.skillBindings?.mode
+    : undefined;
+  input.skillBindings = {
+    mode: skillBindings?.mode ?? retainedMode ?? 'selected',
+    sources,
+  };
   return null;
 }
 
@@ -598,7 +629,8 @@ export function createAgentRoutes(
         agentDefaultApprovalMode(body),
       );
       if (fullAccessRefused) return fullAccessRefused;
-      const skillError = validateSkills(body.skills, skillService);
+      body.skills ??= [];
+      const skillError = bindSkills(body, skillService);
       if (skillError) {
         return c.json({ success: false, error: skillError }, 400);
       }
@@ -823,10 +855,6 @@ export function createAgentRoutes(
         };
         const earlyGrantRefusal = await refuseWidenedGrants();
         if (earlyGrantRefusal) return earlyGrantRefusal;
-        const skillError = validateSkills(updates.skills, skillService);
-        if (skillError) {
-          return c.json({ success: false, error: skillError }, 400);
-        }
         let mutation: Awaited<
           ReturnType<typeof captureConfigurationMutation<AgentSpec>>
         >;
@@ -848,9 +876,16 @@ export function createAgentRoutes(
               const previous =
                 Object.hasOwn(updates, 'project') ||
                 Object.hasOwn(updates, 'execution') ||
-                Object.hasOwn(updates, 'tools')
+                Object.hasOwn(updates, 'tools') ||
+                updates.skills?.length
                   ? await agentService.getAgent(slug)
                   : undefined;
+              // A client resending only the names must not accept a replacement source.
+              const skillError = bindSkills(updates, skillService, previous);
+              if (skillError)
+                throw new AgentWriteRefused(
+                  c.json({ success: false, error: skillError }, 400),
+                );
               if (previous) {
                 if (
                   previous.audience &&

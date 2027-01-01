@@ -171,7 +171,7 @@ export function isFollowUpDue(
 }
 export function workSignal(item: WorkItem, now: number): WorkSignal {
   const open = item.commitments.flatMap((c) => {
-    const v = c.history.at(-1);
+    const v = c.history[c.history.length - 1];
     return v && !v.complete ? [v] : [];
   });
   if (open.some((c) => isFollowUpDue(c, now)))

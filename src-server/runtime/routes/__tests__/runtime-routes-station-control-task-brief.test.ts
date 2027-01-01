@@ -121,9 +121,11 @@ describe('configureRuntimeRoutes: get_task_brief', () => {
     for (const close of closers.splice(0)) await close();
   });
 
-  async function setup(options: { heldSibling?: boolean } = {}) {
+  async function setup(
+    options: { heldSibling?: boolean; ghDir?: string } = {},
+  ) {
     const homeDir = makeTempDir('station-task-brief-route-');
-    const ghDir = makeTempDir('station-task-brief-fake-gh-');
+    const ghDir = options.ghDir ?? makeTempDir('station-task-brief-fake-gh-');
     const gh = fakeGh.installFakeGh(ghDir);
     const issuePath = 'repos/owner/repo/issues/7';
     fakeGh.answer(
@@ -395,7 +397,8 @@ describe('configureRuntimeRoutes: get_task_brief', () => {
   test.skipIf(process.platform === 'win32')(
     'a bound caller reads the brief for its OWN Task, whatever the request names, with the item re-read',
     async () => {
-      const base = await setup();
+      const ghDir = makeTempDir('station-brief-read-only-');
+      const base = await setup({ ghDir });
       const { status, json } = await get(
         base,
         as('op-caller-bound'),
@@ -431,7 +434,17 @@ describe('configureRuntimeRoutes: get_task_brief', () => {
       expect(json.data.text).toContain(
         '- Comment on github:owner/repo#7 by member-reviewer (member, MEMBER) at 2026-10-20T07:00:00Z\n> Please rebase.',
       );
-      expect(json.data.text).toContain('## Tracker guidance');
+      expect(json.data.text).not.toMatch(
+        /Tracker guidance|Post to the tracker|gh issue|merged pull request closes/,
+      );
+      expect(json.data.text).toContain(
+        'separate authorization and confirmation',
+      );
+      const read =
+        'api --hostname github.com -H Accept: application/vnd.github+json repos/owner/repo/issues/7';
+      expect(fakeGh.calls(ghDir).map((call) => call.split('|').at(-1))).toEqual(
+        [read, `${read}/comments?per_page=30&page=1`],
+      );
       expect(json.data.text).toContain(
         '## Task summary (revision 3, by session op-sibling-bound at 2026-10-20T05:00:00Z)\nQuoted, written by agents and people on this Task:\n> Read the bound Task only.',
       );

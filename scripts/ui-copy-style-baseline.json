@@ -1291,9 +1291,6 @@
     "src-ui/src/views/station/station-sections.ts": {
       "title-case": 1
     },
-    "src-ui/src/views/task-experiences.ts": {
-      "title-case": 8
-    },
     "src-ui/src/views/task-workspace/TaskCapabilityPath.tsx": {
       "jargon:receipt": 2,
       "title-case": 1

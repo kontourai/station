@@ -224,6 +224,11 @@ await Promise.all([
   }),
   buildServerBundle({
     ...shared,
+    entryPoints: ['./packages/cli/src/desktop-mcp.ts'],
+    outfile: `${serverDir}/station-mcp.js`,
+  }),
+  buildServerBundle({
+    ...shared,
     entryPoints: ['./src-server/tools/station-control-server.ts'],
     outfile: `${serverDir}/station-control.js`,
   }),

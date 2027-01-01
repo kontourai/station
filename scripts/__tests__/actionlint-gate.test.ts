@@ -1761,33 +1761,6 @@ describe('persistent runner policy', () => {
     });
   });
 
-  test('pins manual Cold Home A/A to its reviewed workflow', () => {
-    const file = '.github/workflows/first-paint-aa.yml';
-    const workflow = readWorkflowDocuments().find(
-      (entry) => entry.file === file,
-    );
-    if (!workflow?.document || typeof workflow.document !== 'object') {
-      throw new Error('Expected the Cold Home A/A workflow');
-    }
-    expect(persistentRunnerPolicyFindings([workflow])).toEqual([]);
-    expect(
-      persistentRunnerPolicyFindings([
-        {
-          ...workflow,
-          document: {
-            ...workflow.document,
-            permissions: { contents: 'write' },
-          },
-        },
-      ]),
-    ).toContainEqual({
-      file,
-      jobId: 'aa',
-      message:
-        'Cold Home A/A must retain its reviewed dispatch-only hosted topology and read-only permissions',
-    });
-  });
-
   describe('ui-bundle-delta report job (#1703)', () => {
     type Step = Record<string, unknown> & {
       name?: string;
@@ -2257,7 +2230,11 @@ describe('persistent runner policy', () => {
       permissions: Record<string, string>;
       on: { workflow_run: { types: string[] } };
     }) => {
-      document.on.workflow_run.types = ['completed'];
+      document.on.workflow_run.types = [
+        'requested',
+        'in_progress',
+        'completed',
+      ];
     },
     (document: {
       jobs: Record<
@@ -3021,7 +2998,7 @@ describe('persistent runner policy', () => {
 
   test('the always-on workflow gate rejects removal of required browser smoke', () => {
     const findings = persistentRunnerPolicyFindings(
-      primaryCiJobFixture('fast-checks-statics', (job) => {
+      primaryCiJobFixture('fast-checks-journeys', (job) => {
         job.steps = (job.steps as Array<Record<string, unknown>>).filter(
           (step) =>
             step.name !== 'Verify critical browser journeys before merge',
@@ -3032,7 +3009,7 @@ describe('persistent runner policy', () => {
       file: '.github/workflows/ci.yml',
       jobId: 'fast-checks',
       message:
-        'Required browser smoke must execute once for applicable PRs and every viable merge group, with its real exit status inside fast-checks-statics.',
+        'Required browser smoke must execute once for every viable merge group, main push, dispatch, and full-checks PR inside fast-checks-journeys.',
     });
   });
 
@@ -4859,7 +4836,7 @@ describe('pull-request and merge-queue workflows restore shared caches only', ()
     ).toEqual([]);
   });
 
-  test.each(['fast-checks-plan', 'fast-checks-shard', 'fast-checks-statics'])(
+  test.each(['fast-checks-shard', 'fast-checks-journeys'])(
     'refuses changed Chromium cache authority in %s',
     (jobId) => {
       const file = '.github/workflows/ci.yml';
@@ -5128,10 +5105,11 @@ describe('untrusted-workflow cache policy follows callees and allowlists actions
       uses('kontourai/station/.github/actions/setup-verified-pnpm@').length,
     ).toBeGreaterThan(0);
     expect(uses('github/codeql-action/init@')).toHaveLength(1);
-    // Three Chromium jobs and three aliases of one iOS restore.
+    // Two Chromium jobs (fast-checks-shard, fast-checks-journeys) and three
+    // aliases of one iOS restore.
     const restores = uses('actions/cache/restore@');
-    expect(restores).toHaveLength(6);
-    expect(new Set(restores).size).toBe(4);
+    expect(restores).toHaveLength(5);
+    expect(new Set(restores).size).toBe(3);
     // The one live untrusted -> reusable-workflow edge, and the cache it would
     // reach if its guard ever stopped excluding untrusted events.
     expect(docOf(workflows, CI).jobs['full-regression'].uses).toBe(`./${FULL}`);

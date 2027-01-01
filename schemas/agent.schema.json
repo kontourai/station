@@ -337,6 +337,18 @@
       },
       "additionalProperties": false
     },
+    "skillBindings": {
+      "type": "object",
+      "required": ["mode", "sources"],
+      "additionalProperties": false,
+      "properties": {
+        "mode": { "enum": ["inherit", "selected"] },
+        "sources": {
+          "type": "object",
+          "additionalProperties": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        }
+      }
+    },
     "skills": {
       "type": "array",
       "description": "Skill names to enable for this agent",
