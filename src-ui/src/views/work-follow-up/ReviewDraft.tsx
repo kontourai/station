@@ -13,6 +13,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -28,6 +29,8 @@ import {
   weeklyReview,
 } from './review-proposal';
 import './WorkFollowUp.css';
+
+const loadReview = () => import('./WorkReview');
 
 type Props = { message?: string; onClose: () => void };
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
@@ -143,6 +146,7 @@ function EditReview({
     message ?? '',
   );
   const [review, setReview] = useState(shareRequested);
+  const [live, setLive] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const changed = fields.filter((key) => draft[key] !== original[key]);
   const save = useMutation({
@@ -192,6 +196,30 @@ function EditReview({
   };
   const conflict = save.error instanceof DraftConflict;
   const customer = draft.order === 'customer-impact';
+  const order =
+    draft.order === 'oldest-first' || draft.order === 'downstream-impact'
+      ? draft.order
+      : null;
+  if (live && order)
+    return (
+      <Dialog
+        title="Review blocked Tasks"
+        size="lg"
+        closeLabel="Close review"
+        onClose={close}
+        footer={<Button onClick={() => setLive(false)}>Back to draft</Button>}
+      >
+        <LazyBoundary
+          load={loadReview}
+          componentProps={{
+            policy: { order, packageDigest: '' },
+            presentation: draft.presentation,
+            onNavigate: close,
+          }}
+          pending={<SkeletonList count={2} label="Loading Projects" />}
+        />
+      </Dialog>
+    );
   return (
     <>
       <Dialog
@@ -317,6 +345,17 @@ function EditReview({
                 </small>
               </section>
               <RankingAndView draft={draft} expanded={shareRequested} />
+              {order && base.current && !changed.length && (
+                <section className="work-note">
+                  <Button onClick={() => setLive(true)}>
+                    Try on live Tasks…
+                  </Button>
+                  <small>
+                    Choose a Project next. Only ranking and presentation carry
+                    over.
+                  </small>
+                </section>
+              )}
             </>
           ) : (
             <>

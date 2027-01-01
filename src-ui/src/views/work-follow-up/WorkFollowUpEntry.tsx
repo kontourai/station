@@ -8,6 +8,7 @@ export interface WorkScope {
   slug?: string;
   projectPicker?: ReactNode;
 }
+const loadDraft = () => import('./ReviewDraft');
 const loadReview = () => import('./WorkReviewDialog');
 const loadMap = () => import('./WorkFollowUp');
 export default function WorkFollowUpEntry({
@@ -15,7 +16,7 @@ export default function WorkFollowUpEntry({
   ...props
 }: WorkScope) {
   const scope = useHostRequestAuthorityScope();
-  const [review, setReview] = useState(false);
+  const [dialog, setDialog] = useState<'draft' | 'review'>();
   const [open, setOpen] = useState(false);
   if (!scope?.isCurrent()) return null;
   return (
@@ -23,14 +24,22 @@ export default function WorkFollowUpEntry({
       <Button aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Hide follow-ups' : 'Follow-ups'}
       </Button>
-      <Button onClick={() => setReview(true)}>Review blocked Tasks…</Button>
-      {review && (
+      <Button onClick={() => setDialog('review')}>Review blocked Tasks…</Button>
+      <Button onClick={() => setDialog('draft')}>Draft review…</Button>
+      {dialog === 'draft' && (
+        <LazyBoundary
+          load={loadDraft}
+          opens={{ title: 'Draft review', closeLabel: 'Close review' }}
+          componentProps={{ onClose: () => setDialog(undefined) }}
+        />
+      )}
+      {dialog === 'review' && (
         <LazyBoundary
           load={loadReview}
           opens={{ title: 'Review blocked Tasks', closeLabel: 'Close review' }}
           componentProps={{
             projectSlug: props.slug,
-            onClose: () => setReview(false),
+            onClose: () => setDialog(undefined),
           }}
         />
       )}

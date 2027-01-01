@@ -12,6 +12,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import ReviewDraft from '../ReviewDraft';
 import WorkReview from '../WorkReview';
 
 const host = vi.hoisted(() => ({
@@ -340,4 +341,40 @@ test('no Project read for mismatched subjects, unknown definitions or disabled p
   mount({ saved });
   expect(screen.getByText(/Enable Work map/)).toBeTruthy();
   expect(requests).not.toHaveBeenCalled();
+});
+
+test('a saved draft reads no live facts until a Project is chosen and carries only order and presentation', async () => {
+  requests.mockResolvedValueOnce(
+    ok({
+      revision: 'one',
+      previous: null,
+      current: {
+        order: 'oldest-first',
+        scope: 'exclude-tooling',
+        trigger: 'monday',
+        coordinator: 'coordinate',
+        reviewer: 'release-review',
+        destination: 'plan',
+        presentation: 'grouped',
+      },
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <ReviewDraft onClose={() => {}} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview draft' }));
+  click('Try on live Tasks…');
+  const picker = await screen.findByRole('combobox', { name: 'Project' });
+  expect(requests.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
+    '/api/pull-request-feedback/work-map/review-draft',
+  ]);
+  fireEvent.change(picker, { target: { value: 'a' } });
+  expect(await screen.findByText('Proposed · Private release')).toBeTruthy();
+  expect(screen.getByText('Insufficient evidence')).toBeTruthy();
+  expect(requests).toHaveBeenCalledTimes(2);
+  click('Back to draft');
+  expect(screen.getByText('Review preview')).toBeTruthy();
+  expect(screen.queryByText('Proposed · Private release')).toBeNull();
 });

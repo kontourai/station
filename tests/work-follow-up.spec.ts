@@ -406,7 +406,7 @@ for (const width of [390, 1440])
 
 for (const width of [320, 390, 1440]) {
   for (const theme of ['light', 'dark']) {
-    test(`Private draft at ${width} in ${theme} previews and saves from an empty Work map`, async ({
+    test(`Private draft at ${width} in ${theme} previews and saves without reading the Work map`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 800 });
@@ -421,20 +421,6 @@ for (const width of [320, 390, 1440]) {
         }),
       );
       const path = 'http://station.test/api/pull-request-feedback/work-map';
-      await page.route(path, (route) =>
-        route.fulfill({
-          json: {
-            success: true,
-            data: {
-              revision: '0',
-              items: [],
-              asOf: '2026-12-30T00:00:00Z',
-              settings: { revision: 0, alerts: false, digestHour: null },
-              feedbackEnabled: false,
-            },
-          },
-        }),
-      );
       const saves: unknown[] = [];
       await page.route(`${path}/review-draft`, (route) => {
         const request = route.request();
@@ -458,9 +444,6 @@ for (const width of [320, 390, 1440]) {
       await page.goto('http://station.test/');
       await page.addStyleTag({ content: css });
       await page.addScriptTag({ content: script });
-      await page
-        .getByRole('button', { name: 'Follow-ups', exact: true })
-        .click();
       await page.getByRole('button', { name: 'Draft review…' }).press('Enter');
       const dialog = page.getByRole('dialog');
       await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
