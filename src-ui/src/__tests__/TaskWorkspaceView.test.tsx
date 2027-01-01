@@ -2102,7 +2102,11 @@ describe('TaskWorkspaceView', () => {
         state: 'available',
         sessionId: 'session-a',
         turnId: 'turn-a',
-        answer: { role: 'assistant', content: 'A', turnId: 'turn-a' },
+        answer: {
+          role: 'assistant',
+          content: '## **Review**\r\n\r\n- Details follow',
+          turnId: 'turn-a',
+        },
         support: { state: 'unassessed' },
       },
       {
@@ -2110,7 +2114,18 @@ describe('TaskWorkspaceView', () => {
         state: 'available',
         sessionId: 'session-b',
         turnId: 'turn-b',
-        answer: { role: 'assistant', content: 'B', turnId: 'turn-b' },
+        answer: {
+          role: 'assistant',
+          content: [
+            '  ~~~',
+            '  > **Changes:**  ',
+            'See the report below.',
+            '> - Quoted example',
+            '- [](empty)',
+            '  1) Update `README`',
+          ].join('\r\n'),
+          turnId: 'turn-b',
+        },
         support: { state: 'unassessed' },
       },
     ];
@@ -2120,9 +2135,14 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('dialog').querySelector('.station-dialog__subtitle')
         ?.textContent,
-    ).toBe('A');
+    ).toBe('Review');
     expect(screen.queryByText(/Session session-|turn turn-/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'B' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Changes: Update README' }),
+    );
+    expect(
+      screen.getByRole('article', { name: 'Answer: Changes: Update README' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(createAnswerSupportMutation.mutateAsync).not.toHaveBeenCalled();
   });

@@ -1,12 +1,11 @@
 const LIST_ITEM = /^(?:[-*+]|\d+[.)])\s+/;
 
-/** One Markdown line as the plain text it renders: no block markers, code
+/** One trimmed Markdown line as the plain text it renders: no block markers, code
  * spans, emphasis or link syntax. */
 function plainMarkdownLine(line: string): string {
   // A code fence line renders as no text.
-  if (/^(?:`{3,}|~{3,})/.test(line.trim())) return '';
+  if (/^(?:`{3,}|~{3,})/.test(line)) return '';
   return line
-    .trim()
     .replace(/^(?:#{1,6}\s+|>\s*)+/, '')
     .replace(LIST_ITEM, '')
     .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
@@ -23,13 +22,21 @@ function plainMarkdownLine(line: string): string {
  * ("Found three issues:") followed by the list's first item.
  */
 export function markdownPreviewLine(markdown: string): string {
-  const lines = markdown.split(/\r?\n/);
-  const firstIndex = lines.findIndex((line) => plainMarkdownLine(line));
-  if (firstIndex < 0) return '';
-  const first = plainMarkdownLine(lines[firstIndex]!);
-  if (!first.endsWith(':')) return first;
-  const item = lines
-    .slice(firstIndex + 1)
-    .find((line) => LIST_ITEM.test(line.trim()) && plainMarkdownLine(line));
-  return item ? `${first} ${plainMarkdownLine(item)}` : first;
+  let first = '';
+  for (let start = 0; start < markdown.length; ) {
+    const newline = markdown.indexOf('\n', start);
+    const end = newline === -1 ? markdown.length : newline;
+    const line = markdown.slice(start, end).trim();
+    start = end + 1;
+    if (!line) continue;
+
+    if (!first) {
+      first = plainMarkdownLine(line);
+      if (first && !first.endsWith(':')) return first;
+    } else if (LIST_ITEM.test(line)) {
+      const item = plainMarkdownLine(line);
+      if (item) return `${first} ${item}`;
+    }
+  }
+  return first;
 }
