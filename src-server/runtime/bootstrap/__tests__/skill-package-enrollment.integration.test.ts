@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
@@ -182,8 +182,13 @@ test('an operator can supply one root and remove it without losing local or Proj
   ).toEqual(['mine', 'notes-only']);
 });
 
-const searchPackage = fileURLToPath(
-  new URL('../../../../examples/search-before-building', import.meta.url),
+const searchPackage = dirname(
+  fileURLToPath(
+    new URL(
+      '../../../../examples/search-before-building/plugin.json',
+      import.meta.url,
+    ),
+  ),
 );
 
 function writePackage(
@@ -275,6 +280,11 @@ test.each([
     const file = join(source, 'skills', name, 'SKILL.md');
     if (id === 'search-before-building') {
       cpSync(searchPackage, source, { recursive: true });
+      const original = new URL(
+        '../../../../examples/search-before-building/skills/search-before-building/SKILL.md',
+        import.meta.url,
+      );
+      expect(readFileSync(file, 'utf8')).toBe(readFileSync(original, 'utf8'));
     } else {
       writePackage(
         source,
