@@ -1,0 +1,7 @@
+{
+  "revision": "ef18cbc01c1789f31715fffa65454337e888dd38",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Reproduced the packaged --base rejection. Reviewed targeting and plugin share through the real selector and isolated Nightly services. Comparing copies now treats the original directory as review input and keeps local host selection and consent unchanged.","inputs":["docs/reference/cli.md","packages/cli/src/commands/plugin-share.ts"]}
+  ]
+}
