@@ -135,6 +135,7 @@
     "./skill-experience-author": "./src/skill-experience-author.ts",
     "./skill-experience-values": "./src/skill-experience-values.ts",
     "./skill-experience-reader": "./src/skill-experience-reader.ts",
+    "./agent-plugin-review": "./src/agent-plugin-review.ts",
     "./agent-plugin-manifest": "./src/agent-plugin-manifest.ts",
     "./plugin-tree-digest": "./src/plugin-tree-digest.ts",
     "./plugin-scaffold": "./src/plugin-scaffold.ts",

@@ -31,6 +31,7 @@ import {
   type AgentPluginManifestReport,
   parseAgentPluginManifest,
 } from './agent-plugin-manifest.js';
+import { inspectPluginReview } from './agent-plugin-review.js';
 import { readPluginManifest } from './parsers.js';
 import { pluginTsconfig } from './plugin-tsconfig.js';
 import { isRegularFileSync } from './regular-file.js';
@@ -173,6 +174,7 @@ export function readPluginBuildManifest(pluginDir: string): PluginManifest {
     throw new Error(
       `Agent Plugin build manifest is invalid: ${reports.find((report) => report.code !== 'unknown-manifest-field')?.message ?? 'unknown validation failure'}`,
     );
+  if (parsed.stationExtension?.review) inspectPluginReview(pluginDir);
   validateAuthoredSkillExperiences(
     pluginDir,
     parsed.manifest,
