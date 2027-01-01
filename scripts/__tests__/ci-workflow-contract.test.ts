@@ -1095,11 +1095,7 @@ describe('CI verification workflow contracts', () => {
         >;
       }
     ).jobs;
-    for (const job of [
-      'fast-checks-plan',
-      'fast-checks-shard',
-      'fast-checks-statics',
-    ]) {
+    for (const job of ['fast-checks-shard', 'fast-checks-journeys']) {
       const steps = jobs[job].steps;
       const cache = steps.findIndex(
         (step) => step.name === 'Restore trusted Chromium cache',
@@ -1119,16 +1115,20 @@ describe('CI verification workflow contracts', () => {
       });
       expect(steps[cache].if).toBe(
         job === 'fast-checks-shard'
-          ? `\${{ steps.slice.outputs.empty == 'false' }}`
-          : job === 'fast-checks-plan'
-            ? `\${{ steps.mode.outputs.legacy == 'true' }}`
-            : undefined,
+          ? `\${{ steps.slice.outputs.empty == 'false' && steps.slice.outputs.requires-chromium != 'false' }}`
+          : undefined,
       );
       expect(install).toBeGreaterThan(cache);
       expect(steps[install].if).toBe(steps[cache].if);
       expect(steps[install]['continue-on-error']).toBeUndefined();
       expect(steps[install].run).toContain('npx playwright install chromium');
     }
+    expect(
+      jobs['fast-checks-statics'].steps.some(
+        (step) =>
+          step.name === 'Install Chromium for changed-set touch-target checks',
+      ),
+    ).toBe(false);
   });
 
   // Three lanes build Android from three separate definitions: build-android.yml
@@ -2348,48 +2348,53 @@ describe('CI verification workflow contracts', () => {
   it('keeps browser smoke inside fast-checks on every queue candidate', () => {
     // A second smoke job gated on full-regression (without always()) was
     // skipped on every push and merge_group run and only repeated this step
-    // on dispatch. fast-checks runs on dispatch too, so dispatch keeps it.
+    // on dispatch. fast-checks-journeys runs on merge_group, push, dispatch,
+    // and full-checks PRs, and the fast-checks aggregator requires its success
+    // whenever it runs.
     const ci = workflow('ci.yml');
     const jobs = (load(ci) as { jobs: Record<string, unknown> }).jobs;
     const smokeJobs = Object.entries(jobs)
       .filter(([, job]) => JSON.stringify(job).includes('test:e2e:pr-smoke'))
       .map(([id]) => id);
-    // #2709: fast-checks-statics runs it, and the required fast-checks
-    // aggregator needs that job's success.
-    expect(smokeJobs).toEqual(['fast-checks-statics']);
+    expect(smokeJobs).toEqual(['fast-checks-journeys']);
     expect(
-      String((jobs['fast-checks-statics'] as { if?: string }).if),
+      String((jobs['fast-checks-journeys'] as { if?: string }).if),
     ).toContain("github.event_name == 'workflow_dispatch'");
+    expect(
+      String((jobs['fast-checks-journeys'] as { if?: string }).if),
+    ).toContain("github.event_name == 'merge_group'");
     expect(String((jobs['fast-checks'] as { if?: string }).if)).toContain(
       "github.event_name == 'workflow_dispatch'",
     );
     expect((jobs['fast-checks'] as { needs?: string[] }).needs).toContain(
       'fast-checks-statics',
     );
+    expect((jobs['fast-checks'] as { needs?: string[] }).needs).toContain(
+      'fast-checks-journeys',
+    );
   });
 
-  it('partitions the original verification commands exactly once across the two required legs', () => {
-    const job = load(workflow('ci.yml')) as {
+  it('partitions the original verification commands exactly once across statics and journeys', () => {
+    const doc = load(workflow('ci.yml')) as {
       jobs: Record<
         string,
         {
-          strategy: { matrix: { part: string[] }; 'fail-fast': boolean };
+          strategy?: unknown;
           steps: Array<{ run?: string; if?: string; with?: { name?: string } }>;
         }
       >;
     };
-    const { strategy, steps } = job.jobs['fast-checks-statics'];
-    expect(strategy).toEqual({
-      'fail-fast': false,
-      matrix: { part: ['statics', 'journeys'] },
-    });
+    const statics = doc.jobs['fast-checks-statics'];
+    const journeys = doc.jobs['fast-checks-journeys'];
+    expect(statics.strategy).toBeUndefined();
+    expect(journeys.strategy).toBeUndefined();
     const commands = [
       'npm run ci:fast',
       'node scripts/test-contract-review.mjs',
       'npm run performance:workspace:smoke',
       'npm run test:e2e:pr-smoke',
     ];
-    const byPart = strategy.matrix.part.map((part) =>
+    const ranBy = (steps: typeof statics.steps) =>
       steps
         .filter(
           (step) =>
@@ -2397,15 +2402,19 @@ describe('CI verification workflow contracts', () => {
             commands.includes(step.run) &&
             evaluateJobIf(step.if ?? 'true', {
               github: { event_name: 'merge_group' },
-              matrix: { part },
             }),
         )
-        .map((step) => step.run),
-    );
-    expect(byPart).toEqual([commands.slice(0, 3), commands.slice(3)]);
-    expect(steps.some((step) => step.with?.name?.includes('matrix.part'))).toBe(
-      true,
-    );
+        .map((step) => step.run);
+    expect([ranBy(statics.steps), ranBy(journeys.steps)]).toEqual([
+      commands.slice(0, 3),
+      commands.slice(3),
+    ]);
+    expect(
+      statics.steps.some((step) => step.with?.name?.endsWith('-statics')),
+    ).toBe(true);
+    expect(
+      journeys.steps.some((step) => step.with?.name?.endsWith('-journeys')),
+    ).toBe(true);
   });
 
   it('bounds the PR browser smoke and uploads its diagnostics even when it fails', () => {
@@ -2416,11 +2425,12 @@ describe('CI verification workflow contracts', () => {
       'timeout-minutes'?: unknown;
       with?: { path?: string };
     };
-    const steps = (
+    const job = (
       load(workflow('ci.yml')) as {
-        jobs: Record<string, { steps: Step[] }>;
+        jobs: Record<string, { if?: string; steps: Step[] }>;
       }
-    ).jobs['fast-checks-statics'].steps;
+    ).jobs['fast-checks-journeys'];
+    const steps = job.steps;
     const smoke = steps.findIndex(
       (step) => step.run === 'npm run test:e2e:pr-smoke',
     );
@@ -2428,21 +2438,65 @@ describe('CI verification workflow contracts', () => {
     expect(steps[smoke]['timeout-minutes']).toBe(
       PR_BROWSER_SMOKE_CONTRACT.budgetMinutes,
     );
-    // No classification shortens it: only an explicit cheap run defers it.
-    for (const event_name of ['merge_group', 'pull_request_target', 'push'])
-      for (const [heavy, expected] of [
-        ['', true],
-        ['true', true],
-        ['false', false],
-      ] as const)
-        expect(
-          evaluateJobIf(steps[smoke].if ?? 'true', {
-            matrix: { part: 'journeys' },
-            github: { event_name },
-            needs: { 'pr-admission': { outputs: { heavy } } },
-          }),
-          `${event_name} ${heavy}`,
-        ).toBe(expected);
+    // Browser smoke runs on merge_group, heavy main pushes, workflow_dispatch,
+    // and full-checks PRs; ordinary slim PRs defer it to the outer loop.
+    expect(
+      evaluateJobIf(job.if ?? 'true', {
+        github: { event_name: 'merge_group' },
+        needs: {
+          classify: { outputs: { heavy: '' } },
+          'pr-admission': {
+            outputs: { admitted: '', heavy: '', 'full-checks': '' },
+          },
+        },
+      }),
+    ).toBe(true);
+    expect(
+      evaluateJobIf(job.if ?? 'true', {
+        github: {
+          event_name: 'pull_request_target',
+          repository: 'kontourai/station',
+          event: {
+            action: 'synchronize',
+            pull_request: {
+              head: { repo: { full_name: 'kontourai/station' } },
+            },
+          },
+        },
+        vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
+        needs: {
+          classify: { outputs: { heavy: '' } },
+          'pr-admission': {
+            outputs: {
+              admitted: 'true',
+              heavy: 'true',
+              'full-checks': 'false',
+            },
+          },
+        },
+      }),
+    ).toBe(false);
+    expect(
+      evaluateJobIf(job.if ?? 'true', {
+        github: {
+          event_name: 'pull_request_target',
+          repository: 'kontourai/station',
+          event: {
+            action: 'synchronize',
+            pull_request: {
+              head: { repo: { full_name: 'kontourai/station' } },
+            },
+          },
+        },
+        vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
+        needs: {
+          classify: { outputs: { heavy: '' } },
+          'pr-admission': {
+            outputs: { admitted: 'true', heavy: 'true', 'full-checks': 'true' },
+          },
+        },
+      }),
+    ).toBe(true);
     // The upload must follow the smoke and run on its failure, or a red smoke
     // leaves no Playwright report or traces to diagnose.
     const upload = steps.findIndex(
@@ -2482,7 +2536,7 @@ describe('CI verification workflow contracts', () => {
       job.steps.find((step) => step.name === 'Report UI entry bundle delta'),
     ).toMatchObject({ id: 'delta' });
     expect(job.if).toBe(
-      "${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}",
+      "${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.pr-admission.outputs.full-checks == 'true' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}",
     );
     expect(job.if).not.toContain('merge_group');
     // Parallel to fast-checks, never behind it; only the heavy-check
@@ -2534,10 +2588,7 @@ describe('CI verification workflow contracts', () => {
         .filter(([, job]) => (job.steps ?? []).some(runsCiFast))
         .map(([jobId, job]) => ({ id: `${file}#${jobId}`, job })),
     );
-    // fast-checks-plan runs the whole lane only on the transitional legacy
-    // path (#2709), and its fence covers that too.
     expect(callers.map(({ id }) => id).sort()).toEqual([
-      '.github/workflows/ci.yml#fast-checks-plan',
       '.github/workflows/ci.yml#fast-checks-statics',
       '.github/workflows/ci.yml#fork-smoke',
     ]);
@@ -2565,24 +2616,28 @@ describe('CI verification workflow contracts', () => {
     const { jobs } = load(workflow('ci.yml')) as {
       jobs: Record<string, { steps: Step[] }>;
     };
-    for (const id of ['fast-checks-shard', 'fast-checks-statics']) {
+    const mainSteps: Record<string, string> = {
+      'fast-checks-shard': 'Run fast-checks shard',
+      'fast-checks-statics': 'Run fast CI lane',
+      'fast-checks-journeys': 'Verify critical browser journeys before merge',
+    };
+    for (const id of [
+      'fast-checks-shard',
+      'fast-checks-statics',
+      'fast-checks-journeys',
+    ]) {
       const steps = jobs[id].steps;
       const guards = steps.filter(
         (step) => step.run === 'node scripts/check-queue-failure.mjs',
       );
-      const shard = id === 'fast-checks-shard';
-      expect(guards).toHaveLength(shard ? 2 : 3);
+      expect(guards, id).toHaveLength(2);
       for (const guard of guards)
         expect(guard.if).toBe("github.event_name == 'merge_group'");
       expect(steps.indexOf(guards[0])).toBeLessThan(
         steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
       );
-      const run = steps.findIndex(
-        (step) =>
-          step.name === (shard ? 'Run fast-checks shard' : 'Run fast CI lane'),
-      );
-      expect(steps.indexOf(guards[1])).toBe(run - 1);
-      if (!shard) expect(steps.indexOf(guards[2])).toBeGreaterThan(run);
+      const run = steps.findIndex((step) => step.name === mainSteps[id]);
+      expect(steps.indexOf(guards[1]), id).toBe(run - 1);
     }
   });
 
@@ -2620,24 +2675,15 @@ describe('CI verification workflow contracts', () => {
       'fast-checks-plan',
       'fast-checks-shard',
       'fast-checks-statics',
+      'fast-checks-journeys',
       'ui-bundle-delta',
       'repo-scans',
     ]);
-    // TRANSITIONAL legacy path (#2709): detection comes before any candidate
-    // command, exposes its answer as the job output the shards and the
-    // aggregator read, and gates the legacy lane against the plan steps.
     const plan = jobs['fast-checks-plan'] as Job & {
       outputs?: Record<string, string>;
     };
     const planSteps = (plan.steps ?? []) as Array<Step & { id?: string }>;
-    const detect = planSteps.findIndex((step) => step.id === 'mode');
-    expect(detect).toBeGreaterThan(-1);
-    expect(detect).toBeLessThan(
-      planSteps.findIndex((step) => step.run === 'npm run dependencies:ci'),
-    );
     expect(plan.outputs).toEqual({
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-      legacy: '${{ steps.mode.outputs.legacy }}',
       'integration-ready':
         '${{ steps.merge-decision.outputs.integration-ready }}',
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
@@ -2649,28 +2695,17 @@ describe('CI verification workflow contracts', () => {
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
       empty: '${{ steps.plan.outputs.empty }}',
     });
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-    const legacyIf = "${{ steps.mode.outputs.legacy == 'true' }}";
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-    const plannedIf = "${{ steps.mode.outputs.legacy == 'false' }}";
-    for (const name of [
-      'Install pinned actionlint',
-      'Install Chromium for changed-set touch-target checks',
-      'Run legacy unsharded ci:fast',
-    ])
-      expect(planSteps.find((step) => step.name === name)?.if, name).toBe(
-        legacyIf,
-      );
     for (const name of [
       'Plan the affected-test selection',
       'Upload fast-checks plan',
     ])
-      expect(planSteps.find((step) => step.name === name)?.if, name).toBe(
-        plannedIf,
-      );
+      expect(
+        planSteps.find((step) => step.name === name)?.if,
+        name,
+      ).toBeUndefined();
     expect(jobs['fast-checks-shard'].if).toBe(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
-      "${{ always() && !cancelled() && needs.fast-checks-plan.result == 'success' && needs.actionlint-artifact.result == 'success' && needs.fast-checks-plan.outputs.legacy == 'false' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}",
+      "${{ always() && !cancelled() && needs.fast-checks-plan.result == 'success' && needs.actionlint-artifact.result == 'success' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}",
     );
     expect(jobs['fast-checks-shard'].needs).toEqual([
       'classify',
@@ -2721,10 +2756,13 @@ describe('CI verification workflow contracts', () => {
     expect(shard.concurrency?.queue).toBe('max');
     expect(shard.concurrency?.['cancel-in-progress']).toBe(false);
     expect(
-      (shard.strategy as { 'max-parallel'?: number } | undefined)?.[
+      (shard.strategy as { 'max-parallel'?: unknown } | undefined)?.[
         'max-parallel'
       ],
-    ).toBe(10);
+    ).toBe(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+      "${{ github.event_name == 'pull_request_target' && 4 || 10 }}",
+    );
     expect(
       planSteps.find((step) => step.name === 'Plan the affected-test selection')
         ?.id,
@@ -2863,8 +2901,8 @@ describe('CI verification workflow contracts', () => {
     // Tests that read git history (origin/main, the base) need the same clone.
     const laneCheckout = candidateCheckout(statics);
     expect(laneCheckout['fetch-depth']).toBe(0);
-    // Steps that shape the tests' environment before the lane: PATH, job env
-    // and the dependency install.
+    // Steps that shape the tests' environment before the lane: PATH and
+    // dependency install.
     const shaping = statics
       .slice(0, laneIndex)
       .filter(
@@ -2874,18 +2912,16 @@ describe('CI verification workflow contracts', () => {
             step.run === 'npm run dependencies:ci'),
       )
       .map((step) => step.run);
-    expect(shaping.length).toBeGreaterThanOrEqual(3);
-    // The pinned actionlint artifact download (#4748) is shared by statics and
-    // the shards only: the legacy plan lane keeps its inline install, so the
-    // download is compared on its own below instead of joining this list.
+    expect(shaping.length).toBeGreaterThanOrEqual(2);
     const isArtifactDownload = (step: Step) =>
       step.uses?.startsWith('actions/download-artifact@') === true;
     const laneActions = statics
       .slice(0, laneIndex)
       .filter((step) => step.uses && !isArtifactDownload(step))
       .map((step) => JSON.stringify({ uses: step.uses, with: step.with }));
-    // Checkout, pnpm, Node and the reviewed restore must all remain present.
-    expect(laneActions).toHaveLength(4);
+    // Checkout, pnpm, and Node must all remain present (Chromium lives in
+    // fast-checks-journeys and conditional shard slices).
+    expect(laneActions).toHaveLength(3);
     const artifactDownloads = (steps: Step[]) =>
       steps
         .filter(isArtifactDownload)
@@ -3838,7 +3874,7 @@ describe('CI verification workflow contracts', () => {
       steps: Array<{ id?: string; name?: string; if?: string; run?: string }>;
     };
     expect(floorJob.if).toBe(
-      `!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (${HEAVY_PR_LANE_GUARD})`,
+      `!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (github.event_name != 'pull_request_target' || (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true')) && (${HEAVY_PR_LANE_GUARD})`,
     );
     const resourceStaging = floorJob.steps.find(
       (step) => step.name === 'Verify desktop resource staging',
@@ -5737,7 +5773,7 @@ describe('heavy platform lanes wait for ready-for-review on PR events', () => {
     {
       file: 'windows-pr-verification.yml',
       job: 'windows-pr-portable',
-      condition: `!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (${HEAVY_PR_LANE_GUARD})`,
+      condition: `!cancelled() && (github.event_name != 'push' || needs.landing-range.outputs.needed == 'true') && (github.event_name != 'pull_request_target' || (needs.classify.result != 'success' || needs.classify.outputs.relevant == 'true')) && (${HEAVY_PR_LANE_GUARD})`,
       mergeGroupRuns: true,
     },
     {

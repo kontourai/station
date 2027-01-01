@@ -10,7 +10,8 @@ import {
 } from '@kontourai/station-sdk/client';
 import { ProtocolError } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { currentSessionId, lookupChat } from './chat-inspection-summary.js';
+import { lookupChat } from './chat-inspection-summary.js';
+import { currentSessionId } from './chat-inspection-views.js';
 import {
   type ChatRequestOptions,
   id,
@@ -178,7 +179,7 @@ export function registerControls(register: RegisterChatTool, base: string) {
           -32602,
           'A cursor requires the observed sessionId.',
         );
-      const current = await currentSessionId(base, chatId, opts);
+      const current = await currentSessionId(base, chatId, opts, 'wait');
       if (sessionId && current !== sessionId)
         return { chatId, sessionId: current, sessionChanged: true };
       const result = await waitForSession(

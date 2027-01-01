@@ -61,6 +61,22 @@
           "relationRole": "tool",
           "provenance": { "origin": "plugin", "pluginId": "related-reports" },
           "lifecycle": { "stage": "preview" }
+        },
+        {
+          "version": "1.0",
+          "id": "pane:plugin%3Arelated-reports:brief",
+          "name": "Task brief",
+          "rendererId": "renderer:plugin%3Arelated-reports:plugin-component:brief",
+          "renderer": { "kind": "plugin-component", "name": "brief" },
+          "placement": { "supportedRegions": ["primary"] },
+          "modes": [
+            {
+              "id": "brief",
+              "contextRequirement": { "project": true, "task": true }
+            }
+          ],
+          "provenance": { "origin": "plugin", "pluginId": "related-reports" },
+          "lifecycle": { "stage": "preview" }
         }
       ]
     }

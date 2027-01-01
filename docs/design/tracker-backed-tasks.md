@@ -22,8 +22,8 @@ The two systems divide the work as follows:
 | --- | --- |
 | What to do, priority, labels, open/closed | The tracker |
 | How the work is going: summary, decisions, questions, dead ends, Sessions, branch | The Station Task |
-| A closed issue | The merged PR's `Closes #N` |
-| A human-readable progress note on the issue | An Agent, at milestones, following the `tracker-hygiene` skill |
+| Whether to publish an update or close an item | A person with authority on the tracker |
+| A draft for review or a private handoff | The person's [optional Skill](../user/skills.md#draft-a-task-update) |
 
 Status changes do not propagate automatically. The Jira and Linear preview
 can propose a mapped move for the owner to confirm. For GitHub, Station
@@ -115,7 +115,7 @@ and backs off for 15 minutes (a restart tries again).
   the `member` class, including a failing check, Station marks the whole
   message as outside text. It cannot use the chat's full access.
   - Bots, other authors and passing checks never wake. Neither do comments
-    made with the GitHub account Station's `gh` uses (agents post with it), so
+    made with the GitHub account Station's `gh` uses, so
     on a single-user Station a person's own GitHub comments are recorded but
     do not wake the lead; steer it in Station. When GitHub reports no account
     for the poll, only failing checks wake.
@@ -146,8 +146,8 @@ and backs off for 15 minutes (a restart tries again).
   canonical form.
 - A Task may have **any number of secondary** items, stored as typed
   `external` references: an epic's sub-issues, a bug found along the way, a
-  related item. They are displayed and linked from the PR with `Closes #N`
-  where appropriate. They are never claimed and never seed the Task.
+  related item. They are displayed, never claimed, and never seed the Task.
+  A reference alone says nothing about which items a pull request resolves.
 - Issue hierarchy (sub-issues, Linear projects, Jira epics) stays in the
   tracker. Station does not copy it.
 - Size is the person's choice. One bug or a whole epic can each be one Task.
@@ -272,9 +272,9 @@ order:
    `claim_work` while the claim is active (its work item and paths, and when
    it expires);
 7. what was left out, each line naming the call that fetches it;
+8. rules for quoted data, Task memory and safe handling of linked items.
 
-followed by the rules and, for a Task with a tracker item, the tracker
-guidance. With the **Task answer handoff** preview enabled, a person can
+With the **Task answer handoff** preview enabled, a person can
 select **Include this answer in new Task sessions** when answering a question.
 The question and answer then compete for space alongside standing decisions.
 With the preview on, a Task conversation switching engines reads the current
@@ -349,17 +349,16 @@ above:
   fill the space newest first, starting with the kind of the newest record
   and then taking in turn from each kind, followed by Session lines (at
   most eight, newest activity first). Everything left out is counted.
-- **Tracker guidance** goes in the brief whenever the Task has a
-  `workItemRef`. It is the `tracker-hygiene` text, embedded as a server
-  constant, because Station cannot ship a built-in skill and Codex has no
-  skill channel.
-- **Rules follow the link.** Every brief carries the quoted-data rule and
-  the two memory rules:
-  update the summary with `task_summary_update` at milestones and before
-  stopping, and record decisions, questions and dead ends with
-  `task_record`. The two tracker rules (post only at a milestone; never close
-  the item) are added only when the Task has a `workItemRef`. A Station-only
-  Task's brief has no tracker wording at all.
+- **Memory and safety.** Every brief explains how to interpret quoted data,
+  update the summary with `task_summary_update` and its `baseRevision`, and
+  record decisions, questions and dead ends with `task_record`. A linked
+  brief adds a privacy warning and requires separate authorization and
+  confirmation for external writes. Linking never requests publication,
+  assumes a closing pull request or selects a Skill. The
+  [renderer](../../src-server/services/projects/task-brief.ts) applies these
+  rules even if the item cannot be read. Previously recorded snapshots
+  and engine transcripts retain their original text. Ask for
+  `get_task_brief` to read the current version.
 - **"Comments newer than the last revision the Task recorded".** A Task
   records no tracker revision. It records `TaskRecord.workItemObservedAt`,
   the time of the last tracker read that counted. Start Task sets it. A
@@ -596,11 +595,10 @@ is in another Project, the answer is only its id and Project
 
 GitHub reads go through the host's existing authenticated CLI (`gh`),
 following the same exact-identity discipline as the pull request provider.
-Station stores no GitHub token here. Agents comment on GitHub with that same
-host login, so the Station operator's tracker identity is the author.
-Unattended Sessions follow the same rule, by the
-[agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
-decision.
+Station stores no GitHub token here. An external engine with shell access
+may have its own access to the host login. Station's reviewed update path
+does not intercept arbitrary shell commands. See the
+[agent-authored tracker updates decision](../decisions/agent-authored-tracker-updates.md).
 
 The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
 binds the published Flow Agents adapters to the personal operator and Project.

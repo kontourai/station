@@ -344,6 +344,14 @@
 
     "packages/cli/src/commands/chat-settings.ts",
 
+    "packages/cli/src/desktop-mcp.ts",
+
+    "src-ui/src/platform/native/conversationMcp.ts",
+
+    "src-ui/src/views/station/__tests__/ConversationMcpAccess.test.tsx",
+
+    "packages/cli/src/__tests__/chat-inspection.test.ts",
+
     "packages/cli/src/commands/plugin-share.ts",
 
     "packages/cli/src/__tests__/plugin-share.test.ts"

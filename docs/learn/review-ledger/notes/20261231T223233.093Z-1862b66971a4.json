@@ -1,0 +1,9 @@
+{
+  "revision": "2ce6b21a67602e54a8fa2037604db5a348352a33",
+
+  "notes": [
+    {"path":"docs/decisions/ci-guardian.md","note":"Matched dynamic fast-checks shard jobs against the verified non-provisional fast-checks aggregate and executed shards in recordGreen; CI Guardian decision and testing docs remain accurate.","inputs":["scripts/main-guardian-incident.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Matched dynamic fast-checks shard jobs against the verified non-provisional fast-checks aggregate and executed shards in recordGreen; CI Guardian decision and testing docs remain accurate.","inputs":["scripts/main-guardian-incident.mjs"]}
+  ]
+}
