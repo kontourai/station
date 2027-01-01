@@ -415,6 +415,7 @@ function changedPlugins(data?: string): readonly string[] | null {
 const DATA_CHANGED_KEYS = [
   'agents',
   'config',
+  'feature-previews',
   'integrations',
   'knowledge',
   'projects',
