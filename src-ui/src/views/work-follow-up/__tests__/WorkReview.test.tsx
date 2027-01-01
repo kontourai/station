@@ -95,13 +95,13 @@ const saved: LayoutConfig = {
     },
   },
 };
-const pull = {
-  provider: 'github',
-  host: 'forge.test',
-  repository: { owner: 'team', name: 'web' },
-  ref: '9',
-};
 function page(id: string) {
+  const pull = {
+    provider: id === 'a' ? 'github' : 'gitlab',
+    host: 'forge.test',
+    repository: { owner: 'team', name: id === 'a' ? 'web' : 'research' },
+    ref: '9',
+  };
   const observedAt = new Date().toISOString();
   const base = {
     taskCreatedAt: created,
@@ -264,6 +264,8 @@ test('a saved cross-Project link withdraws the entire result on failed refresh, 
   const ui = mount({ saved });
   await screen.findByText('Proposed · Private paper');
   expect(screen.getByText('Proposed · Private release')).toBeTruthy();
+  expect(screen.getByText(/Waiting on checks · team\/web#9/)).toBeTruthy();
+  expect(screen.getByText(/Waiting on checks · team\/research!9/)).toBeTruthy();
   click('Swap Projects');
   expect(screen.getAllByRole('region')[0].getAttribute('aria-label')).toBe(
     'research',
