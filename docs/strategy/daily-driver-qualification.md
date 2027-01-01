@@ -30,6 +30,9 @@ short and ten-minute recordings made by macOS speech synthesis. It requires
 the download and both transcription records, so a skipped test fails the job.
 A separate [packaged WebView check](../guides/native-shell-verification.md#what-can-run-today)
 also verifies that an install key survives restart and is removed afterward.
+The hosted job creates an unlocked temporary Keychain for both launches.
+It restores the runner's default and deletes the temporary Keychain on exit.
+Running the test locally still requires an unlocked Keychain.
 
 Started by hand with **Check only the packaged macOS app's start**, the workflow
 runs none of these. It opens the

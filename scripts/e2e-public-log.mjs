@@ -71,6 +71,13 @@ if (quiet) {
   );
   console.log(counts.join(', ') || 'No test counts were reported.');
   if (process.exitCode !== 0) {
+    if (args.includes('--lane=native-relay-key-prepare')) {
+      // Only fixed stage names can leave the private WebView log.
+      const stages = output.matchAll(
+        /^\[relay-proof\] (checking fixture ownership|preparing key|opening saved routes|requesting metadata|verifying metadata and storage|recovering key|checking cleanup)$/gm,
+      );
+      for (const [, stage] of stages) console.log(`Packaged WebView: ${stage}`);
+    }
     // Only this command's own results: an earlier check may have left some.
     const scratch = mkdtempSync(join(tmpdir(), 'e2e-public-log-'));
     try {
