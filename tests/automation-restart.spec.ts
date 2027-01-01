@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import type { RunSummary } from '@kontourai/station-contracts/runs';
 import { expect, type Page } from '@playwright/test';
 import { test } from './helpers/fixture-audit';
 import { apiJson } from './helpers/live-station-task';
@@ -306,6 +307,22 @@ test.describe
       station.clearLog();
       await runNow(page, 'stock-check');
       await runNow(page, 'nightly-report');
+      // Navigation cancels in-flight requests. Wait for both manual runs
+      // to reach the scheduler before leaving the page that started them.
+      await expect
+        .poll(
+          async () => {
+            const { data } = await apiJson<{ data: RunSummary[] }>(
+              page,
+              '/api/runs?source=schedule',
+            );
+            return data
+              .filter((run) => run.status === 'running')
+              .map((run) => run.sourceId);
+          },
+          { timeout: 30_000 },
+        )
+        .toEqual(expect.arrayContaining(['stock-check', 'nightly-report']));
       for (const name of ['stock-check', 'move-the-files', 'nightly-report']) {
         await page.goto(automation(name));
         await expect(runs(page).first()).toContainText('Working', {
