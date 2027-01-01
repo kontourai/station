@@ -1,0 +1,13 @@
+{
+  "revision": "20d5410a59884576081f6e870394d60f2e3a2204",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Station relay from local invocation acknowledgment through SSE mapping and durable receipt checks. Batching unfinished line fragments preserves admission order, tool and text events, cancellation and EOF handling. The architecture and engine mappings, Knowledge turn scope and SDK delivery contracts remain accurate. Verified with adapter and relay-refusal suites and fragmented Response fixtures on Node 24. No live provider or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Reviewed the Station relay from local invocation acknowledgment through SSE mapping and durable receipt checks. Batching unfinished line fragments preserves admission order, tool and text events, cancellation and EOF handling. The architecture and engine mappings, Knowledge turn scope and SDK delivery contracts remain accurate. Verified with adapter and relay-refusal suites and fragmented Response fixtures on Node 24. No live provider or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the Station relay from local invocation acknowledgment through SSE mapping and durable receipt checks. Batching unfinished line fragments preserves admission order, tool and text events, cancellation and EOF handling. The architecture and engine mappings, Knowledge turn scope and SDK delivery contracts remain accurate. Verified with adapter and relay-refusal suites and fragmented Response fixtures on Node 24. No live provider or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Station relay from local invocation acknowledgment through SSE mapping and durable receipt checks. Batching unfinished line fragments preserves admission order, tool and text events, cancellation and EOF handling. The architecture and engine mappings, Knowledge turn scope and SDK delivery contracts remain accurate. Verified with adapter and relay-refusal suites and fragmented Response fixtures on Node 24. No live provider or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]}
+  ]
+}
