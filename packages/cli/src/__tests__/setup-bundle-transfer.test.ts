@@ -24,7 +24,7 @@ import { runCoreCommand } from '../commands/core.js';
 import { runSurfaceCommand } from '../commands/surfaces.js';
 
 const makeTempDir = trackTempDirs();
-const hosts: ReturnType<typeof host>[] = [];
+const hosts: { stop(): Promise<void> }[] = [];
 
 afterEach(async () => {
   vi.restoreAllMocks();
