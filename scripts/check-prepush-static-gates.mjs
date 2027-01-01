@@ -41,7 +41,6 @@
 import { spawnSync } from 'node:child_process';
 import { changedPathsSince, describeMatches } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
-import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 import { isVocabularyTextFile } from './station-vocabulary-gate.mjs';
@@ -272,12 +271,30 @@ async function main() {
     return;
   }
 
-  console.log(`Static gates: checking — ${decision.reason}.`);
-  if (!(await holdHeavyCheckSlotForProcess('pre-push:static-gates'))) {
-    process.exitCode = 1;
+  const noReuse =
+    process.env.STATION_PREPUSH_NO_REUSE === '1' ||
+    process.env.STATION_PREPUSH_NO_REUSE === 'true';
+  const verifiedSet = noReuse
+    ? new Set()
+    : new Set(
+        String(process.env.STATION_VERITAS_VERIFIED_CHECKS ?? '')
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean),
+      );
+  const gatesToRun = decision.gates.filter((name) => !verifiedSet.has(name));
+  const reusedCount = decision.gates.length - gatesToRun.length;
+  if (gatesToRun.length === 0) {
+    console.log(
+      `Static gates: skipped — all ${decision.gates.length} required gate(s) already verified by Veritas receipt.`,
+    );
     return;
   }
-  const failed = decision.gates.filter((name) => runRatchet(name) !== 0);
+
+  console.log(
+    `Static gates: checking — ${decision.reason}.${reusedCount > 0 ? ` (${reusedCount} gate(s) reused from Veritas receipt)` : ''}`,
+  );
+  const failed = gatesToRun.filter((name) => runRatchet(name) !== 0);
   if (failed.length > 0) {
     console.error(failureNote(failed));
     process.exitCode = PREPUSH_FINDING_EXIT;

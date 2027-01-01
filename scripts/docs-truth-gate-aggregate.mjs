@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Run all independent checks after a failure so one red lane cannot hide
 // another (archive#4249). Each lane still owns its validation semantics.
+import { recordVerifiedCheck } from './lib/local-verified-sha.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { runLanesToCompletion } from './lib/npm-lane-aggregate.mjs';
 
@@ -42,5 +43,9 @@ export async function runDocsTruthGateAggregate(options = {}) {
 
 if (invokedDirectly(import.meta.url)) {
   const ok = await runDocsTruthGateAggregate();
-  if (!ok) process.exitCode = 1;
+  if (ok) {
+    recordVerifiedCheck('docs:freshness:check');
+  } else {
+    process.exitCode = 1;
+  }
 }

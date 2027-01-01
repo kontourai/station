@@ -1,0 +1,15 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Added FOCUSED_HEAVY_SLOT_FILE_THRESHOLD=15 so <=15 explicit test files run without queuing on heavy-check-slot while >15 files still acquire the test:focused slot; worktree isolation, worker caps, and verdict checks are unchanged.","inputs":["scripts/run-focused-tests.mjs"]},
+
+    {"path":"AGENTS.md","note":"Added FOCUSED_HEAVY_SLOT_FILE_THRESHOLD=15 so <=15 explicit test files run without queuing on heavy-check-slot while >15 files still acquire the test:focused slot; worktree isolation, worker caps, and verdict checks are unchanged.","inputs":["scripts/run-focused-tests.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Added FOCUSED_HEAVY_SLOT_FILE_THRESHOLD=15 so <=15 explicit test files run without queuing on heavy-check-slot while >15 files still acquire the test:focused slot; worktree isolation, worker caps, and verdict checks are unchanged.","inputs":["scripts/run-focused-tests.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Added FOCUSED_HEAVY_SLOT_FILE_THRESHOLD=15 so <=15 explicit test files run without queuing on heavy-check-slot while >15 files still acquire the test:focused slot; worktree isolation, worker caps, and verdict checks are unchanged.","inputs":["scripts/run-focused-tests.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Added FOCUSED_HEAVY_SLOT_FILE_THRESHOLD=15 so <=15 explicit test files run without queuing on heavy-check-slot while >15 files still acquire the test:focused slot; worktree isolation, worker caps, and verdict checks are unchanged.","inputs":["scripts/run-focused-tests.mjs"]}
+  ]
+}

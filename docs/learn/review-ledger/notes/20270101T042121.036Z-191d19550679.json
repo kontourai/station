@@ -1,0 +1,9 @@
+{
+  "revision": "4a52fa1727b131362c4f492530b037e67513854b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Lightweight sequential static ratchets run without queuing on heavy-check-slot while still running every ratchet not proved by a verified Veritas receipt and honoring STATION_PREPUSH_NO_REUSE=1.","inputs":["scripts/check-prepush-static-gates.mjs"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Lightweight sequential static ratchets run without queuing on heavy-check-slot while still running every ratchet not proved by a verified Veritas receipt and honoring STATION_PREPUSH_NO_REUSE=1.","inputs":["scripts/check-prepush-static-gates.mjs"]}
+  ]
+}
