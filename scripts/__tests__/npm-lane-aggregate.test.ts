@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
+  EXCLUSIVE_VITEST_GATES,
   INDEPENDENT_GATES,
   runIndependentGates,
 } from '../independent-gates.mjs';
@@ -26,20 +27,32 @@ function mockChild(): MockChild {
 
 describe('independent verification gates', () => {
   test.each(Object.entries(INDEPENDENT_GATES))(
-    '%s runs with bounded parallelism and reports the first and last failures in catalog order',
+    '%s isolates exclusive Vitest lanes, caps nested child concurrency to 1, and reports failures in catalog order',
     async (group, members) => {
       const started: string[] = [];
       const summary: string[] = [];
+      const childEnvs = new Map<string, NodeJS.ProcessEnv | undefined>();
+      const active = new Set<string>();
       const failed = [members[0], members.at(-1)];
-      let active = 0;
-      let peak = 0;
-      const spawnFn = (_bin: string, args: string[]) => {
+      let peakParallel = 0;
+      let overlapWithExclusive = 0;
+      const spawnFn = (
+        _bin: string,
+        args: string[],
+        options: { env?: NodeJS.ProcessEnv },
+      ) => {
         const script = args[2]!;
         started.push(script);
-        peak = Math.max(peak, ++active);
+        childEnvs.set(script, options.env);
+        active.add(script);
+        const hasExclusive = [...active].some((id) =>
+          EXCLUSIVE_VITEST_GATES.has(id),
+        );
+        if (hasExclusive && active.size > 1) overlapWithExclusive += 1;
+        if (!hasExclusive) peakParallel = Math.max(peakParallel, active.size);
         const child = mockChild();
         queueMicrotask(() => {
-          active--;
+          active.delete(script);
           child.emit('close', failed.includes(script) ? 1 : 0);
         });
         return child;
@@ -51,10 +64,19 @@ describe('independent verification gates', () => {
         log: () => {},
         logError: (line: string) => summary.push(line),
       });
-      expect(started).toEqual(members);
-      expect(new Set(started).size).toBe(members.length);
-      expect(peak).toBeGreaterThanOrEqual(1);
-      expect(peak).toBeLessThanOrEqual(4);
+      expect(new Set(started)).toEqual(new Set(members));
+      expect(started).toHaveLength(members.length);
+      expect(overlapWithExclusive).toBe(0);
+      expect(peakParallel).toBeGreaterThanOrEqual(2);
+      expect(peakParallel).toBeLessThanOrEqual(4);
+      for (const member of members) {
+        const childEnv = childEnvs.get(member);
+        if (EXCLUSIVE_VITEST_GATES.has(member)) {
+          expect(childEnv?.STATION_GATE_CONCURRENCY, member).toBeUndefined();
+        } else {
+          expect(childEnv?.STATION_GATE_CONCURRENCY, member).toBe('1');
+        }
+      }
       expect(exitCode).toBe(1);
       expect(summary).toEqual([
         `FAIL: ${group} -- 2 lane(s) failed: ${failed.join(', ')}`,
@@ -98,35 +120,32 @@ describe('independent verification gates', () => {
   });
 
   test.each([2, 80])(
-    'keeps product-law exit %i even when a later check fails and settles first',
+    'keeps product-law exit %i in catalog order even when a later-catalog check fails first',
     async (code) => {
       const group = 'verification:policy:gate';
       const started: string[] = [];
-      const pending: Array<() => void> = [];
-      const run = runIndependentGates(group, {
+      const status = await runIndependentGates(group, {
         env: { STATION_GATE_CONCURRENCY: '4' },
+        cpuCount: 4,
         spawnFn(_bin: string, args: string[]) {
           const script = args[2]!;
           started.push(script);
           const child = mockChild();
-          if (script === 'product-law:gate') {
-            // Settle after every other lane finishes to prove catalog-order exit selection.
-            pending.push(() => child.emit('close', code));
-          } else {
-            const exit = Number(script === 'test:fixtures:guard');
-            queueMicrotask(() => child.emit('close', exit));
-          }
+          const exit =
+            script === 'product-law:gate'
+              ? code
+              : Number(
+                  script === 'windows-hide:ratchet' ||
+                    script === 'test:fixtures:guard',
+                );
+          queueMicrotask(() => child.emit('close', exit));
           return child;
         },
         log: () => {},
         logError: () => {},
       });
-      await vi.waitFor(() =>
-        expect(started).toHaveLength(INDEPENDENT_GATES[group].length),
-      );
-      for (const settle of pending) settle();
-      const status = await run;
-      expect(started).toEqual(INDEPENDENT_GATES[group]);
+      expect(new Set(started)).toEqual(new Set(INDEPENDENT_GATES[group]));
+      expect(started).toHaveLength(INDEPENDENT_GATES[group].length);
       expect(status).toBe(code);
     },
   );

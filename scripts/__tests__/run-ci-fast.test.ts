@@ -1081,10 +1081,12 @@ describe('parallel static waves in runCiFastAsync', () => {
         STATION_GATE_CONCURRENCY: '3',
       },
       now: () => 1_000,
-      execute(command, args, { capture }) {
+      execute(command, args, { capture, env: childEnv }) {
         const id = ciFastStepId(command, args);
         executedIds.push(id);
         if (!capture) return 0;
+        // Parallel wave children must cap nested concurrency to 1.
+        expect(childEnv?.STATION_GATE_CONCURRENCY).toBe('1');
         active += 1;
         peak = Math.max(peak, active);
         return new Promise((resolvePromise) => {

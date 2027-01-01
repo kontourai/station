@@ -1,6 +1,6 @@
 import { cpus } from 'node:os';
 
-const GATE_CONCURRENCY_ENV = 'STATION_GATE_CONCURRENCY';
+export const GATE_CONCURRENCY_ENV = 'STATION_GATE_CONCURRENCY';
 const DEFAULT_GATE_CONCURRENCY = 4;
 const MAX_GATE_CONCURRENCY = 64;
 
@@ -10,21 +10,27 @@ const MAX_GATE_CONCURRENCY = 64;
  * Precedence:
  * 1. Explicit `concurrency` option (integer in 1..64; invalid values fail closed).
  * 2. `STATION_GATE_CONCURRENCY` env var (integer in 1..64; invalid values fail closed).
- * 3. `Math.min(4, cpuCount)` (at least 1).
+ * 3. `Math.min(maxDefault, cpuCount)` (at least 1).
  *
  * @param {{
  *   env?: NodeJS.ProcessEnv,
  *   concurrency?: number,
  *   cpuCount?: number,
+ *   maxDefault?: number,
  * }} [options]
  */
 export function resolveGateConcurrency({
   env = process.env,
   concurrency,
   cpuCount = cpus()?.length ?? 1,
+  maxDefault = DEFAULT_GATE_CONCURRENCY,
 } = {}) {
   const safeCpuCount =
     Number.isInteger(cpuCount) && cpuCount > 0 ? cpuCount : 1;
+  const safeMaxDefault =
+    Number.isInteger(maxDefault) && maxDefault > 0
+      ? Math.min(maxDefault, MAX_GATE_CONCURRENCY)
+      : DEFAULT_GATE_CONCURRENCY;
   if (concurrency !== undefined) {
     if (
       !Number.isInteger(concurrency) ||
@@ -51,5 +57,5 @@ export function resolveGateConcurrency({
     }
     return parsed;
   }
-  return Math.max(1, Math.min(DEFAULT_GATE_CONCURRENCY, safeCpuCount));
+  return Math.max(1, Math.min(safeMaxDefault, safeCpuCount));
 }

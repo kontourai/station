@@ -209,6 +209,26 @@ export async function observeLawTest(
 }
 
 /**
+ * Default concurrency for batched product-law Vitest runs. Windows process
+ * creation and Vitest startup are much heavier per vCPU than POSIX, so cap the
+ * default on `win32` to 2 to avoid oversubscribing 4-vCPU runners while still
+ * keeping explicit `STATION_GATE_CONCURRENCY` overrides authoritative.
+ *
+ * @param {{ env?: NodeJS.ProcessEnv, platform?: string, cpuCount?: number }} [options]
+ */
+export function productLawGateConcurrency({
+  env = process.env,
+  platform = process.platform,
+  cpuCount,
+} = {}) {
+  return resolveGateConcurrency({
+    env,
+    cpuCount,
+    maxDefault: platform === 'win32' ? 2 : 4,
+  });
+}
+
+/**
  * Group law observations that share a `testFile` into one Vitest invocation per
  * file and run independent files with bounded concurrency. On a nonzero exit,
  * any selector that individually appeared to pass is re-verified solo so a
@@ -231,7 +251,7 @@ async function evaluateProductLawManifestBatched(
   }
   const batches = [...batchesByFile.entries()];
   const concurrency = Math.min(
-    resolveGateConcurrency({ env }),
+    productLawGateConcurrency({ env }),
     Math.max(1, batches.length),
   );
   const verdicts = new Map();

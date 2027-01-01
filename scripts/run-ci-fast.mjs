@@ -4,7 +4,10 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ciFastStepId, ciFastStepMarker } from './lib/ci-fast-step-marker.mjs';
-import { resolveGateConcurrency } from './lib/gate-concurrency.mjs';
+import {
+  GATE_CONCURRENCY_ENV,
+  resolveGateConcurrency,
+} from './lib/gate-concurrency.mjs';
 import {
   assertVerificationHost,
   LiveServiceVerificationError,
@@ -823,6 +826,11 @@ export async function runCiFastAsync({
     const scheduled = scheduleWaveSteps(wave.steps);
     const results = new Array(wave.steps.length);
     const abortController = new AbortController();
+    // Cap nested concurrency inside child gates while an outer parallel wave is active.
+    const parallelChildEnv = {
+      ...env,
+      [GATE_CONCURRENCY_ENV]: '1',
+    };
 
     await mapWithConcurrency(scheduled, limit, async ({ step, waveIndex }) => {
       const stepStartedAt = now();
@@ -846,6 +854,7 @@ export async function runCiFastAsync({
           await execute(step.command, step.args, {
             cwd,
             timeout,
+            env: parallelChildEnv,
             capture: true,
             signal: abortController.signal,
           }),
