@@ -434,14 +434,24 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       await expect
         .soft(page.getByRole('button', { name: /^Details — Blocked/ }))
         .toBeVisible();
-      for (const name of ['Continue', 'Needs you']) {
-        const row = page
-          .getByRole('region', { name, exact: true })
-          .getByTestId('inbox-row')
-          .filter({ hasText: prompt });
-        await expect.soft(row).toHaveAttribute('data-status-rung', 'blocked');
-        await expect.soft(row).toContainText('Blocked');
-      }
+      const attention = page
+        .getByRole('main')
+        .getByRole('region', { name: /^Needs you/ });
+      await expect
+        .soft(
+          attention.getByRole('button', {
+            name: `Answer: ${prompt}`,
+            exact: true,
+          }),
+        )
+        .toBeVisible();
+      const chatRow = page
+        .getByRole('complementary', { name: 'Chats' })
+        .getByRole('region', { name: /^Needs you/ })
+        .getByTestId('inbox-row')
+        .filter({ hasText: prompt });
+      await expect.soft(chatRow).toHaveAttribute('data-status-rung', 'blocked');
+      await expect.soft(chatRow).toContainText('Blocked');
       // The resting dock is too short for a rail. Resize it as a reader would
       // so the prompt, partial response and keyboard target all fit.
       const handleBox = await page
