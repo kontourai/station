@@ -466,11 +466,19 @@ export class AgentService {
     }
   }
 
-  async listAgents(): Promise<AgentMetadata[]> {
+  async listAgents(slugFilter?: string): Promise<AgentMetadata[]> {
     agentOps.add(1, { operation: 'list' });
+    const pendingDefaults = this.registryDefaults();
+    // Any stored Agent can suppress a registry alias, including a runtime-bound
+    // Station. Decide against the same snapshot we merge below.
+    const scanAll =
+      slugFilter === undefined ||
+      (await pendingDefaults).some((agent) => agent.slug === slugFilter);
     const [rawStored, defaults] = await Promise.all([
-      this.configLoader.listAgents(),
-      this.registryDefaults(),
+      scanAll
+        ? this.configLoader.listAgents()
+        : this.configLoader.listAgents(undefined, slugFilter),
+      pendingDefaults,
     ]);
     // The listing carries `execution`, and a listing of the Station identity
     // read straight off the file is the same second-authority hole as a spec
@@ -483,7 +491,7 @@ export class AgentService {
     );
     // Persisted definitions win over aliases. A legacy Enable-created name
     // bound to a default connection suppresses that connection's phantom row.
-    return [
+    const agents = [
       ...stored,
       ...defaults.filter(
         (agent) =>
@@ -494,6 +502,9 @@ export class AgentService {
           ),
       ),
     ];
+    return slugFilter === undefined
+      ? agents
+      : agents.filter((agent) => agent.slug === slugFilter);
   }
 
   /** One request-scoped read owns both registered and store-only projections.

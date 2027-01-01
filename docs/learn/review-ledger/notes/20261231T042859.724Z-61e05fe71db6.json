@@ -1,0 +1,11 @@
+{
+  "revision": "3371f40b73f71c3ce93fe56b9a8c1741e1452ef9",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the partial history disclosure after the UI component check. The shared status chip labels incomplete inventory results without changing access checks, exact-message resolution, keyboard controls or paging.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the partial history disclosure after the UI component check. The shared status chip labels incomplete inventory results without changing access checks, exact-message resolution, keyboard controls or paging.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/StationHistoryChooser.tsx","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the partial history disclosure after the UI component check. The shared status chip labels incomplete inventory results without changing access checks, exact-message resolution, keyboard controls or paging.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

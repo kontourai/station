@@ -260,7 +260,7 @@ test('real SDK observers cannot admit stale ready rows when notifications lag fa
     document.querySelector<HTMLButtonElement>('[data-agent-slug="other"]')
       ?.disabled,
   ).toBe(true);
-  expect(screen.getByRole('button', { name: 'Model: New' })).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Model: New model' })).toBeTruthy();
   expect(onSelect).not.toHaveBeenCalled();
   await act(async () => {
     queued.splice(0).forEach((callback) => callback());

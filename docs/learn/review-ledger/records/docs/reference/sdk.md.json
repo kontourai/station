@@ -1018,7 +1018,13 @@
 
     "src-server/routes/agents/templates.ts",
 
-    "src-server/routes/agents/__tests__/templates.routes.test.ts"
+    "src-server/routes/agents/__tests__/templates.routes.test.ts",
+
+    "packages/sdk/src/client/conversation-open-parser.ts",
+
+    "packages/sdk/src/client/conversation-open.ts",
+
+    "packages/sdk/src/client/conversation-envelope.ts"
   ],
 
   "checks": [

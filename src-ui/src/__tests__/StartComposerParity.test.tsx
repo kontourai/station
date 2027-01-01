@@ -2842,7 +2842,7 @@ describe('Home and the dock start the same way', () => {
     // Home re-derives from the remembered choice while it stays mounted.
     await waitFor(() =>
       expect(agentChip(home).getAttribute('aria-label')).toBe(
-        'Agent: Codex · GPT 5.4',
+        'Agent: Codex · GPT-5.4',
       ),
     );
     fireEvent.change(
@@ -2878,7 +2878,7 @@ describe('Home and the dock start the same way', () => {
     );
     await waitFor(() =>
       expect(agentChip(ui.dock()).getAttribute('aria-label')).toBe(
-        'Agent: Codex · GPT 5.4',
+        'Agent: Codex · GPT-5.4',
       ),
     );
     const dock = ui.dock();
@@ -5612,7 +5612,7 @@ describe('a Start pressed before Station is ready goes on without its page', () 
     act(() => publishStationReachability(false));
     press();
     await settle();
-    expect(form.textContent).toContain('GPT 5.4');
+    expect(form.textContent).toContain('GPT-5.4');
     // The next window remembers no choice but the one with the message.
     cleanup();
     resetWaitingStartsForTests();
