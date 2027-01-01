@@ -1227,8 +1227,11 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 
 On a personal Station, turn on **Work map** in **Settings → Advanced →
 Feature previews**. Open **All Tasks → More review actions (⋯) → Draft review…** to
-start without a chat or model. **Copy weekly starter** proposes a review
-of blocked Tasks with a coordinator, a release reviewer and the Project plan.
+start without a chat or model. Choose **Check suggestion** to see whether
+your Station offers a ranking. Inspect the question, author and version.
+**Copy ranking** changes only the order. You can choose a ranking yourself
+even when the package is missing. Set **When** to **Weekly** separately if
+you want to record a weekly preference.
 
 Or open the actions on your own sent chat message and choose **Draft review…**.
 Try “Put customer-impacting blockers first, leave out internal tooling and
@@ -1236,6 +1239,12 @@ show it to me every Monday.” Check the three proposed choices. Station matches
 a few phrases locally and ignores other wording. Sending the original chat
 message is a normal model turn. Opening the draft adds no turn.
 Customer impact and internal tooling need a source. Unknowns stay visible.
+
+For a weekly digest, try “A weekly digest with a check of the evidence.”
+Review **Weekly** and **Evidence review Skill**. Keep source notes in chat.
+The draft stores the two choices. It cannot summarize notes, approve
+publication or schedule a reminder. Use [Automations](automations.md)
+separately for a reminder.
 
 1. Change any choice. To revise just one later, try “Use the evidence reviewer”
    or “Show a grouped list” from another message.

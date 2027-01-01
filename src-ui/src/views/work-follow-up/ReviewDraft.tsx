@@ -8,6 +8,7 @@ import {
   mutateJson,
   readEnvelopeOrThrow,
 } from '@kontourai/station-sdk';
+import { getWorkReviewSelection } from '@kontourai/station-sdk/client';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
@@ -28,7 +29,6 @@ import {
   initialReview,
   labels,
   proposeReview,
-  weeklyReview,
 } from './review-proposal';
 import './WorkFollowUp.css';
 
@@ -153,6 +153,16 @@ function EditReview({
   const shareRequested = /\bshare only (?:my |the )?ranking and view\b/i.test(
     message ?? '',
   );
+  const selection = useQuery({
+    queryKey: ['draft-suggestion', scope.apiBase, scope.authorityKey, prefix],
+    queryFn: ({ signal }) => getWorkReviewSelection(scope, signal),
+    enabled: false,
+    gcTime: 0,
+    retry: false,
+    networkMode: 'always',
+  });
+  const offer =
+    selection.isSuccess && !selection.isFetching ? selection.data : null;
   const [review, setReview] = useState(shareRequested);
   const [live, setLive] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -375,8 +385,11 @@ function EditReview({
               <ActionRow
                 primaryFirst
                 primary={
-                  <Button onClick={() => update(weeklyReview)}>
-                    Copy weekly starter
+                  <Button
+                    disabled={selection.isFetching}
+                    onClick={() => void selection.refetch()}
+                  >
+                    {selection.isFetching ? 'Checking…' : 'Check suggestion'}
                   </Button>
                 }
                 secondary={
@@ -401,6 +414,28 @@ function EditReview({
                     : []
                 }
               />
+              {offer ? (
+                <section className="work-note">
+                  <strong>{offer.question}</strong>
+                  <small>
+                    {offer.author} · {offer.name} · {offer.version}
+                  </small>
+                  <p>{choices.order[offer.order]}</p>
+                  <Button
+                    disabled={draft.order === offer.order}
+                    onClick={() => update({ ...draft, order: offer.order })}
+                  >
+                    Copy ranking
+                  </Button>
+                </section>
+              ) : !selection.isFetching &&
+                (selection.isSuccess || selection.isError) ? (
+                <small role="status">
+                  {selection.isError
+                    ? 'Suggestion unavailable. Choose a ranking below or try again.'
+                    : 'No suggested ranking. Choose your own below.'}
+                </small>
+              ) : null}
               <div className="review-draft__choices">
                 {fields.map((key) => (
                   <div key={key} className="work-note">

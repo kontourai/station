@@ -29,7 +29,11 @@ choose **Review blocked Tasks…** from All Tasks or a Project chat answer. The 
 pins [What can I unblock?](../../examples/registry/reviews/unblock/plugin.json)
 by package digest. Minimal and profiles without a `review` offer nothing.
 The [selection reader](../reference/sdk.md#work-review-selection) reads
-when the review opens without a saved or explicit order and on **Refresh** while using the suggestion. Turning off the preview closes the read. Selecting an
+when the review opens without a saved or explicit order and on **Refresh**
+while using the suggestion. In **Draft review**, **Check suggestion** reads
+the same offer on demand. **Copy ranking** copies just the order into the
+editor. Removing the package leaves a saved personal copy intact. Turning
+off the preview closes the read. Selecting an
 order never installs a plugin, assigns an Agent or grants access.
 
 ### Inspect, replace or remove the suggestion
@@ -84,7 +88,7 @@ of teaching examples. It does not select a review.
 | What counts as impact or waiting | [Work comparison](../../packages/contracts/src/work-review.ts) | Same comparison over one authorized observation. Impact counts readable chats waiting on a linked change. Age uses the recorded block time. Unknowns stay unranked. |
 | Roles, prompts, stages and escalation | The [Project coordinator](../../src-server/services/projects/project-room-coordinator.ts) routes requests. [Starter work](../../src-server/services/starter-work/starter-registry.ts) can open a review receipt. | Neither runs for a suggestion. The question is display text. No specialist, automatic stage, reminder or escalation is selected. |
 | Evidence and approvals | [Project work facts](../reference/api.md#read-project-work-facts) and the existing Task and approval routes | Same caller scope and navigation checks. No new evidence requests, verdicts or approvals. |
-| Presentation | The [Review board template](../../src-ui/src/views/personal-board/board-templates.ts) arranges personal work. | The order carries no view. A client can render the same result again without re-ranking or calling a model. |
+| Presentation | The former Review board template arranged personal work. | The order carries no view. A client can render the same result again without re-ranking or calling a model. |
 
 The [route tests](../../src-server/routes/orchestration/__tests__/work-follow-up.test.ts)
 cover profile selection, the disabled preview, removal, replacement and

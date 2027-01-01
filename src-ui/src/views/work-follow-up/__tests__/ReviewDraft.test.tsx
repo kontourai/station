@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { WorkReviewSelection } from '@kontourai/station-contracts/work-review';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -52,7 +53,13 @@ afterEach(() => {
 });
 
 function open(
-  responses: (typeof saved | number)[],
+  responses: (
+    | typeof saved
+    | number
+    | null
+    | { current: null; previous: null; revision: null }
+    | WorkReviewSelection
+  )[],
   message?: string,
   inline = false,
 ) {
@@ -60,7 +67,7 @@ function open(
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     calls.push([url, init?.body ? JSON.parse(String(init.body)) : null]);
     const response = responses.shift();
-    if (!response) throw new Error('Unexpected request');
+    if (response === undefined) throw new Error('Unexpected request');
     if (typeof response === 'number')
       return Response.json({ success: false }, { status: response });
     return Response.json({ success: true, data: response });
@@ -209,4 +216,43 @@ test('copying a ranking and view leaves local choices private and works in anoth
   await press('Cancel');
   await press('Discard');
   expect(next.calls).toEqual([[url, null]]);
+});
+
+test('a weekly request from chat copies only an optional ranking into the inactive choices', async () => {
+  const draft = {
+    ...current,
+    trigger: 'weekly',
+    destination: 'chat',
+    coordinator: 'none',
+    presentation: 'compact',
+  };
+  const { calls } = open(
+    [
+      { current: null, previous: null, revision: null },
+      null,
+      {
+        name: 'age',
+        author: 'Library',
+        version: '1.0.0',
+        question: 'Which wait began first?',
+        order: 'oldest-first',
+        packageDigest: `sha256:${'a'.repeat(64)}`,
+      },
+      { ...saved, current: draft },
+    ],
+    'A private weekly digest with a check of the evidence. Note A has 12 responses.',
+  );
+  await press('Check suggestion');
+  expect(await screen.findByText(/No suggested ranking/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Copy ranking' })).toBeNull();
+  await press('Check suggestion');
+  expect(await screen.findByText(/Library · age/)).toBeTruthy();
+  await press('Copy ranking');
+  await press('Review changes');
+  expect(screen.getByText(/On request → Weekly/)).toBeTruthy();
+  expect(screen.getByText(/No reviewer → Evidence review Skill/)).toBeTruthy();
+  expect(calls).toHaveLength(3);
+  await press('Save inactive');
+  expect(await screen.findByText(/Saved privately/)).toBeTruthy();
+  expect(calls[3]).toEqual([url, { expectedRevision: null, draft }]);
 });

@@ -10,15 +10,6 @@ export const initialReview: WorkReviewDraft = {
   presentation: 'compact',
 };
 
-export const weeklyReview: WorkReviewDraft = {
-  ...initialReview,
-  order: 'downstream-impact',
-  coordinator: 'coordinate',
-  reviewer: 'release-review',
-  destination: 'plan',
-  trigger: 'weekly',
-};
-
 export const choices = {
   order: {
     undecided: 'Choose later',
@@ -82,11 +73,12 @@ const requests: [RegExp, Partial<WorkReviewDraft>][] = [
   ],
   [/\bstalled releases\b/i, { scope: 'releases' }],
   [/\ball blockers\b/i, { scope: 'all' }],
+  [/\b(?:weekly|every week)\b/i, { trigger: 'weekly' }],
   [/\bevery monday\b/i, { trigger: 'monday' }],
   [/\bevery friday\b/i, { trigger: 'friday' }],
   [/\bon request\b/i, { trigger: 'manual' }],
   [
-    /\b(?:evidence[- ]review(?:er)?|review evidence)\b/i,
+    /\b(?:evidence[- ]review(?:er)?|review (?:the )?evidence|check (?:of )?(?:the )?evidence)\b/i,
     { reviewer: 'evidence-review' },
   ],
   [/\brelease[- ]review(?:er)?\b/i, { reviewer: 'release-review' }],

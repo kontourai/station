@@ -453,15 +453,16 @@ for (const width of [320, 390, 1440]) {
         .getByRole('menuitem', { name: 'Draft review…' })
         .press('Enter');
       const dialog = page.getByRole('dialog');
-      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      await dialog.getByRole('button', { name: 'When, On request' }).click();
+      await page.getByRole('menuitemradio', { name: 'Weekly' }).click();
       await dialog
-        .getByRole('button', { name: 'Ranking, Most waiting chats first' })
+        .getByRole('button', { name: 'Ranking, Choose later' })
         .click();
       await page
         .getByRole('menuitemradio', { name: 'Oldest block first' })
         .click();
       await dialog
-        .getByRole('button', { name: 'Reviewer, Release review Skill' })
+        .getByRole('button', { name: 'Reviewer, No reviewer' })
         .click();
       await page
         .getByRole('menuitemradio', { name: 'Evidence review Skill' })
@@ -498,9 +499,9 @@ for (const width of [320, 390, 1440]) {
             order: 'oldest-first',
             scope: 'all',
             trigger: 'weekly',
-            coordinator: 'coordinate',
+            coordinator: 'none',
             reviewer: 'evidence-review',
-            destination: 'plan',
+            destination: 'chat',
             presentation: 'compact',
           },
         },
@@ -580,7 +581,14 @@ managed(
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/tasks');
       await open();
-      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      await dialog.getByRole('button', { name: 'Check suggestion' }).click();
+      await expect(dialog.getByText('What can I unblock?')).toBeVisible();
+      await expect(
+        dialog.getByRole('button', { name: 'Ranking, Choose later' }),
+      ).toBeVisible();
+      await dialog.getByRole('button', { name: 'Copy ranking' }).click();
+      await dialog.getByRole('button', { name: 'When, On request' }).click();
+      await page.getByRole('menuitemradio', { name: 'Weekly' }).click();
       const before = await effects();
       await save(1440);
       expect(existsSync(path)).toBe(true);
@@ -607,7 +615,13 @@ managed(
       );
       expect(result.status()).toBe(200);
       expect((await result.json()).data).toMatchObject({
-        current: { trigger: 'weekly' },
+        current: {
+          trigger: 'weekly',
+          order: 'downstream-impact',
+          coordinator: 'none',
+          reviewer: 'none',
+          destination: 'chat',
+        },
         previous: { trigger: 'monday' },
       });
       expect(await effects()).toEqual(before);
