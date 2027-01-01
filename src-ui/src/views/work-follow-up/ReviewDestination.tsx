@@ -83,6 +83,11 @@ function Companion({ scope, view, change, onNavigate }: Props) {
       return app.slug;
     },
   });
+  if (
+    capability.isFetching ||
+    (supported && (layouts.isFetching || plugins.isFetching))
+  )
+    return view.app ? <p role="status">Checking app availability…</p> : null;
   if (!view.app && !apps.length) return null;
   return (
     <div className="work-review__controls">
@@ -141,7 +146,7 @@ export function ReviewDestination(props: Props) {
   const { navigate } = useNavigationActions();
   const client = useQueryClient();
   const [label, setLabel] = useState<string>();
-  const [slug] = useState(() => `review-${randomCorrelationId()}`);
+  const [slug, setSlug] = useState(() => `review-${randomCorrelationId()}`);
   const save = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -183,6 +188,15 @@ export function ReviewDestination(props: Props) {
             }}
           >
             Open saved view
+          </Button>
+          <Button
+            onClick={() => {
+              setLabel(`${save.data.name} copy`);
+              setSlug(`review-${randomCorrelationId()}`);
+              save.reset();
+            }}
+          >
+            Save a private copy
           </Button>
         </div>
       ) : label === undefined ? (
