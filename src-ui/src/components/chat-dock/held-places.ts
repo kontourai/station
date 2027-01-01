@@ -120,6 +120,7 @@ function holdPlaces(
     ...group,
     items: group.items.filter(({ id }) => !moved.has(id)),
   }));
+  const priorOrders = new Map<MobileActivityGroup, Map<string, number>>();
   for (const { item, from } of moving) {
     let group = result.find(({ id }) => id === from.id);
     if (!group) {
@@ -131,9 +132,16 @@ function holdPlaces(
         .find((index) => index >= 0);
       result.splice(next ?? result.length, 0, group);
     }
-    const order = from.items.map(({ id }) => id);
-    const at = order.indexOf(item.id);
-    const place = group.items.findIndex(({ id }) => order.indexOf(id) > at);
+    let order = priorOrders.get(from);
+    if (!order) {
+      order = new Map();
+      // Walk backwards so a repeated ID keeps its first position.
+      for (let i = from.items.length - 1; i >= 0; i--)
+        order.set(from.items[i].id, i);
+      priorOrders.set(from, order);
+    }
+    const at = order.get(item.id) ?? -1;
+    const place = group.items.findIndex(({ id }) => (order.get(id) ?? -1) > at);
     group.items.splice(place < 0 ? group.items.length : place, 0, item);
   }
   last.current = result;
