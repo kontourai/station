@@ -740,6 +740,11 @@ red within a day of a close reopens it without a comment. Replaying
 Qualification health from 66 to 20, Nightly from 40 to 20); opening is
 never delayed.
 
+For `PR: Windows`, Main Health requires the landing range, portable floor and
+landing verdict to pass on the same attempt of a push to `main`. Only the
+PR input classifier may skip. A green verdict with a skipped floor leaves
+the tracker open, even if the merge queue already verified that commit.
+
 Known gap: the failure and success jobs of one workflow share a concurrency
 group, so a newer queued job replaces an older pending one. A failure that is
 followed by a success before it could be reported is not reported, when no
