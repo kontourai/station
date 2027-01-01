@@ -6667,10 +6667,10 @@ export class TaskGraphService {
       const listed = this.taskWorktrees.listState();
       if (listed.state === 'listed') {
         this.deferredTaskWorktreesLoaded = true;
+        // Discovery is synchronous. Finalization rechecks each Task under custody.
+        const tasks = listed.entries.length ? this.readStore().tasks : [];
         for (const { taskId, entry } of listed.entries) {
-          const task = this.readStore().tasks.find(
-            (item) => item.id === taskId,
-          );
+          const task = tasks.find((item) => item.id === taskId);
           if (
             (entry.kept === undefined ||
               entry.kept.reason === 'session-running') &&
