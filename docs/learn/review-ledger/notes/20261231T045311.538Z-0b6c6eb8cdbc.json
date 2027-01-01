@@ -1,0 +1,7 @@
+{
+  "revision": "f4b734771914c886d92ee82cc3cc0c2a47ce252c",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Compared the list, search, read and lineage output schemas with the shared chat summary and CLI tool tables. Rechecked paired visibility, current Session selection, turn identifiers, legacy send responses and the distinction between activity summaries and transcript messages. No new arguments or permission grants.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/conversation-mcp.test.ts","packages/cli/src/commands/chat-controls.ts","packages/cli/src/commands/chat-discovery.ts","packages/cli/src/commands/chat-inspection-summary.ts","packages/cli/src/commands/chat-inspection.ts","packages/cli/src/commands/chat-mcp-tools.ts","packages/cli/src/commands/chat-orchestration-transfer.ts","packages/cli/src/commands/chat-orchestration.ts","packages/cli/src/commands/chat-settings.ts"]}
+  ]
+}

@@ -3728,7 +3728,10 @@ describe('Global Conversation Routes', () => {
       await new Promise((done) => setTimeout(done, 3));
     }
     const createMemoryAdapter = vi.fn(() => adapter);
-    const reader = { listConversationHistoryPage: vi.fn() };
+    const reader = {
+      listConversationHistoryPage: vi.fn(),
+      isRuntimeConversation: (id: string) => id === 'newest' || id === 'middle',
+    };
     const routes = (authority?: typeof alphaAuthority) =>
       createGlobalConversationRoutes(
         // No agent has been used in this process.
@@ -3765,6 +3768,23 @@ describe('Global Conversation Routes', () => {
       hasMore: false,
     });
     expect(second.data.nextCursor).toBeUndefined();
+    const fileOnly = await json(
+      await app.request('/?source=store&excludeRuntime=true&limit=2'),
+    );
+    expect(fileOnly.data).toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: first.data.nextCursor,
+    });
+    const rest = await json(
+      await app.request(
+        `/?source=store&excludeRuntime=true&limit=2&cursor=${fileOnly.data.nextCursor}`,
+      ),
+    );
+    expect(rest.data).toMatchObject({
+      items: [{ id: 'oldest' }],
+      hasMore: false,
+    });
     expect(reader.listConversationHistoryPage).not.toHaveBeenCalled();
 
     expect((await app.request('/?source=store&cursor=nonsense')).status).toBe(
@@ -4106,6 +4126,52 @@ describe('Global Conversation Routes', () => {
       operation: 'inventory_list',
       outcome: 'available',
     });
+  });
+
+  test('personal runtime inventory pages across agents without mixing file cursors', async () => {
+    const adapter = createMockAdapter();
+    const reader = {
+      readSessionConversation: vi.fn(),
+      listConversationHistoryPage: vi.fn().mockResolvedValue({
+        items: [],
+        hasMore: true,
+        nextCursor: 'older',
+      }),
+    };
+    const app = createGlobalConversationRoutes(
+      new Map([['default', adapter]]) as any,
+      { getConversation: vi.fn().mockReturnValue(null) } as any,
+      mockLogger,
+      undefined,
+      reader,
+      () => 'bound-user',
+    );
+    const cursor = Buffer.from(
+      JSON.stringify({
+        threadId: 'x'.repeat(512),
+        updatedAt: '2026-07-20T00:00:00Z',
+      }),
+    ).toString('base64url');
+    const page = await json(
+      await app.request(`/?source=runtime&cursor=${cursor}&limit=2`),
+    );
+    expect(page.data).toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: 'older',
+      fileHistoryAvailable: true,
+    });
+    expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'personal', userId: 'bound-user' }),
+      {
+        limit: 2,
+        cursor,
+        signal: expect.any(AbortSignal),
+        includeExecutionFlags: true,
+      },
+    );
+    expect(adapter.queryConversations).not.toHaveBeenCalled();
+    expect((await app.request('/?cursor=latest')).status).toBe(400);
   });
 
   test('GET / excludes another user file-store conversations at the adapter boundary', async () => {
@@ -4745,6 +4811,8 @@ describe('Global Conversation Routes', () => {
           title: 'Stale project title',
         })),
       };
+      const observe = vi.fn(() => new Map([['runtime', { branch: 'fix' }]]));
+      const prs = vi.fn(() => new Map());
       const makeApp = (user: string) =>
         createGlobalConversationRoutes(
           new Map([['agent', adapter]]) as any,
@@ -4753,12 +4821,34 @@ describe('Global Conversation Routes', () => {
           undefined,
           reader as any,
           () => user,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          prs,
+          observe,
         );
-      const response = await makeApp(user).request('/runtime');
+      const app = makeApp(user);
+      const plain = await app.request('/runtime');
+      expect(observe).not.toHaveBeenCalled();
+      expect(prs).not.toHaveBeenCalled();
+      const response = await app.request('/runtime?includeWorkspace=true');
       if (user === 'allowed') {
-        expect((await json(response)).data.title).toBe('Generated title');
+        expect((await json(plain)).data.title).toBe('Generated title');
+        expect((await json(response)).data).toMatchObject({
+          title: 'Generated title',
+          observedWorkspace: { branch: 'fix' },
+          canRename: false,
+        });
+        expect(prs).toHaveBeenCalledOnce();
+        expect(observe).toHaveBeenCalledOnce();
       } else {
+        expect(plain.status).toBe(404);
         expect(response.status).toBe(404);
+        expect(prs).not.toHaveBeenCalled();
+        expect(observe).not.toHaveBeenCalled();
       }
     },
   );
