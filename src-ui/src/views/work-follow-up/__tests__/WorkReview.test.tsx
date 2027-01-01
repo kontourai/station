@@ -376,11 +376,11 @@ test('a saved draft reads no live facts until a Project is chosen and carries on
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Preview draft' }));
   click('Try on live Tasks…');
-  const picker = await screen.findByRole('combobox', { name: 'Project' });
+  await screen.findByRole('button', { name: 'Project, Choose a Project' });
   expect(requests.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
     '/api/pull-request-feedback/work-map/review-draft',
   ]);
-  fireEvent.change(picker, { target: { value: 'a' } });
+  choose('Project', 'Web');
   expect(await screen.findByText('Proposed · Private release')).toBeTruthy();
   expect(screen.getByText('Insufficient evidence')).toBeTruthy();
   expect(requests).toHaveBeenCalledTimes(2);
