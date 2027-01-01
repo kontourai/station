@@ -86,7 +86,7 @@
 
     "src-server/services/pull-requests/pull-request-review-guide.ts",
 
-    "src-ui/src/views/task-experiences.ts"
+    "src-ui/src/views/task-workspace/TaskApps.tsx"
   ],
 
   "checks": []

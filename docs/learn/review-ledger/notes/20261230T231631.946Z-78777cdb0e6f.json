@@ -1,0 +1,107 @@
+{
+  "revision": "681b547263d56503128efa24fd23093049d54d3e",
+
+  "notes": [
+    {"path":"README.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["README.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["docs/guides/native-shell-verification.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["docs/user/native-recovery.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["docs/user/workspace-checkpoints.md","packages/cli/src/cli.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Verified the new local share and restore-review branches of plugin dispatch and CLI help. Existing targeting, startup, triage and recovery commands retain their routing and flags.","inputs":["packages/shared/src/troubleshoot-playbook.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"The new plugin actions only prepare or restore dormant review packages. Checked existing Skill experience and migration command paths remain separate.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"The new plugin actions only prepare or restore dormant review packages. Checked existing Skill experience and migration command paths remain separate.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"The new plugin actions only prepare or restore dormant review packages. Checked existing Skill experience and migration command paths remain separate.","inputs":["examples/rich-skill-experience/README.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the review check from staged manifest through the managed transaction. The same installation, revision, permission and recovery owners remain responsible. Setup Bundles only supplies the preview switch.","inputs":["docs/architecture.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the review check from staged manifest through the managed transaction. The same installation, revision, permission and recovery owners remain responsible. Setup Bundles only supplies the preview switch.","inputs":["docs/architecture/module-map.md","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-manifest-loader.ts","src-server/services/setup-bundle/setup-bundle-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Traced the review check from staged manifest through the managed transaction. The same installation, revision, permission and recovery owners remain responsible. Setup Bundles only supplies the preview switch.","inputs":["docs/architecture/modules/plugins.md","src-server/routes/plugins/plugin-install-routes.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-manifest-loader.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Traced the review check from staged manifest through the managed transaction. The same installation, revision, permission and recovery owners remain responsible. Setup Bundles only supplies the preview switch.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Traced the review check from staged manifest through the managed transaction. The same installation, revision, permission and recovery owners remain responsible. Setup Bundles only supplies the preview switch.","inputs":["docs/guides/plugins.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked that both additions to the CLI reference delegate restoration to the existing plugin installation authority without a second installation or registry abstraction.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the revised Portable setup bundles description and Settings link. Review transfer uses the existing off-by-default switch and leaves Project imports and schedule defaults unchanged.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/setup-bundle/setup-bundle-service.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the revised Portable setup bundles description and Settings link. Review transfer uses the existing off-by-default switch and leaves Project imports and schedule defaults unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the revised Portable setup bundles description and Settings link. Review transfer uses the existing off-by-default switch and leaves Project imports and schedule defaults unchanged.","inputs":["docs/user/settings.md","src-server/services/setup-bundle/setup-bundle-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The two local CLI exemptions for reviewing files add no Station Control tool or Task resume authority.","inputs":["docs/design/ended-task-resume.md","scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Reviewed the closed-file validation and review identity check against transaction ordering. Non-review contributions, registry acquisition, source verification and knowledge ownership keep their current paths.","inputs":["docs/design/plugin-knowledge-store-contributions.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Reviewed the closed-file validation and review identity check against transaction ordering. Non-review contributions, registry acquisition, source verification and knowledge ownership keep their current paths.","inputs":["docs/design/registry-trust-policy.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the closed-file validation and review identity check against transaction ordering. Non-review contributions, registry acquisition, source verification and knowledge ownership keep their current paths.","inputs":["docs/reference/station-docs.md","packages/contracts/src/agent-plugin.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Settings change and API preview description. Neither changes channel membership, access control or Agent efficiency settings.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings change and API preview description. Neither changes channel membership, access control or Agent efficiency settings.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["docs/guides/build-your-first-plugin.md","packages/cli/src/cli.ts","packages/cli/src/commands/install.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-manifest-loader.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/builder-delivery-viewer/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/demo-layout/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/demo-layout/README.md","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/fieldwork-review/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/getting-started-starter/README.md","packages/cli/src/cli.ts","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/minimal-layout/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/minimal-layout/README.md","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/portable-author-kit/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/portable-author-kit/README.md","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/registry/README.md","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/related-reports/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/related-reports/README.md","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/related-terminal/README.md","packages/cli/src/commands/install.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/shared-providers/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["examples/survey-review-workbench/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the ordinary plugin install path and example manifests. Review-only validation requires a declared review. Existing plugin examples and SDK installs still use the same preview, consent and activation path.","inputs":["packages/sdk/README.md","packages/cli/src/commands/install.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked lineage bounds, selected Markdown reconstruction and dependency inclusion against the copy and comparison code. The staged manifest reader and transaction enforce dormant review identity on managed restore and updates.","inputs":["docs/reference/agent-plugins.md","packages/cli/src/commands/install.ts","packages/contracts/src/agent-plugin.ts","packages/shared/src/agent-plugin-validators.generated.mjs","schemas/agent-plugins/io.kontourai.station-1.0.schema.json","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-manifest-loader.ts","packages/cli/src/commands/plugin-share.ts","packages/cli/src/__tests__/plugin-share.test.ts","packages/cli/src/commands/review-copy.ts","packages/cli/src/commands/review-merge.ts","packages/shared/src/agent-plugin-review.ts","src-server/routes/plugins/plugin-install-routes.ts","src-server/routes/plugins/__tests__/plugin-review-transfer.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked inertReviewId on a validated review preview, refusal for unsupported files and reuse of installationRevision and grantRevision on restore. Existing plugin SDK requests and operator authorization remain compatible.","inputs":["docs/reference/api.md","scripts/cli-mcp-parity.json","src-server/routes/plugins/plugin-install-routes.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked inertReviewId on a validated review preview, refusal for unsupported files and reuse of installationRevision and grantRevision on restore. Existing plugin SDK requests and operator authorization remain compatible.","inputs":["docs/reference/sdk.md","src-server/routes/plugins/plugin-install-routes.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced the command examples through argument validation, active local Station preview, selection, confirmation, comparison, replacement and ordinary recovery. Restore consent includes the canonical source and staged bytes.","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/commands/install.ts","packages/cli/src/help.ts","packages/cli/src/commands/plugin-share.ts","packages/cli/src/__tests__/plugin-share.test.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked portableReviewSkill against the allowed frontmatter keys and the body retained for human review. The existing inspection API and other shared entry points retain their behavior.","inputs":["docs/reference/shared.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/shared/README.md","note":"Checked portableReviewSkill against the allowed frontmatter keys and the body retained for human review. The existing inspection API and other shared entry points retain their behavior.","inputs":["packages/shared/README.md"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the optional review lineage field and generated validator. It does not expand Skill experience contributions or allow executable review components.","inputs":["docs/reference/skill-experiences.md","packages/contracts/src/agent-plugin.ts","schemas/agent-plugins/io.kontourai.station-1.0.schema.json"]},
+
+    {"path":"examples/unblock-review/README.md","note":"Compared the example review against the shared reader. The Markdown reconstruction helper is used only when copying and leaves ordinary offline inspection and binding checks unchanged.","inputs":["examples/unblock-review/README.md","packages/shared/src/agent-plugin-review.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"Checked the API reference addition for the optional review ID in plugin previews. No transport, same-origin, terminal or hosted integration requirement changed.","inputs":["docs/decisions/terminal-same-origin-only.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference addition for the optional review ID in plugin previews. No transport, same-origin, terminal or hosted integration requirement changed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the API reference addition for the optional review ID in plugin previews. No transport, same-origin, terminal or hosted integration requirement changed.","inputs":["docs/strategy/kontour-integration-surface.md"]}
+  ]
+}

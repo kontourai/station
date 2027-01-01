@@ -175,7 +175,7 @@ export class SetupBundleService {
       id: 'setup-bundles',
       label: PREVIEW_LABEL,
       description:
-        'Export and review portable Project, Agent, Skill and schedule setup. Imported schedules start disabled.',
+        'Copy selected setup and no-code reviews with the CLI. Imported schedules start disabled and review copies stay inactive.',
     });
   }
 

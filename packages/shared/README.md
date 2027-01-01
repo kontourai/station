@@ -84,7 +84,9 @@ source/build verification.
 The Node-only `/agent-plugin-review` subpath exposes
 `inspectPluginReview(directory, binding?)`. It validates a local
 [no-code review](../../docs/reference/agent-plugins.md#no-code-reviews)
-and returns its source, Skill text and proposed changes. The optional
+and returns its source, Skill text and proposed changes. For a selected
+copy, `portableReviewSkill(text)` drops Skill metadata and tool preferences
+while retaining instructions that the author must review. The optional
 host check belongs to the CLI. Author builds validate these packages
 without producing a bundle.
 
