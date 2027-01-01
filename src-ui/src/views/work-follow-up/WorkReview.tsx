@@ -1,7 +1,7 @@
 import type { LayoutConfig } from '@kontourai/station-contracts/layout';
-import { Select } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { PageFrame } from '../../components/page-frame';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -102,7 +102,6 @@ function ReviewEditor({
   saved,
   onNavigate,
 }: Props & { scope: ReviewScope; initial?: ReviewView }) {
-  const id = useId();
   const projects = useScopedProjectsQuery();
   const options = projects.data ?? [];
   const requested = options.find((p) =>
@@ -136,42 +135,29 @@ function ReviewEditor({
   const unavailable = view.projects.some((p) => !matches(p));
   function picker(index: number) {
     const ref = view.projects[index];
+    const choices = options
+      .filter(
+        (p) =>
+          p.id !== view.projects[1 - index]?.id &&
+          (!ref || matches(ref) || p.id !== ref.id),
+      )
+      .map((p) => ({ id: p.id, label: p.name || p.slug }));
+    if (index) choices.unshift({ id: '', label: 'None' });
     return (
-      <label htmlFor={id + index}>
-        {index ? 'Second Project' : 'Project'}
-        <Select
-          id={id + index}
-          value={ref?.id ?? ''}
-          onChange={(e) => {
-            const selected = options.find((p) => p.id === e.target.value);
-            const refs = [...view.projects];
-            if (selected)
-              refs[index] = { id: selected.id, slug: selected.slug };
-            else refs.splice(index, 1);
-            change({ projects: refs });
-          }}
-        >
-          <option value="" disabled={!index}>
-            {index ? 'None' : 'Choose a Project'}
-          </option>
-          {ref && !matches(ref) && (
-            <option value={ref.id} disabled>
-              Unavailable
-            </option>
-          )}
-          {options
-            .filter(
-              (p) =>
-                p.id !== view.projects[1 - index]?.id &&
-                (!ref || matches(ref) || p.id !== ref.id),
-            )
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name || p.slug}
-              </option>
-            ))}
-        </Select>
-      </label>
+      <ChoiceMenu
+        showLabel
+        label={index ? 'Second Project' : 'Project'}
+        value={ref?.id ?? ''}
+        options={choices}
+        placeholder={ref ? 'Unavailable' : 'Choose a Project'}
+        onChange={(value) => {
+          const selected = options.find((p) => p.id === value);
+          const refs = [...view.projects];
+          if (selected) refs[index] = { id: selected.id, slug: selected.slug };
+          else refs.splice(index, 1);
+          change({ projects: refs });
+        }}
+      />
     );
   }
   return (
@@ -197,58 +183,42 @@ function ReviewEditor({
         first && (
           <>
             <div className="work-review__controls">
-              <label htmlFor={`${id}ranking`}>
-                Ranking
-                <Select
-                  id={`${id}ranking`}
-                  value={view.order ?? ''}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    change({
-                      order:
-                        value === 'downstream-impact' ||
-                        value === 'oldest-first'
-                          ? value
-                          : null,
-                      rankedOnly: false,
-                    });
-                  }}
-                >
-                  <option value="">No ranking</option>
-                  <option value="downstream-impact">Most chats waiting</option>
-                  <option value="oldest-first">Oldest wait first</option>
-                </Select>
-              </label>
-              <label htmlFor={`${id}presentation`}>
-                Presentation
-                <Select
-                  id={`${id}presentation`}
-                  value={view.presentation}
-                  onChange={(e) =>
-                    change({
-                      presentation:
-                        e.target.value === 'grouped' ? 'grouped' : 'compact',
-                    })
-                  }
-                >
-                  <option value="compact">Compact list</option>
-                  <option value="grouped">Grouped by rank</option>
-                </Select>
-              </label>
+              <ChoiceMenu<NonNullable<ReviewView['order']> | ''>
+                showLabel
+                label="Ranking"
+                value={view.order ?? ''}
+                options={[
+                  { id: '', label: 'No ranking' },
+                  { id: 'downstream-impact', label: 'Most chats waiting' },
+                  { id: 'oldest-first', label: 'Oldest wait first' },
+                ]}
+                onChange={(order) =>
+                  change({ order: order || null, rankedOnly: false })
+                }
+              />
+              <ChoiceMenu<ReviewView['presentation']>
+                showLabel
+                label="Presentation"
+                value={view.presentation}
+                options={[
+                  { id: 'compact', label: 'Compact list' },
+                  { id: 'grouped', label: 'Grouped by rank' },
+                ]}
+                onChange={(presentation) => change({ presentation })}
+              />
               {view.order && (
-                <label htmlFor={`${id}filter`}>
-                  Show
-                  <Select
-                    id={`${id}filter`}
-                    value={view.rankedOnly ? 'ranked' : 'all'}
-                    onChange={(e) =>
-                      change({ rankedOnly: e.target.value === 'ranked' })
-                    }
-                  >
-                    <option value="all">All blocked Tasks</option>
-                    <option value="ranked">Ranked only</option>
-                  </Select>
-                </label>
+                <ChoiceMenu
+                  showLabel
+                  label="Show"
+                  value={view.rankedOnly ? 'ranked' : 'all'}
+                  options={[
+                    { id: 'all', label: 'All blocked Tasks' },
+                    { id: 'ranked', label: 'Ranked only' },
+                  ]}
+                  onChange={(value) =>
+                    change({ rankedOnly: value === 'ranked' })
+                  }
+                />
               )}
               <Button
                 aria-pressed={view.evidence}

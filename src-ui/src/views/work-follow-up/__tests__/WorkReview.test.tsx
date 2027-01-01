@@ -161,10 +161,12 @@ const requests =
 const ok = (data: unknown) => Response.json({ success: true, data });
 const denied = () =>
   Response.json({ success: false, error: 'Denied' }, { status: 403 });
-const choose = (name: string, value: string) =>
-  fireEvent.change(screen.getByRole('combobox', { name }), {
-    target: { value },
-  });
+function choose(name: string, option: string) {
+  fireEvent.click(
+    screen.getByRole('button', { name: new RegExp(`^${name},`) }),
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: option }));
+}
 const click = (name: string) =>
   fireEvent.click(screen.getByRole('button', { name }));
 beforeEach(() => {
@@ -210,14 +212,14 @@ test('reorders and regroups the same evidence without dispatch, saves settings o
   expect(screen.queryByRole('button', { name: 'Save as my view' })).toBeNull();
   expect(await screen.findByText('Proposed · Schema')).toBeTruthy();
   expect(screen.getByText(/1 chat waiting on this change/)).toBeTruthy();
-  choose('Presentation', 'grouped');
+  choose('Presentation', 'Grouped by rank');
   expect(screen.getByText('Insufficient evidence')).toBeTruthy();
   expect(screen.getByText('Proposed · Schema')).toBeTruthy();
-  choose('Ranking', 'oldest-first');
+  choose('Ranking', 'Oldest wait first');
   expect(screen.getByText('Proposed · Private release')).toBeTruthy();
   expect(screen.getByText(/Wait time unknown/)).toBeTruthy();
   click('Expand evidence');
-  choose('Show', 'ranked');
+  choose('Show', 'Ranked only');
   expect(screen.queryByText('Unverified')).toBeNull();
   expect(requests).toHaveBeenCalledTimes(1);
   requests.mockImplementationOnce(async () =>
@@ -353,7 +355,7 @@ test('no Project read for mismatched subjects, unknown definitions or disabled p
 test('a second save after editing keeps both views private and uses a new identity', async () => {
   mount({ projectSlug: 'web' });
   await screen.findByText('Private release');
-  choose('Second Project', 'b');
+  choose('Second Project', 'Research');
   await screen.findByText('Private paper');
   requests
     .mockClear()
@@ -366,7 +368,7 @@ test('a second save after editing keeps both views private and uses a new identi
   });
   click('Save privately');
   await screen.findByRole('button', { name: 'Open saved view' });
-  choose('Presentation', 'grouped');
+  choose('Presentation', 'Grouped by rank');
   click('Save a private copy');
   click('Save privately');
   await screen.findByRole('button', { name: 'Open saved view' });

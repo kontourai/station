@@ -9,12 +9,13 @@ import {
   getPersonalLayout,
 } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Input, Select } from '@kontourai/ui/react';
+import { Input } from '@kontourai/ui/react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
 import { Button } from '../../components/Button';
-import { ErrorState } from '../../components/state';
+import { ChoiceMenu } from '../../components/ChoiceMenu';
+import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
@@ -83,40 +84,45 @@ function Companion({ scope, view, change, onNavigate }: Props) {
       return app.slug;
     },
   });
-  if (
+  const checking =
     capability.isFetching ||
-    (supported && (layouts.isFetching || plugins.isFetching))
-  )
-    return view.app ? <p role="status">Checking app availability…</p> : null;
+    (supported && (layouts.isFetching || plugins.isFetching));
   if (!view.app && !apps.length) return null;
+  const unavailable = view.app && (!selected || open.isError);
   return (
     <div className="work-review__controls">
-      <label htmlFor={`${id}app`}>
-        Separate app
-        <Select
-          id={`${id}app`}
-          disabled={open.isPending}
+      <AttachedNotice
+        id={id}
+        notice={
+          checking
+            ? { tone: 'info', text: 'Checking app availability…' }
+            : unavailable
+              ? {
+                  tone: 'warning',
+                  text: 'App unavailable. You can still inspect Tasks here.',
+                }
+              : null
+        }
+      >
+        <ChoiceMenu
+          label="Separate app"
+          showLabel
+          describedBy={checking || unavailable ? id : undefined}
+          disabled={checking || open.isPending}
+          placeholder={checking ? 'Checking…' : 'Unavailable'}
           value={view.app?.id ?? ''}
-          onChange={(e) => {
+          options={[
+            { id: '', label: 'None' },
+            ...apps.map((app) => ({ id: app.id, label: app.name })),
+          ]}
+          onChange={(value) => {
             open.reset();
-            const app = apps.find((item) => item.id === e.target.value);
+            const app = apps.find((item) => item.id === value);
             change({ app: app ? { id: app.id, slug: app.slug } : undefined });
           }}
-        >
-          <option value="">None</option>
-          {view.app && !selected && (
-            <option disabled value={view.app.id}>
-              Unavailable
-            </option>
-          )}
-          {apps.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </Select>
-      </label>
-      {selected && (
+        />
+      </AttachedNotice>
+      {selected && !checking && (
         <Button
           disabled={open.isPending}
           onClick={() =>
@@ -132,9 +138,6 @@ function Companion({ scope, view, change, onNavigate }: Props) {
         >
           Open app
         </Button>
-      )}
-      {view.app && (!selected || open.isError) && (
-        <p role="status">App unavailable. You can still inspect Tasks here.</p>
       )}
     </div>
   );
@@ -237,21 +240,25 @@ export function ReviewDestination(props: Props) {
             >
               Cancel
             </Button>
-            <Button
-              type="submit"
-              variant="primary"
-              disabled={!label.trim() || save.isPending}
+            <AttachedNotice
+              notice={
+                save.isError
+                  ? {
+                      tone: 'warning',
+                      text: 'Could not confirm the save. Check your private views and Project policy.',
+                    }
+                  : null
+              }
             >
-              Save privately
-            </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={!label.trim() || save.isPending}
+              >
+                Save privately
+              </Button>
+            </AttachedNotice>
           </div>
-          {save.isError && (
-            <ErrorState
-              variant="compact"
-              title="Could not confirm the save"
-              description="Check your private views and Project policy before trying again."
-            />
-          )}
         </form>
       )}
       <DiscardModal />
