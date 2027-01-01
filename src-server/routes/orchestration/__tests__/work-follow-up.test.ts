@@ -273,7 +273,7 @@ test('offline replacement, removal and restart preserve work and never substitut
   const standard = resolveDistributionProfile('standard');
   let pin = standard.review;
   const dir = join(appRoot, bundled);
-  const copy = join(home, 'reviews', 'oldest-first');
+  const copy = join(home, 'config', 'reviews', 'oldest-first');
   const { open } = fixture(undefined, () =>
     readDistributionReview(pin, home, appRoot),
   );
@@ -336,6 +336,10 @@ test('offline replacement, removal and restart preserve work and never substitut
     });
     const local = join(copy, 'plugin.json');
     const text = readFileSync(local, 'utf8');
+    const author = randomUUID();
+    writeFileSync(local, text.replace('Example research team', author));
+    pin = { ...profile.review!, packageDigest: computePluginTreeDigest(copy)! };
+    expect(await read()).toMatchObject({ author, order: 'oldest-first' });
     for (const invalid of [
       text.replace('oldest-first"', 'other"'),
       JSON.stringify({ ...JSON.parse(text), extensions: {} }),
@@ -431,7 +435,7 @@ test('two manifest-only authors change priority over the same evidence with no r
     expect(readFileSync(join(path, 'plugin.json'), 'utf8')).not.toMatch(
       /src-(ui|server)|@kontourai\/station-|import\s*\(/,
     );
-    const directory = join(home, 'reviews', source.name);
+    const directory = join(home, 'config', 'reviews', source.name);
     mkdirSync(directory, { recursive: true });
     cpSync(path, directory, { recursive: true });
     const policy = readDistributionReview(

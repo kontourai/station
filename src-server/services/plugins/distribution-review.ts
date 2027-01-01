@@ -16,12 +16,10 @@ export function readDistributionReview(
 ): WorkReviewSelection | null {
   if (!pin || !isAgentPluginName(pin.name)) return null;
   try {
-    let directory: string;
-    if (pin.source === 'bundled')
-      directory = join(appRoot, 'examples', 'registry');
-    else if (pin.source === 'local') directory = home;
-    else return null;
-    for (const segment of ['reviews', pin.name]) {
+    if (pin.source !== 'local' && pin.source !== 'bundled') return null;
+    let directory = pin.source === 'local' ? home : appRoot;
+    const root = pin.source === 'local' ? ['config'] : ['examples', 'registry'];
+    for (const segment of [...root, 'reviews', pin.name]) {
       directory = join(directory, segment);
       if (!lstatSync(directory).isDirectory()) return null;
     }

@@ -488,6 +488,19 @@ managed(
       ).toBeVisible();
       const ranking = review.getByRole('combobox', { name: 'Ranking' });
       await expect(ranking).toHaveValue('downstream-impact');
+      await review.getByText(/Suggested by Kontour/).click();
+      await expect(review.getByText(/unblock · sha256:/)).toBeVisible();
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 960 });
+        await expect(ranking).toBeVisible();
+        expect(
+          await review.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        await page.screenshot({
+          path: testInfo.outputPath(`suggestion-${width}.png`),
+        });
+      }
+      await page.setViewportSize({ width: 1440, height: 960 });
       await ranking.selectOption('oldest-first');
       const presentation = review.getByRole('combobox', {
         name: 'Presentation',

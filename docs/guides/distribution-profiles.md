@@ -41,7 +41,7 @@ station plugin review examples/registry/reviews/unblock
 station plugin review examples/unblock-review/oldest-first
 ```
 
-1. Copy either folder into `reviews/<name>` under your Station home. Keep
+1. Copy either folder into `config/reviews/<name>` under your Station home. Keep
    the original outside the copy. The [oldest-first example](../../examples/unblock-review/oldest-first/plugin.json)
    works without code, a Project checkout or a provider. To edit it, change
    `review.defaults.order` under `extensions["io.kontourai.station"]` to
