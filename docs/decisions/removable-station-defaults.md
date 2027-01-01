@@ -58,14 +58,15 @@ holding up the most conclusions. Both can use the same operations.
    and delivery identity at the existing execution owner. The first
    example only opens existing work.
 
-Start #7157 with [work lanes](../../packages/sdk/src/work-lanes.ts) and
-the owners of [coordination](../../src-server/services/projects/project-room-coordinator.ts)
-and [supervision](../../src-server/services/orchestration/project-supervision.ts).
-The coordinator's limited frame can miss candidates and preparing work
-can send a turn. Supervision knows why it refused a wake before it
-collapses several reasons into one message. Project the smallest missing
-facts from their owners. A cross-client need demonstrated by both reviews
-justifies extending a public read. Avoid a duplicate work store.
+For #7157, [work lanes](../../packages/sdk/src/work-lanes.ts) describe
+threads and can include last-known observations. The [coordinator](../../src-server/services/projects/project-room-coordinator.ts)
+uses a limited frame and preparing a reply can send a turn. Its separate
+[Project work read](../reference/api.md#read-project-work-facts) shares
+the owner's Work map projection. Shared readers get only current Task
+publications. [Supervision](../../src-server/services/orchestration/project-supervision.ts)
+records the reason it held a wake when it makes that decision. Both review
+scenarios need these facts, so the public reads expose them without a
+second work store. Task dependency impact remains unknown.
 
 ## What moves between installations
 
