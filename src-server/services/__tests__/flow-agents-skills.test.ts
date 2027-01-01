@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -16,36 +16,28 @@ test('the installed Flow payload remains readable one operator-selected root at 
       '@kontourai/flow-agents/package.json',
     ),
   );
-  const kitRoot = join(root, 'kits');
+  // These are the reviewed roots of the pinned Flow Agents 11.5.1 payload.
+  // Have Station do the discovery. Missing files must fail this audit even
+  // when the dependency and the discovered catalog lose the same entry.
   const roots = [
-    join(root, 'skills'),
-    ...readdirSync(kitRoot, { withFileTypes: true })
-      .filter((e) => e.isDirectory())
-      .map((e) => join(kitRoot, e.name, 'skills'))
-      .filter(existsSync),
-  ];
+    ['skills', 6, 'search-first'],
+    ['kits/builder/skills', 19, 'review-work'],
+    ['kits/knowledge/skills', 1, 'knowledge-capture'],
+  ] as const;
   const home = temp('station-flow-skills-');
   const loader = new ConfigLoader({ projectHomeDir: home });
   const logger = createLogger({ name: 'skill-inventory', level: 'error' });
   const inventory = new Set<string>();
-  for (const dir of roots) {
-    const expected = readdirSync(dir, { withFileTypes: true })
-      .filter(
-        (e) => e.isDirectory() && existsSync(join(dir, e.name, 'SKILL.md')),
-      )
-      .map((e) => e.name);
-    if (!expected.length) continue;
+  for (const [path, count, example] of roots) {
+    const dir = join(root, path);
     const service = new SkillService(loader, logger, {
       canonicalSources: operatorSkillSources({ FLOW_AGENTS_SKILLS_ROOT: dir }),
     });
     await service.discoverSkills(home);
-    expect(
-      service
-        .listSkills()
-        .map((s) => s.name)
-        .sort(),
-    ).toEqual(expected.sort());
-    for (const name of expected) {
+    const names = service.listSkills().map((skill) => skill.name);
+    expect(names).toHaveLength(count);
+    expect(names).toContain(example);
+    for (const name of names) {
       const skill = await service.getSkill(name);
       expect(skill.source).toBe('flow-agents');
       expect(skill.writable).toBe(false);
@@ -60,7 +52,6 @@ test('the installed Flow payload remains readable one operator-selected root at 
       inventory.add(name);
     }
   }
-  expect(inventory).toContain('search-first');
-  expect(inventory).toContain('review-work');
-  expect(inventory).toContain('knowledge-capture');
+  expect(inventory.size).toBe(26);
+  await loader.dispose();
 });
