@@ -1487,6 +1487,27 @@ describe('EventStore', () => {
         prompt: `body-${index}-must-not-cross-the-descriptor-seam`,
         metadata: { secret: `metadata-${index}` },
       });
+      if (index >= 20) {
+        store.appendEvent({
+          eventId: `delta-${index}`,
+          provider: 'claude',
+          threadId,
+          turnId: `turn-${index}`,
+          createdAt: `2026-08-26T00:00:${index}.000Z`,
+          method: 'content.text-delta',
+          itemId: 'text',
+          delta: 'unrelated',
+        });
+      }
+    }
+    // Split equal sequences across a page boundary. The later id must
+    // survive the seek even though its sequence matches the cursor.
+    const writer = new DatabaseSync(join(dir, 'orchestration.sqlite'));
+    try {
+      writer.exec(`UPDATE orchestration_events SET sequence = sequence - 1
+                   WHERE id = 'inventory-20'`);
+    } finally {
+      writer.close();
     }
     const first = store.listSessionInventoryEvents(threadId);
     expect(first.events).toHaveLength(20);
@@ -1507,10 +1528,31 @@ describe('EventStore', () => {
       frozenHighWater: first.highWater,
       continuation: second.continuation,
     });
+    expect(second.events[0]?.sequence).toBe(first.continuation?.sequence);
     expect([second.events.length, third.events.length]).toEqual([20, 5]);
     expect(third.continuation).toBeUndefined();
-    expect([...first.events, ...second.events, ...third.events]).toHaveLength(
-      45,
+    expect(
+      [...second.events, ...third.events].map((event) => event.id),
+    ).toEqual(
+      Array.from({ length: 25 }, (_, index) => `inventory-${index + 20}`),
+    );
+
+    // A single-method page should skip both earlier payloads and unrelated
+    // methods interleaved between the remaining inputs.
+    const inputs = store.listSessionInventoryEvents(threadId, {
+      group: 'inputs',
+    });
+    const reads = capturePreparedStatements(store, () => {
+      expect(
+        store.listSessionInventoryEvents(threadId, {
+          group: 'inputs',
+          frozenHighWater: inputs.highWater,
+          continuation: inputs.continuation,
+        }),
+      ).toEqual(second);
+    });
+    expect(reads.map((read) => capturedPlan(store, read)).join(' ')).toContain(
+      'method=? AND sequence>? AND sequence<?',
     );
   });
 

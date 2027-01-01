@@ -590,9 +590,9 @@ export class OpenCodeServeClient {
 }
 
 /**
- * Parse an SSE body into events. Exported for the replay harness: it reads
- * a recorded body exactly as the live one. Frames end with a blank line
- * (`\n\n`), the only form OpenCode's feed sends.
+ * OpenCode frames end with `\n\n`. Only a trailing newline can start a
+ * delimiter across reads, so keep it in the scan and set aside the rest
+ * until the frame is complete.
  */
 async function* readOpenCodeEventStream(
   body: ReadableStream<Uint8Array>,
@@ -600,20 +600,30 @@ async function* readOpenCodeEventStream(
 ): AsyncGenerator<OpenCodeServeEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  let carry = '';
+  let buffered = 0;
+  let prefix = '';
+  const fragments: string[] = [];
   try {
     for (;;) {
       if (options.signal?.aborted) return;
       const chunk = await readWithin(reader, options.heartbeatTimeoutMs);
       if (chunk.done) return;
-      buffer += decoder.decode(chunk.value, { stream: true });
-      if (buffer.length > MAX_FRAME_BYTES)
+      const text = carry + decoder.decode(chunk.value, { stream: true });
+      if (buffered + text.length > MAX_FRAME_BYTES)
         throw new Error('OpenCode sent an event frame past the size bound');
-      let end = buffer.indexOf('\n\n');
-      while (end >= 0) {
-        const frame = buffer.slice(0, end);
-        buffer = buffer.slice(end + 2);
-        end = buffer.indexOf('\n\n');
+      let start = 0;
+      for (;;) {
+        const end = text.indexOf('\n\n', start);
+        if (end < 0) break;
+        let frame = text.slice(start, end);
+        if (buffered) {
+          frame = prefix + fragments.join('') + frame;
+          prefix = '';
+          fragments.length = 0;
+          buffered = 0;
+        }
+        start = end + 2;
         const data = frame
           .split('\n')
           .filter((line) => line.startsWith('data:'))
@@ -632,6 +642,16 @@ async function* readOpenCodeEventStream(
           typeof (event as { type?: unknown }).type === 'string'
         )
           yield redactOpenCodeEvent(event as OpenCodeServeEvent);
+      }
+      carry = start < text.length && text.endsWith('\n') ? '\n' : '';
+      const rest = text.slice(start, text.length - carry.length);
+      if (!rest) continue;
+      fragments.push(rest);
+      buffered += rest.length;
+      // Bound the number of retained strings even for one-byte reads.
+      if (fragments.length === 1024) {
+        prefix += fragments.join('');
+        fragments.length = 0;
       }
     }
   } finally {
