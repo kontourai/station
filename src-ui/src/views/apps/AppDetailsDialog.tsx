@@ -189,7 +189,7 @@ function ChangedView() {
     <ErrorState
       variant="compact"
       title="This view changed"
-      description="Close Details and check your refreshed library."
+      description="Close this dialog and check your library again."
     />
   );
 }
