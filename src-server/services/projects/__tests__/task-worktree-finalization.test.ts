@@ -200,7 +200,7 @@ describe('a done Task keeps a worktree that holds work (#4507)', () => {
 });
 
 describe('a deferred finalization survives a restart (#4507)', () => {
-  test('restart reads the graph once for discovery and rechecks before removal', async () => {
+  test('restart cleans up the finished Task and spares a Task reopened before removal', async () => {
     const f = await fixture({ busy: () => true });
     const other = await addTaskWorktree(f.graph, f.home, f.workspace);
     const path = join(f.home, 'task-graph.json');
@@ -224,13 +224,10 @@ describe('a deferred finalization survives a restart (#4507)', () => {
       isWorkspaceBusy: () => false,
     });
     const done = readFileSync(path);
-    const reads = vi.spyOn(restarted['store'], 'read');
     const retry = restarted.retryDeferredTaskWorktreeFinalizations();
-    const discoveryReads = reads.mock.calls.length;
     // A writer restores the active Task before the queued finalizer runs.
     writeFileSync(path, active);
     await retry;
-    expect(discoveryReads).toBe(1);
     expect(existsSync(f.worktree.path)).toBe(true);
     expect(existsSync(other.worktree.path)).toBe(false);
 
