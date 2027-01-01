@@ -243,9 +243,9 @@ test('a weekly request from chat copies only an optional ranking into the inacti
     'A private weekly digest with a check of the evidence. Note A has 12 responses.',
   );
   await press('Check suggestion');
-  expect(await screen.findByText(/No suggested ranking/)).toBeTruthy();
+  await screen.findByRole('button', { name: 'No suggestion · Recheck' });
   expect(screen.queryByRole('button', { name: 'Copy ranking' })).toBeNull();
-  await press('Check suggestion');
+  await press('No suggestion · Recheck');
   expect(await screen.findByText(/Library · age/)).toBeTruthy();
   await press('Copy ranking');
   await press('Review changes');

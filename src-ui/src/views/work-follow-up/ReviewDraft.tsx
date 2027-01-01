@@ -17,7 +17,6 @@ import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { Dialog } from '../../components/Dialog';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ErrorState, LastingState, SkeletonList } from '../../components/state';
-import { AttachedNotice } from '../../components/state/AttachedNotice';
 import { OutcomeChip } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -145,7 +144,6 @@ function EditReview({
   onDenied: () => void;
 }) {
   const prefix = useId();
-  const noticeId = useId();
   const [base, setBase] = useState(saved);
   const original = base.current ?? initialReview;
   const [suggestion] = useState(() =>
@@ -165,19 +163,13 @@ function EditReview({
   });
   const offer =
     selection.isSuccess && !selection.isFetching ? selection.data : null;
-  const notice = selection.isFetching
-    ? null
+  const checkLabel = selection.isFetching
+    ? 'Checking…'
     : selection.isError
-      ? {
-          tone: 'warning' as const,
-          text: 'Suggestion unavailable. Choose a ranking or try again.',
-        }
+      ? 'Unavailable · Retry'
       : selection.isSuccess && !offer
-        ? {
-            tone: 'info' as const,
-            text: 'No suggested ranking. Choose your own below.',
-          }
-        : null;
+        ? 'No suggestion · Recheck'
+        : 'Check suggestion';
   const [review, setReview] = useState(shareRequested);
   const [live, setLive] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -400,15 +392,13 @@ function EditReview({
               <ActionRow
                 primaryFirst
                 primary={
-                  <AttachedNotice notice={notice} id={noticeId}>
-                    <Button
-                      aria-describedby={notice ? noticeId : undefined}
-                      disabled={selection.isFetching}
-                      onClick={() => void selection.refetch()}
-                    >
-                      {selection.isFetching ? 'Checking…' : 'Check suggestion'}
-                    </Button>
-                  </AttachedNotice>
+                  <Button
+                    aria-live="polite"
+                    disabled={selection.isFetching}
+                    onClick={() => void selection.refetch()}
+                  >
+                    {checkLabel}
+                  </Button>
                 }
                 secondary={
                   base.previous && (

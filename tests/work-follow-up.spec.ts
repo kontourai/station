@@ -408,7 +408,7 @@ for (const width of [390, 1440])
 
 for (const width of [320, 390, 1440]) {
   for (const theme of ['light', 'dark']) {
-    test(`Private draft at ${width} in ${theme} previews and saves without reading the Work map`, async ({
+    test(`Private draft at ${width} in ${theme} rechecks a missing suggestion and saves without loading Tasks`, async ({
       page,
     }, testInfo) => {
       await page.setViewportSize({ width, height: 800 });
@@ -423,6 +423,15 @@ for (const width of [320, 390, 1440]) {
         }),
       );
       const path = 'http://station.test/api/pull-request-feedback/work-map';
+      let checks = 0;
+      await page.route(
+        (url) => url.href === `${path}?projection=review-selection`,
+        (route) => {
+          expect(route.request().method()).toBe('GET');
+          checks++;
+          return route.fulfill({ json: { success: true, data: null } });
+        },
+      );
       const saves: unknown[] = [];
       await page.route(`${path}/review-draft`, (route) => {
         const request = route.request();
@@ -453,6 +462,14 @@ for (const width of [320, 390, 1440]) {
         .getByRole('menuitem', { name: 'Draft review…' })
         .press('Enter');
       const dialog = page.getByRole('dialog');
+      expect(checks).toBe(0);
+      await dialog.getByRole('button', { name: 'Check suggestion' }).click();
+      const recheck = dialog.getByRole('button', {
+        name: 'No suggestion · Recheck',
+      });
+      await recheck.click();
+      await expect(recheck).toBeEnabled();
+      expect(checks).toBe(2);
       await dialog.getByRole('button', { name: 'When, On request' }).click();
       await page.getByRole('menuitemradio', { name: 'Weekly' }).click();
       await dialog
