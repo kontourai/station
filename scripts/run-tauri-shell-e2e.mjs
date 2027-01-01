@@ -146,6 +146,7 @@ export const SHELL_E2E_LANES = [
   },
   {
     name: 'native-relay-key-prepare',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-key-approval.e2e.ts',
     manual: true,
     packaged: true,
@@ -154,6 +155,7 @@ export const SHELL_E2E_LANES = [
     // Explicit macOS/keyring lane: uses an isolated real Keychain account,
     // loopback broker and Station signer, with exact owned cleanup.
     name: 'native-relay-key-approval',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-candidate-approval.e2e.ts',
     manual: true,
   },
@@ -162,6 +164,7 @@ export const SHELL_E2E_LANES = [
     // revokes and retries cleanup against a free loopback broker using exact
     // fixture-owned Keychain identities. It never mounts app data ingress.
     name: 'native-relay-grant-lifecycle',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-grant-lifecycle.e2e.ts',
     manual: true,
   },
@@ -170,6 +173,7 @@ export const SHELL_E2E_LANES = [
     // real grant lifecycle journey, then runs the actual connect client inside
     // the main WebView against loopback broker, coturn and Pion fixtures.
     name: 'native-relay-diagnostic-echo',
+    keychain: true,
     spec: 'tests/tauri-shell/native-relay-grant-lifecycle.e2e.ts',
     manual: true,
     env: { STATION_TAURI_E2E_NATIVE_DIAGNOSTIC_ECHO: '1' },
@@ -179,6 +183,7 @@ export const SHELL_E2E_LANES = [
     // StationRuntime/Pion ingress, native pairing, Device proof and account
     // continuation through the main WebView and protected Project routes.
     name: 'native-project-proof',
+    keychain: true,
     spec: 'tests/tauri-shell/native-project-acceptance.e2e.ts',
     manual: true,
   },
@@ -265,7 +270,16 @@ function main() {
     );
   }
   for (const lane of lanes) {
-    run(process.execPath, ['--import', 'tsx', lane.spec], {
+    const [command, ...args] = [
+      ...(lane.keychain && process.platform === 'darwin'
+        ? ['/bin/bash', join(root, 'scripts/with-test-keychain.sh')]
+        : []),
+      process.execPath,
+      '--import',
+      'tsx',
+      lane.spec,
+    ];
+    run(command, args, {
       env: {
         ...tauriShellLaneEnv(lane),
         MISE_DATA_DIR:

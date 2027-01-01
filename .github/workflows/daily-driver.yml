@@ -262,33 +262,7 @@ jobs:
         env:
           CARGO_PROFILE_DEV_DEBUG: '0'
           CARGO_INCREMENTAL: '0'
-        shell: bash
-        run: |
-          set -euo pipefail
-          umask 077
-          # The native store writes to the user domain's default Keychain.
-          # Only this hosted job changes it, never the local shell runner.
-          previous="$(security default-keychain -d user)"
-          path='^[[:space:]]*"(/[^"]+)"$'
-          [[ "$previous" =~ $path ]] || { echo "Cannot identify the runner's default Keychain." >&2; exit 1; }
-          previous="${BASH_REMATCH[1]}"
-          keychain="$(mktemp -d "$RUNNER_TEMP/station-relay.XXXXXX")/proof.keychain-db"
-          cleanup_keychain() {
-            local status=$?
-            security default-keychain -d user -s "$previous" || status=1
-            if [[ -e "$keychain" ]]; then
-              security delete-keychain "$keychain" || status=1
-            fi
-            exit "$status"
-          }
-          trap cleanup_keychain EXIT
-          password="$(openssl rand -hex 32)"
-          echo "::add-mask::$password"
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          unset password
-          security default-keychain -d user -s "$keychain"
+        run: >-
           node scripts/e2e-public-log.mjs npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
 
   # The packaged app reads its files from its own bundle, which no browser spec

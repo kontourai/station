@@ -437,12 +437,17 @@ The Rust suite separately checks delayed foreground and ordinary exchanges.
 
 ## What can run today
 
-The weekly macOS job checks the first step of relay setup. To repeat it
-with an unlocked Keychain, run the following in a disposable worktree.
+The weekly macOS job checks the first step of relay setup. To repeat it,
+run the following in a disposable worktree.
 
 ```sh
 npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
 ```
+
+The shell runner creates and unlocks a real temporary Keychain inside
+its isolated home before launching the WebView. The macOS relay and
+Project proof lanes share this setup. Each run deletes its own Keychain
+on exit and leaves the user's login Keychain alone.
 
 The packaged WebView opens setup info twice with the same generated
 identity and a fresh home each time. Both launches must show the same
@@ -462,8 +467,8 @@ The lane starts an isolated Desktop home and loopback broker, uses the real
 WebView and macOS Keychain, receives a Station-signed candidate, enters the
 operator's comparison code and full key ID, then approves and revokes the
 public trust record. It removes only its generated Keychain accounts and
-fixture home. The lane is opt-in because it needs an unlocked user Keychain;
-the default shell sweep still runs its existing two lanes. A successful run
+fixture home. The lane is opt-in. The default shell sweep
+still runs its existing two lanes. A successful run
 proves the pre-grant key ceremony on the exact macOS debug bundle exercised.
 No such run is claimed by this documentation review. It does not prove a Pion
 application route, account/Device continuation, a second person or machine,
@@ -587,7 +592,7 @@ npm run test:tauri-shell -- --build --lane=native-project-proof
 ```
 
 The [shell selector](../../scripts/run-tauri-shell-e2e.mjs) uses the separate
-WebDriver relay-grant app identity. The lane needs an unlocked macOS Keychain,
+WebDriver relay-grant app identity. The lane needs
 Docker with the pinned coturn image, the pinned Go toolchain and cached Pion
 modules, and OpenSSL. It is a manual lane; the default shell sweep does not run
 it. Its debug build does not qualify a signed release artifact.
