@@ -85,13 +85,15 @@
 
 .task-workspace__experience-heading {
   display: flex;
+  margin-block-end: var(--k-space-2);
   align-items: center;
   justify-content: space-between;
   gap: var(--k-space-2);
   flex-wrap: wrap;
 }
 
-.task-workspace__experiences h3 {
+.task-workspace__experiences > h3,
+.task-workspace__experience-heading > h3 {
   margin: 0;
   color: var(--k-text);
   font-size: var(--k-text-base);
@@ -131,7 +133,10 @@
   outline-offset: 2px;
 }
 
-.task-workspace__experience bdi {
+.task-workspace__experience-label {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
   font-weight: 600;
 }
 

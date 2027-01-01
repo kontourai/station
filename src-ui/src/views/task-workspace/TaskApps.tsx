@@ -7,6 +7,7 @@ import { resolveWorkspacePaneAvailability } from '@kontourai/station-contracts/w
 import { usePluginsQuery } from '@kontourai/station-sdk';
 import type { InstalledPluginRecord } from '@kontourai/station-sdk/client';
 import { useEffect, useState } from 'react';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../../components/icons/Glyph';
 import { usePaneRelations } from '../../contexts/PaneRelationsContext';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { pluginRegistry } from '../../core/PluginRegistry';
@@ -207,7 +208,10 @@ export function TaskApps(scope: TaskScope) {
             aria-expanded={active?.key === key}
             onClick={() => select(active?.key === key ? null : key)}
           >
-            <bdi>{tab.label}</bdi>
+            <span className="task-workspace__experience-label">
+              {active?.key === key ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+              <bdi>{tab.label}</bdi>
+            </span>
             <span className="task-workspace__experience-owner">
               App {caller.pluginId} ·{' '}
               {signer ? `Signing key ${signer.keyId}` : 'Unverified publisher'}

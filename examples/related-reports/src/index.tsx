@@ -195,11 +195,13 @@ function TaskBrief() {
     return <p role="status">Reading the Task…</p>;
   if (!id || task.error || task.data?.id !== id)
     return <p>This Task is unavailable. Return to Task inspection.</p>;
+  const status =
+    task.data.status === 'todo' ? 'To do' : task.data.status.replace(/_/g, ' ');
   return (
     <article aria-label="Task brief">
       <h3>{task.data.title}</h3>
       <p>
-        {task.data.priority} priority · {task.data.status}
+        {status} · {task.data.priority} priority
       </p>
       <p>{task.data.description}</p>
     </article>

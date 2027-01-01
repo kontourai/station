@@ -428,6 +428,7 @@ test.describe
       await toggle.focus();
       await page.keyboard.press('Enter');
       await expect(brief.getByRole('heading', { name: title })).toBeVisible();
+      await expect(brief.getByText('To do · normal priority')).toBeVisible();
       await expect(direct).toBeVisible();
       await page.reload();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');

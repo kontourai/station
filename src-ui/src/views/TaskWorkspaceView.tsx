@@ -1914,7 +1914,7 @@ function IntegrationReferencesSection(props: ReferenceSectionProps) {
         <Empty
           variant="compact"
           label="Optional integrations not attached"
-          description="Direct local workspace inspection remains available without Builder, Knowledge, or Console integrations."
+          description="You can still inspect local files and changes."
         />
       )}
     </section>

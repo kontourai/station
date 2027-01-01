@@ -2654,7 +2654,10 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('link', { name: 'Find apps' }).getAttribute('href'),
     ).toBe('/apps/discover');
-    expect(screen.queryByRole('button', { name: /Deliver/i })).toBeNull();
+    expect(
+      screen.getByText('You can still inspect local files and changes.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Task apps' })).toBeNull();
   });
 
   test('keeps native inspection available without reading apps when the preview is off', () => {
