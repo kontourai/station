@@ -240,6 +240,8 @@ export interface SkillListing {
   description: string;
   version?: string;
   source?: string;
+  installedPluginName?: string;
+  pluginAuthor?: string;
   path?: string;
   installed?: boolean;
   provenance?: SkillProvenance;
@@ -1091,6 +1093,10 @@ export class SkillService {
         ...(usage.unavailable ? { statsUnavailable: usage.unavailable } : {}),
         version: install.version,
         source: install.source,
+        ...(install.installedPluginName
+          ? { installedPluginName: install.installedPluginName }
+          : {}),
+        ...(install.pluginAuthor ? { pluginAuthor: install.pluginAuthor } : {}),
         path: install.path,
         provenance: install.provenance,
         ...(install.legacyIds ? { legacyIds: install.legacyIds } : {}),
@@ -1114,6 +1120,8 @@ export class SkillService {
       source?: string;
       path?: string;
       provenance?: SkillProvenance;
+      installedPluginName?: string;
+      pluginAuthor?: string;
       legacyIds?: string[];
     };
   }> {
@@ -1141,6 +1149,10 @@ export class SkillService {
             install: {
               version: canonical.version,
               source: canonical.label,
+              installedPluginName: canonical.label.startsWith('agent-plugin:')
+                ? canonical.label.slice('agent-plugin:'.length)
+                : undefined,
+              pluginAuthor: canonical.pluginAuthor,
               path: skill.location ? dirname(skill.location) : undefined,
             },
           };

@@ -15,6 +15,7 @@ The copies below support Station development and contract tests. The
 | --- | --- |
 | [Headless Agent](headless-agent/README.md) | Agent execution and observation without a Pane or plug-in manifest |
 | [Portable Author Kit](portable-author-kit/README.md) | Agent Plugins Skill plus Station Agent; no package dependencies |
+| [Search before building](search-before-building/README.md) | One removable Skill for finding reusable code in a Project |
 | [Visual Skill Experience](visual-skill-experience/README.md) | Portable Skill with validated visual definition and canonical Session integration |
 | [Product workshop](product-workshop/README.md) | A visual skill with optional focus choices for interviews, prototypes, planning and verification |
 | [Rich Skill Experience](rich-skill-experience/README.md) | Isolated self-rendering pane with source-bound questions and stage preparation |

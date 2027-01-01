@@ -38,6 +38,25 @@ If the same skill is saved in another tab, by an agent or by another person whil
 
 **Browse** shows published skills from the sources used in **Apps › Discover**. Select a skill to read its instructions, then choose **Add to my skills**. Add keeps the skill in Your skills. To make it available to an agent, attach it in the agent’s Skills settings. If the skill has a command, you can edit the local copy and turn on **Offer to every agent**.
 
+## Check the source before removing a skill
+
+Station no longer lists every skill that ships with Flow Agents. Your own
+skills, Project skills and separate installations stay in place. Flow checks
+and Knowledge access work independently.
+
+Open a skill from an app to see its package name, version and listed author
+when available. The app supplies the author name. Check the source you
+installed before trusting it. **Package** identifies a read-only source
+that an operator configured.
+
+Before removing an app, check which agents use its skills and which Tasks
+refer to them. Removing the app withdraws all its skills. To stop using one
+on a single agent, remove it in the agent’s Skills settings and save.
+If a skill is missing after an upgrade, review and install the intended
+package, then choose its skill in those settings. Check the instructions
+even if the name looks familiar. See the [inventory and local installation
+example](https://github.com/kontourai/station/blob/main/docs/design/skill-package-inventory.md).
+
 To remove a local skill, open it in **Your skills** and choose **More skill actions (⋯) › Remove**. Save or discard any edits first. Confirming **Remove** permanently deletes the local skill and its files.
 
 You can also remove a published skill from **Browse**. Select it and confirm **Remove**. Agents that use a removed skill lose it in new chats.
