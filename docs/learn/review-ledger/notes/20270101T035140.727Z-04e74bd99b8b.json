@@ -1,0 +1,7 @@
+{
+  "revision": "a923cbdc71b0e9d2e46fba40ce1410ad8bd853a4",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the new choice menus, compare action and save feedback in the inactive draft. Reviewer, schedule and sample selection each stay independent. The guide uses their visible labels. The managed test keeps the store inside its runner-owned home.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/ReviewDraft.tsx","src-ui/src/views/work-follow-up/ReviewExample.tsx","src-ui/src/views/work-follow-up/__tests__/ReviewDraft.test.tsx","tests/work-follow-up.spec.ts"]}
+  ]
+}
