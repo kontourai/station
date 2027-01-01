@@ -1,0 +1,7 @@
+{
+  "revision": "1a76002a1dea86c9d475de3c8f85967c1e4e4e11",
+
+  "notes": [
+    {"path":"tests/AGENTS.md","note":"Checked the timeline restore journey against ConversationOpenResolution. The runtime fixture forwards explicit callerAccess only when supplied and grants no access by default. The test guidance still directs callers to this helper for conversation authority.","inputs":["tests/helpers/runtime-conversation-fixture.ts"]}
+  ]
+}
