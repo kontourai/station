@@ -86,6 +86,7 @@ export function useStreamingContent(sessionId: string) {
     let observed = activeChatsStore.getSnapshot()[sessionId]?.streamingMessage;
     let latest = readStreamingContent(observed);
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let pendingDeltas = 0;
     let burstUntil = 0;
 
     // A reused row starts with this chat's buffered text. During a batch,
@@ -114,6 +115,7 @@ export function useStreamingContent(sessionId: string) {
     const cancel = () => {
       clearTimeout(timer);
       timer = undefined;
+      pendingDeltas = 0;
       burstUntil = 0;
     };
     const unsubscribe = activeChatsStore.subscribe(() => {
@@ -126,22 +128,21 @@ export function useStreamingContent(sessionId: string) {
       latest = readStreamingContent(message);
       const text = latest.streamingText;
       if (!text) cancel();
-      else if (
-        text !== previous.streamingText &&
-        !timer &&
-        isDocumentVisible()
-      ) {
-        const delay =
-          performance.now() < burstUntil ? BURST_FLUSH_MS : TEXT_BATCH_MS;
-        timer = setTimeout(() => {
-          timer = undefined;
-          // Multiple deltas in one window signal a sustained stream.
-          burstUntil =
-            text === latest.streamingText
-              ? 0
-              : performance.now() + TEXT_BATCH_MS;
-          publish();
-        }, delay);
+      else if (text !== previous.streamingText && isDocumentVisible()) {
+        // The first text paints immediately. Only coalesced updates signal
+        // sustained output and justify the slower Markdown cadence.
+        if (previous.hasContent) pendingDeltas++;
+        if (!timer) {
+          const delay =
+            performance.now() < burstUntil ? BURST_FLUSH_MS : TEXT_BATCH_MS;
+          timer = setTimeout(() => {
+            timer = undefined;
+            burstUntil =
+              pendingDeltas > 1 ? performance.now() + TEXT_BATCH_MS : 0;
+            pendingDeltas = 0;
+            publish();
+          }, delay);
+        }
       }
       if (
         text &&
