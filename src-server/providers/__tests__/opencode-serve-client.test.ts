@@ -30,12 +30,15 @@ function capturedFrames(): string[] {
     .map((line) => `data: ${JSON.stringify(line.event)}\n\n`);
 }
 
-/** A response body that sends `chunks`, then stays open until cancelled. */
-function openStream(chunks: string[]): ReadableStream<Uint8Array> {
+function eventStream(
+  chunks: string[],
+  end: 'open' | 'eof' = 'open',
+): ReadableStream<Uint8Array> {
   const encoder = new TextEncoder();
   return new ReadableStream({
     start(controller) {
       for (const chunk of chunks) controller.enqueue(encoder.encode(chunk));
+      if (end === 'eof') controller.close();
     },
   });
 }
@@ -421,7 +424,7 @@ describe('OpenCodeServeClient requests', () => {
       fetch: fetchSpy(
         () =>
           new Response(
-            openStream([
+            eventStream([
               `data: ${JSON.stringify(text)}\n\n`,
               `data: ${JSON.stringify(bareUrl)}\n\n`,
               `data: ${JSON.stringify(config)}\n\n`,
@@ -541,7 +544,7 @@ describe('OpenCodeServeClient events', () => {
     const frames = capturedFrames();
     const fetch = fetchSpy(
       () =>
-        new Response(openStream([': heartbeat\n\n', ...frames]), {
+        new Response(eventStream([': heartbeat\n\n', ...frames]), {
           headers: { 'content-type': 'text/event-stream' },
         }),
     );
@@ -574,7 +577,7 @@ describe('OpenCodeServeClient events', () => {
       baseUrl: BASE,
       password: 'p',
       fetch: fetchSpy(
-        () => new Response(openStream([`data: ${JSON.stringify(event)}\n\n`])),
+        () => new Response(eventStream([`data: ${JSON.stringify(event)}\n\n`])),
       ) as never,
     });
     const controller = new AbortController();
@@ -593,14 +596,14 @@ describe('OpenCodeServeClient events', () => {
 
   test('reads a split delimiter and the next frame, dropping an unfinished frame at EOF', async () => {
     const [first, second, third] = capturedFrames();
-    const body = new ReadableStream<Uint8Array>({
-      start(stream) {
-        stream.enqueue(Buffer.from(first!.slice(0, 12)));
-        stream.enqueue(Buffer.from(first!.slice(12, -1)));
-        stream.enqueue(Buffer.from(`\n${second}${third!.slice(0, -1)}`));
-        stream.close();
-      },
-    });
+    const body = eventStream(
+      [
+        first!.slice(0, 12),
+        first!.slice(12, -1),
+        `\n${second}${third!.slice(0, -1)}`,
+      ],
+      'eof',
+    );
     const client = new OpenCodeServeClient({
       baseUrl: BASE,
       password: 'p',
@@ -612,13 +615,12 @@ describe('OpenCodeServeClient events', () => {
   });
 
   test('the frame bound includes earlier chunks and both halves of the delimiter', async () => {
-    const [next] = capturedFrames();
     const comment = ':'.padEnd(8 * 1024 * 1024 - 1);
     const client = new OpenCodeServeClient({
       baseUrl: BASE,
       password: 'p',
       fetch: fetchSpy(
-        () => new Response(openStream([comment, '\n', '\n', next!])),
+        () => new Response(eventStream([comment, '\n', '\n'], 'eof')),
       ) as never,
     });
     await expect(client.events().next()).rejects.toThrow(
@@ -633,7 +635,7 @@ describe('OpenCodeServeClient events', () => {
       baseUrl: BASE,
       password: 'p',
       fetch: fetchSpy(
-        () => new Response(openStream([': heartbeat\n\n'])),
+        () => new Response(eventStream([': heartbeat\n\n'])),
       ) as never,
     });
     const read = async () => {
