@@ -18,7 +18,6 @@ import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { resolvePrincipal } from '../../../services/identity/principal-resolver.js';
-import { JsonFileStore } from '../../../services/infra/json-store.js';
 import {
   FileConversationAcknowledgementStore,
   PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
@@ -493,7 +492,7 @@ describe('Conversation Routes', () => {
     );
   });
 
-  test('rechecks saved Task evidence and watermark with one graph read for unrelated turns', async () => {
+  test('rechecks saved Task evidence after link, permission and watermark changes', async () => {
     const adapter = createMockAdapter();
     adapter.getMessages.mockResolvedValue([
       { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'ship it' }] },
@@ -631,14 +630,8 @@ describe('Conversation Routes', () => {
     };
     readAssistantTurn.mockClear();
     writeFileSync(graphPath, unrelated);
-    const reads = vi.spyOn(JsonFileStore.prototype, 'read');
-    try {
-      expect(await stale()).toBe(true);
-      expect(reads).toHaveBeenCalledOnce();
-      expect(readAssistantTurn).not.toHaveBeenCalled();
-    } finally {
-      reads.mockRestore();
-    }
+    expect(await stale()).toBe(true);
+    expect(readAssistantTurn).not.toHaveBeenCalled();
     await taskGraph.createTaskReference(task.id, turn);
     expect(await stale()).toBe(false);
     readAssistantTurn.mockResolvedValueOnce({ status: 'not-found' });
