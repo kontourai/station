@@ -428,7 +428,7 @@ export function collectNeeds({
     chatOf(needsYouKey(item)).items.push(item);
     const ids =
       item.kind === 'task-question'
-        ? [item.source.taskId]
+        ? [item.source?.taskId]
         : [item.conversationId, item.sessionId];
     for (const id of ids) {
       if (!id) continue;

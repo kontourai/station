@@ -1356,7 +1356,7 @@ export interface NeedsYou {
 function requestOwnerIds(request: AttentionItem) {
   if (isEngineRequest(request)) return undefined;
   return request.kind === 'task-question'
-    ? [request.source.taskId]
+    ? [request.source?.taskId]
     : [request.conversationId, request.sessionId];
 }
 
@@ -1381,7 +1381,7 @@ function requestChat(request: AttentionItem): string | undefined {
   return (
     request.conversationId ??
     request.sessionId ??
-    (request.kind === 'task-question' ? request.source.taskId : undefined)
+    (request.kind === 'task-question' ? request.source?.taskId : undefined)
   );
 }
 

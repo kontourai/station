@@ -272,6 +272,23 @@ describe('what needs the person', () => {
     ]);
   });
 
+  test('a Task question missing its source stays visible without claiming a chat', () => {
+    const question = attention({
+      kind: 'task-question',
+      sessionId: 'run',
+      source: undefined,
+    });
+    const [need] = collectNeeds({
+      lanes: lanes(),
+      attention: [question],
+      projectNames: names,
+    });
+    expect(need.target).toEqual({ attention: question });
+    const counts = needsYou({ items: [question] });
+    expect(counts.requests).toBe(1);
+    expect(counts.requestsOf(['run'])).toBe(0);
+  });
+
   test('a question left on a Task stands at the Task, unless its chat asks as well', () => {
     const question = attention({
       id: 'task-question:tier',
