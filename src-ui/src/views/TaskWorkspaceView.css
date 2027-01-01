@@ -96,7 +96,7 @@
 .task-workspace__experience-heading > h3 {
   margin: 0;
   color: var(--k-text);
-  font-size: var(--k-text-base);
+  font-size: var(--st-heading);
 }
 
 .task-workspace__experience-list {
@@ -681,6 +681,7 @@
 
 .task-outputs__feedback--success {
   border-color: var(--success-border);
+  color: var(--success-text);
 }
 
 .task-outputs__feedback--error,

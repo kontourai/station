@@ -139,6 +139,7 @@ window.__station_ai_sdk_mock={
   useKnowledgeGraphNeo4jQuery:__query,
   useKnowledgeRecallGraph:__query,
   useProjectsQuery:__query,
+  useTaskQuery:__query,
   useFlowRunsQuery:__query,
   useKnowledgeSaveMutation:__mutation('useKnowledgeSaveMutation'),
   useKnowledgeUpdateMutation:__mutation('useKnowledgeUpdateMutation'),
