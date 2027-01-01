@@ -13741,43 +13741,51 @@ export class EventStore extends SessionListingReader {
           : selected.map((start) => start.turn_id);
       const turnIds = selectedTurnIds.map(() => '?').join(', ');
       const replayClaudeNotices = threadId.startsWith('external:claude:');
+      const after = cursor?.eventSequence ?? 0;
+      const columns = `marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
+                       marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence`;
+      // With several turns SQLite can walk the whole thread to satisfy ORDER BY.
+      // Seek both ends of each turn, then read in sequence order so LIMIT can
+      // stop even inside a huge turn. Events can precede their turn.started.
+      const seekRange = !replayClaudeNotices && selectedTurnIds.length > 1;
+      const markers = seekRange
+        ? `WITH selected(turn_id) AS (VALUES ${selectedTurnIds.map(() => '(?)').join(', ')})
+           SELECT ${columns} FROM orchestration_events marker INDEXED BY idx_events_thread
+           WHERE marker.thread_id = ? AND marker.turn_id IN (SELECT turn_id FROM selected)
+             AND marker.sequence BETWEEN
+               (SELECT MIN((SELECT MIN(sequence) FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+                            WHERE thread_id = ? AND turn_id = selected.turn_id AND sequence > ?)) FROM selected)
+               AND
+               (SELECT MAX((SELECT MAX(sequence) FROM orchestration_events INDEXED BY idx_events_thread_turn_sequence
+                            WHERE thread_id = ? AND turn_id = selected.turn_id)) FROM selected)`
+        : `SELECT ${columns} FROM orchestration_events marker
+           WHERE marker.thread_id = ? AND marker.turn_id IN (${turnIds}) AND marker.sequence > ?`;
       // An adjacent imported notice belongs to the provider start for page
       // selection, even when the event still carries the previous turn id.
+      const notices = replayClaudeNotices
+        ? `AND (marker.method != 'extension.notification' OR NOT EXISTS (
+             SELECT 1 FROM orchestration_events start
+             WHERE start.thread_id = marker.thread_id AND start.sequence = marker.sequence + 1
+               AND ${CLAUDE_NOTICE_START_PAIR_SQL}
+           ))
+           UNION ALL
+           SELECT ${columns} FROM orchestration_events start
+           JOIN orchestration_events marker ON marker.thread_id = start.thread_id
+             AND marker.sequence = start.sequence - 1
+           WHERE start.thread_id = ? AND start.turn_id IN (${turnIds})
+             AND marker.sequence > ? AND ${CLAUDE_NOTICE_START_PAIR_SQL}`
+        : '';
       const rows =
         !oldest || selectedTurnIds.length === 0
           ? []
           : (this.db
-              .prepare(
-                `SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
-                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
-                 FROM orchestration_events marker
-                 WHERE marker.thread_id = ? AND marker.turn_id IN (${turnIds})
-                   AND marker.sequence > ?
-                   ${
-                     replayClaudeNotices
-                       ? `AND (marker.method != 'extension.notification' OR NOT EXISTS (
-                     SELECT 1 FROM orchestration_events start
-                     WHERE start.thread_id = marker.thread_id AND start.sequence = marker.sequence + 1
-                       AND ${CLAUDE_NOTICE_START_PAIR_SQL}
-                   ))
-                 UNION ALL
-                 SELECT marker.id, marker.provider, marker.thread_id, marker.turn_id, marker.method,
-                        marker.payload, marker.created_at, marker.observed_at, marker.sequence, marker.global_sequence
-                 FROM orchestration_events start
-                 JOIN orchestration_events marker ON marker.thread_id = start.thread_id
-                   AND marker.sequence = start.sequence - 1
-                 WHERE start.thread_id = ? AND start.turn_id IN (${turnIds})
-                   AND marker.sequence > ? AND ${CLAUDE_NOTICE_START_PAIR_SQL}`
-                       : ''
-                   }
-                 ORDER BY sequence ASC LIMIT ?`,
-              )
+              .prepare(`${markers} ${notices} ORDER BY sequence ASC LIMIT ?`)
               .all(
-                threadId,
-                ...selectedTurnIds,
-                cursor?.eventSequence ?? 0,
+                ...(seekRange
+                  ? [...selectedTurnIds, threadId, threadId, after, threadId]
+                  : [threadId, ...selectedTurnIds, after]),
                 ...(replayClaudeNotices
-                  ? [threadId, ...selectedTurnIds, cursor?.eventSequence ?? 0]
+                  ? [threadId, ...selectedTurnIds, after]
                   : []),
                 SESSION_EVENT_WINDOW_MAX_EVENTS + 1,
               ) as Array<{

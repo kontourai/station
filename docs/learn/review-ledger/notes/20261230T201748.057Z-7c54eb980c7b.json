@@ -1,0 +1,7 @@
+{
+  "revision": "81aea66fbcce1316862b2fe2bf799033e8efdbcc",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the composer guide’s provider naming and reset behavior against the New chat trigger and launch path. The test now checks the default and chosen provider by catalog name in both workspace modes, then verifies the model ID and provider at launch. No change to model selection or launch behavior.","inputs":["src-ui/src/__tests__/NewChatModalEngineChips.test.tsx"]}
+  ]
+}

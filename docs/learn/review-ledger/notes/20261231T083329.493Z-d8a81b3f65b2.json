@@ -1,0 +1,9 @@
+{
+  "revision": "4afa3c3c7599d8ccbf7c79eb14529fc223a1ae6f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The pane fixture seeds the recorded-chat cache used by Open chat. The SDK still owns query identity and the dock still owns navigation.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The pane test uses the default connection and the runtime inventory key. Project selection and late completion after dismissal retain the original expectations. Connection and draft ownership are unchanged.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

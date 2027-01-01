@@ -318,6 +318,32 @@
 
     "src-server/runtime/bootstrap/__tests__/station-http-server.test.ts",
 
+    "packages/cli/src/commands/chat-controls.ts",
+
+    "packages/cli/src/commands/chat-discovery-catalog.ts",
+
+    "packages/cli/src/commands/chat-discovery-inventory.ts",
+
+    "packages/cli/src/commands/chat-discovery.ts",
+
+    "packages/cli/src/commands/chat-inspection-activity.ts",
+
+    "packages/cli/src/commands/chat-inspection-lineage.ts",
+
+    "packages/cli/src/commands/chat-inspection-summary.ts",
+
+    "packages/cli/src/commands/chat-inspection-views.ts",
+
+    "packages/cli/src/commands/chat-inspection.ts",
+
+    "packages/cli/src/commands/chat-mcp-tools.ts",
+
+    "packages/cli/src/commands/chat-orchestration-transfer.ts",
+
+    "packages/cli/src/commands/chat-orchestration.ts",
+
+    "packages/cli/src/commands/chat-settings.ts",
+
     "packages/cli/src/commands/plugin-share.ts",
 
     "packages/cli/src/__tests__/plugin-share.test.ts"
