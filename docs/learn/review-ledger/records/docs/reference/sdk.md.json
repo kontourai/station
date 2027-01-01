@@ -642,14 +642,6 @@
 
     "packages/sdk/src/client/http.ts",
 
-    "packages/contracts/src/personal-board.ts",
-
-    "packages/sdk/src/personal-board.ts",
-
-    "packages/sdk/src/client/personal-boards.ts",
-
-    "packages/sdk/src/query-domains/personalBoards.ts",
-
     "packages/contracts/src/tool.ts",
 
     "packages/sdk/src/query-domains/catalog.ts",
@@ -1028,7 +1020,9 @@
 
     "packages/sdk/src/client/conversation-open.ts",
 
-    "packages/sdk/src/client/conversation-envelope.ts"
+    "packages/sdk/src/client/conversation-envelope.ts",
+
+    "packages/sdk/src/client/personal-layouts.ts"
   ],
 
   "checks": [
