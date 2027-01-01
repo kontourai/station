@@ -1,4 +1,6 @@
-import { join, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { isAbsolute, join, resolve } from 'node:path';
 import { expect, mergeTests } from '@playwright/test';
 import { build } from 'esbuild';
 import { test as authenticated } from './helpers/authenticated-request';
@@ -489,6 +491,107 @@ for (const width of [320, 390, 1440]) {
 }
 
 const managed = mergeTests(authenticated, test);
+managed(
+  'inactive review survives reload and restore without new jobs or grants',
+  async ({ page, authenticatedRequest: api }, testInfo) => {
+    managed.setTimeout(120_000);
+    const home = process.env.STATION_E2E_HOME;
+    if (!home || !isAbsolute(home) || process.env.STATION_E2E_RUNNER !== '1')
+      throw new Error('Requires a runner-owned temporary Station.');
+    const path = join(home, 'work-review-draft.json');
+    const files = [path, `${path}.previous`];
+    expect(files.filter(existsSync)).toEqual([]);
+    const base = resolveE2EApiBase();
+    const url = `${base}/api/feature-previews`;
+    const previews = await api.get(url);
+    expect(previews.status()).toBe(200);
+    const offered: { id: string; enabled: boolean }[] = (await previews.json())
+      .data;
+    const preview = offered.find((p) => p.id === 'work-follow-up');
+    if (!preview) throw new Error('Work map unavailable.');
+    async function setEnabled(enabled: boolean) {
+      const response = await writePreviewFixture(() =>
+        api.put(`${url}/work-follow-up`, { data: { enabled } }),
+      );
+      expect(response.status(), await response.text()).toBe(200);
+    }
+    async function effects() {
+      const jobs = await api.get(`${base}/scheduler/jobs`);
+      expect(jobs.status()).toBe(200);
+      const rows: { name: string; enabled: boolean }[] = (await jobs.json())
+        .data;
+      const grants = [
+        'config/delegation-grants.json',
+        'security/autopilot-grants.json',
+        'security/unattended-tool-grants.json',
+        'plugin-grants.json',
+      ];
+      return {
+        jobs: rows.map(({ name, enabled }) => [name, enabled]).sort(),
+        grants: grants.map((file) => {
+          const source = join(home, file);
+          return existsSync(source)
+            ? createHash('sha256').update(readFileSync(source)).digest('hex')
+            : null;
+        }),
+      };
+    }
+    const dialog = page.getByRole('dialog');
+    const open = async () => {
+      const trigger = page.getByRole('button', { name: 'Draft review…' });
+      await expect(trigger).toBeVisible({ timeout: 30_000 });
+      await trigger.click();
+    };
+    async function save(width: number) {
+      await dialog.getByRole('button', { name: 'Review changes' }).click();
+      await expect(dialog.getByText(/Saving starts no work/)).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`preview-${width}.png`),
+      });
+      await dialog.getByRole('button', { name: 'Save inactive' }).click();
+      await expect(dialog.getByText(/Saved privately/)).toBeVisible();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await expect(dialog).toHaveCount(0);
+    }
+    try {
+      if (!preview.enabled) await setEnabled(true);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/tasks');
+      await open();
+      await dialog.getByRole('button', { name: 'Copy weekly starter' }).click();
+      const before = await effects();
+      await save(1440);
+      expect(existsSync(path)).toBe(true);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload();
+      await open();
+      await expect(dialog.getByLabel(/When/)).toHaveValue('weekly');
+      await dialog.getByLabel(/When/).selectOption('monday');
+      await save(390);
+      await page.setViewportSize({ width: 320, height: 800 });
+      await open();
+      await expect(dialog.getByLabel(/When/)).toHaveValue('monday');
+      await dialog
+        .getByRole('button', { name: 'Restore previous draft' })
+        .click();
+      await expect(dialog.getByLabel(/When/)).toHaveValue('weekly');
+      await save(320);
+      const result = await api.get(
+        `${base}/api/pull-request-feedback/work-map/review-draft`,
+      );
+      expect(result.status()).toBe(200);
+      expect((await result.json()).data).toMatchObject({
+        current: { trigger: 'weekly' },
+        previous: { trigger: 'monday' },
+      });
+      expect(await effects()).toEqual(before);
+    } finally {
+      for (const file of files) rmSync(file, { force: true });
+      if (!preview.enabled) await setEnabled(false);
+    }
+  },
+);
+
 managed(
   'blocked Task review saves a private view, opens a separate installed pane and survives removal',
   async ({ page, authenticatedRequest: api }, testInfo) => {
