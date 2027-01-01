@@ -5619,12 +5619,18 @@ exact previous directory. To undo, put the two directories back in reverse
 order and repeat the replacement review. Inspect and rebind local choices
 whenever the digest changes.
 
+Finish running turns before restoring, updating or removing a review.
+Station reloads Agents for these changes, even for an inactive review.
+If Station reports a running turn, wait for it to finish and try again.
+Older hosts can interrupt a reply during the reload.
+
 If interrupted, inspect `station plugin info team-review` before another
 write. Follow the [managed recovery instructions](#plugin-recover-name)
 for a pending installation. Remove it with `station plugin remove team-review`.
 Keep your working copies and private bindings separately. Station can retain
-old code and data for recovery. Removal leaves existing work in place and
-does not cancel independent runs or revoke separately granted access.
+old code and data for recovery. Removal leaves saved work in place.
+Check independent runs and separately granted access before assuming
+that work has stopped.
 
 ### `plugin experience inspect|review`
 

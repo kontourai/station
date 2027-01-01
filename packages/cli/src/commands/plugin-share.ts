@@ -141,7 +141,7 @@ export async function runPluginShare(
       permissions: previewed.permissions,
       dependencies: previewed.dependencies,
       effect:
-        'Install inactive. No Agent assignment, schedule, grant or saved view. Removal withdraws the installation. Local copies and independent work remain.',
+        'Install inactive. No Agent assignment, schedule, grant or saved view. Finish running turns before changing or removing the review. Station reloads Agents. Local copies and saved work remain.',
     };
     if (confirmPlan(plan, confirm)) await apply();
     return;
