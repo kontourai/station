@@ -15,10 +15,10 @@ It defines a trial. It does not certify a release. Keep two results separate:
 
 Use two disposable accounts with separate homes, credentials and files.
 Follow [Getting started](../user/getting-started.md) on each. Use the same
-build and a matching authenticated CLI. The examples assume each operator
-has their own saved Station profile, named `author` or `recipient`. Substitute
-the actual names. Work in empty directories. Keep all reports private and
-exchange only the reviewed files. Never transfer a profile or a sign-in link.
+build and a matching authenticated CLI. The examples call the two saved
+Stations `author` and `recipient`. Substitute the names on each operator's
+device. Work in empty directories. Keep all reports private and exchange
+only the reviewed files. Never transfer credentials or sign-in links.
 
 On the author Station enable **Settings → Advanced → Feature previews →
 Portable setup bundles**. Create two local [Skills](../reference/cli.md#skills)
