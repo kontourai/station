@@ -1,0 +1,7 @@
+{
+  "revision": "953bbf54058fa3739b561262c92ebd174fa2a440",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked More review actions on All Tasks, keyboard entry, the change heading on a scrolled phone sheet and the previous draft action. The dialog takes only explicit choices and keeps activation separate.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/ReviewDraft.tsx","src-ui/src/views/work-follow-up/ReviewExample.tsx","src-ui/src/views/work-follow-up/WorkFollowUpEntry.tsx","tests/work-follow-up.spec.ts"]}
+  ]
+}
