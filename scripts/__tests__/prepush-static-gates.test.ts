@@ -241,6 +241,56 @@ describe('the gate list', () => {
     expect(result.status).toBe(0);
   }, 30_000);
 
+  it('skips only Veritas-verified ratchets and honors STATION_PREPUSH_NO_REUSE=1', () => {
+    const cwd = makeTempDir('station-prepush-static-gates-reuse-');
+    mkdirSync(join(cwd, 'scripts'));
+    for (const name of PREPUSH_STATIC_GATES) {
+      writeFileSync(
+        join(cwd, 'scripts', `${name}.mjs`),
+        `console.log('ran ${name}');\n`,
+      );
+    }
+    const runWith = (extraEnv: Record<string, string>) =>
+      spawnSync(
+        process.execPath,
+        [resolve('scripts/check-prepush-static-gates.mjs')],
+        {
+          cwd,
+          encoding: 'utf8',
+          env: {
+            ...process.env,
+            STATION_BASE_REF: 'refs/station-test/absent',
+            ...extraEnv,
+          },
+          windowsHide: true,
+        },
+      );
+    const verified = ['component-style-hygiene', 'windows-hide-ratchet'];
+    const reused = runWith({
+      STATION_VERITAS_VERIFIED_CHECKS: verified.join(','),
+      STATION_PREPUSH_NO_REUSE: '',
+    });
+    expect(reused.status, reused.stderr).toBe(0);
+    const ranReused = reused.stdout
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('ran '))
+      .map((line) => line.slice('ran '.length));
+    expect(ranReused).toEqual(
+      PREPUSH_STATIC_GATES.filter((name) => !verified.includes(name)),
+    );
+
+    const noReuse = runWith({
+      STATION_VERITAS_VERIFIED_CHECKS: verified.join(','),
+      STATION_PREPUSH_NO_REUSE: '1',
+    });
+    expect(noReuse.status, noReuse.stderr).toBe(0);
+    const ranAll = noReuse.stdout
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith('ran '))
+      .map((line) => line.slice('ran '.length));
+    expect(ranAll).toEqual([...PREPUSH_STATIC_GATES]);
+  }, 30_000);
+
   it('is ordered cheapest-first so a cheap failure reports before a slow one', () => {
     expect(PREPUSH_STATIC_GATES[0]).toBe('lazy-boundary-ratchet');
     expect(PREPUSH_STATIC_GATES).toContain('mobile-css-ratchet');

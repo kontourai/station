@@ -41,7 +41,6 @@
 import { spawnSync } from 'node:child_process';
 import { changedPathsSince, describeMatches } from './lib/change-scope.mjs';
 import { resolveRef } from './lib/git-ref.mjs';
-import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
 import { isVocabularyTextFile } from './station-vocabulary-gate.mjs';
@@ -295,10 +294,6 @@ async function main() {
   console.log(
     `Static gates: checking — ${decision.reason}.${reusedCount > 0 ? ` (${reusedCount} gate(s) reused from Veritas receipt)` : ''}`,
   );
-  if (!(await holdHeavyCheckSlotForProcess('pre-push:static-gates'))) {
-    process.exitCode = 1;
-    return;
-  }
   const failed = gatesToRun.filter((name) => runRatchet(name) !== 0);
   if (failed.length > 0) {
     console.error(failureNote(failed));
