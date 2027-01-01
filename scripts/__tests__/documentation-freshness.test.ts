@@ -2351,7 +2351,9 @@ describe('Nightly freshness sweep (#2923)', () => {
     expect(control.status).not.toBe(0);
     expect(control.stderr).toContain('refused package import');
   });
+});
 
+describe('unpinned internal test file freshness filtering', () => {
   it('ignores edits to unpinned internal test files while enforcing pinned test files, deleted test files, and production sources', async () => {
     const f = fixture();
     f.write(
