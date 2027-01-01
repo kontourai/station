@@ -851,6 +851,22 @@ test.describe('A send whose app closed before Station answered', () => {
       if (!baseURL) throw new Error('Playwright baseURL is required');
       const authenticatedRequest = createAuthenticatedE2ERequest(request);
       await page.route(SEND_PARTS, (route) => route.fulfill({ status: 404 }));
+      // vite-station-parts only treats a 404 as an update (`gone`) once
+      // Station's entry page (`/?current`) names a different build.
+      await page.route(
+        (url) => url.pathname === '/' && url.search === '?current',
+        async (route) => {
+          const response = await route.fetch();
+          const entry = await response.text();
+          await route.fulfill({
+            response,
+            body: entry.replace(
+              /(\/assets\/index-)[\w-]{8}\.js/,
+              '$1ZZZZZZZZ.js',
+            ),
+          });
+        },
+      );
       const conversationId = await openFixtureChat(
         page,
         authenticatedRequest,

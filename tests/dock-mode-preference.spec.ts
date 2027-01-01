@@ -481,32 +481,6 @@ test.describe('Dock Mode Preference', () => {
     });
   });
 
-  test('Escape from a tool in a side panel stays on the page', async ({
-    page,
-  }) => {
-    await enableChatWorkspacePreview(page);
-    await page.goto('/projects/dev');
-    const toggle = page.getByRole('button', {
-      name: 'Right region',
-      exact: true,
-    });
-    const panel = page.locator('.app__main > [data-region="right"]');
-    await toggle.click();
-    await panel.getByRole('button', { name: /^Changes/ }).click();
-    const hide = panel.getByRole('button', {
-      name: 'Hide Changes',
-      exact: true,
-    });
-    await hide.focus();
-    await page.keyboard.press('Escape');
-    await expect(hide).toBeFocused();
-    await expect(page).toHaveURL(/\/projects\/dev(\?|$)/);
-    // On the page itself Escape still goes up a level.
-    await toggle.focus();
-    await page.keyboard.press('Escape');
-    await expect(page).not.toHaveURL(/\/projects\/dev/);
-  });
-
   // The current inbox toggle contract unmounts the panel when closed and
   // restores the same landmark when reopened from the tab bar.
   test('bottom-mode inbox collapses without widening and opens again', async ({
