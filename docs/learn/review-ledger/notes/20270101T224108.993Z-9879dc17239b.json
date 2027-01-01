@@ -1,0 +1,19 @@
+{
+  "revision": "18a748bd55a1b4f6bb4e8a908ade04923ca1817c",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Verified only the public browser journey groups and host selection changed. The cited fixture, transfer, local gate, profiling and Daily Driver guidance and links still apply.","inputs":["docs/guides/testing.md"]}
+  ]
+}
