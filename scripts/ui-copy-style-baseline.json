@@ -1004,22 +1004,6 @@
     "src-ui/src/views/native-relay/NativeRelayMemberShell.tsx": {
       "title-case": 2
     },
-    "src-ui/src/views/personal-board/BoardEditor.tsx": {
-      "title-case": 1
-    },
-    "src-ui/src/views/personal-board/BoardToolbar.tsx": {
-      "title-case": 5
-    },
-    "src-ui/src/views/personal-board/PersonalBoardDashboard.tsx": {
-      "title-case": 3
-    },
-    "src-ui/src/views/personal-board/PersonalBoardSections.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
-      "title-case": 8,
-      "load-variant": 1
-    },
     "src-ui/src/views/plugin-management/InstallPluginModal.tsx": {
       "title-case": 1
     },

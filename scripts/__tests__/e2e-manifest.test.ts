@@ -302,7 +302,7 @@ describe('e2e manifest', () => {
       // UX audit D9/D8: both reset instance-wide state (the notification
       // store and attention acknowledgements; two fixed project slugs).
       'tests/notifications-attention.spec.ts',
-      'tests/personal-board-authoring.spec.ts',
+      'tests/personal-layouts.spec.ts',
       'tests/board-visibility.spec.ts',
       'tests/undo-finishes.spec.ts',
       // Creates and revision-checks a real personal Board through the shared

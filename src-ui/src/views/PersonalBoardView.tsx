@@ -5,8 +5,7 @@ import {
   usePersonalLayoutQuery,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
-import { Button } from '../components/Button';
-import { ErrorState } from '../components/state';
+import { Empty, ErrorState } from '../components/state';
 import {
   useNavigation,
   useNavigationActions,
@@ -14,14 +13,10 @@ import {
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
 import { describeStationFailure } from '../utils/stationFailure';
+import { LayoutRecovery } from './apps/SavedLayoutContent';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
-import { PersonalBoardWorkspace } from './personal-board/PersonalBoardWorkspace';
 import { AgentSetup } from './plugin-management/AgentSetup';
 
-/** Dashboard authoring and legacy Layout tabs share one principal-owned Board.
- * Legacy panes keep their navigation and refresh controls; neither host launches
- * Project-bound prompts from a Board without a Project capability context.
- */
 export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   const {
     data: board,
@@ -30,7 +25,6 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
     refetch,
   } = usePersonalLayoutQuery(boardSlug);
   const [refreshKey, setRefreshKey] = useState(0);
-  const [authoring, setAuthoring] = useState(false);
   const activeTabId = useNavigation((state) => state.activeTab);
   const { updateParams } = useNavigationActions();
   const setActiveTabId = (tab: string) => updateParams({ tab });
@@ -43,21 +37,17 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
 
   if (isLoading && !layout) return <FullScreenLoader />;
 
-  if (!layout) {
-    // A 404 here means this person has no Board by that slug — including the
-    // case where they just promoted it into a project, which is the ordinary
-    // way a Board's URL stops resolving. It is reported as a missing Board
-    // rather than as a failure, because nothing went wrong.
+  if (error || !layout || !board) {
     const missing =
       error instanceof StationHttpError ? error.status === 404 : false;
     return (
       <ErrorState
-        title={missing ? 'Board not found' : 'Could not open this Board'}
+        title={missing ? 'View not found' : 'Could not open this view'}
         description={
           missing
-            ? 'This Board no longer exists. A Board that was moved into a project is listed under that project.'
+            ? 'Check your access. If this view moved into a project, open it there.'
             : (describeStationFailure(error as Error | undefined).body ??
-              'Station could not read this Board.')
+              'Station could not read this view.')
         }
         action={
           missing ? undefined : (
@@ -74,46 +64,22 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??
     layout.tabs[0];
 
-  if (
-    authoring ||
-    board?.config.dashboard ||
-    board?.config.dashboardProposal ||
-    layout.tabs.length === 0
-  )
-    return (
-      <PersonalBoardWorkspace key={boardSlug} slug={boardSlug}>
-        {layout.tabs.length > 0 && (
-          <SDKAdapter layout={layout}>
-            <LayoutNavigationProvider
-              activeTabId={activeTab?.id}
-              layoutSlug={layout.slug}
-            >
-              <LayoutRenderer
-                layout={{ ...layout, dashboard: undefined }}
-                canLaunchPrompts={false}
-                activeTab={activeTab}
-                componentId={activeTab?.component}
-                refreshKey={refreshKey}
-                onRefresh={() => setRefreshKey((key) => key + 1)}
-                loading={isLoading}
-                activeTabId={activeTab?.id}
-                onTabChange={setActiveTabId}
-              />
-            </LayoutNavigationProvider>
-          </SDKAdapter>
-        )}
-      </PersonalBoardWorkspace>
+  if (layout.tabs.length === 0)
+    return board.config.dashboard !== undefined ||
+      board.config.dashboardProposal !== undefined ? (
+      <LayoutRecovery layout={board} />
+    ) : (
+      <Empty
+        label={layout.name}
+        description="This view has no saved content or tabs."
+      />
     );
 
-  // A plugin's app (#6000) is the plugin's screen: building a dashboard over
-  // it would replace that screen, so only the person's own Boards offer it.
   const pluginApp = typeof board?.config.plugin === 'string';
   return (
     <SDKAdapter layout={layout} appName={pluginApp ? layout.name : undefined}>
       {layout.plugin && <AgentSetup plugin={layout.plugin} />}
-      {!pluginApp && (
-        <Button onClick={() => setAuthoring(true)}>Build dashboard</Button>
-      )}
+      <LayoutRecovery layout={board} />
       <LayoutNavigationProvider
         activeTabId={activeTab?.id}
         layoutSlug={layout.slug}

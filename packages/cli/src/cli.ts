@@ -381,7 +381,6 @@ const CORE_COMMANDS = [
   'mcp-clients',
   'conversation',
   'board',
-  'boards',
   'claims',
   'chat',
 ] as const;

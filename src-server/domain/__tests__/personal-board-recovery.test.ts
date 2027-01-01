@@ -299,13 +299,11 @@ test('a revoked Project subject stays hidden and its owner can still erase the p
   });
   const revoked = routes(home, alice, false);
   expect(existsSync(item.backup)).toBe(true);
-  for (const path of ['/layouts/mine', '/boards/mine']) {
-    const denied = await revoked.request(path);
-    expect(denied.status).toBe(404);
-    expect(await denied.text()).toBe(
-      await (await revoked.request(path.replace('mine', 'absent'))).text(),
-    );
-  }
+  const denied = await revoked.request('/layouts/mine');
+  expect(denied.status).toBe(404);
+  expect(await denied.text()).toBe(
+    await (await revoked.request('/layouts/absent')).text(),
+  );
   const listing = await revoked.request('/layouts');
   expect(listing.status).toBe(200);
   expect((await readJson(listing)).data).toEqual([]);
@@ -319,29 +317,56 @@ test('a revoked Project subject stays hidden and its owner can still erase the p
   expect((await routes(home, alice).request('/layouts/mine')).status).toBe(404);
 });
 
-test('a refused dismissal keeps the snapshot and a committed dismissal removes the private draft', async () => {
-  const home = temp('dismiss-recovery-');
-  const item = seed(home, 'pending', { dashboard, dashboardProposal });
-  await runStartupMigrations(home);
-  const app = routes(home, alice);
-  const before = await app.request('/boards/pending');
-  expect(before.status).toBe(200);
-  const revision = (await readJson(before)).data.revision;
-  const dismiss = (revision: string) =>
-    app.request('/boards/pending/proposal', {
-      method: 'DELETE',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ revision }),
+test.each([
+  { dashboard },
+  { dashboardProposal },
+  { dashboard, dashboardProposal },
+])(
+  'private saved work survives rename and cannot be replaced, copied or published (case %#)',
+  async (config) => {
+    const home = temp('layout-recovery-');
+    const storage = new FileStorageAdapter(home);
+    await storage.createProject({
+      slug: 'web',
+      name: 'Web',
+      id: 'web-id',
+      ...age,
     });
-  expect((await dismiss('0'.repeat(64))).status).toBe(409);
-  expect(existsSync(item.backup)).toBe(true);
-  expect((await dismiss(revision)).status).toBe(200);
-  await runStartupMigrations(home);
-  expect(existsSync(item.backup)).toBe(false);
-  expect(JSON.parse(readFileSync(item.source, 'utf8')).config).toEqual({
-    dashboard,
-  });
-});
+    const item = seed(home, 'pending', config);
+    await runStartupMigrations(home);
+    const app = routes(home, alice);
+    const write = (path: string, method: string, body: unknown) =>
+      app.request(path, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const path = '/layouts/pending';
+    expect((await write(path, 'PUT', { config: { tabs: [] } })).status).toBe(
+      400,
+    );
+    expect(
+      (await write(path + '/promote', 'POST', { projectSlug: 'web' })).status,
+    ).toBe(409);
+    expect(storage.listLayouts('web')).toEqual([]);
+    expect(
+      (await write(path + '/clone', 'POST', { slug: 'copy' })).status,
+    ).toBe(409);
+    expect(existsSync(item.backup)).toBe(true);
+    expect((await write(path, 'PUT', { name: 'New name' })).status).toBe(200);
+    await runStartupMigrations(home);
+    expect(existsSync(item.backup)).toBe(false);
+    const reopened = routes(home, alice);
+    expect(
+      (await readJson(await reopened.request('/layouts'))).data,
+    ).toMatchObject([
+      { slug: 'pending', name: 'New name', personalOnly: true },
+    ]);
+    expect((await readJson(await reopened.request(path))).data.config).toEqual(
+      config,
+    );
+  },
+);
 
 test('interrupted staging resumes once without overwriting a verified copy', async () => {
   const home = temp('resume-layouts-');

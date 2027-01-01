@@ -32,6 +32,7 @@ import {
 import { useSlashCommandHandler } from '../hooks/useSlashCommandHandler';
 import { LayoutRenderer } from '../layouts';
 import { focusWorkspacePaneHostAction } from '../workspace-panes/workspacePaneHostActionFocus';
+import { LayoutRecovery } from './apps/SavedLayoutContent';
 import './LayoutView.css';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import {
@@ -402,6 +403,7 @@ export function LayoutView({
             {notice}
           </p>
         ) : null}
+        {layoutData && <LayoutRecovery layout={layoutData} />}
         <LayoutRenderer
           layout={layout}
           activeTab={activeTabObject}

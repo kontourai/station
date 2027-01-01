@@ -638,8 +638,7 @@ behavior.
     when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
-  - The palette has no "New Board" entry; the Apps library's New Board button
-    asks for a name first.
+  - The palette and Apps library have no New Board entry. See [the cutover](../decisions/personal-boards.md).
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).

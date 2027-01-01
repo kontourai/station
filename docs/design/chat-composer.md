@@ -1060,13 +1060,6 @@ Settings. Project Overview uses the shared Start composer with the project
 fixed. A branch badge reports local Git status. Portable Project identity and
 per-Station resource bindings are separate from Git content synchronization.
 
-**Build with chat** on a Personal Board offers a removable composer draft in
-a new, explicitly projectless chat. Only one ambient pane on the captured
-Station may claim it; a Project-bound pane cannot reinterpret its scope.
-Choosing an Agent stages the text without sending it. The Agent uses the
-Personal Board proposal tools, and the person previews and applies the result
-in the Board. See [Personal Boards](../user/personal-boards.md).
-
 The Project page’s **New Task** action opens task shaping in the chat dock for
 that Project. **Make this a Task** sends a shaping request in the source
 conversation without consuming its unsent draft or staged files. If a turn

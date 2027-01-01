@@ -363,10 +363,6 @@
       "uppercase": 5,
       "literal-spacing": 22
     },
-    "src-ui/src/views/personal-board/PersonalBoard.css": {
-      "letter-spacing": 1,
-      "uppercase": 1
-    },
     "src-ui/src/views/plugin-management/PluginPermissionsSection.css": {
       "letter-spacing": 1,
       "uppercase": 1,

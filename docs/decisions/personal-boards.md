@@ -23,9 +23,9 @@ evidence:
 Let people start with an answer in chat, save a useful arrangement privately
 if they want to, and open an app directly. Keep a basic reader and recovery
 controls in Station. [#7162](https://github.com/kontourai/station/issues/7162)
-owns a single prelaunch cutover after it accounts for saved work. This decision
-changes no records, routes or screens. The [current guide](../user/personal-boards.md)
-still applies.
+owns the prelaunch cutover. See [recovery and saved links](../user/personal-boards.md)
+and the [intentional API breaks](../reference/api.md#personal-layouts). The comparison
+below records the earlier design and baseline.
 
 The [original ownership argument](../design/shell-ownership-and-boards.md)
 holds. A person can have work across Projects without owning any Project.
@@ -78,9 +78,7 @@ copy live rows or run another model turn.
 ## Evidence and reproduction
 
 Baseline [dccb282c341](https://github.com/kontourai/station/commit/dccb282c341eb64228bc8f2d77699352291a7556).
-Use Node 24 and `npm run dependencies:ci`. Run these checks before changing
-the stored shape. Carry the recovery assertions to the replacement reader at
-cutover.
+Use Node 24 and `npm run dependencies:ci` on that revision to reproduce the baseline.
 
 ```sh
 npm run test:focused -- \
@@ -106,14 +104,14 @@ npm run test:focused -- \
   unchanged shortcuts from edits. This does not qualify an independent
   package install or uninstall. [Proposal tests](../../src-server/routes/me/__tests__/personal-layouts-route.test.ts)
   cover stale saves, surface inspection and dismissal.
-- **Why the builder falls short.** [Review desk](../../src-ui/src/views/personal-board/board-templates.ts)
-  combines attention, Tasks and a note. The [Task renderer](../../src-ui/src/views/personal-board/PersonalBoardSections.tsx)
+- **Why the builder falls short.** [Review desk](https://github.com/kontourai/station/blob/3d0a70258b3211dba4a666c3cd7431e46e7303ab/src-ui/src/views/personal-board/board-templates.ts)
+  combines attention, Tasks and a note. The [Task renderer](https://github.com/kontourai/station/blob/3d0a70258b3211dba4a666c3cd7431e46e7303ab/src-ui/src/views/personal-board/PersonalBoardSections.tsx)
   selects one Project or all available Projects and sorts by latest update.
-  The [SDK validator](../../packages/sdk/src/personal-board.ts) accepts one
+  The [SDK validator](https://github.com/kontourai/station/blob/3d0a70258b3211dba4a666c3cd7431e46e7303ab/packages/sdk/src/personal-board.ts) accepts one
   Project. The test rejects a Project array, blocked status, downstream
   ordering and a plugin-pane section individually. Two Task sections still
   cannot produce one ranked list.
-- **Managed browser baseline.** The [authoring suite](../../tests/personal-board-authoring.spec.ts)
+- **Managed browser baseline.** The [authoring suite](https://github.com/kontourai/station/blob/3d0a70258b3211dba4a666c3cd7431e46e7303ab/tests/personal-board-authoring.spec.ts)
   passed at 1280 and 390 CSS pixels in Chromium, including named controls,
   preview, save, a live Task, reload and explicit application of a supplied
   proposal. A third case checked tab fallback. These are browser viewports.
@@ -177,10 +175,10 @@ npm run test:focused -- \
 5. **Withdraw together.** Remove Daily brief, Project watch, Review desk,
    Start blank and their dedicated editor and proposal flow. Retire the
    [Board reads, save and proposal routes](../../src-server/routes/me/personal-layouts.ts)
-   under `/api/me/boards/:layoutSlug`, the [Board SDK client](../../packages/sdk/src/client/personal-boards.ts)
+   under `/api/me/boards/:layoutSlug`, the [Board SDK client](https://github.com/kontourai/station/blob/3d0a70258b3211dba4a666c3cd7431e46e7303ab/packages/sdk/src/client/personal-boards.ts)
    and section schema,
    [`station boards list` and `station boards get`](../../packages/cli/src/commands/board.ts)
-   and [`list_personal_boards`, `get_personal_board`, `propose_personal_board`](../../src-server/tools/station-control-personal-board-tools.ts).
+   and [`list_personal_boards`, `get_personal_board`, `propose_personal_board`](https://github.com/kontourai/station/blob/3d0a70258b3211dba4a666c3cd7431e46e7303ab/src-server/tools/station-control-personal-board-tools.ts).
    Publish the intentional breaks and replacement operations with caller,
    prompt, [parity](../../scripts/cli-mcp-parity.json), guide and test updates.
    Keep generic Layout reads, app launch and inspection. Preserve the

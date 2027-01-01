@@ -289,9 +289,7 @@ Copilot SDK engine receive that small set and no other tool server from
 Station: the tool servers an Agent lists are still not delivered to them. If changing the engine or owning
 Project makes a tool setting unavailable, Save explains what must be reviewed
 before applying the change. The check includes the destination Project's
-inherited tools. For Board authoring, use an authorized chat and review the
-private proposal before applying it in the Board. See
-[Personal Boards](../user/personal-boards.md).
+inherited tools.
 
 That small set is a row in the Agent's **Tools** tab, **Station tools**, beside
 the Agent's other tool servers. Station adds it to every Agent and marks it

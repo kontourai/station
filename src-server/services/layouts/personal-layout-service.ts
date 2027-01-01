@@ -40,7 +40,6 @@ import type {
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type { AgentOwnershipRef } from '@kontourai/station-contracts/project-reference-integrity';
-import { personalBoardDefinitionSchema } from '@kontourai/station-sdk/personal-board';
 import {
   FileStorageConflictError,
   FileStorageNotFoundError,
@@ -154,7 +153,6 @@ export class ProjectLayoutRefusedError extends Error {
   }
 }
 
-/** Reserved dashboard fields are authored through the revisioned Board boundary. */
 export class PersonalBoardMoveConflict extends Error {
   constructor(
     message = 'The personal Board and Project copy have changed since the move began. Both copies were retained. Inspect them before moving again.',
@@ -163,13 +161,20 @@ export class PersonalBoardMoveConflict extends Error {
   }
 }
 
-export class PersonalBoardAuthoringRequired extends Error {
+export function hasSavedDashboard(config: LayoutConfig['config']): boolean {
+  return (
+    config.dashboard !== undefined || config.dashboardProposal !== undefined
+  );
+}
+
+export class SavedContentConflict extends Error {
   constructor() {
-    super('Use the Board editor or proposal API to author a dashboard.');
+    super(
+      'Saved dashboards and proposals stay in their original layout. Inspect saved content to copy the JSON.',
+    );
   }
 }
 
-/** A Board the caller asked to create under a slug it already owns. */
 /** #5463: an order that names an app twice, or one the person does not hold. */
 export class PersonalLayoutOrderError extends Error {
   constructor(message: string) {
@@ -303,6 +308,7 @@ export class PersonalLayoutService {
     source: LayoutConfig,
     input: { slug: string; name?: string; subject?: LayoutSubject },
   ): Promise<LayoutConfig> {
+    if (hasSavedDashboard(source.config)) throw new SavedContentConflict();
     return withPersonalLayoutOperation(this.#store, owner, input.slug, () =>
       this.#store.mutateOwnedLayout(owner, input.slug, (current) => {
         if (current) throw new PersonalLayoutConflictError(input.slug);
@@ -438,39 +444,16 @@ export class PersonalLayoutService {
               `Layout '${layoutSlug}' not found`,
             );
           }
-          if (
-            patch.config &&
-            (current.config.dashboard ||
-              current.config.dashboardProposal ||
-              'dashboard' in patch.config ||
-              'dashboardProposal' in patch.config)
-          )
-            throw new PersonalBoardAuthoringRequired();
+          if (patch.config && hasSavedDashboard(current.config))
+            throw new SavedContentConflict();
           // `current` is the store's defensive copy; spreading it rather than
           // assigning into it keeps that true for the store's own immutability
           // check on the way out.
-          const updated = {
+          return {
             ...current,
             ...definedFields(patch),
             updatedAt: now,
           };
-          if (
-            current.config.dashboard &&
-            (patch.name !== undefined || patch.description !== undefined)
-          ) {
-            const dashboard = personalBoardDefinitionSchema.parse(
-              current.config.dashboard,
-            );
-            updated.config = {
-              ...updated.config,
-              dashboard: {
-                ...dashboard,
-                name: patch.name ?? dashboard.name,
-                description: patch.description ?? dashboard.description,
-              },
-            };
-          }
-          return updated;
         },
       );
     } catch (error) {
@@ -535,10 +518,7 @@ export class PersonalLayoutService {
   ): Promise<LayoutConfig | undefined> {
     const board = this.get(owner, layoutSlug);
     if (board === undefined) return undefined;
-    if (board.config.dashboardProposal !== undefined)
-      throw new PersonalLayoutConflictError(
-        'Apply or dismiss the Board proposal before moving it to a Project.',
-      );
+    if (hasSavedDashboard(board.config)) throw new SavedContentConflict();
     const projectOwner: LayoutOwner = { kind: 'project', projectSlug };
     const project = this.#store.getProject(projectSlug);
     const layouts = this.#store.listOwnedLayouts(projectOwner);

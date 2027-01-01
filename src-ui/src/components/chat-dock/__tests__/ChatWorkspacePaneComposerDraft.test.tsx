@@ -1939,16 +1939,15 @@ test('the ambient dock publishes its open New chat draft, and a full-screen pane
   expect(seen.every((open) => open === false)).toBe(true);
 });
 
-test('a Personal Board draft opens one projectless chat picker and stays unsent after Agent selection', async () => {
+test('an unbound draft opens one projectless chat picker and stays unsent after Agent selection', async () => {
   renderDockedPane();
   let claimed = false;
   act(() => {
     claimed = requestProjectChat({
       projectSlug: null,
-      source: 'personal-board',
       composerDraft: {
         ...draft,
-        message: 'Use propose_personal_board for /boards/daily.',
+        message: 'Review my tasks across projects.',
       },
     });
   });
@@ -1957,7 +1956,7 @@ test('a Personal Board draft opens one projectless chat picker and stays unsent 
   const props = pickerProps.at(-1)!;
   expect(props.activeProjectSlug).toBeNull();
   expect(props.draftContext.items[0].messageLine).toBe(
-    'Use propose_personal_board for /boards/daily.',
+    'Review my tasks across projects.',
   );
   expect(createChatSession).not.toHaveBeenCalled();
   expect(sendMessage).not.toHaveBeenCalled();
@@ -1973,7 +1972,7 @@ test('a Personal Board draft opens one projectless chat picker and stays unsent 
   expect(updateChat).toHaveBeenCalledWith(
     'new-session',
     expect.objectContaining({
-      input: 'Use propose_personal_board for /boards/daily.',
+      input: 'Review my tasks across projects.',
     }),
   );
   expect(sendMessage).not.toHaveBeenCalled();

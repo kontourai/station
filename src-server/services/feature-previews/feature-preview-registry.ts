@@ -254,7 +254,7 @@ export class FeaturePreviewRegistry {
       id: 'apps-library',
       label: 'Apps library',
       description:
-        'Browse, search and personalize your Boards in an app launcher.',
+        'Find your saved views and apps, edit details and inspect saved content.',
     });
     this.rememberConsumer({
       id: 'native-attention-badge',

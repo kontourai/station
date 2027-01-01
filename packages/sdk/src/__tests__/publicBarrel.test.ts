@@ -49,7 +49,6 @@ const PUBLIC_QUERY_DOMAINS = [
   'peerEnrollments',
   'personalLayouts',
   'personNotifications',
-  'personalBoards',
   'customAppearance',
   'customAppearanceLibrary',
   'customAppearanceMutation',

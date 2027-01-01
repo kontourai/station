@@ -24,6 +24,7 @@ import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
+import { LayoutRecovery } from '../views/apps/SavedLayoutContent';
 import { layoutWorkspaceShape } from '../views/layout-workspace-shape';
 import { WorkspacePaneBindingUnavailable } from './WorkspacePaneBindingUnavailable';
 
@@ -186,7 +187,7 @@ export function LayoutWorkspacePane({
       />
     );
 
-  const noun = key.kind === 'board' ? 'Board' : 'Layout';
+  const noun = key.kind === 'board' ? 'View' : 'Layout';
   const listPending = board
     ? boards.isLoading
     : projects.isLoading || (projectMeta !== undefined && layouts.isLoading);
@@ -234,7 +235,7 @@ export function LayoutWorkspacePane({
         label={`${noun} not found`}
         description={
           board
-            ? 'This Board no longer exists. A Board that was moved into a project is listed under that project.'
+            ? 'Check your access. If this view moved into a project, open it there.'
             : 'This Layout no longer exists, or its project does.'
         }
       />
@@ -294,6 +295,7 @@ export function LayoutWorkspacePane({
       layout={layout}
       {...(project ? { boundProjectSlug: projectSlug } : {})}
     >
+      <LayoutRecovery layout={record.data} />
       <LayoutRenderer
         layout={layout}
         {...(project ? { boundProjectSlug: projectSlug } : {})}

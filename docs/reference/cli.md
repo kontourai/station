@@ -1816,7 +1816,7 @@ yet. The command needs the `milestone-feed` Feature Preview
 Station, there is no such route and the command says so in one line. Agents in
 Station do not read the feed.
 
-### `board` and `boards`
+### `board`
 
 Read or arrange widgets on a Session or Task Board. Task Boards require the
 owning Project slug. Pin reads one block as JSON from `--data`, `--file`, or
@@ -1830,12 +1830,11 @@ station board read task "$TASK_ID" --project="$PROJECT_SLUG"
 station board pin session "$SESSION_ID" summary --file=summary.json
 station board move session "$SESSION_ID" summary --after=status
 station board unpin session "$SESSION_ID" summary
-station boards list
-station boards get "$BOARD_SLUG"
 ```
 
-`boards list` and `boards get` read the authenticated person's saved Personal
-Boards. All six commands return JSON.
+These commands return JSON. The separate `boards list` and `boards get`
+commands retired with Personal Boards. [Inspect your saved layout](../user/personal-boards.md)
+or use the [personal Layout API](api.md#personal-layouts).
 
 ### `conversation`
 

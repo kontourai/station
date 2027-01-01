@@ -285,7 +285,7 @@ describe('a Board as a pane', () => {
         instance={instanceFor({ kind: 'board', layoutId: LAYOUT })}
       />,
     );
-    expect(screen.getByText('Board not found')).toBeTruthy();
+    expect(screen.getByText('View not found')).toBeTruthy();
     expect(screen.queryByTestId('layout-renderer')).toBeNull();
     expect(sdk.calls).toContain('board:');
     expect(sdk.calls).not.toContain('board:my-board');
@@ -298,8 +298,8 @@ describe('a Board as a pane', () => {
         instance={instanceFor({ kind: 'board', layoutId: LAYOUT })}
       />,
     );
-    expect(screen.getByRole('status', { name: 'Loading Board' })).toBeTruthy();
-    expect(screen.queryByText('Board not found')).toBeNull();
+    expect(screen.getByRole('status', { name: 'Loading View' })).toBeTruthy();
+    expect(screen.queryByText('View not found')).toBeNull();
   });
 });
 
