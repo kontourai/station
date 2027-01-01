@@ -763,6 +763,23 @@ observed snapshot. The same change can appear on multiple Tasks. Never sum
 their counts. Missing evidence stays unknown. A zero count means no observed
 waits for that change. Room publications currently omit both kinds of evidence.
 
+### Private review views
+
+The Work map preview composes Project pickers, an order, a filter, evidence
+and a Task action. The principal’s Layout stores references and settings in
+`config.workReview`. One Project also sets the Layout subject. Two Projects
+have separate observations and rankings, with no single Layout subject.
+The host checks each Project on every open and rechecks the Task on navigation.
+Keep observations, Task titles and proposed answers out of the saved definition.
+
+A custom visualization belongs in an installed pane package. Its host must
+check the app capability, installation, Layout admission and pane availability.
+Opening the app separately passes it no review data or additional authority.
+Task-specific destinations belong to #7169. Track installed pane identity
+and narrow layouts in #2995, app management in #5438, shell placement in
+#2993, operational layouts in #6047 and SDK host binding in #2780.
+Authored visual experiences (#3128 and #3136) are optional.
+
 ### Orbit draft migration
 
 The [standing-agents contract](../../packages/contracts/src/standing-agents.ts)

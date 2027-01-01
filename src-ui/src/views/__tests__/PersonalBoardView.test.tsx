@@ -49,6 +49,7 @@ const StationHttpError = vi.hoisted(
 );
 
 const boardQuery = vi.hoisted(() => ({
+  refetch: vi.fn(),
   state: {
     data: undefined as unknown,
     isLoading: false,
@@ -72,7 +73,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     <>{children}</>
   ),
   StationHttpError,
-  usePersonalLayoutQuery: () => ({ ...boardQuery.state, refetch: vi.fn() }),
+  usePersonalLayoutQuery: () => ({
+    ...boardQuery.state,
+    refetch: boardQuery.refetch,
+  }),
 }));
 
 const route = vi.hoisted(() => ({
@@ -276,4 +280,25 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     expect(screen.getByText('Could not open this Board')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
+});
+
+test('a cached private definition stays hidden until admission and remains hidden on refusal', () => {
+  const data = {
+    slug: 'mine',
+    name: 'Private plan',
+    config: { workReview: { version: 1 } },
+  };
+  boardQuery.refetch.mockClear();
+  boardQuery.state = { data, isLoading: false, error: undefined };
+  const ui = render(<PersonalBoardView boardSlug="mine" />);
+  expect(
+    screen.getByRole('status', { name: 'Checking private view' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Private plan')).toBeNull();
+  expect(boardQuery.refetch).toHaveBeenCalledTimes(1);
+  boardQuery.state.error = new StationHttpError(403);
+  ui.rerender(<PersonalBoardView boardSlug="mine" />);
+  expect(screen.getByText('Private view unavailable')).toBeTruthy();
+  expect(screen.queryByText('Private plan')).toBeNull();
+  expect(screen.queryByTestId('layout-renderer')).toBeNull();
 });

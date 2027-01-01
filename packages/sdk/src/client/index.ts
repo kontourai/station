@@ -109,7 +109,11 @@ export * from './milestone-feed';
 export * from './orchestration';
 export * from './peer-enrollments';
 export * from './personal-boards';
-export { listPersonalLayouts } from './personal-layouts';
+export {
+  createPersonalLayout,
+  getPersonalLayout,
+  listPersonalLayouts,
+} from './personal-layouts';
 export { getPluginHeaders } from './plugin-headers';
 export {
   createPluginTelemetry,

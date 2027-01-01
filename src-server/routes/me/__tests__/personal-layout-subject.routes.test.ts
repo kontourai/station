@@ -701,3 +701,51 @@ test('only the owner can delete a policy-hidden personal layout', async () => {
     'shared',
   ]);
 });
+
+test('private work review arrangements keep their owner across Project bindings and policy loss', async () => {
+  const { request, store, source, policy, setRole } = await harness();
+  setRole('admin');
+  const first = { id: 'p-id', slug: 'p' };
+  for (const projects of [[first], [first, { id: 'q-id', slug: 'q' }]]) {
+    const slug = `review-${projects.length}`;
+    const workReview = {
+      version: 1,
+      projects,
+      order: 'oldest-first',
+      presentation: 'grouped',
+      rankedOnly: false,
+      evidence: true,
+    };
+    const layout = {
+      slug,
+      name: 'My review',
+      ...(projects.length === 1 ? { subject } : {}),
+      config: { workReview },
+    };
+    expect((await request('/layouts', 'POST', layout)).status).toBe(201);
+    const { data } = await readJson<{ data: LayoutConfig }>(
+      await request(`/layouts/${slug}`),
+    );
+    expect(data.owner).toEqual({ kind: 'principal', principal: alice });
+    expect(data.subject).toEqual(layout.subject);
+    expect(data.config).toEqual({ workReview });
+    expect(
+      (await request(`/layouts/${slug}`, 'GET', undefined, 'bob')).status,
+    ).toBe(404);
+  }
+  const list = await readJson<{
+    data: { slug: string; personalOnly?: boolean }[];
+  }>(await request('/layouts'));
+  expect(list.data.map((item) => item.personalOnly)).toEqual([true, true]);
+  expect(
+    (await request('/layouts/review-2/promote', 'POST', { projectSlug: 'p' }))
+      .status,
+  ).toBe(409);
+  expect(store.listLayouts('p').map((layout) => layout.slug)).toEqual([
+    'shared',
+  ]);
+  expect(store.getLayout('p', 'shared')).toEqual(source);
+  await policy('off');
+  expect((await request('/layouts/review-1')).status).toBe(404);
+  expect((await request('/layouts/review-2')).status).toBe(200);
+});
