@@ -187,10 +187,22 @@ test('open reconstructs ownership from the naming index without promoting histor
       stationDelegationProvenance: 'caller-derived',
     }),
   );
+  store.appendEvent({
+    eventId: 'exact-configured',
+    threadId: 'exact',
+    sessionId: 'exact',
+    provider: 'claude',
+    method: 'session.configured',
+    createdAt: at,
+    metadata: { parentConversationId: 'conversation' },
+  });
   const expected = readEdges(path);
   store.close();
   const db = new DatabaseSync(path);
-  db.exec('DELETE FROM orchestration_session_ownership');
+  // A later claim for the same child must not hide its missing start.
+  db.exec(
+    "DELETE FROM orchestration_session_ownership WHERE event_id <> 'exact-configured'",
+  );
   db.close();
   const reopened = new EventStore(path);
   try {
@@ -200,6 +212,7 @@ test('open reconstructs ownership from the naming index without promoting histor
     ).toEqual([
       { childId: 'legacy', binding: 'claimed' },
       { childId: 'exact', binding: 'verified' },
+      { childId: 'exact', binding: 'claimed' },
     ]);
   } finally {
     reopened.close();
