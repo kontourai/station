@@ -48,15 +48,8 @@ async function library(home: string) {
   }
   return {
     request,
-    async add(name: string) {
+    async add(name: string, content: string) {
       const filename = `${name}.md`;
-      const content = await readFile(
-        new URL(
-          `../../../../examples/task-updates/${filename}`,
-          import.meta.url,
-        ),
-        'utf8',
-      );
       const response = await request('import', 201, 'POST', {
         files: [{ filename, content }],
       });
@@ -135,7 +128,16 @@ test('the two manual Skills substitute through import and preview, and removal l
 
     const skills = await library(home);
     await skills.request(milestone, 404);
-    await skills.add(milestone);
+    await skills.add(
+      milestone,
+      await readFile(
+        new URL(
+          '../../../../examples/task-updates/kontour-milestone.md',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
     const original = await skills.preview(milestone);
     expect(original.content).toContain(
       'Draft for review\nParser accepts 10,001 rows.\nEvidence — Boundary test passed at revision 7.\nRemaining — Check the route.',
@@ -153,7 +155,16 @@ test('the two manual Skills substitute through import and preview, and removal l
       'Private review',
     );
     await skills.request(milestone, 200, 'DELETE');
-    await skills.add(handoff);
+    await skills.add(
+      handoff,
+      await readFile(
+        new URL(
+          '../../../../examples/task-updates/private-handoff.md',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    );
     const replacement = await skills.preview(handoff);
     expect(replacement.content).toContain(
       'Private handoff\nCheck next — Check the route.\nLast observation — Parser accepts 10,001 rows.\nSource — Boundary test passed at revision 7.',
