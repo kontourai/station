@@ -649,12 +649,16 @@ describe('the Nightly source gate workflow', () => {
     expect(ci.on).toHaveProperty('merge_group');
     expect(ci.on).toHaveProperty('push', { branches: ['main'] });
     const statics = ci.jobs['fast-checks-statics'];
-    expect(statics.name?.replace(`\${{ matrix.part }}`, 'statics')).toBe(
-      STATICS_JOB,
+    const journeysJob = ci.jobs['fast-checks-journeys'];
+    expect(statics.name).toBe(STATICS_JOB);
+    expect(journeysJob.name).toBe('fast-checks journeys');
+    const staticsSteps = statics.steps ?? [];
+    const journeysSteps = journeysJob.steps ?? [];
+    const [laneStepName, journeysStepName] = RECEIPT_STEPS;
+    const lane = staticsSteps.find((step) => step.name === laneStepName);
+    const journeys = journeysSteps.find(
+      (step) => step.name === journeysStepName,
     );
-    const ciSteps = statics.steps ?? [];
-    const named = (name: string) => ciSteps.find((step) => step.name === name);
-    const [lane, journeys] = RECEIPT_STEPS.map(named);
     expect(lane?.run).toBe('npm run ci:fast');
     expect(lane?.env?.STATION_CI_FAST_SCOPE).toBe(FAST_SCOPE_STATICS);
     // Statics caps the aggregate at one compiler even when its runner
@@ -667,12 +671,12 @@ describe('the Nightly source gate workflow', () => {
         'github.event.merge_group.head_sha || github.sha',
       ),
     });
-    // Chromium is installed before either step, as in the Nightly gate.
-    const install = ciSteps.findIndex((step) =>
+    // Chromium is installed before browser journeys, as in the Nightly gate.
+    const install = journeysSteps.findIndex((step) =>
       step.name?.startsWith('Install Chromium'),
     );
     expect(install).toBeGreaterThanOrEqual(0);
-    expect(install).toBeLessThan(ciSteps.indexOf(lane as Step));
+    expect(install).toBeLessThan(journeysSteps.indexOf(journeys as Step));
     const staticsCommands = FAST_STATIC_COMMANDS.map(
       ([command, args]) =>
         `${command === process.execPath ? 'node' : command} ${[args].flat().join(' ')}`,
