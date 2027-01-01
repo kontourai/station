@@ -19619,7 +19619,7 @@ export function configureRuntimeRoutes(
       putAwayCutOffChats: (c, conversationIds) =>
         attentionProjection.acknowledgeCutOffChats(
           conversationIds,
-          conversationReadAuthorityForRequest(c.req.raw),
+          conversationReadAuthorityForContext(c),
         ),
       ...(jobOwnership
         ? {

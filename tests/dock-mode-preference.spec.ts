@@ -360,19 +360,26 @@ test.describe('Dock Mode Preference', () => {
         exact: true,
       })
       .click();
-    await expect(dock).toBeHidden();
+    const showChats = dock.getByRole('button', {
+      name: 'Show Chats',
+      exact: true,
+    });
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
     // The page takes the room, and the button says where the panel is now.
     expect((await content.boundingBox())!.height).toBeGreaterThan(withBar + 20);
     await expect(page.getByText(/^The bottom panel opens here/)).toBeVisible();
 
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect(dock).toBeHidden();
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
     await expect(page.getByText(/^The bottom panel opens here/)).toHaveCount(0);
     await toggle.click();
     await expect(bar).toBeVisible();
     await toggle.click();
-    await expect(dock).toBeHidden();
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
 
     await page.goto('/settings?view=chat');
     const setting = page.getByRole('switch', {
