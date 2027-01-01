@@ -39,9 +39,22 @@ adjust it in place. In Chat and Appearance, search shows only matching
 controls. If the only match needs a different device, Settings tells you
 where to find it. Clear the search to return to the section you were reading.
 
-Open **Notifications → Device alerts** to choose which alerts interrupt each
-paired device. Select **Hide content on the lock screen** to keep alert text
-private. Changing the alert level keeps that choice. If a change is uncertain,
+In **Notifications**, **Agent notifications** sets the default for alerts
+sent by agents. A saved **Off** still mutes those alerts. Chats and
+automations can still alert you. An individual
+agent’s setting takes priority over the Project’s setting, which takes
+priority over the Station default.
+
+**Quiet hours** silence phone and desktop alerts in the displayed time zone.
+You can let urgent requests through. With the **Notification inbox** preview
+on, the same agent default applies to in-app pop-ups. Under **Pop-ups and
+phone alerts**, **Show alerts** can further limit pop-ups on
+this device. Sounds have their own setting.
+
+Open **Device alerts** to choose which alerts interrupt each paired device.
+**Everything** keeps mutes and quiet hours in effect. Select **Hide content
+on the lock screen** to keep alert text private. Changing the alert level
+keeps that choice. If a change is uncertain,
 choose **Reload settings** to check what Station saved before trying again.
 
 In **Notifications**, browser Web Push reflects the selected Station’s
@@ -337,10 +350,16 @@ reply ends with a line saying where your message went:
   starts nothing.
 - **Proposed Tasks**: new work appears on a card under the reply, one row per
   Task with its title, Agent, and whether it runs in the Project folder or its
-  own worktree. Press **Start** on a row or **Start all**. Three separate
-  requests in one message become three rows.
+  own worktree. Press **Start** on a row or **Start all**.
 - **Sent to Task**: a follow-up about work a coordinator Task is already
   doing goes to that Task's chat, and the reply links the Task.
+
+Describe priorities and grouping in your request. For example, ask to
+keep a fix and its documentation together. To reuse guidance across new
+Project chats and Tasks, put it in **General → Instructions for agents**.
+Anyone with permission to edit the brief can change it. Review the proposed
+grouping before starting. Keep **Start without asking** off to require a
+decision on new proposals.
 
 To act on a recent answer to your own request, choose **Propose Task**
 under the answer in `#general`. Enter a title, edit **First message** to

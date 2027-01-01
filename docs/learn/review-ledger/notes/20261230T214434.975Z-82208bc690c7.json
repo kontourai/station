@@ -1,0 +1,7 @@
+{
+  "revision": "adf5056d6a327e2fc1d29fa47f2e5a233f606dde",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the combined active transcript and Session Detail changes. The reader selects the same conversation lineage and observes Station truncation and recovery floors independently. A gap still withholds rows until the window recovers. The last raw error for each turn still determines the failure card, and Continue still requires the window’s eligibility fact. No change to history retry, send controls, or connection authority.","inputs":["docs/design/chat-composer.md","src-ui/src/hooks/orchestration/useActiveChatTranscript.ts"]}
+  ]
+}

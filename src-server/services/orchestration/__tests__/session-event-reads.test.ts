@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { EventStore } from '../event-store.js';
@@ -466,6 +467,89 @@ describe('SessionEventReads session window sequence space', () => {
       }
     },
   );
+
+  test('seeks the selected turns in sequence order across a capped recovery window', async () => {
+    const store = createStore();
+    const threadId = 'turn-range';
+    const base = {
+      threadId,
+      provider: 'claude' as const,
+      createdAt: '2026-09-29T00:00:00.000Z',
+    };
+    const start = (eventId: string, turnId: string) =>
+      store.appendEvent({
+        ...base,
+        eventId,
+        turnId,
+        method: 'turn.started',
+        prompt: 'go',
+      });
+    const delta = (eventId: string, turnId: string) =>
+      store.appendEvent({
+        ...base,
+        eventId,
+        turnId,
+        method: 'content.text-delta',
+        itemId: 'reply',
+        delta: eventId,
+      });
+    try {
+      seedRoot(store, threadId);
+      // Tied starts select z, z, y. The first y event predates both turns.
+      start('older', 'a');
+      delta('early', 'y');
+      start('first', 'z');
+      delta('no-start', 'x');
+      start('second', 'y');
+      start('repeat', 'z');
+      const chunks = Array.from({ length: 150 }, (_, i) => `chunk-${i}`);
+      for (const id of chunks) delta(id, 'z');
+      delta('late', 'y');
+      delta('unselected', 'a');
+
+      const reads = readsFor(store, threadId);
+      const read = (cursor?: string) =>
+        reads.readSessionEventWindow(threadId, {
+          authority: INTERNAL_SESSION_READ_SCOPE,
+          turnLimit: 3,
+          cursor,
+        });
+      const db = (store as unknown as { db: DatabaseSync }).db;
+      const prepare = vi.spyOn(db, 'prepare');
+      const first = await read();
+      const sql = prepare.mock.calls.find(([query]) =>
+        query.includes('FROM orchestration_events marker'),
+      )?.[0];
+      prepare.mockRestore();
+      expect(sql).toBeDefined();
+      const plan = db
+        .prepare(`EXPLAIN QUERY PLAN ${sql}`)
+        .all()
+        .map((row) => row.detail)
+        .join(' ');
+      expect(plan).toContain('idx_events_thread_turn_sequence');
+      expect(plan).toContain(
+        'idx_events_thread (thread_id=? AND sequence>? AND sequence<?)',
+      );
+      expect(plan).not.toContain('TEMP B-TREE FOR ORDER BY');
+
+      expect(first?.events).toHaveLength(150);
+      expect(first?.nextCursor).toBeDefined();
+      const rest = await read(first!.nextCursor);
+      expect(
+        [...first!.events, ...rest!.events].map(({ event }) => event.eventId),
+      ).toEqual(['early', 'first', 'second', 'repeat', ...chunks, 'late']);
+      expect(rest?.nextCursor).toBeDefined();
+      const older = await read(rest!.nextCursor);
+      expect(older?.events.map(({ event }) => event.eventId)).toEqual([
+        'older',
+        'unselected',
+      ]);
+      expect(older?.hasMore).toBe(false);
+    } finally {
+      store.close();
+    }
+  });
 
   test('a capped newest window tells both readers its turn start is detached', async () => {
     const store = createStore();

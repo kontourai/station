@@ -53,6 +53,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     sdk.calls.push(`board:${slug ?? ''}`);
     return {
       data: slug ? sdk.boardRecords[slug] : undefined,
+      isFetchedAfterMount: true,
       isLoading: false,
       isError: false,
       refetch: vi.fn(),
@@ -238,6 +239,21 @@ afterEach(() => {
 });
 
 describe('a Board as a pane', () => {
+  test('a reused slug cannot substitute a different private review in a dock', () => {
+    sdk.boardRecords['my-board'] = {
+      id: OTHER_LAYOUT,
+      slug: 'my-board',
+      config: { workReview: { version: 1 } },
+    };
+    render(
+      <LayoutWorkspacePane
+        instance={instanceFor({ kind: 'board', layoutId: LAYOUT })}
+      />,
+    );
+    expect(screen.getByText('Private view unavailable')).toBeTruthy();
+    expect(renderer.layouts).toHaveLength(0);
+  });
+
   /**
    * Reverting the renderer to read the record by ID (or by the dock's
    * project) reds the first assertion: the SDK's read is slug-keyed, and the

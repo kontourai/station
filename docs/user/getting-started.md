@@ -1008,6 +1008,24 @@ on All Tasks opens your saved reminders and linked work. Choose a Project
 first to use its saved grouping. Choose **Open room** for a Task’s
 conversation or **Plan** for the goal and decisions.
 
+With **Work map** on, choose **Review blocked Tasks…** from an answer’s
+actions in Project chat or from All Tasks. Choose one or two Projects.
+Station checks the first 50 Tasks in each and marks incomplete results.
+Open a Task to check the recorded blocker in its conversation.
+
+**Ranking** proposes a Task in each Project using the recorded wait time
+or the number of readable chats waiting on a linked change. Tasks without
+enough evidence stay separate in the grouped view. **Presentation** switches
+between groups and a compact list using the same result. Neither choice
+starts a model turn, assigns work or grants access. Choose **Refresh** to
+read current work again.
+
+You can close the answer without saving. **Save as my view** keeps the
+Project references and display choices under your account. Each visit checks
+access and reads the work again. To keep another arrangement, change the
+settings and choose **Save a private copy**. A separate installed app opens
+on its own. If it disappears, you can still inspect the Tasks in your view.
+
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
 when the review pane is available. Tracker and knowledge links find related

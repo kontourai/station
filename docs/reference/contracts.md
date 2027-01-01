@@ -226,6 +226,19 @@ become client input or grant execution authority. Older turns without the field
 retain origin-based fallback, while an unrecognized present policy fails closed
 to background admission.
 
+### Chat identity across clients
+
+The durable conversation ID is the inventory row’s `id`, the API and SDK
+`conversationId`, and the paired MCP server’s `chatId`. A Session describes
+one execution of that chat. The current Session can change after a handoff.
+A fork or delegation creates a separate chat with its own ID. Keep the
+observed Session and turn together when steering or interrupting work.
+
+A runtime inventory request can return `ConversationListItem.archived` and
+`delegated` for the selected Session. An omitted field means unknown.
+Archival refers to retention storage. Delegation describes how work started
+and grants no authority to control it.
+
 ### Delegated execution ownership
 
 `AgentDelegationContext.parentSessionId` identifies the initiating execution
@@ -757,6 +770,23 @@ The draft carries no package identity, live work, transcript or authority.
 Use [the private draft endpoint](api.md#personal-work-map) with
 `SaveWorkReviewDraft` and the revision from `WorkReviewDraftState`.
 A draft stays separate from the plugin manifest and local review binding.
+
+### Private review views
+
+The Work map preview composes Project pickers, an order, a filter, evidence
+and a Task action. The principal’s Layout stores references and settings in
+`config.workReview`. One Project also sets the Layout subject. Two Projects
+have separate observations and rankings, with no single Layout subject.
+The host checks each Project on every open and rechecks the Task on navigation.
+Keep observations, Task titles and proposed answers out of the saved definition.
+
+A custom visualization belongs in an installed pane package. Its host must
+check the app capability, installation, Layout admission and pane availability.
+Opening the app separately passes it no review data or additional authority.
+Task-specific destinations belong to #7169. Track installed pane identity
+and narrow layouts in #2995, app management in #5438, shell placement in
+#2993, operational layouts in #6047 and SDK host binding in #2780.
+Authored visual experiences (#3128 and #3136) are optional.
 
 ### Orbit draft migration
 

@@ -607,6 +607,8 @@ export interface LayoutPresentationReadFields {
 }
 
 export interface LayoutMetadata {
+  /** Personal list response only. Moving this Layout to a Project is refused. */
+  personalOnly?: true;
   origin?: LayoutConfig['origin'];
   subject?: LayoutSubject;
   id: string;

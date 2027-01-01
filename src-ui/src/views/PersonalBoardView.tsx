@@ -17,18 +17,15 @@ import { describeStationFailure } from '../utils/stationFailure';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import { PersonalBoardWorkspace } from './personal-board/PersonalBoardWorkspace';
 import { AgentSetup } from './plugin-management/AgentSetup';
+import { SavedWorkReview } from './work-follow-up/SavedWorkReview';
 
 /** Dashboard authoring and legacy Layout tabs share one principal-owned Board.
  * Legacy panes keep their navigation and refresh controls; neither host launches
  * Project-bound prompts from a Board without a Project capability context.
  */
 export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
-  const {
-    data: board,
-    isLoading,
-    error,
-    refetch,
-  } = usePersonalLayoutQuery(boardSlug);
+  const query = usePersonalLayoutQuery(boardSlug);
+  const { data: board, isLoading, error, refetch } = query;
   const [refreshKey, setRefreshKey] = useState(0);
   const [authoring, setAuthoring] = useState(false);
   const activeTabId = useNavigation((state) => state.activeTab);
@@ -69,6 +66,9 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
       />
     );
   }
+
+  if (board?.config?.workReview !== undefined)
+    return <SavedWorkReview query={query} slug={boardSlug} />;
 
   const activeTab =
     layout.tabs.find((tab: { id: string }) => tab.id === activeTabId) ??

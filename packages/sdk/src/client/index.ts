@@ -45,6 +45,7 @@ export * from './cli-session-groups';
 export { setClientOriginResolver } from './client-origin.js';
 export * from './cloud-move';
 export { createConnectedAppResource } from './connected-app-resource';
+export { resolveChatOpen } from './conversation-open';
 export * from './conversationStationHandoff';
 export * from './conversations';
 export * from './custom-appearance';
@@ -108,7 +109,11 @@ export * from './milestone-feed';
 export * from './orchestration';
 export * from './peer-enrollments';
 export * from './personal-boards';
-export { listPersonalLayouts } from './personal-layouts';
+export {
+  createPersonalLayout,
+  getPersonalLayout,
+  listPersonalLayouts,
+} from './personal-layouts';
 export { getPluginHeaders } from './plugin-headers';
 export {
   createPluginTelemetry,

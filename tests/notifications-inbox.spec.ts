@@ -464,6 +464,80 @@ async function capture(page: Page, testInfo: TestInfo, name: string) {
   }
 }
 
+// Short enough to stay on one line even in the phone bell.
+const commandLines = [
+  'echo 1',
+  'echo 2',
+  'echo 3',
+  'echo 4',
+  'echo 5',
+  'echo 6',
+];
+
+async function expectCommandLines(request: Locator, count: 4 | 6) {
+  const command = request.locator('.exact-request__command');
+  await expect(command).toBeVisible();
+  const layout = await command.evaluate(async (node) => {
+    await document.fonts.ready;
+    const text = node.firstChild;
+    if (!(text instanceof Text) || text !== node.lastChild)
+      throw new Error('Expected plain command text');
+    const box = node.getBoundingClientRect();
+    const range = document.createRange();
+    const visible: string[] = [];
+    const positions = new Set<number>();
+    const partial: string[] = [];
+    let offset = 0;
+    for (const line of text.data.split('\n')) {
+      range.setStart(text, offset);
+      range.setEnd(text, offset + line.length);
+      offset += line.length + 1;
+      for (const rect of range.getClientRects()) {
+        if (!rect.width || !rect.height) continue;
+        if (rect.top >= box.bottom - 1 || rect.bottom <= box.top + 1) continue;
+        if (rect.top < box.top - 1 || rect.bottom > box.bottom + 1)
+          partial.push(line);
+        visible.push(line);
+        positions.add(Math.round(rect.top));
+      }
+    }
+    return {
+      text: text.data,
+      visible,
+      lines: positions.size,
+      partial,
+      overflows: node.scrollHeight > node.clientHeight,
+    };
+  });
+  expect(layout).toEqual({
+    text: commandLines.join('\n'),
+    visible: commandLines.slice(0, count),
+    lines: count,
+    partial: [],
+    overflows: count === 4,
+  });
+  if (count === 4) await expect(command).toHaveCSS('overflow-y', 'hidden');
+}
+
+async function checkGrantMenu(page: Page, request: Locator, locked: boolean) {
+  const label = 'Allow for this session';
+  await request.getByRole('button', { name: label, exact: true }).click();
+  const menu = page.getByRole('menu', { name: label });
+  const grant = menu.getByRole('menuitem', { name: label, exact: true });
+  await expect(grant).toBeVisible();
+  if (locked) {
+    await expect(grant).toBeDisabled();
+    await expect(grant).toHaveAccessibleDescription('Show all first');
+    await expect(grant).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(grant).toBeVisible();
+  } else {
+    await expect(grant).toBeEnabled();
+  }
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+}
+
 async function viewportWidth(locator: Locator) {
   return locator.evaluate((node) => ({
     client: node.clientWidth,
@@ -793,6 +867,62 @@ for (const width of [1440, 390]) {
         ).toBeDisabled();
         await capture(page, testInfo, `bell-clamped-${width}-${theme}`);
       });
+
+      for (const surface of ['page', 'bell'] as const) {
+        test(`the ${surface} shows four whole lines and locks both grants while clipped`, async ({
+          page,
+        }) => {
+          const { decisions } = await fixture(page, {
+            command: commandLines.join('\n'),
+            settleApproval: surface === 'bell',
+          });
+          await openPage(page, '/inbox');
+          if (surface === 'bell')
+            await page.getByRole('button', { name: BELL_3 }).click();
+          const view = page.locator(
+            surface === 'bell' ? '.notification-history' : '.inbox-page',
+          );
+          const request = view
+            .locator('article')
+            .filter({ hasText: 'Check the report changes' });
+          const button = (name: string) =>
+            request.getByRole('button', { name, exact: true });
+          const once = button('Allow once');
+          const deny = button('Deny');
+          await expect(button('Show all')).toBeVisible();
+          await expectCommandLines(request, 4);
+          await expect(deny).toBeEnabled();
+          await expect(once).toHaveJSProperty('disabled', true);
+          await checkGrantMenu(page, request, true);
+          expect(decisions).toEqual([]);
+
+          await button('Show all').click();
+          await expectCommandLines(request, 6);
+          await expect(once).toBeEnabled();
+          await checkGrantMenu(page, request, false);
+
+          await button('Show less').click();
+          await expectCommandLines(request, 4);
+          await expect(once).toHaveJSProperty('disabled', true);
+          await checkGrantMenu(page, request, true);
+          expect(decisions).toEqual([]);
+          await deny.click();
+          const receipt = request.getByRole('status');
+          await expect(receipt).toBeVisible();
+          await expect(receipt).toHaveText('Denied. Open chat');
+          await expect(
+            receipt.getByRole('link', { name: 'Open chat', exact: true }),
+          ).toHaveAttribute('href', '/?chat=review-build&dock=open');
+          expect(decisions).toEqual([
+            expect.objectContaining({
+              decision: 'decline',
+              threadId: exact.threadId,
+              requestId: exact.requestId,
+              expectedRequestEventId: exact.requestEventId,
+            }),
+          ]);
+        });
+      }
 
       test('captures the paused feedback writer action and menu', async ({
         page,

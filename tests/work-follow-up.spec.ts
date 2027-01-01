@@ -1,7 +1,11 @@
 import { join, resolve } from 'node:path';
-import { expect } from '@playwright/test';
+import { expect, mergeTests } from '@playwright/test';
 import { build } from 'esbuild';
+import { test as authenticated } from './helpers/authenticated-request';
+import { resolveE2EApiBase } from './helpers/e2e-target';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { installPluginWithConsent } from './helpers/install-plugin';
+import { writePreviewFixture } from './helpers/preview-write';
 
 const root = resolve('.');
 let script: string;
@@ -500,3 +504,173 @@ for (const width of [320, 390, 1440]) {
     });
   }
 }
+
+const managed = mergeTests(authenticated, test);
+managed(
+  'blocked Task review saves a private view, opens a separate installed pane and survives removal',
+  async ({ page, authenticatedRequest: api }, testInfo) => {
+    managed.setTimeout(180_000);
+    const base = resolveE2EApiBase();
+    const project = `review-${Date.now()}`;
+    const title = 'Verify public research citations';
+    const previewUrl = `${base}/api/feature-previews`;
+    const previews = await api.get(previewUrl);
+    expect(previews.ok()).toBeTruthy();
+    const { data: offered }: { data: { id: string; enabled: boolean }[] } =
+      await previews.json();
+    async function set(id: string, enabled: boolean) {
+      const response = await writePreviewFixture(() =>
+        api.put(`${previewUrl}/${id}`, { data: { enabled } }),
+      );
+      expect(response.status(), await response.text()).toBe(200);
+    }
+    const changed: string[] = [];
+    let taskId: string | undefined;
+    let appSlug: string | undefined;
+    let savedSlug: string | undefined;
+    let installed = false;
+    let created = false;
+    const plugin = 'review-companion';
+    const uninstall = async () => {
+      const response = await api.delete(
+        `${base}/api/registry/plugins/${plugin}`,
+      );
+      expect(response.ok(), await response.text()).toBeTruthy();
+      installed = false;
+    };
+    try {
+      for (const id of ['work-follow-up', 'pane-apps']) {
+        const preview = offered.find((item) => item.id === id);
+        expect(preview).toBeDefined();
+        if (!preview?.enabled) {
+          await set(id, true);
+          changed.push(id);
+        }
+      }
+      const result = await installPluginWithConsent(
+        base,
+        resolve('tests/fixtures/review-companion'),
+      );
+      expect(result.success).toBe(true);
+      installed = true;
+      const added = await api.post(`${base}/api/me/layouts/from-plugin-pane`, {
+        data: { plugin, paneId: 'pane:plugin%3Areview-companion:notes' },
+      });
+      expect(added.status(), await added.text()).toBe(201);
+      const app = (await added.json()).data;
+      appSlug = app.slug;
+      const projectResponse = await api.post(`${base}/api/projects`, {
+        data: { slug: project, name: 'Research' },
+      });
+      expect(projectResponse.status()).toBe(201);
+      created = true;
+      const task = await api.post(`${base}/api/tasks`, {
+        data: { projectId: project, title },
+      });
+      expect(task.status()).toBe(201);
+      taskId = (await task.json()).data.id;
+      const blocked = await api.patch(`${base}/api/tasks/${taskId}/status`, {
+        data: { status: 'blocked' },
+      });
+      expect(blocked.status(), await blocked.text()).toBe(200);
+      await page.setViewportSize({ width: 1440, height: 960 });
+      await page.goto(`/tasks?project=${project}`);
+      const trigger = page.getByRole('button', {
+        name: 'Review blocked Tasks…',
+      });
+      await expect(trigger).toBeVisible({ timeout: 30_000 });
+      await trigger.press('Enter');
+      const review = page.getByRole('dialog', { name: 'Review blocked Tasks' });
+      await expect(
+        review.getByRole('button', { name: `Open Task ${title}` }),
+      ).toBeVisible();
+      await review
+        .getByRole('combobox', { name: 'Ranking' })
+        .selectOption('oldest-first');
+      const presentation = review.getByRole('combobox', {
+        name: 'Presentation',
+      });
+      await presentation.press('g');
+      await expect(presentation).toHaveValue('grouped');
+      await expect(review.getByText(/Wait time unknown/)).toBeVisible();
+      await review
+        .getByRole('combobox', { name: 'Separate app' })
+        .selectOption(app.id);
+      await review.getByRole('button', { name: 'Save as my view' }).click();
+      await review
+        .getByRole('textbox', { name: 'View name' })
+        .fill('My research');
+      const [save] = await Promise.all([
+        page.waitForResponse(
+          (r) =>
+            r.request().method() === 'POST' &&
+            new URL(r.url()).pathname === '/api/me/layouts',
+        ),
+        review.getByRole('button', { name: 'Save privately' }).click(),
+      ]);
+      expect(save.status()).toBe(201);
+      const saved = (await save.json()).data;
+      savedSlug = saved.slug;
+      expect(saved.subject).toEqual({ kind: 'project', projectSlug: project });
+      expect(JSON.stringify(saved)).not.toContain(title);
+      await review.getByRole('button', { name: 'Open saved view' }).click();
+      await expect(page).toHaveURL(new RegExp(`/boards/${saved.slug}$`));
+      const work = page.getByRole('region', { name: project });
+      await expect(
+        work.getByRole('button', { name: `Open Task ${title}` }),
+      ).toBeVisible();
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(
+          page.getByRole('combobox', { name: 'Presentation' }),
+        ).toHaveValue('grouped');
+        await expect(work.getByText(/Wait time unknown/)).toBeVisible();
+        expect(
+          await work.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        await page.screenshot({
+          path: testInfo.outputPath(`saved-${width}.png`),
+        });
+      }
+      await page.getByRole('button', { name: 'Open app', exact: true }).click();
+      await expect(
+        page
+          .getByRole('region', { name: 'Review checklist' })
+          .getByText(/^Chat dock (open|closed)$/),
+      ).toBeVisible({ timeout: 20_000 });
+      await uninstall();
+      await page.goto(`/boards/${saved.slug}`);
+      await expect(work.getByText(/Wait reason unknown/)).toBeVisible();
+      await expect(page.getByText(/App unavailable/)).toBeVisible();
+      await work.getByRole('button', { name: `Open Task ${title}` }).click();
+      await expect(page).toHaveURL(new RegExp(`/tasks/${taskId}[?]`));
+    } finally {
+      if (savedSlug)
+        expect
+          .soft((await api.delete(`${base}/api/me/layouts/${savedSlug}`)).ok())
+          .toBeTruthy();
+      if (appSlug)
+        expect
+          .soft([200, 404])
+          .toContain(
+            (await api.delete(`${base}/api/me/layouts/${appSlug}`)).status(),
+          );
+      if (installed) await uninstall();
+      if (taskId)
+        expect
+          .soft(
+            (
+              await api.patch(`${base}/api/tasks/${taskId}/status`, {
+                data: { status: 'canceled' },
+              })
+            ).ok(),
+          )
+          .toBeTruthy();
+      if (created)
+        expect
+          .soft((await api.delete(`${base}/api/projects/${project}`)).ok())
+          .toBeTruthy();
+      for (const id of changed.reverse()) await set(id, false);
+    }
+  },
+);

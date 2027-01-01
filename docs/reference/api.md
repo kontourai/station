@@ -4649,6 +4649,9 @@ read. Agents read and propose Boards instead.
 
 `GET /api/me/layouts` returns `{success: true, data: layouts}` for that owner,
 in the order the owner stored (below); Boards not in it follow by slug.
+For a private work review the list entry includes `personalOnly: true`.
+Clients should omit the move to Project action. Promotion of that review
+returns 409 and leaves the owner's Layout in place.
 
 ### Reorder my apps
 
@@ -10389,7 +10392,19 @@ external-engine approval.
 
 ### Global Conversation Lookup
 
+`GET /api/conversations?source=runtime` pages recorded conversations by ID
+across Agents. Keep the source on subsequent requests with `cursor` set to
+the previous `nextCursor`. The optional `archived` and `delegated` flags
+describe the selected execution. When `fileHistoryAvailable` is true, page
+`source=store&excludeRuntime=true` separately for personal chats without runtime history.
+A filtered page can be empty and still have a continuation.
+Omitting the source keeps the bounded mixed personal view. Older hosts may
+ignore the runtime selector and omit the availability flag.
+
 `GET /api/conversations/:id` returns `{success: true, data}` or 404 when not found.
+With `includeWorkspace=true`, authorized runtime lookups also request the
+observed workspace, linked pull requests and rename permission. Older hosts
+may omit these fields.
 The [lookup handler](../../src-server/routes/chat/conversations.ts) first resolves runtime-owned conversations under the request authority, returning
 404 when that read is denied. A successor Session ID must also pass the exact
 Session read check before returning its conversation and current execution

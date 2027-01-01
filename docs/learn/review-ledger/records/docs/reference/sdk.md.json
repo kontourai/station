@@ -1018,7 +1018,13 @@
 
     "packages/sdk/src/client/project-work-facts.ts",
 
-    "packages/sdk/src/__tests__/project-work-facts.test.ts"
+    "packages/sdk/src/__tests__/project-work-facts.test.ts",
+
+    "packages/sdk/src/client/conversation-open-parser.ts",
+
+    "packages/sdk/src/client/conversation-open.ts",
+
+    "packages/sdk/src/client/conversation-envelope.ts"
   ],
 
   "checks": [

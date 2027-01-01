@@ -32,6 +32,8 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadReplySignatureCustomization = () =>
   import('./ReplySignatureCustomization');
 
+const loadWorkReview = () =>
+  import('../../views/work-follow-up/WorkReviewDialog');
 const loadFollowUp = () =>
   import('../../views/work-follow-up/WorkEditor').then((m) => ({
     default: m.WorkEditor,
@@ -255,6 +257,7 @@ export default function TurnActionsMenu({
     | 'provenance'
     | 'reasoning'
     | 'customize'
+    | 'review'
     | 'follow'
   >('closed');
   const open = view === 'menu';
@@ -279,7 +282,7 @@ export default function TurnActionsMenu({
     Number(Boolean(onCopyText)) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
-    (follow ? 1 : 0) +
+    (follow ? 2 : 0) +
     (onRegenerate ? 1 : 0) +
     (forkSource && onForkFromTurn ? 1 : 0) +
     (withheld
@@ -384,6 +387,9 @@ export default function TurnActionsMenu({
             `${withheldId}-reason`,
             itemRole,
           )
+        : null,
+      follow
+        ? item('review', 'Review blocked Tasks…', () => setView('review'))
         : null,
       follow
         ? item('follow', 'Keep follow-up…', () => setView('follow'))
@@ -491,6 +497,16 @@ export default function TurnActionsMenu({
 
   const dialogs = (
     <>
+      {view === 'review' && follow && taskTarget && (
+        <LazyBoundary
+          load={loadWorkReview}
+          opens={{ title: 'Review blocked Tasks', closeLabel: 'Close review' }}
+          componentProps={{
+            projectSlug: taskTarget.projectId,
+            onClose: closeDialog,
+          }}
+        />
+      )}
       {view === 'follow' && follow && taskTarget && (
         <LazyBoundary
           load={loadFollowUp}

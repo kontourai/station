@@ -28,6 +28,12 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-31T16:53:58Z | nightly-desktop | 0.2.0-nightly.20261231.1 | `6f8a08b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
+| 2026-12-31T16:53:58Z | nightly-android | 0.2.0-nightly.20261231.1 | `6f8a08b` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
+| 2026-12-31T15:59:01Z | nightly-npm | 0.13.0-nightly.20261231.52993257523 | `6f8a08b` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52993257523) |
+| 2026-12-31T08:44:01Z | nightly-desktop | 0.2.0-nightly.20261231 | `890e2ce` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52923057779) |
+| 2026-12-31T08:44:01Z | nightly-android | 0.2.0-nightly.20261231 | `890e2ce` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52923057779) |
+| 2026-12-31T07:37:06Z | nightly-npm | 0.13.0-nightly.20261231.52923057779 | `890e2ce` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52923057779) |
 | 2026-12-30T20:07:43Z | nightly-desktop | 0.2.0-nightly.20261230.1 | `373ba5c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52808889785) |
 | 2026-12-30T20:07:43Z | nightly-android | 0.2.0-nightly.20261230.1 | `373ba5c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/52808889785) |
 | 2026-12-30T18:16:43Z | nightly-npm | 0.13.0-nightly.20261230.52808889785 | `373ba5c` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/52808889785) |
@@ -744,6 +750,435 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-31T16:53:58Z · nightly-desktop · 0.2.0-nightly.20261231.1
+
+- Ship SHA: `6f8a08b2b6410c66c1ada6cb05eb621e05197a9e`
+- Artifact built at: `2026-12-31T15:57:43.682Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52993257523)
+
+### Changelog
+
+Commits since `890e2ce` ([full sha](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)):
+
+**Features**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+**Fixes**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+**Docs**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify the picker cache scope and navigation fixture
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: track the shared chat response reader and open client
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm the handoff tool contract after export cleanup
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify device access guidance against live MCP grants
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm chat schema test coverage for the CLI reference
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify shared chat schemas and control receipts
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify CLI inspection contract against normalized point reads
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify partial inventory status against search and history guides
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record review of shared SDK and chat consumers
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: explain chat identity and history across clients
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record chat MCP contract and implementation review
+
+**Other**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) test(chat): seed the pane's recorded-chat cache without a host connection
+- [#7188](https://github.com/kontourai/station/pull/7188) test(cli): validate unknown MCP output properties before comparison
+- [#7188](https://github.com/kontourai/station/pull/7188) refactor(cli): share chat summary schemas, visibility and turn identities
+- [#7188](https://github.com/kontourai/station/pull/7188) test(sdk): read the last inventory page on the supported JS target
+- [#7188](https://github.com/kontourai/station/pull/7188) test(server): model cancellation as an interrupt request
+
+## 2026-12-31T16:53:58Z · nightly-android · 0.2.0-nightly.20261231.1
+
+- Ship SHA: `6f8a08b2b6410c66c1ada6cb05eb621e05197a9e`
+- Artifact built at: `2026-12-31T15:52:03.125Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52993257523)
+
+### Changelog
+
+Commits since `890e2ce` ([full sha](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)):
+
+**Features**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+**Fixes**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+**Docs**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify the picker cache scope and navigation fixture
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: track the shared chat response reader and open client
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm the handoff tool contract after export cleanup
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify device access guidance against live MCP grants
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm chat schema test coverage for the CLI reference
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify shared chat schemas and control receipts
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify CLI inspection contract against normalized point reads
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify partial inventory status against search and history guides
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record review of shared SDK and chat consumers
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: explain chat identity and history across clients
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record chat MCP contract and implementation review
+
+**Other**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) test(chat): seed the pane's recorded-chat cache without a host connection
+- [#7188](https://github.com/kontourai/station/pull/7188) test(cli): validate unknown MCP output properties before comparison
+- [#7188](https://github.com/kontourai/station/pull/7188) refactor(cli): share chat summary schemas, visibility and turn identities
+- [#7188](https://github.com/kontourai/station/pull/7188) test(sdk): read the last inventory page on the supported JS target
+- [#7188](https://github.com/kontourai/station/pull/7188) test(server): model cancellation as an interrupt request
+
+## 2026-12-31T15:59:01Z · nightly-npm · 0.13.0-nightly.20261231.52993257523
+
+- Ship SHA: `6f8a08b2b6410c66c1ada6cb05eb621e05197a9e`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261231.52993257523 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `890e2ce` ([full sha](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)):
+
+**Features**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+**Fixes**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+**Docs**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify the picker cache scope and navigation fixture
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: track the shared chat response reader and open client
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm the handoff tool contract after export cleanup
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify device access guidance against live MCP grants
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: confirm chat schema test coverage for the CLI reference
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify shared chat schemas and control receipts
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify CLI inspection contract against normalized point reads
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: verify partial inventory status against search and history guides
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record review of shared SDK and chat consumers
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: explain chat identity and history across clients
+- [#7188](https://github.com/kontourai/station/pull/7188) docs: record chat MCP contract and implementation review
+
+**Other**
+
+- [#7188](https://github.com/kontourai/station/pull/7188) test(chat): seed the pane's recorded-chat cache without a host connection
+- [#7188](https://github.com/kontourai/station/pull/7188) test(cli): validate unknown MCP output properties before comparison
+- [#7188](https://github.com/kontourai/station/pull/7188) refactor(cli): share chat summary schemas, visibility and turn identities
+- [#7188](https://github.com/kontourai/station/pull/7188) test(sdk): read the last inventory page on the supported JS target
+- [#7188](https://github.com/kontourai/station/pull/7188) test(server): model cancellation as an interrupt request
+
+## 2026-12-31T08:44:01Z · nightly-desktop · 0.2.0-nightly.20261231
+
+- Ship SHA: `890e2ce25b4a52b287eb4a29ebc13bda43637204`
+- Artifact built at: `2026-12-31T07:31:38.030Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 52923057779)
+
+### Changelog
+
+Commits since `373ba5c` ([full sha](https://github.com/kontourai/station/commit/373ba5c37ec9caccbf5dbdee6d7ada8509520a72)):
+
+**Fixes**
+
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(ui): keep Back steady while loading and clarify alert settings
+- [#7165](https://github.com/kontourai/station/pull/7165) fix(chat): open folded Details from the gear and select one chat on hold
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(orchestration): revert startup build of the delivery key index
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(history): recheck session scope across listed conversations
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(inbox): clarify alert choices and verify approval receipts
+- [#7152](https://github.com/kontourai/station/pull/7152) fix(ci): verify Nightly Mac replacements on the selected runner and require each archive
+- [#7141](https://github.com/kontourai/station/pull/7141) fix(chat): show the resolved model name from the selected connection
+- [#7143](https://github.com/kontourai/station/pull/7143) fix(desktop): update zbus and zvariant to address D-Bus denial of service
+- [#7140](https://github.com/kontourai/station/pull/7140) fix(deps): resolve patched gRPC and minimatch versions for production
+
+**CI / workflow**
+
+- [#7145](https://github.com/kontourai/station/pull/7145) ci: count a verified replacement after an iOS runner never starts
+
+**Docs**
+
+- [#7174](https://github.com/kontourai/station/pull/7174) docs: verify device help and switching coverage
+- [#7172](https://github.com/kontourai/station/pull/7172) docs(layouts): preserve private views when retiring Personal Boards
+- [#7173](https://github.com/kontourai/station/pull/7173) docs(chat): verify recovery and failure handling after integration
+- [#7173](https://github.com/kontourai/station/pull/7173) docs(chat): record review of transcript failure recovery
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record review of session window reads
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record review of scoped agent catalog and reload reads
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record Room timestamp review for getting started
+- [#7171](https://github.com/kontourai/station/pull/7171) docs(testing): record review of compact draft artifacts
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): review the bounded interruption index build
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record four reviews of Station Control catalog callers
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): verify the title instrumentation test
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(terminal): record journal replay review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of conversation visibility checks
+- [#7141](https://github.com/kontourai/station/pull/7141) docs(chat): record provider selection test review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record TaskGraph cache and Task read review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(chat): record review of live child card placement
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(runtime): record streaming projection review for #7144
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): verify interruption recovery with a deferred index
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(orchestration): record review of delivery key indexing
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record review of Automations forecast grouping
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of scoped cursor coverage
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record the SSE batching review
+- [#7174](https://github.com/kontourai/station/pull/7174) docs: record the alert settings and Inbox review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of conversation ranking and paging
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(orchestration): record keyed turn lookup review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record the fragmented SSE reader review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): record interruption index review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(home): record review of Task ownership and Inbox grouping
+- [#7152](https://github.com/kontourai/station/pull/7152) docs: record review of Nightly archive allocation and qualification evidence
+- [#7145](https://github.com/kontourai/station/pull/7145) docs: record the review of iOS replacement evidence
+- [#7141](https://github.com/kontourai/station/pull/7141) docs(chat): record review of model names in chat and start controls
+- [#7140](https://github.com/kontourai/station/pull/7140) docs: verify the dependency graph after the OpenSSH fixture update
+- [#7140](https://github.com/kontourai/station/pull/7140) docs: record review of the gRPC and minimatch resolutions
+- [#7133](https://github.com/kontourai/station/pull/7133) docs: review dependency and privacy statements against the tar update
+
+**Other**
+
+- [#7173](https://github.com/kontourai/station/pull/7173) test(chat): isolate the stored failure window fixture
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(chat): keep transcript subscriptions stable across unrelated live events
+- [#7173](https://github.com/kontourai/station/pull/7173) test: verify suppressed aliases and browser-local Room timestamps
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(chat): index raw errors while preparing transcript events
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(sessions): seek the event range of selected transcript turns
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(ui): reuse local clock and tooltip formatters across Room rows
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(server): limit agent detail, binding and reload reads to the requested definition
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(ui): reuse one numeric collator per Files filter sort
+- [#7171](https://github.com/kontourai/station/pull/7171) test(home): retain compact drafts before and after desktop resize
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): cap interruption index builds by ledger size
+- [#7144](https://github.com/kontourai/station/pull/7144) test(history): verify the owning connection before tracing title reads
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(server): reuse static Station Control tool descriptors across session starts
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(terminal): resume journal reads at the first unconsumed record
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(ui): reuse rendered file preview lines while navigating source
+- [#7141](https://github.com/kontourai/station/pull/7141) test(chat): check catalog names on setup retry and provider changes
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(server): clone only the requested task on graph cache hits
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(chat): reuse subagent cards during streamed text and reasoning
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(runtime): emit ordinary reasoning and text deltas in whole chunks
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(orchestration): limit the turn index to delivery keys
+- [#7144](https://github.com/kontourai/station/pull/7144) perf: reuse the reader’s date formatter within each Automations forecast
+- [#7144](https://github.com/kontourai/station/pull/7144) test(history): verify tied pages across tenant and agent filters
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): defer the interruption index when a writer holds the ledger
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(sdk): compact batches of incomplete SSE fragments
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(history): bound conversation ranking by recent eligible sessions
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(orchestration): seek keyed turn starts by session and client key
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(sdk): avoid rescanning fragmented event streams
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(home): group work once for the Projects list
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): index interrupted runs in the scheduler ledger
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(home): index Task owners by session and conversation
+- [#7133](https://github.com/kontourai/station/pull/7133) build(deps): bump tar from 8.1.8 to 8.2.3
+
+## 2026-12-31T08:44:01Z · nightly-android · 0.2.0-nightly.20261231
+
+- Ship SHA: `890e2ce25b4a52b287eb4a29ebc13bda43637204`
+- Artifact built at: `2026-12-31T07:30:58.755Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 52923057779)
+
+### Changelog
+
+Commits since `373ba5c` ([full sha](https://github.com/kontourai/station/commit/373ba5c37ec9caccbf5dbdee6d7ada8509520a72)):
+
+**Fixes**
+
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(ui): keep Back steady while loading and clarify alert settings
+- [#7165](https://github.com/kontourai/station/pull/7165) fix(chat): open folded Details from the gear and select one chat on hold
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(orchestration): revert startup build of the delivery key index
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(history): recheck session scope across listed conversations
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(inbox): clarify alert choices and verify approval receipts
+- [#7152](https://github.com/kontourai/station/pull/7152) fix(ci): verify Nightly Mac replacements on the selected runner and require each archive
+- [#7141](https://github.com/kontourai/station/pull/7141) fix(chat): show the resolved model name from the selected connection
+- [#7143](https://github.com/kontourai/station/pull/7143) fix(desktop): update zbus and zvariant to address D-Bus denial of service
+- [#7140](https://github.com/kontourai/station/pull/7140) fix(deps): resolve patched gRPC and minimatch versions for production
+
+**CI / workflow**
+
+- [#7145](https://github.com/kontourai/station/pull/7145) ci: count a verified replacement after an iOS runner never starts
+
+**Docs**
+
+- [#7174](https://github.com/kontourai/station/pull/7174) docs: verify device help and switching coverage
+- [#7172](https://github.com/kontourai/station/pull/7172) docs(layouts): preserve private views when retiring Personal Boards
+- [#7173](https://github.com/kontourai/station/pull/7173) docs(chat): verify recovery and failure handling after integration
+- [#7173](https://github.com/kontourai/station/pull/7173) docs(chat): record review of transcript failure recovery
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record review of session window reads
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record review of scoped agent catalog and reload reads
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record Room timestamp review for getting started
+- [#7171](https://github.com/kontourai/station/pull/7171) docs(testing): record review of compact draft artifacts
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): review the bounded interruption index build
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record four reviews of Station Control catalog callers
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): verify the title instrumentation test
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(terminal): record journal replay review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of conversation visibility checks
+- [#7141](https://github.com/kontourai/station/pull/7141) docs(chat): record provider selection test review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record TaskGraph cache and Task read review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(chat): record review of live child card placement
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(runtime): record streaming projection review for #7144
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): verify interruption recovery with a deferred index
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(orchestration): record review of delivery key indexing
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record review of Automations forecast grouping
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of scoped cursor coverage
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record the SSE batching review
+- [#7174](https://github.com/kontourai/station/pull/7174) docs: record the alert settings and Inbox review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of conversation ranking and paging
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(orchestration): record keyed turn lookup review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record the fragmented SSE reader review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): record interruption index review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(home): record review of Task ownership and Inbox grouping
+- [#7152](https://github.com/kontourai/station/pull/7152) docs: record review of Nightly archive allocation and qualification evidence
+- [#7145](https://github.com/kontourai/station/pull/7145) docs: record the review of iOS replacement evidence
+- [#7141](https://github.com/kontourai/station/pull/7141) docs(chat): record review of model names in chat and start controls
+- [#7140](https://github.com/kontourai/station/pull/7140) docs: verify the dependency graph after the OpenSSH fixture update
+- [#7140](https://github.com/kontourai/station/pull/7140) docs: record review of the gRPC and minimatch resolutions
+- [#7133](https://github.com/kontourai/station/pull/7133) docs: review dependency and privacy statements against the tar update
+
+**Other**
+
+- [#7173](https://github.com/kontourai/station/pull/7173) test(chat): isolate the stored failure window fixture
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(chat): keep transcript subscriptions stable across unrelated live events
+- [#7173](https://github.com/kontourai/station/pull/7173) test: verify suppressed aliases and browser-local Room timestamps
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(chat): index raw errors while preparing transcript events
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(sessions): seek the event range of selected transcript turns
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(ui): reuse local clock and tooltip formatters across Room rows
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(server): limit agent detail, binding and reload reads to the requested definition
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(ui): reuse one numeric collator per Files filter sort
+- [#7171](https://github.com/kontourai/station/pull/7171) test(home): retain compact drafts before and after desktop resize
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): cap interruption index builds by ledger size
+- [#7144](https://github.com/kontourai/station/pull/7144) test(history): verify the owning connection before tracing title reads
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(server): reuse static Station Control tool descriptors across session starts
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(terminal): resume journal reads at the first unconsumed record
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(ui): reuse rendered file preview lines while navigating source
+- [#7141](https://github.com/kontourai/station/pull/7141) test(chat): check catalog names on setup retry and provider changes
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(server): clone only the requested task on graph cache hits
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(chat): reuse subagent cards during streamed text and reasoning
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(runtime): emit ordinary reasoning and text deltas in whole chunks
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(orchestration): limit the turn index to delivery keys
+- [#7144](https://github.com/kontourai/station/pull/7144) perf: reuse the reader’s date formatter within each Automations forecast
+- [#7144](https://github.com/kontourai/station/pull/7144) test(history): verify tied pages across tenant and agent filters
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): defer the interruption index when a writer holds the ledger
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(sdk): compact batches of incomplete SSE fragments
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(history): bound conversation ranking by recent eligible sessions
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(orchestration): seek keyed turn starts by session and client key
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(sdk): avoid rescanning fragmented event streams
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(home): group work once for the Projects list
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): index interrupted runs in the scheduler ledger
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(home): index Task owners by session and conversation
+- [#7133](https://github.com/kontourai/station/pull/7133) build(deps): bump tar from 8.1.8 to 8.2.3
+
+## 2026-12-31T07:37:06Z · nightly-npm · 0.13.0-nightly.20261231.52923057779
+
+- Ship SHA: `890e2ce25b4a52b287eb4a29ebc13bda43637204`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261231.52923057779 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `373ba5c` ([full sha](https://github.com/kontourai/station/commit/373ba5c37ec9caccbf5dbdee6d7ada8509520a72)):
+
+**Fixes**
+
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(ui): keep Back steady while loading and clarify alert settings
+- [#7165](https://github.com/kontourai/station/pull/7165) fix(chat): open folded Details from the gear and select one chat on hold
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(orchestration): revert startup build of the delivery key index
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(history): recheck session scope across listed conversations
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(inbox): clarify alert choices and verify approval receipts
+- [#7152](https://github.com/kontourai/station/pull/7152) fix(ci): verify Nightly Mac replacements on the selected runner and require each archive
+- [#7141](https://github.com/kontourai/station/pull/7141) fix(chat): show the resolved model name from the selected connection
+- [#7143](https://github.com/kontourai/station/pull/7143) fix(desktop): update zbus and zvariant to address D-Bus denial of service
+- [#7140](https://github.com/kontourai/station/pull/7140) fix(deps): resolve patched gRPC and minimatch versions for production
+
+**CI / workflow**
+
+- [#7145](https://github.com/kontourai/station/pull/7145) ci: count a verified replacement after an iOS runner never starts
+
+**Docs**
+
+- [#7174](https://github.com/kontourai/station/pull/7174) docs: verify device help and switching coverage
+- [#7172](https://github.com/kontourai/station/pull/7172) docs(layouts): preserve private views when retiring Personal Boards
+- [#7173](https://github.com/kontourai/station/pull/7173) docs(chat): verify recovery and failure handling after integration
+- [#7173](https://github.com/kontourai/station/pull/7173) docs(chat): record review of transcript failure recovery
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record review of session window reads
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record review of scoped agent catalog and reload reads
+- [#7173](https://github.com/kontourai/station/pull/7173) docs: record Room timestamp review for getting started
+- [#7171](https://github.com/kontourai/station/pull/7171) docs(testing): record review of compact draft artifacts
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): review the bounded interruption index build
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record four reviews of Station Control catalog callers
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): verify the title instrumentation test
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(terminal): record journal replay review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of conversation visibility checks
+- [#7141](https://github.com/kontourai/station/pull/7141) docs(chat): record provider selection test review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record TaskGraph cache and Task read review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(chat): record review of live child card placement
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(runtime): record streaming projection review for #7144
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): verify interruption recovery with a deferred index
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(orchestration): record review of delivery key indexing
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record review of Automations forecast grouping
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of scoped cursor coverage
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record the SSE batching review
+- [#7174](https://github.com/kontourai/station/pull/7174) docs: record the alert settings and Inbox review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(history): record review of conversation ranking and paging
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(orchestration): record keyed turn lookup review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs: record the fragmented SSE reader review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(scheduler): record interruption index review
+- [#7144](https://github.com/kontourai/station/pull/7144) docs(home): record review of Task ownership and Inbox grouping
+- [#7152](https://github.com/kontourai/station/pull/7152) docs: record review of Nightly archive allocation and qualification evidence
+- [#7145](https://github.com/kontourai/station/pull/7145) docs: record the review of iOS replacement evidence
+- [#7141](https://github.com/kontourai/station/pull/7141) docs(chat): record review of model names in chat and start controls
+- [#7140](https://github.com/kontourai/station/pull/7140) docs: verify the dependency graph after the OpenSSH fixture update
+- [#7140](https://github.com/kontourai/station/pull/7140) docs: record review of the gRPC and minimatch resolutions
+- [#7133](https://github.com/kontourai/station/pull/7133) docs: review dependency and privacy statements against the tar update
+
+**Other**
+
+- [#7173](https://github.com/kontourai/station/pull/7173) test(chat): isolate the stored failure window fixture
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(chat): keep transcript subscriptions stable across unrelated live events
+- [#7173](https://github.com/kontourai/station/pull/7173) test: verify suppressed aliases and browser-local Room timestamps
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(chat): index raw errors while preparing transcript events
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(sessions): seek the event range of selected transcript turns
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(ui): reuse local clock and tooltip formatters across Room rows
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(server): limit agent detail, binding and reload reads to the requested definition
+- [#7173](https://github.com/kontourai/station/pull/7173) perf(ui): reuse one numeric collator per Files filter sort
+- [#7171](https://github.com/kontourai/station/pull/7171) test(home): retain compact drafts before and after desktop resize
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): cap interruption index builds by ledger size
+- [#7144](https://github.com/kontourai/station/pull/7144) test(history): verify the owning connection before tracing title reads
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(server): reuse static Station Control tool descriptors across session starts
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(terminal): resume journal reads at the first unconsumed record
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(ui): reuse rendered file preview lines while navigating source
+- [#7141](https://github.com/kontourai/station/pull/7141) test(chat): check catalog names on setup retry and provider changes
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(server): clone only the requested task on graph cache hits
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(chat): reuse subagent cards during streamed text and reasoning
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(runtime): emit ordinary reasoning and text deltas in whole chunks
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(orchestration): limit the turn index to delivery keys
+- [#7144](https://github.com/kontourai/station/pull/7144) perf: reuse the reader’s date formatter within each Automations forecast
+- [#7144](https://github.com/kontourai/station/pull/7144) test(history): verify tied pages across tenant and agent filters
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): defer the interruption index when a writer holds the ledger
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(sdk): compact batches of incomplete SSE fragments
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(history): bound conversation ranking by recent eligible sessions
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(orchestration): seek keyed turn starts by session and client key
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(sdk): avoid rescanning fragmented event streams
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(home): group work once for the Projects list
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(scheduler): index interrupted runs in the scheduler ledger
+- [#7144](https://github.com/kontourai/station/pull/7144) perf(home): index Task owners by session and conversation
+- [#7133](https://github.com/kontourai/station/pull/7133) build(deps): bump tar from 8.1.8 to 8.2.3
 
 ## 2026-12-30T20:07:43Z · nightly-desktop · 0.2.0-nightly.20261230.1
 

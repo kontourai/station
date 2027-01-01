@@ -1,7 +1,10 @@
 # What can I unblock?
 
 Use Station CLI with `plugin review` support and Node 24. Copy this folder
-anywhere. The [package](package/plugin.json) needs only JSON and Markdown.
+outside your Station home and leave it uninstalled. Older hosts can expose
+all three Skills to Agents on install. Hosts with review support keep these
+Skills out of discovery even when you preview a binding.
+The [package](package/plugin.json) needs only JSON and Markdown.
 Keep the two sample bindings outside it. From this directory, run
 
 ```sh
@@ -42,7 +45,40 @@ To check actual local references, put your Project ID and Agent slugs
 in the binding and run `station plugin review package --binding=mine.json --check-host`
 with access to your Station. The fictional examples will fail this check
 unless the corresponding records exist. Read any optional warnings.
-No command here installs the package, asks a model, ranks live work,
-opens a view or creates a schedule. See the
+The inspection commands above leave the package, chats and schedules unchanged. See the
 [review contract](../../docs/reference/agent-plugins.md#no-code-reviews)
 for role selection, diagnostics and compatibility.
+
+
+## Compare two orders without a model
+
+With the Work map preview enabled and your own binding, run
+
+```sh
+station plugin review package --binding=mine.json --check-host --compare=private
+```
+
+Check the selected rule, its alternative and the revision. Both use the
+same first page of up to 50 Tasks. Impact counts distinct readable chats
+waiting on the open change recorded as a blocker. Age uses the time a
+blocker was recorded. No evidence about a research source means unknown
+impact. The command cannot infer missing citations, contact anyone or
+start work. Keep the report private.
+
+## Try an editable Orbit draft
+
+With the Orbit preview on, open **Create Orbit agent**. Copy just the text
+below or write your own. Use synthetic inputs for the first trial.
+
+```text
+Review open decisions
+Read the evidence I provide. Identify the oldest recorded blocker and
+explain what is missing. Ask me before proposing a follow-up.
+```
+
+Choose **Review proposal**, change the local Agent template and review
+the instructions before saving. This is a manual copy. Removing the
+example leaves your saved copy intact. Saving starts no chat or routine.
+Starting a chat later can use model credits. See [Orbit setup](../../docs/user/settings.md)
+for the separate steps. The plugin template catalog requires a plugin-owned
+Agent and cannot choose a local one for you.

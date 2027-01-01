@@ -495,9 +495,13 @@ export function createPersonalLayoutRoutes(
       for (const item of service.list(owner)) {
         const record = service.get(owner, item.slug);
         if (record && (await eligible(c, record)))
-          visible.push(
-            layoutSubject(record) ? { ...item, presentation: 'tabs' } : item,
-          );
+          visible.push({
+            ...item,
+            ...(layoutSubject(record) ? { presentation: 'tabs' } : {}),
+            ...(record.config.workReview !== undefined
+              ? { personalOnly: true }
+              : {}),
+          });
       }
       return c.json({ success: true, data: visible });
     }),
