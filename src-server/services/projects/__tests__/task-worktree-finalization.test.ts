@@ -68,6 +68,15 @@ async function fixture(options: { busy?: () => boolean } = {}) {
     resolveProjectWorkspace: () => workspace,
     ...(options.busy ? { isWorkspaceBusy: options.busy } : {}),
   });
+  const { taskId, worktree } = await addTaskWorktree(graph, home, workspace);
+  return { parent, home, workspace, graph, taskId, worktree };
+}
+
+async function addTaskWorktree(
+  graph: TaskGraphService,
+  home: string,
+  workspace: string,
+) {
   const task = await graph.createTask({
     projectId: 'project-alpha',
     title: 'Work in a worktree',
@@ -84,7 +93,7 @@ async function fixture(options: { busy?: () => boolean } = {}) {
     taskCreatedAt: task.createdAt,
     worktree,
   }));
-  return { parent, home, workspace, graph, taskId: task.id, worktree };
+  return { taskId: task.id, worktree };
 }
 
 function branchExists(repo: string, worktree: WorktreeSessionMetadata) {
@@ -191,8 +200,17 @@ describe('a done Task keeps a worktree that holds work (#4507)', () => {
 });
 
 describe('a deferred finalization survives a restart (#4507)', () => {
-  test('the first retry after a restart finishes a finalization deferred before it', async () => {
+  test('restart reads the graph once for discovery and rechecks before removal', async () => {
     const f = await fixture({ busy: () => true });
+    const other = await addTaskWorktree(f.graph, f.home, f.workspace);
+    const path = join(f.home, 'task-graph.json');
+    await f.graph.updateTaskStatus(other.taskId, 'done');
+    await vi.waitFor(
+      async () =>
+        expect(await keptReason(f.graph, other.taskId)).toBe('session-running'),
+      FINALIZED,
+    );
+    const active = readFileSync(path);
     await f.graph.updateTaskStatus(f.taskId, 'done');
     await vi.waitFor(
       async () =>
@@ -205,8 +223,19 @@ describe('a deferred finalization survives a restart (#4507)', () => {
       resolveProjectWorkspace: () => f.workspace,
       isWorkspaceBusy: () => false,
     });
-    await restarted.retryDeferredTaskWorktreeFinalizations();
+    const done = readFileSync(path);
+    const reads = vi.spyOn(restarted['store'], 'read');
+    const retry = restarted.retryDeferredTaskWorktreeFinalizations();
+    const discoveryReads = reads.mock.calls.length;
+    // A writer restores the active Task before the queued finalizer runs.
+    writeFileSync(path, active);
+    await retry;
+    expect(discoveryReads).toBe(1);
+    expect(existsSync(f.worktree.path)).toBe(true);
+    expect(existsSync(other.worktree.path)).toBe(false);
 
+    writeFileSync(path, done);
+    await restarted.retryDeferredTaskWorktreeFinalizations();
     await vi.waitFor(
       () => expect(restarted.readTaskWorktree(f.taskId)).toBeUndefined(),
       FINALIZED,
