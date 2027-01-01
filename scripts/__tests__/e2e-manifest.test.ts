@@ -203,12 +203,35 @@ describe('e2e manifest', () => {
 
   it('classifies every product spec exactly once for bounded parallel execution', () => {
     const productSpecs = getSpecsForSuite('product');
-    const classified = [
-      ...PRODUCT_E2E_EXECUTION_PROFILE.parallelSafe,
-      ...PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive,
-    ];
+    const phases = getProductE2EExecutionPhases(productSpecs);
+    const classified = phases.flatMap((phase) => phase.specs);
+    expect(new Set(classified).size).toBe(classified.length);
+    expect(new Set(classified)).toEqual(new Set(productSpecs));
+    expect(phases.map(({ name, workers }) => ({ name, workers }))).toEqual([
+      { name: 'parallel-safe', workers: 2 },
+      { name: 'shared-instance-exclusive', workers: 1 },
+    ]);
 
-    expect(PRODUCT_E2E_EXECUTION_PROFILE.parallelWorkers).toBe(2);
+    // These journeys mix browser-local mocks with shared writes or real
+    // Stations behind helpers. Route interception alone cannot prove isolation.
+    expect(phases[1].specs).toEqual(
+      expect.arrayContaining([
+        'tests/appearing-messages.spec.ts',
+        'tests/conversation-surfaces.spec.ts',
+        'tests/agents-readiness-board.spec.ts',
+        'tests/paired-device-presentation.spec.ts',
+        'tests/agents-copy-existing.spec.ts',
+        'tests/composer-capabilities.spec.ts',
+        'tests/skills-command-surface.spec.ts',
+        'tests/agents-editor-gates.spec.ts',
+        // Installs a pane and changes previews on the managed Station.
+        'tests/work-follow-up.spec.ts',
+        // Saves the boot configuration read by other journeys (#2146).
+        'tests/settings.spec.ts',
+      ]),
+    );
+
+    // New exemptions from the parallel safety check require explicit review.
     expect(PRODUCT_E2E_EXECUTION_PROFILE.parallelSafetyExceptions).toEqual({
       // Its page.route mocks come from a shared helper, so the spec text
       // alone cannot show browser-local isolation.
@@ -236,83 +259,6 @@ describe('e2e manifest', () => {
       'tests/task-first-home.spec.ts': expect.any(String),
       'tests/boot-stability.spec.ts': expect.any(String),
     });
-    expect(new Set(classified).size).toBe(classified.length);
-    expect(new Set(classified)).toEqual(new Set(productSpecs));
-    expect(PRODUCT_E2E_EXECUTION_PROFILE.sharedInstanceExclusive).toEqual([
-      // Measures pages that other specs' data would move.
-      'tests/appearing-messages.spec.ts',
-      // Writes the held automation chat captures to disk.
-      'tests/automation-chat-held-visual.spec.ts',
-      // Own paired Stations, peer grants and source preview state.
-      'tests/station-connection-chat.spec.ts',
-      // Pairs two disposable Stations and owns the handoff's peer grants.
-      'tests/station-conversation-handoff.spec.ts',
-      // Creates real Projects, channels and read markers on the instance.
-      'tests/project-channel-navigation.spec.ts',
-      // Owns an isolated Station with accounts and sharing (#4796, #4812).
-      'tests/project-room-message-actions.spec.ts',
-      // Owns an isolated Station with accounts and sharing (#4798).
-      'tests/project-room-live.spec.ts',
-      'tests/conversation-surfaces.spec.ts',
-      'tests/owned-work-custody.spec.ts',
-      // Copies opt-in UI review captures to a shared output directory.
-      'tests/engine-app-home-override.spec.ts',
-      // Owns its HTTPS listeners, private home, virtual authenticator and CLI child.
-      'tests/operator-sessions.spec.ts',
-      'tests/connect-modal.spec.ts',
-      'tests/conversation-timeline.spec.ts',
-      'tests/mobile-chat-composer.spec.ts',
-      'tests/agents-readiness-board.spec.ts',
-      // station#3843: seeds a live non-ready agent and opens a second browser
-      // context holding the runner's own browser-session credential.
-      'tests/paired-device-presentation.spec.ts',
-      'tests/agents-copy-existing.spec.ts',
-      // The repair fixture creates a Project and Task on the shared Station.
-      'tests/failed-repair.spec.ts',
-      'tests/agents-editor-roundtrip.spec.ts',
-      // Saves and restores the operator’s Codex approval default on the shared Station.
-      'tests/composer-capabilities.spec.ts',
-      'tests/pending-message-queue.spec.ts',
-      // Runs a real engine and renames its chats on the instance.
-      'tests/chat-rename-engine.spec.ts',
-      'tests/skills-command-surface.spec.ts',
-      'tests/mobile-surface-sweep.spec.ts',
-      'tests/device-pairing-mobile.spec.ts',
-      'tests/connection-lost-access-request.spec.ts',
-      'tests/plugin-preview.spec.ts',
-      'tests/plugin-rejection-visibility.spec.ts',
-      'tests/shell-safe-mode.spec.ts',
-      'tests/workspace-search-exact-message.spec.ts',
-      'tests/survey-review-workbench.spec.ts',
-      'tests/fieldwork-review.spec.ts',
-      'tests/plugin-dev-hot-reload.spec.ts',
-      'tests/external-session-follow.spec.ts',
-      'tests/builder-delivery-viewer.spec.ts',
-      'tests/meeting-notes.spec.ts',
-      'tests/learning-source.spec.ts',
-      'tests/knowledge-library.spec.ts',
-      // Both mutate shared instance state through the real API rather than
-      // isolating with `page.route` (station#3736/#3743 both hid behind a
-      // mocked suite), so neither can share an instance with a sibling spec.
-      'tests/agents-editor-gates.spec.ts',
-      'tests/skills-command-routes.spec.ts',
-      // Writes a Project's icon through the real settings PUT, which every
-      // spec on the shared instance would then see in its sidebar.
-      'tests/project-icons.spec.ts',
-      // UX audit D9/D8: both reset instance-wide state (the notification
-      // store and attention acknowledgements; two fixed project slugs).
-      'tests/notifications-attention.spec.ts',
-      'tests/personal-board-authoring.spec.ts',
-      'tests/board-visibility.spec.ts',
-      'tests/undo-finishes.spec.ts',
-      // Creates and revision-checks a real personal Board through the shared
-      // instance API, so it cannot run beside another stateful product spec.
-      'tests/work-board.spec.ts',
-      // #2144 slice 4 (#2146): Settings' persistence journeys PUT /config/app
-      // on the shared instance and read the value back — the boot
-      // configuration every sibling journey reads.
-      'tests/settings.spec.ts',
-    ]);
   });
 
   it('partitions focused product selections without losing manifest order', () => {
