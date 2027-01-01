@@ -51,10 +51,13 @@ test('Home and Chat can answer, resume and stop work after withdrawing the start
     const receipt = await (await dispatch).json();
     expect(receipt).toMatchObject({
       success: true,
-      data: { sessionId: expect.any(String) },
+      data: {
+        sessionId: expect.any(String),
+        providerTurnId: expect.any(String),
+      },
     });
     const history = () =>
-      read<Array<{ method: string }>>(
+      read<Array<{ method: string; turnId?: string }>>(
         page,
         '/api/orchestration/sessions/' +
           encodeURIComponent(receipt.data.sessionId) +
@@ -73,7 +76,7 @@ test('Home and Chat can answer, resume and stop work after withdrawing the start
       .filter({ hasText: 'Which gate should I name?' });
     await expect(question).toBeVisible({ timeout: 45_000 });
     await expect.poll(waiting).toHaveLength(1);
-    await question.getByText('North gate', { exact: true }).click();
+    await question.getByRole('radio', { name: /^North gate/ }).check();
     await question.getByRole('button', { name: 'Send', exact: true }).click();
     const answer = chat.getByText('Hello from the stand-in.').first();
     await expect(answer).toBeVisible({ timeout: 45_000 });
@@ -87,22 +90,39 @@ test('Home and Chat can answer, resume and stop work after withdrawing the start
     await page.goto(address);
     await expect(answer).toBeVisible({ timeout: 60_000 });
     expect(await layouts()).toEqual([]);
-    expect((await history()).map((event) => event.method)).toEqual(
-      expect.arrayContaining(['turn.started', 'turn.completed']),
+    expect(await history()).toContainEqual(
+      expect.objectContaining({
+        method: 'turn.completed',
+        turnId: receipt.data.providerTurnId,
+      }),
     );
     station.hold(true);
-    const composer = chat.locator('textarea').last();
+    const composer = chat.getByRole('textbox', {
+      name: 'Message',
+      exact: true,
+    });
     await composer.fill('Check the timetable.');
     await composer.press('Enter');
     await expect
       .poll(() => station.log(), { timeout: 45_000 })
       .toContain('said "Check the timetable."');
+    const followUp = (await history()).find(
+      (event) =>
+        event.method === 'turn.started' &&
+        event.turnId !== receipt.data.providerTurnId,
+    );
+    expect(followUp?.turnId).toEqual(expect.any(String));
     await chat.getByRole('button', { name: 'Stop the current turn' }).click();
     await expect
-      .poll(async () => (await history()).map((event) => event.method), {
+      .poll(history, {
         timeout: 30_000,
       })
-      .toContain('turn.aborted');
+      .toContainEqual(
+        expect.objectContaining({
+          method: 'turn.aborted',
+          turnId: followUp?.turnId,
+        }),
+      );
     await expect(answer).toBeVisible();
   } finally {
     station.hold(false);
