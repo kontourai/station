@@ -1108,9 +1108,23 @@ syncBuiltinESMExports();
       await expect(session.getByRole('option')).toHaveText(
         `127.0.0.1:${address.port}`,
       );
-      await capture
-        .getByRole('button', { name: 'Capture Screen', exact: true })
-        .click();
+      const captureScreen = async () => {
+        // Opening Appearance to photograph the Timeline cancels pending saves.
+        const [saved] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname ===
+                `/api/tasks/${taskId}/review/captures`,
+          ),
+          capture
+            .getByRole('button', { name: 'Capture Screen', exact: true })
+            .click(),
+        ]);
+        expect(saved.status()).toBe(201);
+        expect(await saved.finished()).toBeNull();
+      };
+      await captureScreen();
       const image = page
         .getByRole('region', { name: 'Screen review' })
         .getByRole('img');
@@ -1164,9 +1178,7 @@ syncBuiltinESMExports();
           await page
             .getByRole('button', { name: 'Capture', exact: true })
             .click();
-          await capture
-            .getByRole('button', { name: 'Capture Screen', exact: true })
-            .click();
+          await captureScreen();
         }
         await timelineShots(page, info);
       }
