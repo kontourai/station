@@ -215,8 +215,8 @@ export function ReviewDestination(props: Props) {
           }}
         >
           <p>
-            Only you can open this view. It saves settings and references. Each
-            visit reads current work.
+            Only you can open this view. It saves your choices and reads current
+            work on each visit.
           </p>
           <div className="work-review__controls">
             <label htmlFor={`${id}name`}>
