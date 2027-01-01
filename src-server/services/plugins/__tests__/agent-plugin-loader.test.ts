@@ -336,6 +336,71 @@ describe('AgentPluginLoader', () => {
     },
   );
 
+  test.each(['valid', 'unsupported', 'null'])(
+    'keeps a %s review out of inherited and explicitly selected Skills',
+    async (variant) => {
+      const stationHome = home();
+      skill(plugin(stationHome), 'portable');
+      const root = join(stationHome, 'plugins', 'unblock-review');
+      cpSync(
+        resolve(REPOSITORY_ROOT, 'examples/unblock-review/package'),
+        root,
+        {
+          recursive: true,
+        },
+      );
+      const path = join(root, 'plugin.json');
+      const manifest = JSON.parse(readFileSync(path, 'utf8'));
+      const extension = manifest.extensions['io.kontourai.station'];
+      if (variant === 'unsupported') extension.review.version = '2.0';
+      if (variant === 'null') extension.review = null;
+      writeJson(path, manifest);
+
+      const loader = new AgentPluginLoader({ projectHomeDir: stationHome });
+      const review = loader
+        .listInstalled()
+        .find((entry) => entry.manifest.name === 'unblock-review');
+      const names = ['coordinate', 'evidence-review', 'release-review'];
+      expect(review?.skills.map((entry) => entry.name).sort()).toEqual(names);
+      if (variant === 'valid') {
+        expect(review?.stationExtension?.review?.id).toBe('unblock');
+      } else {
+        expect(review?.stationExtension).toBeUndefined();
+        expect(review?.reports).toContainEqual(
+          expect.objectContaining({ code: 'station-extension-invalid' }),
+        );
+      }
+      expect(loader.skillSources()).toContainEqual(
+        expect.objectContaining({
+          label: 'agent-plugin:unblock-review',
+          excludeOnly: true,
+        }),
+      );
+      const service = new SkillService(
+        new ConfigLoader({ projectHomeDir: stationHome }),
+        { info: vi.fn(), warn: vi.fn(), debug: vi.fn() },
+        { canonicalSources: () => loader.skillSources() },
+      );
+      await service.discoverSkills(stationHome);
+      expect(service.listSkills().map((entry) => entry.name)).toEqual([
+        'portable',
+      ]);
+      expect(service.getSkillCatalogPrompt()).toContain('portable');
+      expect(service.getSkillCatalogPrompt(names)).toBe('');
+      expect(service.getSkillTool([])).toBeNull();
+      const inherited = service.getSkillTool()!;
+      const explicit = service.getSkillTool(names)!;
+      expect((await inherited.execute({ name: 'portable' })).content).toContain(
+        '# portable',
+      );
+      for (const name of names) {
+        expect(service.getSkillCatalogPrompt()).not.toContain(name);
+        expect(await inherited.execute({ name })).toHaveProperty('error');
+        expect(await explicit.execute({ name })).toHaveProperty('error');
+      }
+    },
+  );
+
   test('keeps a fatally rejected recognized package out of legacy Skill discovery', async () => {
     const stationHome = home();
     const root = plugin(stationHome, 'rejected-portable', { layout: {} });
