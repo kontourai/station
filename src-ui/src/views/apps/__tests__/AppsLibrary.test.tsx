@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import { _setApiBase } from '@kontourai/station-sdk';
+import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  _setApiBase,
+  personalLayoutKey,
+  personalLayoutsKey,
+} from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -16,6 +21,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { navigationStore } from '../../../contexts/navigation-store';
 import { AppsLibrary } from '../AppsLibrary';
 
+const owner = {
+  kind: 'principal',
+  principal: humanPrincipal('oidc', 'me', 'Me'),
+} as const;
+let saved: Record<string, unknown>;
+let replacement: Partial<LayoutMetadata>;
 let boards: LayoutMetadata[];
 let enabled: boolean;
 let denied: boolean;
@@ -31,8 +42,11 @@ beforeEach(() => {
   readFailed = false;
   deleteResponse = undefined;
   requests = [];
+  saved = {};
+  replacement = {};
   boards = [
     {
+      owner,
       id: 'daily',
       slug: 'daily',
       type: 'custom',
@@ -70,6 +84,11 @@ beforeEach(() => {
         return reply([{ id: 'apps-library', enabled }]);
       if (path === '/api/me/layouts' && method === 'GET')
         return reply(boards, readFailed ? 403 : 200);
+      if (path === '/api/me/layouts/daily' && method === 'GET')
+        return reply(
+          { ...boards[0], ...replacement, config: saved },
+          denied ? 404 : 200,
+        );
       if (path === '/api/me/layouts' && method === 'POST') {
         if (denied) return reply(null, 403);
         const created = { ...body, id: body.slug, type: 'custom' };
@@ -192,6 +211,100 @@ test('creates a named Board at a free address and opens it after the form closes
   });
   expect(screen.queryByRole('dialog', { name: 'New Board' })).toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Unsaved Changes' })).toBeNull();
+});
+
+test('reads saved work only on demand, keeps a proposal separate and hides cached text after refusal', async () => {
+  saved = {
+    dashboard: { sections: [{ body: 'Private reminder' }] },
+    dashboardProposal: { sections: [{ projectSlug: 'web' }] },
+  };
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit Daily brief details' }),
+  );
+  const inspect = screen.getByRole('button', { name: 'Inspect saved content' });
+  expect(requests.some((r) => r.path === '/api/me/layouts/daily')).toBe(false);
+  fireEvent.click(inspect);
+  const published = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Saved dashboard',
+  });
+  expect(published.readOnly).toBe(true);
+  expect(JSON.parse(published.value)).toEqual(saved.dashboard);
+  const proposal = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Unpublished proposal',
+  });
+  expect(proposal.readOnly).toBe(true);
+  expect(JSON.parse(proposal.value)).toEqual(saved.dashboardProposal);
+  fireEvent.click(inspect);
+  expect(clients[0].getQueryData(personalLayoutKey('daily'))).toMatchObject({
+    config: saved,
+  });
+  denied = true;
+  fireEvent.click(inspect);
+  expect(screen.queryByDisplayValue(/Private reminder/)).toBeNull();
+  await screen.findByText('Could not read saved content');
+  expect(
+    screen.queryByRole('textbox', { name: 'Unpublished proposal' }),
+  ).toBeNull();
+  expect(screen.queryByDisplayValue(/Private reminder/)).toBeNull();
+  saved = { dashboardProposal: { name: 'Only a draft' } };
+  denied = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByDisplayValue(/Only a draft/);
+  expect(screen.queryByRole('textbox', { name: 'Saved dashboard' })).toBeNull();
+  expect(requests.every((r) => r.method === 'GET')).toBe(true);
+});
+
+test.each([
+  [
+    'principal',
+    {
+      owner: {
+        kind: 'principal',
+        principal: humanPrincipal('oidc', 'peer', 'Peer'),
+      },
+    },
+  ],
+  ['Project owner', { owner: undefined, projectSlug: 'web' }],
+  ['Project subject', { subject: { kind: 'project', projectSlug: 'web' } }],
+  ['identity', { id: 'new-view' }],
+] as const)(
+  'refuses recovery when the %s changed after listing',
+  async (_, changed) => {
+    saved = { dashboard: { name: 'Hidden content' } };
+    replacement = changed;
+    mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Edit Daily brief details' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inspect saved content' }),
+    );
+    await screen.findByText('This view changed');
+    expect(screen.queryByDisplayValue(/Hidden content/)).toBeNull();
+  },
+);
+
+test('a refreshed library removes visible private text when a Project subject becomes inaccessible', async () => {
+  boards[0].subject = { kind: 'project', projectSlug: 'web' };
+  saved = { dashboard: { name: 'Before revocation' } };
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit Daily brief details' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Inspect saved content' }),
+  );
+  await screen.findByDisplayValue(/Before revocation/);
+  boards = [];
+  await act(async () => {
+    await clients[0].refetchQueries({
+      queryKey: personalLayoutsKey(),
+      exact: true,
+    });
+  });
+  await screen.findByText('This view changed');
+  expect(screen.queryByDisplayValue(/Before revocation/)).toBeNull();
 });
 
 test('edits metadata without replacing the layout config or changing its address', async () => {

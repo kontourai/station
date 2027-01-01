@@ -1197,3 +1197,148 @@ for (const width of [390, 1440]) {
     });
   }
 }
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(`inspects saved content and an unpublished proposal in ${colorScheme}`, async ({
+    page,
+    authenticatedRequest,
+  }, testInfo) => {
+    const slug = `inspect-${colorScheme}-${Date.now()}`;
+    const previews = await authenticatedRequest.get(
+      `${API}/api/feature-previews`,
+    );
+    expect(previews.status()).toBe(200);
+    const preview = (await previews.json()).data.find(
+      (item: { id: string }) => item.id === 'apps-library',
+    );
+    expect(preview).toBeDefined();
+    const toggle = async (enabled: boolean) => {
+      const response = await authenticatedRequest.put(
+        `${API}/api/feature-previews/apps-library`,
+        { data: { enabled } },
+      );
+      expect(response.ok()).toBe(true);
+    };
+    const address = `${API}/api/me/boards/${slug}`;
+    const preferences = `${API}/api/me/preferences`;
+    const initial = await authenticatedRequest.get(preferences);
+    expect(initial.ok()).toBe(true);
+    const priorTheme = (await initial.json()).data.values.theme;
+    const definition = {
+      version: 1,
+      name: slug,
+      description: '',
+      sections: [
+        {
+          id: 'note',
+          kind: 'note',
+          width: 'full',
+          title: 'Release',
+          body: 'Keep the rollback checklist',
+        },
+      ],
+    };
+    const proposal = {
+      ...definition,
+      sections: [
+        {
+          ...definition.sections[0],
+          body: 'Review the launch links privately',
+        },
+      ],
+    };
+    const create = await authenticatedRequest.post(`${API}/api/me/layouts`, {
+      data: { slug, name: slug },
+    });
+    expect(create.status()).toBe(201);
+    try {
+      await toggle(true);
+      const read = await authenticatedRequest.get(address);
+      expect(read.status()).toBe(200);
+      const save = await authenticatedRequest.put(address, {
+        data: { revision: (await read.json()).data.revision, definition },
+      });
+      expect(save.status()).toBe(200);
+      const propose = await authenticatedRequest.post(`${address}/proposal`, {
+        data: {
+          revision: (await save.json()).data.revision,
+          definition: proposal,
+        },
+      });
+      expect(propose.status()).toBe(200);
+      const before = (await propose.json()).data;
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto('/appearance');
+      const mode = page
+        .getByRole('radiogroup', { name: 'Mode', exact: true })
+        .getByText(colorScheme === 'light' ? 'Light' : 'Dark', { exact: true });
+      await expect(mode).toBeVisible();
+      if (priorTheme !== colorScheme) {
+        const change = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/me/preferences' &&
+            response.request().method() === 'PATCH' &&
+            response.request().postDataJSON()?.theme === colorScheme,
+        );
+        await mode.click();
+        expect(await (await change).json()).toMatchObject({
+          success: true,
+          data: { values: { theme: colorScheme } },
+        });
+      }
+      await page.goto('/');
+      await expect(page.locator('html')).toHaveAttribute(
+        'data-theme',
+        colorScheme,
+      );
+      await page
+        .getByRole('button', { name: 'Your apps', exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: `Edit ${slug} details`, exact: true })
+        .click();
+      const inspect = page.getByRole('button', {
+        name: 'Inspect saved content',
+      });
+      await expect(inspect).toBeVisible();
+      await page.screenshot({
+        path: testInfo.outputPath(`details-${colorScheme}.png`),
+        animations: 'disabled',
+      });
+      await inspect.focus();
+      await page.keyboard.press('Enter');
+      await expect(inspect).toBeFocused();
+      const saved = page.getByRole('textbox', { name: 'Saved dashboard' });
+      const draft = page.getByRole('textbox', { name: 'Unpublished proposal' });
+      for (const width of [1440, 390, 320]) {
+        await page.setViewportSize({ width, height: 900 });
+        expect(JSON.parse(await saved.inputValue())).toEqual(definition);
+        expect(JSON.parse(await draft.inputValue())).toEqual(proposal);
+        await expect(draft).not.toBeEditable();
+        await draft.scrollIntoViewIfNeeded();
+        const box = await draft.boundingBox();
+        expect(box).not.toBeNull();
+        expect(box!.x).toBeGreaterThanOrEqual(0);
+        expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+        await page.screenshot({
+          path: testInfo.outputPath(`inspect-${width}-${colorScheme}.png`),
+          animations: 'disabled',
+        });
+      }
+      const after = await authenticatedRequest.get(address);
+      expect(after.status()).toBe(200);
+      expect((await after.json()).data).toEqual(before);
+    } finally {
+      const restore = await authenticatedRequest.patch(preferences, {
+        data: { theme: priorTheme ?? null },
+      });
+      expect(restore.ok()).toBe(true);
+      await toggle(preview.enabled);
+      expect(
+        (
+          await authenticatedRequest.delete(`${API}/api/me/layouts/${slug}`)
+        ).status(),
+      ).toBe(200);
+    }
+  });
+}
