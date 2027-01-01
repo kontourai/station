@@ -42,26 +42,31 @@ test('Home and Chat can answer, resume and stop work after withdrawing the start
     expect(await layouts()).toEqual([]);
     await home.getByRole('textbox').first().fill('Ask which gate.');
     await expect(start).toBeEnabled({ timeout: 60_000 });
-    const dispatch = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === '/api/orchestration/chat' &&
-        response.request().method() === 'POST',
-    );
-    await start.click();
-    const receipt = await (await dispatch).json();
-    expect(receipt).toMatchObject({
-      success: true,
-      data: {
-        sessionId: expect.any(String),
-        providerTurnId: expect.any(String),
-      },
-    });
-    const history = () =>
+    async function dispatch(action: () => Promise<void>) {
+      const [response] = await Promise.all([
+        page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === '/api/orchestration/chat' &&
+            response.request().method() === 'POST',
+        ),
+        action(),
+      ]);
+      const receipt = await response.json();
+      expect(receipt).toMatchObject({
+        success: true,
+        data: {
+          conversationId: expect.any(String),
+          sessionId: expect.any(String),
+          providerTurnId: expect.any(String),
+        },
+      });
+      return receipt.data;
+    }
+    const first = await dispatch(() => start.click());
+    const history = (sessionId: string) =>
       read<Array<{ method: string; turnId?: string }>>(
         page,
-        '/api/orchestration/sessions/' +
-          encodeURIComponent(receipt.data.sessionId) +
-          '/events',
+        `/api/orchestration/sessions/${encodeURIComponent(sessionId)}/events`,
       );
     const waiting = async () =>
       (
@@ -90,10 +95,10 @@ test('Home and Chat can answer, resume and stop work after withdrawing the start
     await page.goto(address);
     await expect(answer).toBeVisible({ timeout: 60_000 });
     expect(await layouts()).toEqual([]);
-    expect(await history()).toContainEqual(
+    expect(await history(first.sessionId)).toContainEqual(
       expect.objectContaining({
         method: 'turn.completed',
-        turnId: receipt.data.providerTurnId,
+        turnId: first.providerTurnId,
       }),
     );
     station.hold(true);
@@ -102,25 +107,22 @@ test('Home and Chat can answer, resume and stop work after withdrawing the start
       exact: true,
     });
     await composer.fill('Check the timetable.');
-    await composer.press('Enter');
+    // A resumed conversation can continue in a different execution Session.
+    const followUp = await dispatch(() => composer.press('Enter'));
+    expect(followUp.conversationId).toBe(first.conversationId);
+    expect(followUp.providerTurnId).not.toBe(first.providerTurnId);
     await expect
       .poll(() => station.log(), { timeout: 45_000 })
       .toContain('said "Check the timetable."');
-    const followUp = (await history()).find(
-      (event) =>
-        event.method === 'turn.started' &&
-        event.turnId !== receipt.data.providerTurnId,
-    );
-    expect(followUp?.turnId).toEqual(expect.any(String));
     await chat.getByRole('button', { name: 'Stop the current turn' }).click();
     await expect
-      .poll(history, {
+      .poll(() => history(followUp.sessionId), {
         timeout: 30_000,
       })
       .toContainEqual(
         expect.objectContaining({
           method: 'turn.aborted',
-          turnId: followUp?.turnId,
+          turnId: followUp.providerTurnId,
         }),
       );
     await expect(answer).toBeVisible();
