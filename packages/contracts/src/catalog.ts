@@ -845,6 +845,8 @@ export interface SkillWriteRefusal {
 }
 
 export interface Skill extends RegistryItem {
+  /** Opaque identity used to match this source to an Agent's saved selection. */
+  sourceId?: string;
   name: string;
   source?: string;
   /**

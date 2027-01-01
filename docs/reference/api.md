@@ -3849,6 +3849,11 @@ already-effective full-access default without raising it follows the existing
 write authorization; an unreadable prior Agent is not evidence of that state.
 See [configuration](config.md#agentjson) for admitted file fields.
 
+Creating an Agent without `skills` saves an empty list. The server binds new
+names to their current sources. To copy a reviewed selection, include both
+`skills` and `skillBindings` from the source Agent. See the
+[SDK contract](sdk.md#agent-skill-assignment).
+
 **Request Body**:
 ```json
 {
@@ -3903,6 +3908,8 @@ PUT /agents/:slug
 ```
 
 Send the agent fields being edited. Omitted fields keep their saved values.
+Send `skills: []` to clear the list and its source bindings. Resending a list
+of names keeps bindings for names already assigned, even if unavailable.
 To restore defaults, send `maxSteps: null`, `guardrails: null` or `region: ""`.
 An object supplied for `guardrails` replaces that whole block, so include
 any other inference settings you want to keep.

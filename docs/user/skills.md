@@ -2,6 +2,25 @@
 
 Open **Customize › Skills** to find reusable instructions for agents. **Your skills** includes skills you wrote or imported, skills added from Browse, and skills supplied by apps. Use **Has a command** to find skills with a slash command.
 
+## Choose what an agent can look up
+
+Open **Customize › Agents**, choose an agent and open **Skills**. A new agent
+starts with no Station skills. Choose **Add skill** to pick individual skills.
+On Station’s engine, **Inherit current skills** copies the current list.
+Review the sources before saving. Later installs stay off. Remove the last
+skill or choose **Use no skills** to clear the list.
+
+If a source is unavailable, the agent cannot use that assignment. Restore
+the original package, or remove the entry and add the replacement after
+reviewing it. Editing a local skill in place keeps it attached.
+
+An engine can supply its own skills. Older Claude agents may inherit defaults
+from the connection. Choose **Use no skills** to override those defaults.
+A global slash command is a separate choice you make in chat. It does not
+add the skill to the agent’s lookup list.
+
+## Write or install a skill
+
 Use **New skill** to write one, import a Markdown file, or browse published skills. **Import from Codex…** appears when Station can read your Codex prompts.
 
 Choose **New skill › Import a .md file** to add one or more Markdown files.

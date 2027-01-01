@@ -1,3 +1,5 @@
+import { matchesSkillSource } from '@kontourai/station-contracts/agent';
+import type { Skill } from '@kontourai/station-contracts/catalog';
 import type { EnrichedAgentProjection } from '@kontourai/station-contracts/enriched-agent';
 import { toolPosture } from '../views/agent-editor/toolPosture';
 
@@ -44,8 +46,15 @@ export function toolServerUsers(
 }
 
 export function skillUsers(
-  skill: string,
-  agents: readonly Pick<EnrichedAgentProjection, 'name' | 'skills' | 'slug'>[],
+  skill: Pick<Skill, 'name' | 'sourceId'>,
+  agents: readonly Pick<
+    EnrichedAgentProjection,
+    'name' | 'skills' | 'slug' | 'skillBindings'
+  >[],
 ) {
-  return agents.filter((agent) => agent.skills?.includes(skill));
+  return agents.filter(
+    (agent) =>
+      agent.skills?.includes(skill.name) &&
+      matchesSkillSource(skill, agent.skillBindings),
+  );
 }

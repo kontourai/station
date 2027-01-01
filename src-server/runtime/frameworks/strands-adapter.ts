@@ -615,6 +615,7 @@ export class StrandsFramework implements IAgentFramework {
   ): Promise<AgentBundle> {
     const { model, resolvedModel } = await this.buildManagedModel(spec, config);
     let tools = await this.loadTools(slug, spec, opts);
+    if (opts.skillTool) tools = addAgentTools([opts.skillTool], tools);
     tools = opts.guardTools?.(tools) ?? tools;
 
     // Calculate fixed token counts

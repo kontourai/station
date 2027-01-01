@@ -91,6 +91,8 @@ export interface EnrichedAgent {
   maxSteps?: AgentSpec['maxSteps'];
   icon?: string;
   commands?: AgentSpec['commands'];
+  skills?: AgentSpec['skills'];
+  skillBindings?: AgentSpec['skillBindings'];
   toolsConfig?: AgentSpec['tools'];
   execution?: AgentExecutionConfig;
   updatedAt?: string;
@@ -552,6 +554,8 @@ export class AgentService {
         maxSteps: spec.maxSteps,
         icon: spec.icon,
         commands: spec.commands,
+        skills: spec.skills,
+        skillBindings: spec.skillBindings,
         toolsConfig: spec.tools,
         execution: spec.execution,
         updatedAt: metadata.updatedAt,
@@ -594,6 +598,8 @@ export class AgentService {
             maxSteps: spec.maxSteps,
             icon: spec.icon,
             commands: spec.commands,
+            skills: spec.skills,
+            skillBindings: spec.skillBindings,
             toolsConfig: spec.tools,
             execution: spec.execution,
             updatedAt: metadata.updatedAt,
