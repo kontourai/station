@@ -74,7 +74,7 @@ if (quiet) {
     if (args.includes('--lane=native-relay-key-prepare')) {
       // Only fixed stage names can leave the private WebView log.
       const stages = output.matchAll(
-        /^\[relay-proof\] (checking fixture ownership|preparing key|opening saved routes|requesting metadata|verifying metadata and storage|recovering key|checking cleanup)$/gm,
+        /^\[relay-proof\] (checking fixture ownership|preparing key|process started|driver connected|WebView hidden|WebView visible|waiting for Home|opening saved routes|requesting metadata|verifying metadata and storage|recovering key|checking cleanup)$/gm,
       );
       for (const [, stage] of stages) console.log(`Packaged WebView: ${stage}`);
     }

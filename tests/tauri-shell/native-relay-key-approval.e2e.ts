@@ -11,6 +11,7 @@ import {
   startTauriShellFixture,
   type TauriShellFixtureOptions,
 } from './direct-webdriver.js';
+import { reportVisible } from './report-visible.js';
 
 const APP_IDENTIFIER = 'io.kontourai.station.webdriver';
 const KEYRING_SERVICE = 'io.kontourai.station.relay-proof';
@@ -60,9 +61,22 @@ async function readProof(
     seedRemoteProfile: false,
     seedRelayRoute: route,
     realCredentialStore: true,
+    onProcessStarted: () => console.log('[relay-proof] process started'),
   });
   try {
     const driver = fixture.driver;
+    console.log('[relay-proof] driver connected');
+    // Apply the visibility fixture to Station, never the initial blank page.
+    await driver.waitUntil(
+      () => driver.execute(() => location.protocol === 'tauri:'),
+      {
+        timeout: 60_000,
+        timeoutMsg: 'The packaged WebView did not open Station.',
+      },
+    );
+    const visibility = await reportVisible(driver);
+    console.log(`[relay-proof] WebView ${visibility}`);
+    console.log('[relay-proof] waiting for Home');
     await driver.waitUntil(
       async () =>
         driver.execute(
