@@ -436,6 +436,7 @@ test.describe
       await toggle.click();
       await expect(brief.getByRole('heading', { name: title })).toBeVisible();
       await page.reload();
+      await expect(direct).toBeVisible();
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
       await expect(brief).toHaveCount(0);
 

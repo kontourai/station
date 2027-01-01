@@ -155,18 +155,15 @@ function useControlUnder(
   shown: boolean,
 ) {
   const [place, setPlace] = useState({ lift: 0, yielding: false });
-  const liftRef = useRef(0);
   const lookRef = useRef<(() => void) | null>(null);
   useLayoutEffect(() => {
     const button = buttonRef.current;
     if (!shown || !button || typeof document.elementsFromPoint !== 'function') {
-      liftRef.current = 0;
       setPlace({ lift: 0, yielding: false });
       return;
     }
     let frame = 0;
     const settle = (lift: number, yielding: boolean) => {
-      liftRef.current = lift;
       setPlace((last) =>
         last.lift === lift && last.yielding === yielding
           ? last
@@ -177,8 +174,10 @@ function useControlUnder(
       frame = 0;
       const box = button.getBoundingClientRect();
       if (!box.width || !box.height) return;
-      // Measured where it rests, whatever lift it has now.
-      const lift = liftRef.current;
+      // During the CSS transition the button has only moved partway.
+      // Undo the actual translation, or each frame moves the resting box.
+      const [, translateY] = getComputedStyle(button).translate.split(' ');
+      const lift = -Number.parseFloat(translateY ?? '0');
       const rest = {
         left: box.left,
         right: box.right,
@@ -188,7 +187,7 @@ function useControlUnder(
       const under = controlsCovered(button, rest);
       if (!under.length) return settle(0, false);
       const rise =
-        Math.ceil(rest.bottom - Math.min(...under.map((rect) => rect.top))) +
+        Math.round(rest.bottom - Math.min(...under.map((rect) => rect.top))) +
         LIFT_GAP;
       const risen = {
         ...rest,
