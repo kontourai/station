@@ -72,7 +72,7 @@ function ViewChoices({
     return (
       <ErrorState
         variant="compact"
-        title="Connect to Station to see your views"
+        title="Connect to this Station to see your views"
       />
     );
   return (

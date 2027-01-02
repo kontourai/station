@@ -125,7 +125,7 @@ export default function AddAppToProjectMenu({
       onClose={onClose}
     >
       {!scope?.isCurrent() ? (
-        <ErrorState title="Connect to Station to see projects" />
+        <ErrorState title="Connect to this Station to see projects" />
       ) : capability.isError || projects.isError ? (
         <ErrorState
           title="Couldn't load projects"
