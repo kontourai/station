@@ -129,6 +129,7 @@ import {
   conversationMessageSearches,
   conversationOps,
 } from '../../telemetry/metrics.js';
+import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
 import {
   automationChatHeldChangeRefusal,
@@ -4228,14 +4229,10 @@ export function createGlobalConversationRoutes(
         return c.json({ success: false, error: 'Conversation not found' }, 404);
       }
     }
-    const body = await c.req.json().catch(() => null);
+    const input = await c.req.json().catch(() => null);
+    const body = isRecord(input) ? input : undefined;
     const updatedAt =
-      body &&
-      typeof body === 'object' &&
-      'updatedAt' in body &&
-      typeof body.updatedAt === 'string'
-        ? body.updatedAt
-        : undefined;
+      typeof body?.updatedAt === 'string' ? body.updatedAt : undefined;
     const parsedUpdatedAt = updatedAt ? Date.parse(updatedAt) : Number.NaN;
     if (
       !conversationId ||
@@ -4250,7 +4247,7 @@ export function createGlobalConversationRoutes(
     }
     // #3075: the content version the client rendered (`readState.version`).
     // Absent from older clients; anything else must be a version.
-    const readVersion: unknown = body.readVersion;
+    const readVersion = body?.readVersion;
     if (
       readVersion !== undefined &&
       !(
