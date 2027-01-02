@@ -74,7 +74,7 @@ const runningTurnsQuery: {
 
 vi.mock('@kontourai/station-sdk', () => ({
   useCoreUpdateStatusQuery: () => queryState,
-  useServerUpdateStateQuery: () => serverUpdateQuery,
+  useServerUpdateStateQuery: () => ({ ...serverUpdateQuery, refetch: vi.fn() }),
   useServerUpdateRunningTurnsQuery: () => runningTurnsQuery,
   useServerUpdateActionMutation: () => ({
     mutate: (
@@ -1649,6 +1649,175 @@ describe('download, then a confirmed restart (#3851)', () => {
     expect(screen.queryByRole('button', { name: /Download/ })).toBeNull();
     expect(primaryActions()).toEqual([]);
   });
+
+  function requestRestart() {
+    serverUpdateQuery.data = pushed({
+      state: 'staged',
+      requestId: 'download',
+      version: STAGED,
+      stagedAt: '2026-10-19T10:00:00.000Z',
+    });
+    runningTurnsQuery.data = { turns: [], hiddenCount: 0 };
+    runningTurnsQuery.isSuccess = true;
+    const view = renderWith(stagedService());
+    fireEvent.click(screen.getByRole('button', { name: 'Restart server' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Restart now' }));
+    expect(serverUpdateActions).toEqual([{ action: 'apply', version: STAGED }]);
+    return (active = true, scopeKey = 'scope-a') =>
+      view.rerender(
+        <CoreUpdateCheck
+          active={active}
+          apiBase="http://localhost:3141"
+          context={makeContext({ scopeKey })}
+        />,
+      );
+  }
+
+  const stopping = {
+    state: 'updating',
+    requestId: 'r-applied',
+    fromVersion: '0.8.0-preview.1',
+    targetVersion: STAGED,
+    phase: 'stopping',
+    attempts: 0,
+  } as const;
+  const journey = () =>
+    screen.queryByRole('dialog', { name: 'Updating Station' });
+
+  test('only a matching restart expands, even if the last poll still says queued', () => {
+    const refresh = requestRestart();
+    expect(journey()).toBeNull();
+    serverUpdateQuery.data = pushed({ ...stopping, requestId: 'other' });
+    refresh();
+    expect(journey()).toBeNull();
+    serviceProgressState.data = { state: 'queued', requestId: 'r-applied' };
+    serverUpdateQuery.data = pushed(stopping);
+    refresh();
+    expect(journey()).toBeTruthy();
+    expect(screen.getByText('Stopping the earlier version')).toBeTruthy();
+    const smaller = screen.getByRole('button', { name: 'Make smaller' });
+    expect(document.activeElement).toBe(smaller);
+    serviceProgressState.data = { ...stopping, phase: 'backing-up' };
+    refresh();
+    expect(screen.getByText('Saving a copy of your data')).toBeTruthy();
+    fireEvent.click(smaller);
+    serviceProgressState.data = { ...stopping, phase: 'trial', attempts: 1 };
+    refresh();
+    expect(journey()).toBeNull();
+    expect(screen.getByText(/Trying Station/)).toBeTruthy();
+    expect(serverUpdateActions).toHaveLength(1);
+  });
+
+  test('a reconnect keeps the attempt and a matching commit dismisses it', () => {
+    const refresh = requestRestart();
+    serviceProgressState.data = stopping;
+    refresh();
+    const smaller = screen.getByRole('button', { name: 'Make smaller' });
+    serviceProgressState.isError = true;
+    refresh();
+    expect(document.activeElement).toBe(smaller);
+    serviceProgressState.isError = false;
+    serviceProgressState.data = { ...stopping, phase: 'trial', attempts: 1 };
+    refresh();
+    expect(screen.getByText('Starting the new version')).toBeTruthy();
+    expect(document.activeElement).toBe(smaller);
+    serviceProgressState.data = {
+      state: 'committed',
+      requestId: stopping.requestId,
+      fromVersion: stopping.fromVersion,
+      targetVersion: STAGED,
+      finishedAt: '2026-10-19T10:01:00.000Z',
+    };
+    refresh();
+    expect(journey()).toBeNull();
+    expect(serverUpdateActions).toHaveLength(1);
+  });
+
+  test('the same announcement stays compact on another screen', () => {
+    serverUpdateQuery.data = pushed(stopping);
+    renderWith(stagedService());
+    expect(screen.getByText(/Stopping Station/)).toBeTruthy();
+    expect(journey()).toBeNull();
+  });
+
+  test('typing on the requesting screen keeps focus and selection across phases', () => {
+    const refresh = requestRestart();
+    render(<textarea aria-label="Message" defaultValue="Morning ferry" />);
+    const field = screen.getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Message',
+    });
+    field.focus();
+    field.setSelectionRange(1, 5);
+    serviceProgressState.data = stopping;
+    refresh();
+    expect(journey()).toBeNull();
+    expect(document.activeElement).toBe(field);
+    expect([field.selectionStart, field.selectionEnd]).toEqual([1, 5]);
+    field.blur();
+    serviceProgressState.data = { ...stopping, phase: 'restoring' };
+    refresh();
+    expect(journey()).toBeNull();
+    expect(screen.getByText(/Restoring the Station home/)).toBeTruthy();
+  });
+
+  test.each(['closed', 'switched'] as const)(
+    'a %s card cannot take focus again on a late update',
+    (change) => {
+      const refresh = requestRestart();
+      serviceProgressState.data = stopping;
+      refresh(
+        change !== 'closed',
+        change === 'switched' ? 'scope-b' : 'scope-a',
+      );
+      expect(journey()).toBeNull();
+      refresh();
+      expect(journey()).toBeNull();
+    },
+  );
+
+  test('making the window short keeps later phases compact after it grows', () => {
+    const refresh = requestRestart();
+    serviceProgressState.data = stopping;
+    refresh();
+    expect(journey()).toBeTruthy();
+    try {
+      vi.stubGlobal('visualViewport', null);
+      vi.stubGlobal('innerHeight', 420);
+      fireEvent(window, new Event('resize'));
+      expect(journey()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+      fireEvent(window, new Event('resize'));
+    }
+    serviceProgressState.data = { ...stopping, phase: 'trial', attempts: 1 };
+    refresh();
+    expect(journey()).toBeNull();
+    expect(screen.getByText(/Trying Station/)).toBeTruthy();
+  });
+
+  test.each(['poll', 'push'] as const)(
+    'a rollback by %s ends the presentation despite an earlier stop in the other source',
+    (source) => {
+      const refresh = requestRestart();
+      serverUpdateQuery.data = pushed(stopping);
+      serviceProgressState.data = stopping;
+      refresh();
+      expect(journey()).toBeTruthy();
+      const rollback = {
+        state: 'rolled-back',
+        requestId: stopping.requestId,
+        fromVersion: stopping.fromVersion,
+        targetVersion: STAGED,
+        reason: 'prepared-timeout',
+        finishedAt: '2026-10-19T10:01:00.000Z',
+      } as const;
+      if (source === 'poll') serviceProgressState.data = rollback;
+      else serverUpdateQuery.data = pushed(rollback);
+      refresh();
+      expect(journey()).toBeNull();
+      expect(screen.getByText(/was rolled back/)).toBeTruthy();
+    },
+  );
 
   test('a staged version asks before restarting, naming the turns it interrupts', () => {
     serverUpdateQuery.data = pushed({

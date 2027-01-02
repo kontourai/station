@@ -20,6 +20,10 @@ import { Button } from '../../components/Button';
 import { StatusSummary } from '../../components/StatusSummary';
 import { SkeletonBlock } from '../../components/state';
 import {
+  restartPresentation,
+  UpdateJourney,
+} from '../../components/updates/UpdateJourney';
+import {
   clearUpdateNotice,
   publishUpdateNotice,
 } from '../../components/updates/updatesEvents';
@@ -462,11 +466,18 @@ export function CoreUpdateCheck({
       return false;
     },
   });
-  // A followed restart polls through the disconnect, so its reads win;
-  // otherwise the pushed state is the current one.
+  // Keep the poll authoritative for action eligibility and follow-up.
+  const polled = serviceProgressQuery.data;
   const serviceProgress =
-    (trackedServiceUpdate && serviceProgressQuery.data) ||
-    (pushedProgress ?? serviceProgressQuery.data ?? reportedServiceUpdate);
+    (trackedServiceUpdate && polled) ||
+    (pushedProgress ?? polled ?? reportedServiceUpdate);
+
+  const displayProgress = restartPresentation(
+    serviceProgress,
+    pushedProgress,
+    polled,
+    trackedServiceUpdate?.requestId,
+  );
   const serviceUpdateInFlight =
     !!serviceProgress && SERVICE_UPDATE_IN_FLIGHT.has(serviceProgress.state);
   const trackedOutcome =
@@ -515,8 +526,8 @@ export function CoreUpdateCheck({
   const serviceInstance =
     status?.serverIdentity?.instanceId ?? context?.identity?.instanceId;
   const statusCommand = `station service status --instance=${serviceInstance ?? '<instance>'}`;
-  const serviceProgressLine = serviceProgress
-    ? serviceUpdateProgressLine(serviceProgress)
+  const serviceProgressLine = displayProgress
+    ? serviceUpdateProgressLine(displayProgress)
     : null;
 
   // Apply-offer gating: current scope, successful comparison, explicit
@@ -598,7 +609,7 @@ export function CoreUpdateCheck({
   const badge = serverUpdateBadge({
     view,
     status,
-    progress: serviceProgress,
+    progress: displayProgress,
     unreachable,
     // This card's own followed update polls through the restart disconnect
     // (which reads as a stale scope), so its progress still counts.
@@ -622,8 +633,8 @@ export function CoreUpdateCheck({
       status.updateAvailable
         ? (status.latestVersion ?? null)
         : null));
-  const download = serviceProgress
-    ? serviceUpdateDownload(serviceProgress)
+  const download = displayProgress
+    ? serviceUpdateDownload(displayProgress)
     : null;
   const downloadNoticeId = useId();
   const downloadPercent = !comparisonSuperseded ? download?.percent : undefined;
@@ -648,11 +659,11 @@ export function CoreUpdateCheck({
   // offered the header's badge and version carry it; otherwise (a mismatched
   // identity or a superseded comparison) the card claims nothing about it.
   const progressHistory =
-    !!serviceProgress && serviceProgressIsHistory(serviceProgress);
+    !!displayProgress && serviceProgressIsHistory(displayProgress);
   const showProgressLine =
     !!serviceProgressLine &&
     !download &&
-    serviceProgress?.state !== 'staged' &&
+    displayProgress?.state !== 'staged' &&
     !progressHistory;
   // The header states the running version and the target; Details does not
   // repeat them.
@@ -714,6 +725,18 @@ export function CoreUpdateCheck({
         checkedAt={!comparisonSuperseded ? dataUpdatedAt : null}
       />
       {alerts}
+      {serviceUpdateRequest && (
+        <UpdateJourney
+          key={serviceUpdateRequest.requestId}
+          active={active && !!trackedServiceUpdate && !!context?.isCurrent()}
+          progress={
+            displayProgress?.state === 'updating' &&
+            displayProgress.requestId === serviceUpdateRequest.requestId
+              ? displayProgress
+              : undefined
+          }
+        />
+      )}
       {/*
         6-OPS-44: a re-check must not delete what is already known. A `git
         ls-remote` against a cold remote took ~30 s in the audit, and for that
