@@ -5197,7 +5197,7 @@ export function configureRuntimeRoutes(
       !context.localAccounts ||
       context.localAccounts.service !==
         context.deploymentAuthentication?.service ||
-      !isOperatorInPersonNotAgent(request)
+      !isOperatorActingInPerson(request)
     )
       return undefined;
     const options = await invitationRoutes(

@@ -867,10 +867,16 @@ export function translateChatError(
 
   const openCode =
     input.engineId === 'opencode' || /^The OpenCode turn failed:/i.test(text);
-  const kind = connectionFailureKind({
-    message: text,
-    code: status === 401 || status === 429 ? String(status) : code,
-  });
+  // Station's own refusal (sign-in, a rate limit) is never the provider's.
+  const stationRefused =
+    /^Station refused the request\b/.test(text) ||
+    /(?:^|_)(?:re)?authentication_required$/.test(code ?? '');
+  const kind = stationRefused
+    ? 'unknown'
+    : connectionFailureKind({
+        message: text,
+        code: status === 401 || status === 429 ? String(status) : code,
+      });
   if (
     (code === ENGINE_TURN_FAILED_CODE ||
       !code ||

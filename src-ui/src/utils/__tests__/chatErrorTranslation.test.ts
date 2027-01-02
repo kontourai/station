@@ -253,6 +253,24 @@ describe('translateChatError', () => {
     expect(error.signIn).toBeUndefined();
   });
 
+  it.each([
+    ['authentication_required', 'authentication_required'],
+    ['account_authentication_required', 'account_authentication_required'],
+    [
+      'authentication_required',
+      'Station refused the request: authentication_required (HTTP 401)',
+    ],
+    ['http_401', 'Station refused the request (HTTP 401)'],
+    ['rate_limited', 'Station refused the request: rate_limited (HTTP 429)'],
+  ])(
+    'does not blame a provider for a refusal by Station (%s, %s)',
+    (code, message) => {
+      const error = translateChatError({ code, message });
+      expect(error.title).not.toMatch(/^Provider/);
+      expect(error.incident).toBeUndefined();
+    },
+  );
+
   it('honors an explicit usage limit even when the message mentions expired credentials', () => {
     expect(
       translateChatError({
