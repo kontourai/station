@@ -33,6 +33,7 @@ import type {
   StationEndpointProbe,
   TailscaleRunResult,
 } from '../../services/connections/tailscale-serve-exposure.js';
+import { invitationRoutes } from '../../services/identity/account-sharing-origins.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
@@ -51,6 +52,7 @@ import {
 } from '../routes/runtime-routes.js';
 
 const MASTER_CREDENTIAL = 'master-credential';
+
 const ENVIRONMENT_ID = '22222222-2222-4222-8222-222222222222';
 const REMOTE_PEER = '198.51.100.42';
 const API_PORT = 3481;
@@ -131,6 +133,8 @@ function createHarness(
     ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
     /** The typed-address check's probe; omitted, the check is not mounted. */
     checkProbe?: StationEndpointProbe;
+    invitationProbe?: StationEndpointProbe;
+    invitationAllowed?: (origin: string) => Promise<boolean>;
     status?: string;
   } = {},
 ) {
@@ -231,6 +235,9 @@ function createHarness(
             environmentId: async () => ENVIRONMENT_ID,
             runner: tailscale.runner,
             probe: options.checkProbe,
+            mayCheckInvitation: async (_request: Request, origin: string) =>
+              (await options.invitationAllowed?.(origin)) === true,
+            invitationProbe: options.invitationProbe,
           },
         }
       : {}),
@@ -566,6 +573,60 @@ describe('the typed-address check (#6048)', () => {
   const answering = (
     answer: 'same-station' | 'different-station' | 'unreachable',
   ) => vi.fn<StationEndpointProbe>(async () => answer);
+
+  test('invitation checks require explicit admission and never fall back to the pairing probe', async () => {
+    const checkProbe = answering('same-station');
+    const invitationProbe = answering('unreachable');
+    const endpoint = 'https://design.team.example';
+    let enabled = false;
+    const h = createHarness({
+      checkProbe,
+      invitationProbe,
+      invitationAllowed: async (origin) =>
+        (
+          await invitationRoutes(
+            {
+              publicOrigin: 'https://station.example',
+              allowedBrowserOrigins: [endpoint],
+            },
+            { admits: async () => true },
+            5443,
+            () => enabled,
+          )
+        )?.passwordOrigins.includes(origin) === true,
+    });
+    const check = () =>
+      h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+        endpoint,
+        purpose: 'invitation',
+      });
+    expect((await check()).status).toBe(403);
+    enabled = true;
+    const result = await h.post(
+      STATION_ENDPOINT_CHECK_PATH,
+      MASTER_CREDENTIAL,
+      { endpoint: 'https://other.example', purpose: 'invitation' },
+    );
+    expect(result.status).toBe(403);
+    expect(invitationProbe).not.toHaveBeenCalled();
+    const approved = await h.post(
+      STATION_ENDPOINT_CHECK_PATH,
+      MASTER_CREDENTIAL,
+      { endpoint, purpose: 'invitation' },
+    );
+    expect(await approved.json()).toEqual({
+      endpoint,
+      purpose: 'invitation',
+      result: 'unreachable',
+    });
+    expect(invitationProbe).toHaveBeenCalledWith(endpoint, ENVIRONMENT_ID, []);
+    invitationProbe.mockImplementationOnce(async () => {
+      enabled = false;
+      return 'same-station';
+    });
+    expect((await check()).status).toBe(403);
+    expect(checkProbe).not.toHaveBeenCalled();
+  });
 
   test.each(['same-station', 'different-station', 'unreachable'] as const)(
     'reports %s for the origin the operator typed',

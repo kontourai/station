@@ -1,0 +1,13 @@
+{
+  "revision": "f34ab903c22be2cd5378fadd8fbb3b22f8ec61b0",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the verified-email provider row against the action inventory, account view tests and both Chromium themes. It reuses the existing wrapping layout without changing dialogs, theme tokens, plugin boundaries or backend behavior. The responsive guide still describes the inventory and its limits accurately.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the verified-email provider row against the action inventory, account view tests and both Chromium themes. It reuses the existing wrapping layout without changing dialogs, theme tokens, plugin boundaries or backend behavior. The responsive guide still describes the inventory and its limits accurately.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the verified-email provider row against the action inventory, account view tests and both Chromium themes. It reuses the existing wrapping layout without changing dialogs, theme tokens, plugin boundaries or backend behavior. The responsive guide still describes the inventory and its limits accurately.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the verified-email provider row against the action inventory, account view tests and both Chromium themes. It reuses the existing wrapping layout without changing dialogs, theme tokens, plugin boundaries or backend behavior. The responsive guide still describes the inventory and its limits accurately.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

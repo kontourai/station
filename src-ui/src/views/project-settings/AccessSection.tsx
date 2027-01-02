@@ -21,6 +21,7 @@ import {
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { useInvitationRoutes } from '../../components/people/InvitationRoutes';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -135,6 +136,13 @@ function AccessPanel({
   onSharingEnabled?: () => void;
 }) {
   const { query, mutation, change } = useProjectAccess(slug, authority);
+  const routes = useInvitationRoutes(
+    authority,
+    query.data?.scope.stationId,
+    writeDisabledReason === undefined && !onSharingEnabled
+      ? query.data?.invitationOrigin
+      : undefined,
+  );
   const busy = mutation.isPending || query.isFetching;
   const [enableError, setEnableError] = useState<string>();
   const [review, setReview] = useState<ProjectSharingStepUp>();
@@ -408,6 +416,7 @@ function AccessPanel({
   return (
     <AccessPanelView
       view={query.data}
+      routes={routes}
       busy={busy}
       apply={apply}
       invitationShareId={invitationShareId}

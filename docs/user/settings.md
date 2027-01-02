@@ -948,8 +948,10 @@ other setting off until you turn it on.
 - **Dynamic HTTPS routes** (**Settings → Advanced → Host options**):
   discovers this Station's existing Tailscale Serve app and separate approval
   origins live, lets you save **Approval HTTPS origin** in Routes settings
-  without restarting, and names the app address in Nearby discovery. Saving a
-  changed origin is refused while it is off; clearing a saved one (as
+  without restarting, and names the app address in Nearby discovery. The
+  operator can also choose a configured HTTPS address for one
+  [password invitation](https://github.com/kontourai/station/blob/main/docs/guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
+  Saving a changed origin is refused while it is off. Clearing a saved one (as
   **Reset Station settings** does) is always allowed. It does not set up Serve
   or grant access, and Request Access and identity checks still apply. A
   loopback-only Station (the desktop app) with nearby discovery on advertises

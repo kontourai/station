@@ -274,7 +274,10 @@ import { DeviceToolchainService } from '../../services/devices/toolchain/device-
 import { withoutInstallation } from '../../services/engines/installations.js';
 import { HtmlReplyPreview } from '../../services/html-reply-preview.js';
 import { AccountPreferencesStore } from '../../services/identity/account-preferences.js';
-import { accountSharingOriginOptions } from '../../services/identity/account-sharing-origins.js';
+import {
+  accountSharingOriginOptions,
+  invitationRoutes,
+} from '../../services/identity/account-sharing-origins.js';
 import type { ApplicationSessionService } from '../../services/identity/application-session-service.js';
 import type { AuthorityObservationRequestContext } from '../../services/identity/authority-observation.js';
 import { mayGoByNumber } from '../../services/identity/chat-of-number.js';
@@ -1769,6 +1772,7 @@ export interface ConfigureRuntimeRoutesContext {
   localAccounts?: LoadedLocalAccounts;
   /** #4305: Settings-controlled Project sharing; absent in embedders that do not offer it. */
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
+  dynamicRoutesEnabled?: () => boolean;
   /** #6048: serve Connect a device's reachability fix; never on a hosted runtime. */
   hostReachability?: boolean;
   applicationSessions?: ApplicationSessionService;
@@ -4386,6 +4390,11 @@ export function configureRuntimeRoutes(
       relayEnrollmentRoutes.fetch(c.req.raw),
     );
   }
+  // Publication is request-scoped. Recheck the live setting and managed
+  // policy before returning any addresses or accepting a probe result.
+  const dynamicRoutesEnabled = () =>
+    !!context.consentChannel?.publication &&
+    context.dynamicRoutesEnabled?.() === true;
   context.app.route(
     '/api/account-auth',
     createDeploymentAuthenticationRoutes(
@@ -4456,6 +4465,7 @@ export function configureRuntimeRoutes(
         ? context.localAccounts?.signOutBrowserOrigins
         : undefined,
       signedInOrOut,
+      dynamicRoutesEnabled,
     ),
   );
   context.app.route(
@@ -5190,6 +5200,24 @@ export function configureRuntimeRoutes(
     | undefined;
   // The pairing routes' own owner-answer rules, which the inbox offers by.
   let ownerAnswers: OwnerAnswerRules | undefined;
+  const getInvitationRoutes = async (request: Request) => {
+    if (
+      localClientsOnly ||
+      !context.localAccounts ||
+      context.localAccounts.service !==
+        context.deploymentAuthentication?.service ||
+      !isOperatorInPersonNotAgent(request)
+    )
+      return undefined;
+    const options = await invitationRoutes(
+      context.localAccounts,
+      originPolicy,
+      context.port,
+      dynamicRoutesEnabled,
+      context.consentChannel?.publication?.consentOrigin,
+    );
+    return isRequestPrincipalCurrent(request) ? options : undefined;
+  };
   configureDevicePairingHostRoutes(
     context.app,
     context.environmentSecurityService.devicePairing,
@@ -5204,6 +5232,10 @@ export function configureRuntimeRoutes(
       resolveOwnedIngressOrigins: publicIngressOriginResolver(context.port)
         .resolveOwned,
       endpointCheck: {
+        mayCheckInvitation: async (request, origin) =>
+          (await getInvitationRoutes(request))?.passwordOrigins.includes(
+            origin,
+          ) === true,
         environmentId: async () =>
           (await context.environmentSecurityService.getPublicHandshake())
             .environmentId,
@@ -5363,6 +5395,7 @@ export function configureRuntimeRoutes(
     createSystemRoutes(
       {
         ...systemRouteDeps,
+        invitationRoutes: getInvitationRoutes,
         stationStorage: hostSettings
           ? createStationStorageProbe(context.configLoader.getProjectHomeDir())
           : undefined,
