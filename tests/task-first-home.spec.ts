@@ -1844,6 +1844,14 @@ test.describe('Task-first Home (#332, mocked)', () => {
     expect(sentIntents).toHaveLength(0);
     await page.keyboard.press(dockShortcut);
     await expect(page.locator('.chat-dock')).toHaveClass(/is-collapsed/);
+    // Hiding a focused dock gives the keyboard to Home on the next frame.
+    // Dock shortcuts leave text fields outside the dock alone.
+    const homeBox = page
+      .getByRole('main')
+      .getByRole('textbox', { name: 'What would you like done?', exact: true });
+    await expect(homeBox).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(homeBox).not.toBeFocused();
     await page.keyboard.press(dockShortcut);
     await expect(page.locator('.chat-dock')).not.toHaveClass(/is-collapsed/);
 
