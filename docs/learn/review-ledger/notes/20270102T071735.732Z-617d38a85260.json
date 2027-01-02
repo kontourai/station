@@ -1,0 +1,47 @@
+{
+  "revision": "da359804c45f2abda0e9c9e3032858f0b67edc0f",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Compared SDK 2.15.0 and 2.16.1 against the ACP adapter, prompt transport and engine fixtures. PromptResponse no longer declares usage. Antigravity 1.5.8 still supplies per-turn counts, while usage_update.cumulativeUsage represents a session and its subagents. The guide explains the distinction.","inputs":["docs/guides/acp.md","src-server/providers/adapters/acp-adapter-events.ts","src-server/providers/adapters/acp-adapter.ts","src-shared/extension-notification-bindings.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked the Antigravity usage clarification against engine setup and the cited connection guidance. It leaves connection commands, permission prompts, discovery and authentication unchanged.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/adr/0013-bind-agent-extensions-to-the-declared-mechanism-not-method-names.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The adapter now checks for the legacy usage field before reading prompt counts. It still identifies the reporting engine by its handshake and publishes counts for the same turn. The tool consent callback, engine selection, commands, setup, extension mapping and protocol entry points are unchanged.","inputs":["src-server/providers/adapters/acp-adapter.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the dispatch and event mapping against SDK 2.16.1. Context occupancy and session cost still come from usage_update. The legacy prompt mapper still filters non-finite and negative figures, and does not substitute cumulative session counts for a turn.","inputs":["src-server/providers/adapters/acp-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the dispatch and event mapping against SDK 2.16.1. Context occupancy and session cost still come from usage_update. The legacy prompt mapper still filters non-finite and negative figures, and does not substitute cumulative session counts for a turn.","inputs":["src-server/providers/adapters/acp-adapter-events.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Reviewed the dispatch and event mapping against SDK 2.16.1. Context occupancy and session cost still come from usage_update. The legacy prompt mapper still filters non-finite and negative figures, and does not substitute cumulative session counts for a turn.","inputs":["src-server/providers/adapters/acp-adapter-events.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Reviewed the dispatch and event mapping against SDK 2.16.1. Context occupancy and session cost still come from usage_update. The legacy prompt mapper still filters non-finite and negative figures, and does not substitute cumulative session counts for a turn.","inputs":["src-server/providers/adapters/acp-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the dispatch and event mapping against SDK 2.16.1. Context occupancy and session cost still come from usage_update. The legacy prompt mapper still filters non-finite and negative figures, and does not substitute cumulative session counts for a turn.","inputs":["src-server/providers/adapters/acp-adapter-events.ts"]}
+  ]
+}

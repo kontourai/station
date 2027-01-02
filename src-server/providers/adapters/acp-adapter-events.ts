@@ -715,27 +715,9 @@ export function mapAcpStopReasonToTurnCompletion(
 }
 
 /**
- * The token figures of one prompt answer's `usage` (ACP's unstable
- * `PromptResponse.usage`), as `token-usage.updated` fields. That answer is
- * the turn's: the schema calls it "Token usage for this turn", and a recorded
- * engine's input figure falls between consecutive turns (Antigravity 1.5.8,
- * `antigravity-1.5.8-session-frames.jsonl`), which a running total would not.
- * The adapter publishes it only for an engine in
- * {@link ACP_PER_TURN_PROMPT_USAGE_ENGINES}.
- *
- * Each figure is carried as reported, never derived: `totalTokens` stays the
- * engine's own total (which may include cache reads), and no cost is read.
- * A figure that is not a finite non-negative number is left out. Nothing
- * when the answer carries no usable figure. The context pair stays with
- * `usage_update`; these fields never touch it.
- */
-/**
- * Engines whose prompt answers carry per-turn `usage`. The ACP schema
- * contradicts itself on the field's scope ("Token usage for this turn" on the
- * answer, "across session" on `totalTokens`), and `usage-semantics.ts`
- * declares the one `acp` provider `per-turn`, so a prompt answer's usage is
- * published only for an engine recorded reporting per-turn figures. Keyed on
- * what the live handshake says about itself, never on the launch command.
+ * SDK 2.16 removed usage from PromptResponse. Some engines still send it.
+ * Only the recorded handshake identities below have demonstrated per-turn
+ * counts. Neither cumulativeUsage nor context occupancy belongs to a turn.
  */
 const ACP_PER_TURN_PROMPT_USAGE_ENGINES: ReadonlyArray<{
   identity: AcpHandshakeIdentity;
@@ -763,6 +745,7 @@ export function acpReportsPerTurnPromptUsage(
   );
 }
 
+/** Keep only reported finite, non-negative counts. Never derive a total or cost. */
 export function mapAcpPromptUsage(
   usage: unknown,
 ): Pick<
