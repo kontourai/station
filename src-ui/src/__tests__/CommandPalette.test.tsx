@@ -1558,9 +1558,7 @@ describe('CommandPalette', () => {
     fireEvent.click(option);
     expect(statusText()).toContain('Available in the desktop app.');
     await typeQuery('Notifications');
-    expect(
-      screen.queryByText(/Desktop app updates: Available in the desktop app/),
-    ).toBeNull();
+    expect(statusText()).not.toContain('Available in the desktop app.');
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
@@ -2375,7 +2373,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       'phone',
       'who has access',
     ]) {
-      fireEvent.change(screen.getByRole('combobox'), { target: { value } });
+      await typeQuery(value);
       expect(
         screen.getByRole('option', { name: /^Devices with access/ }),
       ).toBeTruthy();
@@ -2538,7 +2536,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       expect(rowsOf('Actions')).toContain('New chat');
       expect(
         screen
-          .getByRole('dialog', { name: 'Command palette' })
+          .getByRole('dialog', { name: 'Search this Station' })
           .querySelectorAll('kbd'),
       ).toHaveLength(0);
       expect(screen.queryByRole('list', { name: 'Palette keys' })).toBeNull();
