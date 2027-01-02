@@ -11,7 +11,7 @@ import { scheduleSentence } from '../lib/scheduleSentence';
 import { attentionKindLabel } from '../utils/notificationLabels';
 import {
   automationCreatedLabel,
-  automationCreatedOn,
+  automationCreationLabels,
   automationFlag,
   automationStatus,
   nextRunText,
@@ -266,33 +266,49 @@ describe('outcomesSummary', () => {
   });
 });
 
-describe('automationCreatedOn', () => {
+describe('automationCreationLabels', () => {
   const made = (name: string, createdAt: string) =>
     job({
       name: name.toLowerCase().replace(/\W+/g, '-'),
       displayName: name,
       createdAt,
     });
-  const label = (item: SchedulerJob) => item.displayName ?? item.name;
   const now = Date.parse('2026-12-05T12:00:00Z');
 
   test('a name nothing else shares carries no date', () => {
     const only = made('Digest', '2026-12-01T12:00:00Z');
-    expect(automationCreatedOn(only, [only], label, now)).toBeNull();
+    expect(automationCreationLabels([only], now).has(only)).toBe(false);
+  });
+
+  test('a missing or invalid date still counts as a shared name but gets no label', () => {
+    const dated = made('  Digest ', '2026-12-01T12:00:00Z');
+    const missing = job({ name: 'digest' });
+    const invalid = made('Report', 'invalid');
+    const report = made('REPORT', '2026-12-01T12:00:00Z');
+    const labels = automationCreationLabels(
+      [dated, missing, invalid, report],
+      now,
+    );
+    expect(labels.get(dated)).toBe('Created Dec 1');
+    expect(labels.get(report)).toBe('Created Dec 1');
+    expect(labels.has(missing)).toBe(false);
+    expect(labels.has(invalid)).toBe(false);
   });
 
   test('the same name on different days reads by day', () => {
     const a = made('Weekly brief', '2026-11-01T12:00:00Z');
     const b = made('weekly brief', '2026-11-20T12:00:00Z');
-    expect(automationCreatedOn(a, [a, b], label, now)).toBe('Created Nov 1');
-    expect(automationCreatedOn(b, [a, b], label, now)).toBe('Created Nov 20');
+    const labels = automationCreationLabels([a, b], now);
+    expect(labels.get(a)).toBe('Created Nov 1');
+    expect(labels.get(b)).toBe('Created Nov 20');
   });
 
   test('the same name on the same day adds the time, so two rows differ', () => {
     const a = made('Audit', '2026-12-05T10:15:00Z');
     const b = made('Audit', '2026-12-05T15:42:00Z');
-    const first = automationCreatedOn(a, [a, b], label, now);
-    const second = automationCreatedOn(b, [a, b], label, now);
+    const labels = automationCreationLabels([a, b], now);
+    const first = labels.get(a);
+    const second = labels.get(b);
     expect(first).not.toBe(second);
     expect(first).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
     expect(second).toMatch(/^Created Dec 5, \d{1,2}:\d{2}/);
@@ -301,8 +317,9 @@ describe('automationCreatedOn', () => {
   test('two made in the same minute are told apart by the second', () => {
     const a = made('Audit', '2026-12-05T10:15:07Z');
     const b = made('Audit', '2026-12-05T10:15:41Z');
-    const first = automationCreatedOn(a, [a, b], label, now);
-    const second = automationCreatedOn(b, [a, b], label, now);
+    const labels = automationCreationLabels([a, b], now);
+    const first = labels.get(a);
+    const second = labels.get(b);
     expect(first).not.toBe(second);
     // The second, and no ordinal: the seconds already tell them apart.
     expect(first).toMatch(/^Created Dec 5, \d{1,2}:15:07\s?[AP]M$/);
@@ -310,36 +327,39 @@ describe('automationCreatedOn', () => {
   });
 
   test('two made in the very same second are told apart by an ordinal, in creation order', () => {
-    const a = made('Audit', '2026-12-05T10:15:07Z');
-    const b = made('Audit', '2026-12-05T10:15:07Z');
-    const first = automationCreatedOn(a, [a, b], label, now);
-    const second = automationCreatedOn(b, [a, b], label, now);
-    expect(first).not.toBe(second);
-    expect(first).toMatch(/ #1$/);
-    expect(second).toMatch(/ #2$/);
+    const a = made('Audit', '2026-12-05T10:15:07.200Z');
+    const b = { ...a, name: 'audit-2' };
+    const earlier = {
+      ...a,
+      name: 'audit-3',
+      createdAt: '2026-12-05T10:15:07.100Z',
+    };
+    const otherProvider = { ...a, provider: 'cloud-scheduler' };
+    const labels = automationCreationLabels(
+      [b, a, otherProvider, earlier],
+      now,
+    );
+    expect(labels.get(earlier)).toMatch(/ #1$/);
+    expect(labels.get(a)).toMatch(/ #2$/);
+    expect(labels.get(otherProvider)).toMatch(/ #3$/);
+    expect(labels.get(b)).toMatch(/ #4$/);
   });
 
   test('precision is added only where the short labels collide', () => {
     const early = made('Audit', '2026-12-04T10:15:07Z');
     const a = made('Audit', '2026-12-05T10:15:00Z');
     const b = made('Audit', '2026-12-05T11:30:00Z');
-    expect(automationCreatedOn(early, [early, a, b], label, now)).toBe(
-      'Created Dec 4',
-    );
-    expect(automationCreatedOn(a, [early, a, b], label, now)).toMatch(
-      /^Created Dec 5, \d{1,2}:\d{2}\s?[AP]M$/,
-    );
+    const labels = automationCreationLabels([early, a, b], now);
+    expect(labels.get(early)).toBe('Created Dec 4');
+    expect(labels.get(a)).toMatch(/^Created Dec 5, \d{1,2}:\d{2}\s?[AP]M$/);
   });
 
   test('one made in an earlier year adds the year, and nothing is ever relative', () => {
     const a = made('Audit', '2025-12-05T12:00:00Z');
     const b = made('Audit', '2026-12-04T12:00:00Z');
-    expect(automationCreatedOn(a, [a, b], label, now)).toBe(
-      'Created Dec 5, 2025',
-    );
-    expect(automationCreatedOn(b, [a, b], label, now)).not.toMatch(
-      /ago|today/i,
-    );
+    const labels = automationCreationLabels([a, b], now);
+    expect(labels.get(a)).toBe('Created Dec 5, 2025');
+    expect(labels.get(b)).not.toMatch(/ago|today/i);
   });
 });
 
