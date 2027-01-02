@@ -41,7 +41,8 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, normalize } from 'node:path';
+import type { ProviderSessionStartInput } from '@kontourai/station-contracts/provider';
 import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
@@ -60,6 +61,7 @@ import {
 } from '@kontourai/station-shared/station-home-lifecycle';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { adoptNativeEngineConnection } from '../../domain/agent-registry.js';
 import { ConfigLoader } from '../../domain/config-loader.js';
@@ -76,6 +78,10 @@ import {
 import { listProviders } from '../../providers/registries/registry.js';
 import * as chatTitleGeneration from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
+import {
+  credentialAuthorizedForScope,
+  PAIRING_WS_SCOPES,
+} from '../../security/pairing-route-scopes.js';
 import {
   principalKey,
   UnattendedGrantStore,
@@ -95,6 +101,7 @@ import type { LoadedLocalAccounts } from '../../services/identity/local-account-
 import { EventStore } from '../../services/orchestration/event-store.js';
 import type { RegistryTrustPolicyAuthority } from '../../services/plugins/registry-trust-policy.js';
 import type { ProjectMembershipService } from '../../services/projects/project-membership-service.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
 import { TaskGraphService } from '../../services/projects/task-graph-service.js';
 import { WorktreeProvisioningService } from '../../services/projects/worktree-provisioning-service.js';
 import { openRelayEnrollmentJournal } from '../../services/relay/relay-enrollment-journal.js';
@@ -113,6 +120,8 @@ import { installSignedStartupProvider } from './fixtures/signed-provider-startup
 const TEST_PORT = 31_141;
 const hostedRegistryFileEnv = 'STATION_HOSTED_TENANT_REGISTRY_FILE';
 const originalHostedRegistryFile = process.env[hostedRegistryFileEnv];
+const hostedSkipReason =
+  'Station refuses hosted startup on Windows because it has no ACL-based persistence boundary.';
 
 async function createSchemaHome(prefix: string): Promise<string> {
   const home = mkdtempSync(join(tmpdir(), prefix));
@@ -122,7 +131,10 @@ async function createSchemaHome(prefix: string): Promise<string> {
 
 const routeMocks = vi.hoisted(() => {
   const servicePairs: Array<{
-    schedulerService: { stop: ReturnType<typeof vi.fn> };
+    schedulerService: {
+      countRunning: () => number;
+      stop: ReturnType<typeof vi.fn>;
+    };
     notificationService: { shutdown: ReturnType<typeof vi.fn> };
   }> = [];
   const taskDispatches: Array<Promise<unknown>> = [];
@@ -162,7 +174,10 @@ const routeMocks = vi.hoisted(() => {
       );
       taskDispatches.push(dispatch);
       const services = {
-        schedulerService: { stop: vi.fn(async () => {}) },
+        schedulerService: {
+          countRunning: () => 0,
+          stop: vi.fn(async () => {}),
+        },
         notificationService: { shutdown: vi.fn() },
         kitLifecycleReady: routeMocks.kitLifecycleReady,
       };
@@ -324,6 +339,23 @@ const storeIntegrityVerification = vi.hoisted(() => {
 vi.mock('../bootstrap/store-integrity-verification.js', () => ({
   startStoreIntegrityVerification: storeIntegrityVerification.start,
 }));
+
+/** A person added Amazon Bedrock before this start; nothing adds it by itself. */
+function addBedrockConnection(home: string) {
+  writeFileSync(
+    join(home, 'config', 'providers.json'),
+    JSON.stringify([
+      {
+        id: 'cloud',
+        type: 'bedrock',
+        name: 'Amazon Bedrock',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { region: 'eu-west-1' },
+      },
+    ]),
+  );
+}
 
 /**
  * station#1586 (item 6, fix round M2): boot fires the engine prerequisite
@@ -570,7 +602,61 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('keeps Codex tools off by default and on hosted runtimes, and applies runtime policy before dispatch', async () => {
+  async function startBoundCodex(
+    adapter: {
+      processFactory: () => FakeCodexProcess;
+      startSession(input: ProviderSessionStartInput): Promise<unknown>;
+    },
+    threadId: string,
+  ) {
+    const child = new FakeCodexProcess();
+    adapter.processFactory = () => child;
+    const write = child.stdin._write.bind(child.stdin);
+    child.stdin._write = (chunk, encoding, callback) => {
+      write(chunk, encoding, callback);
+      child.emit('wire-write');
+    };
+    const wire = async (method: string): Promise<any> => {
+      for (;;) {
+        const found = child.stdin.lines
+          .map((line: string) => JSON.parse(line))
+          .find((line: any) => line.method === method);
+        if (found) return found;
+        await new Promise<void>((resolve) => child.once('wire-write', resolve));
+      }
+    };
+    const promise = adapter.startSession({
+      provider: 'codex',
+      threadId,
+      cwd: home,
+      agent: { slug: 'bound-test' },
+      metadata: {
+        // As every Station start carries it: without it the launch cannot
+        // be read again, the session starts unbound, and every call is
+        // refused as replaced rather than by the delegation's own policy.
+        agentSlug: 'bound-test',
+        delegation: {
+          mode: 'isolated-child',
+          depth: 1,
+          maxDepth: 2,
+          parentAgentSlug: 'parent',
+          rootAgentSlug: 'root',
+          blockedTools: ['station-browser_browser_status'],
+        },
+      },
+    });
+    const initialize = await wire('initialize');
+    await emit(child, { id: initialize.id, result: { userAgent: 'test' } });
+    const thread = await wire('thread/start');
+    await emit(child, {
+      id: thread.id,
+      result: { thread: { id: `native-${threadId}` } },
+    });
+    await promise;
+    return { child, params: thread.params };
+  }
+
+  it('keeps Codex tools off by default and applies runtime policy before dispatch', async () => {
     home = await createSchemaHome('station-codex-bound-runtime-');
     const agentDir = join(home, 'agents', 'bound-test');
     mkdirSync(agentDir, { recursive: true });
@@ -589,58 +675,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     });
     await runtime.initialize();
     const subject = runtime as any;
-    let adapter = subject.codexAdapter;
-    let child = new FakeCodexProcess();
-    adapter.processFactory = () => child;
-    const start = async (threadId: string) => {
-      child = new FakeCodexProcess();
-      const write = child.stdin._write.bind(child.stdin);
-      child.stdin._write = (chunk, encoding, callback) => {
-        write(chunk, encoding, callback);
-        child.emit('wire-write');
-      };
-      const wire = async (method: string): Promise<any> => {
-        for (;;) {
-          const found = child.stdin.lines
-            .map((line: string) => JSON.parse(line))
-            .find((line: any) => line.method === method);
-          if (found) return found;
-          await new Promise<void>((resolve) =>
-            child.once('wire-write', resolve),
-          );
-        }
-      };
-      const promise = adapter.startSession({
-        provider: 'codex',
-        threadId,
-        cwd: home,
-        agent: { slug: 'bound-test' },
-        metadata: {
-          // As every Station start carries it: without it the launch cannot
-          // be read again, the session starts unbound, and every call is
-          // refused as replaced rather than by the delegation's own policy.
-          agentSlug: 'bound-test',
-          delegation: {
-            mode: 'isolated-child',
-            depth: 1,
-            maxDepth: 2,
-            parentAgentSlug: 'parent',
-            rootAgentSlug: 'root',
-            blockedTools: ['station-browser_browser_status'],
-          },
-        },
-      });
-      const initialize = await wire('initialize');
-      await emit(child, { id: initialize.id, result: { userAgent: 'test' } });
-      const thread = await wire('thread/start');
-      await emit(child, {
-        id: thread.id,
-        result: { thread: { id: `native-${threadId}` } },
-      });
-      await promise;
-      return thread.params;
-    };
-    const off = await start('preview-off');
+    const adapter = subject.codexAdapter;
+    const { params: off } = await startBoundCodex(adapter, 'preview-off');
     expect(off.dynamicTools).toBeUndefined();
     await adapter.stopSession('preview-off');
     await subject.featurePreviews.setEnabled(
@@ -649,7 +685,10 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     );
     const policy = vi.spyOn(subject, 'resolveExternalPreToolPolicy');
     const dispatch = vi.spyOn(subject, 'codexToolDispatch');
-    const enabled = await start('preview-on');
+    const { child, params: enabled } = await startBoundCodex(
+      adapter,
+      'preview-on',
+    );
     expect(
       enabled.dynamicTools.some((tool: any) => tool.name === 'browser_status'),
     ).toBe(true);
@@ -674,9 +713,10 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     expect(repliesTo(child, 51)[0].error.message).toBe('Bound tool refused');
     expect(dispatch).not.toHaveBeenCalled();
     await adapter.stopSession('preview-on');
-    await runtime.shutdown();
-    runtime = undefined;
-    rmDirSyncRetrying(home);
+  });
+
+  it('keeps Codex tools off on a hosted runtime', async ({ skip }) => {
+    skip(process.platform === 'win32', hostedSkipReason);
     home = await createSchemaHome('station-codex-bound-hosted-');
     const registryPath = join(home, 'hosted-tenants.json');
     writeFileSync(
@@ -701,14 +741,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         true,
       ),
     ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
-    adapter = hosted.codexAdapter;
-    adapter.processFactory = () => child;
-    const hostedStart = await start('hosted');
-    expect(hostedStart.dynamicTools).toBeUndefined();
-    await adapter.stopSession('hosted');
+    const { params } = await startBoundCodex(hosted.codexAdapter, 'hosted');
+    expect(params.dynamicTools).toBeUndefined();
+    await hosted.codexAdapter.stopSession('hosted');
   });
 
-  it('runs the Copilot SDK engine only through its preview, which a hosted runtime never offers', async () => {
+  it('runs the Copilot SDK engine only through its preview on a personal runtime', async () => {
     home = await createSchemaHome('station-copilot-sdk-runtime-');
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -740,10 +778,12 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await subject.featurePreviews.setEnabled('copilot-sdk-engine', true);
     expect(adapter.previewEnabled()).toBe(true);
     expect(candidate.allowed()).toBe(true);
-    await runtime.shutdown();
-    runtime = undefined;
-    rmDirSyncRetrying(home);
+  });
 
+  it('never offers the Copilot SDK engine on a hosted runtime', async ({
+    skip,
+  }) => {
+    skip(process.platform === 'win32', hostedSkipReason);
     home = await createSchemaHome('station-copilot-sdk-hosted-');
     const registryPath = join(home, 'hosted-tenants.json');
     writeFileSync(
@@ -1185,6 +1225,35 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
+  // A history's entry names its Station, so settling needs the identity. The
+  // stale claims do not, and must not wait for it or fall with it.
+  it('settles the history of the Tasks once Station has read its identity', async () => {
+    home = await createSchemaHome('station-task-history-startup-');
+    const settle = vi.spyOn(
+      TaskGraphService.prototype,
+      'settleRecordedChanges',
+    );
+    const reconcile = vi.spyOn(
+      TaskGraphService.prototype,
+      'reconcileStaleAssignmentClaims',
+    );
+    try {
+      runtime = new StationRuntime({
+        projectHomeDir: home,
+        port: TEST_PORT,
+        host: '127.0.0.1',
+      });
+      await vi.waitFor(() => expect(reconcile).toHaveBeenCalledTimes(1));
+      expect(settle).not.toHaveBeenCalled();
+      await runtime.initialize();
+      expect(settle).toHaveBeenCalledTimes(1);
+      await expect(settle.mock.results[0]!.value).resolves.toBeUndefined();
+    } finally {
+      settle.mockRestore();
+      reconcile.mockRestore();
+    }
+  });
+
   it('joins deferred Task worktree retries before stopping orchestration and claim updates before closing the home', async () => {
     home = await createSchemaHome('station-task-writer-shutdown-');
     const finalization = deferred<void>();
@@ -1292,6 +1361,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         stopEventConsumption(): void;
       };
       orchestrationEventStore: EventStore;
+      sessionExitFinalizations: Set<Promise<void>>;
     };
     const orchestra = subject.orchestrationService;
     const store = subject.orchestrationEventStore;
@@ -1312,9 +1382,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         metadata: expect.objectContaining({ worktree: metadata }),
       }),
     ]);
-    expect(git('rev-parse', '--show-toplevel').toString().trim()).toBe(
-      metadata.repoPath,
-    );
+    // Git for Windows prints forward slashes even for a native drive path.
+    const topLevel = git('rev-parse', '--show-toplevel').toString().trim();
+    expect(normalize(topLevel)).toBe(metadata.repoPath);
     const stopConsumption = orchestra.stopEventConsumption.bind(orchestra);
     const stopped = vi
       .spyOn(orchestra, 'stopEventConsumption')
@@ -1360,8 +1430,26 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       );
       expect(existsSync(metadata.path)).toBe(true);
 
+      const pending = [...subject.sessionExitFinalizations];
+      expect(pending).toHaveLength(1);
       finish.resolve();
-      await shutdown;
+      try {
+        await shutdown;
+      } catch (error) {
+        // Real Git can outlast the shared shutdown budget. Only that deadline
+        // may leave the home open until the same finalizer finishes.
+        if (!(error instanceof AggregateError)) throw error;
+        expect(error.errors).toEqual([
+          new Error(
+            'Station shutdown timed out waiting for Session exit finalizations; the Station home lease remains held.',
+          ),
+        ]);
+        expect(() => acquireStationHomeMaintenanceLease(home)).toThrow(
+          StationHomeActiveError,
+        );
+        await Promise.all(pending);
+        await runtime.shutdown();
+      }
       expect(existsSync(metadata.path)).toBe(false);
       const maintenance = acquireStationHomeMaintenanceLease(home);
       const reopened = new EventStore(getOrchestrationDatabasePath(home));
@@ -1450,12 +1538,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const subject = runtime as unknown as {
       appConfig: { titleModel?: string };
       orchestrationEventStore: EventStore;
+      orchestrationService: {
+        sessionRecordedOwnerId(threadId: string): string | undefined;
+        shutdown(): Promise<void>;
+      };
     };
     subject.appConfig = {
       ...subject.appConfig,
       titleModel: 'test-title-model',
     };
     const store = subject.orchestrationEventStore;
+    // Orchestration events come from the orchestration service, which the
+    // runtime holds before any event is published. This runtime is not
+    // initialized, so it holds one that answers the chat's recorded owner
+    // from the same store, as the service does.
+    subject.orchestrationService = {
+      sessionRecordedOwnerId: (id) => store.findSessionOwnerUserId(id),
+      shutdown: async () => {},
+    };
     const candidate = vi.spyOn(store, 'conversationTitleGenerationCandidate');
     const write = vi.spyOn(store, 'recordGeneratedConversationTitle');
     const threadId = 'claude:title-shutdown';
@@ -1652,7 +1752,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     }
   });
 
-  it('resolves the built-in engine binding at boot without model discovery or commands', async () => {
+  it('opens before it finds the built-in engine, without model discovery or commands', async () => {
     // Either can start the engine's program: Claude's catalog probe spawns
     // Claude Code and loads the Agent SDK. The binding reads readiness, which
     // prerequisites decide, so a boot must not pay for either.
@@ -1703,14 +1803,24 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       },
       'resolveBuiltinEngineBinding',
     );
+    const events: string[] = [];
+    runtime.eventBus.subscribe((frame) => {
+      events.push(frame.event);
+    });
 
     try {
       await expect(runtime.initialize()).resolves.toBeUndefined();
 
-      // The seam was reached with Claude ready: it is the binding boot chose.
+      // Boot chose nothing. Once open, Station finds Claude and says so.
       expect(resolveBinding).toHaveBeenCalled();
-      await expect(resolveBinding.mock.results[0]?.value).resolves.toEqual(
-        expect.objectContaining({ connectionId: 'claude' }),
+      await expect(resolveBinding.mock.results[0]?.value).resolves.toBeNull();
+      await runtime.settleBuiltinEngine();
+      expect(runtime.builtinEngineUndecided()).toBe(false);
+      expect(
+        JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8')),
+      ).toMatchObject({ builtinAgentEngineConnectionId: 'claude' });
+      expect(events).toEqual(
+        expect.arrayContaining(['agents:changed', 'config:changed']),
       );
       expect(listModelCatalog).not.toHaveBeenCalled();
       expect(getCommands).not.toHaveBeenCalled();
@@ -2109,6 +2219,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     const port = TEST_PORT;
     runtime = new StationRuntime({
@@ -2123,16 +2234,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       BedrockAdapter.prototype,
       'configureLaunchability',
     );
-    // Not `mockResolvedValueOnce`: the startup-migration connection listing
-    // (archive#954) now runs `connectionService.listRuntimeConnections()`
-    // during boot, which evaluates every registered adapter's readiness —
-    // including Bedrock's, which calls this same `checkBedrockCredentials`
-    // internally (`bedrock-adapter.ts`). That's a real, additional call
-    // ahead of the provider-connection-seeding step this mock originally
-    // targeted; a `-Once` value would be consumed there instead, starving
-    // seeding and breaking `custom-writer`'s own Bedrock model resolution.
-    // The test's intent — "Bedrock credentials are available for this cold
-    // boot" — holds regardless of how many times it's checked.
     vi.mocked(checkBedrockCredentials).mockResolvedValue(true);
 
     // Anchor assertion: cold boot must not throw / reject.
@@ -2184,7 +2285,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         limiter: expect.anything(),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
@@ -2286,7 +2387,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
           },
         );
 
-        const graph = Reflect.get(runtime, 'taskGraphService') as {
+        type Changes = {
           createTask(
             input: object,
             clientOrigin?: undefined,
@@ -2294,6 +2395,9 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
             authorize?: undefined,
             options?: { workItemProvenance?: 'project-board' },
           ): Promise<{ id: string; createdAt: string }>;
+        };
+        const graph = Reflect.get(runtime, 'taskGraphService') as {
+          by(author: ChangeAuthor): Changes;
           readTaskView(id: string): { workItemObservedAt?: string } | null;
           sameProject(a: string, b: string): boolean;
         };
@@ -2312,7 +2416,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         expect(graph.sameProject(project.slug, project.id)).toBe(true);
         expect(graph.sameProject(project.slug, 'another-project')).toBe(false);
         // As a board-checked `POST /api/tasks` records it (#4003 review F4).
-        const task = await graph.createTask(
+        const task = await graph.by(TEST_AUTHOR).createTask(
           {
             projectId: project.slug,
             title: 'Unjam the widgets',
@@ -2354,6 +2458,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         };
         await expect(
           dispatcher.dispatch(task.id, {
+            author: TEST_AUTHOR,
             agentId: 'tracker-agent',
             ownerUserId: 'human:local:operator',
             fullAccessGrant: null,
@@ -2420,6 +2525,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         region: 'eu-west-1',
       }),
     );
+    addBedrockConnection(home);
 
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -2445,25 +2551,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     // both real agent builders still receive the resulting (empty) tool list.
     vi.spyOn(MCPManager, 'loadAgentTools').mockResolvedValue([]);
 
-    // ACP readiness is intentionally detached from initialize(). Observe its
-    // real reload instead of invoking a hook during the mutation it owns.
-    let resolveAcpReload!: () => void;
-    let rejectAcpReload!: (error: unknown) => void;
-    const acpReload = new Promise<void>((resolve, reject) => {
-      resolveAcpReload = resolve;
-      rejectAcpReload = reject;
-    });
-    const reloadDefaultAgent = runtime.reloadDefaultAgent.bind(runtime);
-    vi.spyOn(runtime, 'reloadDefaultAgent').mockImplementation(async () => {
-      try {
-        await reloadDefaultAgent();
-        resolveAcpReload();
-      } catch (error) {
-        rejectAcpReload(error);
-        throw error;
-      }
-    });
-
     await expect(runtime.initialize()).resolves.toBeUndefined();
     expect(runtime.listAgents()).toEqual(
       expect.arrayContaining(['default', 'custom-writer']),
@@ -2488,7 +2575,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       'operator',
     );
 
-    await acpReload;
+    // With no connected ACP engine, startup skips the default agent reload.
+    // Let any configuration work from boot settle before invoking the hooks.
     const configuration = runtime as unknown as {
       agentConfigurationMutationQueue: Promise<void>;
       getStableAgentConfigurationRevision(): number | null;
@@ -2546,8 +2634,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
   });
 
   // #3586 security review: through the real runtime composition, (1) the
-  // voice listener's credential check refuses account-bound devices and
-  // personal tokens, and (2) loading local accounts installs the account
+  // voice scope check refuses account-bound devices and personal tokens, and (2) loading local accounts installs the account
   // directory on device pairing, and shutdown removes it.
   it('voice refuses account-bound devices and tokens; local accounts install and remove the account directory', async () => {
     home = await createSchemaHome('station-coldstart-account-tokens-');
@@ -2618,10 +2705,15 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         requestId: request.requestId,
       }).credential;
     };
-    const voice = vi.mocked(attachVoiceWebSocket).mock.calls.at(-1)?.[3];
-    expect(voice).toBeDefined();
-    await expect(voice!.verifyCredential(pair(false))).resolves.toBe(true);
-    await expect(voice!.verifyCredential(pair(true))).resolves.toBe(false);
+    // What a voice session's request asks before it hands out a ticket.
+    const mayUseVoice = (credential: string) =>
+      credentialAuthorizedForScope(
+        security,
+        PAIRING_WS_SCOPES.voice,
+        credential,
+      );
+    await expect(mayUseVoice(pair(false))).resolves.toBe(true);
+    await expect(mayUseVoice(pair(true))).resolves.toBe(false);
 
     await runtime.shutdown();
     runtime = undefined;
@@ -3042,7 +3134,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.anything(),
       '127.0.0.1',
       expect.objectContaining({
-        verifyCredential: expect.any(Function),
+        redeemTicket: expect.any(Function),
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
     );
@@ -3052,7 +3144,10 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     expect(retriedServer.stop).toHaveBeenCalledTimes(1);
   });
 
-  it('failed initialization blocks replacement while search retirement is pending, then a fresh hosted owner really reads', async () => {
+  it('failed initialization blocks replacement while search retirement is pending, then a fresh hosted owner really reads', async ({
+    skip,
+  }) => {
+    skip(process.platform === 'win32', hostedSkipReason);
     home = await createSchemaHome('station-search-init-retry-');
     const registry = parseHostedTenantRegistry({
       schemaVersion: 1,
@@ -3369,6 +3464,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const notificationFailure = new Error('notification cleanup failed');
     const services = {
       schedulerService: {
+        countRunning: () => 0,
         stop: vi
           .fn()
           .mockRejectedValueOnce(schedulerFailure)

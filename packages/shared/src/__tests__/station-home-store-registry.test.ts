@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { join, relative, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   classifyStationHomeRoot,
@@ -40,6 +40,8 @@ const HOME_VARIABLES = [
 const NOT_STATION_HOME_ROOTS: Readonly<Record<string, string>> = {
   '.1password':
     '1Password agent folder the bubblewrap sandbox hides (OS user home)',
+  '.aws':
+    "the AWS tools' own folder under the OS user home: Station only looks whether a sign-in is there, opens no file and writes nothing",
   '.bitwarden-ssh-agent.sock':
     'Bitwarden SSH agent socket the bubblewrap sandbox hides (OS user home)',
   '.claude': "Claude Code's home under the OS user home",
@@ -74,7 +76,9 @@ function productionSources(): string[] {
       withFileTypes: true,
     })) {
       if (!entry.isFile()) continue;
-      const path = relative(repoRoot, join(entry.parentPath, entry.name));
+      const path = relative(repoRoot, join(entry.parentPath, entry.name))
+        .split(sep)
+        .join('/');
       if (
         /\.(ts|mjs)$/.test(path) &&
         !/\.d\.ts$/.test(path) &&
@@ -188,6 +192,8 @@ describe('Station home store registry (#2675 D)', () => {
       // Pinned engine installs, re-acquirable per version (managed-install.ts).
       'engines',
       'media-tools',
+      // GitHub's own tool, re-acquirable per pin (github-tool.ts).
+      'tools',
       'workspaces',
       'browser/chromium',
       'browser/profiles',

@@ -1,0 +1,13 @@
+{
+  "revision": "409eb2e1733314c8f907975279e9f4d6a9dae34c",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Rechecked the follow-up change to DevicePairingPanel.tsx: the 'Whose device is this?' fieldset now uses the --k-space spacing tokens instead of literal pixels; behavior and copy are unchanged from the authority model v2 review. This page's cited claims are unaffected.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Rechecked the follow-up change to DevicePairingPanel.tsx: the 'Whose device is this?' fieldset now uses the --k-space spacing tokens instead of literal pixels; behavior and copy are unchanged from the authority model v2 review. This page's cited claims are unaffected.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the follow-up change to DevicePairingPanel.tsx: the 'Whose device is this?' fieldset now uses the --k-space spacing tokens instead of literal pixels; behavior and copy are unchanged from the authority model v2 review. This page's cited claims are unaffected.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Rechecked the follow-up change to DevicePairingPanel.tsx: the 'Whose device is this?' fieldset now uses the --k-space spacing tokens instead of literal pixels; behavior and copy are unchanged from the authority model v2 review. This page's cited claims are unaffected.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

@@ -5,25 +5,25 @@ import { Empty } from '../state';
 import {
   formatRecordedCost,
   getTopUsageEntries,
-  getUsageModelDisplayName,
+  getUsageModelNames,
 } from './utils';
 
 function ModelRow({
+  displayName,
   model,
-  models,
   onClick,
   stats,
   total,
 }: {
+  /** Its name in this list (`getUsageModelNames`). */
+  displayName: string;
   model: string;
-  models: any[];
   onClick: () => void;
   stats: any;
   total: number;
 }) {
   const showEstimates = useShowEstimatedCosts();
   const percentage = total > 0 ? (stats.messages / total) * 100 : 0;
-  const displayName = getUsageModelDisplayName(models, model);
 
   const tooltipLines = [
     `Model: ${displayName}`,
@@ -132,6 +132,7 @@ export function UsageBreakdownSection({
   totalMessages: number;
   unallocatedModelMessages?: number;
 }) {
+  const modelName = getUsageModelNames(models, Object.keys(byModel));
   return (
     <div className="usage-stats-breakdown">
       <div className="usage-breakdown-section">
@@ -146,7 +147,7 @@ export function UsageBreakdownSection({
               model={model}
               stats={stats}
               total={totalMessages}
-              models={models}
+              displayName={modelName(model)}
               onClick={() => onModelClick(model)}
             />
           ))}

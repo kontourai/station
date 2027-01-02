@@ -47,6 +47,8 @@ export interface Env extends AccessConfiguration {
   LITE_MAX_ROWS?: string;
   LITE_MAX_BYTES?: string;
   LITE_RETENTION_DAYS?: string;
+  LITE_MAX_REPORTS_PER_DAY?: string;
+  LITE_MAX_FEEDBACK_PER_HOUR?: string;
   /** Off-by-default read-only hosted Insights Feature Preview. */
   INSIGHTS_EXPLORER_ENABLED?: string;
   INSTALLATION_ANALYTICS_ENABLED?: string;
@@ -127,9 +129,10 @@ const parseJson = (body: string): unknown => {
 };
 
 /**
- * Cloudflare sets `CF-Connecting-IP` to the visitor's address. Anything that
- * is not one bare address keys as `unavailable` and is counted in the
- * operator diagnostics; the value itself is never stored or echoed.
+ * Cloudflare sets `CF-Connecting-IP` to the visitor's address. It is the key
+ * of Cloudflare's own rate limiters, for a minute, and goes nowhere else: not
+ * to the receiver object, not to storage, not to a log. Anything that is not
+ * one bare address keys as `unavailable` and is counted in the diagnostics.
  */
 function clientAddress(request: Request): { address: string; valid: boolean } {
   const header = request.headers.get('cf-connecting-ip') ?? '';
@@ -226,7 +229,6 @@ export async function handleRequest(
         op: 'ingest',
         source,
         body: parseJson(body),
-        address: client.address,
         addressValid: client.valid,
       }),
     );

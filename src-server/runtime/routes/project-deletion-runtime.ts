@@ -13,6 +13,8 @@ import type { DeviceShareStore } from '../../services/devices/device-shares.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
+import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
+import type { RecordedChangesStore } from '../../services/orchestration/recorded-changes-store.js';
 import {
   livingProjects,
   ProjectDeletionCleanup,
@@ -44,6 +46,7 @@ function ready<T>(part: T | undefined, name: string): T {
 }
 
 export function composeProjectDeletion(deps: {
+  noteWhoIsHere: () => void;
   home: string;
   stationId: () => string;
   /** `STATION_PROJECT_ROOM_MIRROR`, when an operator set the file by hand. */
@@ -57,6 +60,8 @@ export function composeProjectDeletion(deps: {
   terminals: () =>
     | Pick<TerminalSessions<Request>, 'deleteProject' | 'hasHistory'>
     | undefined;
+  /** Who changed what. The entries of its Tasks stay with them. */
+  recordedChanges: () => Pick<RecordedChangesStore, 'forget'> | undefined;
   /** Kept in memory while devices can be shared. */
   deviceShares: () => Pick<DeviceShareStore, 'forgetProject'> | undefined;
   /** `undefined` on a hosted Station. */
@@ -65,6 +70,7 @@ export function composeProjectDeletion(deps: {
   browser: () => BrowserService | undefined;
   notifications: () => NotificationService | undefined;
   scheduler: () => Pick<SchedulerService, 'forgetJobs'> | undefined;
+  chats: Pick<OrchestrationService, 'forgetCopiedChatsOf'>;
   /** `undefined` while sharing Projects is switched off. */
   membership: ProjectMembershipService | undefined;
   storage: IStorageAdapter;
@@ -151,6 +157,11 @@ export function composeProjectDeletion(deps: {
   const cleanup = new ProjectDeletionCleanup(deps.home, {
     steps: [
       {
+        // First: until then more of the chats go that the question said stay.
+        name: 'deletion of copied chats',
+        run: ({ slug, at }) => deps.chats.forgetCopiedChatsOf(slug, at),
+      },
+      {
         name: 'folder',
         run: ({ id }) => emptyProjectTrash(deps.home, (gone) => gone === id),
       },
@@ -172,6 +183,13 @@ export function composeProjectDeletion(deps: {
             names.some((name) => name.toLowerCase() === slug.toLowerCase()),
           );
         },
+      },
+      {
+        name: 'record of changes',
+        run: ({ id }) =>
+          ready(deps.recordedChanges(), 'The record of changes').forget({
+            project: id,
+          }),
       },
       {
         name: 'browser',
@@ -233,7 +251,10 @@ export function composeProjectDeletion(deps: {
         // Which still ask who the members were.
         after: ['channels', 'sign-ins for it alone'],
         run: ({ id }) =>
-          withMembership((membership) => membership.deleteProject(id)),
+          withMembership((membership) => {
+            deps.noteWhoIsHere();
+            return membership.deleteProject(id);
+          }),
       },
     ],
     report: deps.report,

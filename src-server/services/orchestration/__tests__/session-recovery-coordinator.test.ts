@@ -1252,6 +1252,7 @@ describe('SessionRecoveryCoordinator', () => {
           await options.replayModelOptions?.();
           return modelOptions;
         },
+        assertAccessStillStands: () => {},
         assertRetainedWorkspaceAuthorized: async () => {
           await options.assertWorkspace?.();
         },

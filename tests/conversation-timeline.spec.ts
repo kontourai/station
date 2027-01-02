@@ -203,6 +203,7 @@ test('conversation timeline restores a checkpoint with bounded refusal copy', as
     provider: 'codex',
     model: 'gpt-5',
     canContinue: true,
+    callerAccess: { continue: true, startChat: true },
     turns: () => restoreTurns,
   });
   await mockRuntimeConversation(page, {
@@ -514,7 +515,7 @@ test('conversation timeline crosses execution history, preserves the live draft,
 
   await mockTimelineReads(page, 'conversation-timeline', currentTurns);
   await page.goto('/?dock=open&maximize=true&chat=conversation-timeline');
-  const composer = page.locator('textarea[placeholder*="Type a message"]');
+  const composer = page.locator('textarea[placeholder*="Write a message"]');
   await composer.fill('Keep this live draft');
   const liveTranscript = page.getByRole('log', {
     name: 'Conversation transcript',

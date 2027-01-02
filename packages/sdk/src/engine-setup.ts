@@ -3,8 +3,13 @@ import {
   ENGINE_INSTALL_TOOLS,
   type EngineInstallTerminalSetup,
   type EngineStationToolsSetup,
+  type GitInstallPlan,
+  type GitReadiness,
+  type InstallationView,
 } from '@kontourai/station-contracts/acp';
+import type { GitHubToolView } from '@kontourai/station-contracts/github-tool';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect } from 'react';
 import { z } from 'zod';
 import {
   type ApiRequestScope,
@@ -12,6 +17,8 @@ import {
   mutateJson,
   readEnvelopeOrThrow,
 } from './client/http';
+
+export type { GitInstallPlan, InstallationView };
 
 const terminalSchema = z.object({
   projectSlug: z.string(),
@@ -98,57 +105,199 @@ const key = (scope: ApiRequestScope, id: string, kind: string) => [
 const base = (scope: ApiRequestScope, id: string) =>
   `${scope.apiBase}/acp/registry/${encodeURIComponent(id)}/install-terminal`;
 
-export function useEngineInstallTerminal(id: string, scope: ApiRequestScope) {
-  const queryClient = useQueryClient();
-  const queryKey = key(scope, id, 'installer');
+const failureKinds = `failureKinds=${ENGINE_INSTALL_FAILURE_KINDS.join(',')}`;
+
+/**
+ * An engine's installer: its command, and what its last run printed. Whether
+ * one runs is the installation's record (`useInstallation`). With `record` this
+ * is read again while that is about this engine, and once more when it is over.
+ */
+export function useEngineInstallTerminal(
+  id: string,
+  scope: ApiRequestScope,
+  record?: InstallationView | null,
+) {
+  const ours = record?.tool?.id === id;
   const query = useQuery({
-    queryKey,
+    queryKey: key(scope, id, 'installer'),
     queryFn: () =>
-      read(
-        `${base(scope, id)}?failureKinds=${ENGINE_INSTALL_FAILURE_KINDS.join(',')}`,
-        scope,
-        installSchema,
-      ),
+      read(`${base(scope, id)}?${failureKinds}`, scope, installSchema),
     retry: false,
     gcTime: 0,
-    refetchInterval: (value) =>
-      value.state.status !== 'error' &&
-      ['running', 'starting'].includes(value.state.data?.terminal?.status ?? '')
-        ? 1000
-        : false,
+    // What a view remembers of an installer is old when it opens.
+    refetchOnMount: 'always',
+    refetchInterval: ours && isInstalling(record) ? 1000 : false,
   });
-  const start = useMutation({
-    mutationFn: ({
-      command,
-      operationId,
-    }: {
-      command: string;
-      operationId: string;
-    }) =>
-      mutateJson(
-        base(scope, id),
-        'POST',
-        { requestScope: scope },
-        { command, operationId },
-      ).then((value) =>
-        body(value, z.object({ terminal: terminalSchema.nullable() })),
-      ),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
-    retry: false,
-  });
-  const stop = useMutation({
-    mutationFn: (target: { terminalId: string; operationId: string }) =>
-      mutateJson(
-        base(scope, id),
-        'DELETE',
-        { requestScope: scope },
-        target,
-      ).then(readEnvelopeOrThrow),
-    onSettled: () => queryClient.invalidateQueries({ queryKey }),
-    retry: false,
-  });
-  return { query, start, stop };
+  const { refetch } = query;
+  const over = ours && record.state === 'ended' ? record.number : undefined;
+  useEffect(() => {
+    if (over) void refetch();
+  }, [over, refetch]);
+  return query;
 }
+
+const resultSchema = z.object({
+  exitCode: z.number().nullable(),
+  failure: failureSchema.optional(),
+  installed: z.literal(true).optional(),
+  stopped: z.literal(true).optional(),
+  cleared: z.literal(true).optional(),
+  reason: z.string().optional(),
+});
+const installationSchema: z.ZodType<InstallationView> = z.object({
+  state: z.enum(['none', 'preparing', 'running', 'ending', 'ended']),
+  number: z.string(),
+  tool: z.object({ id: z.string(), name: z.string() }).optional(),
+  terminalId: z.string().optional(),
+  unclear: z.literal(true).optional(),
+  cannotStop: z.literal(true).optional(),
+  startedElsewhere: z.literal(true).optional(),
+  result: resultSchema.optional(),
+});
+
+/** Whether something is being installed. */
+export const isInstalling = (record: InstallationView | null | undefined) =>
+  record != null && record.state !== 'none' && record.state !== 'ended';
+
+/**
+ * The one installation of a Station, as the host says. Every change carries the
+ * number that was read. Whatever comes of it, an answer or none, the record is
+ * read again: nothing here is ever sent a second time by itself.
+ */
+export function useInstallation(scope: ApiRequestScope) {
+  const client = useQueryClient();
+  const queryKey = ['installation', scope.apiBase, scope.authorityKey];
+  const url = `${scope.apiBase}/acp/installation`;
+  const query = useQuery({
+    queryKey,
+    queryFn: () => read(url, scope, installationSchema.nullable()),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    // One failed read is no news, so it is asked again.
+    refetchInterval: ({ state: { data, status } }) =>
+      status === 'error' ? 3000 : isInstalling(data) ? 1000 : false,
+  });
+  const change = useMutation({
+    mutationFn: ({
+      method = 'POST',
+      path = '',
+      ...send
+    }: {
+      method?: 'POST' | 'DELETE';
+      path?: '' | '/check' | '/clear';
+      number: string;
+      id?: string;
+      command?: string;
+    }) =>
+      mutateJson(`${url}${path}`, method, { requestScope: scope }, send).then(
+        (response) => body(response, installationSchema),
+      ),
+    retry: false,
+    onSuccess: (record) => client.setQueryData(queryKey, record),
+    onError: () => {
+      // The command may be another one by now.
+      void client.invalidateQueries({
+        queryKey: ['engine-setup', scope.apiBase, scope.authorityKey],
+      });
+      return client.invalidateQueries({ queryKey });
+    },
+  });
+  return { query, change };
+}
+const readGit = async (scope: ApiRequestScope, search = '') =>
+  readEnvelopeOrThrow<GitReadiness>(
+    await getJson(`${scope.apiBase}/api/coding/git/ready${search}`, {
+      requestScope: scope,
+    }),
+  );
+
+/** Whether Git has arrived on the computer Station runs on; opens nothing. */
+export async function readGitReady(scope: ApiRequestScope): Promise<boolean> {
+  return (await readGit(scope))?.ready === true;
+}
+
+/** Whether Git works on the computer Station runs on, and how to get it. */
+export function useGitReadiness(scope: ApiRequestScope) {
+  const client = useQueryClient();
+  const query = useQuery({
+    queryKey: key(scope, 'git', 'ready'),
+    queryFn: async () => (await readGit(scope, '?install')) ?? null,
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+  });
+  return {
+    query,
+    /** Git is there now: every read of a folder has another answer. */
+    arrived: useCallback(
+      // Loaded when it is needed: a page that asks for Git shows no folder.
+      () =>
+        void import('./query-domains/folderReads').then(
+          (reads) => reads.refreshAllFolderReads(client),
+          () => client.invalidateQueries(),
+        ),
+      [client],
+    ),
+  };
+}
+
+const gitHubToolSchema: z.ZodType<GitHubToolView> = z.object({
+  found: z.enum(['person', 'station']).optional(),
+  version: z.string(),
+  bytes: z.number().optional(),
+  number: z.string(),
+  received: z.number().optional(),
+  ending: z.literal(true).optional(),
+  other: z.string().optional(),
+  // A reason this client doesn't know is still a failure.
+  failure: z
+    .enum(['unreachable', 'not-as-published', 'not-saved'])
+    .optional()
+    .catch('not-saved'),
+});
+
+/**
+ * GitHub's own tool on the computer Station runs on. A change carries the
+ * number that was read and is never sent a second time by itself; after a
+ * refusal or a lost answer the view is read again before the error is shown.
+ * Null for anyone but the Station operator, and on an older host.
+ */
+export function useGitHubTool(scope: ApiRequestScope) {
+  const client = useQueryClient();
+  const queryKey = ['github-tool', scope.apiBase, scope.authorityKey];
+  const url = `${scope.apiBase}/api/github-tool`;
+  const query = useQuery({
+    queryKey,
+    queryFn: () => read(url, scope, gitHubToolSchema),
+    retry: false,
+    gcTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: ({ state: { data, status } }) =>
+      data?.received !== undefined
+        ? 1000
+        : data?.other || status === 'error'
+          ? 3000
+          : false,
+  });
+  const change = useMutation({
+    mutationFn: ({
+      method,
+      number,
+    }: {
+      method: 'POST' | 'DELETE';
+      number: string;
+    }) =>
+      mutateJson(url, method, { requestScope: scope }, { number }).then(
+        (response) => body(response, gitHubToolSchema),
+      ),
+    retry: false,
+    onSuccess: (view) => client.setQueryData(queryKey, view),
+    onError: () => client.invalidateQueries({ queryKey }),
+  });
+  return { query, change };
+}
+
 export function useEngineStationTools(id: string, scope: ApiRequestScope) {
   const client = useQueryClient();
   const queryKey = key(scope, id, 'station-tools');

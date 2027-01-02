@@ -167,7 +167,9 @@ its own replacement Request and consumes the original. A socket request or
 independently cloned Request carrying copied headers has no proof. Only browser and device agent routes are in that
 audience. The existing caller, owner, recorded Project, operator/admin,
 per-tool approval, device shares, browser evaluation and lease checks remain
-in force. A consumed call ID cannot be replayed within its turn; older turns are rejected.
+in force. Station refuses browser tools for a turn sent or steered from
+a device paired with limited access, even on a bound channel.
+A consumed call ID cannot be replayed within its turn. Older turns are rejected.
 Coordinator-derived station-control entries never grant Codex device tools. This
 is stricter than Claude's generation-checked coordinator-control path.
 An expired in-process credential requires restarting the Session. If an effect

@@ -15,9 +15,11 @@
  * is why no skill could be attached to anything on a fresh home.
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { AgentData } from '../../../contexts/AgentsContext';
+import { toastStore } from '../../../contexts/ToastContext';
 
 const state = {
   agents: [] as AgentData[],
@@ -75,6 +77,8 @@ const MODEL_CONNECTIONS = [
 ];
 const EMPTY: never[] = [];
 const refetchAgent = vi.fn();
+/** Reads one agent by name, whichever is on screen. */
+const readAgent = vi.fn();
 const refetchCatalog = vi.fn();
 const refetchAgentTools = vi.fn();
 const useAgentToolsQuery = vi.fn();
@@ -116,9 +120,11 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
     error: state.detailError,
     refetch: refetchAgent,
   }),
+  agentQueries: {
+    agent: (slug: string) => ({ queryFn: () => readAgent(slug) }),
+  },
   isAgentToolsActivatingError: (error: unknown) =>
     (error as { activating?: boolean } | undefined)?.activating === true,
-  useAgentTemplatesQuery: () => ({ data: EMPTY }),
   useAgentToolsQuery: (...args: unknown[]) => {
     useAgentToolsQuery(...args);
     return {
@@ -178,6 +184,7 @@ function agent(overrides: Record<string, unknown>): AgentData {
 }
 
 beforeEach(() => {
+  sessionStorage.clear();
   state.agents = [];
   state.selectedId = null;
   state.detail = undefined;
@@ -1287,6 +1294,127 @@ test('Save carries the policy through an approval edit even when its model is un
 });
 
 describe('the built-in Station Agent saves its fields, not its resolved engine (station#923)', () => {
+  test.each([
+    { tools: undefined, kept: 1, name: 'is kept until it is settled' },
+    {
+      tools: { env: { API_KEY: 'secret' } },
+      kept: 0,
+      name: 'is never kept in the browser when it carries env values',
+    },
+  ])('an edit whose save is on its way $name', async ({ tools, kept }) => {
+    state.selectedId = 'agent-a';
+    state.detail = agent({
+      slug: 'agent-a',
+      name: 'Agent A',
+      prompt: 'Answer.',
+      toolsConfig: tools,
+    });
+    updateAgent.mockImplementation(() => new Promise(() => {}));
+    const { result, unmount } = render();
+    act(() => {
+      result.current.setForm((current) => ({ ...current, name: 'Edited A' }));
+    });
+    act(() => {
+      void result.current.handleSave();
+    });
+    expect(updateAgent).toHaveBeenCalledTimes(1);
+    expect(sessionStorage.length).toBe(kept);
+    expect(JSON.stringify({ ...sessionStorage })).not.toContain('secret');
+    unmount();
+  });
+
+  test('a save whose answer got lost is looked up once and never sent again by itself', async () => {
+    vi.useFakeTimers();
+    state.selectedId = 'agent-a';
+    state.detail = agent({
+      slug: 'agent-a',
+      name: 'Agent A',
+      prompt: 'Answer.',
+    });
+    updateAgent.mockRejectedValue(new TypeError('Failed to fetch'));
+    const { result, unmount } = render();
+    refetchAgent.mockReset().mockResolvedValue({
+      isError: false,
+      data: agent({ slug: 'agent-a', name: 'Edited A', prompt: 'Answer.' }),
+    });
+    act(() => {
+      result.current.setForm((current) => ({ ...current, name: 'Edited A' }));
+    });
+    act(() => {
+      void result.current.handleSave();
+    });
+    await act(() => vi.advanceTimersByTimeAsync(2_500));
+    expect(result.current.saveState).toEqual({ kind: 'saved' });
+    expect(result.current.dirty).toBe(false);
+    expect(refetchAgent).toHaveBeenCalledTimes(1);
+    expect(updateAgent).toHaveBeenCalledTimes(1);
+    unmount();
+  });
+
+  test('a save whose answer got lost after the person moved on is read by its own name', async () => {
+    vi.useFakeTimers();
+    const toast = vi.spyOn(toastStore, 'show');
+    state.selectedId = 'agent-a';
+    state.detail = agent({
+      slug: 'agent-a',
+      name: 'Agent A',
+      prompt: 'Answer.',
+    });
+    let lose = (_: Error) => {};
+    updateAgent.mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          lose = reject;
+        }),
+    );
+    readAgent
+      .mockReset()
+      .mockResolvedValue(
+        agent({ slug: 'agent-a', name: 'Edited A', prompt: 'Answer.' }),
+      );
+    refetchAgent.mockReset();
+    const { result, rerender, unmount } = render();
+    act(() => {
+      result.current.setForm((current) => ({ ...current, name: 'Edited A' }));
+    });
+    act(() => {
+      void result.current.handleSave();
+    });
+    act(() => {
+      state.selectedId = 'agent-b';
+      state.detail = undefined;
+      state.detailLoading = true;
+      rerender();
+    });
+    act(() => {
+      state.detail = agent({ slug: 'agent-b', name: 'Agent B' });
+      state.detailDataUpdatedAt = 10;
+      state.detailLoading = false;
+      rerender();
+    });
+    // The person starts on the next one while the first is looked up.
+    act(() => {
+      result.current.setForm((form) => ({ ...form, description: 'New words' }));
+    });
+    refetchAgent.mockClear();
+    await act(async () => {
+      lose(new TypeError('Failed to fetch'));
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(readAgent).toHaveBeenCalledExactlyOnceWith('agent-a');
+    expect(refetchAgent).not.toHaveBeenCalled();
+    expect(updateAgent).toHaveBeenCalledTimes(1);
+    // It was saved, so nobody is told anything.
+    expect(toast).not.toHaveBeenCalled();
+    expect(sessionStorage.length).toBe(0);
+    expect(result.current.form).toMatchObject({
+      name: 'Agent B',
+      description: 'New words',
+    });
+    toast.mockRestore();
+    unmount();
+  });
+
   test('an unrelated edit succeeds without submitting the projected binding', async () => {
     state.selectedId = 'station';
     state.agents = [
@@ -1377,6 +1505,35 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       said: 'Name must not be empty.',
     });
   });
+
+  test.each([
+    [409, 'Another device changed it', true],
+    [403, 'This Agent is managed by your organization.', false],
+  ])(
+    'a %i before anything was stored keeps the Station’s own reason',
+    async (status, reason, retryable) => {
+      state.selectedId = 'writer';
+      state.detail = { slug: 'writer', name: 'Writer' };
+      updateAgent.mockRejectedValue(
+        new StationHttpError(status, reason, { persisted: false }),
+      );
+      const { result } = render();
+      act(() => {
+        result.current.setForm((form) => ({
+          ...form,
+          description: 'Trigger save',
+        }));
+      });
+      await act(async () => {
+        await result.current.handleSave();
+      });
+      expect(result.current.saveState).toMatchObject({
+        kind: 'refused',
+        said: reason,
+        retryable,
+      });
+    },
+  );
 
   test.each([
     {

@@ -201,8 +201,8 @@ composer refreshes the journal before a fresh request and after its
 acknowledgement. Room SSE refreshes history and Task status. When the
 request settles, the SDK also refreshes the open Task graph. For an
 In progress Task without a lead Session, a readable confirmed dispatch
-clears **Not started** from the header. The status control shows progress
-once. Reconciliation is coalesced. Completed-answer
+records progress. The status control in the header says who is at work, from
+the chats this reader may see. Reconciliation is coalesced. Completed-answer
 reconciliation is scheduled after request responses and runs from canonical turn
 events. Human message/status recording
 retains its confirmed write boundary, with failures isolated from dispatch
@@ -329,22 +329,42 @@ the unreadable turn stays blocked until reconciliation can confirm it.
 
 Chat hides brief revision links and presence events. Details retains the raw
 history. Owner history rebuilds display names and run identities from durable
-principal, agent and Session sources. The Project shared-work history projection
-retains anonymized Participant/Agent labels and filters owner status and thread
-fragments. Direct personal Task-room history for an admitted member is a separate
-projection of room-published history; opening a private Session still needs its
-own authority.
-Answers are clamped with Show more, and Keep remains disabled after confirmation.
+principal, agent and Session sources. In both the Project's shared Task view
+and direct Task-room history, signed members see only what people wrote.
+Agent activity, status, thread replies, files and chat, turn and run IDs stay
+out of that history. Members read [published answers](../reference/api.md#shared-task-agent-requests)
+separately. Opening a private Session still needs its own authority.
+Long answers fold under **Show more**. A closing question mark opens a long
+answer by default until the reader chooses otherwise. This affects layout only.
+**Keep** stays disabled after confirmation. Overview previews the end of the
+saved turn because it can start with progress notes. **Inspect evidence** on
+Overview and in Answer details opens Basis with the same Task and answer
+reference. The claim status comes from the authorized answer card.
 The Chat tab groups replies to an agent answer by its Session. The thread replaces
 the desktop rail and fills the room on narrow screens. A reply uses
 `POST /api/orchestration/delegations/:sessionId/continue` with `taskRoomReply`
 (Task identity, creation time and operation ID). The server verifies the exact
-journal and execution binding before invoking the continuation. The human reply
-is appended only after a successful continuation; a refused or failed send remains visibly Not delivered
-in the thread with its draft retained. Existing continuation authority owns
-provider effects. Unknown acknowledgements require full-run inspection instead
-of an automatic resend. The operation ID remains stable for the same send.
-The latest saved brief is attached by default; the thread checkbox can opt out.
+journal and execution binding before invoking the continuation. Once others
+can read the Task, a Session started in private cannot continue there. Ask
+again to start a fresh Session without private memory. The human reply is
+appended only after a successful continuation. Existing continuation authority
+owns provider effects.
+
+The thread's box settles a reply as the room's box does its messages: without an
+answer it sends exactly the same reply again, under the same operation ID, for
+ten minutes. Station recognises it, so one turn starts and one line is posted; the
+same holds for a reply the agent has and the room could not post yet. The route
+names an attempt that is still under way (`client_turn_in_flight`,
+`provider_session_starting`, `turn_start_busy`), and the box keeps trying. It names
+an operation that was taken in with another text (`client_turn_input_conflict`):
+the original input must be kept for a retry. A new reply needs a new key, so the text
+stays in the box and only the person decides. A refused reply returns to the box as
+Not delivered. A thread can be closed once Station has not answered for six
+seconds; closing asks first and ends the tries. What the box knows about the reply stands
+on its last line ([sendDoubt](../../src-ui/src/components/room/sendDoubt.ts)), so nothing moves.
+The thread starts with the original request’s context choice. If that request
+is unavailable, the reply starts in message-only mode. Switching the document
+icon changes the next reply without sending one.
 
 The shared Task document is the canonical brief. The Overview summary parses the saved
 document, or the Task description when the document is empty. Goal uses its named
@@ -391,18 +411,33 @@ Task incarnation. Capture rechecks authority, scope and Task metadata after
 worker I/O; incomplete projections and metadata changes do not become a brief.
 
 For a new request, the [Task composer](../../src-ui/src/workspace-panes/TaskRoomComposer.tsx)
-refreshes the saved brief at Send. After selecting an agent, **Preview brief**
-reads the saved snapshot. The [preview](../../src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx)
-shows the title, description and exact bounded text. **Version details** separates
-the document revision from the fingerprint of the entire attachment. Only the
-fingerprint joins the draft in tab storage. If a later read has a different
-fingerprint, Send pauses before uploading files or delegating. **Use updated
-brief** accepts that version without sending. Closing keeps the previous choice.
-**Leave out brief** removes the attachment and resets the choice. The next Send
-still checks the saved version. Without a preview, Send uses the latest saved brief
-by default. **Include brief** shows once the message asks an agent, picked or
-named by hand; other messages carry no brief. This check applies to the initial request composer. Thread replies
-use their separate attachment choice.
+refreshes the saved Task at Send. The document icon opens **Task context**.
+The [dialog](../../src-ui/src/workspace-panes/TaskRoomBriefPreview.tsx) shows the
+bounded saved Task, identifies the chat contribution and offers **Message only**.
+Tab recovery stores the reviewed fingerprint. A changed fingerprint pauses
+Send before file upload or delegation. Accepting the change or choosing
+message only leaves the request in the composer until its author sends it.
+
+For a private Task, the [room reader](../../src-server/services/orchestration/project-task-room-runtime.ts)
+checks the history grant and Task incarnation before reading up to 50 recent
+records. The [formatter](../../src-server/services/projects/conversation-for-agent.ts)
+quotes messages with names and times, mentions file names without file bytes
+and limits the excerpt to 16 KiB. Presence, system and status records stay out.
+The requester must still have access at invocation. A shared Task, a member
+read, a message-only request or an unavailable history page contributes no excerpt.
+The existing Project workspace and Session binding continue to govern tools
+and access to the saved Task through `get_task_brief`.
+
+Each reply uses its original Session. Only messages after the delivered
+position and outside that Session’s own thread qualify. A save with the same
+rendered text does not repeat the Task. A changed title or visible plan sends
+the current bounded Task again. A reply accepted by the provider advances
+the saved position even when posting the room line later fails. A refused
+attempt leaves the previous position in place. The per-Task file retains
+the prepared addition and server turn key for replay. Reusing a chat excerpt
+requires current private history access. Request listings omit
+these private fields. Existing records without them remain readable. An older
+reader can reject the new fields, so check the journal before downgrading.
 
 Connection or recipient changes retire an in-flight read. Unknown acknowledgements
 retain the exact saved operation and context for retry. The agent receives
@@ -434,9 +469,9 @@ Options are represented by their digest, not persisted raw values. New servers
 read prior v1/v2 journals; old readers refuse v3 rather than dropping its intent.
 
 A document over 16,000 characters produces a shortened snapshot with an explicit
-notice in its markdown and composer preview. Room answers honor the existing
+notice in its markdown and context dialog. Room answers honor the existing
 8,192-code-unit string bound and 16 KiB encoded-body bound, with a shortening
-notice and a full-run action when needed. The four-MiB/256-request journal bound remains. Context is not provider authority or an accepted result.
+notice and a full-run action when needed. The personal journal has an 8 MiB limit per Task and allows up to 1,000 requests. Context is not provider authority or an accepted result.
 
 Controlled transport, storage and mounted/UI tests cover retained context,
 stale references, substituted snapshots, metadata edits and late refreshes.
@@ -453,7 +488,8 @@ module instances before any provider invocation. A stable execution identity is
 reserved and passed to delegation; it remains in the work record after restart.
 
 `starting` means the request is durable but execution is not confirmed. It does
-not prove a process is alive. `dispatched` records the delegation return against
+not prove a process is alive. After a restart of Station, a request that was
+still starting reads as `indeterminate`, because it may have begun. `dispatched` records the delegation return against
 the reserved identity; it is not Task completion or customer acceptance.
 `indeterminate` means the message may have reached the agent: delegation gave no
 trustworthy acknowledgement and Station's own records cannot rule it out.
@@ -794,8 +830,8 @@ real-provider, native-device, public-sharing or installed-release behavior.
 
 ## Room action hierarchy and draft ownership
 
-Overview is the default Task view. It shows kept work in Activity and separately
-authorized conversations in Linked chats. Chat holds the shared discussion,
+Overview is the default Task view. It shows kept work as what came of the Task
+and separately authorized conversations in Chats. Chat holds the shared discussion,
 Plan holds the shared document, and Details holds identity and execution
 inspection. Opening an
 agent thread replaces its navigation button with answer-local Keep and run

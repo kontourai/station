@@ -12,7 +12,7 @@ import {
   within,
 } from '@testing-library/react';
 import { Profiler } from 'react';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   clipboardAbsent,
   clipboardRefuses,
@@ -121,6 +121,7 @@ vi.mock('../../../providers/context/CodingFilesContextProvider', () => ({
 }));
 
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
+import { RegionChromeSlotsContext } from '../../../workspace-panes/RegionChromeSlots';
 import { activeTerminalWriter } from '../activeTerminal';
 import { FileTreePanel } from '../FileTreePanel';
 import * as treeFilter from '../fileTreeFilter';
@@ -263,7 +264,7 @@ describe('FileTreePanel', () => {
     filesState.error = new StationHttpError(503, 'Unavailable');
     renderPanel();
     expect(screen.getByText('app.ts')).toBeTruthy();
-    expect(screen.getByText(/^From /)).toBeTruthy();
+    expect(screen.getByText(/^As of /)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(refetchFiles).toHaveBeenCalledTimes(1);
@@ -615,31 +616,107 @@ describe('FileTreePanel', () => {
     expect(screen.getByText('A name can’t contain a slash.')).toBeTruthy();
   });
 
-  test('a touch hold on a file opens its menu and does not also open the file', () => {
-    vi.useFakeTimers();
-    try {
-      const onFileSelect = vi.fn();
-      renderPanel(onFileSelect);
-      const row = screen.getByText('app.ts').closest('button')!;
-      fireEvent.pointerDown(row, {
-        pointerType: 'touch',
-        button: 0,
-        clientX: 30,
-        clientY: 60,
-      });
+  describe('touch', () => {
+    const finger = {
+      pointerType: 'touch',
+      pointerId: 7,
+      isPrimary: true,
+      button: 0,
+      clientX: 30,
+      clientY: 60,
+    };
+    const backdrop = () => screen.getByRole('button', { name: 'Close menu' });
+    const file = () => screen.getByRole('button', { name: /app\.ts/ });
+    const menu = () => screen.getByRole('menu', { name: 'Actions for app.ts' });
+
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+      fireEvent.keyDown(document.body);
+      vi.useRealTimers();
+    });
+
+    function holdFile() {
+      const row = file();
+      fireEvent.pointerDown(row, finger);
       act(() => {
         vi.advanceTimersByTime(500);
       });
-      expect(
-        screen.getByRole('menu', { name: 'Actions for app.ts' }),
-      ).toBeTruthy();
-      fireEvent.pointerUp(row, { pointerType: 'touch' });
-      fireEvent.click(row);
-      expect(onFileSelect).not.toHaveBeenCalled();
-      expect(screen.getByRole('menuitem', { name: 'Rename' })).toBeTruthy();
-    } finally {
-      vi.useRealTimers();
+      const first = within(menu()).getByRole('menuitem', { name: 'New file' });
+      expect(document.activeElement).toBe(first);
+      fireEvent.pointerUp(row, finger);
+      // Chromium hit-tests the lift again. jsdom needs the default focus
+      // action supplied explicitly, and only for an uncancelled mousedown.
+      const target = backdrop();
+      if (fireEvent.mouseDown(target)) act(() => target.focus());
+      const release = target.isConnected ? target : row;
+      fireEvent.mouseUp(release);
+      fireEvent.click(release);
+      return first;
     }
+
+    test('lifting a hold keeps file actions focused without opening the file', () => {
+      const onSelect = vi.fn();
+      renderPanel(onSelect);
+      const first = holdFile();
+      expect(onSelect).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(first);
+      expect(
+        within(menu()).getByRole('menuitem', { name: 'Rename' }),
+      ).toBeTruthy();
+    });
+
+    test('the next tap outside closes file actions', () => {
+      renderPanel();
+      holdFile();
+      expect(file().hasAttribute('data-context-menu-open')).toBe(true);
+      const outside = backdrop();
+      fireEvent.pointerDown(outside, finger);
+      fireEvent.pointerUp(outside, finger);
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(file().hasAttribute('data-context-menu-open')).toBe(false);
+    });
+
+    test('a second hold reopens file actions', () => {
+      renderPanel();
+      holdFile();
+      fireEvent.keyDown(menu(), { key: 'Escape' });
+      expect(screen.queryByRole('menu')).toBeNull();
+      const next = holdFile();
+      expect(document.activeElement).toBe(next);
+      expect(menu().contains(next)).toBe(true);
+    });
+
+    test('a short tap opens the file', () => {
+      const onSelect = vi.fn();
+      renderPanel(onSelect);
+      const row = file();
+      fireEvent.pointerDown(row, finger);
+      fireEvent.pointerUp(row, finger);
+      fireEvent.mouseDown(row);
+      fireEvent.mouseUp(row);
+      fireEvent.click(row);
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ path: 'src/app.ts' }),
+      );
+      expect(screen.queryByRole('menu')).toBeNull();
+    });
+
+    test('scrolling past a file cancels the hold', () => {
+      const onSelect = vi.fn();
+      renderPanel(onSelect);
+      const row = file();
+      fireEvent.pointerDown(row, finger);
+      fireEvent.pointerMove(row, { ...finger, clientY: 80 });
+      act(() => {
+        vi.advanceTimersByTime(500);
+      });
+      fireEvent.pointerCancel(row, finger);
+      expect(screen.queryByRole('menu')).toBeNull();
+      expect(onSelect).not.toHaveBeenCalled();
+    });
   });
 
   test.each(['origin', 'chosen control'] as const)(
@@ -964,6 +1041,31 @@ describe('FileTreePanel in a host that draws its head (#3046 round)', () => {
     } finally {
       trailing.remove();
     }
+  });
+
+  test('in a panel its tab names it: New file stands beside the filter, also in an empty folder', () => {
+    filesState.data = [];
+    const { container } = render(
+      <RegionChromeSlotsContext.Provider
+        value={{
+          leading: null,
+          trailing: null,
+          panel: true,
+        }}
+      >
+        <FileTreePanel
+          projectSlug="demo"
+          workingDir="/workspace"
+          onFileSelect={vi.fn()}
+        />
+      </RegionChromeSlotsContext.Provider>,
+    );
+    expect(container.querySelector('.file-tree-panel__header')).toBeNull();
+    const row = screen.getByRole('searchbox', { name: 'Filter files' })
+      .parentElement as HTMLElement;
+    expect(
+      within(row).getByRole('button', { name: 'New file or folder' }),
+    ).toBeTruthy();
   });
 
   test('a row’s name carries the full name as its title, for the ellipsis', () => {

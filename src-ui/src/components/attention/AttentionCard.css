@@ -8,7 +8,7 @@
  * at the mercy of unrelated cross-chunk CSS load order). Co-located with the
  * component so its styling loads wherever `<AttentionCard>` is used, not
  * only when the Notifications page's own lazy-loaded chunk has been visited
- * (archive#1170: SessionsView renders this without a NotificationsPage
+ * (archive#1170: SessionsView renders this without an Inbox page
  * visit first).
  */
 .attention-item {
@@ -139,19 +139,33 @@
   margin-top: 12px;
 }
 
+/* The empty answer box (NeedsInputReply), which arrives a moment later. */
+.attention-answer--room {
+  /* Taller where its buttons are as tall as a finger needs. */
+  min-block-size: max(116px, calc(78px + var(--touch-target-min, 0px)));
+}
+.attention-answer--room[data-phone] {
+  min-block-size: 102px;
+}
+
 .attention-open-link {
+  /* A link drawn as a button, so it takes the button's face. */
+  font-family: var(--k-font-ui);
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
   margin-top: var(--k-space-3);
-  min-height: var(--touch-target-min, 36px);
+  /* A step that leads elsewhere looks the same in every entry: the quiet
+     button. The filled one is for what is decided here. */
+  min-height: max(var(--st-control-h), var(--touch-target-min, 0px));
   padding: 0 var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-control);
-  background: var(--k-panel-raised);
-  color: var(--k-text);
-  font-size: var(--k-text-sm);
-  font-weight: 600;
+  border: 1px solid var(--st-line-strong);
+  border-radius: var(--st-radius-control);
+  background: var(--st-surface);
+  color: var(--st-text);
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  white-space: nowrap;
   text-decoration: none;
 }
 
@@ -218,7 +232,26 @@
 .attention-item__footer .attention-dismiss-link {
   margin: 0;
 }
-.attention-item__footer > .tool-requests-panel,
+/* An entry whose only step leads elsewhere has it beside the text, as the
+   one-line rows do, where there is room for both. */
+@container (inline-size >= 40rem) {
+  .attention-item:has(
+    > .attention-item__footer > .attention-open-link:only-child
+  ) {
+    /* One width for the buttons, so the times before them line up. */
+    grid-template-columns: auto minmax(0, 1fr) minmax(7.75rem, auto);
+  }
+  .attention-item
+    > .attention-item__footer:has(> .attention-open-link:only-child) {
+    grid-column: 3;
+    align-self: center;
+    margin-top: 0;
+  }
+  .attention-item__buttons {
+    --tool-request-lines: 1;
+  }
+}
+.attention-item__footer > .attention-item__buttons,
 .attention-item__footer > .attention-answer,
 .attention-item__footer > .attention-error,
 .attention-item__footer > .attention-item__detail {
@@ -238,6 +271,49 @@
 .attention-item__footer > .attention-dismiss-link {
   order: -1;
   margin-right: auto;
+}
+
+.attention-item__footer[data-answered] {
+  align-content: flex-start;
+  align-items: flex-start;
+}
+
+/* Each action row needs a touch target and the gap above it. */
+.attention-item__buttons {
+  /* Enlarged text can wrap the controls even above the phone layout. */
+  --tool-request-rows: calc(
+    1 +
+    max(0, sign(24rem * var(--st-font-scale) - 100cqi))
+  );
+  min-block-size: calc(
+    var(--tool-request-lines, 2) *
+    1.5 *
+    var(--k-text-sm) +
+    var(--tool-request-rows) *
+    (44px + var(--k-space-2))
+  );
+}
+/* On phones, put the answers below Details. */
+@container (inline-size < 24rem) {
+  .attention-item__buttons {
+    /* Below 20rem the answers stack. Keep their space before they load. */
+    --stack-answers: max(0, sign(20rem - 100cqi));
+    --tool-request-rows: calc(2 + var(--stack-answers));
+    /* The sentence can still span three lines when the answers fit beside
+       each other, and four with larger text on the narrowest cards. */
+    --tool-request-lines: calc(
+      3 +
+      var(--stack-answers) *
+      max(0, sign(var(--st-font-scale) - 1))
+    );
+  }
+  .attention-item__buttons .tool-requests-panel__answer {
+    flex-basis: 100%;
+  }
+  .attention-item__buttons .tool-requests-panel__answer .button {
+    min-inline-size: calc(100% * var(--stack-answers));
+    padding-inline: var(--k-space-2);
+  }
 }
 
 .attention-item__quiet {
@@ -271,6 +347,33 @@
 
 .attention-item__footer > .exact-request {
   flex-basis: 100%;
+}
+
+/* These notices have one set of actions. Wrap the controls individually,
+   with the primary step first and Mark done last in both tab and visual order. */
+.attention-item__footer:is(
+  [data-kind="pull-request-feedback"],
+  [data-kind="access-tokens-waiting"]
+) {
+  justify-content: flex-start;
+
+  & > .notice-actions {
+    display: contents;
+  }
+
+  & > .attention-item__quiet {
+    order: 2;
+    margin-right: 0;
+  }
+
+  & .notice-action {
+    gap: var(--k-space-1);
+    white-space: normal;
+  }
+
+  & .notice-action > svg {
+    flex: none;
+  }
 }
 
 /* Style the paired Station's direct field. The nested Chat composer owns
@@ -317,6 +420,18 @@
   gap: var(--k-space-1);
 }
 
-.attention-item__footer > .exact-request {
+/* The footer's distance is enough, as above a request's box. */
+.attention-item__footer > :is(.exact-request, .attention-answer) {
   margin-top: 0;
+}
+
+/* Stands in the room kept for what comes, and never makes it higher. */
+.attention-item__waiting .skeleton {
+  block-size: 1.5rem;
+}
+
+/* Its review dialog shows the same request; the dialog lives outside the row,
+   so it stays while the row steps aside. */
+.attention-item.attention-item--behind-review {
+  display: none;
 }

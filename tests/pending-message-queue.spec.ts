@@ -136,7 +136,7 @@ const test = testWithReadyEngine.extend<{ activeQueue: QueueProbe }>({
 
 function queueButton(page: Page, count: number) {
   return page.getByRole('button', {
-    name: `Queue · ${count} pending`,
+    name: `Waiting · ${count}`,
     exact: true,
   });
 }
@@ -148,6 +148,11 @@ async function enqueue(
   pending: number,
 ) {
   await composer.fill(text);
+  // After the dock switches layouts the draft can be editable while the
+  // chat is still opening. Enter only queues once sending is available.
+  await expect(
+    page.getByRole('button', { name: 'Queue for next turn', exact: true }),
+  ).toBeEnabled();
   await composer.press('Enter');
   await expect(queueButton(page, pending)).toBeVisible();
 }
@@ -156,7 +161,10 @@ async function openQueue(page: Page, pending: number) {
   const trigger = queueButton(page, pending);
   await trigger.click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  const queue = page.getByRole('dialog', { name: 'Queue', exact: true });
+  const queue = page.getByRole('dialog', {
+    name: 'Waiting messages',
+    exact: true,
+  });
   await expect(queue).toBeVisible();
   return queue;
 }
@@ -196,14 +204,14 @@ test.describe('Pending message queue (#613)', () => {
     await expect(composer).toHaveValue('queued alpha');
     await composer.fill('queued alpha edited');
     await page
-      .getByRole('region', { name: 'Queue', exact: true })
+      .getByRole('region', { name: 'Dock', exact: true })
       .getByRole('button', { name: 'Save', exact: true })
       .click();
     await expect(
       queue.getByText('queued alpha edited', { exact: true }),
     ).toBeVisible();
     await queue
-      .getByRole('button', { name: 'Close queue', exact: true })
+      .getByRole('button', { name: 'Close waiting messages', exact: true })
       .click();
 
     release(1);
@@ -217,7 +225,7 @@ test.describe('Pending message queue (#613)', () => {
       remaining.getByText('queued alpha edited', { exact: true }),
     ).toBeVisible();
     await remaining
-      .getByRole('button', { name: 'Close queue', exact: true })
+      .getByRole('button', { name: 'Close waiting messages', exact: true })
       .click();
 
     release(2);
@@ -226,7 +234,7 @@ test.describe('Pending message queue (#613)', () => {
       .toEqual([...firstTwo, { sessionId, text: 'queued alpha edited' }]);
     await expect(queueButton(page, 1)).toHaveCount(0);
     await expect(
-      page.getByRole('button', { name: /^Queue · [0-9]+ pending$/ }),
+      page.getByRole('button', { name: /^Waiting · [0-9]+$/ }),
     ).toHaveCount(0);
     release(3);
     await expect(
@@ -334,7 +342,7 @@ test.describe('Pending message queue (#613)', () => {
         .getByRole('button', { name: 'Cancel', exact: true })
         .click();
       await queue
-        .getByRole('button', { name: 'Close queue', exact: true })
+        .getByRole('button', { name: 'Close waiting messages', exact: true })
         .click();
       for (const turn of [1, 2, 3]) release(turn);
       await expect

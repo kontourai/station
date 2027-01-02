@@ -80,11 +80,9 @@
 
     "src-ui/src/components/conversation-stats/ContextCacheInspector.tsx",
 
-    "src-server/routes/orchestration/__tests__/conversation-continuation-matrix.qualification.test.ts",
-
     "src-server/services/orchestration/project-supervision.ts",
 
-    "docs/user/away.md"
+    "src-server/services/orchestration/__tests__/task-question-wake.test.ts"
   ],
 
   "checks": [

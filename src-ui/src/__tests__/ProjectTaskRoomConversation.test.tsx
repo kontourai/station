@@ -10,11 +10,12 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { askWhoIsHere } from '../lib/accessDoubt';
 import { resetWaitingDraftsForTests } from '../lib/personalDraft';
 
 const mocks = vi.hoisted(() => ({
+  keepsTrying: false,
   realGuard: false,
   authorityCurrent: true,
   authorityKey: 'owner',
@@ -42,15 +43,34 @@ const mocks = vi.hoisted(() => ({
     prompt: string;
     agentId?: string;
     executionAgentId?: string;
+    context?: { digest: string };
     state?: string;
   }[],
   markRead: vi.fn(),
   throughSeq: undefined as number | undefined,
   startedAt: undefined as number | undefined,
   markdownRenders: 0,
+  sessions: undefined as object[] | undefined,
 }));
+vi.mock('../workspace-panes/until-answered', async (original) => {
+  const real =
+    await original<typeof import('../workspace-panes/until-answered')>();
+  // One try and no answer is the end of it, as after ten minutes.
+  const once: typeof real.untilAnswered = (options) => {
+    if (mocks.keepsTrying) return real.untilAnswered(options);
+    return options.send().then(
+      (value) => ({ kind: 'answered', value, first: true }),
+      (error: unknown) =>
+        options.isRefusal(error, true)
+          ? { kind: 'refused', error, first: true }
+          : { kind: 'unanswered', lastError: error },
+    );
+  };
+  return { untilAnswered: once };
+});
 vi.mock('@kontourai/station-sdk', () => ({
   useAgentsQuery: mocks.catalog,
+  useOrchestrationSessionsQuery: () => ({ data: mocks.sessions }),
   useMarkReadMutation: () => ({ mutate: mocks.markRead }),
   useTaskTurnReferencesQuery: () => ({ data: [] }),
   useCreateTaskReferenceMutation: () => ({
@@ -192,7 +212,7 @@ import {
   TaskRoomHistoryDetails,
 } from '../workspace-panes/ProjectTaskRoomConversation';
 
-function mount() {
+function mount({ done = false } = {}) {
   return render(
     <QueryClientProvider
       client={
@@ -203,6 +223,7 @@ function mount() {
         taskId="task-1"
         projectSlug="project"
         taskCreatedAt="2026-10-01T00:00:00.000Z"
+        done={done}
       />
     </QueryClientProvider>,
   );
@@ -255,6 +276,7 @@ beforeEach(() => {
   mocks.writable = true;
   mocks.stream = 'live';
   mocks.running = false;
+  mocks.sessions = undefined;
   mocks.startedAt = undefined;
   mocks.markdownRenders = 0;
   mocks.failedAnswer = false;
@@ -396,6 +418,42 @@ test("a running agent's elapsed time ticks without re-rendering the room's histo
   }
 });
 
+test.each([
+  ['approval', 'needs your approval', 'Approve\u2026'],
+  ['input', 'needs your answer', 'Answer\u2026'],
+] as const)(
+  'an agent that waits for an %s says so instead of working, and leads to it',
+  (kind, words, action) => {
+    mocks.running = true;
+    mocks.sessions = [
+      {
+        threadId: 'session-1',
+        currentSessionId: 'session-1',
+        provider: 'claude',
+        status: 'running',
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+        hasActiveTurn: true,
+        controlMode: 'station-owned',
+        answerability: { answerable: true },
+        blockingOpenRequestIds: ['request'],
+        openRequestKinds: { request: kind },
+      },
+    ];
+    mount();
+    expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText('is working')).toBeNull();
+    expect(document.querySelector('.task-room-live-dots')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Watch' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: action }));
+    expect(mocks.openConversation).toHaveBeenCalledWith(
+      'session-1',
+      expect.any(Function),
+    );
+    expect(screen.getByRole('button', { name: 'Stop' })).toBeTruthy();
+  },
+);
+
 test('running agents have one inline status with functional Watch and Stop', async () => {
   mocks.running = true;
   mount();
@@ -462,7 +520,7 @@ test.each(['task_room_reply_refused', 'receiver_execution_authority_changed'])(
     );
   },
 );
-test('an uncertain reply retains its draft and offers full-run inspection', async () => {
+test('a reply without an answer stays exactly as sent and can go again', async () => {
   mocks.records = [record(1, true)];
   mocks.continue.mockRejectedValue(new Error('Connection lost'));
   mount();
@@ -473,16 +531,19 @@ test('an uncertain reply retains its draft and offers full-run inspection', asyn
   });
   fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
   expect(
-    await within(thread).findByText(
-      'Not delivered · Try again in a moment. Check the full run before resending.',
-    ),
+    await within(thread).findByText(/^Not confirmed\. .*start it twice/),
   ).toBeTruthy();
-  expect(
-    (within(thread).getByRole('textbox') as HTMLTextAreaElement).readOnly,
-  ).toBe(true);
-  expect(
-    within(thread).getAllByRole('button', { name: 'Open full run' }).length,
-  ).toBeGreaterThan(0);
+  const box = within(thread).getByRole('textbox') as HTMLTextAreaElement;
+  expect(box.value).toBe('Retained reply');
+  expect(box.readOnly).toBe(true);
+  mocks.continue.mockResolvedValue({ sessionId: 'session-1' });
+  fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
+  await waitFor(() => expect(box.value).toBe(''));
+  // Exactly the same again: that is what Station recognises.
+  expect(mocks.continue.mock.calls[1][2]).toEqual(
+    mocks.continue.mock.calls[0][2],
+  );
+  expect(box.readOnly).toBe(false);
 });
 /** A thread's reply box, with replies that end when the test says so. */
 function replyBox() {
@@ -509,6 +570,7 @@ function replyBox() {
   return {
     replies,
     box,
+    thread,
     write: (value: string) => fireEvent.change(box, { target: { value } }),
     enter: () => fireEvent.keyDown(box, { key: 'Enter' }),
   };
@@ -535,27 +597,125 @@ test('writing on while a reply is sent keeps every word and sends replies in ord
   ]);
 });
 
-test.each([
-  ['refused', { code: 'task_room_reply_refused' }, false],
-  ['unclear', {}, true],
-])(
-  'a reply that was %s comes back before what was written since',
-  async (_how, detail, readOnly) => {
-    const { replies, box, write, enter } = replyBox();
+test('a refused reply comes back before what was written since', async () => {
+  const { replies, box, write, enter } = replyBox();
+  write('First reply');
+  enter();
+  await waitFor(() => expect(replies).toHaveLength(1));
+  write('Second reply');
+  enter();
+  write('Third half');
+  await replies[0]!.fail(
+    Object.assign(new Error('No'), { code: 'task_room_reply_refused' }),
+  );
+  await waitFor(() =>
+    expect(box.value).toBe('First reply\nSecond reply\nThird half'),
+  );
+  expect(box.readOnly).toBe(false);
+  expect(replies).toHaveLength(1);
+});
+
+test('a reply in doubt keeps what was written since for later', async () => {
+  const { replies, box, write, enter, thread } = replyBox();
+  write('First reply');
+  enter();
+  await waitFor(() => expect(replies).toHaveLength(1));
+  write('Second half');
+  await replies[0]!.fail(new Error('lost'));
+  await waitFor(() => expect(box.value).toBe('First reply'));
+  expect(box.readOnly).toBe(true);
+  fireEvent.click(within(thread).getByRole('button', { name: 'Discard' }));
+  expect(box.value).toBe('Second half');
+  expect(box.readOnly).toBe(false);
+  expect(replies).toHaveLength(1);
+});
+
+test('a brief that changed meanwhile leaves the decision to the person', async () => {
+  const { replies, box, write, enter, thread } = replyBox();
+  write('First reply');
+  enter();
+  await waitFor(() => expect(replies).toHaveLength(1));
+  await replies[0]!.fail(
+    Object.assign(new Error('Other input'), {
+      code: 'client_turn_input_conflict',
+      status: 400,
+    }),
+  );
+  expect(
+    await within(thread).findByText(/The agent may already have this reply/),
+  ).toBeTruthy();
+  expect(box.value).toBe('First reply');
+  expect(box.readOnly).toBe(false);
+  enter();
+  await waitFor(() => expect(mocks.continue).toHaveBeenCalledTimes(2));
+  const [first, second] = mocks.continue.mock.calls.map(
+    ([, , input]) => input.taskRoomReply.operationId,
+  );
+  expect(second).not.toBe(first);
+});
+
+describe('without an answer', () => {
+  beforeEach(() => {
+    mocks.keepsTrying = true;
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    mocks.keepsTrying = false;
+    vi.useRealTimers();
+  });
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  test.each([
+    ['is lost', new Error('lost')],
+    [
+      'is still on its way',
+      Object.assign(new Error('busy'), {
+        code: 'client_turn_in_flight',
+        status: 400,
+      }),
+    ],
+  ])(
+    'a reply whose first try %s goes again by itself, exactly the same',
+    async (_how, failure) => {
+      const { replies, box, write, enter, thread } = replyBox();
+      write('First reply');
+      enter();
+      await pass(0);
+      write('Second reply');
+      enter();
+      await replies[0]!.fail(failure);
+      await pass(1_000);
+      expect(mocks.continue.mock.calls[1][2]).toEqual(
+        mocks.continue.mock.calls[0][2],
+      );
+      await pass(6_000);
+      expect(
+        within(thread).getByText(/Sends when Station is ready, then the later/),
+      ).toBeTruthy();
+      await replies[1]!.sent();
+      await pass(0);
+      expect(replies.map(({ text }) => text)).toEqual([
+        'First reply',
+        'First reply',
+        'Second reply',
+      ]);
+      expect(box.readOnly).toBe(false);
+    },
+  );
+
+  test('a thread can be left while Station does not answer, after asking', async () => {
+    const { replies, write, enter, thread } = replyBox();
     write('First reply');
     enter();
-    await waitFor(() => expect(replies).toHaveLength(1));
-    write('Second reply');
-    enter();
-    write('Third half');
-    await replies[0]!.fail(Object.assign(new Error('No'), detail));
-    await waitFor(() =>
-      expect(box.value).toBe('First reply\nSecond reply\nThird half'),
-    );
-    expect(box.readOnly).toBe(readOnly);
-    expect(replies).toHaveLength(1);
-  },
-);
+    await pass(0);
+    const close = within(thread).getByRole('button', { name: 'Close thread' });
+    expect((close as HTMLButtonElement).disabled).toBe(true);
+    await pass(6_000);
+    expect((close as HTMLButtonElement).disabled).toBe(false);
+    await pass(120_000);
+    expect(replies.length).toBeGreaterThan(1);
+  });
+});
 
 test('words typed while a reply is sent are still in the box after a reload', async () => {
   const { replies, write, enter } = replyBox();
@@ -670,6 +830,30 @@ test('a blocked participant and its completion show one failure with full-run ac
   );
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
 });
+test.each(['?', '\uFF1F', '\u061F'])(
+  'a closing %s starts open and can still be folded without creating an input request',
+  (mark) => {
+    vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120);
+    mocks.records = [
+      {
+        ...record(1, true),
+        body: {
+          kind: 'human-message',
+          text:
+            'Two rises went missing. '.repeat(15) +
+            `\n\nShould the one metre rise count${mark}\n`,
+        },
+      },
+    ];
+    mount();
+    fireEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }));
+    expect(screen.getByRole('button', { name: 'Show less' })).toBeTruthy();
+    expect(screen.queryByText('Needs you')).toBeNull();
+  },
+);
+
 test('long agent answers expand and collapse without opening the full run', () => {
   vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(120);
@@ -685,7 +869,7 @@ test('long agent answers expand and collapse without opening the full run', () =
   expect(screen.getByRole('button', { name: 'Show more' })).toBeTruthy();
 });
 
-test('an accepted turn with an unpublished human reply keeps its visible draft and full-run inspection', async () => {
+test('a reply the agent has but the room does not says so and stays in the box', async () => {
   mocks.records = [record(1, true)];
   mocks.continue.mockResolvedValue({
     sessionId: 'session-1',
@@ -699,7 +883,9 @@ test('an accepted turn with an unpublished human reply keeps its visible draft a
   });
   fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
   expect(
-    await within(thread).findByText(/Not delivered to room.*agent received/),
+    await within(thread).findByText(
+      /The agent has your reply\. Sending it again/,
+    ),
   ).toBeTruthy();
   expect(
     (within(thread).getByRole('textbox') as HTMLTextAreaElement).value,
@@ -709,8 +895,15 @@ test('an accepted turn with an unpublished human reply keeps its visible draft a
   ).toBe(true);
 });
 
-test('a shortened brief is disclosed before sending a thread reply and can be detached', () => {
+test('a thread reply can leave the Task and chat out without sending twice', async () => {
   mocks.records = [record(1, true)];
+  mocks.requestRecords = [
+    {
+      sessionId: 'session-1',
+      prompt: 'Original',
+      context: { digest: 'a'.repeat(64) },
+    },
+  ];
   mocks.contextText =
     'Plan excerpt. Brief shortened to fit the agent context limit.';
   mount();
@@ -719,12 +912,32 @@ test('a shortened brief is disclosed before sending a thread reply and can be de
   expect(
     within(thread).getByText(/brief exceeds 16,000 characters/),
   ).toBeTruthy();
-  fireEvent.click(
-    within(thread).getByRole('checkbox', { name: 'Include brief' }),
-  );
+  const context = within(thread).getByRole('button', {
+    name: 'Use message only',
+  });
+  const tools = context.closest('.room-composer__bar');
+  expect(
+    tools?.contains(
+      within(thread).getByRole('button', { name: 'Attach files' }),
+    ),
+  ).toBe(true);
+  expect(
+    tools?.contains(within(thread).getByRole('button', { name: 'Send reply' })),
+  ).toBe(true);
+  fireEvent.click(context);
   expect(
     within(thread).queryByText(/brief exceeds 16,000 characters/),
   ).toBeNull();
+  expect(mocks.continue).not.toHaveBeenCalled();
+  fireEvent.change(within(thread).getByRole('textbox'), {
+    target: { value: 'Only these words' },
+  });
+  fireEvent.click(within(thread).getByRole('button', { name: 'Send reply' }));
+  await waitFor(() => expect(mocks.continue).toHaveBeenCalledOnce());
+  expect(mocks.continue.mock.calls[0][2]).toMatchObject({
+    message: 'Only these words',
+    taskRoomReply: { attachBrief: false },
+  });
 });
 
 test('a completed private run without a room request is not a failed answer', () => {
@@ -764,6 +977,14 @@ test('presence-only history shows the room empty state', () => {
   mount();
   expect(screen.getByText('What’s next for this Task?')).toBeTruthy();
   expect(screen.getByText(/Leave a note/)).toBeTruthy();
+});
+
+test('a done Task says so where a note is written', () => {
+  mocks.records = [];
+  mount({ done: true });
+  expect(screen.getByText('This Task is done')).toBeTruthy();
+  expect(screen.getByText('You can still leave a note.')).toBeTruthy();
+  expect(screen.queryByText(/ask an agent/)).toBeNull();
 });
 
 test('an empty read-only room does not invite sending a request', () => {
@@ -1107,7 +1328,7 @@ test('a dropped screenshot in an agent thread is sent as an attachment to that s
         taskId: 'task-1',
         taskCreatedAt: '2026-10-01T00:00:00.000Z',
         operationId: expect.any(String),
-        attachBrief: true,
+        attachBrief: false,
         attachments: await mocks.upload.mock.results[0].value,
       },
     },

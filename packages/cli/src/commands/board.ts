@@ -4,8 +4,6 @@ import {
 } from '@kontourai/station-contracts/board';
 import {
   getBoard,
-  getPersonalBoard,
-  listPersonalLayouts,
   moveBoardWidget,
   pinBoardWidget,
   unpinBoardWidget,
@@ -19,28 +17,10 @@ import {
 } from './core-api.js';
 
 export async function runBoardCommand(
-  command: 'board' | 'boards',
   apiBase: string,
   parsed: ParsedCoreArgs,
 ): Promise<void> {
   const action = parsed.positionals[0];
-  if (command === 'boards') {
-    if (action === 'list') {
-      printJson(await listPersonalLayouts(apiBase));
-      return;
-    }
-    if (action === 'get') {
-      printJson(
-        await getPersonalBoard(
-          apiBase,
-          requirePositional(parsed, 1, 'Board slug'),
-        ),
-      );
-      return;
-    }
-    throw new Error('Unknown boards action. See station boards --help.');
-  }
-
   if (
     action !== 'read' &&
     action !== 'pin' &&

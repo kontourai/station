@@ -5,6 +5,7 @@ import type {
 } from '@kontourai/station-contracts/project-supervision';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { taskPlan } from '@kontourai/station-contracts/task-review';
+import { sameOwner } from '../identity/operator-owner.js';
 import type { EventStore } from './event-store.js';
 import type { ProjectSupervisionStore } from './project-supervision.js';
 
@@ -62,13 +63,22 @@ export function createTaskAway(input: {
       )
       .digest('hex');
     let blocked: string | undefined;
-    if (!lead || !source || task.automation || input.owner(lead) !== owner)
+    // readTaskView returns the stored Task. Only the API projection adds automation.
+    const automated = task.createdBy === 'automation-rule' || !!task.automation;
+    if (!task.sessionId && !automated)
+      blocked = 'Handoff requires a Task started with Dispatch.';
+    else if (
+      !lead ||
+      !source ||
+      automated ||
+      !sameOwner(input.owner(lead), owner)
+    )
       blocked = 'Start a lead chat for this Task in your own workspace.';
     else if (
       !designation ||
       !coordinator ||
       conversation === designation.conversationId ||
-      input.owner(coordinator) !== owner
+      !sameOwner(input.owner(coordinator), owner)
     )
       blocked = 'Choose a separate chat as your coordinator.';
     else if (!['in_progress', 'verification', 'review'].includes(task.status))

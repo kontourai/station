@@ -188,11 +188,29 @@ export const conversationQueries = {
    * feeds (inbox/history/picker, later slices) are read at the same
    * cadence as the session list they fold in.
    */
-  inventory: (target?: ConnectionReadTarget) => {
+  inventory: (
+    target?: ConnectionReadTarget,
+    source?: 'runtime' | 'history',
+  ) => {
     target = captureConnectionReadTarget(target);
     return {
-      queryKey: connectionQueryKey('conversation-inventory', target),
+      queryKey: connectionQueryKey(
+        'conversation-inventory',
+        target,
+        ...(source ? [{ source }] : []),
+      ),
       staleTime: 10 * 1000,
+    };
+  },
+  /**
+   * The chats saved as files. A key of its own: they change only by hand
+   * (rename, delete), so live work never makes the host read them again.
+   */
+  fileChats: (target?: ConnectionReadTarget) => {
+    target = captureConnectionReadTarget(target);
+    return {
+      queryKey: connectionQueryKey('conversation-file-chats', target),
+      staleTime: 5 * 60 * 1000,
     };
   },
 };

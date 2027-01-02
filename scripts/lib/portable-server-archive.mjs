@@ -30,6 +30,7 @@ import {
   NON_RUNTIME_ARTIFACT,
   stageDesktopServerRuntime,
 } from './desktop-server-runtime.mjs';
+import { downloadBuildInput } from './download-build-input.mjs';
 import { stageOptionalPluginPackages } from './optional-plugin-packages.mjs';
 import { STATION_SERVER_EXTERNALS } from './server-build-config.mjs';
 import { stageWindowsBirthHelper } from './windows-birth-helper.mjs';
@@ -149,12 +150,13 @@ function readVerifiedDistribution(path, expectedSha256) {
  * @param {{
  *   cacheDir: string,
  *   nodeDistribution?: string,
- *   fetchImpl?: (url: string) => Promise<Response>,
+ *   fetchImpl?: typeof fetch,
+ *   wait?: (ms: number) => Promise<void>,
  * }} options
  */
 export async function obtainNodeDistribution(
   target,
-  { cacheDir, nodeDistribution, fetchImpl = fetch },
+  { cacheDir, nodeDistribution, fetchImpl, wait },
 ) {
   if (nodeDistribution) {
     return readVerifiedDistribution(nodeDistribution, target.node.sha256);
@@ -164,13 +166,11 @@ export async function obtainNodeDistribution(
   if (existsSync(cached)) {
     return readVerifiedDistribution(cached, target.node.sha256);
   }
-  const response = await fetchImpl(target.node.url);
-  if (!response.ok) {
-    throw new Error(
-      `Downloading ${target.node.url} failed with HTTP ${response.status}`,
-    );
-  }
-  const bytes = Buffer.from(await response.arrayBuffer());
+  const bytes = await downloadBuildInput(target.node.url, {
+    fetchImpl,
+    wait,
+    timeoutMs: 120_000,
+  });
   const actual = sha256Hex(bytes);
   if (actual !== target.node.sha256) {
     throw new Error(
@@ -311,6 +311,11 @@ function stageLaunchers(projectRoot, stageRoot) {
     join(source, 'station-launcher.mjs'),
     join(bin, 'station-launcher.mjs'),
   );
+  // What stands there once an update has brought its own launcher.
+  cpSync(
+    join(source, 'station-launcher-select.mjs'),
+    join(bin, 'station-launcher-select.mjs'),
+  );
   // cmd.exe mis-parses blocks in LF-only batch files, and the repository
   // checks every text file out as LF (.gitattributes), so write CRLF here.
   const cmd = readFileSync(join(source, 'station.cmd'), 'utf8');
@@ -441,8 +446,10 @@ function treeFootprint(root) {
  *   .station-release.json   provenance (the installer's schemaVersion 2 shape)
  *   bin/station[.cmd]       launcher that runs runtime/, never a host Node
  *   bin/station.mjs         entry: release identity for --version, else the CLI
- *   bin/station-launcher.mjs  the fixed service launcher `service install`
- *                           copies to <install root>/runtime/
+ *   bin/station-launcher.mjs  the service launcher `service install` copies
+ *                           to <install root>/runtime/, and an update once it
+ *                           is committed
+ *   bin/station-launcher-select.mjs  picks among those after an update
  *   install.sh              the installer that installed this version, which
  *                           `station upgrade` and the documented uninstall
  *                           (`<install root>/current/install.sh uninstall`) run

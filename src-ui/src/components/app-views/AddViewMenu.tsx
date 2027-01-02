@@ -3,22 +3,54 @@ import {
   usePluginsQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
-import { readProjectSettingsCapabilities } from '@kontourai/station-sdk/client';
-import { useQuery } from '@tanstack/react-query';
+import { type ComponentProps, type RefObject, useRef } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
+import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import { Button } from '../Button';
 import { PageRow } from '../PageRow';
 import { PageSection } from '../PageSection';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
-import { ADD_VIEW_WORDS, WriteOutcome } from '../WriteOutcome';
 import { AppViewRow } from './AppViewRow';
-import {
-  type AppViewOffer,
-  appViewOffers,
-  projectViewRows,
-} from './app-view-model';
+import { appViewOffers, projectViewRows } from './app-view-model';
 import { useAddAppView } from './useAddAppView';
+
+/** One view with a write of its own, so that no other row waits for it. */
+function ViewRow({
+  projectSlug,
+  turn,
+  beforeWrite,
+  action,
+  onDone,
+  disabled,
+  ...row
+}: Pick<
+  ComponentProps<typeof AppViewRow>,
+  'name' | 'icon' | 'state' | 'disabled'
+> & {
+  projectSlug: string;
+  turn: RefObject<Promise<unknown>>;
+  beforeWrite?: () => Promise<boolean>;
+  action?: (
+    write: ReturnType<typeof useAddAppView>,
+  ) => Promise<string | undefined> | undefined;
+  onDone: (slug: string) => void;
+}) {
+  const write = useAddAppView(projectSlug, turn);
+  async function press() {
+    if (beforeWrite && !(await beforeWrite())) return;
+    const slug = await action?.(write);
+    if (slug) onDone(slug);
+  }
+  return (
+    <AppViewRow
+      {...row}
+      notice={write.notice}
+      disabled={disabled || write.pending}
+      onClick={action && (() => void press())}
+    />
+  );
+}
 
 export default function AddViewMenu({
   project,
@@ -34,17 +66,16 @@ export default function AddViewMenu({
   onClose(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const capability = useQuery({
-    queryKey: ['project-settings-capabilities', scope?.apiBase],
-    queryFn: () => readProjectSettingsCapabilities(scope!.apiBase),
-    enabled: !!scope?.isCurrent(),
-  });
-  const canUpdateViews = capability.data?.views === true;
+  const capability = useProjectSettingsCapabilities(
+    scope?.apiBase,
+    !!scope?.isCurrent(),
+  );
+  const outdated = capability.data?.views === false;
   const layouts = useProjectLayoutsQuery(project.slug);
   const detail = useScopedProjectQuery(project.slug);
   const apps = usePluginsQuery();
   const catalog = useAvailableProjectLayoutsQuery();
-  const write = useAddAppView(project.slug);
+  const turn = useRef<Promise<unknown>>(Promise.resolve());
   const rows = projectViewRows(layouts.data ?? [], detail.data?.views);
   const offers = appViewOffers(
     apps.data ?? [],
@@ -52,22 +83,11 @@ export default function AddViewMenu({
     layouts.data ?? [],
   ).filter((offer) => offer.state !== 'added');
 
-  async function add(offer: AppViewOffer) {
-    if (beforeWrite && !(await beforeWrite())) return;
-    const result = await write.add(offer);
-    if (result?.ok && result.result && onOpenView) {
-      onClose();
-      onOpenView(result.result);
-    }
+  function opened(slug: string, close: boolean) {
+    if (close) onClose();
+    onOpenView?.(slug);
   }
-  async function show(slug: string) {
-    if (beforeWrite && !(await beforeWrite())) return;
-    const result = await write.show(slug);
-    if (result.ok) {
-      onClose();
-      onOpenView?.(slug);
-    }
-  }
+  const shared = { projectSlug: project.slug, turn, beforeWrite };
 
   return (
     <>
@@ -92,12 +112,16 @@ export default function AddViewMenu({
         mode === 'all' && (
           <PageSection>
             {rows.map((row) => (
-              <AppViewRow
+              <ViewRow
                 key={row.slug}
+                {...shared}
                 name={row.label}
                 state={row.hidden ? 'Show' : 'Shown'}
-                onClick={row.hidden ? () => void show(row.slug) : undefined}
-                disabled={write.pending || !canUpdateViews}
+                action={
+                  row.hidden ? (write) => write.show(row.slug) : undefined
+                }
+                onDone={() => opened(row.slug, true)}
+                disabled={outdated}
               />
             ))}
           </PageSection>
@@ -123,15 +147,17 @@ export default function AddViewMenu({
           <SkeletonBlock count={1} label="Loading apps" />
         ) : offers.length ? (
           offers.map((offer) => (
-            <AppViewRow
+            <ViewRow
               key={offer.appId}
+              {...shared}
               name={offer.name}
               icon={offer.icon}
               state={offer.state === 'add' ? 'Add' : 'Not for projects'}
-              onClick={
-                offer.state === 'add' ? () => void add(offer) : undefined
+              action={
+                offer.state === 'add' ? (write) => write.add(offer) : undefined
               }
-              disabled={write.pending || !canUpdateViews || !layouts.isSuccess}
+              onDone={(slug) => opened(slug, onOpenView !== undefined)}
+              disabled={outdated || !layouts.isSuccess}
             />
           ))
         ) : (
@@ -140,15 +166,10 @@ export default function AddViewMenu({
             label="None of your apps has a project view yet."
           />
         )}
-        {!canUpdateViews && (
+        {outdated && (
           <p className="editor-hint">Update Station to manage project views.</p>
         )}
-        <WriteOutcome
-          state={write.state}
-          words={ADD_VIEW_WORDS}
-          onCheck={() => void write.check()}
-          onRetry={() => void write.retry()}
-        />
+
         <PageRow
           to="/apps/discover?opens=project-view"
           title="Find apps with a project view"

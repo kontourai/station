@@ -1,11 +1,7 @@
 import { parseDiffFromFile } from '@pierre/diffs';
 import { FileDiff } from '@pierre/diffs/react';
 import { useMemo } from 'react';
-import {
-  DIFF_THEME,
-  LIBRARY_FILE_COUNTS_HIDDEN,
-  useStationTheme,
-} from './DiffPanel';
+import { DIFF_THEME, STATION_DIFF_CSS, useStationTheme } from './DiffPanel';
 
 /**
  * Two versions of one file with the changed lines marked. Unlike a patch it
@@ -51,7 +47,7 @@ export default function FileComparison({
           lineDiffType: 'word',
           overflow: 'wrap',
           disableFileHeader: true,
-          unsafeCSS: LIBRARY_FILE_COUNTS_HIDDEN,
+          unsafeCSS: STATION_DIFF_CSS,
         }}
       />
     </div>

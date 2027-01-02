@@ -17,6 +17,7 @@ import type {
   LayoutConfig,
   LayoutMetadata,
   LayoutReadView,
+  LayoutSubject,
 } from '@kontourai/station-contracts/layout';
 import { envelopeError } from './api-error-message';
 import type { ClientRequestOptions } from './http';
@@ -25,6 +26,7 @@ import { unwrapProjectResponse as unwrapOrThrow } from './project-response';
 
 /** The fields a caller may supply when creating a Board. */
 export interface PersonalLayoutCreateInput {
+  subject?: LayoutSubject;
   slug: string;
   name: string;
   type?: string;

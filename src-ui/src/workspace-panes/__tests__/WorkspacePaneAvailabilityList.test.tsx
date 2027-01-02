@@ -39,6 +39,9 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useRegistryLayoutActionMutation: () => layoutAction,
 }));
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
+}));
 vi.mock('../../core/PluginRegistry', () => ({
   pluginRegistry: {
     subscribe: () => () => {},
@@ -299,7 +302,7 @@ describe('WorkspacePaneAvailabilityList', () => {
     expect(screen.getByText('Turned off')).toBeTruthy();
     // In plain sight: nothing to unfold.
     expect(
-      screen.getByText('Its layout, Stack Parity, is turned off.'),
+      screen.getByText('It comes with the layout Stack Parity.'),
     ).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Turn on Stack Parity' }),
@@ -318,7 +321,7 @@ describe('WorkspacePaneAvailabilityList', () => {
     );
     expect(screen.getByText('Turned off')).toBeTruthy();
     expect(
-      screen.getByText('This pane is turned off on this Station.'),
+      screen.getByText('That applies to this whole Station.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button')).toBeNull();
   });
@@ -334,7 +337,9 @@ describe('WorkspacePaneAvailabilityList', () => {
         render(
           <TurnOnLayout
             layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
-          />,
+          >
+            It comes with a layout.
+          </TurnOnLayout>,
         );
         expect(screen.queryByRole('button')).toBeNull();
       } finally {
@@ -348,7 +353,9 @@ describe('WorkspacePaneAvailabilityList', () => {
     render(
       <TurnOnLayout
         layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
-      />,
+      >
+        It comes with a layout.
+      </TurnOnLayout>,
     );
     expect(screen.getByRole('status').textContent).not.toBe('');
     layoutAction.error = null;
@@ -539,6 +546,37 @@ describe('WorkspacePaneAvailabilityList', () => {
           .getByText('Choose a Project before opening this pane.')
           .closest('[hidden]'),
       ).toBeNull();
+    }
+  });
+
+  test('a pane whose app is turned off links to the app, for whoever can turn it on', () => {
+    const off = {
+      ...entry('Reports', {
+        state: 'temporarily-unavailable' as const,
+        reason: { code: 'renderer-missing' as const, source: 'renderer' },
+      }),
+      rendererGate: 'app-off' as const,
+      app: 'related reports',
+    };
+    const list = () => (
+      <WorkspacePaneAvailabilityList entries={[off]} onSelect={vi.fn()} />
+    );
+    const { container, rerender } = render(list());
+    expect(container.textContent).toContain(
+      'Reports: Turned offYou can turn it on in Apps › Library.',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Apps › Library' }).getAttribute('href'),
+    ).toBe('/apps/library/related%20reports');
+    operator.canManage = false;
+    try {
+      rerender(list());
+      expect(container.textContent).toContain(
+        'Reports: Turned offThe operator of this Station can turn it on.',
+      );
+      expect(screen.queryByRole('link')).toBeNull();
+    } finally {
+      operator.canManage = true;
     }
   });
 

@@ -355,7 +355,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
       result.current.effectiveModels.find(
         (model) => model.id === 'claude-opus-5',
       )?.name,
-    ).toBe('Opus 5');
+    ).toBe('Claude Opus 5');
   });
 
   test('marks hydrated catalog data until a live fetch succeeds after mount', () => {
@@ -778,7 +778,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
     );
 
     expect(result.current.modelSupportsAttachments).toBe(false);
-    expect(result.current.imageAttachmentRefusal).toContain('text-only-model');
+    expect(result.current.imageAttachmentRefusal).toContain('Text Only Model');
     queryState.modelImageSupport = 'unknown';
   });
 
@@ -802,7 +802,7 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
         enabled: true,
         status: 'ready',
         capabilities: ['llm'],
-        config: { modelOptions: [{ id: 'shared', name: 'Shared model' }] },
+        config: { modelOptions: [{ id: 'shared', name: 'Other account' }] },
       },
     ];
     const stationSessions = [
@@ -839,12 +839,14 @@ describe('useChatDockViewModel (memoized bindingStatus/effectiveModels)', () => 
       expect.objectContaining({
         id: 'shared',
         providerId: 'codex-work',
+        name: 'Shared',
         available: false,
         unavailableReason: 'Disabled',
       }),
       expect.objectContaining({
         id: 'shared',
         providerId: 'bedrock-prod',
+        name: 'Other account',
         providerType: 'bedrock',
       }),
     ]);

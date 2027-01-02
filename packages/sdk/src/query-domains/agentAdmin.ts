@@ -46,21 +46,9 @@ import {
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
 import { agentQueries, isAgentToolsActivatingError } from '../queryFactories';
-import {
-  connectAndMaterializeACPRegistryEngine,
-  useTemplatesQuery as useWorkspaceTemplatesQuery,
-} from './acpWorkspace';
+import { connectAndMaterializeACPRegistryEngine } from './acpWorkspace';
 
 export type { AgentCreateResult } from '../client/agents';
-
-export interface AgentTemplate {
-  id: string;
-  label: string;
-  description?: string;
-  icon?: string;
-  source?: string;
-  form?: Record<string, unknown>;
-}
 
 export async function createAgent(
   agent: Record<string, unknown>,
@@ -148,6 +136,9 @@ export function useUserQuery(alias: string, config?: QueryConfig<any>) {
   );
 }
 
+/** An engine is asked for twelve seconds at most, so this ends by itself. */
+const CHECKING_AGENTS_RECHECK_MS = 5_000;
+
 /**
  * The agent catalog, WITH the envelope's own account of itself (station#3751).
  *
@@ -171,7 +162,15 @@ export function useAgentsQuery(config?: QueryConfig<AgentCatalogProjection>) {
         readTarget ? { requestScope: readTarget.requestScope } : undefined,
       );
     },
-    config,
+    {
+      ...config,
+      // `agents:changed` says when an engine has answered. One that answers
+      // before this page listens is found by looking again.
+      refetchIntervalForData: (catalog) =>
+        catalog?.agents.some(({ readiness }) => readiness === 'checking')
+          ? CHECKING_AGENTS_RECHECK_MS
+          : false,
+    },
   );
   return {
     ...query,
@@ -362,16 +361,20 @@ export function useAgentQuery(
   });
 }
 
-export function useAgentTemplatesQuery(config?: QueryConfig<AgentTemplate[]>) {
-  return useWorkspaceTemplatesQuery<AgentTemplate>('agent', config);
-}
+/**
+ * How often an open page asks again while Bedrock's models are unknown. A
+ * sign-in with the AWS tools happens outside Station, and nothing reports it.
+ */
+const UNKNOWN_MODELS_RECHECK_MS = 5 * 60 * 1000;
 
 export function useModelsQuery(config?: QueryConfig<any>) {
   const readTarget = captureConnectionReadTarget(config?.readTarget);
+  // Dedicated safe catalog key: the broader `models` prefix also owns AWS
+  // profile and pricing queries and therefore must not be persisted wholesale.
+  const queryKey = connectionQueryKey('model-catalog', readTarget);
+  const known = useQueryClient().getQueryData<unknown[]>(queryKey);
   return useApiQuery(
-    // Dedicated safe catalog key: the broader `models` prefix also owns AWS
-    // profile and pricing queries and therefore must not be persisted wholesale.
-    connectionQueryKey('model-catalog', readTarget),
+    queryKey,
     async () => {
       const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
@@ -384,7 +387,14 @@ export function useModelsQuery(config?: QueryConfig<any>) {
       }
       return result.data;
     },
-    config,
+    {
+      // The list is kept between two openings, so an old one is read again.
+      refetchOnMount: true,
+      ...(known?.length === 0
+        ? { refetchInterval: UNKNOWN_MODELS_RECHECK_MS }
+        : {}),
+      ...config,
+    },
   );
 }
 
@@ -534,11 +544,15 @@ async function fetchModelCapabilitiesEnvelope(): Promise<ModelCapabilitiesEnvelo
 }
 
 export function useModelCapabilitiesEnvelopeQuery(config?: QueryConfig<any>) {
-  return useApiQuery(
-    ['modelCapabilities'],
-    fetchModelCapabilitiesEnvelope,
-    config,
-  );
+  const known = useQueryClient().getQueryData<ModelCapabilitiesEnvelope>([
+    'modelCapabilities',
+  ]);
+  return useApiQuery(['modelCapabilities'], fetchModelCapabilitiesEnvelope, {
+    ...(known?.complete === false
+      ? { refetchInterval: UNKNOWN_MODELS_RECHECK_MS }
+      : {}),
+    ...config,
+  });
 }
 
 /**

@@ -304,13 +304,13 @@ describe('CLI surface commands over HTTP', () => {
         // CLI verb falling into the stream and awaiting .json() forever —
         // which is exactly the defect that shipped.
         if (!url.searchParams.has('start') && !url.searchParams.has('end')) {
-          // One frame, then END. A stream that stays open would hang the
+          // One event, then [DONE]. A stream that stays open would hang the
           // suite; one that closes still discriminates, because a verb which
           // wrongly awaits .json() on this body gets a parse error rather
           // than a result.
           res.writeHead(200, { 'Content-Type': 'text/event-stream' });
           res.write('data: {"type":"connected"}\n\n');
-          res.end();
+          res.end('data: [DONE]\n\ndata: invalid\n\n');
           return;
         }
         sendJson(200, { success: true, data: state.monitoringEvents });
@@ -2159,6 +2159,7 @@ describe('CLI surface commands over HTTP', () => {
       '--limit=10',
       `--api-base=${apiBase}`,
     ]);
+    expect(_consoleLog).toHaveBeenCalledWith('{"type":"connected"}');
     expect(state.monitoringEventQueries).toHaveLength(1);
   });
 

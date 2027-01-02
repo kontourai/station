@@ -371,30 +371,41 @@ describe('readTaskPullRequestFacts', () => {
     }
   });
 
-  test('reads not started by the deadline still start afterwards, so the next request finds them', async () => {
-    const started: string[] = [];
-    const slow = provider(async (ref) => {
-      started.push(ref);
-      await new Promise((resolve) => setTimeout(resolve, 30));
-      return pullRequest(ref);
-    });
-    const refs = Array.from({ length: 12 }, (_, i) => `${i + 10}`);
-    const facts = await read(
-      [task('a')],
-      refs.map((ref) => keep('a', ref)),
-      [slow],
-      {
-        deadlineMs: 45,
-      },
-    );
-    const states = facts.tasks.a?.pullRequests.map((fact) => fact.status.state);
-    expect(states?.filter((state) => state === 'current')).toHaveLength(4);
-    expect(states?.filter((state) => state === 'unavailable')).toHaveLength(8);
-    // Eight had started by the deadline; the last four start after it.
-    expect(started.length).toBeLessThan(12);
-    await vi.waitFor(() => expect(started).toHaveLength(12), {
-      timeout: 1_000,
-    });
+  test('the deadline snapshots completed reads while queued reads still start afterwards', async () => {
+    vi.useFakeTimers();
+    try {
+      const started: string[] = [];
+      const slow = provider(async (ref) => {
+        started.push(ref);
+        await new Promise((resolve) => setTimeout(resolve, 30));
+        return pullRequest(ref);
+      });
+      const refs = Array.from({ length: 12 }, (_, i) => `${i + 10}`);
+      const pending = read(
+        [task('a')],
+        refs.map((ref) => keep('a', ref)),
+        [slow],
+        { deadlineMs: 45 },
+      );
+      expect(started).toHaveLength(4);
+
+      await vi.advanceTimersByTimeAsync(45);
+      const facts = await pending;
+      expect(started).toHaveLength(8);
+      const states = facts.tasks.a?.pullRequests.map(
+        (fact) => fact.status.state,
+      );
+      expect(states?.filter((state) => state === 'current')).toHaveLength(4);
+      expect(states?.filter((state) => state === 'unavailable')).toHaveLength(
+        8,
+      );
+
+      await vi.runAllTimersAsync();
+      expect(started).toHaveLength(12);
+      expect(new Set(started)).toEqual(new Set(refs));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('a shared answer keeps the time the forge was read', async () => {

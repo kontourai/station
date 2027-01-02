@@ -1,0 +1,7 @@
+{
+  "revision": "2294a43148921a12474886dab9fe476d8dc56e7a",
+
+  "notes": [
+    {"path":"docs/reference/agent-plugins.md","note":"Verified managed review transfer assertions against the discovery rule. The route tests inspect the discovered names through install, refusal, recovery and removal. Catalog disclosure and activation are exercised separately with source bindings in the loader suite.","inputs":["docs/reference/agent-plugins.md","src-server/routes/plugins/__tests__/plugin-review-transfer.test.ts"]}
+  ]
+}

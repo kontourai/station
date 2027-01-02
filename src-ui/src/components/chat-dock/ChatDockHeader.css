@@ -123,8 +123,7 @@
 
 /* The phone's Back to Chats button (`ChatsBackMark`). The arrow keeps the
    44px box it has alone, so it does not move when its mark arrives; the mark
-   (a working dot, an unread count, or both) follows on the arrow's centre
-   line, drawn into the box's spare room. */
+   follows on the arrow's centre line, drawn into the box's spare room. */
 :is(.chat-dock__mobile-header, .chat-workspace-header) .chats-back {
   gap: 0;
   /* Stated here, with the glyph size and no border of its own: the shared
@@ -144,73 +143,80 @@
   inline-size: var(--st-touch);
 }
 
-.chats-back__behind {
-  display: inline-flex;
+/* The one mark on a button that opens the chats (`ChatsMark`). Told apart by
+   its shape: full, turning, empty. */
+.chats-mark {
+  display: grid;
   flex: none;
-  align-items: center;
-  gap: var(--k-space-1);
-  margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-2);
-}
-
-/* The inbox toggle carries the working chats' count, and a dot for unread
-   replies; both facts are also in its name. */
-.chat-dock__inbox-toggle {
-  position: relative;
-}
-
-.chat-dock__inbox-working {
-  position: absolute;
-  top: -2px;
-  right: -4px;
-  display: inline-flex;
-  min-width: 15px;
-  height: 15px;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-  border: var(--k-border-thin, 1px) solid currentColor;
-  border-radius: var(--radius-pill);
-  /* The status hue as text on the raised panel: a pair the design tokens
-     hold to text contrast in every theme. A filled green with the accent's
-     on-colour was not a pair (an accent override changed one side only). */
-  background: var(--k-panel-raised);
+  place-items: center;
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
   color: var(--k-positive);
+}
+.chats-mark:is([data-mark="needs-you"], [data-mark="unread"])::before {
+  content: "";
+  box-sizing: border-box;
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  border-radius: 50%;
+}
+.chats-mark[data-mark="needs-you"]::before {
+  background: var(--k-caution);
+}
+.chats-mark[data-mark="unread"]::before {
+  border: 2px solid var(--k-text-muted);
+}
+/* Drawn into the arrow box's spare room. */
+.chats-back > .chats-mark {
+  margin-inline: calc(-1 * var(--k-space-2)) var(--k-space-1);
+}
+
+/* Open, "Chats" stands over the list and the chat's title over the chat. The
+   list publishes its own width (`ChatDockInboxPanel`), whatever sets it. */
+.chat-list-heading {
+  display: inline-flex;
+  flex: 0 1
+    calc(var(--chat-list-width, 300px) - var(--chat-list-heading-inset, 0px));
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--k-space-2);
+  min-inline-size: max-content;
+  color: var(--k-text);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.chat-dock__header .chat-list-heading {
+  --chat-list-heading-inset: calc(var(--k-space-3) + var(--k-space-1));
+  padding-inline-start: 0;
+}
+
+/* Closed, the toggle says "Chats" and wears the one mark. */
+.chat-dock__inbox-toggle--closed {
+  flex: none;
+  min-block-size: 28px;
+  padding-inline: var(--k-space-2);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-control);
   font-size: var(--k-text-sm);
   font-weight: 600;
-  line-height: 1;
-  animation: chat-dock-status-arrive var(--motion-base) var(--ease-spring);
+  white-space: nowrap;
 }
-
-.chat-dock__inbox-toggle[data-unread]::after {
-  content: "";
-  position: absolute;
-  bottom: 2px;
-  right: 0;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--accent-primary);
+.chat-dock__inbox-toggle--closed:hover {
+  border-color: var(--k-line-strong);
+  opacity: 1;
 }
-
-/* A working chat's row in the More menu, and a phone's Back to Chats while a
-   chat behind the one on screen is working: the same green as the badge. */
+.closed-chats {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+/* A working chat's row in the More menu. */
 .chat-dock__working-glyph {
   display: inline-block;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--success-text);
-}
-
-@keyframes chat-dock-status-arrive {
-  from {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 .chat-dock__inventory-button {
@@ -300,6 +306,7 @@
 .mobile-inbox__selection-heading {
   display: flex;
   align-items: center;
+  min-width: 0;
   gap: var(--k-space-2);
 }
 /* It stands where the bar's title did, in the same type. */

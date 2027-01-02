@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/agent-identity';
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
+  ConversationInboxEntry,
   ConversationOpenExecution,
   ConversationOpenResolution,
   TurnDeliveryInspection,
@@ -80,6 +81,8 @@ export interface DailyDriverShellOptions {
    * seeded chat and leave one app-created session behind.
    */
   inventory?: () => Array<Record<string, unknown>>;
+  /** The conversation's waiting messages, read afresh for every request. */
+  queued?: (conversationId: string) => ConversationInboxEntry[];
   /**
    * Extra spec-owned endpoints. Return true when the route was handled;
    * otherwise the shared shell continues its own dispatch table.
@@ -270,10 +273,8 @@ export async function seedDailyDriverShell(
     ),
   );
 
-  // Two patterns, one handler: the SDK reaches some conversation endpoints
-  // through an api-prefixed base and others (fork, per-conversation messages)
-  // directly off the connection origin, so a `**/api/**`-only route lets those
-  // fall through to the real dev server as 401/404s.
+  // Some SDK calls start at the origin. Restrict the mock to root paths so
+  // Vite can still serve source modules in folders named agents.
   const handle = async (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.startsWith('/api/')
@@ -330,7 +331,15 @@ export async function seedDailyDriverShell(
       const inbox =
         /^\/api\/orchestration\/conversations\/([^/]+)\/inbox$/.exec(path);
       if (inbox && openConversation(decodeURIComponent(inbox[1]!)))
-        return route.fulfill(json({ success: true, data: { entries: [] } }));
+        return route.fulfill(
+          json({
+            success: true,
+            data: {
+              entries: options.queued?.(decodeURIComponent(inbox[1]!)) ?? [],
+              queueControls: Boolean(options.queued),
+            },
+          }),
+        );
       const worktree =
         /^\/api\/orchestration\/sessions\/([^/]+)\/worktree-settlement$/.exec(
           path,
@@ -525,19 +534,23 @@ export async function seedDailyDriverShell(
                 ?.provider ?? 'claude';
             return sessionIds.map((threadId) => {
               const terminal = terminalSessions.has(threadId);
+              const heldModel = options.queued?.(conversationId)[0]?.heldModel;
               return {
                 threadId,
                 conversationId,
+                ...(heldModel ? { heldQueue: { model: heldModel } } : {}),
                 displayTitle: conversation.title,
                 provider:
                   executionBySession.get(threadId)?.provider ?? provider,
                 assignedAgentSlug:
                   executionBySession.get(threadId)?.agentId ?? agentSlug,
-                lifecycleState: terminal
-                  ? 'completed'
-                  : sessionIdsByConversation.has(conversationId)
-                    ? 'running'
-                    : 'needs_input',
+                lifecycleState: options.queued
+                  ? 'idle'
+                  : terminal
+                    ? 'completed'
+                    : sessionIdsByConversation.has(conversationId)
+                      ? 'running'
+                      : 'needs_input',
                 status: terminal
                   ? 'completed'
                   : sessionIdsByConversation.has(conversationId)
@@ -863,9 +876,10 @@ export async function seedDailyDriverShell(
     if (await fulfillStationShellRead(route)) return;
     return rejectUnexpectedFixtureRequest(route);
   };
-  await page.route('**/api/**', handle);
-  await page.route('**/agents/**', handle);
-  await page.route('**/conversations/**', handle);
+  await page.route(
+    (url) => /^\/(?:api|agents|conversations)\//.test(url.pathname),
+    handle,
+  );
 
   await installMockOrchestrationSse(page);
   await installMockOrchestrationEventWindow(page);

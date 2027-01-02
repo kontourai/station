@@ -7,6 +7,8 @@ import {
   type WorkingStateSnapshot,
 } from '../../domain/shared-working-state.js';
 import { createLogger } from '../../utils/logger.js';
+import type { ChangeAuthor } from '../projects/task-change-author.js';
+import type { RecordedPlace } from './recorded-changes-store.js';
 
 const logger = createLogger({ name: 'project-task-room-working-state' });
 type UnavailableReason =
@@ -62,6 +64,8 @@ export interface ProjectTaskRoomWorkingState {
     operations: readonly TextDocumentOperation[];
     /** Proposal seeding rechecks emptiness inside the write transaction. */
     onlyIfEmpty?: boolean;
+    /** Who changes the Plan, for the Task's history. Saved with the change. */
+    recorded?: RecordedPlace & { readonly author: ChangeAuthor };
     /** Keep a replaceable candidate until an explicit revision reference. */
     coalesceRevisionPublication?: true;
     /** E2E/reference-only bulk replay seed; never emits immutable evidence. */

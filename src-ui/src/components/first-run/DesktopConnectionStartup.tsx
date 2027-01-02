@@ -122,7 +122,10 @@ export default function DesktopConnectionStartup({
   return (
     <LazyBoundary
       load={loadDesktopSetup}
-      pending={null}
+      opens={{
+        title: requested ? 'Add a Station' : 'Welcome to Station',
+        closeLabel: 'Close',
+      }}
       componentProps={{
         state,
         firstRun: !requested,

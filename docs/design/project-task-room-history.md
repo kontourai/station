@@ -112,8 +112,9 @@ remain v5 and older writers are refused. Existing records keep their bytes.
 The stored member principal carries the resolved principal and Device IDs, not
 an authorization grant. The personal room runtime separately checks the
 current share, membership revision and transport before effects and delivery.
-For signed members, history and live history updates omit shared agent
-answers before resolving labels. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
+For signed members, history and live updates carry only what people wrote, as
+the shared Task's page does: no agent answer, start or end, no chat, turn or run
+ID, no status line, thread reply or file. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
 checks the current publication and execution permission again. A Contributor
 who becomes a Viewer can still read Task messages. They lose access to
 the published answers and [their comments](../reference/api.md#shared-answer-comments).
@@ -260,6 +261,15 @@ to `unavailable` without an unhandled fire-and-forget rejection.
 a separate deliberate lifecycle body with a terminal outcome and optional exact
 run, revision, and receipt-backed outcome links. This preserves an honest
 material history when a participant leaves or TTL expires before work settles.
+For a person in a browser, a lapse is recorded only after 12 hours away, with
+the time it began. Until then the live room hides them, and returning adds no
+record. A hidden tab would otherwise add two records each time, and history keeps
+only its newest 10,000. A restart ends every open presence and records each once.
+Closing one of a person's tabs records nothing while another still shows the
+Task. Browser pages leave out people coming and going, and read on until a page
+is at least half full, so an old Task does not open on an empty page.
+Losing access has no such wait: every read of the live room first ends the
+presence of anyone whose last request is no longer current, and records it then.
 
 This core intentionally does not assert SSE delivery, SDK/UI composition, two
 distinct-human identity, hosted membership, or restart-resolvable revision

@@ -1,7 +1,9 @@
 # Finish while I’m away
 
-Use this when the lead chat is already working on one Task and you want
-your coordinator to check back as work progresses. Keep the computer
+Handoff requires a Task started with **Dispatch** in the Project. The chat
+that Dispatch opens is the lead. Linking an existing chat only adds a reference.
+
+Your coordinator can check back as work progresses. Keep the computer
 running. Each follow-up can spend model credits.
 
 ## Before leaving
@@ -17,14 +19,19 @@ running. Each follow-up can spend model credits.
    the goal, requirements, lead chat, coordinator and standing decisions.
    If supervision is already on, stop it before starting a new handoff.
 4. Choose **Set limits**. Use the clock to choose 1, 4, 8 or 24 hours. Next to it, choose a limit
-   of 1 to 12 follow-ups. The default is three over four hours. Choose
-   **Start handoff**.
+   of 1 to 12 follow-ups. The default is three over four hours. Confirm
+   the goal and coordinator, then choose **Start handoff**.
 
 Station needs an active Task in progress, in review or in verification,
 a lead chat with an available workspace, and an owner who can use both
 chats. This action is unavailable for Automation Tasks. The plan must fit
 in 16,000 characters. A plan read failure or an open question holds the
-handoff. Use the refresh icon beside the heading after resolving it.
+handoff. Return to **Details** after resolving questions. If Station
+couldn’t read the plan, choose **Reload plan**.
+
+To let the coordinator follow later edits, expand **Follow plan changes**
+and choose **Enable supervision**. This uses the latest plan. A handoff
+uses the version you reviewed.
 
 ## What happens while you’re away
 
@@ -42,14 +49,15 @@ the original chat before starting anything else.
 
 ## When you return
 
-Open **Details → While you were away** and use the refresh icon. The ring
-shows how many follow-ups were queued against your limit. A queued message
-can still be waiting for delivery. The clock shows the deadline.
+Open **Details → While you were away**. Station refreshes the report
+when you return. If an agent or a person wrote a Task summary, it appears
+first. The count shows how many follow-ups Station queued for this
+handoff. A queued message can still be waiting for delivery. Expand
+**Limits and activity** to see the deadline and earlier follow-ups.
 
-Expand **Handed off** for the original plan or **Decisions** for standing
-decisions. The checklist and chat icons open the plan and work chats.
-The report also shows outstanding questions and the latest observation.
-An agent or a person can write the Task summary.
+Expand **Handed off** for the original plan, the latest observation and
+shortcuts to **Open plan** and **Work chats**. Expand **Decisions** for
+standing decisions. Choose **Answer questions** to resolve open questions.
 
 Open the Task’s work chats to see what ran. With **Task review** enabled,
 inspect **Verification evidence** in Details and open **Review** for the
@@ -61,8 +69,9 @@ handoff itself never verifies requirements or closes the Task.
 The deadline and follow-up limits also apply only to those messages.
 They place no cap on spending. Stop any running work in its own chat.
 The last handoff stays visible after a reload and after Stop until you
-replace it. Choose **New handoff** to review the current plan. **Back to report**
-returns to the saved handoff without sending anything.
+replace it. If a limit was reached, choose **End handoff** first. Choose
+**New handoff** to review the current plan. **Back to report** returns
+to the saved handoff without sending anything.
 
 Turning either required preview off hides the controls and
 blocks delivery while it is off. Stop before disabling the previews if

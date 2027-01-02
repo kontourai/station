@@ -68,8 +68,6 @@
 
     "src-ui/src/components/chat/PortableDraftsMenu.tsx",
 
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx",
-
     "packages/contracts/src/device-settings.ts",
 
     "src-ui/src/components/status/chatStatus.ts",
@@ -244,7 +242,7 @@
 
     "src-ui/src/components/chat-start/__tests__/StartModelPicker.test.tsx",
 
-    "src-ui/src/__tests__/responsive-dialog-header.test.tsx",
+    "src-ui/src/__tests__/ResponsiveDialogSurface.test.tsx",
 
     "src-ui/src/hooks/useChatInput.ts",
 
@@ -419,8 +417,6 @@
     "src-ui/src/components/chat-dock/useFleetPlacement.ts",
 
     "src-ui/src/__tests__/FleetPlacement.browser.test.tsx",
-
-    "src-ui/src/components/chat/ConversationHistory.tsx",
 
     "src-ui/src/components/chat/StationHistoryChooser.tsx",
 

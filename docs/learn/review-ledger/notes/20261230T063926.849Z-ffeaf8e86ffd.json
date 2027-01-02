@@ -1,0 +1,15 @@
+{
+  "revision": "42c11b7329d795c5ed2f5f17466b73c858304365",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Reviewed the added publication checks against the learning guide writer. Identical snapshots skip temporary writes, read errors propagate and conflicting contents still fail. Navigation, documentation discovery, governance and verification instructions are unchanged.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the added publication checks against the learning guide writer. Identical snapshots skip temporary writes, read errors propagate and conflicting contents still fail. Navigation, documentation discovery, governance and verification instructions are unchanged.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed the added publication checks against the learning guide writer. Identical snapshots skip temporary writes, read errors propagate and conflicting contents still fail. Navigation, documentation discovery, governance and verification instructions are unchanged.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/documentation.md","note":"Reviewed the added publication checks against the learning guide writer. Identical snapshots skip temporary writes, read errors propagate and conflicting contents still fail. Navigation, documentation discovery, governance and verification instructions are unchanged.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the added publication checks against the learning guide writer. Identical snapshots skip temporary writes, read errors propagate and conflicting contents still fail. Navigation, documentation discovery, governance and verification instructions are unchanged.","inputs":["scripts/__tests__/docs-index-reachability.test.ts"]}
+  ]
+}

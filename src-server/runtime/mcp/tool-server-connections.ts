@@ -8,7 +8,8 @@
  * reloads join it; the attempt itself carries on, and its owner is told when
  * the server answers so the Agents that went without can be given its tools.
  *
- * A server that has answered keeps its connection across reloads. Changing,
+ * A server that has answered keeps its connection across reloads, and a tool
+ * that is running keeps the connection it began on. Changing,
  * turning off or deleting a server retires its claims through
  * `MCPLocalConnectionCustody`, so nothing here outlives that decision.
  */
@@ -22,6 +23,7 @@ import type { ConfigLoader } from '../../domain/config-loader.js';
 import type { IntegrationSecretResolver } from '../../services/secrets/secret-binding-administration.js';
 import { withinDeadline } from '../../utils/bounded-async.js';
 import { sameMCPConnectionDefinition } from './mcp-definition-currentness.js';
+import { toolCallRunningMs, toolCallsEnded } from './tool-calls-under-way.js';
 
 export interface ToolServerLimits {
   /** How long a start or a reload waits, counted from the attempt. */
@@ -30,6 +32,12 @@ export interface ToolServerLimits {
   attemptMs: number;
   /** A connected server that does not answer this check is connected again. */
   checkMs: number;
+  /**
+   * A server running a tool may answer nothing else, so it is not checked for
+   * this long. After that it is, and one that does not answer is replaced for
+   * new calls only.
+   */
+  busyMs: number;
   /** Past this a server is taken to be silent, and no message waits for it. */
   firstAnswerMs: number;
   retryDelaysMs: readonly number[];
@@ -39,6 +47,7 @@ const LIMITS: ToolServerLimits = {
   waitMs: 2_000,
   attemptMs: 75_000,
   checkMs: 1_000,
+  busyMs: 10 * 60_000,
   firstAnswerMs: 10_000,
   retryDelaysMs: [15_000, 60_000, 300_000],
 };
@@ -71,9 +80,14 @@ export interface ToolServerOpener<C> {
   open(claim: MCPLocalClaim): Promise<C>;
   /**
    * Whether an established connection still answers, bringing its catalog up
-   * to date. Absent when the connection cannot be asked.
+   * to date. Absent when the connection cannot be asked. `whileBusy` asks it
+   * during a tool call too.
    */
-  check?(connection: C, timeoutMs: number): Promise<boolean>;
+  check?(
+    connection: C,
+    timeoutMs: number,
+    whileBusy: boolean,
+  ): Promise<boolean>;
   /** Whether a later attempt could succeed with nothing changed. */
   retryable(error: unknown): boolean;
   /** `begin` again from the saved settings, or not at all if they changed. */
@@ -146,6 +160,8 @@ interface Attempt {
   settled: Promise<unknown>;
   checkedAt: number;
   checking?: Promise<boolean>;
+  /** A check waits for the tool this server is running. */
+  checkDue?: boolean;
 }
 
 const pools = new WeakMap<MCPLocalConnectionCustody, ToolServerConnections>();
@@ -274,7 +290,10 @@ export class ToolServerConnections {
   ): Promise<Attempt> {
     const attempt = this.usableAttempt(toolId, definition);
     if (!attempt) return this.start(toolId, definition, opener, offered);
-    if (!attempt.connected || (await this.stillAnswers(attempt, opener)))
+    if (
+      !attempt.connected ||
+      (await this.stillAnswers(toolId, attempt, opener))
+    )
       return attempt;
     // Whoever published it retires it when the replacement is published.
     if (this.attempts.get(toolId) === attempt) {
@@ -367,6 +386,7 @@ export class ToolServerConnections {
 
   /** One check serves every Agent of a reload. */
   private stillAnswers<C>(
+    toolId: string,
     attempt: Attempt,
     opener: ToolServerOpener<C>,
   ): Promise<boolean> {
@@ -374,10 +394,17 @@ export class ToolServerConnections {
     if (attempt.checking) return attempt.checking;
     if (Date.now() - attempt.checkedAt < this.limits.waitMs)
       return Promise.resolve(true);
-    const { checkMs } = this.limits;
+    const { checkMs, busyMs } = this.limits;
+    const running = toolCallRunningMs(attempt.connection);
+    if (running !== undefined && running < busyMs) {
+      this.checkOnceIdle(toolId, attempt, opener);
+      return Promise.resolve(true);
+    }
     attempt.checking = withinDeadline(
       attempt.settled
-        .then((connection) => opener.check!(connection as C, checkMs))
+        .then((connection) =>
+          opener.check!(connection as C, checkMs, running !== undefined),
+        )
         .catch(() => false),
       checkMs,
       () => false,
@@ -386,6 +413,22 @@ export class ToolServerConnections {
       attempt.checkedAt = Date.now();
     });
     return attempt.checking;
+  }
+
+  /** The check a running tool held up, as soon as that tool has ended. */
+  private checkOnceIdle<C>(
+    toolId: string,
+    attempt: Attempt,
+    opener: ToolServerOpener<C>,
+  ): void {
+    if (attempt.checkDue) return;
+    attempt.checkDue = true;
+    void toolCallsEnded(attempt.connection)?.then(async () => {
+      attempt.checkDue = false;
+      if (this.stopped || this.attempts.get(toolId) !== attempt) return;
+      if (await this.stillAnswers(toolId, attempt, opener)) return;
+      if (this.attempts.get(toolId) === attempt) this.renew(toolId);
+    });
   }
 
   private retryLater<C>(toolId: string, opener: ToolServerOpener<C>): void {
@@ -420,7 +463,9 @@ export class ToolServerConnections {
 
   private discard(attempt: Attempt): void {
     if (attempt.connected && this.owner?.inUse(attempt.connection)) return;
-    this.release(attempt.claim);
+    const running = toolCallsEnded(attempt.connection);
+    if (running) void running.then(() => this.release(attempt.claim));
+    else this.release(attempt.claim);
   }
 
   private release(claim: MCPLocalClaim): void {

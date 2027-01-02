@@ -1,8 +1,46 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { describe, expect, test, vi } from 'vitest';
+import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+} from '../../../services/orchestration/somebody-elses-part.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 
+/** The rule for a chat with somebody else's part is asked first. */
+const NOT_SOMEBODY_ELSES = { ownerWritesInSomebodyElses: () => false };
+
 describe('conversation handoff route', () => {
+  test('hands off nothing in a chat with somebody else’s part, and says why', async () => {
+    const handoffConversation = vi.fn();
+    const app = createOrchestrationRoutes(
+      { ownerWritesInSomebodyElses: () => true } as any,
+      {
+        eventBus: { subscribe: () => () => {} },
+        logger: { debug: () => {} },
+        handoffConversation,
+        getUserId: () => 'owner',
+      },
+    );
+    const response = await app.request(
+      '/conversations/conversation-a/handoff',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: 'Continue with Codex',
+          idempotencyKey: 'handoff-1',
+          target: { agent: agentId('codex') },
+        }),
+      },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({
+      code: SOMEBODY_ELSES_PART_CODE,
+      error: SOMEBODY_ELSES_PART_COPY,
+    });
+    expect(handoffConversation).not.toHaveBeenCalled();
+  });
+
   test('forwards conversationId and idempotencyKey and returns the service receipt', async () => {
     const handoffConversation = vi.fn().mockResolvedValue({
       conversationId: 'conversation-a',
@@ -19,7 +57,7 @@ describe('conversation handoff route', () => {
         reset: ['providerNativeCursor', 'sessionApprovals'],
       },
     });
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes(NOT_SOMEBODY_ELSES as any, {
       eventBus: { subscribe: () => () => {} },
       logger: { debug: () => {} },
       handoffConversation,
@@ -77,7 +115,7 @@ describe('conversation handoff route', () => {
       kind: 'human' as const,
       display: 'Alice',
     };
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes(NOT_SOMEBODY_ELSES as any, {
       eventBus: { subscribe: () => () => {} },
       logger: { debug: () => {} },
       handoffConversation,
@@ -108,7 +146,7 @@ describe('conversation handoff route', () => {
   });
 
   test('preserves indeterminate outcome instead of presenting a definite refusal', async () => {
-    const app = createOrchestrationRoutes({} as any, {
+    const app = createOrchestrationRoutes(NOT_SOMEBODY_ELSES as any, {
       eventBus: { subscribe: () => () => {} },
       logger: { debug: () => {} },
       handoffConversation: vi.fn().mockRejectedValue({

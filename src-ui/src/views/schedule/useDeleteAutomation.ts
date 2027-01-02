@@ -43,7 +43,7 @@ export function useDeleteAutomation(
         : 'applied';
     },
     onSaved: (_, deleted) => {
-      showToast(`Deleted '${jobLabel(deleted)}'.`);
+      showToast(`Deleted '${jobLabel(deleted)}'.`, { tone: 'success' });
       onDeleted();
     },
   });

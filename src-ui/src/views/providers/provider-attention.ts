@@ -11,6 +11,7 @@ import type {
   ConnectionCheckEvidence,
 } from '@kontourai/station-contracts/tool';
 import { joinNames } from '../../utils/joinNames';
+import { modelDisplayLabel } from '../../utils/modelCapabilities';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import type { ProviderConnection } from '../provider-settings/types';
 
@@ -48,12 +49,10 @@ export function providerUses(input: {
   const listed = Array.isArray(input.provider.config.modelOptions)
     ? (input.provider.config.modelOptions as Array<{
         id: string;
-        name?: string;
+        name: string;
       }>)
     : [];
-  /** The model as a person reads it: the name the provider lists, else its id. */
-  const modelName = (id: string) =>
-    listed.find((model) => model.id === id)?.name?.trim() || id;
+  const modelName = (id: string) => modelDisplayLabel(id, listed);
   const uses: ProviderUse[] = [
     {
       key: 'station',

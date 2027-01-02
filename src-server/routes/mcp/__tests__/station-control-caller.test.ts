@@ -186,6 +186,7 @@ const productionResolver = createStationControlCallerRecordResolver(
       resolveSessionActingPrincipal: (threadId) =>
         sessionAuthorization.sessionActingPrincipal(threadId),
       firstStartedMetadataOfThread: (threadId) => STARTED[threadId],
+      isTurnNarrowed: () => false,
     },
     eventStore: {
       conversationForSession: (sessionId) =>

@@ -110,7 +110,7 @@ export type DeviceCodeStartResult =
   /** The manager was closed for runtime shutdown; nothing was started. */
   | { readonly kind: 'closed'; readonly reason: string };
 
-/** The child-process surface this module uses — narrow so tests can stand it up. */
+/** The child-process surface a sign-in uses — narrow so tests can stand it up. */
 export interface DeviceCodeChildProcess {
   readonly stdout: NodeJS.ReadableStream | null;
   readonly stderr: NodeJS.ReadableStream | null;
@@ -140,30 +140,37 @@ export interface DeviceCodeLoginDeps {
   schedule: (run: () => void, delayMs: number) => () => void;
 }
 
+/** Starts a sign-in's program as Station's own, without a terminal. */
+export function spawnSignInProgram(
+  command: string,
+  args: readonly string[],
+  options: { env: NodeJS.ProcessEnv },
+): DeviceCodeChildProcess {
+  const start = cliProgramInvocation(command, args);
+  const { proc, release } = spawnOwnedChild(start.command, start.args, {
+    env: options.env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let stopping = false;
+  proc.once('close', () => {
+    if (!stopping) release();
+  });
+  return {
+    stdout: proc.stdout,
+    stderr: proc.stderr,
+    on: proc.on.bind(proc),
+    stop: () => {
+      stopping = true;
+      return terminateProcessTree(proc, {
+        graceMs: DEVICE_CODE_KILL_GRACE_MS,
+      }).then(release);
+    },
+  };
+}
+
 function defaultDeviceCodeLoginDeps(): DeviceCodeLoginDeps {
   return {
-    spawnLogin: (command, args, options) => {
-      const start = cliProgramInvocation(command, args);
-      const { proc, release } = spawnOwnedChild(start.command, start.args, {
-        env: options.env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      let stopping = false;
-      proc.once('close', () => {
-        if (!stopping) release();
-      });
-      return {
-        stdout: proc.stdout,
-        stderr: proc.stderr,
-        on: proc.on.bind(proc),
-        stop: () => {
-          stopping = true;
-          return terminateProcessTree(proc, {
-            graceMs: DEVICE_CODE_KILL_GRACE_MS,
-          }).then(release);
-        },
-      };
-    },
+    spawnLogin: spawnSignInProgram,
     baseEnv: () => augmentedSpawnEnv(),
     capabilities: (engine) => engineLoginCapabilities(engine),
     verify: (engine, profileDir, homeEnv) =>
@@ -204,6 +211,11 @@ const DEVICE_CODE_RECORD_RETENTION_MS = 10 * 60_000;
 const ANSI_PATTERN =
   // biome-ignore lint/suspicious/noControlCharactersInRegex: terminal escape sequences are exactly what this strips
   /\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[@-Z\\-_]/g;
+
+/** What a program printed, as text: without colours, links and cursor moves. */
+export function withoutTerminalSequences(output: string): string {
+  return output.replace(ANSI_PATTERN, '');
+}
 
 /**
  * A short, human-transcribable approval code: RFC 8628's user code, as both
@@ -272,7 +284,7 @@ export interface DeviceCodePrompt {
 export function parseDeviceCodePrompt(
   output: string,
 ): DeviceCodePrompt | undefined {
-  const lines = output.replace(ANSI_PATTERN, '').split(/\r?\n/);
+  const lines = withoutTerminalSequences(output).split(/\r?\n/);
   let verificationUri: string | undefined;
   for (const line of lines) {
     const trimmed = line.trim();

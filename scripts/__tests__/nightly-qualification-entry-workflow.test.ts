@@ -185,7 +185,10 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
   expect(builds).toEqual([
     'stage-android',
     'stage-macos',
+    'stage-macos-2',
+    'stage-macos-3',
     'stage-ios',
+    'stage-ios-2',
     'stage-linux',
     'stage-windows',
   ]);
@@ -201,7 +204,14 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
     expect([...ancestors(id)], id).toEqual(['plan-cohort']);
     expect(stage.jobs[id].if, id).toBe(guard);
   }
-  expect([...ancestors('stage-ios')]).toEqual(['plan-cohort', 'stage-macos']);
+  expect([...ancestors('stage-ios')].sort()).toEqual([
+    'check-mac-1',
+    'check-mac-2',
+    'plan-cohort',
+    'stage-macos',
+    'stage-macos-2',
+    'stage-macos-3',
+  ]);
   // Treat macOS as a scheduling dependency. The successful plan still owns
   // iOS admission even if the macOS job failed.
   expect(stage.jobs['stage-ios'].if).toBe(
@@ -214,6 +224,8 @@ it('requests one hosted macOS runner at a time while staging the native cohort',
     'plan-cohort',
     'stage-linux',
     'stage-macos',
+    'stage-macos-2',
+    'stage-macos-3',
     'stage-windows',
   ]);
 });
@@ -263,7 +275,12 @@ describe('Nightly publication admission', () => {
         },
         'native-reservation': {
           result: 'success',
-          outputs: { build: 'true', version_code: '123', published: 'false' },
+          outputs: {
+            build: 'true',
+            version_code: '123',
+            published: 'false',
+            stage: 'ready',
+          },
         },
       };
       expect(evaluate(job.if ?? '', needs, sha)).toBe(true);

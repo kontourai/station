@@ -10,6 +10,14 @@ export type ProjectSupervisionWait =
   | 'failed'
   | 'cancelled'
   | 'completed';
+export type ProjectSupervisionHold =
+  | 'duplicate-delivery'
+  | 'pending-delivery'
+  | 'unconfirmed-delivery'
+  | 'minimum-interval'
+  | 'wake-limit'
+  | 'no-progress-limit';
+
 export interface ProjectSupervisionIntent {
   key: string;
   projectId: string;
@@ -29,6 +37,8 @@ export interface ProjectSupervisionIntent {
     stopAt: number;
   };
   observation?: ProjectSupervisionObservation;
+  /** Last wake decision, separate from the source checkpoint's wait. */
+  hold?: ProjectSupervisionHold;
   attention?: string;
 }
 export interface ProjectSupervisionObservation {
@@ -36,6 +46,8 @@ export interface ProjectSupervisionObservation {
   taskCreatedAt: string;
   ownerUserId: string;
   coordinatorConversationId: string;
+  /** Epoch milliseconds. Older observations have no timestamp. */
+  observedAt?: number;
   wait: ProjectSupervisionWait;
   reason: string;
   actionKey: string;

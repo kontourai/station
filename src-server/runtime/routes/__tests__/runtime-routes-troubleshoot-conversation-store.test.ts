@@ -16,6 +16,7 @@ import { DEFAULT_GRANT_PAIRING_SCOPE } from '@kontourai/station-contracts';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
@@ -124,6 +125,8 @@ describe('runtime routes: troubleshoot seed reads this Station conversation stor
       metricsLog: [],
       monitoringEvents: [],
       orchestrationEventStore,
+      // What listens on it is taken off again as everything closes.
+      eventBus: new EventBus(),
       taskGraphService: routeTaskGraphStub(),
       projectService: { listProjects: () => [] },
       environmentSecurityService: deepStub({
@@ -184,6 +187,8 @@ describe('runtime routes: troubleshoot seed reads this Station conversation stor
       await result.browserService?.shutdown();
       await result.deviceHosts?.dispose();
       await result.deviceToolchainService?.shutdown();
+      await result.projectTaskRoomRuntime?.close();
+      await result.projectRoomRuntime.close();
       store.close();
     }
   });

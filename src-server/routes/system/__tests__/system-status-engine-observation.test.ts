@@ -74,6 +74,9 @@ vi.mock('../../../telemetry/metrics.js', () => ({
   systemOps: { add: vi.fn() },
   adapterReadiness: { add: vi.fn() },
 }));
+vi.mock('../../../providers/llm/aws-traces.js', () => ({
+  hasLocalAwsCredentials: vi.fn().mockResolvedValue(false),
+}));
 vi.mock('../../../providers/llm/bedrock.js', () => ({
   checkBedrockCredentials: vi.fn().mockResolvedValue(false),
 }));

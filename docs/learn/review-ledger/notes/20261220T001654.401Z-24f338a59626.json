@@ -1,0 +1,7 @@
+{
+  "revision": "02df5b1aa8228a0ba510951222c947680295389b",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Appearance's mode hint now draws the shortcut in Keycap; the settings structure and ownership described here are unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/pages/AppearancePage.tsx"]}
+  ]
+}

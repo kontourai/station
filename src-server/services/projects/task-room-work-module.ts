@@ -21,7 +21,14 @@ import {
   readJsonFile,
 } from '../../domain/file-storage-helpers.js';
 import type { ReceiverExecutionEffectAdmission } from '../orchestration/session-command-module.js';
-import { validTaskRoomContext } from './task-room-context.js';
+import {
+  conversationForAgent,
+  type TaskConversation,
+} from './conversation-for-agent.js';
+import {
+  formatTaskRoomPrompt,
+  validTaskRoomContext,
+} from './task-room-context.js';
 import {
   checkedStore,
   fitsOneTask,
@@ -29,6 +36,7 @@ import {
   MAX_BYTES,
   MAX_REQUESTS,
   MAX_TASK_REQUESTS,
+  type ReplyContext,
   SHARED_STORE_VERSION,
   type Store,
   type StoredRecord,
@@ -63,6 +71,9 @@ export type TaskRoomInvocationAdmission = ReceiverExecutionEffectAdmission & {
   readonly expectedSessionId?: string;
   readonly clientTurnId?: string;
   readonly releasePublication?: () => void;
+  readonly appendix?: string;
+  readonly includesPlan?: boolean;
+  readonly delivered?: () => Promise<void>;
   readonly roomBinding: { readonly projectId: string; readonly taskId: string };
 };
 type Scope = TaskRoomWorkScope;
@@ -172,8 +183,21 @@ function notStarted(
   return { kind: 'refused', reason: 'not-started' };
 }
 
+// The version digest also covers the document revision. Compare the words
+// actually sent so an identical save does not repeat the Plan.
+function textKey(context: TaskRoomContextSnapshot) {
+  return createHash('sha256')
+    .update(formatTaskRoomPrompt('', context))
+    .digest('hex');
+}
+
 function publishedRecord(record: StoredRecord): TaskRoomWorkRecord {
-  const { ownerId, replyAdmissions: _replyAdmissions, ...view } = record;
+  const {
+    ownerId,
+    throughSeq: _throughSeq,
+    replyAdmissions: _replyAdmissions,
+    ...view
+  } = record;
   return { ...view, requesterId: requesterDisplayId(record.taskId, ownerId) };
 }
 
@@ -185,6 +209,8 @@ function requesterDisplayId(taskId: string, ownerId: string): string {
 }
 
 export class TaskRoomWorkModule {
+  /** What was starting before this Station began is not starting any more. */
+  private readonly openedAt = Date.now();
   private readonly requests: TaskRequestFiles;
 
   /** `file` keeps guests' requests; each Task has its own beside it. */
@@ -248,8 +274,22 @@ export class TaskRoomWorkModule {
     sessionId: string;
     operationId: string;
     scope: Scope;
-  }): Promise<string> {
-    let clientTurnId: string | undefined;
+    context?: TaskRoomContextSnapshot;
+    conversation?: TaskConversation;
+  }): Promise<{
+    clientTurnId: string;
+    appendix: string;
+    includesPlan: boolean;
+    includesHistory: boolean;
+  }> {
+    let admitted:
+      | {
+          clientTurnId: string;
+          appendix: string;
+          includesPlan: boolean;
+          includesHistory: boolean;
+        }
+      | undefined;
     await this.requests.mutate(input.taskId, (records) => {
       const record = records.find(
         (record) =>
@@ -270,26 +310,103 @@ export class TaskRoomWorkModule {
           entry.operationId === input.operationId &&
           entry.requesterId === input.scope.requesterId,
       );
-      if (existing) clientTurnId = existing.clientTurnId;
-      else {
-        if (admissions.length >= MAX_TASK_REQUESTS)
-          throw new TaskRoomWorkUnavailableError(
-            'Room reply admission limit reached.',
+      if (existing) {
+        // Legacy admissions did not pin the appended text. Keep the old
+        // provider key so a different payload is refused, never resubmitted.
+        if (
+          existing.extra !== undefined &&
+          !!existing.extra !== !!input.context
+        )
+          throw Object.assign(
+            new Error('This reply already used another context choice.'),
+            { code: 'client_turn_input_conflict' },
           );
-        clientTurnId = `room-reply:${randomUUID()}`;
-        admissions.push({
-          operationId: input.operationId,
-          requesterId: input.scope.requesterId,
-          clientTurnId,
-        });
+        if (existing.extra?.includesHistory && !input.conversation)
+          throw new TaskRoomWorkAuthorityChangedError(
+            'Task history access changed.',
+          );
+        admitted = {
+          clientTurnId: existing.clientTurnId,
+          includesHistory: !!existing.extra?.includesHistory,
+          includesPlan:
+            existing.extra === undefined
+              ? !!input.context
+              : !!existing.extra?.includesPlan,
+          appendix:
+            existing.extra === undefined && input.context
+              ? formatTaskRoomPrompt('', input.context)
+              : (existing.extra?.appendix ?? ''),
+        };
+        return records;
       }
+      if (admissions.length >= MAX_TASK_REQUESTS)
+        throw new TaskRoomWorkUnavailableError(
+          'Room reply admission limit reached.',
+        );
+      let extra: ReplyContext | null = null;
+      if (input.context) {
+        const last = [...admissions]
+          .reverse()
+          .find((entry) => entry.extra?.delivered)?.extra;
+        const previous =
+          last?.textKey ??
+          (record.state === 'dispatched' &&
+            record.context &&
+            textKey(record.context));
+        const key = textKey(input.context);
+        const through =
+          last?.throughSeq ??
+          (record.state === 'dispatched' ? (record.throughSeq ?? 0) : 0);
+        const history = conversationForAgent(
+          input.conversation,
+          through,
+          input.sessionId,
+        );
+        const plan =
+          key === previous ? '' : formatTaskRoomPrompt('', input.context);
+        extra = {
+          textKey: key,
+          throughSeq: Math.max(through, input.conversation?.throughSeq ?? 0),
+          appendix: history ? plan + '\n\n' + history : plan,
+          includesPlan: !!plan,
+          includesHistory: !!history,
+          delivered: false,
+        };
+      }
+      const clientTurnId = `room-reply:${randomUUID()}`;
+      admissions.push({
+        operationId: input.operationId,
+        requesterId: input.scope.requesterId,
+        clientTurnId,
+        extra,
+      });
+      admitted = {
+        clientTurnId,
+        appendix: extra?.appendix ?? '',
+        includesPlan: !!extra?.includesPlan,
+        includesHistory: !!extra?.includesHistory,
+      };
       return records;
     });
-    if (!clientTurnId)
+    if (!admitted)
       throw new TaskRoomWorkUnavailableError(
         'Room reply admission is unavailable.',
       );
-    return clientTurnId;
+    return admitted;
+  }
+
+  async replyDelivered(
+    taskId: string,
+    sessionId: string,
+    clientTurnId: string,
+  ) {
+    await this.requests.mutate(taskId, (records) => {
+      const receipt = records
+        .find((record) => record.sessionId === sessionId)
+        ?.replyAdmissions?.find((entry) => entry.clientTurnId === clientTurnId);
+      if (receipt?.extra) receipt.extra.delivered = true;
+      return records;
+    });
   }
 
   async readReplyAdmissions(
@@ -328,7 +445,14 @@ export class TaskRoomWorkModule {
             r.projectId === scope.projectId &&
             r.taskCreatedAt === scope.taskCreatedAt,
         )
-        .map(publishedRecord),
+        .map((r) => {
+          const record = publishedRecord(r);
+          // Station stopped before the start was answered. It may have begun.
+          return record.state === 'starting' &&
+            Date.parse(record.createdAt) < this.openedAt
+            ? { ...record, state: 'indeterminate' as const }
+            : record;
+        }),
     };
   }
 
@@ -515,9 +639,11 @@ export class TaskRoomWorkModule {
       scope: Scope,
       recheck: () => Promise<void>,
       context?: TaskRoomContextSnapshot,
+      history?: string,
     ) => Promise<{ sessionId: string }>,
     resolveContext?: () => Promise<TaskRoomContextSnapshot | undefined>,
     beforeReserve?: () => Promise<void>,
+    readConversation?: () => Promise<TaskConversation | undefined>,
   ): Promise<TaskRoomWorkSubmission> {
     input = structuredClone(input);
     if (
@@ -555,6 +681,7 @@ export class TaskRoomWorkModule {
       return { kind: 'refused', reason: 'access' };
     let selected: TaskRoomWorkOutcome | undefined;
     let captured: TaskRoomContextSnapshot | undefined;
+    let conversation: TaskConversation | undefined;
     await this.requests.mutate(
       taskId,
       (records) => {
@@ -636,6 +763,7 @@ export class TaskRoomWorkModule {
           sessionId: `task:${randomUUID()}`,
           createdAt: new Date().toISOString(),
           state: 'starting',
+          ...(conversation ? { throughSeq: conversation.throughSeq } : {}),
           ...(captured ? { context: Object.freeze({ ...captured }) } : {}),
         };
         const next = [...records, record];
@@ -658,7 +786,11 @@ export class TaskRoomWorkModule {
             record.operationId === input.operationId,
         );
         if (existing) return;
-        if (input.context) captured = await resolveContext?.();
+        if (input.context) {
+          captured = await resolveContext?.();
+          if (captured && captured.digest === input.context.digest)
+            conversation = await readConversation?.();
+        }
         await beforeReserve?.();
       },
     );
@@ -700,6 +832,7 @@ export class TaskRoomWorkModule {
             );
         },
         record.context,
+        conversationForAgent(conversation),
       );
       if (started.sessionId === record.sessionId) state = 'dispatched';
     } catch (error) {

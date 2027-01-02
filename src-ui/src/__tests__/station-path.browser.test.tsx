@@ -23,6 +23,8 @@ import {StationPath} from './src-ui/src/components/StationPath';
 createRoot(document.getElementById('root')).render(<>
   {Object.entries(${JSON.stringify(PATHS)}).map(([name, path]) =>
     <div key={name} data-shape={name} style={{inlineSize: '100%'}}><StationPath path={path} stationName="Kontour" /></div>)}
+  <p data-sentence="short">In <StationPath path="/work/billing" short /></p>
+  <p data-sentence="long">In <StationPath path="/home/casey/code/trail" short /></p>
 </>);
 `;
 
@@ -66,6 +68,38 @@ test('a long path wraps inside its container and stays whole to read and copy', 
         await page.evaluate(() => document.documentElement.scrollWidth),
         `${width}px: no horizontal overflow`,
       ).toBeLessThanOrEqual(width);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
+
+test('in a sentence a folder follows the words on their line, however short its path is', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    for (const [length, text] of [
+      ['short', 'In /work/billing'],
+      ['long', 'In …/code/trail'],
+    ]) {
+      const sentence = page.locator(`[data-sentence="${length}"]`);
+      expect(await sentence.textContent()).toBe(text);
+      const { words, folder } = await sentence.evaluate((node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node.firstChild!);
+        return {
+          words: range.getBoundingClientRect().toJSON() as DOMRect,
+          folder: node
+            .querySelector('.station-path__value')!
+            .getBoundingClientRect()
+            .toJSON() as DOMRect,
+        };
+      });
+      expect(folder.left, length).toBeGreaterThanOrEqual(words.right - 1);
+      expect(folder.top, length).toBeLessThan(words.bottom);
     }
     expect(errors).toEqual([]);
   } finally {

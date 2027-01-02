@@ -42,6 +42,8 @@ interface ChatState {
   project?: boolean;
   developer?: boolean;
   held?: boolean;
+  /** The dock's clipboard rows are handed to the menu. */
+  copy?: boolean;
 }
 
 function dockMenu(
@@ -98,6 +100,22 @@ function dockMenu(
         : undefined,
     onOpenInChats: on('chats'),
     onChatSettings: vi.fn(),
+    ...(state.copy
+      ? {
+          copy: [
+            {
+              key: 'copy-thread-id',
+              label: 'Copy chat ID',
+              onSelect: on('copy-id'),
+            },
+            {
+              key: 'copy-project-path',
+              label: 'Copy folder path',
+              onSelect: on('copy-path'),
+            },
+          ],
+        }
+      : {}),
   };
   const rows: ChatWorkspaceAction[] = [
     ...(surface === 'desktop'
@@ -193,6 +211,33 @@ function mount(
     ? screen.getByRole('dialog', { name: 'More' })
     : screen.getByRole('menu', { name: 'More' });
 }
+
+test('the desktop title opens the same actions as More, except on Shift or touch', () => {
+  const menu = mount({ answered: true, working: false }, 'desktop');
+  const rows = shown(menu);
+  fireEvent.keyDown(group(menu, 'Rename'), { key: 'Escape' });
+  const title = screen.getByText('Tidy the inbox');
+  expect(fireEvent.contextMenu(title, { button: 2, shiftKey: true })).toBe(
+    true,
+  );
+  fireEvent.pointerDown(title, { button: 0, pointerType: 'touch' });
+  expect(fireEvent.contextMenu(title)).toBe(true);
+  fireEvent.pointerUp(title, { pointerType: 'touch' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.contextMenu(title, { button: 2, clientX: 42, clientY: 33 });
+  const fromTitle = screen.getByRole('menu', { name: 'More' });
+  expect(fromTitle.style.left).toBe('42px');
+  expect(shown(fromTitle)).toEqual(rows);
+});
+
+test('a phone title keeps its existing gestures', () => {
+  const sheet = mount({ answered: true, working: false }, 'phone');
+  fireEvent.click(
+    within(sheet).getByRole('button', { name: 'Close actions menu' }),
+  );
+  expect(fireEvent.contextMenu(screen.getByText('Tidy the inbox'))).toBe(true);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
 
 /** A row's name: its label, without the value or mark drawn beside it. */
 function nameOf(row: Element): string {
@@ -439,6 +484,29 @@ describe('the desktop menu lists the same groups under their names', () => {
     // A phone alone opens the project from here; the wider bar has its own way.
     expect(phone.filter((name) => name !== 'Open project')).toEqual(desktop);
     expect(desktop.slice(-2)).toEqual(['New chat', 'Close chat']);
+  });
+});
+
+describe('the Copy group', () => {
+  test('the phone sheet folds the clipboard rows into Copy', () => {
+    const sheet = mount(
+      { answered: true, working: false, copy: true },
+      'phone',
+    );
+    expect(unfold(sheet, 'Copy')).toEqual(['Copy chat ID', 'Copy folder path']);
+  });
+
+  test('the desktop menu lists the clipboard rows under a Copy heading', () => {
+    const menu = mount(
+      { answered: true, working: false, copy: true },
+      'desktop',
+    );
+    expect(
+      Array.from(menu.querySelectorAll('.action-overflow__heading')).map(
+        (heading) => heading.textContent,
+      ),
+    ).toContain('Copy');
+    expect(menu.textContent).toContain('Copy chat ID');
   });
 });
 

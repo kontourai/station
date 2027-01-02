@@ -21,12 +21,18 @@ import { createHash } from 'node:crypto';
 export const FAST_CHECKS_SHARD_COUNT = 4;
 /** The most shards any plan or receipt may name (the workflow matrix bound). */
 export const FAST_CHECKS_MAX_SHARD_COUNT = 16;
+/**
+ * The pull-request inner-loop shard ceiling on GitHub's shared Free Pool:
+ * prevents one huge PR from monopolizing the 20-runner org pool while leaving
+ * merge_group / push / full-checks able to scale up to FAST_CHECKS_MAX_SHARD_COUNT.
+ */
+export const FAST_CHECKS_PR_MAX_SHARD_COUNT = 6;
 // Sequential ordinary/heavy/exclusive groups share this completion fence.
 // The queue's measured first two groups consumed 851s before exclusive work.
 export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
 // #3101, 2026-10-01: sampled shards spent 1.4 min setting up for 0.2 min
-// of tests (86% setup) in a 20-job pool. The repository keeps no per-file
-// durations, so file count is the proxy. Hosted runs of 2026-11-12/13 put
+// of tests (86% setup) in a 20-job pool. File count sizes the matrix.
+// Timings only influence the order inside the plan. Hosted runs of 2026-11-12/13 put
 // setup at ~95-130s a shard and showed 40 files a shard over-splitting
 // medium plans: a 145-file plan took four runners for 2-3 min of tests each.
 // At 100, 101-200 files take two shards and 201-300 three; ~70-100 files a
@@ -60,7 +66,10 @@ export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
 const FAST_CHECKS_FILES_PER_SHARD = 100;
 const FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD = 400;
 const FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD = 35;
-export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
+export function fastChecksShardCount(
+  fileCount,
+  { processHeavy = 0, maxShards = FAST_CHECKS_MAX_SHARD_COUNT } = {},
+) {
   if (!Number.isInteger(fileCount) || fileCount < 0)
     throw new Error('fast-checks file count must be a non-negative integer');
   if (
@@ -70,6 +79,14 @@ export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
   )
     throw new Error(
       'fast-checks process-heavy count must be an integer from 0 to the file count',
+    );
+  if (
+    !Number.isInteger(maxShards) ||
+    maxShards < 1 ||
+    maxShards > FAST_CHECKS_MAX_SHARD_COUNT
+  )
+    throw new Error(
+      `fast-checks maxShards must be an integer from 1 to ${FAST_CHECKS_MAX_SHARD_COUNT}`,
     );
   // The ordinary term is capped at four exactly as before; the large-plan
   // term is at most four through 1,600 files. The process-heavy term only
@@ -85,17 +102,18 @@ export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
     ordinary < FAST_CHECKS_SHARD_COUNT
       ? 0
       : Math.ceil(processHeavy / FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD);
-  return Math.min(
-    FAST_CHECKS_MAX_SHARD_COUNT,
-    Math.max(ordinary, large, heavy),
-  );
+  return Math.min(maxShards, Math.max(ordinary, large, heavy));
 }
 /** The plan's shard count: its file count and its process-heavy group. */
-export function fastChecksPlanShardCount({ fileCount, groups }) {
+export function fastChecksPlanShardCount(
+  { fileCount, groups },
+  { maxShards = FAST_CHECKS_MAX_SHARD_COUNT } = {},
+) {
   return fastChecksShardCount(fileCount, {
     processHeavy:
       groups.find((group) => group.resourceGroup === 'process-heavy')?.files
         .length ?? 0,
+    maxShards,
   });
 }
 /** The required status context; ruleset 21782867 names it exactly. */
@@ -261,9 +279,43 @@ export function validateFastChecksPlan(plan) {
 }
 
 /**
+ * Reorder only the heavy group before hashing the plan. Each bucket has the
+ * same capacity as its round-robin slice, including the partial last round.
+ * Earlier groups can rotate which shard gets bucket zero without affecting
+ * balance. Timing data never supplies a path to execute.
+ */
+export function balanceHeavyFiles(files, count, seconds) {
+  if (count < 2 || files.length <= count) return files;
+  const estimate = (file) => seconds[file] ?? 4;
+  const ranked = [...files].sort((a, b) => estimate(b) - estimate(a));
+  if (estimate(ranked[0]) === estimate(ranked.at(-1))) return files;
+  const buckets = Array.from({ length: count }, (_, index) => ({
+    next: index,
+    load: 0,
+  }));
+  const ordered = [];
+  for (const file of ranked) {
+    let lightest;
+    for (const bucket of buckets) {
+      if (bucket.next >= files.length) continue;
+      if (
+        !lightest ||
+        bucket.load < lightest.load ||
+        (bucket.load === lightest.load && bucket.next < lightest.next)
+      )
+        lightest = bucket;
+    }
+    ordered[lightest.next] = file;
+    lightest.next += count;
+    lightest.load += estimate(file);
+  }
+  return ordered;
+}
+
+/**
  * Deterministic, disjoint, exhaustive: the plan's files are dealt round-robin
- * in plan order (resource groups in canonical order, files sorted within
- * each), continuing the rotation across group boundaries so a small serial
+ * in plan order (resource groups in canonical order, heavy files balanced
+ * during planning), continuing the rotation across group boundaries so a small serial
  * group does not always land on shard 1. Each shard's files are then
  * regrouped under their own resource group, so a shard runs every file with
  * the profile the unsharded lane would.

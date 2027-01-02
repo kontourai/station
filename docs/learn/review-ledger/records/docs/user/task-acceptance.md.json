@@ -5,14 +5,14 @@
 
   "state": "source-reviewed",
 
-  "summary": "Select saved plan lines and inspect independent, advisory observations for an exact commit.",
+  "summary": "Selecting saved checklist lines for an independent check, reading reported results and distinguishing them from approval.",
 
-  "limits": "The browser fixture runs a sample program in real Git checkouts through a scripted reviewer. No live provider, deployed build or physical device was verified.",
+  "limits": "Source review and controlled checklist selection. No live provider, production repository, deployed build or external command attestation.",
 
   "sources": [
-    "packages/contracts/src/task-review.ts",
-
     "packages/contracts/src/task-plan.ts",
+
+    "packages/contracts/src/task-review.ts",
 
     "packages/contracts/src/review-requirements.ts",
 
@@ -20,11 +20,11 @@
 
     "src-server/routes/evidence/task-code-reviews.ts",
 
+    "src-server/services/evidence/task-acceptance.ts",
+
     "src-server/services/evidence/task-code-review-module.ts",
 
     "src-server/services/evidence/review-evidence-module.ts",
-
-    "src-server/services/evidence/task-acceptance.ts",
 
     "src-server/services/evidence/review-prompt.ts",
 
@@ -34,12 +34,12 @@
 
     "src-ui/src/views/task-workspace/TaskRoomVerification.tsx",
 
-    "src-server/services/evidence/__tests__/task-acceptance.browser.test.ts",
-
-    "src-server/services/evidence/__tests__/task-code-review-module.test.ts"
+    "src-server/services/evidence/__tests__/task-acceptance.browser.test.ts"
   ],
 
   "checks": [
-    "Traced selection, eligibility, detached checkout, response parsing and Task-only reads. Exercised missing observations, wrong commit, timeout, reordered criteria, repair and reload."
+    "Matched reviewer and checkout conditions, checklist and selection bounds, line references and report labels to the Task controls, review owner and parser.",
+
+    "Checked stale revisions and missing, repeated and unordered selections against the requirement selector."
   ]
 }

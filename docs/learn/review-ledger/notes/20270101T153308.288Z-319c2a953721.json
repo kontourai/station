@@ -1,0 +1,7 @@
+{
+  "revision": "b3765f2ca234d30e3c66fb624885ae72e275b9d1",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked that an unavailable suggestion now uses the shared notice attached to Check suggestion. Manual selection and the current saved order remain available.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/ReviewDraft.tsx"]}
+  ]
+}

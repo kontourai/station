@@ -380,6 +380,7 @@ export async function projectAuthorityFixture() {
   return {
     restart,
     app,
+    store,
     membership,
     scope,
     security,

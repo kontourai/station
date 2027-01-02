@@ -110,22 +110,30 @@ describe('ExternalSessionHistorySettings', () => {
     });
   });
 
-  test('custom engines say they also need the environment opt-in until it is set', () => {
-    state.data = settings({ enabled: true });
+  test('custom engines are off, and say why, until Station is started with them', () => {
+    const on = { claude: true, codex: false, opencode: false, grok: false };
+    state.data = settings({ enabled: true, providers: { ...on, acp: true } });
     const { unmount } = render(<ExternalSessionHistorySettings />);
-    expect(
-      screen.getByText(
-        'Also needs STATION_EXTERNAL_ACP_SESSIONS=1 when Station starts.',
-      ),
-    ).toBeTruthy();
+    // A saved "on" has no effect without it, so the switch doesn't claim one.
+    const custom = engineSwitch('Custom engines') as HTMLButtonElement;
+    expect(custom.getAttribute('aria-checked')).toBe('false');
+    expect(custom.disabled).toBe(true);
+    const why = screen.getByText('Off: Station was started without it.');
+    expect(custom.getAttribute('aria-describedby')).toBe(why.id);
+    // The setting itself stands behind Details.
+    const value = screen.getByText('STATION_EXTERNAL_ACP_SESSIONS=1');
+    expect(value.closest('details')?.open).toBe(false);
     unmount();
-    state.data = settings({ enabled: true, acpListing: true });
+    state.data = settings({
+      enabled: true,
+      acpListing: true,
+      providers: { ...on, acp: true },
+    });
     render(<ExternalSessionHistorySettings />);
-    expect(
-      screen.queryByText(
-        'Also needs STATION_EXTERNAL_ACP_SESSIONS=1 when Station starts.',
-      ),
-    ).toBeNull();
+    expect(engineSwitch('Custom engines').getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(screen.queryByText(/started without it/)).toBeNull();
   });
 
   test('a failed read offers a retry and no switches', () => {

@@ -6,12 +6,11 @@
  *
  * - `--st-font-scale`: the multiplier every `--st-*` size role reads
  *   (tokens.css), `textSize / 100`. Absent at 100%.
- * - `--st-font-ui` and `--k-font-ui`: the interface family. tokens.css reads
- *   the first into `--font-sans`; the kit's own token is set too, so kit
- *   components follow the choice.
+ * - `--st-font-ui` and `--k-font-ui`: the interface family. Station and kit
+ *   controls read the same choice through `--k-font-ui`.
  * - `--st-font-mono` and `--k-font-mono`: the code family, the same way.
  *
- * Default choices leave the root free of inline styles. tokens.css supplies
+ * Default choices leave the root free of inline styles. fonts.css supplies
  * the shared interface and code stacks for Station and kit controls.
  *
  * Mirrored, without imports, in `public/startup-theme.js`, which applies the

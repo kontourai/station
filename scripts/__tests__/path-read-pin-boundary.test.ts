@@ -105,6 +105,18 @@ const derived = pathReadPinEdges({ root: ROOT });
  * construction. Shrinking this list is the goal; growing it is a decision.
  */
 const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
+  // Reads only the folders it made itself in temporary places, to see what
+  // starting to track changes wrote there; its imports select it.
+  'src-server/services/projects/track-changes/__tests__/track-changes.process.test.ts',
+  // Reads only the index files it made itself in a trackTempDirs folder, to
+  // see that no word of a deleted chat is left; its imports select it.
+  'src-server/knowledge-index/__tests__/forget-chats.test.ts',
+  // Reads every tracked test file (a repo scan in REPO_SCAN_SUITES); no single
+  // pin could stand for it.
+  'scripts/__tests__/no-installed-engines.test.ts',
+  // Reads only the record its fixture server writes in a trackTempDirs folder;
+  // its adapter and runtime imports select it.
+  'src-server/runtime/mcp/__tests__/mcp-elicitation-turn.integration.test.ts',
   // Reads each workflow under .github/workflows by a name taken from a
   // directory listing, to check which pull-request workflows no source event
   // triggers. Its ci-health.mjs import selects it for changes to that script.
@@ -114,6 +126,9 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-server/services/projects/__tests__/project-deletion-places.scan.test.ts',
   // The same for every place that knows a Project by its short name.
   'src-server/services/projects/__tests__/project-short-names.scan.test.ts',
+  // Reads only files it made in trackTempDirs folders, on Windows; its import
+  // of the Library's directory selects it.
+  'src-server/services/projects/__tests__/project-library-directory.windows.test.ts',
   // Reads only package.json created in a trackTempDirs checkout fixture,
   // never repository source. Its real service and route imports select it.
   'src-server/services/projects/__tests__/project-working-configuration.test.ts',
@@ -262,6 +277,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-server/services/evidence/__tests__/console-bridge-service.test.ts',
   'src-server/services/orchestration/__tests__/event-store.test.ts',
   'src-server/services/orchestration/__tests__/orchestration-source-invariants.test.ts',
+  // Module URLs launch child fixtures. The file reads are confined to
+  // their temporary logs, interruption markers and plugin data (checked below).
+  'src-server/runtime/mcp/__tests__/tool-call-deadline.test.ts',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.routes.test.ts',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.test.ts',
   'src-server/services/plugins/__tests__/plugin-installation-restart.test.ts',
   'src-server/services/plugins/__tests__/plugin-installation.integration.test.ts',
   'src-server/services/projects/__tests__/task-graph-service.dispatch-claim.test.ts',
@@ -274,6 +294,11 @@ const UNREPORTED_PATH_READING_SUITES: readonly string[] = Object.freeze([
   'src-ui/src/__tests__/package-css-fork.test.ts',
   'src-ui/src/__tests__/sessionStatusWordCallers.test.ts',
   'src-ui/src/__tests__/shell-chrome-notice-primitive.test.ts',
+  // #4834: a whole-tree scan of src-ui and contracts sources for pull request
+  // references formatted outside pullRequestWording; it reads every file it
+  // walks, so no single pin could stand for it. test-impact-manifest.mjs
+  // routes it as a repo scan.
+  'src-ui/src/__tests__/pull-request-reference-wording.test.ts',
   // A whole-tree copy scan of src-ui sources: it reads every file it walks,
   // so no single pin could stand for it. test-impact-manifest.mjs routes it
   // for any src-ui source change.
@@ -646,6 +671,14 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
 > = Object.freeze({
   'packages/contracts/src/__tests__/answer-share-channel-corpus.test.ts':
     'walks its own fixture directory',
+  'scripts/__tests__/node-runtime-contract.test.ts':
+    'lists the top level of deploy/ for a host-specific media folder; asserts nothing about its content',
+  // Lists the temporary home and workspace `station()` makes, to prove that a
+  // refused upload wrote nothing.
+  'src-server/routes/projects/__tests__/project-library-routes.test.ts':
+    TEMP_VIA_FIXTURE,
+  'src-server/services/projects/__tests__/worktree-output-settlement.test.ts':
+    WRAPS_FS,
   'src-ui/src/__tests__/color-theme-artifacts.test.ts':
     'lists src-ui/public/color-themes, its own generated output, to refuse a sheet the catalog no longer renders; the color-theme edges in scripts/test-impact-manifest.mjs select it',
   'packages/contracts/src/__tests__/channel-fixture-corpus.test.ts':
@@ -658,6 +691,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   // the workspace or temp fixture object.
   'scripts/__tests__/heavy-check-slots.test.ts': TEMP_VIA_FIXTURE,
   'scripts/__tests__/verification-coordinator.test.ts': TEMP_VIA_FIXTURE,
+  'scripts/__tests__/desktop-scenes-windows.test.ts':
+    'lists scripts/desktop-scenes/windows, to hold each script against the Nightly job that runs it',
+  // Lists the temporary folder its stand-in app was unpacked in.
+  'scripts/__tests__/packaged-server-start.test.ts': TEMP_VIA_FIXTURE,
   // Lists the trackTempDirs folders it hands the runner as PATH and as the
   // probe directory, to prove what the run could reach.
   'scripts/__tests__/e2e-host-engines.test.ts': TEMP_VIA_FIXTURE,
@@ -682,12 +719,16 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'lists the versions directory of the temporary install root its harness creates',
   'scripts/__tests__/service-update-recovery.test.ts':
     'lists the kept copies in the temporary home its launcher harness creates',
+  'scripts/__tests__/service-launcher-select.test.ts':
+    'lists the launcher files in the runtime directory of the temporary install root each case makes',
   'scripts/__tests__/service-launcher-e2e.test.ts':
     'lists the archive directory of the temporary install it builds, to read the signed archive size',
   'src-server/runtime/routes/__tests__/project-deletion-requests.test.ts':
     'lists the kept Task requests under its temporary Station home, to prove they stay after their Project is deleted',
   'src-server/routes/projects/project-room-routes.test.ts':
     'lists the attachment bindings directory under its temporary Station home to prove a deleted message and an expired unsent upload free their files (#4852)',
+  'src-server/services/projects/__tests__/project-places.test.ts':
+    'lists the projects folder and the Station home it makes under trackTempDirs, to prove a refused place leaves nothing behind and a taken name gets its own folder',
   'src-server/services/infra/__tests__/workload-budget.test.ts':
     'lists the config directory under its temporary Station home to prove a refused settings save leaves no temporary file beside workload-budgets.json',
   'src-server/security/confinement/__tests__/confinement-preflight-factory.test.ts':
@@ -697,6 +738,8 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
   'packages/cli/src/__tests__/supervised-lifecycle.real.test.ts':
     "lists its temporary Station home's logs/server directory to find a generation's boot record",
   'packages/shared/src/__tests__/workspace-package.test.ts': TEMP_VIA_FIXTURE,
+  'src-server/runtime/__tests__/owner-after-update-startup.test.ts':
+    'lists only permissions and upload files in a temporary Station home',
   'src-server/runtime/__tests__/pinned-host-enrollment.test.ts':
     'lists the host enrollment request directory under its temporary Station home to prove a completed enrollment leaves no request file',
   'scripts/__tests__/android-channel-release-generation.test.ts':
@@ -772,6 +815,10 @@ const DIRECTORY_WALKS_THAT_ARE_NOT_REPO_SCANS: Readonly<
     'counts entries in a linked worktree under the temporary repository fixture to verify the sizes response',
   'src-server/services/plugins/__tests__/example-manifest-fields.test.ts':
     'walks examples/; its examples/** edge selects it',
+  'src-server/services/plugins/__tests__/plugin-folder-change.test.ts':
+    'lists the temporary Git origin, plugin home and recovery copies created at each interruption',
+  'src-server/services/plugins/__tests__/plugin-interrupted-change.test.ts':
+    'lists the plugins in a tracked temporary home to simulate manual deletion after a crash',
   'src-server/services/projects/__tests__/plugin-publish-service.test.ts':
     TEMP_VIA_FIXTURE,
   // Its one readdir lists the request files beside f.workFile, which
@@ -909,7 +956,11 @@ describe('whole-tree scans are run or classified (#2176)', () => {
     expect([
       ...stripComments(source).matchAll(/\bf\s*\.\s*git\(\[\s*'ls-files'/g),
     ]).toHaveLength(1);
-    const reviewed = ['ls-files cwd=.'];
+    // The second is no walk: the stand-in looks for the service's own call.
+    expect([
+      ...stripComments(source).matchAll(/\bargs\.includes\('ls-files'\)/g),
+    ]).toHaveLength(1);
+    const reviewed = ['ls-files cwd=.', 'ls-files cwd=.'];
     expect(realTreeWalks(source)).toEqual(reviewed);
     const read = ['read', 'dirSync'].join('');
     for (const target of ["join(ROOT, 'src-server')", "'src-server'"]) {
@@ -991,6 +1042,35 @@ describe('path-read pins are discovered', () => {
     // does not become a number people raise.
     expect(pins.length).toBeGreaterThan(40);
     expect(entries.length).toBeGreaterThan(20);
+  });
+
+  it('child process fixtures only read their own runtime files', () => {
+    const targets = (file: string) => {
+      const source = stripComments(readFileSync(join(ROOT, file), 'utf8'));
+      return [...source.matchAll(/\breadFile(?:Sync)?\s*\(/g)].map(
+        (call) =>
+          callArgument(source, call.index + call[0].length - 1).split(
+            /,\s*['"]utf8['"]/,
+          )[0],
+      );
+    };
+    expect(
+      targets('src-server/runtime/mcp/__tests__/tool-call-deadline.test.ts'),
+    ).toEqual(['record']);
+    const plugins = 'src-server/services/plugins/__tests__/';
+    expect(
+      targets(plugins + 'plugin-interrupted-change.routes.test.ts'),
+    ).toEqual([
+      "join(home, 'interrupted')",
+      'file',
+      'marker',
+      "join(folder(), 'mine.txt')",
+      'own()',
+    ]);
+    expect(targets(plugins + 'plugin-interrupted-change.test.ts')).toEqual([
+      "join(home, 'interrupted')",
+      ...Array(4).fill("join(f.data, 'state.txt')"),
+    ]);
   });
 
   it('names every suite whose path read the scanner cannot resolve', () => {

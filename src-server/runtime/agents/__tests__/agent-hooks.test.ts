@@ -377,6 +377,71 @@ describe('createAgentHooks', () => {
     expect(hooks.requestApproval).toHaveBeenCalledOnce();
   });
 
+  test("an answer of another provider does not ask for Bedrock's models or prices", async () => {
+    const modelCatalog = {
+      listModels: vi.fn(async () => []),
+      getModelPricing: vi.fn(async () => []),
+    };
+    const addMessage = vi.fn().mockResolvedValue(undefined);
+    const answer = async (type: string) => {
+      const provider = {
+        id: 'mine',
+        type,
+        name: 'Mine',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { defaultModel: 'model-a' },
+      };
+      const deps = createDeps({
+        spec: {
+          name: 'Planner',
+          prompt: 'Plan carefully',
+          execution: { modelConnectionId: 'mine', modelId: 'model-a' },
+        },
+        appConfig: { defaultModel: 'model-a', defaultLLMProvider: 'mine' },
+        configLoader: {
+          loadAgent: vi.fn().mockResolvedValue({ model: 'model-a' }),
+        },
+        listProviderConnections: () => [provider],
+        modelCatalog,
+        memoryAdapters: new Map([
+          [
+            'planner',
+            {
+              getConversation: vi
+                .fn()
+                .mockResolvedValue({ resourceId: 'planner', metadata: {} }),
+              getMessages: vi
+                .fn()
+                .mockResolvedValue([{ role: 'assistant', content: 'hi' }]),
+              updateConversation: vi.fn().mockResolvedValue(undefined),
+              removeLastMessage: vi.fn().mockResolvedValue(undefined),
+              addMessage,
+              applyEnrichmentUsage: vi.fn().mockResolvedValue(undefined),
+            },
+          ],
+        ]),
+      });
+      await createAgentHooks(deps).afterInvocation!({
+        invocation: {
+          agentSlug: 'planner',
+          conversationId: 'conv-1',
+          userId: 'user-1',
+        },
+        usage: { completionTokens: 7 },
+        toolCallCount: 0,
+      });
+    };
+
+    await answer('ollama');
+    expect(addMessage).toHaveBeenCalledOnce();
+    expect(modelCatalog.listModels).not.toHaveBeenCalled();
+    expect(modelCatalog.getModelPricing).not.toHaveBeenCalled();
+
+    await answer('bedrock');
+    expect(modelCatalog.listModels).toHaveBeenCalledOnce();
+  });
+
   test('message enrichment preserves absent token categories', async () => {
     const addMessage = vi.fn().mockResolvedValue(undefined);
     const adapter = {

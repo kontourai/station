@@ -32,10 +32,12 @@ import {
   type TaskDispatchResult,
   type TaskRecord,
 } from '@kontourai/station-contracts/task-graph';
-import type {
-  TaskMemoryRecord,
-  TaskRecordWrite,
-  TaskSummaryRevision,
+import {
+  type TaskMemoryRecord,
+  type TaskRecordAutomationMark,
+  type TaskRecordWrite,
+  type TaskSummaryRevision,
+  taskAwaitsAnswer,
 } from '@kontourai/station-contracts/task-memory';
 import {
   isSharedResultRef,
@@ -43,6 +45,7 @@ import {
   TASK_ROOM_SHARED_RESULT_VERSION,
 } from '@kontourai/station-contracts/task-room-work';
 import {
+  DEFAULT_LIVE_WORK_BOUNDS,
   LIVE_WORK_RECOVERY_SCHEMA_VERSION,
   type LiveWorkAuthorization,
   type LiveWorkCapability,
@@ -67,7 +70,9 @@ import {
 import { taskRoomDocumentSeedRefusal } from '../../domain/task-room-document-capacity.js';
 import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
 import { createLogger } from '../../utils/logger.js';
-import type { TaskGraphService } from '../projects/task-graph-service.js';
+import type { SaidMessage } from '../projects/conversation-for-agent.js';
+import type { ChangeAuthor } from '../projects/task-change-author.js';
+import type { AuthoredTaskGraph } from '../projects/task-graph-service.js';
 import type { TaskRoomAttachments } from '../projects/task-room-attachments.js';
 import { ProjectTaskLiveWorkHistoryAdapter } from './project-task-live-work-history-adapter.js';
 import {
@@ -114,6 +119,7 @@ type RecoverableRoomHistory = Omit<ProjectTaskRoomAuthority, 'append'> &
   Partial<
     Pick<
       ProjectTaskRoomHistory,
+      | 'readLatest'
       | 'findByProposal'
       | 'readSourceSeal'
       | 'transferReplica'
@@ -133,6 +139,22 @@ type RoomCapability =
 // enforced through the exact task/document and principal checks at each effect.
 const PROJECT_TASK_ROOM_POLICY_REVISION = 'project-task-room-policy/v1';
 const PROJECT_TASK_ROOM_CURSOR_TTL_MS = 15_000;
+/**
+ * A browser tab goes quiet whenever it is hidden for a while (#6937). Someone
+ * back within a working day was never away as far as the Task's history goes.
+ * Recording each lapse would also crowd out messages: history keeps a fixed
+ * number of records.
+ */
+const PROJECT_TASK_ROOM_LIVE_BOUNDS = { absenceMs: 12 * 60 * 60 * 1000 };
+const MAX_TABS_PER_PERSON = 32;
+/** Bounds one request: at most this many reads of up to a page each. */
+const MAX_SHOWN_HISTORY_READS = 40;
+
+/** Which browser tab sent this, as the client's own opaque id. */
+function clientTab(request: Request): string | undefined {
+  const tab = request.headers.get('X-Station-Client-Session');
+  return tab && tab.length <= 64 ? tab.toLowerCase() : undefined;
+}
 const PROJECT_TASK_ROOM_CURSOR_LIMIT = 64;
 const PROJECT_TASK_ROOM_CURSOR_RATE_PER_SECOND = 20;
 export const LIVE_ACTIVITY_MAX_ROOM_SCAN = LIVE_ACTIVITY_MAX_ROOMS * 4;
@@ -208,7 +230,8 @@ interface ProjectTaskRoomRuntimeDeps {
     { readTaskView(taskId: string): TaskRecord | null },
     'readTaskView'
   > &
-    Partial<Pick<TaskGraphService, 'transferRoom'>>;
+    Partial<Pick<AuthoredTaskGraph, 'by' | 'recordedPlace'>>;
+  readonly authorOf?: (request: Request) => ChangeAuthor;
   readonly projectForId: (
     projectId: string,
   ) => { readonly id: string; readonly slug: string } | undefined;
@@ -266,6 +289,11 @@ interface ProjectTaskRoomRuntimeDeps {
     readonly record: TaskMemoryRecord;
   }) => Promise<unknown> | unknown;
   readonly readDisplayName?: (
+    id: string,
+    taskId: string,
+  ) => Promise<string | undefined>;
+  /** The name of somebody a member of this Task's Project can see there now. */
+  readonly readVisibleName?: (
     id: string,
     taskId: string,
   ) => Promise<string | undefined>;
@@ -344,6 +372,16 @@ interface LiveRoomEntry {
   readonly authorities: Map<string, LiveMaterialAuthority>;
   /** Current TTL authority per paired-device actor. */
   readonly ttlAuthorities: Map<string, string>;
+  /** Each person's latest admitted request, to notice when access ends. */
+  readonly admissions: Map<
+    string,
+    {
+      readonly request: Request;
+      readonly principal: RequestPrincipal;
+      /** When each of their open tabs stops counting as here. */
+      readonly tabs: Map<string, number>;
+    }
+  >;
   readonly cursors: Map<
     string,
     {
@@ -393,6 +431,9 @@ interface PendingAgentLifecycle {
   readonly authorizationReceiptId: string;
 }
 
+type TaskRoomWrittenMessage = Omit<SaidMessage, 'threadId'> & {
+  sessionId?: string;
+};
 type ProjectTaskRoomRuntimeOutcome<T> =
   | T
   | { readonly kind: 'not-found' | 'unavailable' };
@@ -524,6 +565,23 @@ export class ProjectTaskRoomRuntime {
     return Boolean(existing);
   }
 
+  async #visibleNames(result: ProjectTaskRoomReadOutcome) {
+    const names = new Map<string, string>();
+    if (result.kind !== 'available') return names;
+    const taskIds = new Map(
+      result.records.flatMap(({ principal, scope }) =>
+        principal.kind === 'agent'
+          ? []
+          : [[personIdOf(principal), scope.taskId] as const],
+      ),
+    );
+    for (const [id, taskId] of taskIds) {
+      const name = await this.#deps.readVisibleName?.(id, taskId);
+      if (name) names.set(id, name);
+    }
+    return names;
+  }
+
   async #hydrateHistoryLabels(result: ProjectTaskRoomReadOutcome) {
     if (result.kind !== 'available') return;
     const people = new Set<string>();
@@ -531,10 +589,7 @@ export class ProjectTaskRoomRuntime {
     const sessions = new Set<string>();
     for (const record of result.records) {
       if (record.principal.kind !== 'agent') {
-        const personId =
-          record.principal.kind === 'member'
-            ? record.principal.principalId
-            : record.principal.operatorId;
+        const personId = personIdOf(record.principal);
         if (people.has(personId)) continue;
         people.add(personId);
         const name = await this.#deps.readDisplayName?.(
@@ -666,6 +721,21 @@ export class ProjectTaskRoomRuntime {
     };
   }
 
+  /** Who changes the Plan, and where the Task's history keeps that. */
+  #recorded(taskId: string, author: () => ChangeAuthor | undefined) {
+    const place = this.#deps.taskGraph.recordedPlace?.(taskId);
+    if (!place) return {};
+    return {
+      recorded: {
+        ...place,
+        author: author() ?? {
+          kind: 'not_recorded' as const,
+          reason: 'request',
+        },
+      },
+    };
+  }
+
   async publishAgentDocumentEdit(input: {
     readonly taskId: string;
     readonly agentId: string;
@@ -746,6 +816,11 @@ export class ProjectTaskRoomRuntime {
       intentId: plan.batch.intentId,
       intentDigest: plan.batch.digest,
       coalesceRevisionPublication: true,
+      ...this.#recorded(input.taskId, () => ({
+        kind: 'agent',
+        agent: input.agentId,
+        sessionId: input.sessionId,
+      })),
       actorId,
       actorLabel: input.agentId,
       actorKind: 'agent',
@@ -911,6 +986,57 @@ export class ProjectTaskRoomRuntime {
     const access = await this.#personMemoryAccess(input.taskId, input.request);
     if (access.kind !== 'granted') return access;
     return this.#afterRecord(access, this.#writeRecord(access, input.write));
+  }
+
+  /**
+   * The open questions agents left on these Tasks that this person may answer.
+   * The right to answer decides, so nobody is asked what they can't settle: a
+   * run's own question goes to whom `mayAnswerRun` names, any other to a
+   * person who may write the Task's records.
+   */
+  async openQuestionsFor(input: {
+    readonly tasks: readonly TaskRecord[];
+    readonly request: Request;
+    readonly mayAnswerRun: (
+      task: TaskRecord,
+      mark: TaskRecordAutomationMark,
+    ) => boolean;
+  }): Promise<
+    { task: TaskRecord; projectSlug?: string; record: TaskMemoryRecord }[]
+  > {
+    const memory = this.#deps.memory;
+    if (!memory || this.#closed || this.#deps.hosted?.()) return [];
+    const incarnation = (task: TaskRecord) => ({
+      taskId: task.id,
+      taskCreatedAt: task.createdAt,
+    });
+    const counts = memory.countOpenQuestions(input.tasks.map(incarnation));
+    const asking = input.tasks.filter((task) =>
+      taskAwaitsAnswer({
+        status: task.status,
+        openQuestionCount: counts.get(task.id),
+      }),
+    );
+    const questions = await Promise.all(
+      asking.map(async (task) => {
+        const access = await this.#personMemoryAccess(task.id, input.request);
+        if (
+          access.kind !== 'granted' ||
+          access.write.taskCreatedAt !== task.createdAt
+        )
+          return [];
+        const projectSlug = this.#deps.projectForId(task.projectId)?.slug;
+        return memory
+          .listOpenQuestions(incarnation(task))
+          .flatMap(({ record }) =>
+            record.author.kind === 'session' &&
+            (!record.automation || input.mayAnswerRun(task, record.automation))
+              ? [{ task, record, ...(projectSlug ? { projectSlug } : {}) }]
+              : [],
+          );
+      }),
+    );
+    return questions.flat();
   }
 
   /** The Task's memory for a person allowed to read its room. */
@@ -1902,8 +2028,8 @@ export class ProjectTaskRoomRuntime {
     };
     if (!current()) return { kind: 'denied' };
     const transfer = this.#history.transferReplica?.bind(this.#history);
-    if (!transfer || !this.#deps.taskGraph.transferRoom)
-      return { kind: 'unavailable' };
+    const { taskGraph, authorOf } = this.#deps;
+    if (!transfer || !taskGraph.by || !authorOf) return { kind: 'unavailable' };
     const grant = await this.#issue(
       input.taskId,
       input.request,
@@ -1911,7 +2037,7 @@ export class ProjectTaskRoomRuntime {
     );
     if (!grant) return { kind: 'denied' };
     try {
-      const outcome = await this.#deps.taskGraph.transferRoom(
+      const outcome = await taskGraph.by(authorOf(input.request)).transferRoom(
         {
           taskId: input.taskId,
           current,
@@ -2067,26 +2193,38 @@ export class ProjectTaskRoomRuntime {
       'history-read',
     );
     if (!grant) return { kind: 'not-found' };
-    let result = await this.#history.read({
-      grant,
-      ...(input.cursor ? { cursor: input.cursor } : {}),
-      ...(input.limit === undefined ? {} : { limit: input.limit }),
-    });
+    const read = (
+      cursor: typeof input.cursor,
+      limit: number | undefined,
+    ): Promise<ProjectTaskRoomReadOutcome> =>
+      this.#history.read({
+        grant,
+        ...(cursor ? { cursor } : {}),
+        ...(limit === undefined ? {} : { limit }),
+      });
+    let result = input.project
+      ? await this.#readShownHistory(read, input.cursor, input.limit)
+      : await read(input.cursor, input.limit);
     if (result.kind === 'denied' || result.kind === 'not-found')
       return { kind: 'not-found' };
     const reader = this.#issued.get(grant.opaqueToken)?.principal;
     if (reader?.kind !== 'granted') return { kind: 'not-found' };
     if (reader.member && result.kind === 'available') {
-      // General history and SSE use view permission and carry no publication
-      // ID. Members read shared answers only through the exact result route.
-      result = {
-        ...result,
-        records: result.records.filter(
-          (record) =>
-            record.principal.kind !== 'agent' ||
-            !record.principal.deviceId.startsWith('shared-agent:'),
-        ),
-      };
+      // Whichever way a member asks, they read what the shared page shows.
+      // Shared answers come only through the exact result route.
+      result = { ...result, records: whatMembersRead(result.records) };
+    }
+    if (input.project && reader.member) {
+      const names = await this.#visibleNames(result);
+      if ((await this.#resolveGrant(grant, 'history-read')).kind !== 'granted')
+        return { kind: 'not-found' };
+      return projectHistory(
+        result,
+        // Whoever isn't in the Project, or has left it, stays unnamed.
+        (id, principal) => names.get(id) ?? participantLabel(principal),
+        () => undefined,
+        () => undefined,
+      ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>;
     }
     if (input.project) {
       await this.#hydrateHistoryLabels(result);
@@ -2101,6 +2239,136 @@ export class ProjectTaskRoomRuntime {
           (id: string) => this.#sessionRuns.get(id),
         ) as ProjectTaskRoomRuntimeOutcome<ProjectTaskRoomReadOutcome>)
       : result;
+  }
+
+  /**
+   * A page of what a browser shows. People coming and going are records too,
+   * and never shown, so a page read as stored can come back empty with more
+   * behind it. This reads on until the page is at least half full.
+   */
+  async #readShownHistory(
+    read: (
+      cursor: Parameters<ProjectTaskRoomAuthority['read']>[0]['cursor'],
+      limit: number | undefined,
+    ) => Promise<ProjectTaskRoomReadOutcome>,
+    cursor: Parameters<ProjectTaskRoomAuthority['read']>[0]['cursor'],
+    limit = 50,
+  ): Promise<ProjectTaskRoomReadOutcome> {
+    const records: ProjectTaskRoomRecord[] = [];
+    let next = cursor;
+    for (let reads = 1; ; reads += 1) {
+      const page = await read(next, limit - records.length);
+      if (page.kind !== 'available') return page;
+      const shown = page.records.filter((record) => !humanPresence(record));
+      records.push(...shown);
+      if (
+        !page.hasMore ||
+        !page.nextCursor ||
+        // Nothing was skipped, so the page is as full as its size allows.
+        shown.length === page.records.length ||
+        records.length * 2 >= limit ||
+        reads >= MAX_SHOWN_HISTORY_READS
+      )
+        return { ...page, records };
+      next = page.nextCursor;
+    }
+  }
+
+  async writtenMessages(input: {
+    taskId: string;
+    request: Request;
+    projectId: string;
+    taskCreatedAt: string;
+  }): Promise<
+    | {
+        firstSeq: number;
+        throughSeq: number;
+        messages: readonly TaskRoomWrittenMessage[];
+      }
+    | undefined
+  > {
+    const grant = await this.#issue(
+      input.taskId,
+      input.request,
+      'history-read',
+      undefined,
+      input.taskCreatedAt,
+    );
+    const reader = grant && this.#issued.get(grant.opaqueToken)?.principal;
+    if (!grant || reader?.kind !== 'granted' || reader.member) return undefined;
+    let page = await this.#history.readLatest?.({
+      grant,
+      limit: 50,
+    });
+    if (page?.kind !== 'available') return undefined;
+    const end = page.checkpoint.throughSeq;
+    const records = [...page.records];
+    // A page can stop at its byte limit before it reaches the one after it.
+    while ((records.at(-1)?.envelope.seq ?? end) < end) {
+      if (!page.nextCursor) return undefined;
+      page = await this.#history.read({
+        grant,
+        cursor: page.nextCursor,
+        limit: end - records.at(-1)!.envelope.seq,
+      });
+      if (page.kind !== 'available' || !page.records.length) return undefined;
+      records.push(...page.records);
+    }
+    if (
+      records.some(
+        (r) =>
+          r.scope.taskId !== input.taskId ||
+          r.scope.projectId !== input.projectId,
+      )
+    )
+      return;
+    await this.#hydrateHistoryLabels({ ...page, records });
+    if ((await this.#resolveGrant(grant, 'history-read')).kind !== 'granted')
+      return;
+    return {
+      firstSeq: records[0]?.envelope.seq ?? end + 1,
+      throughSeq: end,
+      messages: records.flatMap((record) => this.#writtenMessage(record)),
+    };
+  }
+
+  #writtenMessage({
+    principal,
+    body,
+    envelope,
+    correlationId,
+  }: ProjectTaskRoomRecord): TaskRoomWrittenMessage[] {
+    if (
+      body.kind !== 'human-message' ||
+      ['room-status', 'room-system'].includes(correlationId ?? '')
+    )
+      return [];
+    const agent = principal.kind === 'agent';
+    const sessionId = correlationId?.startsWith('room-thread:')
+      ? correlationId.slice('room-thread:'.length)
+      : agent
+        ? agentSessionId(principal)
+        : undefined;
+    return [
+      {
+        id: envelope.proposal.proposalId,
+        seq: envelope.seq,
+        agent,
+        name: agent
+          ? (this.#agentNames.get(principal.agentId) ?? principal.agentId)
+          : (this.#displayNames.get(
+              principal.kind === 'member'
+                ? principal.principalId
+                : principal.operatorId,
+            ) ?? 'Teammate'),
+        at: envelope.committedAt,
+        text: body.text,
+        ...(body.attachments?.length
+          ? { files: body.attachments.map((file) => file.name) }
+          : {}),
+        ...(sessionId ? { sessionId } : {}),
+      },
+    ];
   }
 
   async sharedHistory(input: {
@@ -2138,7 +2406,7 @@ export class ProjectTaskRoomRuntime {
       if (!(await input.current())) return { kind: 'not-found' } as const;
       if (page.kind === 'denied') return { kind: 'not-found' } as const;
       if (page.kind !== 'available') return project(page);
-      const human = page.records.filter(sharedHumanMessage);
+      const human = whatMembersRead(page.records);
       // Keep the next physical page intact if its human records do not fit.
       // Private-only pages may advance the cursor without becoming empty chat pages.
       if (records.length && records.length + human.length > 100)
@@ -2554,6 +2822,9 @@ export class ProjectTaskRoomRuntime {
       intentDigest: input.intentDigest,
       coalesceRevisionPublication: true,
       ...(plan.onlyIfEmpty ? { onlyIfEmpty: true } : {}),
+      ...this.#recorded(input.taskId, () =>
+        this.#deps.authorOf?.(input.request),
+      ),
       actorId: actorIdFor(plan.principal),
       actorLabel: plan.principal.operatorId,
       publicationPrincipal: {
@@ -2998,6 +3269,17 @@ export class ProjectTaskRoomRuntime {
     const now = Date.now();
     const actorId = actorIdFor(principal);
     const entry = this.#liveEntry(document, now);
+    // Closing one tab is not leaving while the same person shows this Task in
+    // another. It then only renews the presence that the other tab holds.
+    const closingTab =
+      input.command === 'depart' &&
+      this.#leaveTab(entry, actorId, input.request, now);
+    if (closingTab)
+      input = {
+        taskId: input.taskId,
+        request: input.request,
+        command: 'heartbeat',
+      };
     const scope = entry.room.scope;
     const authorization: LiveWorkAuthorization = {
       actorId,
@@ -3012,6 +3294,12 @@ export class ProjectTaskRoomRuntime {
         'history-read',
       ]),
     };
+    if (input.command === 'depart') entry.admissions.delete(actorId);
+    else if (
+      !closingTab &&
+      (input.command === 'join' || entry.admissions.has(actorId))
+    )
+      this.#admit(entry, actorId, input, principal, now);
     if (input.command === 'join') {
       const snapshot = entry.room.snapshotAfterMutation(authorization, now);
       if (
@@ -3312,7 +3600,7 @@ export class ProjectTaskRoomRuntime {
       result,
       // #checkpointLive may advance the session safe clock. Never take a
       // projection with the stale pre-checkpoint clock.
-      snapshot: this.#liveSnapshot(entry, authorization, now, true),
+      snapshot: this.#liveSnapshot(entry, authorization, now, principal, true),
     };
     this.#notify(document, { type: 'live', ...event });
     return event;
@@ -3355,7 +3643,31 @@ export class ProjectTaskRoomRuntime {
     try {
       subscriber.unsubscribeMembership =
         this.#deps.subscribeMembershipChanges?.((change) => {
-          if (change.principalId !== principal.operatorId) return;
+          if (change.principalId !== principal.operatorId) {
+            // Someone else's access changed: show who is here now.
+            void this.#serializeLiveState(input.taskId, async () => {
+              const live = this.#live.get(key);
+              if (live && subscribers.has(subscriber))
+                this.#deliver(subscriber, {
+                  type: 'live',
+                  kind: 'available',
+                  generation: live.generation,
+                  viewerActorId: actorIdFor(principal),
+                  snapshot: this.#liveSnapshot(
+                    live,
+                    {
+                      actorId: actorIdFor(principal),
+                      scope: live.room.scope,
+                      capabilities: new Set(['read']),
+                    },
+                    Date.now(),
+                    principal,
+                    true,
+                  ),
+                });
+            }).catch(() => {});
+            return;
+          }
           void this.#subscriberAuthorized(document, subscriber)
             .catch(() => false)
             .then((authorized) => {
@@ -3401,7 +3713,7 @@ export class ProjectTaskRoomRuntime {
           type: 'snapshot',
           generation: entry.generation,
           viewerActorId: actorIdFor(principal),
-          live: this.#liveSnapshot(entry, authorization, now),
+          live: this.#liveSnapshot(entry, authorization, now, principal),
           document: documentProjection,
         },
         unsubscribe: () => {
@@ -3462,7 +3774,7 @@ export class ProjectTaskRoomRuntime {
       scope: entry.room.scope,
       capabilities: new Set(['read']),
     };
-    const snapshot = this.#liveSnapshot(entry, authorization, now);
+    const snapshot = this.#liveSnapshot(entry, authorization, now, principal);
     if (snapshot.outcome !== 'available') return false;
     // snapshot() is also the TTL prune point. Persist that pre-effect image
     // before attempting the newly materialized closure(s), so a crash can
@@ -3496,7 +3808,7 @@ export class ProjectTaskRoomRuntime {
       })) !== 'stored'
     )
       return false;
-    const current = this.#liveSnapshot(entry, authorization, now);
+    const current = this.#liveSnapshot(entry, authorization, now, principal);
     if (current.outcome !== 'available') return false;
     if (reconciled) await this.#publishHistory(document);
     this.#notify(document, {
@@ -3577,6 +3889,7 @@ export class ProjectTaskRoomRuntime {
               capabilities: new Set(['read']),
             },
             Date.now(),
+            principal,
           );
         },
       );
@@ -4280,30 +4593,103 @@ export class ProjectTaskRoomRuntime {
     }
   }
 
+  #admit(
+    entry: LiveRoomEntry,
+    actorId: string,
+    input: LiveCommandInput,
+    principal: RequestPrincipal,
+    now: number,
+  ) {
+    const tabs =
+      entry.admissions.get(actorId)?.tabs ?? new Map<string, number>();
+    const tab = clientTab(input.request);
+    if (tab && (input.command === 'join' || input.command === 'heartbeat')) {
+      for (const [id, until] of tabs) if (until <= now) tabs.delete(id);
+      if (tabs.has(tab) || tabs.size < MAX_TABS_PER_PERSON)
+        tabs.set(tab, now + DEFAULT_LIVE_WORK_BOUNDS.ttlMs);
+    }
+    entry.admissions.set(actorId, { request: input.request, principal, tabs });
+  }
+
+  /** Forgets a closing tab. True when another of the person's tabs is here. */
+  #leaveTab(
+    entry: LiveRoomEntry,
+    actorId: string,
+    request: Request,
+    now: number,
+  ): boolean {
+    const tab = clientTab(request);
+    const tabs = entry.admissions.get(actorId)?.tabs;
+    // A client that names no tab leaves outright, as it always has.
+    if (!tab || !tabs) return false;
+    tabs.delete(tab);
+    return [...tabs.values()].some((until) => until > now);
+  }
+
+  /**
+   * Someone removed from the Task, or signed out, stops being shown on the next
+   * read. Their lease, and any absence it allows, belongs to people who still
+   * have access.
+   */
+  #endLostAccess(entry: LiveRoomEntry, now: number) {
+    const { isCurrent } = this.#deps.requestAuthority;
+    if (!isCurrent) return;
+    for (const [actorId, { request, principal }] of entry.admissions) {
+      let current = false;
+      try {
+        current = isCurrent.call(
+          this.#deps.requestAuthority,
+          request,
+          principal,
+          entry.room.scope.taskId,
+          'history-read',
+        );
+      } catch {
+        // Access that cannot be confirmed is not shown.
+      }
+      if (current) continue;
+      entry.admissions.delete(actorId);
+      entry.cursors.delete(actorId);
+      entry.room.endPresence(actorId, now);
+    }
+  }
+
   #liveSnapshot(
     entry: LiveRoomEntry,
     authorization: LiveWorkAuthorization,
     now: number,
+    reader: { readonly member?: true },
     afterMutation = false,
   ) {
+    this.#endLostAccess(entry, now);
     this.#pruneCursors(entry, now);
     const read = afterMutation
       ? entry.room.snapshotAfterMutation(authorization, now)
       : entry.room.snapshot(authorization, now);
     if (read.outcome !== 'available') return read;
-    const participants = read.snapshot.participants.map((participant) => {
-      const token = entry.ttlAuthorities.get(participant.actor.actorId);
-      const principal = token
-        ? entry.authorities.get(token)?.principal
-        : undefined;
-      return principal?.member
+    const isMember = (actorId: string) => {
+      const token = entry.ttlAuthorities.get(actorId);
+      return !!(token && entry.authorities.get(token)?.principal.member);
+    };
+    // A member sees only members, each of whom asked to be seen. The owner's
+    // own page announces them by opening a Task, so they, like their agents,
+    // stay out of a member's view.
+    const present = reader.member
+      ? read.snapshot.participants.filter(({ actor }) =>
+          isMember(actor.actorId),
+        )
+      : read.snapshot.participants;
+    const participants = present.map((participant) => {
+      return isMember(participant.actor.actorId)
         ? {
             ...participant,
             actor: { ...participant.actor, standing: 'member' as const },
           }
         : participant;
     });
-    for (const participant of entry.agentParticipants.values())
+    for (const participant of reader.member
+      ? []
+      : entry.agentParticipants.values())
       if (
         !participants.some(
           (candidate) => candidate.actor.actorId === participant.actor.actorId,
@@ -4321,6 +4707,18 @@ export class ProjectTaskRoomRuntime {
       snapshot: {
         ...read.snapshot,
         participants,
+        ...(reader.member
+          ? {
+              panes: read.snapshot.panes.filter(
+                ({ actorId, targetActorId }) =>
+                  visibleActors.has(actorId) &&
+                  (!targetActorId || visibleActors.has(targetActorId)),
+              ),
+              typing: read.snapshot.typing.filter(({ actorId }) =>
+                visibleActors.has(actorId),
+              ),
+            }
+          : {}),
         cursors: [...entry.cursors.values()]
           .filter((cursor) => visibleActors.has(cursor.actorId))
           .sort((left, right) => left.actorId.localeCompare(right.actorId))
@@ -4363,6 +4761,7 @@ export class ProjectTaskRoomRuntime {
       room,
       authorities,
       ttlAuthorities,
+      admissions: new Map(),
       cursors: new Map(),
       cursorAdmissions: new Map(),
       agentParticipants: new Map(),
@@ -4394,7 +4793,7 @@ export class ProjectTaskRoomRuntime {
     });
     return new LiveWorkSession(
       scope,
-      {},
+      PROJECT_TASK_ROOM_LIVE_BOUNDS,
       { history: adapter },
       {
         identityAuthority: {
@@ -4551,7 +4950,13 @@ export class ProjectTaskRoomRuntime {
     return {
       ...(event as Record<string, unknown>),
       viewerActorId: actorIdFor(current.principal),
-      snapshot: this.#liveSnapshot(entry, authorization, Date.now(), true),
+      snapshot: this.#liveSnapshot(
+        entry,
+        authorization,
+        Date.now(),
+        current.principal,
+        true,
+      ),
     };
   }
   #deliver(subscriber: RoomSubscriber, event: unknown) {
@@ -4943,7 +5348,7 @@ export class ProjectTaskRoomRuntime {
           recoveryState,
           authorization,
           now,
-          {},
+          PROJECT_TASK_ROOM_LIVE_BOUNDS,
           ports,
           { recoveryAuthority: { authorize: () => true } },
         );
@@ -5512,14 +5917,52 @@ function sharedHumanMessage(
   );
 }
 
+/**
+ * What a member of the Project reads of a shared Task's chat: what people
+ * wrote in it, as text. The owner's own Agent runs, what they wrote in those
+ * threads, the details of files and the ids of people mentioned stay out. Every
+ * way of reading the chat asks this, so that no address says more than the page.
+ */
+export function whatMembersRead(
+  records: readonly ProjectTaskRoomRecord[],
+): ProjectTaskRoomRecord[] {
+  return records.filter(sharedHumanMessage).flatMap((record) =>
+    record.body.kind === 'human-message'
+      ? [
+          {
+            ...record,
+            body: { kind: 'human-message', text: record.body.text },
+          },
+        ]
+      : [],
+  );
+}
+
 function guestAuthorLabel(
   principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
   memberId: string | undefined,
 ) {
   if (principal.kind === 'member' && principal.principalId === memberId)
     return 'You';
-  return `Participant ${actorIdFor(principal).slice(-12)}`;
+  return participantLabel(principal);
 }
+
+/** A person arriving or leaving. Recorded, and never shown as a message. */
+function humanPresence(record: ProjectTaskRoomRecord): boolean {
+  return (
+    (record.body.kind === 'live-work-started' ||
+      record.body.kind === 'live-work-presence-ended') &&
+    record.principal.kind !== 'agent'
+  );
+}
+const personIdOf = (
+  principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+) =>
+  principal.kind === 'member' ? principal.principalId : principal.operatorId;
+
+const participantLabel = (
+  principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+) => `Participant ${actorIdFor(principal).slice(-12)}`;
 
 /**
  * Browser history is a deliberately smaller DTO than the durable record.
@@ -5528,7 +5971,10 @@ function guestAuthorLabel(
  */
 function projectHistory(
   value: any,
-  displayName: (id: string) => string | undefined,
+  displayName: (
+    id: string,
+    principal: Exclude<ProjectTaskRoomPrincipal, { kind: 'agent' }>,
+  ) => string | undefined,
   agentName: (id: string) => string | undefined,
   runId: (id: string) => string | undefined,
   guest?: { memberId: string | undefined },
@@ -5539,12 +5985,7 @@ function projectHistory(
       records: value.records
         .filter(
           (record: any) =>
-            !(
-              (record.body.kind === 'live-work-started' ||
-                record.body.kind === 'live-work-presence-ended') &&
-              record.principal.kind !== 'agent'
-            ) &&
-            (!guest || sharedHumanMessage(record)),
+            !humanPresence(record) && (!guest || sharedHumanMessage(record)),
         )
         .map((record: any) => ({
           actor: {
@@ -5569,9 +6010,8 @@ function projectHistory(
                 : guest
                   ? guestAuthorLabel(record.principal, guest.memberId)
                   : (displayName(
-                      record.principal.kind === 'member'
-                        ? record.principal.principalId
-                        : record.principal.operatorId,
+                      personIdOf(record.principal),
+                      record.principal,
                     ) ?? 'Teammate'),
           },
           sequence: record.envelope.seq,

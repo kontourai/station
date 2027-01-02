@@ -1,7 +1,14 @@
 import type { SkillExperienceIdentityV1 } from '@kontourai/station-contracts/skill-experience';
 import type { PaneSkillExperienceHost } from '@kontourai/station-contracts/workspace-pane-host-contract';
 import { authenticatedFetch, SDKContext } from '@kontourai/station-sdk';
-import { useCallback, useContext, useEffect, useRef, useState } from 'react';
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useConfig } from '../../contexts/ConfigContext';
 import { useNavigationOptional } from '../../contexts/NavigationContext';
@@ -149,8 +156,16 @@ function BundleFrame({
     navigate: navigation?.navigate ?? null,
     post,
   });
+  // Every message is judged by what the app may do at that moment. A change
+  // counts at once and doesn't end the app, which would lose what is typed.
+  const receivePaneHostMessageRef = useRef(receivePaneHostMessage);
+  useLayoutEffect(() => {
+    receivePaneHostMessageRef.current = receivePaneHostMessage;
+  }, [receivePaneHostMessage]);
 
-  useEffect(() => {
+  // Listens before the frame can load. An ordinary effect may come after the
+  // frame's only `ready`, and the app would stay empty.
+  useLayoutEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe || !enabled || !origin) return;
     const source = iframe.contentWindow;
@@ -205,7 +220,7 @@ function BundleFrame({
       // method the contract does not define. A plugin needing a Station
       // operation gets a declared pane-host contract member, decided on its
       // own merits.
-      receivePaneHostMessage(message);
+      receivePaneHostMessageRef.current(message);
     };
     window.addEventListener('message', receive);
     return () => {
@@ -215,7 +230,7 @@ function BundleFrame({
       // waiting on it belongs to that document, not to its replacement.
       setFrameGeneration((generation) => generation + 1);
     };
-  }, [enabled, onFailure, onObservation, origin, receivePaneHostMessage]);
+  }, [enabled, onFailure, onObservation, origin]);
 
   useEffect(() => {
     const iframe = iframeRef.current;

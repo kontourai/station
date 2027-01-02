@@ -3,8 +3,8 @@ import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { IconButton } from '../../components/IconButton';
 import { SearchGlyph } from '../../components/icons/Glyph';
-import { LazyBoundary } from '../../components/LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { LazyBoundary, MissingPart } from '../../components/LazyBoundary';
+import { SkeletonBlock } from '../../components/state';
 
 const loadSearch = () =>
   import('../../components/search/WorkspaceSearchPalette');
@@ -58,12 +58,9 @@ export function ProjectSearch({
               <SkeletonBlock label="Opening search" />
             </Dialog>
           }
-          unavailable={(retry) => (
+          unavailable={(action) => (
             <Dialog {...dialog}>
-              <ErrorState
-                title="Search unavailable"
-                action={<Button onClick={retry}>Retry</Button>}
-              />
+              <MissingPart title="Search unavailable" action={action} />
             </Dialog>
           )}
         />

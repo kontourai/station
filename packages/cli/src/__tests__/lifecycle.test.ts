@@ -30,7 +30,7 @@ import {
   createConnection as createRawConnection,
   createServer as createRawServer,
 } from 'node:net';
-import { tmpdir } from 'node:os';
+import { tmpdir, userInfo } from 'node:os';
 import { join, resolve, win32 } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
@@ -2932,7 +2932,7 @@ describe('lifecycle instance state', () => {
 
   /** Starts an instance in `state` and returns what its banner wrote to stderr. */
   async function printedTelemetryGuidance(
-    state: 'fresh' | 'shown' | 'saved' | 'unfinished',
+    state: 'fresh' | 'shown' | 'saved' | 'unfinished' | 'earlier words',
     host?: string,
   ): Promise<string[]> {
     ensureDir(TEST_CWD);
@@ -2959,7 +2959,23 @@ describe('lifecycle instance state', () => {
         }),
       );
     if (state === 'shown') receipt('2020-01-01T00:00:00.000Z');
-    if (state === 'saved' || state === 'unfinished')
+    // A yes given under earlier words is asked about once more.
+    if (state === 'earlier words')
+      writeFileSync(
+        join(TEST_ALT_HOME, 'config', 'telemetry-daily.json'),
+        JSON.stringify({
+          confirmations: {
+            kontour: {
+              publisher: 'kontour',
+              tier: 'lite',
+              inventoryRevision: 'the words that said anonymous',
+              confirmedAt: '2020-01-01T00:00:00.000Z',
+              via: 'settings',
+            },
+          },
+        }),
+      );
+    if (state !== 'fresh' && state !== 'shown')
       writeFileSync(
         join(TEST_ALT_HOME, 'config', 'app.json'),
         JSON.stringify({
@@ -3005,7 +3021,7 @@ describe('lifecycle instance state', () => {
     return stderr.mock.calls.map(([message]) => String(message));
   }
 
-  it.each(['fresh', 'shown', 'saved', 'unfinished'] as const)(
+  it.each(['fresh', 'shown', 'saved', 'unfinished', 'earlier words'] as const)(
     'prints confirmation instructions only for an outstanding telemetry choice (%s)',
     async (state) => {
       const printed = await printedTelemetryGuidance(state);
@@ -3672,12 +3688,15 @@ describe('lifecycle instance state', () => {
       );
       expect(lines[1]).toMatch(/^Open it: .*station open/);
       expect(lines[2]).toMatch(
-        /^Start another one: {2}(STATION_HOME=~\/station-\d+ .*station start|.*station start --home=".+")$/,
+        /^Start another one: {2}(STATION_HOME=~\/station-\d+ .*station start|.*station start --home=.+)$/,
       );
       expect(spawnChild).not.toHaveBeenCalled();
       expect(readdirSync(TEST_ALT_HOME).sort()).toEqual(before);
     } finally {
+      // Windows deletes no folder that a process still holds.
+      const gone = new Promise((done) => holder.once('exit', done));
       holder.kill('SIGKILL');
+      await gone;
     }
   });
 
@@ -3963,15 +3982,16 @@ describe('lifecycle instance state', () => {
   describe('a supervised start: the supervisor judges, the command passes it on', () => {
     const url = 'http://localhost:3246/api/system/identity';
     const says = 'the last start stood still at “tasks” (40 of 125).';
-    const record = (failures: number, lastAt: number) => ({
+    const record = (failures: number, lastAt: number, crashes?: number) => ({
       version: 1 as const,
       failures,
+      ...(crashes === undefined ? {} : { crashes }),
       firstAt: 1,
       lastAt,
       reason: 'stood-still' as const,
       says: `Failed ${failures}: ${says}`,
     });
-    const waitFor = async (keepTrying: boolean) => {
+    const waitFor = async (keepTrying: boolean | 'on-trial') => {
       vi.useFakeTimers();
       let answering = false;
       let alive = true;
@@ -4023,8 +4043,8 @@ describe('lifecycle instance state', () => {
         die: () => {
           alive = false;
         },
-        fail: (failures: number) => {
-          failed = record(failures, failures * 10);
+        fail: (failures: number, crashes?: number) => {
+          failed = record(failures, failures * 10, crashes);
         },
         pass: (ms: number) => vi.advanceTimersByTimeAsync(ms),
       };
@@ -4074,6 +4094,34 @@ describe('lifecycle instance state', () => {
       start.answer();
       await start.pass(1_000);
       expect(start.settled()).toBe('ok');
+    });
+
+    it('a new version on trial gives up when it crashes at every start, and for nothing else', async () => {
+      const start = await waitFor('on-trial');
+      // Standing still, and a port that somebody has: no word on the version.
+      for (const failures of [8, 9, 10, 11]) {
+        start.fail(failures);
+        await start.pass(60_000);
+      }
+      start.fail(12, 1);
+      await start.pass(1_000);
+      start.fail(13, 2);
+      await start.pass(1_000);
+      expect(start.settled()).toBeNull();
+      start.fail(14, 3);
+      await start.pass(1_000);
+      expect(String(start.settled())).toContain(`Failed 14: ${says}`);
+    });
+
+    it('a service that is no trial goes on after any number of crashes', async () => {
+      const start = await waitFor(true);
+      for (const crashes of [1, 2, 3, 4]) {
+        start.fail(8 + crashes, crashes);
+        await start.pass(60_000);
+      }
+      expect(start.settled()).toBeNull();
+      start.die();
+      await start.pass(60_000);
     });
 
     it('a supervisor that is gone ends the wait at once', async () => {
@@ -4502,6 +4550,54 @@ describe('lifecycle instance state', () => {
     expect(siblingSignals.every((signal) => signal.aborted)).toBe(true);
   });
 
+  it('tells somebody at a terminal after ten seconds, and Ctrl+C ends the wait', async () => {
+    const { lifecycle } = await loadLifecycleModule();
+    vi.useFakeTimers();
+    const listeners = process.listenerCount('SIGINT');
+    const log = vi.fn();
+    let abandoned = false;
+    const starting = (signal: AbortSignal) =>
+      new Promise<void>(() => {
+        signal.addEventListener('abort', () => {
+          abandoned = true;
+        });
+      });
+    const waiting = expect(
+      lifecycle.awaitReadiness([starting], { log }),
+    ).rejects.toThrow('Stopped before Station had started.');
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(log).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(log).toHaveBeenCalledExactlyOnceWith(
+      '⏳ Station is still starting. On a slow computer this can take a few minutes. Ctrl+C stops it.',
+    );
+    expect(process.listenerCount('SIGINT')).toBe(listeners + 1);
+    // Only this wait's listener: the test runner listens too, and ends.
+    process.listeners('SIGINT').at(-1)?.('SIGINT');
+    await waiting;
+    expect(abandoned).toBe(true);
+    expect(process.listenerCount('SIGINT')).toBe(listeners);
+  });
+
+  it('ends the wait when the service that started it ends', async () => {
+    const { lifecycle } = await loadLifecycleModule();
+    const ends = new AbortController();
+    const signals: AbortSignal[] = [];
+    const starting = (signal: AbortSignal) => {
+      signals.push(signal);
+      return new Promise<void>(() => {});
+    };
+    const waiting = expect(
+      lifecycle.awaitReadiness([starting], undefined, ends.signal),
+    ).rejects.toThrow('Stopped before Station had started.');
+    ends.abort();
+    await waiting;
+    expect(signals[0]?.aborted).toBe(true);
+    await expect(
+      lifecycle.awaitReadiness([starting], undefined, ends.signal),
+    ).rejects.toThrow('Stopped before Station had started.');
+  });
+
   it('bounds collectInstanceStatus when both managed identity probes never answer', async () => {
     vi.useFakeTimers();
     ensureDir(TEST_CWD);
@@ -4862,6 +4958,23 @@ describe('clean', () => {
       existsSync(join(TEST_CWD, 'dist-server', 'command-station.js')),
     ).toBe(true);
     expect(existsSync(join(TEST_CWD, 'dist-ui', 'index.html'))).toBe(true);
+  });
+
+  it('has nothing to do for a home that is not there yet, and makes none', async () => {
+    ensurePrebuiltArchive();
+    const { lifecycle } = await loadLifecycleModule();
+
+    await lifecycle.clean({
+      allowDefaultHomeClean: false,
+      force: true,
+      homeSource: '--base',
+      instanceName: 'smoke-a',
+      projectHome: TEST_ALT_HOME,
+      serverPort: 3242,
+      uiPort: 5274,
+    });
+
+    expect(existsSync(TEST_ALT_HOME)).toBe(false);
   });
 
   it('removes only the explicit base directory and leaves the default home intact', async () => {
@@ -5463,6 +5576,33 @@ describe('home backup and restore (#2012)', () => {
     expect(
       readFileSync(join(restored.previousHome!, 'config', 'app.json'), 'utf8'),
     ).toBe('changed');
+  });
+
+  it('says who can read a backup on a drive that keeps nobody out, and makes it', async () => {
+    ensureDir(TEST_CWD);
+    ensureStationHomeSchemaSync(TEST_ALT_HOME);
+    const { lifecycle } = await loadLifecycleModule();
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const backup = (name: string, keepsRights?: () => boolean) =>
+      lifecycle.homeBackup({
+        homeSource: '--base',
+        outputDir: join(TEST_ROOT, name),
+        projectHome: TEST_ALT_HOME,
+        keepsRights,
+      });
+    try {
+      backup('home-backup-kept');
+      expect(said).not.toHaveBeenCalled();
+      const { backupDir } = backup('home-backup-stick', () => false);
+      expect(said.mock.calls).toEqual([
+        [
+          "This drive can't keep others out. Whoever has it can read this backup, with your keys.",
+        ],
+      ]);
+      expect(existsSync(backupDir)).toBe(true);
+    } finally {
+      said.mockRestore();
+    }
   });
 
   it('refuses backup and restore while the selected home is running', async () => {
@@ -6496,7 +6636,20 @@ describe('upgrade', () => {
       vi.stubEnv('STATION_INSTALL_SERVER_PORT', '43141');
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
       try {
-        await lifecycle.upgrade();
+        // Another folder than the installed one: neither is asked about.
+        const asked = vi.fn();
+        await expect(
+          lifecycle.upgrade({ askAbout: asked, namedHome: TEST_ALT_HOME }),
+        ).rejects.toThrow(`This Station's data folder is ${stationHome}, not `);
+        expect(asked).not.toHaveBeenCalled();
+        expect(execFileSync).not.toHaveBeenCalled();
+        expect(existsSync(TEST_ALT_HOME)).toBe(false);
+
+        await lifecycle.upgrade({ askAbout: asked, namedHome: stationHome });
+        expect(asked.mock.calls).toEqual([[stationHome]]);
+        expect(asked.mock.invocationCallOrder[0]).toBeLessThan(
+          execFileSync.mock.invocationCallOrder[0],
+        );
 
         expect(execFileSync).toHaveBeenCalledWith(
           ...expectedPackagedInstaller(release),
@@ -7053,6 +7206,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     backendNavigationPrefixes?: string[];
     readinessFile?: string;
     startRecordFile?: string;
+    updateRecord?: { file: string; id?: string };
     identity?: {
       instanceId: string;
       sha: string;
@@ -7094,6 +7248,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
         lifecycle.UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
       readinessFile: opts?.readinessFile,
       startRecordFile: opts?.startRecordFile,
+      updateRecord: opts?.updateRecord,
       identity: opts?.identity,
       internalApiToken:
         opts?.internalApiToken ?? 'test-only-internal-api-token',
@@ -7730,6 +7885,100 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       expect(page).toContain('<p>It stood still at &#60;tasks&#62;.</p>');
       writeFileSync(startRecordFile, 'not json');
       expect(await said()).toBeUndefined();
+    }, 15_000);
+
+    it('names the update it is on trial for, on the readiness answer alone', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(answerIdentityAfter(0));
+      const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+      const file = join(uiDir, 'service-state.json');
+      const write = (update: object) =>
+        writeFileSync(file, JSON.stringify({ protocol: 1, update }));
+      const pending = {
+        id,
+        requestId: '7c9e6679-7425-40de-944b-e07fc1f90ae7',
+        fromVersion: '1.0.0',
+        targetVersion: '1.1.0',
+        status: 'pending',
+        phase: 'trial',
+        attempts: 1,
+        startedAt: '2026-12-26T19:18:20.081Z',
+        lastStart: 'It ended by itself.',
+        at: { step: 'tasks', done: 40, total: 125 },
+      };
+      write(pending);
+      serverModule = await startServer({
+        readinessFile,
+        identity,
+        updateRecord: { file, id },
+      });
+      const update = {
+        requestId: pending.requestId,
+        fromVersion: '1.0.0',
+        targetVersion: '1.1.0',
+        phase: 'trial',
+        attempts: 1,
+        at: { step: 'tasks', done: 40, total: 125 },
+      };
+      // It answers already, and is not final yet.
+      expect(await (await readiness()).json()).toEqual({
+        ready: true,
+        status: 'ready',
+        update,
+      });
+      await new Promise<void>((r) => {
+        upstream!.close(() => r());
+        (upstream as import('node:http').Server).closeAllConnections();
+      });
+      upstream = null;
+      // Exactly these six: no reason, time or path without a sign-in.
+      expect(
+        ((await (await readiness()).json()) as { update: object }).update,
+      ).toEqual(update);
+      for (const other of [
+        { ...pending, status: 'committed' },
+        { ...pending, id: pending.requestId },
+      ]) {
+        write(other);
+        expect(await (await readiness()).json()).not.toHaveProperty('update');
+      }
+      writeFileSync(file, 'not json');
+      expect(await (await readiness()).json()).not.toHaveProperty('update');
+    }, 15_000);
+
+    it('names the update it is being stopped for, also when it does not answer that', async () => {
+      const readinessFile = declareReady();
+      await startUpstream(answerIdentityAfter(0));
+      const file = join(uiDir, 'service-state.json');
+      const pending = {
+        id: '0f8fad5b-d9cb-469f-a165-70867728950e',
+        fromVersion: '1.0.0',
+        targetVersion: '1.1.0',
+        status: 'pending',
+        phase: 'stopping',
+        attempts: 0,
+      };
+      const said = async (update: object) => {
+        writeFileSync(file, JSON.stringify({ protocol: 1, update }));
+        return ((await (await readiness()).json()) as { update?: object })
+          .update;
+      };
+      // The version that ran for long, which no update brought.
+      serverModule = await startServer({
+        readinessFile,
+        identity,
+        updateRecord: { file },
+      });
+      const { id: _id, status: _status, ...told } = pending;
+      expect(await said(pending)).toEqual({ requestId: null, ...told });
+      expect(await said({ ...pending, at: { step: 'silent' } })).toEqual({
+        requestId: null,
+        ...told,
+        at: { step: 'silent' },
+      });
+      // Another version's trial is not its to tell.
+      expect(await said({ ...pending, phase: 'trial' })).toBeUndefined();
+      expect(await said({ ...pending, status: 'failed' })).toBeUndefined();
     }, 15_000);
 
     it('says recovering, not starting, once the host has answered', async () => {
@@ -8592,19 +8841,8 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     const addr = upstream.address();
     upstreamPort = typeof addr === 'object' && addr ? addr.port : 0;
 
-    // Monkey-patch a near-instant timeout for this test only, mirroring the
-    // real request options shape uiRequestHandler passes to http.request —
-    // the real PROXY_UPSTREAM_TIMEOUT_MS (30s) would make this test slow.
-    const originalRequest = http.request.bind(http);
-    const patchedHttp = {
-      ...http,
-      request: (
-        options: import('node:http').RequestOptions,
-        cb?: (res: import('node:http').IncomingMessage) => void,
-      ) => originalRequest({ ...options, timeout: 100 }, cb),
-    };
-    const patchedHandler = lifecycle.uiRequestHandler({
-      http: patchedHttp as unknown as typeof import('node:http'),
+    const handler = lifecycle.uiRequestHandler({
+      http,
       crypto: await import('node:crypto'),
       fs,
       path,
@@ -8614,8 +8852,14 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
       upstreamPort,
       backendPrefixes: lifecycle.UI_PROXY_BACKEND_PREFIXES,
       internalApiToken: 'test-only-internal-api-token',
+      waitLimits: {
+        idleMs: 100,
+        probeEveryMs: 20,
+        silenceMs: 100,
+        totalMs: 400,
+      },
     });
-    const server = http.createServer(patchedHandler);
+    const server = http.createServer(handler);
     await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
     const addr2 = server.address();
     const port = typeof addr2 === 'object' && addr2 ? addr2.port : 0;
@@ -9278,8 +9522,10 @@ describe('buildUiServerScript output runs as a real standalone node process (cod
 
       const staticRes = await request('/');
       expect(staticRes.status).toBe(200);
-      // No apiBaseOverride: the served shell carries no inline bootstrap.
-      expect(staticRes.body).toBe('<head></head><body>real-spawn-app</body>');
+      // No apiBaseOverride: the shell gets the start file's watch and nothing else.
+      expect(staticRes.body.replace(/ nonce="[^"]+"/, '')).toBe(
+        `<head>${lifecycle.buildUiBootstrapScript({})}</head><body>real-spawn-app</body>`,
+      );
 
       const proxiedRes = await request('/api/system/status');
       expect(proxiedRes.status).toBe(200);
@@ -9499,6 +9745,8 @@ describe('buildUiServerScript output runs as a real standalone node process (cod
             await expect(response.json()).resolves.toEqual({
               ready: false,
               status: 'unavailable',
+              // A web server of its own, which no Station has answered yet.
+              starting: true,
             });
             expect(observedCredentials).toHaveLength(4);
           } finally {
@@ -9599,7 +9847,14 @@ describe('buildUiServerScript output runs as a real standalone node process (cod
       const nonce = /<script nonce="([^"]+)">/.exec(body)?.[1];
       expect(nonce).toBeTruthy();
       expect(body).toBe(
-        `<head><script nonce="${nonce}">window.__API_BASE__="http://example-override:9999";document.currentScript.remove()</script></head><body>app</body>`,
+        `<head>${lifecycle
+          .buildUiBootstrapScript({
+            apiBaseOverride: 'http://example-override:9999',
+          })
+          .replace(
+            '<script>',
+            `<script nonce="${nonce}">`,
+          )}</head><body>app</body>`,
       );
       expect(res.headers.get('content-security-policy')).toContain(
         `'nonce-${nonce}'`,
@@ -9634,10 +9889,12 @@ describe('buildUiServerScript (injection-conditional API base)', () => {
       lifecycle.buildUiBootstrapScript({
         apiBaseOverride: 'http://example-override:9999',
       }),
-    ).toBe(
-      '<script>window.__API_BASE__="http://example-override:9999";document.currentScript.remove()</script>',
+    ).toMatch(
+      /^<script>window\.__API_BASE__="http:\/\/example-override:9999";document\.currentScript\.remove\(\);/,
     );
-    expect(lifecycle.buildUiBootstrapScript({})).toBe('');
+    expect(lifecycle.buildUiBootstrapScript({})).toMatch(
+      /^<script>document\.currentScript\.remove\(\);/,
+    );
   });
 });
 
@@ -10168,6 +10425,12 @@ describe('lifecycle build + restart ergonomics', () => {
         windowsHide: true,
       });
       realExecFileSync('icacls', [logFile, '/grant', '*S-1-1-0:R'], {
+        encoding: 'utf8',
+        windowsHide: true,
+      });
+      // What an administrator's program writes belongs to the Administrators.
+      // An earlier start of Station made this one, so it is the person's own.
+      realExecFileSync('icacls', [logFile, '/setowner', userInfo().username], {
         encoding: 'utf8',
         windowsHide: true,
       });

@@ -19,8 +19,6 @@ import {
   useTranscriptChildrenForCalls,
 } from './transcript-child-work';
 
-export { subagentSummaryPreview } from './DelegatedWorkCard';
-
 /** The shell command a spawning tool call ran, when it carried one. */
 function commandOf(part: ToolCallLike | undefined): string | undefined {
   const input = part?.input ?? part?.args;

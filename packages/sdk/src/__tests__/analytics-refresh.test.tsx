@@ -6,7 +6,10 @@ import { expect, test, vi } from 'vitest';
 import { StationHttpError } from '../client/http';
 import { resetPublicStationCapabilities } from '../client/publicStationCapabilities';
 import { useUsageQuery } from '../query-domains/analytics';
-import { usePairedDevicesQuery } from '../query-domains/devicePairingRequests';
+import {
+  usePairedDeviceInventoryQuery,
+  usePairedDevicesQuery,
+} from '../query-domains/devicePairingRequests';
 import { useStationUsageQuery } from '../query-domains/stationUsage';
 import {
   fetchUsageRollup,
@@ -293,6 +296,45 @@ test('usage observers retain a genuine fetch transport rejection', async () => {
     view.unmount();
     client.clear();
     vi.useRealTimers();
+    fetch.mockReset();
+  }
+});
+
+test('the scoped inventory keeps login answers without sharing them with a different reader', async () => {
+  const client = new QueryClient();
+  const loginAnswers = [
+    { login: 'sam@example.test', decision: 'keep', preparedDeviceIds: [] },
+  ];
+  fetch
+    .mockReset()
+    .mockResolvedValueOnce(
+      Response.json({
+        devices: [],
+        loginAnswers,
+        stationLogin: 'host@example.test',
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ devices: [] }));
+  const view = renderHook(
+    (authorityKey: string) =>
+      usePairedDeviceInventoryQuery({
+        apiBase: 'https://studio.test',
+        authorityKey,
+      }),
+    { initialProps: 'owner', wrapper: wrapperFor(client) },
+  );
+  try {
+    expect((await view.result.current.refetch()).data).toEqual({
+      devices: [],
+      stationLogin: 'host@example.test',
+      loginAnswers,
+    });
+    view.rerender('member');
+    expect(view.result.current.data).toBeUndefined();
+    expect((await view.result.current.refetch()).data).toEqual({ devices: [] });
+  } finally {
+    view.unmount();
+    client.clear();
     fetch.mockReset();
   }
 });

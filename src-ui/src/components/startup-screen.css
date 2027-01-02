@@ -1,3 +1,4 @@
+@import url("../fonts.css");
 @import url("@kontourai/ui/fonts.css");
 @import url("@kontourai/ui/tokens.css");
 /* The selected color theme's surfaces, so the splash paints in it. */
@@ -20,6 +21,16 @@
 }
 
 .station-startup {
+  /* Match the canvas fit in startup-animation.ts. Reserve 112px below
+     center at full size (48 for the mark, 36 to the track, 28 to the text). */
+  --startup-stage-top: calc(
+    50% +
+    clamp(
+      11.2px,
+      min((100vw - 48px) * 112 / 290, (100dvh - 64px) * 112 / 256),
+      112px
+    )
+  );
   position: fixed;
   inset: 0;
   background: var(--k-bg);
@@ -65,9 +76,11 @@
   display: none;
 }
 
-.station-startup__message {
+.station-startup__message,
+.station-startup [data-startup-waiting] {
+  margin: 0;
   position: absolute;
-  top: var(--startup-stage-top, calc(50% + var(--k-space-6) * 4));
+  top: var(--startup-stage-top);
   left: max(var(--k-space-5), env(safe-area-inset-left));
   right: max(var(--k-space-5), env(safe-area-inset-right));
   text-align: center;
@@ -76,14 +89,17 @@
   animation: station-startup-stage var(--motion-slow) var(--ease-out) both;
 }
 
+/* A start whose files have not arrived says that instead of its step. */
+.station-startup:has([data-startup-waiting]) .station-startup__message {
+  display: none;
+}
+
 @keyframes station-startup-stage {
   from {
     opacity: 0;
-    transform: translateY(var(--k-space-1));
   }
   to {
     opacity: 1;
-    transform: translateY(0);
   }
 }
 

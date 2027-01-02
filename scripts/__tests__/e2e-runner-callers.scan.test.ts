@@ -6,6 +6,7 @@ import {
   getSpecsForSuite,
   PR_BROWSER_SMOKE_CONTRACT,
 } from '../../tests/e2e-manifest.mjs';
+import { journeyPlan, suiteCommands } from '../browser-journeys.mjs';
 import { resolveE2ERunnerSelection } from '../lib/e2e-runner-options.mjs';
 
 // What the workflows really run in a browser. Two things went unnoticed for
@@ -17,7 +18,14 @@ const NOT_RUN = 'tests/e2e-not-run-by-a-workflow.json';
 
 type Workflow = {
   on?: string | string[] | Record<string, unknown>;
-  jobs?: Record<string, { steps?: { run?: string }[] }>;
+  jobs?: Record<
+    string,
+    {
+      steps?: { run?: string }[];
+      env?: { BUCKETS?: string };
+      strategy?: { matrix?: { buckets?: string[] } };
+    }
+  >;
 };
 type NotRun = {
   before: string[];
@@ -102,10 +110,33 @@ const startsByItself = ({ on }: Workflow) =>
     // Another workflow calls a `workflow_call` one; its own triggers count.
     .some((event) => !['workflow_dispatch', 'workflow_call'].includes(event));
 
+function journeyGroups(document: Workflow) {
+  return Object.values(document.jobs ?? {}).flatMap((job) => {
+    if (
+      !job.steps?.some((step) =>
+        step.run?.includes('node .main/scripts/browser-journeys.mjs run'),
+      )
+    )
+      return [];
+    const buckets = job.env?.BUCKETS;
+    if (!buckets) throw new Error('Browser journeys job has no BUCKETS');
+    if (buckets !== '${{ matrix.buckets }}') return [buckets];
+    return job.strategy?.matrix?.buckets ?? [];
+  });
+}
+
 function specsRunBy(workflows: { document: Workflow; shell: string }[]) {
   const run = new Set<string>();
   for (const { document, shell } of workflows) {
     if (!startsByItself(document)) continue;
+    const groups = journeyGroups(document);
+    if (groups.length) {
+      const read = (path: string) => readFileSync(path, 'utf8');
+      const manifest = journeyPlan(read('tests/e2e-manifest.mjs'), read);
+      for (const group of groups)
+        for (const args of suiteCommands(manifest, group))
+          for (const spec of select(args)) run.add(spec);
+    }
     const { calls, specs } = browserRuns(shell);
     for (const spec of [...specs, ...calls.flatMap(select)]) run.add(spec);
     // The PR smoke suite adds these itself when their files change.
@@ -181,7 +212,7 @@ describe('a browser spec that no workflow runs', () => {
 
   it('has a reason and an owner, unless it is one of the old ones', () => {
     // The old ones may only become fewer: lower this with the list.
-    expect(before).toHaveLength(168);
+    expect(before).toHaveLength(42);
     expect(new Set([...before, ...Object.keys(exceptions)]).size).toBe(
       before.length + Object.keys(exceptions).length,
     );

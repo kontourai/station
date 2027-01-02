@@ -39,7 +39,7 @@
    transcript they read as specks on the text. They stay in open sky: a
    window's layer draws them only inside the page's area, the toolbar, the
    sidebar and the docks left out (`--station-open-sky`, WorkspaceLandscape),
-   where a wide window's content column stands on the page colour
+   where a wide window's page stands on the page colour
    (visual-css.ts) and covers them. A dock's own layer has no open sky, and a
    phone's page veil spans the window, so neither draws them. */
 .station-sky__stars {
@@ -122,6 +122,8 @@
 
 [data-theme="light"] .chat-dock__workspace:has(> .workspace-landscape) {
   --station-transcript-dim: 0%;
+  /* A light list stays white rather than taking the page's tint. */
+  --station-list-cover: var(--k-panel);
 }
 
 .chat-dock__workspace > .workspace-landscape {

@@ -19,6 +19,7 @@ import { AsyncEventQueue } from '../../providers/sessions/async-event-queue.js';
 import { AgentPolicyService } from '../../services/agents/agent-policy-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
 import { FlowRunService } from '../../services/flow/flow-run-service.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { FileDelegationAttemptClaimStore } from '../../services/orchestration/delegation-attempt-claim-store.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
@@ -245,7 +246,8 @@ function installCurrentStationFetch(): void {
   });
 }
 
-const OWNER = 'human:test:delegator';
+// A delegated child runs for the person who delegates: the Station's owner.
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 
 /**
  * The incident, end to end through the continue path a `station chat`

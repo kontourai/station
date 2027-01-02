@@ -133,7 +133,6 @@ export function SettingsOverview({
     ),
   };
   const deviceValues = {
-    'Show estimates': device.showEstimatedCosts ? 'On' : 'Off',
     Notifications: features.pushNotificationsEnabled ? 'Push on' : 'Push off',
     'Keyboard shortcuts': Object.keys(device.shortcutOverrides ?? {}).length
       ? 'Customized'
@@ -143,11 +142,7 @@ export function SettingsOverview({
       left: 'Dock on the left',
       right: 'Dock on the right',
     }[dockPosition ?? device.dockSlotPlacement],
-    Sounds: Object.values(features.notificationSounds ?? {}).some(
-      (sound) => sound !== 'none',
-    )
-      ? 'On'
-      : 'Off',
+    Sounds: features.notificationSounds.enabled ? 'On' : 'Off',
     Voice: !device.sttProvider
       ? 'Dictation not set up'
       : device.sttProvider === SPEECH_OFF
@@ -256,10 +251,14 @@ function CustomizeSummary() {
   const { data: agents, catalogState } = useAgentsQuery();
   const { data: providers } = useModelConnectionsQuery();
   const { data: tools } = useIntegrationsQuery();
+  const ready = agents?.filter((agent) => agentRunnability(agent).runnable);
   const counts = [
-    agents &&
+    ready &&
       catalogState !== 'reconciling' &&
-      `${plural(agents.filter((agent) => agentRunnability(agent).runnable).length, 'agent')} ready`,
+      // Ready is only counted once every engine has answered.
+      (ready.some((agent) => agent.readiness)
+        ? plural(agents?.length ?? 0, 'agent')
+        : `${plural(ready.length, 'agent')} ready`),
     providers && plural(providers.length, 'provider'),
     tools && plural(tools.length, 'tool server'),
   ];

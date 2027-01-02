@@ -764,7 +764,10 @@ confirmation and requires reviewing the new generation.
 
 POST `/<recipientId>/read` on the same API takes a UTC `from`/`to` window,
 optional `pageSize` (1–100), and cursor plus snapshot for later pages. It refuses
-until source confirmation exists. The reader first checks an unauthenticated
+until source confirmation exists. Before each connection Station resolves the
+source name and connects only to the public address it checked. If any answer
+is private, loopback or link-local, Station sends nothing and returns
+`403 recipient_source_private_address`. The reader first checks an unauthenticated
 Station handshake over the approved HTTPS origin; an identity mismatch sends no
 credential. Only then does Core send the private narrow credential and delivery
 proof to that source's export leaf. Redirects and HTTP fallback are refused.
@@ -941,17 +944,15 @@ table to page through five groups at a time. On phones each value has its own
 label. **View receipts** opens individual records with separate reported costs
 and published-rate estimates. Open **Rate source** for tariff and route details.
 A reported amount comes from a usage record. An estimate needs token counts and
-matching rates. **Show estimates** controls visibility on this device. No engine
+matching rates. **Show estimates** controls whether estimates appear. No engine
 supplies a subscription fee allocation in this view. For actual charges, check
 the provider account.
 
 Enable the **Usage views** Feature Preview in Settings to switch between
 daily, model, provider and project views for this Station. The separate
-**Usage by agent** preview adds the Agent grouping. Use **New view** to save
-your period, measure, grouping, engine split, project filter and chart or
-table choice as a tab on this device. Each person has separate tabs for each
-Station, and re-pairing preserves them. While **Usage by agent** is off, saved
-Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
+**Usage by agent** preview adds the Agent grouping. Choose a period, then use
+**Show**, **Over**, **Split by** and **Filter** to adjust the current view.
+Switching tabs keeps the period and resets the other filters.
 
 With **Station Fleet** enabled, open **Delegated runs** in Profile, the
 Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
@@ -974,9 +975,11 @@ provider allowance read. Muse Code uses its native account read. The plan
 describes the account today. Recorded costs and estimates describe usage in
 the selected period.
 
-Use **Show estimates** in Monitoring → Usage or **Show estimated costs** in
-Settings → This device → Chat to hide estimated amounts on this device. Engine
-account activity, Profile insights, and Project Usage share this setting. Estimated amounts are marked **est.**
+Use **Show estimates** in Monitoring → Usage or open **Settings → Chat →
+Under each answer**, choose **Customize** and change **Estimated costs**.
+This choice follows your account on this Station. Without a personal account,
+it stays on this device. Engine account activity, Profile insights and Project
+Usage share this setting. Estimated amounts are marked **est.**
 Reported amounts keep their original currency or unit. When the header
 allowance preview is on, open the Station capsule to see the same provider
 allowance readings as Usage account meters.
@@ -1143,7 +1146,7 @@ is attribution, never a grant or a claim of personal lifetime totals.
 | Muse serve | Model-call input/output/cache figures, emitted as per-turn usage; the session's USD cost from `cumulative.cost` when Muse priced every call; context occupancy and window from `session/contextUsage` | Tokens use the wire `usage` object rather than `cumulative`; a `partial` cost is a lower bound and is not published; live 1.4.20 sent both a priced cost and the context window (1.4.18 on the probed provider sent no cost); child-work usage stays a separate projection |
 | Muse stdio | Completed work and other reported lifecycle facts | Its envelope supplies no token-usage event |
 | GitHub Copilot (SDK) engine (Feature Preview) | Input/output tokens of each model call, a subagent's calls included, plus cache read/write and reasoning tokens when reported, from `assistant.usage`, summed as per-turn usage | No cost figure: the SDK's `cost` is an experimental billing multiplier, not spend |
-| ACP, including ACP-backed engines | Reported context occupancy/window, an engine's own context percentage, costs in the engine's own unit, and per-turn tokens from the prompt answer's `usage` for an engine recorded reporting them (Antigravity) | Occupancy is not consumed tokens; a reported cost (an ISO currency or a vendor unit such as credits) is shown in conversation statistics as reported, one total per unit, never converted to USD, and usage receipts do not include it |
+| ACP, including ACP-backed engines | Reported context occupancy/window, an engine's own context percentage, costs in the engine's own unit, and per-turn tokens from the prompt answer's `usage` for an engine recorded reporting them (Antigravity) | Occupancy is not consumed tokens; a reported cost (an ISO currency or a vendor unit such as credits) is shown in Details › Usage as reported, one total per unit, never converted to USD, and usage receipts do not include it |
 | Station agent / direct model-provider chat | Saved messages and their recorded usage/estimates | Canonical relay joins use saved messages as primary; overlapping engine activity is separately disclosed |
 
 OpenCode native step model observations are available on local usage receipts.
@@ -1248,7 +1251,7 @@ for capture provenance, current-authority checks and measurement limits.
 **Breakdown** is closed. Expand it to see this chat, its subagents and
 delegated tasks, with each task’s figures and whether they count toward
 the total. A measured zero stays visible. If the only cost is an estimate
-and you turn off **Show estimated costs**, the total says **Estimates hidden**.
+and you turn off **Estimated costs**, the total says **Estimates hidden**.
 
 Station reads the [conversation usage tree](../reference/session-api.md#conversation-usage-tree-get-conversationsconversationidusage-tree)
 and applies [these counting rules](../../packages/shared/src/thread-usage-tree.ts).
@@ -1969,7 +1972,8 @@ contract a producer implements:
    [API reference](../reference/api.md#telemetry-ingest) gives the remedy).
 5. **Rotation.** Create a new token, point the producer at it, then revoke the
    old one with `station telemetry producers revoke <name>`. Revocation and
-   expiry take effect on the next request.
+   expiry take effect on the next request. A token made from a paired device
+   also ends when that device is removed or given another owner.
 
 Session, conversation, trace, tool-call and event ids, the agent slug and the
 engine a producer reports are stored as `producer:<token name>:<value>`, so a
@@ -1986,7 +1990,11 @@ nothing and is refused on every other route.
 ### Consuming Events
 
 **Live stream:** `GET /monitoring/events` without a time bound streams current
-events. It does not provide the canonical orchestration stream's durable replay
+events. Station rechecks the caller's identity and access before each row and
+ends the stream if either changes. Only the operator in person may select
+another person's rows with `userId` or `x-user-id`. An agent reads its Session
+owner's rows. Members see no Station-wide Agent roster or metrics.
+The stream does not provide the canonical orchestration stream's durable replay
 contract. The Monitoring view subscribes through its own context and filters
 its projection.
 

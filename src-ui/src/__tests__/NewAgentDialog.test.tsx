@@ -135,7 +135,10 @@ vi.mock('../views/agent-editor/AgentOverview', () => ({
   AgentProjectAvailability: () => null,
   audienceWords: () => 'Only you',
 }));
-vi.mock('../components/icons/AgentIcon', () => ({ AgentIcon: () => null }));
+vi.mock('../components/icons/AgentIcon', async (original) => ({
+  ...(await original<typeof import('../components/icons/AgentIcon')>()),
+  AgentIcon: () => null,
+}));
 
 function RoutedEditor() {
   const path = useNavigation((target) => target.pathname);
@@ -232,7 +235,7 @@ test('Runs on starts as the new-chat default, and falls back to the first runnab
   expect(screen.queryByText(/Same as new chats/)).toBeNull();
   expect(
     within(screen.getByRole('dialog', { name: 'New agent' })).getByText(
-      /Claude Code · Claude subscription · fixture-model/,
+      /Claude Code · Claude subscription · Fixture Model/,
     ),
   ).toBeTruthy();
 });

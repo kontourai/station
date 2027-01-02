@@ -27,26 +27,20 @@ export const DEFAULT_MAX_STEPS = 200;
 /** An authored Agent cap wins over the configured fallback. */
 export function resolveMaxSteps(opts: {
   specMaxSteps?: number | null;
-  defaultMaxTurns?: number;
 }): number {
-  return opts.specMaxSteps || opts.defaultMaxTurns || DEFAULT_MAX_STEPS;
+  return opts.specMaxSteps || DEFAULT_MAX_STEPS;
 }
 
 /** Cap for Station's current framework, preserving its built-in default when unset. */
 export function resolveStationRunMaxSteps(
-  config: Pick<AppConfig, 'runtime' | 'defaultMaxTurns'>,
+  config: Pick<AppConfig, 'runtime'>,
   {
     specMaxSteps,
     builtin = false,
   }: { specMaxSteps?: number | null; builtin?: boolean } = {},
 ): number | undefined {
-  if (config.runtime === 'strands') return undefined;
-  return builtin
-    ? config.defaultMaxTurns || undefined
-    : resolveMaxSteps({
-        specMaxSteps,
-        defaultMaxTurns: config.defaultMaxTurns,
-      });
+  if (config.runtime === 'strands' || builtin) return undefined;
+  return resolveMaxSteps({ specMaxSteps });
 }
 
 /** Default Ollama server base URL. */

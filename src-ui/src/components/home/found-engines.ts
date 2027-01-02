@@ -39,6 +39,8 @@ type FoundEngineStep =
   | 'add'
   /** Found, and turned off: the row says so and how to turn it on. */
   | 'off'
+  /** The connection exists but its readiness check has not answered. */
+  | 'waiting'
   /** Found, with a state the row can only describe (failing, …). */
   | 'other';
 
@@ -145,7 +147,10 @@ function fromConnection(connection: AgentConnectionView): FoundEngine {
     };
   return {
     ...base,
-    step: health.verdict === 'off' ? 'off' : 'other',
+    step:
+      health.verdict === 'off' || health.verdict === 'waiting'
+        ? health.verdict
+        : 'other',
     ...(health.reason ? { detail: health.reason } : {}),
   };
 }

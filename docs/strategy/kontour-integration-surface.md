@@ -8,6 +8,7 @@ a sibling checkout or a package asset does not establish an importable API.
 
 | Responsibility | Current Station owner |
 | --- | --- |
+| Skill enrollment | [Skill inventory and cutover](../design/skill-package-inventory.md) and [Skills](../user/skills.md) |
 | Flow execution and evidence | [Flow run service](../../src-server/services/flow/flow-run-service.ts) and [Evidence, reviews and gates](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates) |
 | Repository readiness | [Veritas for Station](../../.veritas/README.md) and [Evidence, reviews and gates](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates) |
 | Knowledge records and source observation | [Knowledge guide](../guides/knowledge.md) and the Knowledge branch of the [module map](../architecture/module-map.md) |
@@ -233,6 +234,10 @@ requested access and workflow without granting access or running any stages.
 The separate [rehearsal preview](../user/settings.md#factory-runs-rehearsal)
 loads `./open-factory-plan` on an authorized request. Station enforces its
 read-only host limits and operator gates. The host runs no model.*
+
+*Version note (2026-12-28). Station pins `@kontourai/flow-agents@11.5.1`
+with Flow 6.0.1. Both patches retry renaming a busy run ticket while a completed
+session is recorded.*
 
 - Four policy classes as canonical scripts under `scripts/hooks/`: `workflow-steering.js` (non-blocking context injection), `quality-gate.js` (post-write lint/format), `stop-goal-fit.js` (blocking with `FLOW_AGENTS_GOAL_FIT_STRICT=true`), `config-protection.js` (blocking on protected config writes).
 - Two invocation forms; **Form 2 (native import) is Station's path**: `const {run} = require('.../config-protection.js'); run(rawJson, {truncated, maxStdin})` → string or `{exitCode, stderr?, stdout?}`. The Strands TS adapter (`integrations/strands-ts/src/policy.ts`, `PolicyGate.checkToolCall`) is the reference for native embedding with fail-open fallback.

@@ -34,6 +34,11 @@ import {
   ENVIRONMENTS_UNAVAILABLE_NOTICE,
   MISSING_ENVIRONMENT_NOTICE,
 } from '../../utils/executionPlacementNotices';
+import {
+  modelDisplayLabel,
+  modelOptionLabel,
+} from '../../utils/modelCapabilities';
+import { mayTakeWork, waitLabel } from '../../utils/readiness-wait';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { Button } from '../Button';
@@ -76,6 +81,8 @@ type TargetOption = {
   name: string;
   detail: string;
   ready: boolean;
+  /** Its engine has not answered yet, in words. */
+  wait?: string;
   unavailableReason?: string;
   defaultModel?: string;
   models: DelegationTargetOption['models'];
@@ -253,7 +260,8 @@ export function DelegationLauncher({
       value: `agent:${option.id}`,
       name: option.name,
       detail: 'Agent',
-      ready: option.ready,
+      ready: mayTakeWork(option),
+      wait: waitLabel(option),
       unavailableReason: option.unavailableReason,
       defaultModel: option.defaultModel,
       models: option.models,
@@ -474,11 +482,7 @@ export function DelegationLauncher({
       : selectedTarget?.defaultModel) ||
     '';
   const resolvedModelName = resolvedModelId
-    ? (targetModels.find(
-        (option) =>
-          option.id === resolvedModelId ||
-          option.originalId === resolvedModelId,
-      )?.name ?? resolvedModelId)
+    ? modelDisplayLabel(resolvedModelId, targetModels)
     : null;
   const missingDestination =
     environmentId !== 'current' && !selectedEnvironment && !selectedPeer;
@@ -981,7 +985,11 @@ export function DelegationLauncher({
                         disabled={!option.ready}
                       >
                         {option.name} — {option.detail}
-                        {!option.ready ? ' (unavailable)' : ''}
+                        {!option.ready
+                          ? ' (unavailable)'
+                          : option.wait
+                            ? ` (${option.wait})`
+                            : ''}
                       </option>
                     ))}
                   </select>
@@ -1062,7 +1070,7 @@ export function DelegationLauncher({
                   <datalist id="delegation-launcher-models">
                     {targetModels.map((option) => (
                       <option key={option.id} value={option.id}>
-                        {option.name}
+                        {modelOptionLabel(option)}
                       </option>
                     ))}
                   </datalist>

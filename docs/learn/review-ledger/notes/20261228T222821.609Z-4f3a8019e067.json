@@ -1,0 +1,13 @@
+{
+  "revision": "032a2a1849f260ece30bafda20737def2fed1a98",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the six filled composer scenes. They check the position and fit of the Agent and model in the closed control. The capture still uses the same motion preference and animation handling. Earlier motion measurements retain their original scope.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The six filled composer scenes check Station before Mini, the accessible name, icon, text fit and alignment with Start. The shared capture and audit steps still run separately. Successful captures at the two phone widths still report a label mismatch, as the guide distinguishes capture from product checks.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked that the sample automation still takes its schedule from createSampleWorkspaceSeed().firstRun. The new assertions read the filled composer control and leave the sample selection and shared exports unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the separate Privacy scenes on desktop and mobile. They still cover the Home question, Privacy and sharing settings, and usage numbers with Do Not Track using controlled routes. The filled composer assertions leave those routes and checks unchanged.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -286,17 +286,36 @@ test.describe('Agents list at 390px', () => {
       list!.x + list!.width / 2,
       list!.y + list!.height / 2,
     );
+    // To the end of the list first, then back or on in small steps, as a
+    // reader does: rows below this one can carry it behind the top bar.
     await page.mouse.wheel(0, 2000);
+    // wheel() returns before Chromium applies the scroll. The row can
+    // still be clear of the toolbar at its original position.
+    const scrollport = page.locator('.content-view');
     await expect
-      .poll(async () => {
-        const row = await action.boundingBox();
-        const dock = await page.locator('#chat-dock').boundingBox();
-        return row!.y + row!.height <= dock!.y;
-      })
-      .toBe(true);
-    const box = await action.boundingBox();
-    const dockBox = await dock.boundingBox();
-    expect(box!.y + box!.height).toBeLessThanOrEqual(dockBox!.y);
+      .poll(() =>
+        scrollport.evaluate(
+          (view) => view.scrollHeight - view.clientHeight - view.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
+    const topBar = page.locator('.app-toolbar');
+    await expect(async () => {
+      const row = (await action.boundingBox())!;
+      const bar = (await topBar.boundingBox())!;
+      const dockTop = (await dock.boundingBox())!.y;
+      const above = row.y < bar.y + bar.height;
+      const below = row.y + row.height > dockTop;
+      if (above || below) await page.mouse.wheel(0, above ? -60 : 60);
+      expect({ above, below }).toEqual({ above: false, below: false });
+    }).toPass({ intervals: [100], timeout: 10_000 });
+    // The whole name is on screen between the top bar and the dock.
+    const box = (await action.boundingBox())!;
+    const bar = (await topBar.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+    expect(box.y + box.height).toBeLessThanOrEqual(
+      (await dock.boundingBox())!.y,
+    );
     expect(
       await action.evaluate((element) => {
         const box = element.getBoundingClientRect();
@@ -339,12 +358,19 @@ test.describe('Agents list at 390px', () => {
 
     const runsOn = agentRow(page, name).locator('.agents-list__runs-on');
     await expect(runsOn).toBeVisible();
+    const engine = runsOn.getByText('Engine unavailable', { exact: true });
     expect(
-      await runsOn.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return [style.whiteSpace, style.textOverflow];
+      await engine.evaluate((element) => {
+        const text = [...element.childNodes].find(
+          (node) =>
+            node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        if (!text) throw new Error('Missing engine label');
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getClientRects().length;
       }),
-    ).toEqual(['nowrap', 'ellipsis']);
+    ).toBe(1);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,

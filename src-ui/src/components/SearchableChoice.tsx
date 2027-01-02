@@ -4,7 +4,7 @@ import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from './ResponsiveDialogSurface';
-import { Empty } from './state';
+import { Empty, LastingState } from './state';
 import './ChoiceMenu.css';
 import './control-surfaces.css';
 import './SearchableChoice.css';
@@ -128,7 +128,7 @@ export function SearchableChoice({
           event.preventDefault();
           setOpen(true);
         }}
-        className={`choice-trigger searchable-choice__trigger${label ? ' choice-trigger--field' : ''}`}
+        className={`choice-trigger searchable-choice__trigger${id === undefined ? '' : ' choice-trigger--field'}`}
       >
         {trigger ?? <span className="choice-menu__value">{current}</span>}
         <ArrowDownGlyph className="choice-caret" />
@@ -188,11 +188,13 @@ export function SearchableChoice({
                   <span className="searchable-choice__text">
                     <span className="searchable-choice__label">
                       {option.label}
-                      {option.note && (
-                        <span className="searchable-choice__note">
-                          {option.note}
-                        </span>
-                      )}
+                      <LastingState>
+                        {option.note && (
+                          <span className="searchable-choice__note">
+                            {option.note}
+                          </span>
+                        )}
+                      </LastingState>
                     </span>
                     {option.detail && (
                       <span className="searchable-choice__detail">

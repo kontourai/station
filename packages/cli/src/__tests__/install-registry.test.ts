@@ -77,6 +77,10 @@ describe('install-registry helpers', () => {
       const appConfig = JSON.parse(
         readFileSync(join(home, 'config', 'app.json'), 'utf-8'),
       );
+      expect(appConfig).toMatchObject({
+        defaultModel: '',
+        firstRun: { status: 'pending' },
+      });
       expect(appConfig.registryUrl).toBe(
         'https://example.invalid/registry.json',
       );
@@ -355,6 +359,45 @@ describe('install-registry helpers', () => {
 });
 
 describe('resolveRegistryUrl', () => {
+  test.each([
+    'C:\\station-no-such-registry\\manifest.json',
+    'C:/station-no-such-registry/manifest.json',
+    '/station-no-such-registry/manifest.json',
+    './station-no-such-registry/manifest.json',
+    '.\\station-no-such-registry\\manifest.json',
+    'https://example.invalid/manifest.json',
+  ])(
+    'reads %s through the matching file or network path',
+    async (registryUrl) => {
+      const { home } = createRegistryHome();
+      process.env.STATION_HOME = home;
+      writeFileSync(
+        join(home, 'config', 'app.json'),
+        JSON.stringify({ registryUrl }),
+      );
+      const { showOrSaveRegistry } = await import(
+        '../commands/install-registry.js'
+      );
+      const fetch = vi
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(Response.json({ plugins: [] }));
+      vi.spyOn(console, 'log').mockImplementation(() => {});
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const exit = vi
+        .spyOn(process, 'exit')
+        .mockImplementation((() => undefined) as never);
+      await showOrSaveRegistry();
+      if (registryUrl.startsWith('https:')) {
+        expect(fetch).toHaveBeenCalledWith(registryUrl, expect.anything());
+        expect(exit).not.toHaveBeenCalled();
+      } else {
+        expect(fetch).not.toHaveBeenCalled();
+        expect(error).toHaveBeenCalledWith(expect.stringContaining('ENOENT'));
+        expect(exit).toHaveBeenCalledWith(1);
+      }
+    },
+  );
+
   test('expands owner/repo shorthand to a raw GitHub manifest URL', async () => {
     const { resolveRegistryUrl } = await import(
       '../commands/install-registry.js'

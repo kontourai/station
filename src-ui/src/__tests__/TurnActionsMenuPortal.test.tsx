@@ -92,6 +92,31 @@ describe('the turn actions menu escapes the message bubble', () => {
     expect(menu.style.right).toBe(`${1024 - 828}px`);
   });
 
+  test('reserves space for reasoning added before opening and updates its count', () => {
+    const onCopyText = vi.fn();
+    const actions = (content: string) => (
+      <TurnActionsMenu reasoning={{ content }} onCopyText={onCopyText} />
+    );
+    const view = render(actions(''));
+    const trigger = screen.getByRole('button', { name: 'More answer actions' });
+    // Copy alone fits above the trigger. Adding reasoning forces it below.
+    stubTriggerRect(trigger, { top: 64, bottom: 96, left: 800, right: 828 });
+    view.rerender(actions('Checking'));
+    fireEvent.click(trigger);
+    expect(screen.getByRole('menu').style.top).toBe('100px');
+    expect(
+      screen.getByRole('menuitem', { name: 'Reasoning (1 word)' }),
+    ).toBeTruthy();
+
+    view.rerender(actions('Checking the evidence'));
+    expect(
+      screen.getByRole('menuitem', { name: 'Reasoning (3 words)' }),
+    ).toBeTruthy();
+    view.rerender(actions('   '));
+    expect(screen.queryByRole('menuitem', { name: /Reasoning/ })).toBeNull();
+    expect(screen.getByRole('menuitem', { name: 'Copy text' })).toBeTruthy();
+  });
+
   test('pins the viewport gutter when the trigger is too near the left edge', () => {
     const { menu } = openMenu({
       top: 400,
@@ -103,4 +128,19 @@ describe('the turn actions menu escapes the message bubble', () => {
     expect(menu.style.left).toBe('8px');
     expect(menu.style.right).toBe('');
   });
+});
+
+test('only eligible answers offer a local blocked Task review beside follow-up', () => {
+  const taskTarget = { sessionId: 's', turnId: 't', projectId: 'research' };
+  const menu = render(<TurnActionsMenu inline taskTarget={taskTarget} />);
+  expect(screen.queryByText('Review blocked Tasks…')).toBeNull();
+  menu.rerender(
+    <TurnActionsMenu
+      inline
+      taskTarget={{ ...taskTarget, followUpMessageId: 'answer' }}
+    />,
+  );
+  expect(
+    screen.getByRole('button', { name: 'Review blocked Tasks…' }),
+  ).toBeTruthy();
 });

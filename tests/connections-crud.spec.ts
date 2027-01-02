@@ -1,6 +1,7 @@
 import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { devices, expect, type Page } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
+import { stationToolReads } from './helpers/connection-fixtures';
 import { E2E_STATION_COMPATIBILITY } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
@@ -216,6 +217,10 @@ async function seedConnectionsRoutes(page: Page) {
     const url = new URL(route.request().url());
     const path = url.pathname;
     const method = route.request().method();
+    if (method === 'GET' && Object.hasOwn(stationToolReads, path)) {
+      await route.fulfill(json(stationToolReads[path]));
+      return;
+    }
     const auxiliaryToolsRead =
       method === 'GET' &&
       (path === '/api/registry/integrations' ||
@@ -233,13 +238,6 @@ async function seedConnectionsRoutes(page: Page) {
           bootId: 'connections-crud-boot',
           sha: '1111111111111111111111111111111111111111',
         }),
-      );
-      return;
-    }
-
-    if (method === 'GET' && path === '/api/outside-agent/clients') {
-      await route.fulfill(
-        json({ resource: `${url.origin}/mcp`, pending: [], grants: [] }),
       );
       return;
     }
@@ -394,6 +392,10 @@ async function seedConnectionsRoutes(page: Page) {
 
     if (path === '/api/connections' && method === 'POST') {
       const body = route.request().postDataJSON() as ModelConnection;
+      if (body.config.apiKey) {
+        delete body.config.apiKey;
+        body.config.apiKeyConfigured = true;
+      }
       state.models.push(body);
       await route.fulfill(json({ success: true, data: body }));
       return;
@@ -497,7 +499,21 @@ async function seedConnectionsRoutes(page: Page) {
           observedAt: checkedAt,
           freshness: 'fresh',
           summary: 'The provider answered the last connection check.',
-          check: { status: 'passed', checkedAt, source: 'explicit-test' },
+          check: {
+            status: 'passed',
+            checkedAt,
+            source: 'explicit-test',
+            ...(existingModel.config.isProxy
+              ? {
+                  formatsCheckedAt: checkedAt,
+                  formats: {
+                    'openai-chat': 'answers',
+                    'openai-responses': 'answers',
+                    'anthropic-messages': 'answers',
+                  },
+                }
+              : {}),
+          },
           smoke: { status: 'not-tested', freshness: 'unknown', turnLimit: 1 },
         };
         return route.fulfill(
@@ -656,6 +672,16 @@ async function seedConnectionsRoutes(page: Page) {
       const url = new URL(route.request().url());
       const path = url.pathname;
 
+      if (path === '/acp/installation' && route.request().method() === 'GET') {
+        await route.fulfill(
+          json({
+            success: true,
+            data: { state: 'none', number: 'fixture.1' },
+          }),
+        );
+        return;
+      }
+
       if (path === '/acp/connections' && route.request().method() === 'GET') {
         await route.fulfill(
           json({
@@ -789,6 +815,23 @@ async function seedConnectionsRoutes(page: Page) {
       return rejectUnexpectedFixtureRequest(route);
     },
   );
+}
+
+async function allowProviderCheck(page: Page) {
+  await page.route('**/api/connections/check', async (route) => {
+    await route.fulfill(
+      json({
+        success: true,
+        data: {
+          status: 'passed',
+          checkedAt: new Date().toISOString(),
+          models: [{ id: 'llama3.2', name: 'llama3.2' }],
+          modelCount: 1,
+          testMessage: 'not-sent',
+        },
+      }),
+    );
+  });
 }
 
 test.describe('Connections CRUD', () => {
@@ -940,44 +983,50 @@ test.describe('Connections CRUD', () => {
     // an added service to its own page. A proxy is never "added" (each address
     // is its own), so its row always opens the new-provider form.
     const proxy = page
-      .getByRole('region', { name: 'Run your own' })
-      .getByRole('button', { name: 'Proxy or gateway', exact: true });
+      .getByRole('region', { name: 'One address for many models' })
+      .getByRole('button', { name: 'Hub or proxy', exact: true });
     await expect(proxy).toBeVisible();
-    await proxy.scrollIntoViewIfNeeded();
 
-    // The row's centre must hit the row, not the dock that sits over the page.
-    const geometry = await proxy.evaluate((button) => {
-      const row = button.closest('.page-row') ?? button;
-      const box = row.getBoundingClientRect();
-      const hit = document.elementFromPoint(
-        box.left + box.width / 2,
-        box.top + box.height / 2,
+    // The row's centre must hit the row, not the dock that sits over the page:
+    // for the first row, and for one that has to be scrolled above the dock.
+    const low = page
+      .getByRole('region', { name: 'Many models, one bill' })
+      .getByRole('button', { name: 'OpenRouter', exact: true });
+    for (const target of [low, proxy]) {
+      await target.scrollIntoViewIfNeeded();
+      const geometry = await target.evaluate((button) => {
+        const row = button.closest('.page-row') ?? button;
+        const box = row.getBoundingClientRect();
+        const hit = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        const dockBox = document
+          .querySelector('#chat-dock')
+          ?.getBoundingClientRect();
+        return {
+          height: box.height,
+          bottom: box.bottom,
+          dockTop: dockBox?.top ?? Infinity,
+          hitIsRow: Boolean(hit && row.contains(hit)),
+          hitIsDock: Boolean(hit?.closest('#chat-dock')),
+          scrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+        };
+      });
+      const diagnostics = JSON.stringify(geometry, null, 2);
+      expect(geometry.hitIsDock, diagnostics).toBe(false);
+      expect(geometry.hitIsRow, diagnostics).toBe(true);
+      expect(geometry.height, diagnostics).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
       );
-      const dockBox = document
-        .querySelector('#chat-dock')
-        ?.getBoundingClientRect();
-      return {
-        height: box.height,
-        bottom: box.bottom,
-        dockTop: dockBox?.top ?? Infinity,
-        hitIsRow: Boolean(hit && row.contains(hit)),
-        hitIsDock: Boolean(hit?.closest('#chat-dock')),
-        scrollWidth: document.documentElement.scrollWidth,
-        innerWidth: window.innerWidth,
-      };
-    });
-    const diagnostics = JSON.stringify(geometry, null, 2);
-    expect(geometry.hitIsDock, diagnostics).toBe(false);
-    expect(geometry.hitIsRow, diagnostics).toBe(true);
-    expect(geometry.height, diagnostics).toBeGreaterThanOrEqual(
-      MIN_TOUCH_TARGET_PX,
-    );
-    expect(geometry.bottom, diagnostics).toBeLessThanOrEqual(
-      geometry.dockTop + 1,
-    );
-    expect(geometry.scrollWidth, diagnostics).toBeLessThanOrEqual(
-      geometry.innerWidth,
-    );
+      expect(geometry.bottom, diagnostics).toBeLessThanOrEqual(
+        geometry.dockTop + 1,
+      );
+      expect(geometry.scrollWidth, diagnostics).toBeLessThanOrEqual(
+        geometry.innerWidth,
+      );
+    }
 
     await proxy.click();
     // The new-provider form: an empty address to fill, and the check beside it.
@@ -1436,6 +1485,85 @@ test.describe('Connections CRUD', () => {
     ).toHaveCount(0);
   });
 
+  test('keyboard focus reveals the second engine above the phone dock before and after routing', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 844 });
+    await installVisualViewportFixture(page);
+    await allowProviderCheck(page);
+    await page.goto('/customize/providers/new?service=proxy&engine=claude');
+    await page.getByLabel('Name', { exact: true }).fill('Team hub');
+    await page
+      .getByLabel('Address', { exact: true })
+      .fill('http://localhost:8317');
+    await page
+      .getByLabel('Key', { exact: true })
+      .fill('placeholder-key-not-real');
+    await page.getByRole('button', { name: 'Check and add' }).click();
+
+    const codex = page.getByRole('button', { name: 'Route Codex here' });
+    const back = page.getByRole('button', { name: 'Back to Claude Code' });
+    async function expectRouteInView() {
+      await expect(codex).toBeFocused();
+      await expect
+        .poll(() =>
+          codex.evaluate((button) => {
+            const box = button.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring =
+              parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+            const x = box.left + box.width / 2;
+            const visible = (y: number) =>
+              button.contains(document.elementFromPoint(x, y));
+            const footer = document
+              .querySelector('.add-provider__actions')
+              ?.getBoundingClientRect();
+            const dock = document
+              .querySelector('#chat-dock')
+              ?.getBoundingClientRect();
+            return (
+              ring > 0 &&
+              box.top >= ring &&
+              box.bottom + ring <=
+                Math.min(
+                  innerHeight,
+                  footer?.top ?? Infinity,
+                  dock?.top ?? Infinity,
+                ) &&
+              visible(box.top + 1) &&
+              visible(box.bottom - 1)
+            );
+          }),
+        )
+        .toBe(true);
+    }
+    const route = page.getByRole('button', { name: 'Route Claude Code here' });
+    for (const first of [
+      route,
+      page.getByRole('link', { name: 'Change', exact: true }),
+    ]) {
+      await first.focus();
+      await page.keyboard.press('Tab');
+      await expectRouteInView();
+      await page.keyboard.press('Tab');
+      await expect(back).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expectRouteInView();
+      if (first === route) {
+        await route.click();
+        await page
+          .getByRole('dialog')
+          .getByRole('button', { name: 'Route Claude Code here' })
+          .click();
+        await expect(
+          page.getByText(
+            'Every Claude Code chat on this Station goes through Team hub.',
+          ),
+        ).toBeVisible();
+      }
+    }
+  });
+
   test('provider checks, provider creation and runtime saving settle', async ({
     page,
   }, testInfo) => {
@@ -1491,27 +1619,12 @@ test.describe('Connections CRUD', () => {
       page.getByRole('heading', { name: 'Add a provider' }),
     ).toBeVisible();
 
-    // The check is answered by the fixture, not a provider; the save that
-    // follows its pass is the Station's own and is asserted below.
-    await page.route('**/api/connections/check', async (route) => {
-      await route.fulfill(
-        json({
-          success: true,
-          data: {
-            status: 'passed',
-            checkedAt: new Date().toISOString(),
-            models: [{ id: 'llama3.2', name: 'llama3.2' }],
-            modelCount: 1,
-            testMessage: 'not-sent',
-          },
-        }),
-      );
-    });
+    await allowProviderCheck(page);
     // Not Ollama: the fixture already holds one, and its row opens that
     // provider's page. A proxy is never "added", so its row opens the form.
     await page
-      .getByRole('region', { name: 'Run your own' })
-      .getByRole('button', { name: 'Proxy or gateway', exact: true })
+      .getByRole('region', { name: 'One address for many models' })
+      .getByRole('button', { name: 'Hub or proxy', exact: true })
       .click();
     await page
       .getByRole('textbox', { name: 'Address', exact: true })
@@ -1528,6 +1641,9 @@ test.describe('Connections CRUD', () => {
       .getByRole('button', { name: 'Check and add', exact: true })
       .click();
     await expect(page.getByText(/Connected\. Team Proxy/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Route Codex here' }),
+    ).toBeEnabled();
     await page.getByRole('button', { name: 'Open provider page' }).click();
 
     // The save settles: the route moves to the persisted id and the page names it.
@@ -1683,20 +1799,11 @@ test.describe('Connections CRUD', () => {
     await expect(
       page.getByRole('heading', { name: 'Tool servers', level: 1 }),
     ).toBeVisible();
-    // The page also reads who may reach this Station over MCP. The dialog
-    // shows the address that read returned, with nobody waiting or let in.
-    await page
-      .getByRole('region', { name: 'MCP access', exact: true })
-      .getByRole('button', { name: 'Review access', exact: true })
-      .click();
-    const access = page.getByRole('dialog', { name: 'MCP access' });
+    // Station keeps this section off until its release (CustomizeSectionFrame),
+    // and does not ask for it either: the fixtures would refuse that request.
     await expect(
-      access.getByText(new URL('/mcp', page.url()).href, { exact: true }),
-    ).toBeVisible();
-    await expect(access.getByText('No pending requests')).toBeVisible();
-    await expect(access.getByText('No authorized clients')).toBeVisible();
-    await access.getByRole('button', { name: 'Done', exact: true }).click();
-    await expect(access).toBeHidden();
+      page.getByRole('region', { name: 'MCP access', exact: true }),
+    ).toHaveCount(0);
     await page.getByRole('button', { name: 'Add tool server' }).click();
     await page.getByRole('tab', { name: 'Your own' }).click();
     const config = page.getByRole('textbox', { name: 'Config' });
@@ -1867,6 +1974,27 @@ test.describe('Connections CRUD', () => {
       }
       await route.fulfill(json({ success: true, data: [vectorDbConnection] }));
     });
+
+    // The page lists libraries of deleted Projects; there are none here.
+    await page.route('**/api/knowledge/capabilities', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                canManageSources: true,
+                canAttachLegacy: true,
+                canCheckHostPaths: true,
+              },
+            }),
+          )
+        : route.fallback(),
+    );
+    await page.route('**/api/knowledge/roots', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ success: true, data: [] }))
+        : route.fallback(),
+    );
 
     await page.goto('/customize/knowledge');
     // The view renders inside `CustomizeSectionFrame`'s own

@@ -37,7 +37,7 @@ async function startVoice() {
     pairingOnly: () => [ADDED],
   });
   const wss = attachVoiceWebSocket(0, voiceService as never, '127.0.0.1', {
-    verifyCredential: () => false,
+    redeemTicket: () => undefined,
     browserOrigins: policy,
   });
   if (!wss) throw new Error('voice websocket was not created');

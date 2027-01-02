@@ -1,0 +1,7 @@
+{
+  "revision": "38863dceb9d20838dca28b490f4cb93cf4216f6a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked what the map's ProjectTaskRoom entry leads to against the Task's presence notice: the room still presents presence through the server-owned task room over room SSE, a hidden tab still closes that stream and lapses from the room until it is shown, and the page makes no claim about when a viewer is told that others cannot see them. The Task now leaves an outage to the app's own notice and says so only while Station is in reach. No stated claim changed.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/ProjectTaskRoomContext.tsx"]}
+  ]
+}

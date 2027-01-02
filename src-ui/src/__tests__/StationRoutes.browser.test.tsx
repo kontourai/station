@@ -1,7 +1,11 @@
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  loadStationFonts,
+  scrollBrowserFixture,
+  serveStationFonts,
+} from './scroll-browser-fixture';
 
 test.each([320, 1440])(
   'Check now probes this device and drops success on an identity mismatch at %ipx',
@@ -59,6 +63,7 @@ test.each([320, 1440])(
         hasTouch: width === 320,
         isMobile: width === 320,
       },
+      serveStationFonts,
     );
     try {
       page.setDefaultTimeout(4000);
@@ -66,6 +71,7 @@ test.each([320, 1440])(
         content: resolveCssImports(resolve('src-ui/src/index.css')),
       });
       await style.evaluate((el) => document.head.prepend(el));
+      await loadStationFonts(page);
       const check = page.getByRole('button', { name: 'Check now' });
       const checkTime = (route: string) =>
         page
@@ -74,6 +80,8 @@ test.each([320, 1440])(
           .getByTitle(/^Checked /);
       await checkTime('Local network').waitFor();
       await page.getByText('Remote access is unconfirmed.').waitFor();
+      const checkPosition = await check.boundingBox();
+      expect(checkPosition).not.toBeNull();
       await page.evaluate(() => Reflect.set(window, 'offsite', true));
       if (width === 320) {
         expect((await check.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -112,6 +120,10 @@ test.each([320, 1440])(
       expect(await page.getByTitle(/^Checked /).count()).toBe(0);
       expect(await page.getByText('In use').count()).toBe(0);
       expect(await identities()).toEqual(before);
+      expect(await check.boundingBox()).toMatchObject({
+        x: checkPosition!.x,
+        y: checkPosition!.y,
+      });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

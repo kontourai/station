@@ -107,6 +107,7 @@ export class TerminalGateway<Principal> {
   >();
   /** Whether each socket answered the previous ping. */
   private alive = new Map<WebSocket, boolean>();
+  private principals = new WeakMap<WebSocket, Principal>();
   private readonly limits: TerminalGatewayLimits;
   private heartbeat?: ReturnType<typeof setInterval>;
   private unmounts: Array<() => void> = [];
@@ -117,6 +118,8 @@ export class TerminalGateway<Principal> {
       tickets: TerminalTickets<Principal>;
       /** True for an identity that may use the reserved operator slots. */
       reserved: (principal: Principal) => boolean;
+      /** Whether the person this connection was opened for is gone. */
+      ended?: (principal: Principal) => boolean;
       limits?: Partial<TerminalGatewayLimits>;
     },
   ) {
@@ -158,7 +161,8 @@ export class TerminalGateway<Principal> {
       );
       const admitted =
         versioned && redeemed.length === 1 ? redeemed[0] : undefined;
-      if (!admitted) {
+      // A ticket from before somebody else signed in opens nothing either.
+      if (!admitted || this.options.ended?.(admitted.principal)) {
         socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
         return;
       }
@@ -229,6 +233,7 @@ export class TerminalGateway<Principal> {
       return;
     }
     this.alive.set(ws, true);
+    this.principals.set(ws, principal);
     ws.on('pong', () => {
       if (this.alive.has(ws)) this.alive.set(ws, true);
     });
@@ -262,6 +267,13 @@ export class TerminalGateway<Principal> {
   /** A half-open peer never answers; it is terminated, freeing its slot. */
   private ping(): void {
     for (const [ws, alive] of this.alive) {
+      const principal = this.principals.get(ws);
+      if (principal !== undefined && this.options.ended?.(principal)) {
+        // 1008: refused by policy. The page asks for a new ticket and is
+        // answered as whoever is there now.
+        closeTerminalSocket(ws, 1008, 'terminal_access_ended');
+        continue;
+      }
       if (!alive) {
         ws.terminate();
         continue;

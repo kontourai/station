@@ -229,11 +229,16 @@ about a Flow run's gates.
 
 A Task is a durable, user-addressable work identity belonging to a Project. It survives restarts and can span execution episodes. Sessions also retain persisted history; their purpose is to record an execution episode rather than own the durable work identity. A Task may correlate an exact Session, or none at all.
 
-**New Task** on a Project, its Tasks layout, or Home starts a shaping
-chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
+**New task** in the Project sidebar or Tasks layout opens a title field.
+**Create** saves the Task in the Project without dispatching work. The title field clears for the next Task.
+**More** offers a Plan and the Project’s agents. The Plan supplies the initial
+Task description. In **Task options** (⋯), choose **Plan in chat** to copy
+the title and Plan into an unsent draft.
+
+The shaping chat opens in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
 Agent can ask questions or return a proposal with a title, goal, **Done when**
 checklist and, more quietly, what it would start with. **Not now** folds the card to one line on this device, with **Show
-again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Linked chats**, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
+again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Chats** on the Task's Overview, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
 
 Choose **Make this a Task** in a chat's More menu to prepare a shaping request
 in that conversation. Station keeps your unsent draft and staged files; if a
@@ -247,15 +252,14 @@ proposal remains a chat, without an accepted Task.
 
 This path currently uses Station's prompt/proposal format. It does not claim
 to invoke Builder Kit, pass its breakdown gate, or file a provider work item.
-Builder skills are discoverable from the installed Flow Agents package;
-selected-agent delivery and a published structured shaping-result contract
-are separate integration requirements.
+Builder skills require an explicit source. Installing Flow Agents alone
+leaves them out of the Skills catalog.
 
 A task carries typed references — to files, artifacts, receipts, sessions, runs, or external work items — and those references preserve exact identity. Similar titles or paths are not treated as correlation.
 
 The Inbox groups a Task's authorized work chats beneath its outcome, including independent Task-room Agent requests and linked conversations. A chat associated with several Tasks stays separate. Selecting a Task reveals Overview; selecting a work chat opens that conversation. Running counts reflect actual chats rather than Task status.
 
-The Task workspace opens on **Overview**, with status, completion criteria, recent Activity, Linked chats and subtasks. **Chat** is the shared Task discussion. **Plan** holds the autosaved document. **Linked chats** opens separately authorized Agent conversations. **Details** retains workspace bindings, changed files, on-demand Basis, receipts and exact Session correlation. Opening the Task makes the viewer present. Explicit Agent requests can publish answers into the personal Task conversation. The Project shared-work projection includes human messages and the document, not Agent answers. An admitted member of the exact shared Task can also read the personal Task room's published history, including room-published Agent answers; private Session access remains separately authorized. Linking a child Task or work chat does not publish it, grant access or complete its parent.
+The Task workspace opens on **Overview**, with the goal, completion criteria, what is next, chats and subtasks. **Chat** is the shared Task discussion. **Plan** holds the autosaved document. **Chats** on Overview opens separately authorized Agent conversations. **Details** retains workspace bindings, changed files, on-demand Basis, receipts and exact Session correlation. Opening the Task makes the viewer present. Explicit Agent requests can publish answers into the personal Task conversation. The Project shared-work projection includes human messages and the document, not Agent answers. An admitted member of the exact shared Task can also read the personal Task room's published history, including room-published Agent answers; private Session access remains separately authorized. Linking a child Task or work chat does not publish it, grant access or complete its parent.
 
 Expand **Details → Written to the issue** on a verified GitHub issue Task
 with **GitHub Task updates** enabled or on a Task imported with [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear).
@@ -273,7 +277,7 @@ remote start is not automatically safe to retry. See the
 
 A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. With Task answer handoff enabled, a person answering an open question can include that answer in new Task sessions. While that preview is on, switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question adds the Waiting on you flag until a person answers it. The Task stays in the group for its stored status. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
 
-An agent on any engine can declare a pull request it opened with the Station Control `declare_pull_request` tool; a person keeps the declared pull request onto a Task. A person can also opt a Task in to closing when its pull requests merge: with that opt-in, the Task moves to done once every pull request kept on it is merged at its provider. A pull request closed without merging does not complete the Task, a Task in todo, ready, triage or blocked never closes by itself, and no agent tool sets the opt-in. Station checks when someone with permission to change Task status refreshes the conversation's pull request links; nothing polls. A declaration is recorded when the turn completes and is lost if Station restarts first.
+An agent on any engine can hand over a finished file, such as a report, with the Station Control `declare_file` tool. Station keeps a copy with the chat when attachment storage allows. In Details, expand Work and choose Open from the file’s actions under Produced. An agent on any engine can declare a pull request it opened with the Station Control `declare_pull_request` tool; a person keeps the declared pull request onto a Task. A person can also opt a Task in to closing when its pull requests merge: with that opt-in, the Task moves to done once every pull request kept on it is merged at its provider. A pull request closed without merging does not complete the Task, a Task in todo, ready, triage or blocked never closes by itself, and no agent tool sets the opt-in. Station checks when someone with permission to change Task status refreshes the conversation's pull request links; nothing polls. A declaration is recorded when the turn completes and is lost if Station restarts first.
 
 ## Scheduled jobs and notifications
 
@@ -309,12 +313,23 @@ Notifications are provider-based: subsystems and plugins contribute notification
 
 A skill is a reusable bundle of instructions and behavior that an agent adopts — a way to give several agents the same competence without duplicating a prompt.
 
+New agents start with no Station skills. In **Customize › Agents › Skills**,
+select individual skills or inherit the current list on Station’s engine.
+Later installs stay off. An unavailable source stays unavailable until you
+restore it or explicitly choose another. Global slash commands and the
+engine’s own capabilities are separate.
+
 Skills are a capability Station owns for agents it runs. For an agent bound to an external engine, whether the skill reaches the engine depends on that engine having a delivery channel for skills. Some engines do; others do not.
 
-When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor shows the authored content read-only with a diagnostic naming the engine that cannot deliver it.
+When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor says that the engine cannot look up skills by itself. The agent's skills stay editable there: a skill you call with `/` still works, because Station sends its text as your message.
 
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
+
+Station lists local and Project skills, installed skills, and skills from an
+operator-selected package directory. Flow and Knowledge work without adding
+their instruction files to this list. Removing an app withdraws its skills.
+Check affected agents and Task references before choosing a replacement.
 
 Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
 shows published skills from the same sources as **Apps › Discover**.
@@ -597,7 +612,7 @@ SDK HOOKS A PANE CAN USE (all imported from "@kontourai/station-sdk"):
 - useLaunchChat() → an async function that opens a chat and optionally sends an initial message; accepts Agent identity and optional Project/execution context. Use the SDK signature for the complete argument list.
 - useNavigation() → `setDockState(open)` to open or close the chat dock, plus the current navigation state. useDockState() wraps just the dock.
 - useToast() → `{ showToast }`; call `showToast({ type: "info" | "success" | "warning" | "error", message })`.
-- useAuth() → the signed-in person and auth status.
+- useAuth() → the sign-in an installed app shows (person and status), for showing only; Station's own access decides who may see what.
 - useServerFetch() → a function that fetches a URL through Station's server; it needs the "network.fetch" permission.
 - useHost() → `clipboard.writeText(text)`, `openExternal(url)` (http and https only), and Station's `prompt({ title, label, initial })` and `confirm({ title, message })` dialogs. Each returns a promise that resolves with the outcome and never rejects.
 - useHostFacts() → `{ device: { isMobile } }`, re-rendering when it changes.

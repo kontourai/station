@@ -11,7 +11,7 @@ import type {
   ConversationTurnActivity,
   OrchestrationSessionSummary,
 } from '@kontourai/station-contracts/orchestration';
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import {
@@ -23,6 +23,7 @@ import {
   buildActiveChatTaskItems,
   buildHomeWorkItems,
 } from '../views/home/home-view-model';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 // The app supplies connection authority; these isolated row tests supply the
 // project catalogue used by the scope labels without starting remote reads.
@@ -124,7 +125,6 @@ function renderInbox(
       onOpenConversation={vi.fn()}
       onOpenSession={vi.fn()}
       onCloseChat={vi.fn()}
-      onOpenHistory={vi.fn()}
       now={NOW}
     />,
   );
@@ -138,7 +138,7 @@ describe('#2309 inbox running state from the conversation record', () => {
 
   it('a turn in a lineage child renders Running, though the newest row is the idle root', () => {
     renderInbox(rows(OPEN), chat({ conversationActivity: OPEN }));
-    const active = screen.getByRole('region', { name: 'Working' });
+    const active = screen.getByRole('region', { name: /^Working/ });
     // The status line reads "Running", the lane's own word.
     expect(
       within(active).getByText('Working', { selector: '.inbox-row__word' }),
@@ -147,7 +147,7 @@ describe('#2309 inbox running state from the conversation record', () => {
 
   it('with only the session rows carrying the record (the chat has none yet), the row still renders Running', () => {
     renderInbox(rows(OPEN), chat({}));
-    const active = screen.getByRole('region', { name: 'Working' });
+    const active = screen.getByRole('region', { name: /^Working/ });
     expect(
       within(active).getByText('Working', { selector: '.inbox-row__word' }),
     ).not.toBeNull();
@@ -160,11 +160,11 @@ describe('#2309 inbox running state from the conversation record', () => {
     );
     // The row is still listed (the chat is open), without the in-motion status.
     expect(
-      screen.getByRole('button', { name: /^Lineage inbox chat.*No project/ }),
+      screen.getByRole('button', { name: /^Lineage inbox chat/ }),
     ).not.toBeNull();
     expect(
       document.querySelector('.inbox-row__status[data-tone="active"]'),
     ).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Working' })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^Working/ })).toBeNull();
   });
 });

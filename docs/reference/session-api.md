@@ -7,18 +7,21 @@ takes in the chat dock has a documented, scriptable equivalent here
 (`docs/design/chat-composer.md` §4).
 
 The default-off **Session goals** preview adds inspection and paused-objective
-editing in Chat settings. Its scriptable equivalent is
+editing in Details › Setup. Its scriptable equivalent is
 `GET` or `POST /api/orchestration/sessions/:threadId/goal`; use the current
 execution Session ID rather than the Conversation ID. Reads do not start or
-resume an engine. Writes require an authenticated person with Session mutation
-authority and `orchestration:operate`. The current Codex adapter supports save
+resume an engine. Writes require an authenticated person with
+`orchestration:operate`. Setting a Goal requires permission to change
+the Session. Permission to end work there suffices to pause or clear it.
+The current Codex adapter supports save
 paused, pause and clear; a Muse Session on `muse serve` supports read, pause
 and clear. Resume and Station-managed execution are unavailable.
 See [Session Goals](api.md#session-goals) for commands and uncertain outcomes.
 
 A Session that started in a worktree of its own records what became of its
 output once: `GET` or `POST /api/orchestration/sessions/:threadId/worktree-settlement`
-(discarded, kept, released or cleaned up without a decision). Any Session of
+(discarded, kept, released or cleaned up without a decision), and which
+branches still have commits of it. Any Session of
 the conversation names it. A chat's Details calls it to discard the chat's
 worktree. See [Worktree output settlement](api.md#worktree-output-settlement).
 
@@ -31,6 +34,22 @@ Environment, workspace and current Agent/engine binding. Supported per-turn mode
 overrides remain explicit choices. Two separate read paths show
 what happened: a point-in-time JSON replay and a live SSE feed.
 
+On a personal Station, reading a chat does not let you send to it. A
+device with limited access can change only its owner's Sessions. When
+the Station owner has identified part of a chat as somebody else's,
+they can still stop work there, but cannot continue the chat
+(`chat-part-somebody-elses`). Nobody can approve a request in that chat.
+A person who can answer it can still deny it. Start a new chat to continue
+working. While the owner hasn't said yet whose a chat is, their message in it is
+refused with `owner_answers_first`. Project membership alone does not let a
+person run a coding engine on the owner's computer (`engine_owner_only`).
+
+When a turn runs with normal approvals in a chat set to full access,
+`turn.started.fullAccessRefused` says why. The value is `device` when
+the sending device cannot use full access, `outside` for an unknown
+sender, or `choice` when Station can no longer rely on the earlier
+full-access decision for automatic work.
+
 With [Private memory](api.md#private-memory-preview) enabled on a personal
 host, query `GET /api/knowledge/memory/chat-modes` when the picker opens.
 A new chat with a restriction uses `POST /api/orchestration/chat/with-private-memory`.
@@ -40,6 +59,8 @@ client. An older host can refuse the request. Keep the mode and client turn
 ID together through delivery lookup and manual retry. Never retry by dropping
 the restriction. For a recorded conversation, read or update its preference
 with `GET` or `PUT /api/knowledge/memory/chats/:conversationId`.
+When others can read the answers, Station leaves the owner's private
+memory and profile out of the turn regardless of this preference.
 
 For a new Session that announces `session.started` before its adapter start
 returns, an accepted start awaits that event’s durable commit. Built-in adapter
@@ -730,11 +751,62 @@ messages behind it, until someone dismisses it or Station restarts (after a
 restart the old send is gone, and the ledger decides). While a held message
 waits on a Session that is starting, Station looks again when the Session
 reports a change, and on a schedule (2, 10, 30 and 120 seconds, then every two
-minutes): at most 30 such re-checks until a message is sent or a new one is
-accepted. A held message whose key another attempt still holds, including a
+minutes). Sending or accepting a message resets the limit of 30 scheduled
+checks. Checks continue past the limit while the owner decides whether a
+device is theirs. The first time that wait ends, Station grants another 30
+checks. Further device waits do not renew that allowance until a message
+is sent or accepted. After a restart, a follow-up whose connected engine is still starting
+stays `queued`. Its sender can edit or withdraw it. The first waiting entry
+shows `reasonCode: "engine_starting"` and a `reason` naming the engine. Station
+checks the queue again when engines change or Station finishes loading its
+agents, even after the scheduled checks end. After about two minutes the
+message suggests checking the engine in Engines. It still goes out
+automatically when the engine connects. One slow engine does not hold up
+Station startup or other chats. A missed check deadline or an unreadable
+configuration alone leaves the message waiting.
+
+A start that failed before sending, without a known final reason, returns
+to `queued` with `start_waiting`. After two minutes the sender sees that
+they can edit or remove their message while Station keeps trying.
+Station spaces attempts by 2, 10, 30 and
+then 120 seconds. Events during an attempt respect that pause. A later
+engine change can shorten it to two seconds per failed attempt. After 30
+failed attempts, the entry is `refused`
+with `start_retry_limit`. Editing the message or restarting Station resets
+the count. Each attempt checks the original message key first. An uncertain
+delivery stays `unconfirmed` and is never replayed on an engine change.
+
+If the engine was removed, disabled or blocked by policy, Station keeps the
+text and reports `engine_removed`, `engine_disabled` or `engine_not_allowed`.
+A failed check can also report `engine-sign-in-required`, `engine_not_installed`,
+`engine_update_required` or `engine_start_failed`. These entries are `refused`
+and include a next step. A held message whose key another attempt still holds, including a
 claim that is only old (owner alive or unknown, which may still deliver),
 stays `queued` and is never sent twice. It holds the messages behind it until
 that attempt resolves or its sender withdraws it.
+
+A message a person queued is held when its model is gone. After accepting it,
+Station notes whether the engine's own live, complete list offers that model.
+Just before sending, and again if the engine refuses the start with
+`model_not_advertised`, Station checks the list (one read serves every message
+for 30 seconds, or two for Station's own agent). If the model was offered then and is missing now, the entry
+stays `queued` with `heldModel`, nothing is sent, and the messages behind it
+wait. Everything less clear is sent or refused as usual: a name the list never
+had, a failed, partial or older list, a rate limit, or any other sender (an
+automation, a delegated result, a wake). Station's own agent
+takes only models its connection lists, so there the list alone decides, also for
+a message that names no model. If nobody answers at that connection, the entry
+waits with `heldConnection` instead. The hold is part of the stored entry, so
+it survives a restart. While it lasts, Station looks at the list again every two
+minutes, and for Station's own agent every 15 seconds during the first five; once the list names the model, the message goes in its order without an
+answer. The conversation's current Session carries
+`heldQueue: { model }`, which chat lists show as needing the person.
+
+A different message can be blocked by an earlier start in the same chat.
+With `conversation_start_unconfirmed` or `conversation_continuation_unstarted`,
+the new entry is `refused` and has no `canResend`. Station keeps its text and
+files and offers its sender **Continue in a new chat**. The earlier start
+keeps its own status.
 
 ```
 GET    /api/orchestration/conversations/<conversationId>/inbox
@@ -743,11 +815,12 @@ DELETE /api/orchestration/conversations/<conversationId>/inbox/<clientTurnId>
 
 `GET` lists the conversation's held messages (`ConversationInboxEntry`:
 `state` is `queued`, `sending`, `sent`, `unconfirmed`, `refused` or
-`cancelled`, with `position` among the follow-ups still waiting, and for a `refused`
-or `unconfirmed` one a `reasonCode` and a fixed `reason`, never the refusal's
-own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
+`cancelled`, with `position` among the follow-ups still waiting). A message
+waiting for its engine, a `refused` message or an `unconfirmed` one can carry
+a `reasonCode` and Station's `reason`. Besides the engine codes above,
+`reasonCode` can be `not_permitted`, `device_not_permitted`,
 `may_have_been_sent`, `start_deadline`, `unreadable_entry`, `session_ended`,
-`execution_engine_changed`, `execution_credential_changed`, `provider_session_start_failed`,
+`execution_engine_changed`, `execution_credential_changed`,
 `model_not_advertised`, `continuation_workspace_unbound`,
 `continuation_workspace_direct_mismatch`,
 `continuation_workspace_project_context_missing`,
@@ -756,10 +829,20 @@ own text). `reasonCode` is one of `not_permitted`, `device_not_permitted`,
 `continuation_workspace_different_project`,
 `continuation_workspace_worktree_moved`, `attachment_unavailable` (a held
 file was no longer stored when it was due to be sent; nothing was sent),
-`attachment_input_unsupported` (the engine takes no files), `attachment_disk_low`
+`attachment_input_unsupported` (the engine cannot take a file or image), `attachment_disk_low`
 (the computer Station runs on is almost full), `attachment_limit_reached` (the
-Station's own limit for files is reached), or `start_refused`
-for any other refusal. Every client of the conversation sees the same list, except that
+Station's own limit for files is reached), `client_turn_input_conflict`,
+`client_turn_input_unsupported`, `inbox_key_conflict`, `owner_answers_first`
+(the owner hasn't said yet whose the chat is), `engine_owner_only`,
+`access_ended`, or `start_refused` for another known final refusal. Older entries can also have
+`provider_session_start_failed` or a generic `start_refused`.
+
+For `attachment_input_unsupported`, `unsupportedAttachmentKinds` lists the
+kinds Station knows the agent refused (`image`, `file` or both). Older entries
+and refusals that don't identify a kind omit this field. The original message
+keeps all its files.
+
+Every client of the conversation sees the same list, except that
 someone else's message that may still be sent (`queued`, `sending`,
 `unconfirmed`) is shown without its `clientTurnId`. A
 conversation you may not read, or a Station without an inbox, answers `404`.
@@ -843,14 +926,39 @@ HTTP409 `inbox_stale_head` and `currentHead`, without a write.
   notes older than seven days (`inboxSettledRetentionMs`). Steer replay fences
   remain until conversation deletion.
 
+Only someone who may change the chat can edit, move or promote a
+follow-up. A message queued or edited on a device with limited access
+keeps that limit through delivery, even after another edit from a device
+with more access.
+
 When the inbox read includes `data.queueControls: true`, the same POST
-supports these actions on the caller's still-waiting follow-ups:
+supports these actions on the caller's follow-ups:
+
+- `{kind: 'resend', key, previous, message}` explicitly sends a refused follow-up
+  again when the entry reports `canResend: true`. Station checks the sender's
+  current rights, the original text and the saved files. It retires the old
+  key and queues the new text at the tail in one transaction, keeping the
+  original files and `ambientContext`. The new send uses the chat's current
+  settings. A matching repeat returns
+  the same `data.clientTurnId` (HTTP 200), even if that send was refused too.
+  Only for this action, a definitive refusal of the original key counts
+  as unsent. A started, pending or uncertain delivery in any Session blocks
+  replacement, as does a cancelled claim or an unreadable ledger (HTTP 409).
+  A missing file, changed text or full queue leaves the notice in place.
+  For unsupported attachments, Edit copies the text alone into an empty
+  draft. The refused message keeps its files.
 
 - `{kind: 'edit', key, previous, message}` replaces the text if the previously
   read text still matches. It preserves the key, attachments and position.
 - `{kind: 'move', key, neighbor, direction}` swaps two adjacent entries from
   the same sender if the observed order still matches. Direction is `up` or
   `down`.
+- `{kind: 'choose-model', key, held, model, all?}` answers a held entry: `held`
+  is its `heldModel` and `model` the replacement. With `all`, Station also
+  tries each of the caller's other queued personal follow-ups in that chat
+  individually. It skips refused messages and other entries with a held model.
+  Options chosen for the old model are dropped. Of two answers to the same
+  held entry, one applies and the other gets 409.
 - `{kind: 'promote', key, source, message, expectedTurn}` uses a fresh UUID for
   `key`, the waiting entry's key for `source`, and the inbox read's opaque
   `data.queueSteerTarget` for `expectedTurn`. The target stays stable as the
@@ -859,8 +967,10 @@ supports these actions on the caller's still-waiting follow-ups:
   client retry cannot restore the follow-up. A changed turn or unavailable
   steering leaves the source queued.
 
-Edit and move return 200, while accepted promotion returns 202 with the steer
-entry. An entry already claimed for placement cannot be edited or moved.
+Edit, move and choose-model return 200, while accepted promotion returns 202 with the steer
+entry. An entry already claimed for placement cannot be edited or moved. A device
+the owner has yet to confirm gets 403 with `device_waiting` for these actions and
+for `DELETE` on a follow-up it did not queue itself.
 
 A handoff occurs at most once per durable claim. A crash between claim and
 acknowledgement leaves `unconfirmed`: the UI says **May have been sent** and
@@ -903,13 +1013,43 @@ accepted, so it cannot carry an endpoint or credential.
 
 ### While the agents are being read again
 
-After a sign-in or a changed setting Station reads its agents again, which takes a
-moment. A message or a continuation that arrives meanwhile waits for them and then
-goes out once; nothing is reserved or sent before that, so a caller that goes away
-during the wait has sent nothing. After about 25 seconds the request is refused with
-`code: "agents_refreshing"`. It can be sent again with the same `clientTurnId`.
+After a sign-in or a settings change, Station reads its Agents again. A message
+or continuation waits for that read before reserving a key or sending anything.
+If the caller leaves during this wait, nothing has been sent. The Agent read,
+engine checks and local relay share 25 seconds. If the Agent list is still
+refreshing when time runs out, Station returns `code: "agents_refreshing"`.
+The caller can retry with the same `clientTurnId`.
 A follow-up the conversation holds keeps its place instead, and Station tries it again
 by itself.
+
+A direct request to `POST /api/agents/station/chat` also waits while Station
+first looks for the Assistant's engine, even before a reload begins. Stop ends
+that request's wait. If Station selects an external engine automatically, the
+direct route returns 409 and points to `POST /api/orchestration/chat` with
+Agent `station`. It does not send the message on either engine.
+
+A reload can also begin after Station reserves the message and before its own
+engine receives it. Station gives that reload up to 20 seconds of the time left.
+A reserved message never switches engines during this wait. If the Agent
+changed, disappeared or did not finish loading, the local relay can
+confirm a refusal with `code: "agent_configuration_changed"` and
+`failurePhase: "refused"`. Nothing was sent to the engine. Keep the text for
+the person to send again with a new `clientTurnId`. The earlier key is settled.
+Stop with the waiting message's `clientTurnId` cancels that start before
+preparation. Its refusal carries `agent_start_cancelled` and the same
+`failurePhase`. A 409 alone does not prove that nothing was sent.
+
+### While the Agent's engine is being asked
+
+Station checks the Agent's own engine at start, even if a list showed it as ready.
+It waits only for the time left. Either refusal below means nothing was sent.
+
+- `engine_no_answer` means the engine has not answered. Station keeps checking,
+  so the same request can succeed later. A held follow-up keeps its place.
+- `engine_not_ready` means the engine reported it cannot run or is turned off.
+  The error explains what is missing.
+
+Handing work to an Agent is refused with the same two codes.
 
 ### State the account you signed in to
 
@@ -1065,8 +1205,10 @@ non-image file) is refused before any engine effect with
 is not a retry candidate. Staged uploads the refused send had bound are released
 from that turn, so the same references can be sent on another turn. The same holds
 for a send refused with `attachment_disk_low` or `attachment_limit_reached` (see
-[chat attachments](config.md#chat-attachments)). Codex and Muse refuse a non-image file with a plain
-error that carries no code.
+[chat attachments](config.md#chat-attachments)). Station also returns
+`attachment_input_unsupported` when an engine does not declare support for
+the attachment type, including a non-image file sent to Codex or Muse.
+A waiting message stops at that refusal and the next message can go through.
 
 A start or send to an engine that takes only a person's own chat (the
 remote task engine, behind its Feature Preview) answers 400 with
@@ -1140,7 +1282,7 @@ Home explain that it can receive updates but cannot act through those tools.
 
 `POST /api/orchestration/commands` is a control surface, not an execution selector.
 It accepts `adoptSession`, `interruptTurn`, `steerTurn`, `steerTurnOnce`, `steerChildWork`, `inspectSteerInput`, `respondToRequest`,
-`setApprovalMode`, `discardDraft`, `stopSession`, and `releaseUnknownOwnedWork`. Commands use the execution
+`setApprovalMode`, `discardDraft`, `deleteConversation`, `stopSession`, and `releaseUnknownOwnedWork`. Commands use the execution
 Session ID as `threadId`, not an assumed copy of the Conversation ID.
 Public `startSession` and `sendTurn` commands do not exist; adapter dispatch remains
 an internal service primitive.
@@ -1644,6 +1786,10 @@ The remaining controls are defined by
   post-commit notification covers attached-alias and other
   thread cleanup paths. It is a live invalidation, not a durable replay event;
   reconnect/list reads and the client's safety poll recover a missed notice.
+- `deleteConversation`: `{ type: 'deleteConversation', threadId }` deletes a
+  whole chat for good, with its own subagents' chats. `threadId` may be the
+  Conversation's id or any of its Sessions'. See
+  [Deleting a chat](#deleting-a-chat).
 
 The other lifecycle controls are `adoptSession`
 (`{ type: 'adoptSession', sourceThreadId, idempotencyKey?, target?, continueWhileSourceActive? }`, create an independent continuation of a
@@ -1652,6 +1798,91 @@ Continue intent and returns the existing continuation with
 `alreadyAdopted: true`; `target` is described below),
 `interruptTurn` (`{ type: 'interruptTurn', threadId, turnId? }`, cancel an in-flight turn),
 and `stopSession` (`{ type: 'stopSession', threadId }`).
+
+### Deleting a chat
+
+It is meant for a person in one of Station's apps. The CLI, an agent's Station
+tool, another Station and a request without a person's credential get `403` with
+`code: "person_only"`. The chat must be the caller's own. The Station's operator
+may also delete what the operator's own devices started, unless a device's
+pairing names a person.
+
+`GET /api/orchestration/conversations/:conversationId/deletion` answers what the
+question before it says. It writes nothing, and an archived chat stays in the
+archive. The answer holds `refusal` (why the chat would stay),
+`engineCopy` (`deleted`, `stays` or `none`), `engineCopyStays` (why it stays:
+`other-messages`, `began-outside`, `no-way`, `not-found` or `unreadable`; absent
+when there are several reasons), `copiedFrom` (the engine, when the
+chat was copied from another tool), `continuedChats` (the names of the chats
+somebody went on with from that copy; they stay), `subagentChats`, `waitingMessages`,
+the `automations` that would be paused, the `closedTasks` it led, and
+`otherStations` it handed work to. `sharedAnswers` counts the links to its answers
+that still work; they end with it. `separateCopies` names the folders of its own
+copies of the repository, each with `uncommittedChanges`; they stay, with
+everything in them. `memories` and `projectNotes` count what it
+left in the person's memory and in its Project's, which stays. Each of these is
+absent when it can't be read, which is not "none".
+
+The command answers `200` with `data: { threadId, outcome, left? }`. `deleted` means it
+is gone everywhere Station can reach, or was gone before. `finishing` means its
+messages are gone and Station clears what is left beside them by itself, also
+after a restart. Asking again is safe and says how far it is. `left` is there
+only when waiting does not help: it says what may be left and what a person can
+do, as when the archive is damaged.
+
+A chat that something still depends on stays. The answer is `409`, the message
+names what to do, and `code` is one of:
+
+| `code` | Why the chat stays |
+| --- | --- |
+| `chat_working` | A turn, a subagent or a check-back is running in it |
+| `chat_busy` | It is being started, changed or deleted elsewhere |
+| `chat_leads_task` | It leads an open Task |
+| `chat_in_orbit` | An agent in Orbit lives in it |
+| `chat_automation_running` | An automation is running in it |
+| `chat_remote_work` | Another Station is still working for it |
+| `chat_needed_by_split` | A chat split from it still needs it |
+| `chat_kept_as_file` | It is an older chat kept as a file, with its own delete |
+| `chat_not_yours` | It belongs to somebody else, this device may not delete chats, or the Station's owner has still to say whose device it was started on |
+| `chat_unreadable` | Station can't check what depends on it right now, or the archive that holds the chat is damaged or missing |
+
+Its messages, search entries, archived copy, saved summaries, attached files that
+no other chat uses, notifications and marks go, and so does what an agent on
+Station's own engine remembers of it. Links to its answers stop working. A chat split from it and whatever quotes it
+elsewhere stay, as do files an agent wrote into a Project, usage numbers, a
+separate copy of the repository and the snapshots Station keeps in a repository
+for each turn. Tasks,
+their outputs and reviews stay, and a review comment keeps what it quotes.
+Automations that ran in it are paused (`pausedBecause: "chat-deleted"`), can't be
+turned on until they have another place to run, and keep their history with the
+results of their runs. Claude Code's own copy goes when Station
+started the chat, finds the copy in its own Claude folder, the copy is not
+older than the chat and Station sent every message in it. One message a person
+wrote in Claude Code itself keeps it, and so does one Station can't read or
+compare. Every other engine's copy stays, and is not listed again as
+a chat from outside. Of a chat that was copied from another tool, only Station's
+copy goes: the original is never touched, also not when the chat was continued in
+Station, and it is not copied again. Backups,
+other Stations and alerts that were already sent can't be reached.
+
+`GET /api/orchestration/copied-chats?project=<slug>` counts the chats Station
+copied from other tools into a Project; without `project`, those from folders in
+no Project. It answers `deletable`, `continued` (somebody went on with them in
+Station), `needed` (other work needs them), `shared` (their folder belongs to
+several Projects, this one included) and the last `deletion` with `state`
+(`running`, `done` or `stopped`), `total`, `deleted` and `waiting`. `DELETE` on the
+same path deletes the `deletable` ones, one after the other, and answers at once;
+Station goes on by itself, also after a restart. Both are for the operator in one
+of Station's apps. While copying is on there, `DELETE` gets `409` with
+`code: "copying_is_on"`, and turning it on ends a deletion that runs: what has not
+begun stays. Chats deleted this way are copied again once copying is on; one that
+was deleted alone is not. A `shared` chat stays and can be deleted alone.
+
+Station keeps the ids of a deleted chat and whose it was, without any of its
+words. A message, start or answer that arrives for one later gets `410` with
+`code: "chat_deleted"` and `retryable: false`, so a device that was offline drops
+it. That is the answer for the chat's own person and, for the operator's own
+chats, the operator; everybody else gets the one for an unknown id.
 
 External transcript observation does not grant control of the original terminal
 process.
@@ -1815,7 +2046,13 @@ operator's paired devices with `orchestration:read` can read it through
 `personalConversationAccess`. Imported turns enter the owner-scoped message
 search projection. `AppConfig.attachedSessionsOutsideProjects` other than `true` stops
 following unattributed transcripts from the next poll, already listed ones
-included; it deletes no imported event, search entry or read grant. A hosted runtime
+included; it deletes no imported event, search entry or read grant. A Project with
+`copyEngineChats: false` keeps out every transcript attributed to it, whatever that
+setting says. While such a Project exists, a transcript is read only when
+`chatIsOutsideForCertain` says so: `readRepository` returns each lookup with whether
+it is certain, and a missing folder, an unread one, a `.git` it does not understand
+or a helper that did not answer is not. Undecided transcripts are looked at again on
+the next poll; one the log already files under a Project that copies goes on. A hosted runtime
 (`STATION_HOSTED_TENANT_REGISTRY_FILE` set) never follows unattributed
 transcripts. It does follow attributed ones, but without a tenant binding no
 account can read them.
@@ -2063,7 +2300,7 @@ failures can occur before a receipt exists. Acceptance is not turn completion:
   "receipt": {
     "commandId": "uuid, generated server-side",
     "threadId": "string",
-    "commandType": "adoptSession | interruptTurn | steerTurn | steerChildWork | inspectSteerInput | respondToRequest | setApprovalMode | discardDraft | stopSession | releaseUnknownOwnedWork",
+    "commandType": "adoptSession | interruptTurn | steerTurn | steerChildWork | inspectSteerInput | respondToRequest | setApprovalMode | discardDraft | deleteConversation | stopSession | releaseUnknownOwnedWork",
     "status": "accepted | rejected | failed",
     "createdAt": "ISO 8601 timestamp"
   }
@@ -2099,6 +2336,19 @@ process first; until it has stopped, a continuation or an Agent handoff is
 refused with `conversation_predecessor_engine_live` and nothing is sent. A
 send that names an earlier Session of a conversation whose engine cannot be
 resumed is refused with the conversation id to continue by instead.
+
+An empty continuation can leave the last answer readable even though a new
+start cannot proceed. A fresh send, context reset or Agent change can return
+`conversation_start_unconfirmed` when Station cannot confirm how the earlier
+start ended. A reset or Agent change can also return
+`conversation_continuation_unstarted` while the last Session is still an
+empty reservation. These refusals concern only the new request. They do not
+settle the earlier start or authorize resending it. **Continue in a new chat**
+forks from the last finished answer and puts the current text in the new
+composer. Files still held in the composer travel with the text. For files
+bound to the original chat, including queued files, Station asks the person
+to attach them again. The person decides when to send it.
+
 A transport failure after dispatch can also leave the outcome uncertain.
 An intermediary's error page during a
 [queued send](../../src-ui/src/hooks/orchestration/dispatchQueuedMessage.ts)
@@ -2505,7 +2755,10 @@ in [contracts](contracts.md)). These routes serve the chat banner:
 - `POST /sessions/:threadId/usage-limit/resume` ("Resume now") starts sending
   the stopped turn again at once, whatever the setting and before the reset. It
   runs the same pre-dispatch checks as the timer: a newer turn, an open request
-  or a closed Session retires the stop with that `outcomeReason` instead. If
+  or an ended Session retires the stop with that `outcomeReason` instead.
+  Station's own shutdown keeps a known reset pending. If the reset passed
+  while Station was off, Station checks the choice and setting after startup
+  and sends the stopped turn once if it still qualifies. If
   the provider refuses the replay with the same limit, the replay arms its own
   wait for the reset, so an early click does not end the wait. That re-arm
   needs a reset at least a minute away; a past or sooner reset ends the stop as
@@ -2738,8 +2991,13 @@ bounds its queue to 1,024 frames or 8 MiB and compacts an
 overflow into `data:changed` with `{ "resync": true }` while keeping the connection.
 The UI invalidates its whole query cache so future query keys also recover.
 Transient effects such as toasts, navigation and approval prompts may be dropped
-on overflow and are not replayed. The initial
-`acp:status` frame repairs status changes missed while disconnected.
+on overflow and are not replayed. Only the owner's stream receives
+the initial `acp:status` frame to repair status changes missed while
+disconnected. A member's stream omits the owner's engine and update
+events. A change of identity or access ends the stream. If an account
+provider cannot recheck a live sign-in, Station ends the stream within
+five minutes. On `station:reconnect`, the SDK waits `afterMs` after
+the stream ends and reconnects from the same cursor.
 The SDK consumer compares the full last-applied status for that server authority,
 including changes missed while disconnected, before invalidating status queries. It has no SSE
 IDs or replay promise: EventBus events are not persisted, and replaying effects
@@ -2859,12 +3117,24 @@ completing; the diagnostic deliberately does not answer it for you.
 ## Review work in the attention inbox
 
 `GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
+On a personal Station the owner may see a `login-owner` item for each
+sign-in awaiting a decision, an `access-tokens-waiting` item for tokens
+that need review and an `automations-held` item for jobs that cannot run.
+See [device access](api.md#people-and-station-groups) and
+[personal access tokens](api.md#personal-access-tokens).
+
 Acknowledged and actively snoozed items remain in `items`. The general
 `pendingCount` counts every pending item. `needsYouCount` counts the viewer's
 pending decision kinds and drives the Inbox badge. `needsYouCountByProject`
 uses the same viewer-scoped items and includes only Projects with pending
 decisions. Clients connected to older Stations can apply
 `isNeedsYouAttentionItem` to their scoped items to get missing counts.
+
+An item with a `sessionId` also carries `conversationId` when that Session's
+conversation has a different id, so several Sessions of one chat count as one
+chat. Clients read all of these through `needsYou`
+(`@kontourai/station-contracts/attention`): open requests, chats with an open
+request, and the open requests of one chat or Task.
 
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
@@ -2898,13 +3168,15 @@ Feature previews**:
 
 Every projected kind can be snoozed, including standing notices and pending
 human decisions. The service re-derives the item under the same request
-read authority as `/ack`; clients cannot supply its version. Snoozes live in
-`attention-snoozes.json`, separately from acknowledgements, scoped by user and
-item with the source `updatedAt` version and deadline. Writes prune expired
-entries. An active snooze decorates `snoozedUntil` only while the source version
-is no newer than the saved version and the deadline is strictly in the future.
-Expiry, a newer source version, or unsnooze restores pending status unless the
-item was acknowledged. No source decision or activity is deleted.
+read authority as `/ack`. There is one snooze per person and thing, whichever
+surface or device made it: it lives in `conversation-work-state.json`, the record
+Home and the chat list write through `PUT /api/conversations/:id/work-state`. An
+entry about a chat is kept under its conversation, and any other entry under its
+own id. An active snooze decorates `snoozedUntil` until its deadline, or until
+the chat asks something new or fails after it was made; that ends the snooze on
+every surface. A finished answer does not end it. Snoozes from `attention-snoozes.json`, which kept one per sign-in,
+are taken over when their entry is next read: the later time wins, and a snooze
+woken since is not put back. No source decision or activity is deleted.
 
 Both mutations use the same `orchestration:operate` pairing scope as `/ack`.
 Like `/ack`, they emit no event; SDK mutations invalidate the attention cache
@@ -2916,7 +3188,7 @@ This preview adds local file writes and no provider calls or background jobs.
 
 Implementation and evidence: [routes](../../src-server/routes/orchestration/attention.ts),
 [projection](../../src-server/services/projects/attention-projection.ts),
-[snooze store](../../src-server/services/projects/attention-snooze-store.ts),
+[snooze record](../../src-server/services/projects/personal-snoozes.ts),
 [HTTP tests](../../src-server/routes/orchestration/__tests__/attention.routes.test.ts),
 and [projection tests](../../src-server/services/projects/__tests__/attention-projection.test.ts).
 These tests exercise app requests and local persistence, not a deployed client
@@ -2936,6 +3208,23 @@ the two that used to be reachable only from `/review-queue`:
   `GET /api/survey-flow-reviews` serves. It carries no decision affordance:
   continuation runs through the review workbench
   (`POST /api/projects/:slug/flow/runs/:runId/reviews/continue`).
+
+`kind: 'task-question'` is a question an agent left open in a Task's memory. The
+title is the Task's and `body` the whole question; `openHref` opens the Task at
+it. A caller is sent it only when it is a person who may answer: whoever may
+write the Task's records, or for a question an automation run asked, the person
+that run names. A question a person wrote is not sent. The item goes when the
+question is answered or retired, or when the Task is done or canceled, and it
+can't be acknowledged. Asking again makes a new item.
+
+`kind: 'message-delivery'` is one chat with messages the caller wrote that
+Station could not send. The title is the chat's name; the item has no text of
+theirs. `count` says how many messages it stands for, `notSent` how many of them
+were not sent, and `source.clientTurnIds` names them by the keys they were sent
+with. Only their writer is sent the item, whoever else may read the chat. A
+message Station still tries to send by itself is not in it. `updatedAt` is when
+Station gave up the newest one. The item goes when each message was sent again,
+edited or removed, and it can't be acknowledged.
 
 `kind: 'gate-exception'` also covers a Flow run no chat is bound to. Station
 reads the runs in each Project's folder and projects one item for every gate
@@ -3159,7 +3448,7 @@ metadata uses conservative approval display until a validated form is read. Olde
 classified from their validated input-request payload when the host projects
 its summary.
 
-The Inbox uses **Needs input** for input and **Needs approval** for
+The Inbox uses **Question** for input and **Needs approval** for
 permission. The conversation pill says **Needs approval · Review** for
 permission and **Needs you** for input alone. Permission takes precedence when
 both wait, matching the attention ladder. Requests answered locally stop asking for attention while
@@ -3177,7 +3466,8 @@ A Station operator can browse the host's provider transcripts on a personal
 Station while the **Third-party history** setting is on and the provider is
 consented ([Settings](../user/settings.md#third-party-history)). Hosted
 Stations mount none of these routes. Every route needs owner standing: the
-operator at the host or one of the owner's own paired devices.
+operator at the host or one of the operator's paired devices with owner-device
+standing; a device paired with limited access is refused.
 
 - `GET /api/orchestration/external-history/settings` returns
   `ExternalSessionHistorySettings` (`@kontourai/station-contracts/orchestration`):

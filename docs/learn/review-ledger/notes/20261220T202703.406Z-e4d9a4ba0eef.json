@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/principals.md","note":"Rechecked against the test changes: an unbound phone acts as the operator on both routes; this page's claims are unaffected.","inputs":["src-server/routes/system/__tests__/linked-conversation-history.routes.test.ts"]}
+  ]
+}

@@ -17,11 +17,17 @@ import { parseWorkspacePaneInstance } from '@kontourai/station-contracts/workspa
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { KeyboardShortcutsProvider } from '../KeyboardShortcutsContext';
 import { NavigationProvider } from '../NavigationContext';
 import { RegionModelProvider, useRegionModel } from '../RegionModelContext';
-import { openInRegion, useOpenInRegion } from '../useOpenInRegion';
+import { openDeviceInRegion } from '../useOpenDeviceInRegion';
+import {
+  openBrowserSessionInRegion,
+  openInRegion,
+  useOpenInRegion,
+} from '../useOpenInRegion';
 
 let model: ReturnType<typeof useRegionModel> | null = null;
 let open: ReturnType<typeof useOpenInRegion> | null = null;
@@ -36,11 +42,12 @@ function Probe() {
   return null;
 }
 
-function Harness() {
+function Harness({ host = true }: { host?: boolean }) {
   return (
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          {host && <RegionSurfaceHost />}
           <Probe />
         </RegionModelProvider>
       </NavigationProvider>
@@ -88,6 +95,52 @@ afterEach(() => {
   vi.unstubAllGlobals();
   setUrl('/');
 });
+
+test.each([390, 1440])(
+  'a command retained across navigation cannot claim a hidden panel at %i px',
+  async (innerWidth) => {
+    Object.defineProperty(window, 'innerWidth', {
+      configurable: true,
+      value: innerWidth,
+    });
+    const view = render(<Harness />);
+    const { model, open } = current();
+    expect(model.canRenderRegionSurfaces).toBe(true);
+    view.rerender(<Harness host={false} />);
+    const before = model.readRegions();
+    const refused = { ok: false, reason: 'region-unavailable' };
+    expect(model.previewOpenSurfaceInRegion('device')).toEqual(refused);
+    expect(model.openSurfaceInRegion('device')).toEqual(refused);
+    expect(open(WORKSPACE_AGENTS_PANE_INSTANCE)).toEqual(refused);
+    expect(model.previewReplacePane('chat', 'device')).toEqual(refused);
+    expect(model.replacePane('chat', 'device')).toEqual(refused);
+    expect(
+      openDeviceInRegion(
+        model,
+        { apiBase: 'https://station.test', authorityKey: 'a' },
+        { hostId: 'local', platform: 'ios', deviceId: 'phone-1' },
+        { region: 'right' },
+      ),
+    ).toEqual(refused);
+    expect(
+      openBrowserSessionInRegion(
+        model,
+        {
+          projectId: 'camp-id',
+          browserSessionId: 'bs_0f8f7c1e-9a41-4f2b-9d4a-2b8b1c0e5a77',
+        },
+        { region: 'right' },
+      ),
+    ).toEqual(refused);
+    expect(model.readRegions()).toBe(before);
+    expect(model.readPhoneLayer()).toBeNull();
+    act(() => {
+      expect(
+        model.openSurfaceInRegion('home', { region: 'main' }),
+      ).toMatchObject({ ok: true, region: 'main' });
+    });
+  },
+);
 
 describe('openInRegion resolves a region and places through the model (#2048)', () => {
   /**

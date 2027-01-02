@@ -88,6 +88,10 @@ jobs:
           test -n '${{ inputs.bundle_version }}'
           test -n '${{ inputs.reservation_tag }}'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -131,6 +135,10 @@ jobs:
     permissions: { contents: write }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -193,6 +201,10 @@ jobs:
     steps:
       - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
@@ -305,6 +317,10 @@ jobs:
     steps:
       - *security-decision
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           fetch-depth: 0
@@ -459,6 +475,10 @@ jobs:
       STATION_BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -569,6 +589,10 @@ jobs:
       runner_lost: ${{ steps.decide.outputs.runner_lost }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -605,6 +629,10 @@ jobs:
       STATION_BUNDLETOOL_SHA256: a099cfa1543f55593bc2ed16a70a7c67fe54b1747bb7301f37fdfd6d91028e29
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -706,7 +734,8 @@ jobs:
     needs: [protected-finalize, protected-finalize-retry, deliver-ios]
     if: ${{ always() && !cancelled() && github.ref == 'refs/heads/main' && inputs.source_sha == github.sha && ((needs.protected-finalize.result == 'success' && needs.protected-finalize-retry.result == 'skipped') || (needs.protected-finalize.result == 'cancelled' && needs.protected-finalize-retry.result == 'success')) }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
-    timeout-minutes: 30
+    # Up to 60 minutes for the queue, then the existing recording budget.
+    timeout-minutes: 95
     permissions: { contents: write, attestations: read, actions: read }
     outputs:
       final_attestation: ${{ steps.final_attestation.outcome }}
@@ -715,6 +744,10 @@ jobs:
       tag: ${{ steps.nightly_marker.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           # The ledger's changelog slice is derived from the commit range
@@ -758,12 +791,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh attestation verify cohort/final-cohort-receipt.json --repo "$GITHUB_REPOSITORY" --source-ref refs/heads/main --source-digest "${{ inputs.source_sha }}" --cert-identity "https://github.com/${{ github.repository }}/.github/workflows/nightly-native-cohort.yml@refs/heads/main" --cert-oidc-issuer https://token.actions.githubusercontent.com --deny-self-hosted-runners
-      # Give a nearly finished queue head one chance to land before main
-      # moves. Never delay the fallback writers or hold the release app token.
+      # Wait only for the original group, before minting the app token.
+      # A cancelled wait must not fall through to a write.
       - name: Check for a finishing merge group before the Nightly ledger push
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/nightly-ledger-window.mjs || echo "::warning::Queue timing unavailable. Recording the ledger now."
+        run: |
+          status=0
+          node scripts/nightly-ledger-window.mjs || status=$?
+          if (( status >= 128 )); then
+            exit "$status"
+          fi
+          if (( status != 0 )); then
+            echo "::warning::Queue timing unavailable. Recording the ledger now."
+          fi
       - uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         id: ledger_token
         with:
@@ -902,6 +943,10 @@ jobs:
     permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false
@@ -960,6 +1005,10 @@ jobs:
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ inputs.source_sha }}
           persist-credentials: false

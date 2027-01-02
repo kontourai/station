@@ -1,6 +1,12 @@
 import type { ReactNode } from 'react';
+import type { ContextMenuGestureHandlers } from '../hooks/useContextMenuGesture';
 import { InlineLink } from './InlineLink';
 import { ArrowRightGlyph } from './icons/Glyph';
+import {
+  AttachedNotice,
+  type AttachedNoticeMessage,
+} from './state/AttachedNotice';
+import './PageRow.css';
 
 interface PageRowProps {
   as?: 'li' | 'div';
@@ -14,10 +20,23 @@ interface PageRowProps {
   statusPlacement?: 'aside' | 'label';
   control?: ReactNode;
   /**
-   * How the last change to this row's control ended (a `WriteOutcome` chip):
-   * before the control, and on its own line on a phone.
+   * How the last change to this row's control ended (`SettledOutcome`): over
+   * the gap below the row, so that no row moves.
    */
   outcome?: ReactNode;
+  /**
+   * What happened to this row's own action. Pass `null` while there is nothing
+   * to say; the row is no taller for it. It takes over the description's line,
+   * and without a description it lies over the gap below the control.
+   */
+  notice?: AttachedNoticeMessage | null;
+  /** Of the notice's text, for the control it is about. */
+  noticeId?: string;
+  /**
+   * What the row's own button opens: under the row at its full width, so the
+   * button that was pressed stays where it is.
+   */
+  opened?: ReactNode;
   children?: ReactNode;
   className?: string;
   /** A mark before the title (an icon tile), kept on the title's line. */
@@ -25,9 +44,8 @@ interface PageRowProps {
   /** A short label after the title (a `Tag`), kept on the title's line. */
   tag?: ReactNode;
   /**
-   * Makes the whole row a link to this address. The title becomes the link and
-   * is stretched over the row; the aside sits above it, so a control in it
-   * keeps its own click. A row with no `control` shows a trailing chevron.
+   * Stretches the title link over the content, clear of any separate controls.
+   * Without a control the link covers the row and shows a trailing chevron.
    */
   to?: string;
   onNavigate?: () => void;
@@ -37,6 +55,8 @@ interface PageRowProps {
    * stretched over the content when a separate action is present.
    */
   onSelect?: () => void;
+  /** The row's own menu (`useItemContextMenu`). */
+  gesture?: ContextMenuGestureHandlers;
 }
 
 /** A domain-neutral label/description/status/control alignment primitive. */
@@ -52,6 +72,9 @@ export function PageRow({
   statusPlacement = 'aside',
   control,
   outcome,
+  notice,
+  noticeId,
+  opened,
   children,
   className,
   icon,
@@ -59,6 +82,7 @@ export function PageRow({
   to,
   onNavigate,
   onSelect,
+  gesture,
 }: PageRowProps) {
   const heading = title ?? label;
   const linked = Boolean(to || onSelect);
@@ -66,7 +90,9 @@ export function PageRow({
   const classes = [
     'page-row',
     linked && 'page-row--linked',
-    onSelect && control && 'page-row--separate-action',
+    notice !== undefined && 'page-row--notice',
+    outcome && 'page-row--outcome',
+    linked && control && 'page-row--separate-action',
     className,
   ]
     .filter(Boolean)
@@ -78,6 +104,7 @@ export function PageRow({
   const words = to ? (
     <InlineLink
       to={to}
+      itemLink={Boolean(gesture)}
       className="page-row__link"
       aria-describedby={describedBy}
       onNavigate={onNavigate}
@@ -109,6 +136,9 @@ export function PageRow({
       data-catalog-id={catalogId}
       tabIndex={catalogId ? -1 : undefined}
       className={classes}
+      // A `⋯` among its controls answers a right-click on the row.
+      data-row-menu={gesture ? undefined : ''}
+      {...gesture}
     >
       <div className="page-row__content">
         <div className="page-row__heading">
@@ -126,15 +156,19 @@ export function PageRow({
           </div>
           {statusPlacement === 'label' && statusElement}
         </div>
-        {description && (
-          <div className="page-row__description">{description}</div>
-        )}
+        {description &&
+          (notice === undefined ? (
+            <div className="page-row__description">{description}</div>
+          ) : (
+            <AttachedNotice notice={notice} id={noticeId}>
+              <div className="page-row__description">{description}</div>
+            </AttachedNotice>
+          ))}
         {children}
       </div>
-      {(asideStatus || control || outcome || chevron) && (
+      {(asideStatus || control || chevron) && (
         <div className="page-row__aside">
           {asideStatus}
-          {outcome && <div className="page-row__outcome">{outcome}</div>}
           {control && <div className="page-row__control">{control}</div>}
           {chevron && (
             <span className="page-row__chevron" aria-hidden="true">
@@ -143,6 +177,11 @@ export function PageRow({
           )}
         </div>
       )}
+      {!description && notice !== undefined && (
+        <AttachedNotice place="over" notice={notice} id={noticeId} />
+      )}
+      {outcome}
+      {opened && <div className="page-row__opened">{opened}</div>}
     </Row>
   );
 }

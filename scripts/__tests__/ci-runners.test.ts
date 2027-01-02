@@ -165,7 +165,7 @@ describe('CI runner switch', () => {
             },
           },
         },
-        { shard: 1 },
+        { shard: 1, part: 'statics' },
         (pattern: string, ...values: unknown[]) =>
           pattern.replace(/\{(\d+)\}/g, (_match, index) =>
             String(values[Number(index)] ?? ''),
@@ -175,6 +175,7 @@ describe('CI runner switch', () => {
       );
     expect(Object.keys(PAID_PULL_REQUEST_SLOTS)).toEqual([
       'fast-checks-statics',
+      'fast-checks-journeys',
       'fast-checks-shard',
     ]);
     for (const id of Object.keys(PAID_PULL_REQUEST_SLOTS)) {
@@ -186,7 +187,9 @@ describe('CI runner switch', () => {
       }
       // Pull requests stay on GitHub here, so its pool still needs the slots.
       for (const setting of [undefined, 'github', 'depot-queue'])
-        expect(group(id, setting)).toMatch(/^ci-pr-(shards|statics)-even$/);
+        expect(group(id, setting)).toMatch(
+          /^ci-pr-(shards|statics|journeys)-even$/,
+        );
     }
   });
 

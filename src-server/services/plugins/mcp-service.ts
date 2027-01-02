@@ -27,6 +27,7 @@ import type {
   ToolServerEventStreamFrame,
   ToolServerEventStreamInput,
 } from '@kontourai/station-contracts/tool';
+import { TOOL_SERVER_CHANGED_MESSAGE } from '@kontourai/station-contracts/tool';
 import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   buildEventArgumentHeaders,
@@ -71,7 +72,10 @@ import {
   OAUTH_CLIENT_CHANGED_REASON,
   OAUTH_CLIENT_ID_REQUIRED_REASON,
 } from '../../security/tool-server-reason.js';
-import { toolServerExecutionReview } from '../../security/tool-server-review.js';
+import {
+  toolServerExecutionReview,
+  toolServerRevision,
+} from '../../security/tool-server-review.js';
 import {
   toolServerLifecycle,
   toolServerOAuth,
@@ -266,6 +270,18 @@ export class StoredEnvMigrationError extends StationOwnedToolServerError {
 export type MCPUIToolCatalogResult =
   | { available: true; tools: unknown[] }
   | { available: false };
+
+/** Someone else saved the tool server after this save's author opened it. */
+export class ToolServerChangedError extends Error {
+  readonly name = 'ToolServerChangedError';
+
+  constructor() {
+    super(TOOL_SERVER_CHANGED_MESSAGE);
+  }
+}
+
+/** Rejected while checking the saved definition, before saving or connecting. */
+export class ToolServerWriteRefused extends Error {}
 
 export class MCPService {
   /**
@@ -607,7 +623,7 @@ export class MCPService {
 
   private assertMutableIntegration(id: string): void {
     if (this.isLiveContributedIntegration(id)) {
-      throw new Error(
+      throw new ToolServerWriteRefused(
         'Package-supplied integration definitions are read-only; uninstall or update the owning package instead',
       );
     }
@@ -642,6 +658,8 @@ export class MCPService {
     options?: {
       createOnly?: boolean;
       expectedReview?: string;
+      /** {@link toolServerRevision} of the definition this write began from. */
+      expectedRevision?: string;
       changedBy?: string;
       personChange?: boolean;
       explicitFields?: readonly (
@@ -659,15 +677,22 @@ export class MCPService {
       if (options?.createOnly)
         throw new Error('A tool server with this name already exists.');
       if (!options?.personChange && !options?.changedBy)
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Package-supplied integration definitions are read-only',
         );
-      await this.mcpCustody.mutate(def.id, () =>
-        this.configLoader.saveIntegration(def.id, def, {
-          ...options,
+      const { expectedRevision, ...writeOptions } = options ?? {};
+      await this.mcpCustody.mutate(def.id, async () => {
+        if (
+          expectedRevision !== undefined &&
+          toolServerRevision(await this.getIntegration(def.id)) !==
+            expectedRevision
+        )
+          throw new ToolServerChangedError();
+        return this.configLoader.saveIntegration(def.id, def, {
+          ...writeOptions,
           requireContributed: true,
-        }),
-      );
+        });
+      });
       return;
     }
     this.assertMutableIntegration(def.id);
@@ -679,18 +704,24 @@ export class MCPService {
       } catch (error) {
         if (!isMissingIntegrationError(error)) throw error;
       }
+      // A second save can pass the route check while this write waits.
+      if (
+        options?.expectedRevision !== undefined &&
+        (!existing || toolServerRevision(existing) !== options.expectedRevision)
+      )
+        throw new ToolServerChangedError();
       if (
         options?.expectedReview &&
         (!existing || this.executionReview(existing) !== options.expectedReview)
       )
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'The tool server changed. Review its saved settings again.',
         );
       if (
         Object.hasOwn(def, 'secretEnvRefs') &&
         !sameSecretEnvRefs(def.secretEnvRefs, existing?.secretEnvRefs)
       ) {
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Secret bindings can be changed only through the operator binding API.',
         );
       }
@@ -699,7 +730,7 @@ export class MCPService {
         Object.keys(existing.secretEnvRefs).length > 0 &&
         changesBoundChildExecutionIdentity(existing, def)
       ) {
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Unbind secret bindings before changing an integration execution configuration.',
         );
       }
@@ -709,7 +740,7 @@ export class MCPService {
         Object.hasOwn(def.oauthClient, 'clientSecretRef') &&
         def.oauthClient.clientSecretRef !== existingSecretRef
       ) {
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'Secret bindings can be changed only through the operator binding API.',
         );
       }
@@ -813,13 +844,13 @@ export class MCPService {
     this.assertMutableIntegration(id);
     const loaded = await this.loadIntegrationWithOwnership(id);
     if (loaded.contributed) {
-      throw new Error(
+      throw new ToolServerWriteRefused(
         'Package-supplied integration definitions are read-only; uninstall or update the owning package instead',
       );
     }
     const existing = loaded.definition;
     if (enabled && existing.executionReviewRequired && !expectedReview)
-      throw new Error('Review the saved tool server again.');
+      throw new ToolServerWriteRefused('Review the saved tool server again.');
     const updated =
       !enabled && toolServerOAuthResourceIdentity(existing)
         ? withAuthorizationRequired(
@@ -1460,9 +1491,9 @@ export class MCPService {
       const loaded = await this.loadIntegrationWithOwnership(id);
       const existing = loaded.definition;
       if (existing.executionReviewRequired && !expectedReview)
-        throw new Error('Review the saved tool server again.');
+        throw new ToolServerWriteRefused('Review the saved tool server again.');
       if (expectedReview && this.executionReview(existing) !== expectedReview)
-        throw new Error(
+        throw new ToolServerWriteRefused(
           'The tool server changed. Review its saved settings again.',
         );
       if (existing.credentialOwnership) {

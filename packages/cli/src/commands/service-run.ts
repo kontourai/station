@@ -14,6 +14,8 @@ import {
 import {
   lastFailedStart,
   pauseBeforeStart,
+  recordStartThatCouldNotBegin,
+  type StartRecord,
 } from '@kontourai/station-supervisor/start-record';
 import { createDesktopCompanion } from './desktop-companion.js';
 import { type HostPressureReading, readHostPressure } from './host-pressure.js';
@@ -112,6 +114,10 @@ function defaultOwnBirth(): string | null {
 }
 
 const CHECK_INTERVAL_MS = 5_000;
+/** After a failed start, before the service manager starts this again. */
+const SHORTEST_PAUSE_MS = 5_000;
+/** For the last message to the launcher to leave this process. */
+const TELL_LAUNCHER_MS = 250;
 const HOME_LOCK_POLL_MS = 1_000;
 
 /**
@@ -340,11 +346,17 @@ export async function superviseService(
     dependencies.setTimer ?? setNodeTimeout;
   let shuttingDown = false;
   let timer: NodeJS.Timeout | undefined;
-  let consecutiveSupervisorFailures = 0;
   let startPromise: Promise<void> | undefined;
   let generation: InstanceStateRecord | null = null;
   const stopOwnedGeneration = () =>
-    stopInstance({ instanceName, stateHome: lifecycle.baseDir, generation });
+    stopInstance({
+      instanceName,
+      stateHome: lifecycle.baseDir,
+      generation,
+      ...(launcherLink
+        ? { onSilent: () => launcherLink.onSilentStop?.() }
+        : {}),
+    });
   let shutdownPromise: Promise<void> | undefined;
   let wakeOwnershipWait: (() => void) | undefined;
   const childState: Record<'server' | 'ui', ChildProbeState> = {
@@ -376,11 +388,14 @@ export async function superviseService(
     state.pressureDeferred = false;
   };
 
+  // A start that comes to nothing would otherwise be waited for below.
+  const ends = new AbortController();
   const shutdown = (code: number): Promise<void> => {
     if (shutdownPromise) return shutdownPromise;
     shuttingDown = true;
     if (timer) clearTimeout(timer);
     wakeOwnershipWait?.();
+    ends.abort();
     const forceExitTimer = setTimer(() => {
       console.error(
         `Station service shutdown exceeded ${SERVICE_SHUTDOWN_DEADLINE_MS / 1000}s; forcing exit`,
@@ -488,6 +503,18 @@ export async function superviseService(
   };
 
   let expected: CollectedInstanceStatus;
+  // The supervisor writes down what it saw fail. A start that failed before
+  // there was one is written here, so that all of them count together, also
+  // across restarts of this process.
+  const failedStart = () => lastFailedStart(lifecycle.baseDir);
+  let failedBefore: StartRecord | undefined;
+  const recordOfThisStart = (): StartRecord => {
+    const seen = failedStart();
+    return seen && seen.lastAt !== failedBefore?.lastAt
+      ? seen
+      : recordStartThatCouldNotBegin(lifecycle.baseDir, instanceName, now());
+  };
+
   const claimAndStart = async (): Promise<boolean> => {
     while (!shuttingDown) {
       try {
@@ -510,13 +537,18 @@ export async function superviseService(
         // instead. This mirrors what a developer running `./station start --build`
         // gets, and the prune in `buildApplication` clears any orphan candidate
         // dirs a previous killed-mid-build supervisor left behind.
+        failedBefore = failedStart();
         const buildIfStale = needsBuildForInstance(instanceName);
         generation = null;
         startPromise = startInstance({
           onSpawned: (spawned) => {
             generation = spawned;
           },
-          onStartProgress: (limitMs) => launcherLink?.onProgress?.(limitMs),
+          onStartProgress: (limitMs, at) =>
+            launcherLink?.onProgress?.(limitMs, at),
+          ends: ends.signal,
+          onTrial: launcherLink?.context.role === 'trial',
+          onFailedStart: (failed) => launcherLink?.onFailedStart?.(failed.says),
           allowedOrigins: lifecycle.allowedOrigins,
           baseDir: lifecycle.baseDir,
           build: buildIfStale,
@@ -542,13 +574,15 @@ export async function superviseService(
           startPromise = undefined;
           continue;
         }
-        consecutiveSupervisorFailures += 1;
         // The service manager or the container starts this again at once, so
-        // what keeps failing is paused for here.
-        const delay = Math.max(
-          Math.min(30_000, 5_000 * 2 ** (consecutiveSupervisorFailures - 1)),
-          pauseBeforeStart(lastFailedStart(lifecycle.baseDir), now()),
-        );
+        // what keeps failing is paused for here. After a trial the launcher
+        // goes back instead, and the version before should serve soon.
+        const record = recordOfThisStart();
+        const onTrial = launcherLink?.context.role === 'trial';
+        if (onTrial) launcherLink?.onFailedStart?.(record.says);
+        const delay = onTrial
+          ? TELL_LAUNCHER_MS
+          : Math.max(SHORTEST_PAUSE_MS, pauseBeforeStart(record, now()));
         console.error(
           `Station service start failed; exiting after ${delay}ms:`,
           error,

@@ -1,14 +1,13 @@
 import {
-  heldDrafts,
-  rewriteDrafts,
+  chatDraftsStore,
+  type HeldDrafts,
   type StoredDraft,
 } from '../contexts/chat-drafts-store';
 import { portableDraftsStore } from '../contexts/portable-drafts-store';
 import { CITATION_ANCHOR, parseDraftQuote } from '../utils/answer-quotes';
 import { isRecord } from '../utils/isRecord';
 
-/** Whether two origin strings name the same Station. */
-function sameStation(a: string, b: string): boolean {
+function sameOrigin(a: string, b: string): boolean {
   try {
     return new URL(a).origin === new URL(b).origin;
   } catch {
@@ -16,67 +15,87 @@ function sameStation(a: string, b: string): boolean {
   }
 }
 
-type Quoting = Pick<StoredDraft, 'quotes' | 'text'>;
-
+interface Quoting {
+  text: string;
+  quotes?: unknown;
+}
 const quotesOf = ({ quotes }: Quoting): unknown[] =>
   Array.isArray(quotes) ? quotes : [];
 
-/** An answer excerpt's marker in the text, with the space put in after it. */
-const MARKER = new RegExp(`${CITATION_ANCHOR.source} ?`, 'gu');
+const isSavedDraft = (draft: unknown): draft is Quoting =>
+  isRecord(draft) && typeof draft.text === 'string';
+const savedDrafts = ({ portable }: HeldDrafts): unknown[] =>
+  Array.isArray(portable) ? portable : [];
 
-/** Whether any chat draft quotes that Station, in this tab or in storage. */
+/** An answer excerpt's place in the text, with the space put in after it. */
+const PLACE = new RegExp(`${CITATION_ANCHOR.source} ?`, 'gu');
+
+/** Whether any draft on this device, whoever wrote it, quotes that Station. */
 export function hasChatQuotesFrom(origin: string): boolean {
-  // Another tab may have saved a draft since this page last looked.
-  portableDraftsStore.refresh();
-  return heldDrafts()
-    .flatMap((held) => [held?.sessions, held?.activitySessions])
-    .flatMap((drafts): Quoting[] => Object.values(drafts ?? {}))
-    .concat(portableDraftsStore.getSnapshot())
+  return chatDraftsStore
+    .allHeld()
+    .flatMap((held): Quoting[] => [
+      ...Object.values(held.sessions),
+      ...Object.values(held.activitySessions),
+      ...savedDrafts(held).filter(isSavedDraft),
+    ])
     .flatMap(quotesOf)
     .some((raw) => {
       const quote = parseDraftQuote(raw);
-      return quote !== null && sameStation(quote.origin, origin);
+      return quote !== null && sameOrigin(quote.origin, origin);
     });
 }
 
 /**
- * Removes, from every chat draft and every draft kept under "Saved drafts",
- * each quote that came from the refusing Station (its terminal output, folder
- * paths and answer excerpts) and each quote whose origin cannot be read, with
- * its marker in the text. The person's own words, what they picked into them,
- * the files they attached and any other Station's quotes stay. A draft that was
- * only such a quote is removed.
+ * Removes every quote that came from that Station (terminal output, folder
+ * paths, answer excerpts), or whose origin cannot be read, with its place in
+ * the text, from every unsent text and saved draft on this device, whoever
+ * wrote it. The person's own words and files stay; a draft that was only such a
+ * quote goes.
  */
 export function forgetChatQuotes(origin: string): void {
-  /** The draft without those quotes, or nothing if it was only such a quote. */
-  const strip = <T extends Quoting>(draft: T, files = 0): T[] => {
+  const keeps = (raw: unknown) => {
+    const quote = parseDraftQuote(raw);
+    return quote !== null && !sameOrigin(quote.origin, origin);
+  };
+  const strip = <T extends Quoting>(draft: T, hasFiles = false): T[] => {
     const quotes = quotesOf(draft);
-    const kept = quotes.filter((raw) => {
-      const quote = parseDraftQuote(raw);
-      // Keep only a quote we can read that came from a different Station.
-      return quote !== null && !sameStation(quote.origin, origin);
-    });
+    const kept = quotes.filter(keeps);
     if (kept.length === quotes.length) return [draft];
     const gone = new Set(
-      quotes
-        .filter((raw) => !kept.includes(raw))
-        .map((raw) => (isRecord(raw) ? raw.id : undefined)),
+      quotes.map((raw) =>
+        isRecord(raw) && !kept.includes(raw) ? raw.id : undefined,
+      ),
     );
-    const text = draft.text.replace(MARKER, (marker, _label, id) =>
-      gone.has(id) ? '' : marker,
+    const text = draft.text.replace(PLACE, (place, _label, id) =>
+      gone.has(id) ? '' : place,
     );
-    if (!text.trim() && !files && kept.length === 0) return [];
-    return [{ ...draft, text, quotes: kept }];
+    return text.trim() || kept.length || hasFiles
+      ? [{ ...draft, text, quotes: kept }]
+      : [];
   };
-  rewriteDrafts(
-    <T extends StoredDraft>(drafts: Record<string, T>) =>
-      Object.fromEntries(
-        Object.entries(drafts).flatMap(([key, draft]) =>
-          strip(draft).map((next) => [key, next]),
-        ),
-      ) as Record<string, T>,
-  );
+  const texts = (drafts: Record<string, StoredDraft>) =>
+    Object.fromEntries(
+      Object.entries(drafts).flatMap(([key, draft]) =>
+        strip(draft).map((next) => [key, next] as const),
+      ),
+    );
+  chatDraftsStore.rewrite((held) => ({
+    sessions: texts(held.sessions),
+    activitySessions: texts(held.activitySessions),
+    portable: savedDrafts(held).flatMap((draft) =>
+      isSavedDraft(draft)
+        ? strip(
+            draft,
+            'attachments' in draft &&
+              Array.isArray(draft.attachments) &&
+              draft.attachments.length > 0,
+          )
+        : [draft],
+    ),
+  }));
+  // On this page too, when storage took none of it.
   portableDraftsStore.rewrite((drafts) =>
-    drafts.flatMap((draft) => strip(draft, draft.attachments.length)),
+    drafts.flatMap((draft) => strip(draft, draft.attachments.length > 0)),
   );
 }

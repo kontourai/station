@@ -8,7 +8,7 @@ import type {
 } from '../../domain/conversation-memory-storage.js';
 import { createLogger } from '../../utils/logger.js';
 import { withFileMutation } from './memory-adapter-mutation-queue.js';
-import { MemoryAdapterPaths } from './memory-adapter-paths.js';
+import { isOnePlainPart, MemoryAdapterPaths } from './memory-adapter-paths.js';
 import {
   deserializeWorkflowState,
   serializeWorkflowState,
@@ -55,7 +55,7 @@ export async function getWorkingMemoryState({
   const resourceId = await resolveResourceId(conversationId, userId);
 
   if (scope === 'conversation') {
-    if (!conversationId) return null;
+    if (!conversationId || !isOnePlainPart(conversationId)) return null;
     const path = paths.getConversationWorkingMemoryPath(
       resourceId,
       conversationId,

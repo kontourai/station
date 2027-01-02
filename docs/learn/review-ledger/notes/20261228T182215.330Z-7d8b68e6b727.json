@@ -1,0 +1,11 @@
+{
+  "revision": "c5be75374ab52bb535a12e305c04267510f84008",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"tests/helpers/long-press.ts now holds with a real touch when the page is phone sized, so the Gallery's Project row opens its menu as it does for a finger. No behaviour of the app changed; this page's description of holding still holds.","inputs":["docs/design/chat-composer.md","tests/helpers/long-press.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"AgentDefaultsSection.tsx and SettingsView.css only give two links to Agents a larger touch area. No setting, word or place changed. tests/helpers/long-press.ts now holds with a real touch when the page is phone sized, so the Gallery's Project row opens its menu as it does for a finger. No behaviour of the app changed; this page's description of holding still holds.","inputs":["docs/guides/responsive-ui.md","tests/helpers/long-press.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"tests/helpers/long-press.ts now holds with a real touch when the page is phone sized, so the Gallery's Project row opens its menu as it does for a finger. No behaviour of the app changed; this page's description of holding still holds.","inputs":["docs/user/getting-started.md","tests/helpers/long-press.ts"]}
+  ]
+}

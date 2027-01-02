@@ -1,0 +1,223 @@
+/* The rows of what waits and what runs, on Home and in the Inbox. Their list
+   may set `--need-row-height`, so a page can keep room for rows to come. The
+   words themselves are in `row-words.css`. */
+.need-row {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-block-size: 4.125rem;
+  block-size: var(--need-row-height, auto);
+  padding-inline: var(--k-space-4);
+}
+/* Every row's words start at the same place, whatever mark is before them. */
+.need-row > :is(.need-row__mark, .live-status-glyph) {
+  flex: none;
+  inline-size: 2rem;
+}
+.need-row > .live-status-glyph {
+  justify-content: center;
+}
+.need-row + .need-row {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.need-row__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border-radius: var(--k-radius-sm);
+  background: var(--st-warning-soft);
+  color: var(--st-warning);
+}
+.need-row__mark[data-kind="failed"] {
+  background: var(--k-negative-soft);
+  color: var(--k-negative);
+}
+.need-row__mark[data-kind="calm"] {
+  background: color-mix(in oklab, var(--st-accent) 12%, transparent);
+  color: var(--st-accent);
+}
+/* For how long, over how far. */
+.need-row__aside {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: calc(var(--k-space-1) / 2);
+}
+/* The size of the other rows' buttons, not the kit's smaller one. */
+.need-row .need-row__do {
+  font-size: var(--st-body);
+}
+.need-row > .need-row__do {
+  flex: none;
+  min-inline-size: 5rem;
+  justify-content: center;
+}
+.need-row__menu {
+  display: inline-flex;
+  flex: none;
+}
+/* What cut work off is one sentence: never cut itself, and beside the names
+   only where all of it fits, else on the line below. The names are shortened
+   together, so they never take that line. */
+.need-row__detail[data-sentence] > span {
+  display: inline-block;
+}
+.need-row__from {
+  overflow: hidden;
+  max-inline-size: 100%;
+  margin-inline-end: 0.75em;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+.need-row__detail[data-sentence] > .need-row__from:empty {
+  display: none;
+}
+.need-row__what {
+  position: relative;
+}
+/* In the gap after the names. At the start of a line it is out of sight. */
+.need-row__dot {
+  position: absolute;
+  inset-inline-end: 100%;
+  white-space: pre;
+}
+.need-row > .need-row__text .need-row__detail[data-sentence] {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  white-space: normal;
+}
+/* Beside its button, or in a narrow list after the place. */
+.need-row__since {
+  display: none;
+}
+.need-row[data-selected] {
+  position: relative;
+  background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
+}
+/* The row above says what they wait for; these are its parts. */
+.need-row[data-member] > .need-row__mark {
+  visibility: hidden;
+}
+
+/* Which entry stands beside the list, said by more than its colour. */
+.need-row[data-selected]::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: var(--k-space-1);
+  background: var(--k-brand);
+  content: "";
+}
+
+/* Marked done, as tall as the row it stands for, words where they stood. */
+.need-row__undone {
+  justify-content: space-between;
+  padding-inline-start: calc(var(--k-space-4) + 2rem + var(--k-space-3));
+  color: var(--k-text-muted);
+}
+
+/* It leaves in seconds, so it is never a small target. */
+:is(.need-row__undone, .finished-row__undone) > .button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.needs-list,
+.needs-list ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.needs-list > li + li {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+
+/* A message that was not sent: its answers in one line beside it, and on a
+   narrow list below its words, which then have the whole width. */
+.need-row__unsent {
+  color: var(--st-danger-ink);
+}
+.need-row__answers {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+/* As wide as their words: three of them share the narrowest phone's line. */
+.need-row > .need-row__answers > .need-row__do {
+  min-inline-size: 0;
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+}
+/* A narrow list: two lines of title, and only what fits after the place. */
+@container (inline-size < 30rem) {
+  .need-row {
+    min-block-size: 5.5rem;
+  }
+  .need-row__by,
+  .need-row > .need-row__time {
+    display: none;
+  }
+  .need-row__since {
+    display: inline;
+  }
+  .need-row .need-row__title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  .need-row > .need-row__text .need-row__detail {
+    /* No word alone on the second line. */
+    text-wrap: balance;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    white-space: normal;
+  }
+  /* The place and the time of cut-off work are in the entry: here the sentence
+     stands alone, what happened above what it was doing. On the narrowest
+     phones only what happened has room; it is a line of its own, so nothing
+     is cut in the middle. */
+  .need-row__detail[data-sentence] > :not(.need-row__what) {
+    display: none;
+  }
+  .need-row__then {
+    display: block;
+  }
+  .need-row > .need-row__text .need-row__detail[data-sentence] {
+    max-block-size: clamp(1lh, (100cqi - 20rem) * 999, 2lh);
+  }
+  .need-row--unsent {
+    flex-wrap: wrap;
+    align-content: center;
+    padding-block: var(--k-space-3) var(--k-space-2);
+    row-gap: var(--k-space-1);
+  }
+  .need-row--unsent > .need-row__text {
+    flex-basis: calc(100% - 2rem - var(--k-space-3));
+    block-size: auto;
+  }
+  /* Never cut: it says what to do, and a finger can't point at it. */
+  .need-row--unsent > .need-row__text .need-row__detail {
+    display: block;
+  }
+  .need-row__answers {
+    flex-basis: 100%;
+    flex-wrap: wrap;
+    /* Under the words, or on the narrowest phones under the mark: all three
+       answers stay in one line. */
+    padding-inline-start: clamp(
+      0px,
+      (100cqi - 19rem) *
+      999,
+      2rem +
+      var(--k-space-3)
+    );
+  }
+}

@@ -133,3 +133,36 @@ export async function scrollBrowserFixture(
   if (css) await page.addStyleTag({ content: css });
   return { browser, page, errors };
 }
+
+export async function serveStationFonts(page: Page) {
+  for (const path of [
+    'src-ui/public/fonts/dm-sans-latin.woff2',
+    'src-ui/public/fonts/jetbrains-mono-latin.woff2',
+    'node_modules/@kontourai/ui/tokens/fonts/hanken-grotesk-latin.woff2',
+  ]) {
+    await page.route(`**/fonts/${path.split('/').pop()}`, (route) =>
+      route.fulfill({ path: resolve(path), contentType: 'font/woff2' }),
+    );
+  }
+}
+
+/** Call after installing the CSS. Waiting for fonts.ready alone accepts fallback text. */
+export async function loadStationFonts(page: Page) {
+  await page.evaluate(async () => {
+    for (const [family, size] of [
+      ['DM Sans', '400 13px'],
+      ['JetBrains Mono', '400 13px'],
+    ] as const) {
+      const faces = await document.fonts.load(`${size} "${family}"`, 'Task');
+      if (
+        !faces.some(
+          (face) =>
+            face.status === 'loaded' &&
+            face.family.replaceAll('"', '') === family,
+        )
+      )
+        throw new Error(`Missing Station font: ${family}`);
+    }
+    await document.fonts.ready;
+  });
+}

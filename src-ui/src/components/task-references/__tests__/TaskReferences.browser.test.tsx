@@ -3,7 +3,11 @@ import type { Locator } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from '../../../__tests__/scroll-browser-fixture';
+import {
+  loadStationFonts,
+  scrollBrowserFixture,
+  serveStationFonts,
+} from '../../../__tests__/scroll-browser-fixture';
 
 const reads: Record<string, string> = {
   'project-task-rooms': `
@@ -115,6 +119,7 @@ test.each([320, 390, 1440])(
         hasTouch: width < 400,
         isMobile: width < 400,
       },
+      serveStationFonts,
     );
     try {
       page.setDefaultTimeout(3000);
@@ -122,6 +127,7 @@ test.each([320, 390, 1440])(
         content: resolveCssImports(resolve('src-ui/src/index.css')),
       });
       await style.evaluate((el) => document.head.prepend(el));
+      await loadStationFonts(page);
       expect(errors).toEqual([]);
       await page.getByRole('button', { name: 'Ask an agent' }).click();
       await page.getByRole('option', { name: /Researcher/ }).click();
@@ -147,7 +153,10 @@ test.each([320, 390, 1440])(
             });
         };
         await message.fill('Keep the calendar.');
-        const preview = page.getByRole('button', { name: 'Preview brief' });
+        const preview = page.getByRole('button', {
+          name: 'Task context',
+          exact: true,
+        });
         await preview.click();
         const brief = page.getByRole('dialog', { name: 'Task brief' });
         await brief.getByText('Booking', { exact: true }).waitFor();

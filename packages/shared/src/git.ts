@@ -1,6 +1,13 @@
-import { execFileSync, execSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { delimiter, dirname, join, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import {
+  accessSync,
+  constants,
+  existsSync,
+  realpathSync,
+  statSync,
+} from 'node:fs';
+import { dirname, posix, resolve } from 'node:path';
+import { outputDespiteHolder } from './windows-system-utility.mjs';
 
 /**
  * macOS ships `/usr/bin/git` on every Mac, but without Apple's developer
@@ -11,6 +18,32 @@ const APPLE_GIT = '/usr/bin/git';
 
 /** `/var/empty` belongs to root and stays empty, so starting this is `ENOENT`. */
 export const MISSING_GIT = '/var/empty/git';
+
+/** The program a path starts, links followed; undefined when it starts none. */
+export function programAt(path: string): string | undefined {
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile() ? realpathSync(path) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The first git on the search path that can be started, by its full path. A
+ * relative or empty folder is another one wherever git is started, so nothing
+ * can be said of what is in it and it never counts.
+ */
+function firstGit(
+  env: NodeJS.ProcessEnv,
+  program: (path: string) => string | undefined = programAt,
+): string | undefined {
+  return (env.PATH ?? '/usr/bin:/bin')
+    .split(posix.delimiter)
+    .filter((directory) => posix.isAbsolute(directory))
+    .map((directory) => posix.join(directory, 'git'))
+    .find((path) => program(path) !== undefined);
+}
 
 /** What `xcode-select -p` answered, by the `DEVELOPER_DIR` it was asked with. */
 const selectedDeveloperDirs = new Map<string, string | undefined>();
@@ -47,10 +80,13 @@ export function gitCommand(
   host: {
     platform: NodeJS.Platform;
     exists: (path: string) => boolean;
+    /** The program a path starts, links followed; undefined for none. */
+    program: (path: string) => string | undefined;
     developerDir: (env: NodeJS.ProcessEnv) => string | undefined;
   } = {
     platform: process.platform,
     exists: existsSync,
+    program: programAt,
     developerDir: (asked) => {
       const key = asked.DEVELOPER_DIR ?? '';
       if (!selectedDeveloperDirs.has(key))
@@ -61,15 +97,12 @@ export function gitCommand(
 ): string {
   if (host.platform !== 'darwin') return 'git';
   const holdsGit = (directory: string) =>
-    host.exists(join(directory, 'usr/bin/git')) ||
-    host.exists(join(directory, 'Contents/Developer/usr/bin/git'));
+    host.exists(posix.join(directory, 'usr/bin/git')) ||
+    host.exists(posix.join(directory, 'Contents/Developer/usr/bin/git'));
   const chosen = env.DEVELOPER_DIR || '/var/db/xcode_select_link';
   if (holdsGit(chosen)) return 'git';
-  const first = (env.PATH ?? '/usr/bin:/bin')
-    .split(delimiter)
-    .map((directory) => join(directory || '.', 'git'))
-    .find(host.exists);
-  if (first !== APPLE_GIT) return 'git';
+  const first = firstGit(env, host.program);
+  if (!first || host.program(first) !== APPLE_GIT) return 'git';
   const selected = host.developerDir(env);
   if (selected && holdsGit(selected)) return 'git';
   // The default search, for tools installed after the question was asked.
@@ -81,6 +114,17 @@ export function gitCommand(
       '/Library/Developer/CommandLineTools',
     ].some(holdsGit);
   return installed ? 'git' : MISSING_GIT;
+}
+
+/**
+ * The git that starts with `env`, by its full path: the first on the search
+ * path that can be started, and never Apple's stand-in. It is the same program
+ * from whatever folder it is started. Not for Windows, whose search is its own.
+ */
+export function gitProgram(
+  env: NodeJS.ProcessEnv = process.env,
+): string | undefined {
+  return gitCommand(env) === MISSING_GIT ? undefined : firstGit(env);
 }
 
 /**
@@ -96,16 +140,41 @@ function gitEnv(): NodeJS.ProcessEnv {
   return env;
 }
 
-/** Run a git command in `cwd` and return its trimmed stdout. */
-function git(args: string, cwd: string): string {
+/** How long a question about a checkout on this computer may take. */
+const GIT_ANSWER_LIMIT_MS = 5_000;
+
+/** git gave no whole answer within its limit: a wedged git, or half a line. */
+export class GitDidNotAnswerError extends Error {
+  constructor(options?: ErrorOptions) {
+    super('git did not answer in time', options);
+    this.name = 'GitDidNotAnswerError';
+  }
+}
+
+/**
+ * Ask git one question in `cwd` and return its one line. A git that ended by
+ * refusing (`not a git repository`) throws what Node reports.
+ */
+function git(args: string[], cwd: string): string {
   const env = gitEnv();
-  return execSync(`${gitCommand(env)} ${args}`, {
-    cwd,
-    encoding: 'utf-8',
-    stdio: ['pipe', 'pipe', 'pipe'],
-    windowsHide: true,
-    env,
-  }).trim();
+  let output: string;
+  try {
+    output = outputDespiteHolder(execFileSync, gitCommand(env), args, {
+      cwd,
+      encoding: 'utf-8' as const,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env,
+      timeout: GIT_ANSWER_LIMIT_MS,
+    });
+  } catch (error) {
+    const { code, status } = error as { code?: string; status?: unknown };
+    if (code === 'ETIMEDOUT' && typeof status !== 'number')
+      throw new GitDidNotAnswerError({ cause: error });
+    throw error;
+  }
+  if (!/^[^\r\n]+\r?\n$/.test(output)) throw new GitDidNotAnswerError();
+  return output.trim();
 }
 
 /**
@@ -117,14 +186,19 @@ function git(args: string, cwd: string): string {
  */
 export function readGitHeadSha(cwd: string, timeoutMs = 5_000): string {
   const env = gitEnv();
-  const sha = execFileSync(gitCommand(env), ['rev-parse', '--verify', 'HEAD'], {
-    cwd,
-    encoding: 'utf-8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    windowsHide: true,
-    env,
-    timeout: timeoutMs,
-  }).trim();
+  const sha = outputDespiteHolder(
+    execFileSync,
+    gitCommand(env),
+    ['rev-parse', '--verify', 'HEAD'],
+    {
+      cwd,
+      encoding: 'utf-8' as const,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+      env,
+      timeout: timeoutMs,
+    },
+  ).trim();
   if (!/^[0-9a-f]{40,64}$/i.test(sha)) {
     throw new Error(`git rev-parse HEAD returned ${JSON.stringify(sha)}`);
   }
@@ -150,18 +224,21 @@ export function resolveGitInfo(hint?: string): {
   let gitRoot: string | undefined;
   for (const directory of candidates) {
     try {
-      gitRoot = git('rev-parse --show-toplevel', directory);
+      gitRoot = git(['rev-parse', '--show-toplevel'], directory);
       break;
-    } catch {}
+    } catch (error) {
+      // Another folder would only wait for the same git again.
+      if (error instanceof GitDidNotAnswerError) throw error;
+    }
   }
   if (!gitRoot) throw new Error('Not a git repository');
 
-  const branch = git('rev-parse --abbrev-ref HEAD', gitRoot);
-  const hash = git('rev-parse HEAD', gitRoot).substring(0, 7);
+  const branch = git(['rev-parse', '--abbrev-ref', 'HEAD'], gitRoot);
+  const hash = git(['rev-parse', 'HEAD'], gitRoot).substring(0, 7);
 
   let remote: string | undefined;
   try {
-    remote = git('remote get-url origin', gitRoot);
+    remote = git(['remote', 'get-url', 'origin'], gitRoot);
   } catch {}
 
   return { gitRoot, branch, hash, remote };

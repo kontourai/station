@@ -61,11 +61,13 @@ describe('ProjectMemoryStore', () => {
       { title: 'Stale', body: '' },
       person,
     );
-    expect((await source.resolve('p'))!.text).toContain('Stale');
+    expect(
+      (await source.resolve('p', { includeMemory: true }))!.text,
+    ).toContain('Stale');
     // Removed by something other than this store instance: a cache of the
     // earlier read would still list it.
     await rm(join(home, 'projects', 'p', 'memory', 'notes', `${stale.id}.md`));
-    expect(await source.resolve('p')).toBeUndefined();
+    expect(await source.resolve('p', { includeMemory: true })).toBeUndefined();
   });
 
   test('update keeps the creator and records who changed it; delete is final', async () => {

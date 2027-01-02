@@ -116,6 +116,12 @@ export interface StationPersonDevice {
 export interface StationPerson {
   principalId: string;
   displayName: string;
+  /**
+   * The Station's owner, listed for the access tokens of their own. They are in
+   * no group (`group` says nothing about them), and `devices` is empty: theirs
+   * are in the device list.
+   */
+  stationOwner?: true;
   group: StationGroup;
   /** False when the person sits in the default group by not being assigned. */
   assigned: boolean;

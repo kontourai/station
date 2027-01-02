@@ -437,15 +437,22 @@ The Rust suite separately checks delayed foreground and ordinary exchanges.
 
 ## What can run today
 
-The weekly macOS job checks the first step of relay setup. To repeat it
-with an unlocked Keychain, run the following in a disposable worktree.
+The weekly macOS job checks the first step of relay setup. To repeat it,
+run the following in a disposable worktree.
 
 ```sh
 npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
 ```
 
+The shell runner creates and unlocks a real temporary Keychain inside
+its isolated home before launching the WebView. The macOS relay and
+Project proof lanes share this setup. Each run deletes its own Keychain
+on exit and leaves the user's login Keychain alone.
+
 The packaged WebView opens setup info twice with the same generated
-identity and a fresh home each time. Both launches must show the same
+identity and a fresh home each time. On a locked or asleep screen the
+fixture records whether the window was hidden and reports it visible so
+the connection probe can run. Both launches must show the same
 public key and thumbprint while the route still needs confirmation.
 The test checks that its Keychain account was absent before setup,
 present after both launches and absent after cleanup. This covers local
@@ -462,8 +469,8 @@ The lane starts an isolated Desktop home and loopback broker, uses the real
 WebView and macOS Keychain, receives a Station-signed candidate, enters the
 operator's comparison code and full key ID, then approves and revokes the
 public trust record. It removes only its generated Keychain accounts and
-fixture home. The lane is opt-in because it needs an unlocked user Keychain;
-the default shell sweep still runs its existing two lanes. A successful run
+fixture home. The lane is opt-in. The default shell sweep
+still runs its existing two lanes. A successful run
 proves the pre-grant key ceremony on the exact macOS debug bundle exercised.
 No such run is claimed by this documentation review. It does not prove a Pion
 application route, account/Device continuation, a second person or machine,
@@ -486,6 +493,35 @@ Keychain accounts, plus loopback broker, coturn and Pion fixtures. The adapter
 and supervisor unit tests use injected boundaries. Neither their passing result
 nor the existence of the shell lane establishes a completed native run here.
 Mobile background renewal and packaged-platform acceptance remain separate.
+
+### The packaged app's start
+
+The browser specs load the interface over HTTP. The app reads it from its own
+bundle, so this lane opens the packaged macOS app:
+
+```sh
+npm run test:tauri-shell -- --build --lane=packaged-start
+```
+
+It waits for Home, opens Automations, Settings, a Project and its files, and
+fails when a part says that it did not load. It then pauses the app's server
+for eight seconds while a Project opens: the page must show something all along
+and be complete afterwards without a press. Pictures and `result.json` land in
+`.kontourai/tauri-shell-e2e/packaged-start/`. The times in it are a hint only.
+
+`STATION_TAURI_E2E_OLDER_BINARY` names the packaged app of an older version. It
+then runs first and shares what the WebView keeps, as before an update.
+
+GitHub's Mac runs the lane when you start it by hand in the
+[daily-driver workflow](../../.github/workflows/daily-driver.yml), with an older
+version first if you want one:
+
+```sh
+gh workflow run daily-driver.yml --ref <branch> -f only_packaged_start=true -f older_ref=<full commit>
+```
+
+The app is an unsigned debug build. A signed release and the updater need their
+own check.
 
 ### A Station already running on this computer
 
@@ -558,7 +594,7 @@ npm run test:tauri-shell -- --build --lane=native-project-proof
 ```
 
 The [shell selector](../../scripts/run-tauri-shell-e2e.mjs) uses the separate
-WebDriver relay-grant app identity. The lane needs an unlocked macOS Keychain,
+WebDriver relay-grant app identity. The lane needs
 Docker with the pinned coturn image, the pinned Go toolchain and cached Pion
 modules, and OpenSSL. It is a manual lane; the default shell sweep does not run
 it. Its debug build does not qualify a signed release artifact.
@@ -797,9 +833,9 @@ On macOS, pending activation may present a native-owned cover so the WebView
 can render while the proof proceeds. It is drawn like the renderer startup
 screen at rest (palette for the window's appearance, channel mark and Fraunces
 wordmark, river track) with **Starting Station**; when the epoch becomes
-overdue it switches in place to **Station is taking longer than usual to
-start.**, the detail **It opens on its own when ready. A one-time upgrade after
-an update can take a few minutes.**, and native **Restart** (default) and
+overdue it switches in place to **Station is still starting**, the detail
+**This can take a while on a slow computer or after an update. It opens by
+itself when it's ready.**, and native **Restart** (default) and
 **Quit** buttons, replacing the former modal alert. The read-only
 `startup_window_admitted` observation waits for a visible window and, on macOS,
 checks the main-thread view hierarchy for actual cover removal and restored
@@ -810,8 +846,8 @@ app skips an unseen intro; it does not wait for the native cover to start a
 brand animation. While the
 cover is up, a window-scoped key monitor evicts the hidden WebView from first
 responder (WebKit can retake it) and routes key-down/key-up events (modifier-only
-`flagsChanged` events still reach the page): it maps Return to Restart, lets
-Tab/Space operate only the cover's buttons, swallows Escape and typing, and
+`flagsChanged` events still reach the page): it lets
+Tab/Space operate only the cover's buttons, swallows Return, Escape and typing, and
 passes only app and window management Command shortcuts, identified by the
 typed ASCII letter or, for a non-ASCII character, the US ANSI key position. A cover task that fails, including an early
 return inside the WebView callback, falls back to a non-blocking dialog once
@@ -942,7 +978,13 @@ The Windows Nightly builder runs `scripts/verify-windows-installer-space.ps1`
 after NSIS is available. Its isolated native installers compile the actual
 hook, refuse a payload larger than the volume's available space while keeping
 the previous runtime sentinel byte-identical, and accept a small payload that
-replaces that runtime. The proof directory retains scripts, installers, and a
+replaces that runtime. They also update while a program runs from the
+installation, silently and with stand-ins for the bundler's app check and for
+opening the app again. In one case the program ends after 5 seconds and the
+update goes on; in the other it stays, and the installer exits with code 5
+before the hook deletes the previous server file. They do not cover a reopened
+app, Retry or Cancel in a window, really opening the app again, the length of
+the 40-second wait, or a comparison of the whole folder. The proof directory retains scripts, installers, and a
 receipt bound to the hook hash. This proves the hook's refusal and success
 branches, not the signed release artifact or in-app update/relaunch journey.
 Those still require an installed old-to-new update with retained connection
@@ -1146,6 +1188,13 @@ The journey uses an owned same-interface multicast advertisement separately
 from the remote host's supported Tailscale HTTPS ingress; a tailnet peer is not
 evidence of multicast reachability. Its [remote fixture](../../tests/tauri-shell/nearby-remote-host.ts)
 preserves existing Serve mappings and requires explicit operator approval.
+For `--lane=native-nearby-discovery`, set `STATION_NEARBY_INTERFACE` to the
+local IPv4 address and supply `STATION_NEARBY_REMOTE_ORIGIN`,
+`STATION_NEARBY_REMOTE_PROJECT`, `STATION_NEARBY_REMOTE_TRAFFIC` and
+`STATION_NEARBY_REMOTE_SSH` for the remote fixture. The last setting is the
+SSH destination (`user@host`) used to read the traffic file. Batch SSH must
+already work from the isolated Windows runner. It does not forward
+`SSH_AUTH_SOCK` or copy a user's SSH files.
 Send `{"action":"observe"}` first. Read the number in the requester's
 `nearby-pending-access.png` capture. Omit the grouping space when approving
 the observed request with

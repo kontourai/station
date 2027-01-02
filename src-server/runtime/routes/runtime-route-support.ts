@@ -2,7 +2,11 @@ import { existsSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { ACPStatus } from '@kontourai/station-contracts/acp';
-import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import {
+  isStationAgentIdentity,
+  parseEngineId,
+} from '@kontourai/station-contracts/agent-identity';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
@@ -42,6 +46,10 @@ import { composeGitHubAutomationObservation } from '../../services/automation/gi
 import { IsolatedRepairController } from '../../services/automation/repair-controller.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
 import { createStationRoutesResolver } from '../../services/connections/station-routes.js';
+import {
+  remainingStartMs,
+  startDeadline,
+} from '../../services/execution-target/start-deadline.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { FlowRunService } from '../../services/flow/flow-run-service.js';
 import {
@@ -59,6 +67,7 @@ import type {
   FocusSource,
   InAppLiveness,
 } from '../../services/notifications/delivery/router.js';
+import { getsNotificationPushes } from '../../services/notifications/native-push-registration-store.js';
 import { createNativePushSendFloor } from '../../services/notifications/native-push-send-floor.js';
 import { NotificationService } from '../../services/notifications/notification-service.js';
 import { registerPluginNotificationProviders } from '../../services/notifications/plugin-notification-providers.js';
@@ -69,6 +78,7 @@ import {
   FileConversationAcknowledgementStore,
   ownerDevicePredicate,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import type { CoordinatorWakeDelivery } from '../../services/orchestration/coordinator-session.js';
 import {
   createFileFinishedAlertEpisodeStore,
@@ -85,13 +95,16 @@ import {
 import { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
 import { ToolLibraryService } from '../../services/plugins/tool-library-service.js';
 import { sharedUntrustedContentLedger } from '../../services/plugins/untrusted-content-policy.js';
+import { FileAttentionCountingStore } from '../../services/projects/attention-counting-store.js';
 import {
   AttentionProjectionService,
   type PausedGateReviewAggregate,
 } from '../../services/projects/attention-projection.js';
 import { FileAttentionSnoozeStore } from '../../services/projects/attention-snooze-store.js';
+import { PersonalSnoozes } from '../../services/projects/personal-snoozes.js';
 import { defaultedProjectWorkingDirectory } from '../../services/projects/project-service.js';
 import type {
+  InterruptedRunFollower,
   ScheduledProjectHold,
   ScheduledProjectRunner,
   ScheduledTurnAdapter,
@@ -110,6 +123,7 @@ import {
 } from '../../services/work-item-providers/task-follow-up-wake.js';
 import { stationSetupRequirementProbeOutcomes } from '../../telemetry/metrics.js';
 import { resolveTaskDispatchAgentStart } from '../../tools/station-control-delegation.js';
+import { withinDeadline } from '../../utils/bounded-async.js';
 import { errorMessage } from '../../utils/error-message.js';
 import { expandTilde } from '../../utils/paths.js';
 import { isExternalEngineBoundAgent } from '../agents/agent-engine-classification.js';
@@ -125,6 +139,8 @@ import {
   stationControlCallerRecordSources,
 } from '../mcp/station-control-caller.js';
 import { openNativeStationControlRequestRun } from '../mcp/station-control-native-tools.js';
+import { waitForAgentConfiguration } from '../plugins/agent-configuration-ready.js';
+import { RuntimeConfigurationConflictError } from '../plugins/runtime-configuration-lease.js';
 import {
   createStationEngineAvailabilityReader,
   resolveManagedChatBinding,
@@ -178,6 +194,10 @@ export function createScheduledTurnAdapter(
   >,
   /** Throws while the Agent is held (#6397). */
   assertMayWork: (agentSlug: string) => void,
+  runtime?: Pick<
+    ConfigureRuntimeRoutesContext,
+    'buildRuntimeContext' | 'getAgentConfigurationRevision'
+  >,
 ): ScheduledTurnAdapter {
   return {
     invoke: async ({ agentSlug, prompt, principal, signal, receipt }) => {
@@ -188,6 +208,24 @@ export function createScheduledTurnAdapter(
         };
       }
       const resolvedSlug = runtimeAgentKey(agentSlug);
+      if (runtime) {
+        try {
+          await waitForAgentConfiguration(
+            runtime.buildRuntimeContext(),
+            resolvedSlug,
+            signal,
+            startDeadline(),
+          );
+          signal.throwIfAborted();
+          if (runtime.getAgentConfigurationRevision() === null)
+            throw new RuntimeConfigurationConflictError();
+        } catch (error) {
+          return {
+            kind: 'definitely-not-invoked' as const,
+            error: errorMessage(error),
+          };
+        }
+      }
       const agent = activeAgents.get(resolvedSlug);
       if (!agent) {
         return {
@@ -210,7 +248,11 @@ export function createScheduledTurnAdapter(
       // gets no caller, and the model is told it has no Station tools.
       const owner = receipt.job.createdBy;
       const run = owner
-        ? openNativeStationControlRequestRun({ principalId: owner.userId })
+        ? openNativeStationControlRequestRun({
+            principalId: owner.userId,
+            // RD-1: the standing of the device that created the job.
+            narrowed: owner.standing === 'narrowed',
+          })
         : undefined;
       const generate = () =>
         agent.generateText(
@@ -579,12 +621,16 @@ export async function checkStarterAgentReadiness(
     if (!spec.execution?.agentConnectionId)
       return { state: 'ready' as const, agentId };
     const connections = new Map(
-      (await context.connectionService.listRuntimeConnections()).map(
-        (connection) => [
-          connection.id,
-          runtimeConnectionSummary({ ...connection, parseEngineId }),
-        ],
-      ),
+      (
+        await context.connectionService.listRuntimeConnections({
+          only: spec.execution.agentConnectionId,
+          includeModelCatalog: false,
+          includeCommands: false,
+        })
+      ).map((connection) => [
+        connection.id,
+        runtimeConnectionSummary({ ...connection, parseEngineId }),
+      ]),
     );
     return isHonestlyAvailableConnectedAgent(spec, connections)
       ? { state: 'ready' as const, agentId }
@@ -610,7 +656,23 @@ export async function readExecutionTargetAgent(
   context: ConfigureRuntimeRoutesContext,
   id: string,
 ) {
+  const assistant = isStationAgentIdentity(id);
+  if (
+    assistant &&
+    context.builtinEngineUndecided?.() &&
+    context.settleBuiltinEngine
+  ) {
+    const left = remainingStartMs();
+    if (left)
+      await withinDeadline(
+        context.settleBuiltinEngine(),
+        left,
+        () => undefined,
+      );
+  }
   const spec = await context.agentService.getAgent(id);
+  if (assistant && context.builtinEngineUndecided?.())
+    return { ...spec, readiness: 'checking' as const };
   const unavailable = spec.execution?.agentConnectionId
     ? null
     : createStationEngineAvailabilityReader(context)(spec);
@@ -691,6 +753,8 @@ export function configureRuntimeSupportServices(
     threadInbox?: () =>
       | Pick<ThreadInboxDelivery, 'submit' | 'entry' | 'hasWaitingFollowUp'>
       | undefined;
+    /** The one record of what each person has put off, shared with the routes. */
+    workState?: ConversationWorkStateStore;
     /**
      * The coordinator wake, once composed (absent on a hosted Station). A
      * restart that finds a finish already written hands its record here
@@ -737,7 +801,11 @@ export function configureRuntimeSupportServices(
      * Absent (hosted, or no inbox): such a job fails without invoking.
      */
     conversationRuns?: ScheduledConversationRunner;
+    /** Follows runs a restart cut off to their result in their chats. */
+    interruptedRuns?: InterruptedRunFollower;
     jobRefusal?: import('../../services/scheduling/builtin-scheduler.js').BuiltinSchedulerOptions['jobRefusal'];
+    /** Whose automations run. Absent (hosted): everybody's. */
+    jobOwnership?: import('../../services/scheduling/job-owner-hold.js').JobOwnership;
     /** #5070: runs a Project job as a Task. Absent: no Project jobs. */
     projectRuns?: ScheduledProjectRunner;
     /** #5069: which Projects hold their schedules. */
@@ -844,6 +912,8 @@ export function configureRuntimeSupportServices(
     {
       resolveProjectId: resolveSessionProjectId,
       resolveChatTitle,
+      readTurnFilesChanged: (threadId, turnId) =>
+        context.orchestrationEventStore?.readTurnFilesChanged(threadId, turnId),
       peerTasks: {
         store: context.orchestrationEventStore,
         preview: context.featurePreviews.stationFleet,
@@ -1005,6 +1075,8 @@ export function configureRuntimeSupportServices(
         label: 'Isolated GitHub repairs',
         description:
           'Run bounded repairs in Docker, then review and separately grant draft PR publication. Can spend provider credits.',
+        unavailable:
+          process.platform === 'win32' ? DOCKER_REPAIRS_ON_WINDOWS : undefined,
       });
   const isolatedRepairs = isHostedTenantExecutionRequired()
     ? undefined
@@ -1042,11 +1114,21 @@ export function configureRuntimeSupportServices(
       });
   const schedulerService = new SchedulerService({
     logger: context.logger,
+    chatDeleted: (conversationId) =>
+      context.orchestrationEventStore?.conversationDeletions.isDeleted(
+        conversationId,
+      ) === true,
     builtin: {
       notificationService,
       jobRefusal: options.jobRefusal,
-      turnAdapter: createScheduledTurnAdapter(context.activeAgents, (slug) =>
-        context.agentService.assertMayWork(slug),
+      ...(options.interruptedRuns
+        ? { interruptedRuns: options.interruptedRuns }
+        : {}),
+      ...(options.jobOwnership ? { jobOwnership: options.jobOwnership } : {}),
+      turnAdapter: createScheduledTurnAdapter(
+        context.activeAgents,
+        (slug) => context.agentService.assertMayWork(slug),
+        context,
       ),
       // #2377 slice D: only a personal Station's older ownerless jobs are
       // the operator's; a shared or hosted Station never guesses an owner.
@@ -1088,22 +1170,30 @@ export function configureRuntimeSupportServices(
         },
       },
       onActionableMonitor: async (input) => {
-        const task = await context.taskGraphService.createTaskIdempotent(
-          {
-            projectId: input.projectId,
-            title: `Review ready: ${input.jobLabel}`,
-            description: input.prompt,
-            agentId: input.agentId,
-            createdBy: 'external-monitor',
-          },
-          'external-monitor',
-          `${input.jobId}:${input.fingerprint}`,
-        );
+        const author = {
+          kind: 'automation',
+          automation: `job:${input.jobId}`,
+          name: input.jobLabel,
+        } as const;
+        const task = await context.taskGraphService
+          .by(author)
+          .createTaskIdempotent(
+            {
+              projectId: input.projectId,
+              title: `Review ready: ${input.jobLabel}`,
+              description: input.prompt,
+              agentId: input.agentId,
+              createdBy: 'external-monitor',
+            },
+            'external-monitor',
+            `${input.jobId}:${input.fingerprint}`,
+          );
         const dispatched = await runWithUnattendedPrincipal(
           input.principal,
           input.principal.runId,
           () =>
             context.taskDispatcher.dispatch(task.id, {
+              author,
               agentId: input.agentId,
               // #4005: a dispatch naming an Agent but no provider now starts
               // the Agent's engine. A monitor keeps the seeded Session it
@@ -1115,11 +1205,13 @@ export function configureRuntimeSupportServices(
               provider: 'task-dispatch',
               sourceSurface: 'external-monitor',
               fullAccessGrant: null,
-              // An external monitor acts for no request; this Station's
-              // operator configured it and owns (reads) the session it
-              // dispatches, but the monitored source drives it, so it acts
-              // for no one.
-              ownerUserId: LOCAL_OPERATOR_PRINCIPAL_ID,
+              // An external monitor acts for no request. Whoever set the job
+              // up owns (reads) the session it dispatches, but the monitored
+              // source drives it, so it acts for no one. A job without a
+              // creator gets here only as the owner's: else it is held
+              // (`job-owner-hold.ts`).
+              ownerUserId:
+                input.createdBy?.userId ?? LOCAL_OPERATOR_PRINCIPAL_ID,
               ownerAttribution: UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
               monitor: {
                 agentId: input.agentId,
@@ -1240,6 +1332,22 @@ export function configureRuntimeSupportServices(
       'STATION_PUSH_GATEWAY_URL must be an https origin with no path, query or credentials; agent-activity push is off',
     );
 
+  // One record of what each person has put off: the Inbox lists by it, and
+  // alerts and the phone's card stay quiet by it.
+  const workState =
+    options.workState ??
+    new ConversationWorkStateStore(context.configLoader.getProjectHomeDir());
+  const personalSnoozes = new PersonalSnoozes(
+    workState,
+    new FileAttentionSnoozeStore(context.configLoader.getProjectHomeDir()),
+    ownerDevicePredicate(() =>
+      context.environmentSecurityService.devicePairing.listDevices(),
+    ),
+  );
+  const chatId = (sessionId: string) =>
+    context.orchestrationEventStore?.conversationForSession(sessionId)
+      ?.conversationId ?? sessionId;
+
   // #2586: every notification past the in-app feed goes through the
   // delivery router (audience → policy → channels). Off exactly where Web
   // Push was: hosted paired-device records have no tenant binding.
@@ -1257,6 +1365,8 @@ export function configureRuntimeSupportServices(
     webPushService,
     canUserReadSession: (sessionId, authority) =>
       context.orchestrationService.canUserReadSession(sessionId, authority),
+    isSnoozed: (authority, sessionId, since) =>
+      personalSnoozes.holds(authority, chatId(sessionId), since, Date.now()),
     getNotification: (id) => notificationService.get(id),
     // #2589 iOS alerts and #2588 Android alerts through the push gateway;
     // each channel is dormant until a phone of its platform registers.
@@ -1292,6 +1402,7 @@ export function configureRuntimeSupportServices(
     },
     enabled: webPushEnabled && pushGateway !== null,
     sendFloor: nativePushSendFloor,
+    getsNotificationPushes,
     logger: context.logger,
     // Each phone reads what its own paired device may read (see
     // agent-activity-session-reader.ts); hosted mode never reaches this.
@@ -1304,12 +1415,21 @@ export function configureRuntimeSupportServices(
         ),
       deviceHasOwnerStanding: (deviceId) =>
         context.environmentSecurityService.deviceHasOwnerStanding(deviceId),
+      isNamedAsStation: (deviceId) =>
+        context.environmentSecurityService.devicePairing.isNamedAsStation(
+          deviceId,
+        ),
       finishedAlertHeld: (threadId) =>
         finishedAlertEpisodes.isPending(threadId),
       finishedAlertRelease: (threadId) =>
         finishedAlertEpisodes.releaseFor(threadId),
       isDelegatedChildSession: (threadId) =>
         context.orchestrationService.isDelegatedChildSession(threadId),
+      snoozesForRead: (authority) => {
+        const holds = personalSnoozes.holdsForRead(authority);
+        return (sessionId, since) =>
+          holds(chatId(sessionId), since, Date.now());
+      },
       listSessionReadModel: (authority, options) =>
         context.orchestrationService.listSessionReadModel(authority, options),
       listProjectionEvents: (threadIds) => {
@@ -1337,6 +1457,8 @@ export function configureRuntimeSupportServices(
   // A held finish that settles, or a finish released after its window,
   // changes the card without a lifecycle event of its own.
   finishedAlertEpisodes.subscribe(() => agentActivityPublisher.requestFlush());
+  // So does a snooze, or its end.
+  workState.onSnoozesChanged(() => agentActivityPublisher.requestFlush());
 
   /** The engine a chat runs on, when it is one the person connected. */
   const connectedEngine = (threadId: string) => {
@@ -1347,6 +1469,9 @@ export function configureRuntimeSupportServices(
       .connections.find((entry) => entry.id === id);
     return connected && { id: connected.id, name: connected.name };
   };
+  const attentionCounting = new FileAttentionCountingStore(
+    context.configLoader.getProjectHomeDir(),
+  );
   const attentionProjection = new AttentionProjectionService(
     notificationService,
     context.orchestrationService,
@@ -1389,9 +1514,7 @@ export function configureRuntimeSupportServices(
     ),
     new ToolLibraryService(context.configLoader.getProjectHomeDir()),
     {
-      store: new FileAttentionSnoozeStore(
-        context.configLoader.getProjectHomeDir(),
-      ),
+      store: personalSnoozes,
       preview: context.featurePreviews.bind({
         id: 'attention-snooze',
         label: 'Attention snooze',
@@ -1401,6 +1524,56 @@ export function configureRuntimeSupportServices(
     },
     {
       pullRequestFeedback: options.pullRequestFeedback,
+      automations: () => schedulerService.listJobs(),
+      accessTokensWaiting: () =>
+        context.environmentSecurityService.devicePairing.tokensWaitingForOwner(),
+      loginOfDevice: (deviceId) =>
+        context.environmentSecurityService.devicePairing.loginOfDevice(
+          deviceId,
+        ),
+      openPrincipal: (principalId) =>
+        context.environmentSecurityService.devicePairing.isOpenPrincipalId(
+          principalId,
+        ),
+      tokenMaker: (tokenId) =>
+        context.environmentSecurityService.devicePairing.tokenMakerName(
+          tokenId,
+        ),
+      openLogins: () =>
+        context.environmentSecurityService.devicePairing.openLogins(),
+      // A device connected with a code that waits for "This is my device".
+      // One under a Tailscale sign-in is answered with that sign-in, so it
+      // is not asked a second time here. A removed device is not asked at
+      // all: it can't act any more, and Devices with access still lists it
+      // with its own question (a decision, not an oversight).
+      waitingDevices: () =>
+        context.environmentSecurityService.devicePairing
+          .listDevices()
+          .filter(
+            (device) =>
+              device.ownerConfirmation === 'unconfirmed' &&
+              device.revokedAt === null &&
+              device.principalBinding === undefined &&
+              device.requester?.login === undefined,
+          )
+          .map((device) => ({
+            id: device.id,
+            name: device.name,
+            since: device.issuedAt ?? device.createdAt,
+            scope: device.scope,
+            ...(device.lastSeenFrom === 'tailnet'
+              ? { lastUsedOverTailscale: true as const }
+              : {}),
+            // As Devices with access says who approved it.
+            ...(device.approvedBy?.kind === 'operator'
+              ? { approvedBy: 'the Station owner' }
+              : device.approvedBy?.kind === 'device' &&
+                  device.approvedBy.deviceName
+                ? { approvedBy: device.approvedBy.deviceName }
+                : {}),
+          })),
+      ownLogin: () =>
+        context.environmentSecurityService.devicePairing.ownLogin(),
       ...(options.flowRunProjects
         ? {
             stoppedFlowRuns: () =>
@@ -1429,6 +1602,7 @@ export function configureRuntimeSupportServices(
       errorCutOffWork: (threadId) =>
         context.orchestrationEventStore?.latestErrorCutOffWork(threadId) ??
         false,
+      failuresSince: () => attentionCounting.failuresSince(),
     },
   );
   return {

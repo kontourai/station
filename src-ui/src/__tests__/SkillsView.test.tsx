@@ -496,7 +496,9 @@ describe('SkillsView', () => {
       saveElsewhere({ tags: ['notes', 'release'] });
       finish();
       await waitFor(() =>
-        expect(showToastMock).toHaveBeenCalledWith('Skill saved'),
+        expect(showToastMock).toHaveBeenCalledWith('Skill saved', {
+          tone: 'success',
+        }),
       );
       expect(screen.queryByText(/changed elsewhere/)).toBeNull();
       expect(screen.queryByText('unsaved')).toBeNull();
@@ -695,7 +697,7 @@ describe('SkillsView', () => {
     expect(chips).toEqual([
       'This workspace',
       'This machine',
-      'Built in',
+      'Package',
       'Source unrecorded',
     ]);
     const headers = Array.from(
@@ -704,7 +706,7 @@ describe('SkillsView', () => {
     expect(headers).toEqual([
       'This workspace',
       'This machine',
-      'Built in',
+      'Package',
       'Source unrecorded',
     ]);
     // The rows themselves moved with their bands — the built-in row that was
@@ -739,6 +741,34 @@ describe('SkillsView', () => {
 
     expect(screen.queryByText('Workspace-authored skill')).toBeNull();
     expect(screen.getAllByText('This machine').length).toBeGreaterThan(0);
+  });
+
+  test('a portable Skill identifies its package, declared author and removal impact', () => {
+    selectionState.selectedId = 'research';
+    localSkillsMock = [
+      {
+        name: 'research',
+        origin: 'plugin',
+        source: 'agent-plugin:field-notes',
+        installedPluginName: 'field-notes',
+        pluginAuthor: 'North Studio',
+        version: '1.2.3',
+        installed: true,
+        writable: false,
+      },
+    ];
+    editableSkillMock = { name: 'research', body: 'Check sources.' };
+    renderEditor();
+    expect(screen.getByText('field-notes')).toBeTruthy();
+    expect(
+      screen.getByText('North Studio').parentElement?.textContent,
+    ).toContain('Listed author');
+    expect(screen.getByText('1.2.3').parentElement?.textContent).toContain(
+      'Version',
+    );
+    expect(
+      screen.getByText(/Removing the app removes its skills/),
+    ).toBeTruthy();
   });
 
   // A skill added from a catalogue names where it came from in the
@@ -853,7 +883,10 @@ describe('SkillsView', () => {
       URL.revokeObjectURL = realRevoke;
     });
 
-    test('turns a skill into a command and writes both switches', async () => {
+    test.each([
+      ['one press makes it a command for every agent', false],
+      ['the second switch keeps it to the agents that have the skill', true],
+    ])('%s', async (_what, limited) => {
       selectSkill(
         { name: 'release-check', source: 'local' },
         { name: 'release-check', source: 'local', body: 'Ship {{ticket}}' },
@@ -863,15 +896,16 @@ describe('SkillsView', () => {
       fireEvent.click(
         screen.getByRole('switch', { name: 'Runnable as a slash command' }),
       );
-      fireEvent.click(
-        screen.getByRole('switch', { name: 'Offer to every agent' }),
-      );
+      if (limited)
+        fireEvent.click(
+          screen.getByRole('switch', { name: 'Offer to every agent' }),
+        );
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(updateLocalSkillMock).toHaveBeenCalled());
       expect(updateLocalSkillMock.mock.calls[0][0].command).toEqual({
         enabled: true,
-        global: true,
+        global: !limited,
       });
     });
 
@@ -925,6 +959,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'A command word is lowercase letters, digits and dashes.',
+          { tone: 'error' },
         ),
       );
       expect(fetchMock).toHaveBeenCalledWith(
@@ -1312,6 +1347,7 @@ describe('SkillsView', () => {
       ).not.toContain(sourcePath);
       expect(showToastMock).toHaveBeenCalledWith(
         'The changes could not be saved.',
+        { tone: 'error' },
       );
       expect(screen.getByDisplayValue('My unsaved edit')).toBeTruthy();
     });
@@ -1337,6 +1373,7 @@ describe('SkillsView', () => {
       await waitFor(() =>
         expect(showToastMock).toHaveBeenCalledWith(
           'The changes could not be saved.',
+          { tone: 'error' },
         ),
       );
       expect(JSON.stringify(showToastMock.mock.calls)).not.toContain(

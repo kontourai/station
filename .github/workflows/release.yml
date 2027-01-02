@@ -729,7 +729,8 @@ jobs:
           node scripts/release-client-build-provenance.mjs stage \
             --source-sha "$RELEASE_SHA" \
             --artifact release-client-build-provenance/station-client-build.json
-      - run: STATION_CLIENT_BUILD_REUSE=1 npm run build:native-client
+      # Preflight supplied provenance. Tauri builds the client once before packaging.
+      - run: test ! -e dist-ui
       - run: node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --channel-identity --output "$RUNNER_TEMP/tauri.release.conf.json"
       - name: Initialize Android with the tag overlay
         working-directory: src-desktop
@@ -801,6 +802,7 @@ jobs:
       - name: Verify Android native library alignment, stripping and size
         run: |
           apk=$(find src-desktop/gen/android/app/build/outputs/apk/universal/release -name '*.apk' -print -quit)
+          test -s dist-ui/index.html
           node scripts/check-android-16kb-alignment.mjs "$apk"
           node scripts/check-android-native-size.mjs "$apk"
       # Read the stamp back out of the artefact: staging it can succeed and
@@ -923,19 +925,22 @@ jobs:
       - uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7 # stable
         with: { targets: aarch64-apple-ios-sim }
       - run: brew install xcodegen libimobiledevice cocoapods
-      - run: npm run dependencies:ci && npm run build:native-client
+      - run: npm run dependencies:ci && test ! -e dist-ui && node scripts/write-native-client-build-manifest.mjs
       - run: node scripts/lib/native-release-config.mjs --tag "$RELEASE_TAG" --output "$RUNNER_TEMP/tauri.release.conf.json"
       - working-directory: src-desktop
         run: npx tauri ios init --ci --skip-targets-install --config "$RUNNER_TEMP/tauri.release.conf.json"
       - run: node scripts/write-ios-build-manifest.mjs --config "$RUNNER_TEMP/tauri.release.conf.json"
       - working-directory: src-desktop
-        run: rm -rf gen/apple/build && npx tauri ios build --target aarch64-sim --no-sign --ci --config "$RUNNER_TEMP/tauri.release.conf.json"
+        run: rm -rf gen/apple/build && STATION_CLIENT_BUILD_REUSE=1 npx tauri ios build --target aarch64-sim --no-sign --ci --config "$RUNNER_TEMP/tauri.release.conf.json"
       - name: Verify and package simulator artifact
         run: |
           simulator_app=$(find src-desktop/gen/apple -type d -name '*.app' -print -quit)
           test -n "$simulator_app"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$simulator_app/Info.plist")" = "$RELEASE_VERSION"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$simulator_app/Info.plist")" = "$IOS_BUNDLE_VERSION"
+          test -s dist-ui/index.html
+          packaged_manifest=$(find "$simulator_app" -type f -name station-build.json -print)
+          cmp "src-desktop/station-client-build.json" "$packaged_manifest"
           node scripts/ios-channel-icons.mjs verify stable --app "$simulator_app" --receipt "$RUNNER_TEMP/ios-simulator-icon-receipt.json"
           mkdir release-assets
           tar -C "$(dirname "$simulator_app")" -czf "release-assets/station-${RELEASE_TAG}-ios-simulator.app.tar.gz" "$(basename "$simulator_app")"

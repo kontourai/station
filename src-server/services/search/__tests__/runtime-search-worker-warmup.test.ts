@@ -237,13 +237,41 @@ describe('transcript worker warm-up (station#1707)', () => {
     expect(sourceState(resolved, 'station.messages')).toBe('available');
   });
 
-  test('the reader is started at composition, not left for the first request', () => {
-    vi.useFakeTimers();
-    const whenReady = vi.fn(async () => {});
-    fixture(whenReady);
+  function composeOn(platform: NodeJS.Platform) {
+    const original = Object.getOwnPropertyDescriptor(process, 'platform');
+    if (!original) throw new Error('Missing platform');
+    const messages = vi.fn(async () => {});
+    const tasks = vi.fn(async () => {});
+    try {
+      Object.defineProperty(process, 'platform', { value: platform });
+      return { search: fixture(messages, tasks), messages, tasks };
+    } finally {
+      Object.defineProperty(process, 'platform', original);
+    }
+  }
 
-    // Composition alone must have asked for the worker; a runtime that waits
-    // for a request to start it has simply moved the cold start, not paid it.
-    expect(whenReady).toHaveBeenCalledTimes(1);
+  test('both Mac readers start during composition before any request', () => {
+    const { messages, tasks } = composeOn('darwin');
+    expect(messages).toHaveBeenCalledTimes(1);
+    expect(tasks).toHaveBeenCalledTimes(1);
+  });
+
+  test('Windows source readers warm after synchronous route setup without a request', async () => {
+    vi.useFakeTimers();
+    const { messages, tasks } = composeOn('win32');
+    expect(messages).not.toHaveBeenCalled();
+    expect(tasks).not.toHaveBeenCalled();
+    await vi.runAllTimersAsync();
+    expect(messages).toHaveBeenCalledTimes(1);
+    expect(tasks).toHaveBeenCalledTimes(1);
+  });
+
+  test('stopping during route setup prevents a late Windows warm-up', async () => {
+    vi.useFakeTimers();
+    const { search, messages, tasks } = composeOn('win32');
+    search.stop();
+    await vi.runAllTimersAsync();
+    expect(messages).not.toHaveBeenCalled();
+    expect(tasks).not.toHaveBeenCalled();
   });
 });

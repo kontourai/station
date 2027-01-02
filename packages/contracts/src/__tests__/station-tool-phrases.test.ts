@@ -70,6 +70,14 @@ describe('stationToolPhrase', () => {
         args: { provider: 'gitlab' },
       }),
     ).toBe('Declare a merge request');
+    // A file by its name, whichever way its path is written.
+    for (const path of ['out/report.html', 'C:\\work\\report.html'])
+      expect(
+        stationToolPhrase('declare_file', 'done', { args: { path } }),
+      ).toBe('Delivered report.html');
+    expect(stationToolPhrase('declare_file', 'pending', { args: {} })).toBe(
+      'Deliver a file',
+    );
     expect(
       stationToolPhrase('claim_work', 'done', {
         args: { workItemRef: '#3158' },

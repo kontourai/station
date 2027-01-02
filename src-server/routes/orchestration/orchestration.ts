@@ -1,4 +1,10 @@
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
+import { personStreamCarries } from '../../security/person-stream-audience.js';
 import { UnavailableAgentProviderAmbiguousError } from '../../services/execution-target/execution-target-resolver.js';
+import {
+  START_REMAINING_HEADER,
+  withStartDeadline,
+} from '../../services/execution-target/start-deadline.js';
 
 export { isCreateRequestHandle as isForegroundDispatchHandle } from '../../services/orchestration/create-request-claims.js';
 
@@ -53,6 +59,8 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import {
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   type EnvironmentRef,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
@@ -75,12 +83,16 @@ import type {
   TurnDeliveryInspection,
 } from '@kontourai/station-contracts/orchestration';
 import {
+  CONTINUATION_UNCONFIRMED_CODE,
+  CONTINUATION_UNSTARTED_CODE,
   CONVERSATION_HANDOFF_REFUSAL_CODES,
+  type ConversationDeletionPreview,
   type ConversationInboxQueuedReceipt,
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
   STAGED_CONVERSATION_HANDOFF_PREVIEW,
+  TURN_START_BUSY_CODE,
 } from '@kontourai/station-contracts/orchestration';
 import {
   humanPrincipal,
@@ -204,6 +216,12 @@ import {
 } from '../../services/orchestration/create-request-claims.js';
 import { assertInheritedDelegationToolPolicy } from '../../services/orchestration/delegation-tool-policy.js';
 import { redactInputRequestLinksForReader } from '../../services/orchestration/input-request-link-redaction.js';
+import {
+  eventWithoutFolder,
+  frameWithoutFolder,
+  sessionWithoutFolder,
+  withoutStartContext,
+} from '../../services/orchestration/start-context-cut.js';
 
 /** #3483: an authenticated request that is not a station-control (internal) call. */
 function isPersonRequest(request: Request): boolean {
@@ -244,7 +262,13 @@ import {
   AttachmentStageError,
   type AttachmentTurnBinding,
 } from '../../services/orchestration/attachment-staging-service.js';
+import { mayCommandChat } from '../../services/orchestration/chat-command-access.js';
+import {
+  ConversationDeletedError,
+  ConversationDeletionRefusedError,
+} from '../../services/orchestration/conversation-deletion.js';
 import { ConversationContextBoundaryNotFoundError } from '../../services/orchestration/conversation-lineage.js';
+import { CopyingIsOnError } from '../../services/orchestration/copied-chats-deletion.js';
 import {
   DelegationAttemptCapacityError,
   DelegationAttemptClaimStore,
@@ -283,8 +307,14 @@ import type { SessionInventoryModule } from '../../services/orchestration/sessio
 import {
   type StartOwnerAttribution,
   UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+  VERIFIED_NARROWED_OWNER_ATTRIBUTION,
 } from '../../services/orchestration/session-owner-attribution.js';
 import { parseExperienceIdentity } from '../../services/orchestration/skill-experience-model.js';
+import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+  SomebodyElsesPartError,
+} from '../../services/orchestration/somebody-elses-part.js';
 import {
   ConversationTurnQueuedError,
   type ThreadInboxAttachment,
@@ -296,6 +326,7 @@ import {
   type StagedTurnSubmission,
 } from '../../services/orchestration/turn-submission-digest.js';
 import { verifyMcpPromptOrigin } from '../../services/plugins/mcp-prompt-origin-receipt.js';
+import type { TaskConversation } from '../../services/projects/conversation-for-agent.js';
 import { isPersonChatRequest } from '../../services/projects/project-chat-defaults.js';
 import type { ReceiverExecutionAdmission } from '../../services/projects/project-contribution-service.js';
 import {
@@ -542,6 +573,16 @@ const DELEGATION_REFUSAL_CODES = new Set([
   'delegated_tool_blocked',
 ]);
 
+/**
+ * How a repeated follow-up ends: the same key was taken in with another input,
+ * or an attempt under it, or another start on the Session, has not finished.
+ */
+const replyRepeatCodes: ReadonlySet<string> = new Set([
+  CLIENT_TURN_INPUT_CONFLICT_CODE,
+  CLIENT_TURN_IN_FLIGHT_CODE,
+  PROVIDER_SESSION_STARTING_CODE,
+  TURN_START_BUSY_CODE,
+]);
 const continuationWorkspaceCodes: ReadonlySet<string> = new Set(
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
 );
@@ -819,6 +860,12 @@ const discardDraftCommandSchema = z.object({
   threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
 });
 
+// The server decides whether the chat may go; the body names only the chat.
+const deleteConversationCommandSchema = z.object({
+  type: z.literal('deleteConversation'),
+  threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
+});
+
 const releaseUnknownOwnedWorkSchema = z.object({
   type: z.literal('releaseUnknownOwnedWork'),
   threadId: z.string().min(1).max(ATTENTION_REQUEST_ID_MAX_CHARS),
@@ -854,6 +901,7 @@ export const orchestrationCommandSchema = z.discriminatedUnion('type', [
   stopSessionCommandSchema,
   setApprovalModeCommandSchema,
   discardDraftCommandSchema,
+  deleteConversationCommandSchema,
   releaseUnknownOwnedWorkSchema,
 ]);
 
@@ -1472,6 +1520,23 @@ const inboxMessageSchema = z
   .refine((message) => Boolean(message.trim()));
 
 export const conversationInboxBodySchema = z.discriminatedUnion('kind', [
+  z
+    .object({
+      kind: z.literal('choose-model'),
+      key: z.string().min(1).max(200),
+      held: z.string().min(1).max(256),
+      model: z.string().trim().min(1).max(256),
+      all: z.boolean().optional(),
+    })
+    .strict(),
+  z
+    .object({
+      kind: z.literal('resend'),
+      key: z.string().min(1).max(200),
+      previous: z.string().max(CHAT_INPUT_MAX_CHARS),
+      message: inboxMessageSchema,
+    })
+    .strict(),
   z
     .object({
       kind: z.literal('edit'),
@@ -2152,7 +2217,12 @@ function principalRefForSessionOwner(id: string): PrincipalRef | undefined {
 }
 
 export type AgentDispatchActor =
-  | { readonly kind: 'verified'; readonly principalId: string }
+  | {
+      readonly kind: 'verified';
+      readonly principalId: string;
+      /** RD-1: the caller's own turn was sent without owner standing. */
+      readonly narrowed?: true;
+    }
   | { readonly kind: 'unattributed' };
 
 export function resolveDispatchActor(
@@ -2194,8 +2264,11 @@ export function resolveDispatchActor(
           : principalRefForSessionOwner(agent.principalId),
       userId: agent.principalId,
       // S1: the service fails an internal-origin start closed unless the
-      // seam vouches for it explicitly.
-      ownerAttribution: 'verified-bound',
+      // seam vouches for it explicitly. RD-1: a caller whose turn was sent
+      // without owner standing vouches for its owner, narrowed.
+      ownerAttribution: agent.narrowed
+        ? VERIFIED_NARROWED_OWNER_ATTRIBUTION
+        : 'verified-bound',
       fullAccessGrant: null,
     };
   return {
@@ -2378,6 +2451,8 @@ function recordDelegationResultRead(
   });
 }
 
+type StartedTask = import('@kontourai/station-contracts/task-graph').TaskRecord;
+
 export function createOrchestrationRoutes(
   orchestrationService: OrchestrationService,
   deps: {
@@ -2466,9 +2541,18 @@ export function createOrchestrationRoutes(
       }): Promise<ChatAttachmentInput[] | undefined>;
       holdPublication?(taskId: string): () => void;
       beforeInvocation?(taskId: string): Promise<void>;
+      /** An agent is given the Task's Plan as it stands. */
+      planGiven?(taskId: string): void;
+      conversation?(
+        taskId: string,
+        request: Request,
+        principal: PrincipalRef,
+      ): Promise<TaskConversation | undefined>;
+      readByOthers?(taskId: string): boolean;
       continued?(taskId: string): Promise<void>;
       admitReply?(
         input: {
+          context?: TaskRoomContextSnapshot;
           taskId: string;
           taskCreatedAt: string;
           sessionId: string;
@@ -2478,6 +2562,11 @@ export function createOrchestrationRoutes(
         principal: PrincipalRef,
       ): Promise<TaskRoomInvocationAdmission | undefined>;
       module: TaskRoomWorkModule;
+      /** The agent is at work; answers the Task when that moved its status. */
+      onStarted?(
+        task: { taskId: string; taskCreatedAt: string; agentId: string },
+        request: Request,
+      ): Promise<StartedTask | undefined>;
       /** The Task a busy Session works for, if this requester may see it. */
       busyTask?(
         sessionIds: readonly string[],
@@ -2488,6 +2577,7 @@ export function createOrchestrationRoutes(
         record: import('@kontourai/station-contracts/task-room-work').TaskRoomWorkRecord,
         request: Request,
         principal: PrincipalRef,
+        moved?: StartedTask,
       ): Promise<void>;
       onReply?(
         input: {
@@ -2711,7 +2801,10 @@ export function createOrchestrationRoutes(
       Partial<
         Pick<
           ThreadInboxDelivery,
+          | 'chooseQueuedModel'
+          | 'resendRefused'
           | 'editQueued'
+          | 'heldToItsOwn'
           | 'moveQueued'
           | 'promoteQueued'
           | 'currentSteerTarget'
@@ -2762,7 +2855,41 @@ export function createOrchestrationRoutes(
     ) => boolean;
     /** Revalidates protected point-read publication at its response boundary. */
     isRequestPrincipalCurrent?: (request: Request) => boolean;
+    /**
+     * For a live stream: whether the connection is known to be no longer the
+     * principal, with the standing, it opened as. Asked on every frame; a
+     * change ends it.
+     */
+    requestAskerChanged?: (request: Request) => boolean;
+    /**
+     * Waits out "cannot tell" (a sign-in being asked again) before a frame
+     * is written: true to write it, false to end the stream.
+     */
+    whenRequestAskerDecided?: (request: Request) => Promise<boolean>;
+    /**
+     * Authority model v2 (RD-7): whether this request is a person's held to
+     * Project roles, whose Session stream carries only the kinds in
+     * `security/person-stream-audience.ts`.
+     */
+    heldToProjects?: (request: Request) => Promise<boolean> | boolean;
     mayRespondToInputRequest?: (request: Request) => boolean;
+    /** The Station owner's standing now (`createOperatorStanding`). */
+    actsAsOperator?: (request: Request) => boolean;
+    /** Whether this id was a chat that is deleted, and this person may know. */
+    isConversationDeleted?: (conversationId: string, userId: string) => boolean;
+    /** What a chat left in memory, for the question before it is deleted. */
+    memoriesFromConversation?: (
+      c: Context,
+      conversationId: string,
+    ) => Promise<
+      Pick<ConversationDeletionPreview, 'memories' | 'projectNotes'>
+    >;
+    /** Whether older data of this Station still lies in kept copies. */
+    olderDataCopies?: (
+      request: Request,
+    ) => Promise<
+      NonNullable<ConversationDeletionPreview['olderDataCopies']> | false
+    >;
     /**
      * Clears the sending person's own settled record for `conversationId`
      * (Open and Settled inbox). Called only for a send or steer the route
@@ -2862,6 +2989,29 @@ export function createOrchestrationRoutes(
   },
 ): Hono {
   const app = new Hono();
+  for (const path of ['/chat/*', '/delegations']) {
+    app.use(path, (c, next) =>
+      c.req.method === 'POST'
+        ? withStartDeadline(next, c.req.header(START_REMAINING_HEADER))
+        : next(),
+    );
+  }
+  /**
+   * Readers held to Project roles: they get a chat without its folder. Asked
+   * once per request; one that can't be told is held (fail closed).
+   */
+  const heldReaders = new WeakSet<Request>();
+  app.use('*', async (c, next) => {
+    try {
+      if ((await deps.heldToProjects?.(c.req.raw)) === true)
+        heldReaders.add(c.req.raw);
+    } catch {
+      heldReaders.add(c.req.raw);
+    }
+    await next();
+  });
+  const sessionFor = <S extends object>(c: Context, session: S): S =>
+    heldReaders.has(c.req.raw) ? sessionWithoutFolder(session) : session;
   type StreamFrame = {
     event: string;
     data: string;
@@ -2878,9 +3028,11 @@ export function createOrchestrationRoutes(
       grantedPairingScope(c),
     );
   const eventFrame = (
-    payload: { event: CanonicalRuntimeEvent } & Record<string, unknown>,
+    sent: { event: CanonicalRuntimeEvent } & Record<string, unknown>,
     globalSequence?: number,
   ): StreamFrame => {
+    // The frame carries the event itself too, so both go without.
+    const payload = { ...sent, event: withoutStartContext(sent.event) };
     const { event } = payload;
     const serialize = (visible: CanonicalRuntimeEvent) => {
       const nonOwnerEvent = approvalEventForViewer(visible, false);
@@ -3010,6 +3162,48 @@ export function createOrchestrationRoutes(
    * Another chat's Agent is refused a held chat it can read; a held chat's
    * own Agent writes nothing outside its chat and delegates.
    */
+  // Writing beside a turn (its narrative, its assessment) or moving the chat
+  // on the board changes the Session: the change rule decides, not only the
+  // read rule.
+  // A conversation's context boundary changes its current Session.
+  const mayChangeConversation = (c: Context, conversationId: string) => {
+    const { userId, tenant } = mutationIdentity(c);
+    return orchestrationService.canUserMutateSession(
+      orchestrationService.currentConversationSessionId(conversationId) ??
+        conversationId,
+      userId,
+      tenant,
+      isNarrowedDeviceRequest(c.req.raw),
+    );
+  };
+  /** The one reason the Station's owner may not write in a chat they see. */
+  const somebodyElsesPart = (c: Context, threadId: string) =>
+    orchestrationService.ownerWritesInSomebodyElses(
+      threadId,
+      mutationIdentity(c).userId,
+    )
+      ? c.json(
+          {
+            success: false,
+            code: SOMEBODY_ELSES_PART_CODE,
+            error: SOMEBODY_ELSES_PART_COPY,
+            retryable: false,
+          },
+          403,
+        )
+      : undefined;
+  const changeRefused = (c: Context, threadId: string) =>
+    somebodyElsesPart(c, threadId) ??
+    c.json({ success: false, error: 'Session not found' }, 404);
+  const mayChangeTurnSession = (c: Context) => {
+    const { userId, tenant } = mutationIdentity(c);
+    return orchestrationService.canUserMutateSession(
+      param(c, 'threadId'),
+      userId,
+      tenant,
+      isNarrowedDeviceRequest(c.req.raw),
+    );
+  };
   const heldTurnWriteRefusal = (c: Context) => {
     if (heldSessionRead(c)) return automationChatHeldReadRefusal(c);
     if (heldCallerSendsOutside(c, false, [param(c, 'threadId')]))
@@ -3055,17 +3249,24 @@ export function createOrchestrationRoutes(
       deps.mayRespondToInputRequest?.(request) !== true
     )
       return false;
-    const { userId, tenant } = mutationIdentity(c);
-    return (
-      orchestrationService.canUserMutateSession(threadId, userId, tenant) &&
-      !orchestrationService.isReadOnlyAttachedSession(threadId)
+    return mayCommandChat(
+      orchestrationService,
+      {
+        mayPostCommands: true,
+        ...mutationIdentity(c),
+        narrowed: isNarrowedDeviceRequest(c.req.raw),
+      },
+      threadId,
     );
   };
   const projectEventsFor = (c: Context) => {
     c.header('Cache-Control', 'private, no-store');
     const allowedBySession = new Map<string, boolean>();
     let canAnswerLog: boolean | undefined;
-    return (event: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
+    const held = heldReaders.has(c.req.raw);
+    return (stored: CanonicalRuntimeEvent): CanonicalRuntimeEvent => {
+      const cut = withoutStartContext(stored);
+      const event = held ? eventWithoutFolder(cut) : cut;
       const nonOwnerEvent = approvalEventForViewer(event, false);
       if (nonOwnerEvent !== event) canAnswerLog ??= canAnswerLogInChat(c);
       const visible = canAnswerLog === false ? nonOwnerEvent : event;
@@ -3086,10 +3287,12 @@ export function createOrchestrationRoutes(
     data: T,
   ): T => {
     const project = projectEventsFor(c);
+    const { events, ...page } = data;
     return {
-      ...data,
-      events: data.events.map((row) => ({ ...row, event: project(row.event) })),
-    };
+      // The chat itself and whatever else describes it.
+      ...sessionFor(c, page),
+      events: events.map((row) => ({ ...row, event: project(row.event) })),
+    } as T;
   };
   /**
    * Another Station's work stays here: it never uses this Station's own
@@ -3160,10 +3363,10 @@ export function createOrchestrationRoutes(
    * `refreshDelegatedTaskActivity` reads the caller's peer delegation
    * records (only those, never a second full read model: #5051), takes the
    * last 20 live ones and `Promise.allSettled`s a remote HTTP read per
-   * delegation, each with a 1.5s timeout
+   * delegation, each with a timeout
    * (`station-control-delegation.ts`'s `refreshPeerDelegationActivity`).
    * `GET /sessions/read-model` is polled, so awaiting that in the response
-   * path put up to 1.5s of peer network latency in front of data the local
+   * path put seconds of peer network latency in front of data the local
    * store already had, and a slow peer stalled every subsequent poll behind
    * its own predecessor.
    *
@@ -3187,7 +3390,7 @@ export function createOrchestrationRoutes(
         // failure out of two places it does not belong — the response, which
         // the poll already answered from the local store, and that
         // process-level listener, which logs at `error` and would file an
-        // ordinary 1.5s peer timeout as a server error.
+        // ordinary peer timeout as a server error.
         (deps.logger.warn ?? deps.logger.debug)(
           'Peer delegation activity refresh failed',
           { error: error instanceof Error ? error.message : String(error) },
@@ -3312,7 +3515,10 @@ export function createOrchestrationRoutes(
 
   app.get('/sessions', async (c) => {
     const data = await orchestrationService.listSessions(readAuthorityFor(c));
-    return c.json({ success: true, data });
+    return c.json({
+      success: true,
+      data: data.map((session) => sessionFor(c, session)),
+    });
   });
 
   app.get('/sessions/read-model', async (c) => {
@@ -3344,12 +3550,13 @@ export function createOrchestrationRoutes(
       return c.json({
         success: true,
         data: data.map((session) => ({
-          ...session,
+          ...sessionFor(c, session),
           canRename:
             mayRename &&
             orchestrationService.canUserRenameSession(
               session.threadId,
               authority,
+              isNarrowedDeviceRequest(c.req.raw),
             ),
         })),
       });
@@ -3366,7 +3573,10 @@ export function createOrchestrationRoutes(
     const data = await orchestrationService.listLoadedSessionReadModel(
       readAuthorityFor(c),
     );
-    return c.json({ success: true, data });
+    return c.json({
+      success: true,
+      data: data.map((session) => sessionFor(c, session)),
+    });
   });
 
   app.get('/sessions/:threadId/skill-experience', async (c) => {
@@ -3508,8 +3718,9 @@ export function createOrchestrationRoutes(
       return c.json(
         {
           success: false,
-          error:
-            'This message key was already used for a different queued message.',
+          error: submitted.replaced
+            ? 'This message was replaced. Check the queue for the new message.'
+            : 'This message key was already used for a different queued message.',
           code: INBOX_KEY_CONFLICT_CODE,
         },
         409,
@@ -3616,6 +3827,24 @@ export function createOrchestrationRoutes(
             error: 'A client turn key is required.',
           },
           400,
+        );
+      // Before any lookup of the chat, which would only not find it: a device
+      // that was offline must drop the message for good, not try it again.
+      if (
+        body.conversationId &&
+        deps.isConversationDeleted?.(
+          body.conversationId,
+          resolveDispatchActor(deps, c).userId,
+        )
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'This chat was deleted.',
+            code: 'chat_deleted',
+            retryable: false,
+          },
+          410,
         );
       const workspace = body.target.workspace;
       if (startWorkspaceMode) {
@@ -4101,6 +4330,28 @@ export function createOrchestrationRoutes(
             inputDigest,
           );
       }
+      // Continuing a chat changes it: a caller who may read it but not change
+      // it is refused here, before a follow-up is queued, a file is stored or
+      // the chat is reopened for them. A chat the caller cannot read goes on
+      // to the refusals below, unchanged.
+      if (
+        body.conversationId &&
+        resolvedTarget.environment.kind === 'current' &&
+        orchestrationService.ownerWritesInSomebodyElses(
+          body.conversationId,
+          userId,
+        )
+      )
+        throw new SomebodyElsesPartError();
+      if (
+        body.conversationId &&
+        (await orchestrationService.hasReadableSession(
+          body.conversationId,
+          readAuthorityFor(c),
+        )) &&
+        !mayChangeConversation(c, body.conversationId)
+      )
+        throw new Error('The requested conversation is unavailable.');
       // #3568: a follow-up to a busy conversation waits in its inbox rather
       // than being refused. Only for a caller that may read the conversation,
       // whose body names exactly the binding the inbox will continue through,
@@ -4664,6 +4915,8 @@ export function createOrchestrationRoutes(
       const { principal, userId, ownerAttribution, fullAccessGrant } =
         resolveDispatchActor(deps, c);
       const conversationId = param(c, 'conversationId');
+      const refused = somebodyElsesPart(c, conversationId);
+      if (refused) return refused;
       const data = await deps.handoffConversation({
         ...body,
         target: normalizeExecutionTarget(body.target),
@@ -4868,6 +5121,127 @@ export function createOrchestrationRoutes(
    * same list. A conversation the caller may not read answers 404, like one
    * that does not exist.
    */
+  // The chats Station copied from other tools for one Project (`?project=`), or
+  // from folders in no Project: GET says how many, DELETE begins to delete.
+  const copiedChats =
+    (act: 'copiedChats' | 'deleteCopiedChats') => async (c: Context) => {
+      const project = c.req.query('project');
+      if (
+        project !== undefined &&
+        !(project.length > 0 && project.length <= 256)
+      )
+        return c.json({ success: false, error: 'No such Project' }, 400);
+      // Copied chats are the operator's, and only a person deletes chats.
+      if (
+        !personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c)) ||
+        deps.actsAsOperator?.(c.req.raw) !== true
+      )
+        return c.json(
+          {
+            success: false,
+            error:
+              'Only this Station’s operator can delete copied chats, in the Station app.',
+            code: 'person_only',
+          },
+          403,
+        );
+      try {
+        return c.json({
+          success: true,
+          data: await orchestrationService[act](project),
+        });
+      } catch (error) {
+        if (
+          error instanceof CopyingIsOnError ||
+          error instanceof ConversationDeletionRefusedError
+        )
+          return c.json(
+            { success: false, error: error.message, code: error.code },
+            409,
+          );
+        throw error;
+      }
+    };
+  app.get('/copied-chats', copiedChats('copiedChats'));
+  app.delete('/copied-chats', copiedChats('deleteCopiedChats'));
+
+  // What the question before a delete says. It writes nothing.
+  app.get('/conversations/:conversationId/deletion', async (c) => {
+    const conversationId = param(c, 'conversationId');
+    if (!personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c)))
+      return c.json(
+        {
+          success: false,
+          error: 'Only a person can delete a chat, in the Station app.',
+          code: 'person_only',
+        },
+        403,
+      );
+    try {
+      const { userId } = resolveDispatchActor(deps, c);
+      const preview =
+        conversationId.length <= ATTENTION_REQUEST_ID_MAX_CHARS
+          ? await orchestrationService.previewConversationDeletion(
+              conversationId,
+              {
+                userId,
+                asOperator: deps.actsAsOperator?.(c.req.raw) === true,
+                tenantExecutionContext: tenantExecutionContextForRequest(
+                  c.req.raw,
+                ),
+              },
+            )
+          : undefined;
+      if (!preview)
+        return c.json({ success: false, error: 'Chat not found' }, 404);
+      const olderDataCopies =
+        !preview.refusal && (await deps.olderDataCopies?.(c.req.raw));
+      const data: ConversationDeletionPreview = {
+        ...preview,
+        ...(olderDataCopies ? { olderDataCopies } : {}),
+        ...(preview.refusal
+          ? {}
+          : await deps.memoriesFromConversation?.(c, preview.conversationId)),
+        waitingMessages: preview.refusal
+          ? 0
+          : (deps.threadInbox
+              ?.list(preview.conversationId, userId)
+              .filter(
+                ({ kind, state }) => kind === 'follow-up' && state === 'queued',
+              ).length ?? 0),
+      };
+      return c.json({ success: true, data });
+    } catch (error) {
+      if (!(error instanceof ConversationDeletedError)) throw error;
+      return c.json(
+        { success: false, error: error.message, code: error.code },
+        410,
+      );
+    }
+  });
+  /** A phone the owner is still asked about changes only its own messages. */
+  const heldToItsOwnMessages = (
+    c: Context,
+    inbox: { heldToItsOwn?: ThreadInboxDelivery['heldToItsOwn'] },
+    conversationId: string,
+    keys: readonly string[],
+  ) =>
+    inbox.heldToItsOwn?.(
+      conversationId,
+      keys,
+      resolveClientOriginForRequest(c.req.raw),
+    )
+      ? c.json(
+          {
+            success: false,
+            code: 'device_waiting',
+            error:
+              'You can change this once the Station owner has confirmed this phone.',
+          },
+          403,
+        )
+      : undefined;
+
   app.get('/conversations/:conversationId/inbox', async (c) => {
     const conversationId = param(c, 'conversationId');
     if (!deps.threadInbox)
@@ -4919,6 +5293,15 @@ export function createOrchestrationRoutes(
       const inbox = deps.threadInbox;
       if (!inbox)
         return c.json({ success: false, error: 'Inbox unavailable.' }, 404);
+      const body = getBody(c);
+      // Before the read check: the owner may not be able to read that part.
+      const notTheirs =
+        conversationId.length > 512 ||
+        body.kind === 'edit' ||
+        body.kind === 'move'
+          ? undefined
+          : somebodyElsesPart(c, conversationId);
+      if (notTheirs) return notTheirs;
       if (
         conversationId.length > 512 ||
         !(await orchestrationService.hasReadableSession(
@@ -4927,13 +5310,22 @@ export function createOrchestrationRoutes(
         ))
       )
         return c.json({ success: false, error: 'Conversation not found' }, 404);
-      const body = getBody(c);
       const actor = resolveDispatchActor(deps, c);
       if (!(await delegationConversationIsLocal(c, conversationId)))
         return c.json(
           { success: false, error: 'Receiver-local conversation required' },
           403,
         );
+      const touched =
+        body.kind === 'edit'
+          ? [body.key]
+          : body.kind === 'move'
+            ? [body.key, body.neighbor]
+            : body.kind === 'promote'
+              ? [body.source]
+              : [];
+      const held = heldToItsOwnMessages(c, inbox, conversationId, touched);
+      if (held) return held;
       if (body.kind === 'edit') {
         if (!inbox.editQueued)
           return c.json(
@@ -4946,6 +5338,25 @@ export function createOrchestrationRoutes(
             body.key,
             body.previous,
             body.message,
+            actor.userId,
+            // RD-1: the editor is recorded on the entry, with its standing.
+            resolveClientOriginForRequest(c.req.raw),
+            personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c)),
+          )
+        )
+          return c.json({ success: false, error: 'The queue changed.' }, 409);
+        return c.json({ success: true });
+      }
+      if (body.kind === 'choose-model') {
+        if (!inbox.chooseQueuedModel)
+          return c.json(
+            { success: false, error: 'Choosing a model is unavailable.' },
+            404,
+          );
+        const { key, held, model, all } = body;
+        if (
+          !inbox.chooseQueuedModel(
+            { conversationId, key, held, model, ...(all ? { all } : {}) },
             actor.userId,
           )
         )
@@ -4973,7 +5384,10 @@ export function createOrchestrationRoutes(
       const input = {
         conversationId,
         clientTurnId: body.key,
-        expectedHead: body.kind === 'promote' ? undefined : body.expectedHead,
+        expectedHead:
+          body.kind === 'promote' || body.kind === 'resend'
+            ? undefined
+            : body.expectedHead,
         payload: {
           message: body.message,
           actor: {
@@ -4991,6 +5405,39 @@ export function createOrchestrationRoutes(
             : {}),
         },
       };
+      if (body.kind === 'resend') {
+        const result = inbox.resendRefused?.(input, body.previous);
+        if (result?.kind === 'missing-file')
+          return c.json(
+            {
+              success: false,
+              code: 'attachment_unavailable',
+              error: `“${result.name}” is missing. Nothing was sent.`,
+            },
+            409,
+          );
+        if (result?.kind === 'capacity')
+          return c.json(
+            {
+              success: false,
+              code: 'conversation_inbox_full',
+              error: 'The queue is full. Try again after a message goes out.',
+            },
+            409,
+          );
+        if (result?.kind !== 'accepted' && result?.kind !== 'existing')
+          return c.json(
+            {
+              success: false,
+              error: 'The message changed or is no longer yours to send.',
+            },
+            409,
+          );
+        return c.json({
+          success: true,
+          data: { clientTurnId: result.entry.key },
+        });
+      }
       let result: Awaited<ReturnType<ThreadInboxDelivery['promoteQueued']>>;
       try {
         if (body.kind === 'promote') {
@@ -5077,7 +5524,9 @@ export function createOrchestrationRoutes(
       !(await orchestrationService.hasReadableSession(
         conversationId,
         readAuthorityFor(c),
-      ))
+      )) ||
+      // Continuing changes the chat: reading it is not enough.
+      !mayChangeConversation(c, conversationId)
     )
       return c.json({ success: false, error: 'Conversation not found' }, 404);
     // #5869: as on `/chat/:id/continue`.
@@ -5172,6 +5621,10 @@ export function createOrchestrationRoutes(
         ))
       )
         return notFound();
+      const held = heldToItsOwnMessages(c, deps.threadInbox, conversationId, [
+        clientTurnId,
+      ]);
+      if (held) return held;
       const result = deps.threadInbox.cancel(
         conversationId,
         clientTurnId,
@@ -5276,6 +5729,13 @@ export function createOrchestrationRoutes(
           },
           503,
         );
+      const notTheirs = somebodyElsesPart(c, param(c, 'conversationId'));
+      if (notTheirs) return notTheirs;
+      if (!mayChangeConversation(c, param(c, 'conversationId')))
+        return c.json(
+          { success: false, error: 'Conversation context boundary not found' },
+          404,
+        );
       try {
         const { principal } = resolveActorPrincipal(deps, c);
         const data = await deps.reserveConversationContextBoundary({
@@ -5295,7 +5755,18 @@ export function createOrchestrationRoutes(
             404,
           );
         }
-        return c.json({ success: false, error: errorMessage(error) }, 409);
+        const code = errorCode(error);
+        return c.json(
+          {
+            success: false,
+            error: errorMessage(error),
+            ...(code === CONTINUATION_UNCONFIRMED_CODE ||
+            code === CONTINUATION_UNSTARTED_CODE
+              ? { code }
+              : {}),
+          },
+          409,
+        );
       }
     },
   );
@@ -5323,6 +5794,14 @@ export function createOrchestrationRoutes(
   app.delete(
     '/conversations/:conversationId/context-boundary/:idempotencyKey',
     async (c) => {
+      if (!mayChangeConversation(c, param(c, 'conversationId')))
+        return c.json(
+          {
+            success: false,
+            error: 'Conversation context boundary cannot be cancelled',
+          },
+          409,
+        );
       const data = await deps.cancelConversationContextBoundary?.(
         param(c, 'conversationId'),
         param(c, 'idempotencyKey'),
@@ -5370,6 +5849,19 @@ export function createOrchestrationRoutes(
             },
             400,
           );
+        if (!namesAnotherStation(environment)) {
+          const refused = somebodyElsesPart(c, conversationId);
+          if (refused) return refused;
+        }
+        // As on `/chat`: reading the chat is not enough to continue it.
+        if (
+          (await orchestrationService.hasReadableSession(
+            conversationId,
+            readAuthorityFor(c),
+          )) &&
+          !mayChangeConversation(c, conversationId)
+        )
+          throw new Error('The requested conversation is unavailable.');
         if (
           deps.resolveInboundDeviceKind?.(c) === 'delegation' &&
           // Unnamed means here, as it does for every other caller.
@@ -6036,11 +6528,14 @@ export function createOrchestrationRoutes(
         recheck?: () => Promise<void>,
         roomBinding?: TaskRoomInvocationAdmission['roomBinding'],
         contextSnapshot?: TaskRoomContextSnapshot,
+        history?: string,
       ) => {
         if (roomRequest) {
           releaseRoomRequestPublication ??=
             deps.taskRoomWork?.holdPublication?.(roomRequest.taskId);
           await deps.taskRoomWork?.beforeInvocation?.(roomRequest.taskId);
+          if (contextSnapshot)
+            deps.taskRoomWork?.planGiven?.(roomRequest.taskId);
         }
         sessionGroupAdmission?.assertCurrent();
         return delegate({
@@ -6073,7 +6568,9 @@ export function createOrchestrationRoutes(
           ...(roomAttachments ? { taskRoomAttachments: roomAttachments } : {}),
           ...(contextSnapshot
             ? {
-                prompt: formatTaskRoomPrompt(body.prompt, contextSnapshot),
+                prompt:
+                  formatTaskRoomPrompt(body.prompt, contextSnapshot) +
+                  (history ? '\n\n' + history : ''),
                 title: body.prompt.trim(),
               }
             : {}),
@@ -6176,6 +6673,7 @@ export function createOrchestrationRoutes(
             : undefined;
         };
         class AttachmentsUnavailable extends Error {}
+        let movedTask: StartedTask | undefined;
         try {
           const submitted = await work.module.submit(
             roomRequest.taskId,
@@ -6204,15 +6702,25 @@ export function createOrchestrationRoutes(
               ...(roomRequest.context ? { context: roomRequest.context } : {}),
             },
             authorize,
-            async (sessionId, scope, recheck, contextSnapshot) => {
+            async (sessionId, scope, recheck, contextSnapshot, history) => {
               const handle = await dispatch(
                 sessionId,
-                recheck,
+                async () => {
+                  await recheck();
+                  if (
+                    history &&
+                    work.readByOthers?.(roomRequest.taskId) !== false
+                  )
+                    throw new TaskRoomWorkAuthorityChangedError(
+                      'Task sharing changed.',
+                    );
+                },
                 {
                   projectId: scope.roomProjectId,
                   taskId: roomRequest.taskId,
                 },
                 contextSnapshot,
+                history,
               );
               if (
                 !handle ||
@@ -6221,6 +6729,23 @@ export function createOrchestrationRoutes(
                 typeof handle.sessionId !== 'string'
               )
                 throw new Error('Agent execution identity was not returned.');
+              try {
+                movedTask = await work.onStarted?.(
+                  {
+                    taskId: roomRequest.taskId,
+                    taskCreatedAt: scope.taskCreatedAt,
+                    agentId: executionProfileAgentId(
+                      normalizeExecutionTarget(body.target).agent,
+                    ),
+                  },
+                  c.req.raw,
+                );
+              } catch (error) {
+                // The agent is at work either way; `onRecorded` tries again.
+                deps.logger.warn?.('Task status did not follow its agent', {
+                  error: errorMessage(error),
+                });
+              }
               return { sessionId: handle.sessionId };
             },
             () =>
@@ -6240,6 +6765,8 @@ export function createOrchestrationRoutes(
                 throw new AttachmentsUnavailable();
               }
             },
+            async () =>
+              work.conversation?.(roomRequest.taskId, c.req.raw, principal),
           );
           let outcome: TaskRoomWorkOutcome;
           if ('busySessionIds' in submitted) {
@@ -6259,7 +6786,12 @@ export function createOrchestrationRoutes(
             outcome.record.state !== 'refused'
           ) {
             try {
-              await work.onRecorded?.(outcome.record, c.req.raw, principal);
+              await work.onRecorded?.(
+                outcome.record,
+                c.req.raw,
+                principal,
+                movedTask,
+              );
             } catch (error) {
               deps.logger.warn?.('Task room request publication failed', {
                 error: errorMessage(error),
@@ -6476,13 +7008,15 @@ export function createOrchestrationRoutes(
           },
           403,
         );
-      // The caller's stated engine no longer holds: a conflict with the
-      // current binding, carrying its code so a delegating caller can tell it
+      // The caller's stated engine no longer holds or can't take work now: a
+      // conflict with the current binding, carrying its code so a delegating caller can tell it
       // from malformed input. Nothing was started.
       if (
         wrappedCode === PARALLEL_WRITER_REFUSED_CODE ||
         wrappedCode === EXECUTION_ENGINE_CHANGED_CODE ||
         wrappedCode === EXECUTION_CREDENTIAL_CHANGED_CODE ||
+        wrappedCode === ENGINE_NO_ANSWER_CODE ||
+        wrappedCode === ENGINE_NOT_READY_CODE ||
         wrappedCode === WORKTREE_UNAVAILABLE_CODE ||
         (wrappedCode !== undefined &&
           continuationWorkspaceCodes.has(wrappedCode))
@@ -6580,7 +7114,16 @@ export function createOrchestrationRoutes(
         if (error instanceof CliSessionGroupUnavailable) {
           const { code } = error;
           return c.json(
-            { success: false, code },
+            {
+              success: false,
+              code,
+              ...(error.reason === 'windows-folder-permissions'
+                ? {
+                    message:
+                      'Station could not verify that the session groups folder is private to your Windows account. Check the permissions on runtime/cli-session-groups in your Station home.',
+                  }
+                : {}),
+            },
             code === 'group_request_aborted'
               ? // The client closed the request; nobody reads this answer,
                 // but logs and proxies see it as a client close, not a 403.
@@ -7377,9 +7920,9 @@ export function createOrchestrationRoutes(
             },
             409,
           );
-        let continuationMessage = getBody(c).message;
+        let context: TaskRoomContextSnapshot | undefined;
         if (roomReply && roomReply.attachBrief !== false && principal) {
-          const context = await deps.taskRoomWork?.resolveContext?.(
+          context = await deps.taskRoomWork?.resolveContext?.(
             roomReply.taskId,
             c.req.raw,
             principal,
@@ -7390,14 +7933,10 @@ export function createOrchestrationRoutes(
                 success: false,
                 code: 'task_room_context_unavailable',
                 error:
-                  'The latest saved brief is unavailable. Retry or turn off the brief attachment.',
+                  'The saved Task is unavailable. Retry or send just your message.',
               },
               409,
             );
-          continuationMessage = formatTaskRoomPrompt(
-            continuationMessage,
-            context,
-          );
         }
         const roomAdmission =
           roomReply && principal
@@ -7407,6 +7946,7 @@ export function createOrchestrationRoutes(
                   taskCreatedAt: roomReply.taskCreatedAt,
                   operationId: roomReply.operationId,
                   sessionId: param(c, 'taskId'),
+                  ...(context ? { context } : {}),
                 },
                 c.req.raw,
                 principal,
@@ -7418,11 +7958,16 @@ export function createOrchestrationRoutes(
               success: false,
               code: 'task_room_reply_refused',
               error:
-                'This agent thread can no longer continue in the same Session.',
+                'This agent thread can’t go on. Ask the agent again as a new question.',
             },
             403,
           );
         try {
+          const appendix =
+            roomAdmission?.appendix ??
+            (context ? formatTaskRoomPrompt('', context) : '');
+          if (context && roomReply && (roomAdmission?.includesPlan ?? true))
+            deps.taskRoomWork?.planGiven?.(roomReply.taskId);
           const roomAttachments = roomReply?.attachments?.length
             ? await deps.taskRoomWork?.resolveAttachments?.({
                 ...roomReply,
@@ -7447,7 +7992,7 @@ export function createOrchestrationRoutes(
               ? { taskRoomInvocationAdmission: roomAdmission }
               : {}),
             ...getBody(c),
-            message: continuationMessage,
+            ...(appendix ? { message: getBody(c).message + appendix } : {}),
             taskId: param(c, 'taskId'),
             userId,
             principal,
@@ -7466,6 +8011,11 @@ export function createOrchestrationRoutes(
             isRequestAuthorityCurrent: () =>
               deps.isRequestPrincipalCurrent?.(c.req.raw) ?? false,
           });
+          await roomAdmission?.delivered?.().catch((error) =>
+            deps.logger.warn?.('Task context receipt unavailable', {
+              error: errorMessage(error),
+            }),
+          );
           let roomReplyDelivery: 'posted' | 'unpublished' | undefined;
           if (roomReply && principal) {
             roomReplyDelivery = 'unpublished';
@@ -7569,7 +8119,19 @@ export function createOrchestrationRoutes(
             },
             409,
           );
-        return c.json({ success: false, error: errorMessage(error) }, 400);
+        // What a client that sends the same reply again must tell apart.
+        const repeatCode =
+          bindingCode && replyRepeatCodes.has(bindingCode)
+            ? bindingCode
+            : undefined;
+        return c.json(
+          {
+            success: false,
+            error: errorMessage(error),
+            ...(repeatCode ? { code: repeatCode } : {}),
+          },
+          repeatCode ? 409 : 400,
+        );
       }
     },
   );
@@ -7778,9 +8340,25 @@ export function createOrchestrationRoutes(
    * this call regardless — never any OTHER sibling.
    */
   app.post('/sessions/:threadId/provider-tasks/:taskId/stop', async (c) => {
+    // Stopping an engine's task changes the Session: only a caller who may
+    // change it reaches the engine; anyone else gets the not-found of a
+    // missing Session.
+    const threadId = param(c, 'threadId');
+    if (deps.isRequestPrincipalCurrent?.(c.req.raw) !== true)
+      return c.json({ success: false, error: 'Session not found' }, 404);
+    const identity = mutationIdentity(c);
+    if (
+      !orchestrationService.canUserEndSession(
+        threadId,
+        identity.userId,
+        identity.tenant,
+        isNarrowedDeviceRequest(c.req.raw),
+      )
+    )
+      return c.json({ success: false, error: 'Session not found' }, 404);
     try {
       const data = await orchestrationService.stopProviderTask(
-        param(c, 'threadId'),
+        threadId,
         param(c, 'taskId'),
       );
       return c.json({ success: true, data });
@@ -7813,9 +8391,10 @@ export function createOrchestrationRoutes(
           threadId,
           identity.userId,
           identity.tenant,
+          isNarrowedDeviceRequest(c.req.raw),
         )
       )
-        return c.json({ success: false, error: 'Session not found' }, 404);
+        return changeRefused(c, threadId);
       const serverName = param(c, 'serverName');
       if (
         serverName.length === 0 ||
@@ -7884,9 +8463,10 @@ export function createOrchestrationRoutes(
         threadId,
         identity.userId,
         identity.tenant,
+        isNarrowedDeviceRequest(c.req.raw),
       )
     )
-      return c.json({ success: false, error: 'Session not found' }, 404);
+      return changeRefused(c, threadId);
     const parsed = rewindSessionSchema.safeParse(
       await c.req.json().catch(() => undefined),
     );
@@ -7925,6 +8505,9 @@ export function createOrchestrationRoutes(
     '/sessions/:threadId/lifecycle',
     validate(sessionTransitionSchema),
     async (c) => {
+      // Moving a chat on the board changes it: the change rule decides.
+      if (!mayChangeTurnSession(c))
+        return c.json({ success: false, error: 'Session not found' }, 404);
       try {
         const body = getBody(c);
         const data = await orchestrationService.sessionLifecycles.transition({
@@ -8019,6 +8602,7 @@ export function createOrchestrationRoutes(
         threadId,
         identity.userId,
         identity.tenant,
+        isNarrowedDeviceRequest(c.req.raw),
       ) &&
       orchestrationService.canUserReadSession(threadId, readAuthorityFor(c)) &&
       orchestrationService.hasPersistedSession(threadId)
@@ -8044,10 +8628,11 @@ export function createOrchestrationRoutes(
       const identity = mutationIdentity(c);
       const canReadDiff = () =>
         deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
-        orchestrationService.canUserMutateSession(
+        orchestrationService.canUserEndSession(
           threadId,
           identity.userId,
           identity.tenant,
+          isNarrowedDeviceRequest(c.req.raw),
         );
       if (!canReadDiff())
         return c.json({ success: false, error: 'Session not found' }, 404);
@@ -8166,9 +8751,10 @@ export function createOrchestrationRoutes(
           threadId,
           identity.userId,
           identity.tenant,
+          isNarrowedDeviceRequest(c.req.raw),
         )
       )
-        return c.json({ success: false, error: 'Session not found' }, 404);
+        return changeRefused(c, threadId);
       const body = await c.req.json().catch(() => ({}));
       const parsed = z
         .object({
@@ -8223,9 +8809,10 @@ export function createOrchestrationRoutes(
         threadId,
         identity.userId,
         identity.tenant,
+        isNarrowedDeviceRequest(c.req.raw),
       )
     )
-      return c.json({ success: false, error: 'Session not found' }, 404);
+      return changeRefused(c, threadId);
     const body = await c.req.json().catch(() => null);
     const parsed = z
       .object({
@@ -8256,6 +8843,7 @@ export function createOrchestrationRoutes(
               threadId,
               identity.userId,
               identity.tenant,
+              isNarrowedDeviceRequest(c.req.raw),
             ),
           ...parsed.data,
         }),
@@ -8330,13 +8918,21 @@ export function createOrchestrationRoutes(
         return c.json({ success: false, error: 'Session not found' }, 404);
       const identity = mutationIdentity(c);
       if (
-        !orchestrationService.canUserMutateSession(
-          threadId,
-          identity.userId,
-          identity.tenant,
-        )
+        !(action === 'cancel' || action === 'hold'
+          ? orchestrationService.canUserEndSession(
+              threadId,
+              identity.userId,
+              identity.tenant,
+              isNarrowedDeviceRequest(c.req.raw),
+            )
+          : orchestrationService.canUserMutateSession(
+              threadId,
+              identity.userId,
+              identity.tenant,
+              isNarrowedDeviceRequest(c.req.raw),
+            ))
       )
-        return c.json({ success: false, error: 'Session not found' }, 404);
+        return changeRefused(c, threadId);
       return c.json({
         success: true,
         data: await orchestrationService.actOnUsageLimitRecovery(
@@ -8361,9 +8957,10 @@ export function createOrchestrationRoutes(
         threadId,
         identity.userId,
         identity.tenant,
+        isNarrowedDeviceRequest(c.req.raw),
       )
     )
-      return c.json({ success: false, error: 'Session not found' }, 404);
+      return changeRefused(c, threadId);
     return c.json({
       success: true,
       data: (await orchestrationService.readUsageLimitContinueOn(
@@ -8385,9 +8982,10 @@ export function createOrchestrationRoutes(
           threadId,
           identity.userId,
           identity.tenant,
+          isNarrowedDeviceRequest(c.req.raw),
         )
       )
-        return c.json({ success: false, error: 'Session not found' }, 404);
+        return changeRefused(c, threadId);
       const { profileRef, stopId } = getBody(c) as {
         profileRef: string;
         stopId: string;
@@ -8631,10 +9229,18 @@ export function createOrchestrationRoutes(
 
   // Native-SDK chat refresh: the persisted events projected into conversation
   // messages (same shape ACP/internal return), via the shared projection.
-  const sessionOutputsUnavailable = (c: Context, status: 404 | 503 = 404) => {
+  const sessionOutputsUnavailable = (
+    c: Context,
+    status: 404 | 503 = 404,
+    code?: 'session-output-changed' | 'session-output-folder-gone',
+  ) => {
     c.header('Cache-Control', 'private, no-store');
     return c.json(
-      { success: false, error: 'Session outputs unavailable' },
+      {
+        success: false,
+        error: 'Session outputs unavailable',
+        ...(code ? { code } : {}),
+      },
       status,
     );
   };
@@ -8688,7 +9294,13 @@ export function createOrchestrationRoutes(
           orchestrationService.canUserReadSession(sessionId, authority),
       });
       if (outcome?.status === 'unavailable')
-        return sessionOutputsUnavailable(c, 503);
+        return sessionOutputsUnavailable(
+          c,
+          503,
+          outcome.changed
+            ? 'session-output-changed'
+            : outcome.folderGone && 'session-output-folder-gone',
+        );
       if (outcome?.status !== 'found') return sessionOutputsUnavailable(c);
       if (
         deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||
@@ -9236,8 +9848,9 @@ export function createOrchestrationRoutes(
       const input = parseStationAnswerNarrativePublishInput(getBody(c));
       if (
         !module ||
-        !input ||
-        deps.isRequestPrincipalCurrent?.(c.req.raw) !== true
+        deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||
+        !mayChangeTurnSession(c) ||
+        !input
       )
         return c.json({ success: false, error: 'Narrative not found' }, 404);
       const held = heldTurnWriteRefusal(c);
@@ -9275,8 +9888,9 @@ export function createOrchestrationRoutes(
       const input = parseStationAnswerNarrativeRemoveInput(getBody(c));
       if (
         !module ||
-        !input ||
-        deps.isRequestPrincipalCurrent?.(c.req.raw) !== true
+        deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||
+        !mayChangeTurnSession(c) ||
+        !input
       )
         return c.json({ success: false, error: 'Narrative not found' }, 404);
       const held = heldTurnWriteRefusal(c);
@@ -9311,7 +9925,11 @@ export function createOrchestrationRoutes(
     async (c) => {
       c.header('Cache-Control', 'private, no-store');
       const module = deps.answerAssessmentModule;
-      if (!module || deps.isRequestPrincipalCurrent?.(c.req.raw) !== true)
+      if (
+        !module ||
+        deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||
+        !mayChangeTurnSession(c)
+      )
         return c.json({ success: false, error: 'Assessment not found' }, 404);
       const held = heldTurnWriteRefusal(c);
       if (held) return held;
@@ -9343,7 +9961,11 @@ export function createOrchestrationRoutes(
     async (c) => {
       c.header('Cache-Control', 'private, no-store');
       const module = deps.answerAssessmentModule;
-      if (!module || deps.isRequestPrincipalCurrent?.(c.req.raw) !== true)
+      if (
+        !module ||
+        deps.isRequestPrincipalCurrent?.(c.req.raw) !== true ||
+        !mayChangeTurnSession(c)
+      )
         return c.json({ success: false, error: 'Assessment not found' }, 404);
       const held = heldTurnWriteRefusal(c);
       if (held) return held;
@@ -9577,7 +10199,11 @@ export function createOrchestrationRoutes(
     }
     return c.json({
       success: true,
-      data: { ...data, events: data.events.map(projectEventsFor(c)) },
+      data: {
+        ...data,
+        session: sessionFor(c, data.session),
+        events: data.events.map(projectEventsFor(c)),
+      },
     });
   });
 
@@ -9669,6 +10295,21 @@ export function createOrchestrationRoutes(
         wireCommand.type === 'steerTurnOnce'
           ? { ...wireCommand, type: 'steerTurn' as const }
           : wireCommand;
+      // Deleting cannot be undone, so it is offered to a person in one of
+      // Station's apps, and refused to the CLI, an agent's Station tool and
+      // another Station (`personTypedRequest` says what that can tell).
+      if (
+        command.type === 'deleteConversation' &&
+        !personTypedRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Only a person can delete a chat, in the Station app.',
+            code: 'person_only',
+          },
+          403,
+        );
       // #2436: full access needs the operator in person or a granted device.
       // #2377 slice C1: a Default that would run the engine at `never`
       // unconfined needs the grant too.
@@ -9760,7 +10401,20 @@ export function createOrchestrationRoutes(
             command.threadId,
             actorUserId,
             tenantExecutionContextForRequest(c.req.raw),
+            isNarrowedDeviceRequest(c.req.raw),
           ))
+      )
+        return c.json({ success: false, error: 'Session not found' }, 404);
+      // The operation below is stored before the command is checked.
+      if (
+        command.type === 'adoptSession' &&
+        deps.actionOperations &&
+        !orchestrationService.canUserAdoptSession(
+          command.sourceThreadId,
+          actorUserId,
+          tenantExecutionContextForRequest(c.req.raw),
+          isNarrowedDeviceRequest(c.req.raw),
+        )
       )
         return c.json({ success: false, error: 'Session not found' }, 404);
       const actionOperationActor = actionOperationActorForRequest(
@@ -9894,6 +10548,10 @@ export function createOrchestrationRoutes(
             )
               ? { personStop: true as const }
               : {}),
+            ...(command.type === 'deleteConversation' &&
+            deps.actsAsOperator?.(c.req.raw)
+              ? { asOperator: true as const }
+              : {}),
             ...(command.type === 'respondToRequest' &&
             command.expectedRequestEventId !== undefined
               ? {
@@ -9915,6 +10573,7 @@ export function createOrchestrationRoutes(
                       command.threadId,
                       actorUserId,
                       tenantExecutionContextForRequest(c.req.raw),
+                      isNarrowedDeviceRequest(c.req.raw),
                     ),
                 }
               : {}),
@@ -10053,6 +10712,9 @@ export function createOrchestrationRoutes(
                   failurePhase: error.failurePhase,
                 }
               : {}),
+            ...(error instanceof ConversationDeletedError
+              ? { code: error.code, retryable: false }
+              : {}),
             ...(error instanceof OrchestrationCommandDispatchError
               ? {
                   receipt: error.receipt,
@@ -10076,19 +10738,24 @@ export function createOrchestrationRoutes(
                 }
               : {}),
           },
-          error instanceof OrchestrationCommandDispatchError &&
-            error.code === MANAGED_POLICY_ENGINE_REFUSED_CODE
-            ? 403
-            : error instanceof AdoptionContinuationInProgressError ||
-                error instanceof AdoptionSourceActiveError ||
-                indeterminate ||
-                (error instanceof OrchestrationCommandDispatchError &&
-                  (error.code === 'client_turn_input_conflict' ||
-                    error.code === 'request_event_changed' ||
-                    error.code === 'request_verification_unavailable' ||
-                    error.code === 'request_content_not_loaded'))
-              ? 409
-              : 400,
+          error instanceof ConversationDeletedError
+            ? 410
+            : error instanceof OrchestrationCommandDispatchError &&
+                error.code === MANAGED_POLICY_ENGINE_REFUSED_CODE
+              ? 403
+              : error instanceof AdoptionContinuationInProgressError ||
+                  error instanceof AdoptionSourceActiveError ||
+                  indeterminate ||
+                  (error instanceof OrchestrationCommandDispatchError &&
+                    (error.code === 'client_turn_input_conflict' ||
+                      // A chat that stays, with what to do about it.
+                      (command.type === 'deleteConversation' &&
+                        error.code !== undefined) ||
+                      error.code === 'request_event_changed' ||
+                      error.code === 'request_verification_unavailable' ||
+                      error.code === 'request_content_not_loaded'))
+                ? 409
+                : 400,
         );
       }
     },
@@ -10147,6 +10814,14 @@ export function createOrchestrationRoutes(
       sseOps.add(1, {
         op: threadId ? 'orchestration_connect_thread' : 'orchestration_connect',
       });
+      // Decided once per stream; a check that fails holds the stream as a
+      // person's (fail closed).
+      let heldPerson = false;
+      try {
+        heldPerson = (await deps.heldToProjects?.(c.req.raw)) === true;
+      } catch {
+        heldPerson = true;
+      }
       // archive#1848: taken before anything can `await`, and paired with the
       // record in `finally` below, so the recorded span always covers this
       // connection's whole life — including a setup-time throw, which is
@@ -10278,7 +10953,12 @@ export function createOrchestrationRoutes(
         let deliveredSequence = 0;
         const writeAuthorized = async (frame: StreamFrame) => {
           if (stream.aborted) throw streamClosed;
-          if (deps.isRequestPrincipalCurrent?.(c.req.raw) === false) {
+          if (
+            deps.isRequestPrincipalCurrent?.(c.req.raw) === false ||
+            deps.requestAskerChanged?.(c.req.raw) === true ||
+            (deps.whenRequestAskerDecided !== undefined &&
+              !(await deps.whenRequestAskerDecided(c.req.raw)))
+          ) {
             closeReason ??= 'authorization-expired';
             stream.abort();
             throw new Error('Orchestration stream authorization expired');
@@ -10309,7 +10989,10 @@ export function createOrchestrationRoutes(
               audience.nonOwnerData !== undefined && !canAnswerLogInChat(c)
                 ? audience.nonOwnerData
                 : audience.data;
-            await stream.writeSSE({ ...wire, data });
+            await stream.writeSSE({
+              ...wire,
+              data: heldPerson ? frameWithoutFolder(wire.event, data) : data,
+            });
             framesWritten++;
           }
           if (frame.id !== undefined)
@@ -10516,11 +11199,21 @@ export function createOrchestrationRoutes(
               : undefined;
         };
         unsub = deps.eventBus.subscribe((evt) => {
-          if (deps.isRequestPrincipalCurrent?.(c.req.raw) === false) {
+          if (
+            deps.isRequestPrincipalCurrent?.(c.req.raw) === false ||
+            deps.requestAskerChanged?.(c.req.raw) === true
+          ) {
             closeReason ??= 'authorization-expired';
             stream.abort();
             return;
           }
+          // RD-7: a person's stream carries only the kinds in the one table;
+          // each kind still passes its own per-record filter below.
+          if (
+            heldPerson &&
+            !personStreamCarries('orchestration-events', evt.event)
+          )
+            return;
           if (evt.event === SERVER_EVENTS.ORCHESTRATION_SESSIONS_CHANGED) {
             const deletedThreadId = evt.data?.threadId;
             const canRead = evt.data?.canRead;

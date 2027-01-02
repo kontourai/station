@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * The three Count looks as Chromium paints them from the real stylesheets, on
+ * The Count looks as Chromium paints them from the real stylesheets, on
  * the three surfaces a count sits on (page, panel, raised panel), in the kit's
  * two modes and in the colour themes that rate lowest. jsdom resolves no colour
  * mixing, so the pill's tint is composited over what is really behind it.
@@ -74,6 +74,7 @@ describe.skipIf(!chromiumAvailable)('Count in a real engine', () => {
           `<!doctype html><html><head><style>${CSS}</style></head><body>
             <div id="surface"><span class="count-pill" id="pill">12</span>
             <span class="count-pill count-pill--attention" id="attention">3</span>
+            <span class="count-pill count-pill--danger" id="danger">3</span>
             <span class="count-pill count-pill--quiet" id="quiet">12</span></div>
           </body></html>`,
         );
@@ -115,7 +116,7 @@ describe.skipIf(!chromiumAvailable)('Count in a real engine', () => {
           for (const token of ['--k-bg', '--k-panel', '--k-panel-raised']) {
             surface.style.background = `var(${token})`;
             const behind = getComputedStyle(surface).backgroundColor;
-            for (const id of ['pill', 'attention', 'quiet']) {
+            for (const id of ['pill', 'attention', 'danger', 'quiet']) {
               const style = getComputedStyle(
                 document.getElementById(id) as HTMLElement,
               );

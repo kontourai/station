@@ -28,6 +28,15 @@
   min-height: 44px;
 }
 
+/* While Station is away nothing here can be pressed, and nothing is wrong with
+   this part: one quiet line, without the frame of a failure. */
+.lazy-boundary__waiting {
+  margin: var(--k-space-4);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-md);
+  line-height: 1.4;
+}
+
 /* A header menu that failed opens below the bar, as the menu would. In the
    bar's own row it stretched the header and stood under other notices. */
 .app-toolbar__load-failure {
@@ -90,4 +99,13 @@
    other failed rows' marks. */
 .lazy-boundary__row[data-lazy-surface="sidebar-account"] {
   padding-inline: var(--k-space-2);
+}
+
+.composer-popover-panel.late-part__panel {
+  /* The heading starts where the message below it does. */
+  --responsive-header-padding: var(--k-space-3);
+}
+
+.late-part-window > :is(.attached-notice, .skeleton-list) {
+  margin: var(--start-menu-inset, var(--k-space-3));
 }

@@ -15,6 +15,13 @@ remain in place. Registry disclosure is not a source-test failure.
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
 runs all six npm full/production views and both Cargo locks every six hours
 and on explicit dispatch. The native step runs even after an npm finding.
+The same run asks whether the `gh` that Station fetches for people without it
+(`scripts/github-tool-advisory.mjs`) is named in one of
+[GitHub's published notices](https://github.com/cli/cli/security/advisories).
+If it is, `VERSION`, sizes and checksums in
+[`github-tool.ts`](../../src-server/services/setup/github-tool.ts) need a newer
+release; Station replaces the copy it fetched after its next update.
+
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
@@ -309,7 +316,7 @@ the installed bytes by a `remediations` record in the
 
 The workspace moved to the official node-forge 1.4.3 release and removed
 the patch, its `patchedDependencies` entry, its secret-scan allowlist and the
-`remediations` record. The lockfile now resolves 1.4.4. Release 1.4.1 contains upstream commit
+`remediations` record. The lockfile now resolves 1.5.0. Release 1.4.1 contains upstream commit
 `2bce9d477a2f` ("Require canonical DigestInfo in RSA PKCS#1 v1.5 verify"),
 which re-encodes the DigestInfo and requires a byte-identical canonical DER
 value with or without the NULL parameter, also rejecting the nested-element
@@ -602,9 +609,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.354. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
+archive verified against the lockfile. Between 6.0.347 and 6.0.354, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 
@@ -848,13 +855,24 @@ CLI can narrow scopes when explicitly invoked in an event context; its
 classifier is not an automatic PR, queue or Nightly scan. The scheduled and
 promotion callers always select all scopes, irrespective of a diff.
 
+## 2026-12 gRPC and glob dependency updates
+
+The OpenTelemetry exporter now resolves `@grpc/grpc-js@1.14.7` within the
+existing workspace override. For the [minimatch advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr),
+`glob@14.0.8` now uses the same `minimatch@11.0.28` as `glob@15.0.17`.
+The affected 11.x range ends before 11.0.25. Check all six views with
+`npm run audit:policy`. The root production graph includes both packages,
+and the SDK and Shared production graphs include minimatch.
+
 ## 2026-09 grpc-js and DOMPurify floor
 
-The workspace lock selects `@grpc/grpc-js@1.14.5` and `dompurify@3.4.16`.
-These compatible patches address the [optional-client-certificate authentication
-advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j),
-[handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4),
-and [detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The September update selected `@grpc/grpc-js@1.14.5` for the
+[optional-client-certificate advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
+and `dompurify@3.4.16` for
+[detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The [handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4)
+also affects 1.14.5. Its first fix on the 1.14 line is 1.14.6.
+
 The threats are remote callers reaching certificate-based gRPC authentication
 or failing handlers, and untrusted markup reaching in-place sanitization with
 node-removing after-sanitize hooks.
@@ -929,8 +947,8 @@ original failed harness. No exception, deadline or release-age rule changed.
 
 ## 2026-09 gRPC floor
 
-The workspace override requires `@grpc/grpc-js` 1.14.5 or newer compatible
-1.x, and its lockfile selects 1.14.5. The
+The workspace override allows compatible 1.x versions starting at
+`@grpc/grpc-js@1.14.5`. The September lockfile selected 1.14.5. The
 [certificate-authentication advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
 identifies 1.14.5 as patched on the 1.14 line.
 
@@ -1053,7 +1071,8 @@ is needed during such a complete publication outage.
 
 The isolated [source-policy workflow](../../.github/workflows/source-verification-policy.yml)
 also receives `statuses:write`. It checks out trusted policy, never candidate
-code, and publishes only `Source verification policy` from existing GitHub run
+code, and publishes only `Source verification policy` and
+[`Landing proof`](testing.md#landing-without-the-merge-queue) from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
 delivery work for source-changing PR events. On merge groups the
 `Merge-queue regression` job shares its runner with the publisher. It has
@@ -1063,15 +1082,10 @@ The actionlint gate pins the complete job, including its permissions and
 checkout. Both publishers read the same completed source evidence. As with every merge-group job, including the title publisher,
 the merge-group workflow definition is the queued candidate's own; only the
 script comes from the base, and the main-branch lifecycle reconcile remains
-the recovery publisher. Lifecycle reconciliation publishes pending when a
-first attempt is requested and when a re-run attempt starts (`in_progress`
-with `run_attempt` above 1, because GitHub sends no `requested` event for a
-re-run), and publishes the verdict on completion. A first attempt's
-`in_progress` event is skipped at job level, since `requested` already
-published pending. A merge group's `requested` event is skipped too: the queue
-already waits for a missing status, and that run would share the lock its
-`Merge-queue regression` job publishes under. Metadata request and start events allocate no publisher,
-while metadata completion can reconcile existing proof. The per-head
+the recovery publisher. Lifecycle reconciliation triggers only on `workflow_run`
+`completed` events (never `requested` or `in_progress`, avoiding skipped
+reconciler churn while `PR: CI` publishes inline and `completed` reconciles
+every terminal or deferred run). The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a
 skipped run waiting there would replace and cancel a pending one that would
@@ -1080,7 +1094,9 @@ have published.
 When `STATION_PR_HEAVY_CHECKS=when-armed` defers PR platform work,
 completions of the Windows and iOS workflows can also trigger reconciliation.
 The publisher re-reads the trusted workflow IDs, exact owner, base ancestry
-and current attempt jobs. Windows must succeed. A skipped iOS build needs a
+and current attempt jobs. A skipped Windows floor needs a successful
+base-controlled classifier step confirming no Windows-specific inputs;
+otherwise Windows must succeed. A skipped iOS build needs a
 successful classifier step confirming no native inputs. The automation
 app's release branch and fork smoke keep their existing admission paths.
 A pre-rollout success remains valid until the first new admission on the head.

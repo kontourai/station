@@ -21,12 +21,18 @@ export interface AuthorityPersistenceContextValue {
   /** Who this page confirmed first here. Words typed before that are theirs. */
   firstConfirmed?: AuthorityObservation;
   /**
-   * Present while the observation failed for a reason other than a refusal:
+   * Present while a device waits for its owner or an observation failed for a reason other than a refusal:
    * reads it again. The connection health signal calls it on reconnect, since
    * a route-only outage (a VPN dropping while Wi-Fi stays up) fires no
    * browser `online` event for the observation's own reconnect retry.
    */
   reobserve?: () => void;
+  /**
+   * Present with `reobserve`: asks beside the interface, and rebuilds it only
+   * when the answer changed. For a returning event stream, which can break
+   * again and again, and which the rebuilt interface opens anew.
+   */
+  askAgain?: () => void;
 }
 
 export const AuthorityPersistenceContext =

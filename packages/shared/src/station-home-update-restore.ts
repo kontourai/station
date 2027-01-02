@@ -55,6 +55,12 @@ import {
   type StationHomeRestoreOptions,
 } from './station-home-archive.js';
 import {
+  createLockedFoldersSync,
+  createPrivateDirectorySync,
+  forgetDeepLookSync,
+  refuseDriveWithoutRights,
+} from './station-home-folder.js';
+import {
   KEPT_EARLIER_COPY,
   type KeptHomeDataRecord,
   keptHomeDataDirectory,
@@ -355,6 +361,15 @@ function assertRestorable(plan: RestorePlan): void {
 function copyBackupIntoHome(plan: RestorePlan): void {
   const target = (segments: readonly string[]) =>
     archive.pathFor(plan.homeDir, segments);
+  // Copied keys never lie in an open folder, though this can be cut off. Only
+  // what the backup records is made.
+  const restored = new Set([
+    ...(plan.directories ?? []).map(([name]) => name),
+    ...plan.files.map(({ path: [name] }) => name),
+  ]);
+  createLockedFoldersSync(plan.homeDir, restored);
+  // Whatever comes in now hasn't been looked at.
+  forgetDeepLookSync(plan.homeDir);
   archive.restoreDirectories((plan.directories ?? []).map(target));
   for (const file of plan.files) {
     const path = target(file.path);
@@ -364,6 +379,7 @@ function copyBackupIntoHome(plan: RestorePlan): void {
     fsyncFileSync(path);
     stationHomeProgress();
   }
+  forgetDeepLookSync(plan.homeDir);
   for (const link of plan.links) {
     const path = target(link.path);
     mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
@@ -486,6 +502,7 @@ export function restoreStationHomeUpdateBackup(
 ): StationHomeUpdateRestoreResult {
   const plan = planRestore(options);
   const { homeDir, backupDir, keptDir, manifest } = plan;
+  refuseDriveWithoutRights(homeDir);
   const wholeBackup =
     manifest.files.every(
       ({ path }) => archive.recoveryPath(path) || !archive.outsideUpdate(path),
@@ -637,8 +654,12 @@ function copyAcrossVolumes(
     'a copy of the earlier data',
     RESTORE_FREE_SPACE_MARGIN_BYTES,
   );
+  // First of all private by itself: it holds the earlier keys. Outside of what
+  // follows: only what this step has made is removed again.
+  createPrivateDirectorySync(partial, { forKeys: true });
   try {
-    copyTree(backupDir, partial);
+    for (const name of readdirSync(backupDir))
+      copyTree(join(backupDir, name), join(partial, name));
     visitLeaves(partial, [], (leaf) => {
       if (!lstatSync(leaf).isSymbolicLink()) fsyncFileSync(leaf);
     });

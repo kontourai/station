@@ -809,6 +809,7 @@ export interface AgentCreationOptions {
   logger: any;
   /** Actually-bound Station listener port used in OAuth redirect registration. */
   serverPort: number;
+  skillTool?: ITool;
   guardTools?: (tools: ITool[]) => ITool[];
   runtimeOwnedStation?: boolean;
   /** Runtime-composed only; never exposed through ToolDef/configuration. */
@@ -1055,6 +1056,11 @@ export interface RuntimeContext {
     action: import('../knowledge-store/memory-pitfall.js').MemoryToolAction,
   ) => Promise<boolean>;
   /**
+   * Whether somebody besides this session's owner may read its answers: then
+   * Station adds none of the owner's private notes or profile to its turns.
+   */
+  readByOthers?: (sessionId: string) => boolean;
+  /**
    * The briefing from the signed-in person's private memory, for a new
    * session's first turn. Set only when the Private memory preview is on. It
    * re-derives the person and their access from the request, so a caller with
@@ -1099,6 +1105,26 @@ export interface RuntimeContext {
   getNormalizedToolName(originalName: string): string;
   getOriginalToolName(normalizedName: string): string;
   getAgentConfigurationRevision(): number | null;
+  /** Only an active Agent writer. A failed or closed runtime remains unavailable. */
+  agentConfigurationReload?(): Promise<void> | undefined;
+  /** The built-in Assistant's effective binding lives outside the saved Agent spec. */
+  assistantEngineState?(): {
+    undecided: boolean;
+    choice: string | null | undefined;
+    bound?: string;
+    adoption?: { readonly connectionId: string };
+    settings: Pick<
+      AppConfig,
+      | 'systemPrompt'
+      | 'templateVariables'
+      | 'defaultModel'
+      | 'defaultLLMProvider'
+      | 'defaultApprovalMode'
+      | 'approvalGuardian'
+      | 'runtime'
+    >;
+  };
+  settleBuiltinEngine?(): Promise<void>;
   /** Wait briefly for tool servers of this Agent that are still connecting. */
   waitForAgentTools?(slug: string): Promise<void>;
   /**

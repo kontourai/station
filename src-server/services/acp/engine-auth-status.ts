@@ -128,6 +128,13 @@ interface Observation {
   at: number;
 }
 
+const accountScopes = new Map<string, string>();
+function rememberAccountScope(connection: ConnectionLike): void {
+  const scope = registryAuthFor(connection)?.auth.terminalAccount?.scope;
+  if (scope) accountScopes.set(connection.id, scope);
+  else accountScopes.delete(connection.id);
+}
+
 const commandResults = new Map<
   string,
   { key: string; observation: Observation | null }
@@ -157,6 +164,7 @@ export function setEngineStatusTestHooks(hooks: {
 }
 
 export function resetEngineAuthStatus(): void {
+  accountScopes.clear();
   commandResults.clear();
   inFlight.clear();
   engineEvidence.clear();
@@ -185,6 +193,7 @@ export function stderrSaysSignedOut(
 
 /** The engine refused a chat because it needs a sign-in. */
 export function recordEngineSignInRefused(connection: ConnectionLike): void {
+  rememberAccountScope(connection);
   engineEvidence.set(connection.id, {
     key: executionKey(connection),
     observation: { state: 'unauthenticated', source: 'refusal', at: now() },
@@ -195,6 +204,7 @@ export function recordEngineSignInRefused(connection: ConnectionLike): void {
 
 /** A Station-started sign-in succeeded (`authenticate` answered, or the terminal login exited 0). */
 export function recordEngineAuthenticated(connection: ConnectionLike): void {
+  rememberAccountScope(connection);
   engineEvidence.set(connection.id, {
     key: executionKey(connection),
     observation: { state: 'authenticated', source: 'sign-in', at: now() },
@@ -240,11 +250,39 @@ export function invalidateEngineStatus(connectionId: string): void {
   inFlight.delete(connectionId);
 }
 
+/**
+ * A person signed in or out here, or saved or removed a key. Unlike a failed
+ * attempt, this makes everything worthless that was known about the account.
+ */
+export function engineAccountChanged(connectionId: string): void {
+  invalidateEngineStatus(connectionId);
+  for (const changed of accountListeners) changed(connectionId);
+}
+
+const accountListeners = new Set<(connectionId: string) => void>();
+
+/** For whoever keeps an answer that depends on the account. */
+export function onEngineAccountChanged(
+  changed: (connectionId: string) => void,
+): () => void {
+  accountListeners.add(changed);
+  return () => accountListeners.delete(changed);
+}
+
 /** Retire observations when a connection is removed or its invocation changes. */
 export function forgetEngineAuthStatus(connectionId: string): void {
   invalidateEngineStatus(connectionId);
   engineEvidence.delete(connectionId);
   workingSince.delete(connectionId);
+  accountScopes.delete(connectionId);
+}
+
+export function forgetSharedEngineAccountStatus(connectionId: string): void {
+  const scope = accountScopes.get(connectionId);
+  forgetEngineAuthStatus(connectionId);
+  if (scope === undefined) return;
+  for (const [id, candidateScope] of accountScopes)
+    if (candidateScope === scope) forgetEngineAuthStatus(id);
 }
 
 async function statusCommandFor(
@@ -369,6 +407,7 @@ export async function engineSignInStatus(
       checkable: false,
     };
   }
+  rememberAccountScope(connection);
   const checkable = engineStatusCheckable(connection);
   const fromCommand = checkable
     ? await commandObservation(

@@ -3,7 +3,11 @@ import { writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { expect, test } from 'vitest';
-import { scrollBrowserFixture } from '../../../../src-ui/src/__tests__/scroll-browser-fixture.js';
+import {
+  loadStationFonts,
+  scrollBrowserFixture,
+  serveStationFonts,
+} from '../../../../src-ui/src/__tests__/scroll-browser-fixture.js';
 import { resolveCssImports } from '../../../../tests/helpers/css-cascade-fixture.js';
 import { createTaskCodeReviewRoutes } from '../../../routes/evidence/task-code-reviews.js';
 import { fixture } from './task-code-review-fixture.js';
@@ -94,8 +98,22 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     [],
     { hasTouch: true, baseURL: 'https://station.test' },
     async (page) => {
+      await serveStationFonts(page);
+      let refuseFirstCheck = true;
       await page.route('**/api/tasks/task-1/review/code**', async (route) => {
         const req = route.request();
+        if (refuseFirstCheck && req.method() === 'POST') {
+          refuseFirstCheck = false;
+          await route.fulfill({
+            status: 400,
+            json: {
+              success: false,
+              error: 'Check refused.',
+              code: 'invalid-request',
+            },
+          });
+          return;
+        }
         const url = new URL(req.url());
         const response = await api.request(
           url.pathname.replace('/api/tasks', '') + url.search,
@@ -118,7 +136,33 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
       await page.evaluate(
         "document.head.prepend([...document.querySelectorAll('style')].at(-1))",
       );
+      await loadStationFonts(page);
     };
+    async function checkLayouts(name: string, check: () => Promise<void>) {
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 950 });
+        for (const theme of ['dark', 'light']) {
+          await page.evaluate(
+            `document.documentElement.dataset.theme = '${theme}'`,
+          );
+          expect(
+            await page.evaluate(
+              "document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth",
+            ),
+          ).toBe(true);
+          await check();
+          if (process.env.STATION_GUIDE_SCREENSHOTS)
+            await page.screenshot({
+              path: resolve(
+                process.env.STATION_GUIDE_SCREENSHOTS,
+                `${name}-${width}-${theme}.png`,
+              ),
+              fullPage: true,
+              animations: 'disabled',
+            });
+        }
+      }
+    }
     await style();
     const choose = page.getByRole('button', { name: 'Check requirements' });
     const run = page.getByRole('button', { name: 'Run check' });
@@ -144,7 +188,33 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
       ),
     ).toBe(true);
     await checkout.tap();
+    const charges = page.getByText(/Charges may apply/);
+    const general = page.getByRole('button', { name: 'General code review' });
+    const requestReview = page.getByRole('button', {
+      name: 'Request review',
+      exact: true,
+    });
+    expect(await charges.count()).toBe(0);
+    await general.tap();
+    await requestReview.waitFor();
+    expect(await charges.count()).toBe(1);
+    expect(await run.count()).toBe(0);
     await choose.tap();
+    expect(await requestReview.count()).toBe(0);
+    expect(await charges.count()).toBe(1);
+    const how = page.getByRole('button', { name: 'How checks run' });
+    const scope = page.getByText('Read-only · Local commands', { exact: true });
+    expect(await scope.count()).toBe(0);
+    await how.tap();
+    await scope.waitFor();
+    expect(
+      await page
+        .getByText(await f.git('rev-parse', 'HEAD'), { exact: true })
+        .isVisible(),
+    ).toBe(true);
+    await how.tap();
+    expect(await scope.count()).toBe(0);
+    expect(f.execute).not.toHaveBeenCalled();
     expect(
       (
         await page
@@ -157,18 +227,56 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     for (const label of [/Line 2/, /Line 3/, /Line 4/])
       await page.getByRole('checkbox', { name: label }).tap();
     expect(await page.getByText('3 selected · 8 max').isVisible()).toBe(true);
-    await run.tap();
+    await checkout.tap();
+    await checkout.tap();
+    expect(await page.getByRole('checkbox', { checked: true }).count()).toBe(3);
+    await expect.poll(() => run.isEnabled()).toBe(true);
+    await run.press('Enter');
+    await page.getByText('Request could not complete').waitFor();
+    expect(f.execute).not.toHaveBeenCalled();
+    expect(await choose.getAttribute('aria-expanded')).toBe('true');
+    expect(await page.getByRole('checkbox', { checked: true }).count()).toBe(3);
+    await expect.poll(() => run.isEnabled()).toBe(true);
+    await run.press('Enter');
+    await results.waitFor();
+    await expect.poll(() => choose.getAttribute('aria-expanded')).toBe('false');
+    expect(await run.count()).toBe(0);
+    expect(await charges.count()).toBe(0);
+    expect(await results.getAttribute('aria-expanded')).toBe('false');
+    for (const total of ['1 failed', '1 passed', '1 not checked'])
+      expect(await results.getByText(total, { exact: true }).isVisible()).toBe(
+        true,
+      );
+    await checkLayouts('acceptance-keyboard-success', async () => {
+      const focus = await choose.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return {
+          active: document.activeElement === el,
+          keyboard: el.matches(':focus-visible'),
+          outline: style.outlineStyle,
+          width: Number.parseFloat(style.outlineWidth),
+          color: style.outlineColor,
+        };
+      });
+      expect(focus).toMatchObject({
+        active: true,
+        keyboard: true,
+        outline: 'solid',
+      });
+      expect(focus.width).toBeGreaterThan(0);
+      expect(focus.color).not.toMatch(/^(transparent|rgba\(0, 0, 0, 0\))$/);
+    });
     await results.tap();
     await page.getByText('Amount -1 was accepted').waitFor();
     expect(await page.getByText('No live account').isVisible()).toBe(true);
     expect(await page.getByText('Failed', { exact: true }).isVisible()).toBe(
       true,
     );
-    expect(await page.getByText('Observed', { exact: true }).isVisible()).toBe(
+    expect(await page.getByText('Passed', { exact: true }).isVisible()).toBe(
       true,
     );
     expect(
-      await page.getByText('Unverified', { exact: true }).isVisible(),
+      await page.getByText('Not checked', { exact: true }).isVisible(),
     ).toBe(true);
     const details = page.getByRole('button', {
       name: 'Commands and revisions',
@@ -187,71 +295,56 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     ).toBe(true);
     await details.tap();
     expect(await command.isVisible()).toBe(false);
-    for (const width of [320, 390, 1440]) {
-      await page.setViewportSize({ width, height: 950 });
-      for (const theme of ['dark', 'light']) {
-        await page.evaluate(
-          `document.documentElement.dataset.theme = '${theme}'`,
-        );
-        expect(
-          await page.evaluate(
-            "document.querySelector('main').scrollWidth <= document.querySelector('main').clientWidth",
-          ),
-        ).toBe(true);
-        const reviewer = page.getByRole('button', {
-          name: 'Independent reviewer, Reviewer',
+    await choose.tap();
+    expect(await page.getByRole('checkbox', { checked: true }).count()).toBe(0);
+    expect(await run.isDisabled()).toBe(true);
+    await checkLayouts('acceptance', async () => {
+      const reviewer = page.getByRole('button', {
+        name: 'Independent reviewer, Reviewer',
+      });
+      expect(
+        await reviewer.locator('.choice-menu__value').evaluate((el) => {
+          const text = document.createRange();
+          text.selectNodeContents(el);
+          return text.getClientRects().length;
+        }),
+      ).toBe(1);
+      const actionType = await page
+        .locator('.task-code-review__controls')
+        .evaluate((row) => {
+          const type = (element: Element) => {
+            const style = getComputedStyle(element);
+            return [
+              style.fontFamily,
+              style.fontSize,
+              style.fontWeight,
+              style.lineHeight,
+            ];
+          };
+          return {
+            picker: type(row.querySelector('.choice-menu__value')!),
+            request: type(row.querySelector('.action-row button')!),
+          };
         });
-        expect(
-          await reviewer.locator('.choice-menu__value').evaluate((el) => {
-            const text = document.createRange();
-            text.selectNodeContents(el);
-            return text.getClientRects().length;
-          }),
-        ).toBe(1);
-        const actionType = await page
-          .locator('.task-code-review__controls')
-          .evaluate((row) => {
-            const type = (element: Element) => {
-              const style = getComputedStyle(element);
-              return [
-                style.fontFamily,
-                style.fontSize,
-                style.fontWeight,
-                style.lineHeight,
-              ];
-            };
-            return {
-              picker: type(row.querySelector('.choice-menu__value')!),
-              request: type(row.querySelector('.action-row button')!),
-            };
-          });
-        expect(actionType.picker).toEqual(actionType.request);
-        const picker = (await reviewer.boundingBox())!;
-        const request = (await page
-          .getByRole('button', { name: 'Request review', exact: true })
-          .boundingBox())!;
-        expect(picker.height).toBeGreaterThanOrEqual(44);
-        expect(request.height).toBeGreaterThanOrEqual(44);
-        if (picker.y !== request.y) {
-          expect(request.x).toBe(picker.x);
-          expect(request.width).toBe(picker.width);
-        }
-        if (process.env.STATION_GUIDE_SCREENSHOTS)
-          await page.screenshot({
-            path: resolve(
-              process.env.STATION_GUIDE_SCREENSHOTS,
-              `acceptance-${width}-${theme}.png`,
-            ),
-            fullPage: true,
-            animations: 'disabled',
-          });
+      expect(actionType.picker).toEqual(actionType.request);
+      const picker = (await reviewer.boundingBox())!;
+      const request = (await run.boundingBox())!;
+      expect(picker.height).toBeGreaterThanOrEqual(44);
+      expect(request.height).toBeGreaterThanOrEqual(44);
+      if (picker.y !== request.y) {
+        expect(request.x).toBe(picker.x);
+        expect(request.width).toBe(picker.width);
       }
-    }
+    });
     await update(true);
     revision = 'plan-2';
     lines = [first, second, first];
     await page.reload();
     await style();
+    await results.getByText('Recheck', { exact: true }).waitFor();
+    expect(
+      await results.getByText(/1 failed|1 passed|1 not checked/).count(),
+    ).toBe(0);
     await results.press('Enter');
     await page.getByText(/Task requirements changed/).waitFor();
     expect(await page.getByText(/Checkout revision changed/).isVisible()).toBe(
@@ -260,8 +353,26 @@ test('the Task sends selected requirements to a fresh checkout and keeps attempt
     await choose.press('Enter');
     for (const label of [/Line 2/, /Line 3/])
       await page.getByRole('checkbox', { name: label }).press('Space');
-    await run.press('Enter');
+    await expect.poll(() => run.isEnabled()).toBe(true);
+    expect(await page.getByRole('checkbox', { checked: true }).count()).toBe(2);
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.request().method() === 'POST' &&
+          res.url().endsWith('/review/code'),
+      ),
+      run.press('Enter'),
+    ]);
+    expect(response.request().postDataJSON()).toMatchObject({
+      check: { revision, lines: [2, 3] },
+      headSha: await f.git('rev-parse', 'HEAD'),
+    });
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { state: 'completed' },
+    });
     await results.nth(1).waitFor();
+    await results.first().getByText('2 passed', { exact: true }).waitFor();
     await results.first().press('Enter');
     await page.getByText('Amount -1 was rejected').waitFor();
     expect(await page.getByText('Failed', { exact: true }).count()).toBe(0);

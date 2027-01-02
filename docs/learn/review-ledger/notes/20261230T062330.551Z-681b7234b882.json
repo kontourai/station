@@ -1,0 +1,21 @@
+{
+  "revision": "bceafb47d8c98e06a25d09ba8dea0814c21a18d4",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the qualification plan, scripts directory and verification instructions for scripts, server, UI and tests. Step sampling and compact Gallery commands preserve fixture checks, schedule selection, preview journeys, Gallery measurements and the busy server scenario.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The scripts instructions still point to the same code health comparison and new export review. The expanded Gallery command option changes neither check.","inputs":["docs/guides/code-quality.md"]}
+  ]
+}

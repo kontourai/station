@@ -225,6 +225,52 @@ describe('gallery-ui-findings check', () => {
     expect(run.out).toContain('OK: 1 screen(s)');
   });
 
+  it('notes a file that was lost once, and fails on one lost twice', () => {
+    const root = scratch();
+    const identity = 'lost-file:/assets/HeaderBreadcrumb-<hash>.js';
+    const dir = gallery(root, [
+      screen('home', audit()),
+      screen('room', audit(identity)),
+    ]);
+    const path = join(dir, 'capture.json');
+    const capture = JSON.parse(readFileSync(path, 'utf8'));
+    const files = [
+      {
+        path: '/assets/HeaderBreadcrumb-abcdefgh.js',
+        error: 'net::ERR_ABORTED',
+      },
+    ];
+    capture.lostFileCaptures = [
+      { screen: 'home', files, secondFiles: [], second: 'passed' },
+      {
+        screen: 'room',
+        files,
+        secondFiles: [
+          ...files,
+          { path: '/assets/index-abcdefgh.css', error: 'HTTP 404' },
+        ],
+        second: 'lost-again',
+      },
+    ];
+    // The error surface was gone the second time, the file was not.
+    capture.secondCaptures = [
+      { screen: 'room', identity: 'app-error-surface', second: 'passed' },
+    ];
+    writeFileSync(path, JSON.stringify(capture));
+    const list = allowlist(root, {});
+    const run = judge(['check', `--gallery=${dir}`, `--allowlist=${list}`]);
+    expect(run.status).toBe(1);
+    expect(run.out).toContain(
+      'LOST FILE home: first capture without /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); fine on the second capture',
+    );
+    expect(run.out).toContain(
+      'LOST FILE room: first capture without /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); lost on both captures: /assets/HeaderBreadcrumb-abcdefgh.js (net::ERR_ABORTED); lost only on the second capture: /assets/index-abcdefgh.css (HTTP 404)',
+    );
+    expect(run.out).toContain('TRANSIENT room: came up on a second capture');
+    expect(run.out).toContain(`FAIL room: ${identity}`);
+    expect(run.out).not.toContain('FAIL home');
+  });
+
   it('passes when a listed finding is gone, and says it can be removed', () => {
     const root = scratch();
     const dir = gallery(root, [screen('home', audit())]);

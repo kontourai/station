@@ -7,6 +7,7 @@ import {
   NOTIFICATION_STATUSES,
   type Notification,
 } from '@kontourai/station-contracts/notification';
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import {
   LIVE_NOTIFICATION_STATUSES,
   setClientCredentialResolver,
@@ -58,9 +59,14 @@ let outbox: OutboundDispatchTurn[];
 let readError: Error | undefined;
 let updatesLoading: boolean;
 let loading: boolean;
+let requestsLoading: boolean;
+let jobsLoading: boolean;
+let jobsFailures: number;
 let mobile: boolean;
+let jobs: SchedulerJob[];
 const close = vi.fn();
 const openInbox = vi.fn();
+const navigate = vi.fn();
 const genericAction = vi.fn();
 const complete = vi.fn();
 const checkDelivery = vi.fn();
@@ -72,6 +78,10 @@ vi.mock('../contexts/ApiBaseContext', async (original) => ({
   useApiBase: () => ({ apiBase: base }),
   useHostRequestAuthorityScope: () =>
     principal === 'owner' ? scope : undefined,
+}));
+vi.mock('../contexts/NavigationContext', async (original) => ({
+  ...(await original<object>()),
+  useNavigationActions: () => ({ navigate }),
 }));
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
 vi.mock('../contexts/ProjectsContext', () => ({
@@ -98,11 +108,12 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk/client')>()),
   sendExecutionMessage: (...args: unknown[]) => inputWrite(...args),
 }));
+const askedForJobs = vi.hoisted(() => vi.fn());
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk')>()),
   useAttentionQuery: () => ({
-    data: loading ? undefined : attention,
-    isLoading: loading,
+    data: loading || requestsLoading ? undefined : attention,
+    isLoading: loading || requestsLoading,
   }),
   useNotificationsQuery: () => ({
     data: readError || loading || updatesLoading ? undefined : notifications,
@@ -112,6 +123,17 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   useOrchestrationSessionsQuery: () => ({ data: [], isSuccess: true }),
   useDevicePresentation: () => undefined,
   useFeaturePreviewsQuery: () => ({ data: [] }),
+  usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
+  // Read at once: the bell holds its rows still from then on.
+  useSchedulerJobs: (...asked: unknown[]) => {
+    askedForJobs(...asked);
+    return {
+      data: jobsLoading ? undefined : jobs,
+      isPending: jobsLoading,
+      isLoading: jobsLoading,
+      failureCount: jobsFailures,
+    };
+  },
   useNotificationActionMutation: () => ({ mutate: genericAction }),
   completeInboxUpdate: (...args: unknown[]) => complete(...args),
 }));
@@ -164,6 +186,10 @@ const inspected = {
   answerability: { answerable: true },
 };
 
+/** The answer box, whose code is loaded on demand: slow on a busy computer. */
+const answerBox = () =>
+  screen.findByRole('textbox', undefined, { timeout: 15_000 });
+
 function decisionResponse() {
   return Response.json({
     success: true,
@@ -192,6 +218,18 @@ function updates(n = 1): Notification[] {
   }));
 }
 
+test("a member's bell is never blank: it says where mentions will appear", () => {
+  // A member reads neither the requests nor the activity, and waits for none.
+  attention = undefined as never;
+  notifications = undefined as never;
+  mount(true, true);
+  expect(screen.getByText('No mentions yet')).toBeTruthy();
+  expect(screen.queryByText('Nothing needs you')).toBeNull();
+  // Without a request scope the SDK does not ask for the owner's automations.
+  for (const [, , scope] of askedForJobs.mock.calls)
+    expect(scope).toEqual({ apiBase: '' });
+});
+
 test('the bell folds earlier failed sessions and keeps other chats visible', () => {
   attention.items = [
     {
@@ -212,7 +250,7 @@ test('the bell folds earlier failed sessions and keeps other chats visible', () 
     metadata: { threadId: ['nightly', 'previous', 'other'][index] },
   }));
   mount();
-  expect(screen.getByText('Failed 2 times in this chat')).toBeTruthy();
+  expect(screen.getByText(/^Failed 2 times in this chat/)).toBeTruthy();
   expect(screen.queryByText('Report 0 done')).toBeNull();
   expect(screen.queryByText('Report 1 done')).toBeNull();
   expect(screen.getByText('Report 2 done')).toBeTruthy();
@@ -253,7 +291,7 @@ function HeaderAttentionRead() {
   return null;
 }
 
-function mount(initiallyOpen = true) {
+function mount(initiallyOpen = true, member = false) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -266,8 +304,19 @@ function mount(initiallyOpen = true) {
           observation: {
             schemaVersion: 'station.authority-observation/v1',
             environmentId: 'a',
-            principal: { kind: 'human', id: 'operator' },
-            grant: { kind: 'operator' },
+            ...(member
+              ? {
+                  principal: { kind: 'human', id: 'human:tailscale-serve:ada' },
+                  grant: {
+                    kind: 'device',
+                    deviceId: 'phone',
+                    grantedScopes: [],
+                  },
+                }
+              : {
+                  principal: { kind: 'human', id: 'operator' },
+                  grant: { kind: 'operator' },
+                }),
           },
         }}
       >
@@ -294,8 +343,12 @@ beforeEach(() => {
   notifications = [];
   outbox = [];
   updatesLoading = false;
+  requestsLoading = false;
+  jobsLoading = false;
+  jobsFailures = 0;
   loading = false;
   mobile = false;
+  jobs = [];
   readError = undefined;
   vi.clearAllMocks();
   complete.mockResolvedValue(true);
@@ -419,6 +472,48 @@ test.each([
     expect(screen.queryByText('Allowed once.')).toBeNull();
   },
 );
+
+test('the bell shows it is loading until what stands above is read, and never pushes finished work down', () => {
+  attention.items = [question()];
+  notifications = updates();
+  requestsLoading = true;
+  jobsLoading = true;
+  const view = mount();
+  const finished = () => screen.queryByRole('heading', { name: 'Finished' });
+  expect(screen.getByLabelText('Loading inbox')).toBeTruthy();
+  expect(finished()).toBeNull();
+  // The request comes in as soon as it is read, above a list that waits.
+  requestsLoading = false;
+  view.setOpen(true);
+  expect(screen.getByText('Which report?')).toBeTruthy();
+  expect(screen.getByLabelText('Loading inbox')).toBeTruthy();
+  expect(finished()).toBeNull();
+  jobsLoading = false;
+  view.setOpen(true);
+  expect(screen.queryByLabelText('Loading inbox')).toBeNull();
+  expect(finished()).toBeTruthy();
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+});
+
+test('automations that cannot be read hold no finished work back', () => {
+  notifications = updates();
+  jobsLoading = true;
+  jobsFailures = 1;
+  mount();
+  expect(screen.getByText('Report 0 done')).toBeTruthy();
+});
+
+test('on a phone nothing slips into the open sheet, wherever the focus is', () => {
+  mobile = true;
+  attention.items = [question()];
+  const view = mount();
+  (document.activeElement as HTMLElement | null)?.blur();
+  attention = { ...attention, items: [approval(), question()] };
+  view.setOpen(true);
+  expect(screen.queryByText('Review the build')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show 1 new' }));
+  expect(screen.getByText('Review the build')).toBeTruthy();
+});
 
 test('the bell waits for Updates before claiming it is empty', () => {
   updatesLoading = true;
@@ -584,7 +679,11 @@ test.each(['approval', 'review_pending'] as const)(
     expect(writes).toHaveLength(1);
     expect(screen.queryByText('Allowed once.')).toBeNull();
 
+    // It stays while somebody is in the bell, and is gone the next time.
     attention = { items: [], pendingCount: 0, needsYouCount: 0 };
+    view.setOpen(true);
+    expect(screen.getByText('Review the build')).toBeTruthy();
+    view.setOpen(false);
     view.setOpen(true);
     expect(screen.queryByText('Review the build')).toBeNull();
     expect(screen.queryByText('Stored build approval')).toBeNull();
@@ -639,6 +738,16 @@ test.each(settledStatuses)(
       actions: [{ id: 'view-scheduler', label: 'View Automations' }],
     };
     notifications = [request, finished, scheduler];
+    // The automation stands for the notices its runs left.
+    jobs = [
+      {
+        name: 'nightly',
+        displayName: 'Nightly checks',
+        provider: 'built-in',
+        enabled: true,
+        consecutiveFailures: 1,
+      } as SchedulerJob,
+    ];
 
     const view = mount();
     expect(screen.getByText('Review the build')).toBeTruthy();
@@ -648,12 +757,10 @@ test.each(settledStatuses)(
     view.setOpen(true);
 
     expect(screen.getByText('Report 0 done')).toBeTruthy();
-    expect(screen.getByText('Nightly checks failed')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('link', { name: 'View automations' })
-        .getAttribute('href'),
-    ).toBe('/automations');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'See why: Nightly checks failed' }),
+    );
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/automations/nightly');
     expect(screen.queryByText('Review the build')).toBeNull();
   },
 );
@@ -665,11 +772,7 @@ test.each([
     { ...inspected, decisionBody: undefined, body: 'A bounded preview' },
     'A bounded preview',
   ],
-  [
-    'form',
-    { ...inspected, requiresAnswers: true },
-    'Respond to this request in the chat.',
-  ],
+  ['form', { ...inspected, requiresAnswers: true }, undefined],
   [
     'stale',
     { state: 'changed', reference, message: 'This request changed' },
@@ -677,20 +780,49 @@ test.each([
   ],
 ] as const)(
   'withholds Allow once for a %s request and offers Open chat',
-  async (_status, data, evidence) => {
-    attention.items = [approval()];
+  async (status, data, evidence) => {
+    attention.items = [
+      { ...approval(), ...(status === 'form' ? { asksQuestion: true } : {}) },
+    ];
+    let arrive = () => {};
+    const read = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => Response.json({ success: true, data })),
+      vi.fn(async () => {
+        await read;
+        return Response.json({ success: true, data });
+      }),
     );
     mount();
+    // Its step stands there before it is read, so nothing moves under a finger.
+    if (status === 'form') {
+      await screen.findByRole('link', { name: 'Answer in chat' });
+      expect(screen.queryByText('Loading request')).toBeNull();
+    }
+    arrive();
     if (evidence) await screen.findByText(evidence);
+    else if (status === 'form')
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      });
     else await screen.findByRole('button', { name: 'Deny' });
     expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Allow for this session' }),
     ).toBeNull();
-    expect(screen.getByRole('link', { name: 'Open chat' })).toBeTruthy();
+    expect(
+      screen.getByRole('link', {
+        name: status === 'form' ? 'Answer in chat' : 'Open chat',
+      }),
+    ).toBeTruthy();
+    // A question isn't something to approve, however it arrived.
+    if (status === 'form') {
+      expect(screen.getByText('Question')).toBeTruthy();
+      expect(screen.queryByText('Needs approval')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    }
     expect(genericAction).not.toHaveBeenCalled();
   },
 );
@@ -803,7 +935,7 @@ test('a lost response followed by a resolution in another view never claims a de
 test('answers a local question exactly once without closing the bell', async () => {
   attention.items = [question()];
   mount();
-  const reply = await screen.findByRole('textbox');
+  const reply = await answerBox();
   await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
   fireEvent.change(reply, { target: { value: 'Use the quarterly report.' } });
   const send = screen.getByRole('button', { name: 'Send answer' });
@@ -823,7 +955,7 @@ test('the next question has a live composer while the prior receipt keeps its be
     throw new Error('Expected a question fixture');
   attention = { items: [first], pendingCount: 1, needsYouCount: 1 };
   const view = mount();
-  const reply = await screen.findByRole('textbox');
+  const reply = await answerBox();
   await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
   fireEvent.change(reply, { target: { value: 'Use the quarterly report.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Send answer' }));
@@ -846,6 +978,9 @@ test('the next question has a live composer while the prior receipt keeps its be
     needsYouCount: 1,
   };
   view.setOpen(true);
+  // Offered, not put among the rows somebody is reading.
+  expect(screen.queryByText('Where should it go?')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Show 1 new' }));
   const rows = screen.getAllByTestId('attention-item');
   expect(rows).toHaveLength(2);
   expect(within(rows[0]).getByText('Answer sent.')).toBeTruthy();
@@ -903,7 +1038,7 @@ test('member, peer and superseded authority replies produce no local write', asy
   view.setOpen(false);
   attention.items = [question()];
   view.setOpen(true);
-  const reply = await screen.findByRole('textbox');
+  const reply = await answerBox();
   await waitFor(() => expect(reply.hasAttribute('disabled')).toBe(false));
   fireEvent.change(reply, { target: { value: 'Use staging.' } });
   principal = 'another-account';
@@ -911,7 +1046,7 @@ test('member, peer and superseded authority replies produce no local write', asy
   expect(inputWrite).not.toHaveBeenCalled();
 });
 
-test('each update row has one next action and the scheduler action keeps its dispatch', () => {
+test('a finished row opens its chat, and a scheduler notice of the past the automations', () => {
   notifications = [
     ...updates(),
     {
@@ -919,36 +1054,24 @@ test('each update row has one next action and the scheduler action keeps its dis
       id: 'scheduler',
       source: 'scheduler',
       category: 'scheduler-unhealthy',
-      title: 'Automation service inactive',
-      actions: [{ id: 'view-scheduler', label: 'View Automations' }],
+      title: "Automations aren't running",
+      metadata: { link: '/automations' },
     },
   ];
   mount();
-  const rows = document.querySelectorAll<HTMLElement>(
-    '.notification-history__item',
-  );
-  expect(rows).toHaveLength(2);
-  expect(within(rows[0]).getByRole('link', { name: 'Open chat' })).toBeTruthy();
+  const row = (title: string) =>
+    screen.getByText(title).closest<HTMLElement>('.finished-row')!;
+  expect(within(row('Report 0 done')).getAllByRole('link')).toHaveLength(1);
   expect(
-    rows[0].querySelectorAll('.notification-history__action'),
-  ).toHaveLength(1);
-  expect(
-    rows[1].querySelectorAll('.notification-history__action'),
-  ).toHaveLength(1);
-  fireEvent.click(
-    within(rows[1]).getByRole('button', { name: 'View automations' }),
-  );
-  expect(genericAction).toHaveBeenCalledWith(
-    expect.objectContaining({
-      id: 'scheduler',
-      actionId: 'view-scheduler',
-      requestScope: scope,
-    }),
-    expect.anything(),
-  );
+    within(row('Automations had stopped running'))
+      .getByRole('link')
+      .getAttribute('href'),
+  ).toBe('/automations');
+  expect(screen.queryByText(/^Needs you/)).toBeNull();
 });
 
-test('a Done row shows the delivery flag only for the matching device-local turn and Station', async () => {
+test('a finished row says its last message is being checked, only for the matching device-local turn and Station, and checks by itself', async () => {
+  const settling = 'Making sure your last message arrived…';
   notifications = updates();
   const held: OutboundDispatchTurn = {
     clientTurnId: 'confirmed-key',
@@ -974,27 +1097,36 @@ test('a Done row shows the delivery flag only for the matching device-local turn
     },
   ];
   const view = mount();
-  expect(screen.queryByText('Last message may not have arrived')).toBeNull();
+  expect(screen.queryByText(settling)).toBeNull();
   outbox = [...outbox, held];
   view.setOpen(true);
-  expect(screen.getByText('Last message may not have arrived')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: /Check/ }));
-  await waitFor(() =>
-    expect(checkDelivery).toHaveBeenCalledWith(
-      'confirmed-key',
-      expect.objectContaining({ requestScope: scope, conversationId: 'build' }),
-      // A person pressed it.
-      false,
-    ),
+  expect(screen.getByText(settling)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /Check/ })).toBeNull();
+  await waitFor(
+    () =>
+      expect(checkDelivery).toHaveBeenCalledWith(
+        'confirmed-key',
+        expect.objectContaining({
+          requestScope: scope,
+          conversationId: 'build',
+        }),
+        // Nobody pressed anything.
+        true,
+      ),
+    { timeout: 4_000 },
   );
+  // Settled: the outbox no longer holds the message, and the line leaves.
+  outbox = [];
+  view.setOpen(true);
+  expect(screen.queryByText(settling)).toBeNull();
 });
 
-test('Mark updates done collapses the five shown updates and keeps Needs you', () => {
+test('Mark these done collapses the five finished rows shown and keeps Needs you', () => {
   notifications = updates(6);
   attention.items = [approval('orphan', false)];
   mount();
-  fireEvent.click(screen.getByRole('button', { name: 'Mark updates done' }));
-  expect(screen.getAllByText('Marked done')).toHaveLength(5);
+  fireEvent.click(screen.getByRole('button', { name: 'Mark these done' }));
+  expect(screen.getAllByText('Marking done…')).toHaveLength(5);
   expect(screen.getByText('Review the orphan')).toBeTruthy();
   expect(screen.queryByText('Report 5 done')).toBeNull();
   expect(complete).not.toHaveBeenCalled();
@@ -1058,8 +1190,9 @@ test('the bell names the executing Station and opens its task result before the 
   ];
   mount();
   expect(screen.getByText('Verify the release')).toBeTruthy();
-  expect(screen.getByTitle('Station: Workshop')).toBeTruthy();
-  expect(
-    screen.getByRole('link', { name: 'Open task' }).getAttribute('href'),
-  ).toBe('/?surface=chat&session=peer-delegation%3A1234');
+  const row = screen.getByRole('link', { name: /Verify the release/ });
+  expect(row.textContent).toContain('Workshop');
+  expect(row.getAttribute('href')).toBe(
+    '/?surface=chat&session=peer-delegation%3A1234',
+  );
 });

@@ -21,6 +21,7 @@
  *    record (another host's, in no Project);
  *  - `carol-p1`: Project 1, owned by another person.
  */
+import { writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
@@ -1212,8 +1213,19 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         metadata: {},
       };
       await memory.createConversation({ ...row, userId: A });
-      const writer = new FileMemoryAdapter({ projectHomeDir: home });
-      await writer.createConversation({ ...row, userId: CAROL });
+      // Another process has written the record since.
+      const at = new Date().toISOString();
+      writeFileSync(
+        join(
+          home,
+          'agents',
+          'default',
+          'memory',
+          'conversations',
+          `${row.id}.json`,
+        ),
+        JSON.stringify({ ...row, userId: CAROL, createdAt: at, updatedAt: at }),
+      );
       await expect(memory.getConversation(row.id)).resolves.toMatchObject({
         userId: A,
       });

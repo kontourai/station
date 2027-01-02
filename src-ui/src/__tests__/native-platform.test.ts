@@ -7,6 +7,8 @@ import {
   createNativePlatformAdapter,
   createNativePlatformPromise,
 } from '../platform/native';
+import commands from '../platform/native/nativeCommandContract.json';
+import { primeNativeNotifications } from '../platform/native/notify';
 import { MAX_NATIVE_SHARE_TEXT_BYTES } from '../platform/native/share';
 import {
   type TauriEventBridge,
@@ -99,6 +101,40 @@ function validCapabilityReport() {
   };
 }
 
+vi.mock('@tauri-apps/plugin-notification', () => ({
+  isPermissionGranted: async () => false,
+  requestPermission: async () => 'granted',
+}));
+
+function pairingHost(getCurrent: () => Promise<string[]>) {
+  let active: ((urls: string[]) => void) | undefined;
+  const adapter = new TauriNativePlatformAdapter(undefined, {
+    getCurrent,
+    onOpenUrl: async (handler) => {
+      active = handler;
+      return () => {
+        if (active === handler) active = undefined;
+      };
+    },
+  });
+  const received: string[] = [];
+  return {
+    received,
+    open(url: string) {
+      if (!active) throw new Error('No active link listener');
+      active([url]);
+    },
+    async subscribe() {
+      const subscription = adapter.subscribeToPairingDeepLinks(({ url }) =>
+        received.push(url),
+      );
+      // Finish registration and any immediately resolved launch read.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return subscription;
+    },
+  };
+}
+
 describe('native platform boundary', () => {
   test('selects the deterministic web fallback when Tauri is absent', async () => {
     await expect(
@@ -126,6 +162,43 @@ describe('native platform boundary', () => {
     ready?.();
     await expect(adapter).resolves.toMatchObject({ platform: 'tauri' });
     expect(create).toHaveBeenCalledOnce();
+  });
+
+  // Nothing of Station's own is replaced here: `haptics` takes the host from
+  // `host`, and a circle between them would leave the phone still.
+  test('a pulse reaches the phone through the real host', async () => {
+    const report = validCapabilityReport();
+    const invoke = vi.fn(async (command: string) =>
+      command === commands.capabilities.name
+        ? {
+            platform: 'ios',
+            capabilities: report.capabilities.map((capability) =>
+              capability.id === 'haptics'
+                ? { ...capability, state: 'enabled' }
+                : capability,
+            ),
+          }
+        : undefined,
+    );
+    vi.stubGlobal('__TAURI_INTERNALS__', { invoke });
+    vi.resetModules();
+    try {
+      const { nativePlatformPromise, triggerHaptic } = await import(
+        '../platform/native'
+      );
+      const host = await nativePlatformPromise;
+      expect(host.platform).toBe('tauri');
+      expect(await host.getCapabilityReport()).toMatchObject({ status: 'ok' });
+      triggerHaptic('selection');
+      await vi.waitFor(() =>
+        expect(invoke.mock.calls.map(([command]) => command)).toContain(
+          'plugin:haptics|selection_feedback',
+        ),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.resetModules();
+    }
   });
 
   test('reports web-native commands as typed unsupported results', async () => {
@@ -495,6 +568,69 @@ describe('native platform boundary', () => {
       'station-stable://pair?linkVersion=1&clientChannel=stable&payload=active',
     ]);
     expect(unlistened).toBe(true);
+  });
+
+  test('a closed launch offer stays closed after notification permission and return', async () => {
+    const launch = 'station-stable://pair?payload=launch';
+    const host = pairingHost(async () => [launch]);
+    const first = await host.subscribe();
+    expect(host.received).toEqual([launch]);
+    first.dispose();
+
+    expect(await primeNativeNotifications()).toBe(true);
+    const resumed = await host.subscribe();
+    expect(host.received).toEqual([launch]);
+    host.open(launch);
+    expect(host.received).toEqual([launch, launch]);
+    resumed.dispose();
+  });
+
+  test('a fresh open is not replayed on the next subscription', async () => {
+    const fresh = 'station-stable://pair?payload=fresh';
+    let current: string[] = [];
+    const host = pairingHost(async () => current);
+    const first = await host.subscribe();
+    current = [fresh];
+    host.open(fresh);
+    first.dispose();
+
+    const second = await host.subscribe();
+    expect(host.received).toEqual([fresh]);
+    host.open(fresh);
+    expect(host.received).toEqual([fresh, fresh]);
+    second.dispose();
+  });
+
+  test('a late launch read cannot replace a newer open', async () => {
+    let finish!: (urls: string[]) => void;
+    const pending = new Promise<string[]>((resolve) => {
+      finish = resolve;
+    });
+    const host = pairingHost(() => pending);
+    const first = await host.subscribe();
+    const fresh = 'station-stable://pair?payload=fresh';
+    host.open(fresh);
+    finish(['station-stable://pair?payload=old']);
+    await pending;
+    expect(host.received).toEqual([fresh]);
+    first.dispose();
+  });
+
+  test('a disposed listener does not use up the launch offer', async () => {
+    let finish!: (urls: string[]) => void;
+    const pending = new Promise<string[]>((resolve) => {
+      finish = resolve;
+    });
+    const host = pairingHost(() => pending);
+    const first = await host.subscribe();
+    first.dispose();
+    const launch = 'station-stable://pair?payload=launch';
+    finish([launch]);
+    await pending;
+    expect(host.received).toEqual([]);
+    const second = await host.subscribe();
+    expect(host.received).toEqual([launch]);
+    second.dispose();
   });
 
   test('cleans up a registered deep-link listener when launch-link discovery fails', async () => {

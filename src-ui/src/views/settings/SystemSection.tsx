@@ -236,10 +236,8 @@ export function SystemSection({
           />
         </div>
         <span className="settings__field-hint">
-          Export or import Station and device settings JSON. Account preferences
-          stay with your account. This does not include projects, sessions, or
-          credentials. For a full offline backup, stop Station and run{' '}
-          <code>station home backup</code>.
+          Save or load the settings of this Station and this device. Projects,
+          chats, sign-ins and your account preferences aren’t in the file.
         </span>
       </div>
 

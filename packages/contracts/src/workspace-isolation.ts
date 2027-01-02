@@ -38,7 +38,55 @@ export type WorktreeCleanupPolicy = 'cleanup' | 'preserve';
 export type WorktreeCleanupPreservedReason =
   | 'submodules'
   | 'unsafe-config'
-  | 'status-unavailable';
+  | 'status-unavailable'
+  | 'unsaved-work'
+  /** A Git merge, pick or rebase in it isn't finished. */
+  | 'unfinished-operation'
+  /** Its folder isn't on the branch Station made for it any more. */
+  | 'other-branch'
+  /** Its agent failed, so that somebody can look; nothing in it is unsaved. */
+  | 'agent-failed';
+
+/** Work that only a separate copy has: it would be gone with the copy. */
+export interface WorktreeUnsavedWork {
+  /** Changed, new or deleted files that are in no commit. */
+  files: number;
+  /**
+   * Commits that no other branch and no remote has. Only a discard loses
+   * them, so it is 0 for a copy that Station kept: its branch would stay.
+   */
+  commits: number;
+  /** How many of `files` Git ignores and no tool made, such as `.env`. */
+  ignored?: number;
+  /**
+   * How many of `files` are folders with a Git repository of their own. They
+   * come first in `names`.
+   */
+  repositories?: number;
+  /** Up to 50 of the files, the ignored ones before the others. */
+  names?: string[];
+  /**
+   * Up to 50 folders such as `dist` with what a build made. They go with the
+   * copy and aren't in `files`; a document or a picture in one is.
+   */
+  buildFolders?: string[];
+}
+
+/** A branch that stayed when its copy's folder went, because it has commits. */
+export interface WorktreeBranchLeft {
+  branch: string;
+  /** How many its base branch doesn't have; absent when Station can't tell. */
+  commits?: number;
+  /** When its newest commit was made. */
+  at?: string;
+}
+
+/** Why Station kept a copy it would otherwise have removed. */
+export interface WorktreeCleanupPreservation {
+  reason: WorktreeCleanupPreservedReason;
+  /** What stood in the way when Station looked, for `unsaved-work`. */
+  unsaved?: WorktreeUnsavedWork;
+}
 
 export type WorktreeBranchOperation =
   | 'rebase-in-progress'
@@ -174,6 +222,10 @@ export interface WorktreeOutputSettlementEvidence {
     worktree: 'present' | 'absent' | 'unknown';
     branch: 'present' | 'absent' | 'unknown';
   };
+  /** `cleaned-up-without-decision`: the branches with commits of the work. */
+  branchesLeft?: WorktreeBranchLeft[];
+  /** How many more there are than the record can name. */
+  moreBranchesLeft?: number;
   /**
    * `discarded`: why the branch was kept: it gained a commit after the head
    * was recorded (`moved`), or another checkout has it checked out
@@ -265,6 +317,8 @@ export interface ProjectWorktreesRead {
     folderState: 'present' | 'missing' | 'unread' | 'not-checked';
     discardPending: boolean;
     cleanupPreservedReason?: WorktreeCleanupPreservedReason;
+    /** For `unsaved-work`: what nobody else has. */
+    cleanupUnsaved?: WorktreeUnsavedWork;
     canDiscard: boolean;
   }>;
   unrecorded: Array<{
@@ -346,6 +400,8 @@ export type WorktreeDiscardInspection =
        * discard removes them with the folder and asks for no acceptance.
        */
       ignoredFiles: number;
+      /** What a discard loses for good. Absent when Station can't tell. */
+      unsaved?: WorktreeUnsavedWork;
       /** Git still holds submodule data for this worktree. */
       containsSubmodules?: boolean;
       /** Host-authored explanation for a blocked discard. */

@@ -7,8 +7,8 @@
  * Suites therefore get a PATH without any engine program, told not to look
  * elsewhere, and none of the ways to a real sign-in: the macOS Keychain (looked
  * up by user name and config folder) and the sign-in variables. A run is refused
- * if its Station still finds an engine or a sign-in. `smoke-live` is the one
- * suite that means to use the installed engines.
+ * if its Station still finds an engine or a sign-in. Only a separately
+ * authorized account spec may use installed engines.
  */
 import {
   chmodSync,
@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { withValidatedNodePath } from './e2e-runner-options.mjs';
 
 /** Every program Station can run as an engine; a test keeps it complete. */
 export const HOST_ENGINE_PROGRAMS = Object.freeze([
@@ -49,61 +50,147 @@ export const HOST_ENGINE_PROGRAMS = Object.freeze([
   'auggie',
 ]);
 
-/** Variables that sign an engine in, or point it at another sign-in. */
-const SIGN_IN_VARIABLES = [
-  'ANTHROPIC_API_KEY',
-  'ANTHROPIC_AUTH_TOKEN',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'CLAUDE_SECURESTORAGE_CONFIG_DIR',
-  'OPENAI_API_KEY',
+// Start from an empty environment. Adding another provider or credential
+// store must not silently give it to every child.
+const TOOL_VARIABLES = [
+  'CI',
+  'GITHUB_ACTIONS',
+  'GITHUB_SHA',
+  'GITHUB_WORKFLOW',
+  'LANG',
+  'LC_ALL',
+  'LC_CTYPE',
+  'TZ',
+  'TERM',
+  'NO_COLOR',
+  'FORCE_COLOR',
+  'TMPDIR',
+  'TEMP',
+  'TMP',
+  'SystemRoot',
+  'WINDIR',
+  'PATHEXT',
+  'ComSpec',
+  'DISPLAY',
+  'WAYLAND_DISPLAY',
+  'NODE_ENV',
 ];
 
 const isEngineProgram = (name) =>
-  HOST_ENGINE_PROGRAMS.includes(name.replace(/\.(exe|cmd|bat|ps1)$/i, ''));
+  HOST_ENGINE_PROGRAMS.includes(
+    name.toLowerCase().replace(/\.(exe|cmd|bat|ps1|com)$/, ''),
+  );
+
+/** Warn if hiding a Windows engine also hides a tool the tests need. */
+const NEEDED_ON_WINDOWS = /^(?:node|npm|git)\.(?:exe|cmd)$/i;
 
 /**
- * The environment that hides the host's engines. A PATH folder holding one is
- * replaced by a folder of links to everything else in it, so Node, Git and the
- * rest still run. `remove` is the folder to delete afterwards, and `probe` an
+ * `path` without any engine program. A folder holding one is replaced by a
+ * folder of links to everything else in it, made below `root`, so Node, Git and
+ * the rest still run; every other folder stays as it is. Windows allows no such
+ * links without a special right, so there the whole folder is left out.
+ * Warn when Node or Git needs to be on a separate PATH entry.
+ */
+export function pathWithoutHostEngines(
+  path,
+  root,
+  { platform = process.platform, warn = console.warn } = {},
+) {
+  return path
+    .split(delimiter)
+    .filter(Boolean)
+    .flatMap((entry, index) => {
+      const folder =
+        platform === 'win32' ? entry.replace(/^"(.*)"$/, '$1') : entry;
+      let names;
+      try {
+        names = readdirSync(folder);
+      } catch {
+        // An uninspectable directory may still allow execution by name.
+        return [];
+      }
+      const engines = names.filter(isEngineProgram);
+      if (!engines.length) return [folder];
+      if (platform === 'win32') {
+        if (names.some((name) => NEEDED_ON_WINDOWS.test(name)))
+          warn(
+            `[engines] Removed ${folder} from PATH to hide ${engines.join(', ')}. Provide Node and Git in separate folders.`,
+          );
+        return [];
+      }
+      const shown = join(root, String(index));
+      mkdirSync(shown);
+      for (const name of names) {
+        const target = join(folder, name);
+        if (!isEngineProgram(name) && existsSync(target))
+          symlinkSync(target, join(shown, name));
+      }
+      return [shown];
+    })
+    .join(delimiter);
+}
+
+/**
+ * The environment that hides the host's engines
+ * (`pathWithoutHostEngines`). `remove` is the folder to delete afterwards, and `probe` an
  * empty PATH folder for `assertNoHostSignIn`.
  */
 export function hiddenHostEnginesEnv(
   env = process.env,
   root = mkdtempSync(join(tmpdir(), 'station-e2e-path-')),
+  extraNames = [],
 ) {
   const probe = join(root, 'probe');
   mkdirSync(probe);
-  const folders = (env.PATH ?? '').split(delimiter).filter(Boolean);
-  const path = folders.map((folder, index) => {
-    let names;
-    try {
-      names = readdirSync(folder);
-    } catch {
-      return folder;
-    }
-    if (!names.some(isEngineProgram)) return folder;
-    const shown = join(root, String(index));
-    mkdirSync(shown);
-    for (const name of names) {
-      const target = join(folder, name);
-      if (!isEngineProgram(name) && existsSync(target))
-        symlinkSync(target, join(shown, name));
-    }
-    return shown;
-  });
+  const home = join(root, 'home');
+  mkdirSync(home, { mode: 0o700 });
+  const path = pathWithoutHostEngines(env.PATH ?? '', root);
   return {
     env: {
-      PATH: [probe, ...path].join(delimiter),
+      ...Object.fromEntries(
+        [...TOOL_VARIABLES, ...extraNames]
+          .filter((key) => env[key] !== undefined)
+          .map((key) => [key, env[key]]),
+      ),
+      HOME: home,
+      USERPROFILE: home,
+      APPDATA: join(home, 'AppData', 'Roaming'),
+      LOCALAPPDATA: join(home, 'AppData', 'Local'),
+      XDG_CONFIG_HOME: join(home, '.config'),
+      XDG_DATA_HOME: join(home, '.local', 'share'),
+      XDG_CACHE_HOME: join(home, '.cache'),
+      PATH: [probe, path].filter(Boolean).join(delimiter),
       STATION_DISABLE_LOGIN_PATH_RESOLVE: '1',
       // The Keychain holds an engine's sign-in under the user's name.
       USER: 'station-e2e',
       LOGNAME: 'station-e2e',
-      // `undefined` erases a variable: `spawn` leaves such a key out.
-      ...Object.fromEntries(SIGN_IN_VARIABLES.map((name) => [name, undefined])),
     },
     remove: root,
     probe,
   };
+}
+
+// Live runners start and stop the same Station in separate commands. Keep
+// one private home and filtered PATH for the life of that runner, including
+// teardown and any restart. Importing this module alone creates no files.
+let runner;
+export function isolatedRunnerEnv(names = []) {
+  if (!runner) {
+    // A nested suite verifies the Actions mount against its real checkout
+    // before trusting that directory in its own temporary Git config.
+    runner = hiddenHostEnginesEnv(withValidatedNodePath(), undefined, [
+      'GITHUB_WORKSPACE',
+    ]);
+    process.once('exit', () => {
+      rmSync(runner.remove, { recursive: true, force: true });
+    });
+  }
+  const extra = Object.fromEntries(
+    names
+      .filter((name) => process.env[name] !== undefined)
+      .map((name) => [name, process.env[name]]),
+  );
+  return { ...extra, ...runner.env, AWS_EC2_METADATA_DISABLED: 'true' };
 }
 
 /**
@@ -176,6 +263,8 @@ export async function assertNoHostSignIn(
       const checks = data?.find(({ id }) => id === name)?.prerequisites ?? [];
       const status = (part) =>
         checks.find(({ id }) => id === `${name}-${part}`)?.status;
+      // A first-start Station does not look at this computer, and says so.
+      if (status('host-discovery') === 'missing') continue;
       if (status('cli') !== 'installed')
         throw new Error(
           `Could not check that this suite's Station reaches no real ${name} sign-in: ${response.ok ? 'it did not see the stand-in' : `HTTP ${response.status}`}.`,

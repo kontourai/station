@@ -11,7 +11,7 @@
  * Bind integer auxiliaries as BigInt: node:sqlite binds JS numbers as FLOAT,
  * which vec0 rejects. Keep this distinction when changing writeEntries.
  */
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import type {
@@ -31,6 +31,7 @@ import {
   knowledgeIndexOps,
   knowledgeIndexRebuildDuration,
 } from '../telemetry/metrics.js';
+import { emptyWriteAhead, overwriteDeletedText } from '../utils/erase-rows.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import { applyWalJournalMode } from '../utils/sqlite-wal.js';
 import { knowledgeEmbeddingIdentity } from './embedding-identity.js';
@@ -46,8 +47,8 @@ const { DatabaseSync } = require('node:sqlite') as {
     exec(sql: string): void;
     prepare(sql: string): {
       run: (...args: unknown[]) => unknown;
-      get: (...args: unknown[]) => unknown;
-      all: (...args: unknown[]) => unknown[];
+      get: (...args: unknown[]) => Record<string, unknown> | undefined;
+      all: (...args: unknown[]) => Record<string, unknown>[];
     };
     enableLoadExtension(enabled: boolean): void;
     loadExtension(path: string): void;
@@ -150,6 +151,8 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
   private readonly dbPath: string;
   private db: Db | null = null;
   private readonly inFlight = new KeyedInFlightGuard();
+  /** Records removed while their root is being rebuilt, which must not return. */
+  private readonly removedMeanwhile = new Map<string, Set<string>>();
 
   /**
    * `dbPath` (code-review LOW-6): when `options.dbPath` is omitted, it defaults to
@@ -204,6 +207,8 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     db.exec(
       `CREATE TABLE IF NOT EXISTS ${META_TABLE} (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     );
+    // What is deleted here may be something a person deleted for good.
+    overwriteDeletedText(db);
     this.db = db;
     return db;
   }
@@ -382,7 +387,10 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     }
   }
 
-  async removeByRecord(rootId: string, recordIds: string[]): Promise<void> {
+  async removeByRecord(rootId: string, recordIds: string[]): Promise<boolean> {
+    for (const id of recordIds) this.removedMeanwhile.get(rootId)?.add(id);
+    // No index: nothing to remove, and none is made for it.
+    if (!this.db && !existsSync(this.dbPath)) return true;
     if (recordIds.length > 0 && this.tableExists(VEC_TABLE)) {
       const placeholders = recordIds.map(() => '?').join(', ');
       this.open()
@@ -392,6 +400,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
         .run(rootId, ...recordIds);
     }
     knowledgeIndexOps.add(1, { op: 'removeByRecord', rootId });
+    return emptyWriteAhead(this.open());
   }
 
   async removeRoot(rootId: string): Promise<void> {
@@ -506,14 +515,21 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     rootId: string,
     deps: RebuildDeps,
   ): Promise<{ records: number; chunks: number }> {
-    return this.inFlight.run(rootId, () =>
-      this.rebuildRootUnguarded(rootId, deps),
-    );
+    return this.inFlight.run(rootId, async () => {
+      const removed = new Set<string>();
+      this.removedMeanwhile.set(rootId, removed);
+      try {
+        return await this.rebuildRootUnguarded(rootId, deps, removed);
+      } finally {
+        this.removedMeanwhile.delete(rootId);
+      }
+    });
   }
 
   private async rebuildRootUnguarded(
     rootId: string,
     deps: RebuildDeps,
+    removed: ReadonlySet<string>,
   ): Promise<{ records: number; chunks: number }> {
     const start = performance.now();
 
@@ -571,31 +587,29 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     // Drop the root's existing partition only after the (possibly-failing) embed
     // call above has succeeded — an embedder error must never leave a root
     // half-deleted with nothing re-derived to replace it.
-    const publish = async () => {
+    const publish = async (adapter: KnowledgeStoreAdapter) => {
+      // Embedding can take minutes. A record deleted meanwhile must not return.
+      const still = new Set((await readRecords(adapter)).map(({ id }) => id));
       this.deleteRootRows(rootId);
-      if (pending.length > 0) {
-        const entries: KnowledgeIndexEntry[] = pending.map((p, i) => ({
-          recordId: p.recordId,
-          rootId,
-          chunkOrdinal: p.chunkOrdinal,
-          text: p.text,
-          vector: vectors[i],
-          metadata: p.metadata,
-          embeddingIdentity,
-        }));
-        this.writeEntries(entries);
-      }
-
+      const entries = pending.flatMap((p, i): KnowledgeIndexEntry[] =>
+        still.has(p.recordId) && !removed.has(p.recordId)
+          ? [{ ...p, rootId, vector: vectors[i]!, embeddingIdentity }]
+          : [],
+      );
+      this.writeEntries(entries);
       this.setLastRebuiltAt(rootId);
+      emptyWriteAhead(this.open());
+      return entries.length;
     };
-    if (deps.withRootRevision) await deps.withRootRevision(publish);
-    else await publish();
+    const chunks = deps.withRootRevision
+      ? await deps.withRootRevision(publish)
+      : await publish(await deps.store.adapterFor(rootId));
 
     const durationMs = performance.now() - start;
     knowledgeIndexRebuildDuration.record(durationMs, { rootId });
     knowledgeIndexOps.add(1, { op: 'rebuildRoot', rootId });
 
-    return { records: records.length, chunks: pending.length };
+    return { records: records.length, chunks };
   }
 
   async generations(rootIds?: string[]): Promise<KnowledgeIndexGeneration[]> {

@@ -2,10 +2,14 @@ import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/conne
 import {
   AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
 import {
+  AGENT_CONFIGURATION_CHANGED_CODE,
+  AGENT_START_CANCELLED_CODE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
   MODEL_PROVIDER_AMBIGUOUS_SUMMARY,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
@@ -38,6 +42,7 @@ import {
   WORKTREE_UNAVAILABLE_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
+import { modelInMessage } from '@kontourai/station-shared/model-label';
 
 /**
  * Client-side translation layer for chat/provider-connection failures — archive#191
@@ -136,6 +141,8 @@ interface ChatErrorInput {
   code?: string;
   /** What the person calls the engine, when the caller knows it. */
   engineName?: string;
+  /** What the person calls the provider that went away, when known. */
+  providerName?: string;
 }
 
 /**
@@ -287,6 +294,16 @@ function engineSignInTranslation(
   };
 }
 
+/** The refusal names every prerequisite with its id: "… (codex-auth) is missing". */
+function lacksOnlySignIn(refusal: string): boolean {
+  const lacks = [
+    ...refusal.matchAll(/\(([\w-]+)\) is (?:missing|failing)\b/g),
+  ].map(([, id]) => id);
+  return (
+    lacks.length > 0 && lacks.every((id) => /-auth(entication)?$/.test(id))
+  );
+}
+
 const BEDROCK_ACCESS_PATTERN =
   /AccessDeniedException|isn't authorized to invoke|don't have access to the model|ValidationException.*on-demand throughput/i;
 
@@ -329,7 +346,7 @@ export const STATION_AGENT_TURN_FAILED_CODE = 'station_agent_turn_failed';
  * generic copy rather than being shown.
  */
 const STATION_AGENT_CLASSIFIED_REASON =
-  /^The model provider (rejected the credentials|could not find the model|timed out|rate-limited the request|returned an error|refused the request)(?: \(HTTP [45]\d\d\))?\.$/;
+  /^The model provider (stopped answering|rejected the credentials|could not find the model|timed out|rate-limited the request|returned an error|refused the request)(?: \(HTTP [45]\d\d\))?\.$/;
 
 /**
  * archive#3299: the stream ended without a well-formed body — the client
@@ -455,7 +472,7 @@ const SESSION_START_INDETERMINATE_SUFFIX =
 export function translateChatError(
   input: ChatErrorInput,
 ): ChatErrorTranslation {
-  const { status, message, code, engineName } = input;
+  const { status, message, code, engineName, providerName } = input;
   const text = message || '';
 
   if (text === 'The requested conversation is unavailable.') {
@@ -537,6 +554,26 @@ export function translateChatError(
       body: 'Station has been reading them again for longer than usual, so this message was not sent.',
       hint: 'Retry sends it.',
     };
+  // The server's sentence names the engine and what is missing.
+  if (code === ENGINE_NO_ANSWER_CODE)
+    return {
+      title: 'The engine hasn’t answered yet',
+      body:
+        text || 'Station asked the engine and got no answer. Nothing was sent.',
+      hint: 'Retry sends it.',
+    };
+  if (code === ENGINE_NOT_READY_CODE)
+    return lacksOnlySignIn(text)
+      ? engineSignInTranslation(
+          text,
+          engineName ?? /^(.+?) is not ready\./.exec(text)?.[1],
+        )
+      : {
+          title: 'The engine can’t start yet',
+          body:
+            text || 'The engine answered that it can’t run. Nothing was sent.',
+          hint: 'Once that is put right, Retry sends it.',
+        };
   if (code === TURN_START_BUSY_CODE)
     return {
       title: 'Another start is still in progress',
@@ -674,9 +711,16 @@ export function translateChatError(
   // working from a stale snapshot looks like once the engine behind an Agent
   // changed; the client re-reads those snapshots.
   if (code === MODEL_NOT_ADVERTISED_CODE) {
+    // Only the quoted selector belongs to the model. Other refusals carry
+    // the same code and may have no model in their message.
+    const reason = text.replace(
+      /did not advertise '([^']+)' for this session\.$/,
+      (_, id: string) =>
+        `did not advertise '${modelInMessage(id)}' for this session.`,
+    );
     return {
       title: "This engine doesn't offer that model",
-      body: `${text || 'The engine did not offer the selected model.'} Nothing was sent.`,
+      body: `${reason || 'The engine did not offer the selected model.'} Nothing was sent.`,
       hint: 'Choose a model this engine offers and send again.',
       retryable: false,
     };
@@ -841,6 +885,15 @@ export function translateChatError(
     code === STATION_AGENT_TURN_FAILED_CODE || code === undefined
       ? STATION_AGENT_CLASSIFIED_REASON.exec(text.trim())
       : null;
+  if (classifiedReason?.[1] === 'stopped answering') {
+    // Messages that wait go by themselves once it is back; this one doesn't.
+    return {
+      title: 'This answer was cut off',
+      body: `${providerName ?? 'The model provider'} stopped answering.`,
+      hint: 'Send again asks the same question once more.',
+      callerHints: { noNewChat: true, noSend: null, neither: null },
+    };
+  }
   if (classifiedReason) {
     return {
       title: 'This turn did not complete',
@@ -868,6 +921,20 @@ export function translateChatError(
       body: text,
       // "→" matches the server's own sign-in body this hint sits under.
       hint: 'Open Customize › Tools, sign in to the integration, then try again.',
+      retryable: false,
+    };
+
+  if (code === AGENT_START_CANCELLED_CODE)
+    return {
+      title: 'Not sent',
+      body: 'You stopped this message before it was sent.',
+      retryable: false,
+    };
+
+  if (code === AGENT_CONFIGURATION_CHANGED_CODE)
+    return {
+      title: 'Not sent',
+      body: "Your agents changed just now, so this wasn't sent. Send it again.",
       retryable: false,
     };
 

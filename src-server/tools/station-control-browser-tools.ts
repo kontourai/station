@@ -22,6 +22,7 @@ import {
   BROWSER_RECORD_MAX_ENCODED_BYTES,
 } from './station-browser-policy.js';
 import type { StationControlToolRegistry } from './station-control-mcp-server.js';
+import { NARROWED_OPERATOR_TURN_MESSAGE } from './station-control-policy.js';
 import {
   api,
   jsonToolResult,
@@ -67,7 +68,11 @@ export function browserAgentCallerRefusal(
   if (!caller.principal?.elevationEligible)
     return {
       code: 'principal-unverified',
-      message: `${NEED}; Station has no recorded owner for this session, so it cannot tell whose browser this agent would use.`,
+      // RD-1: the owner is recorded, but this turn was sent from a device
+      // with limited access.
+      message: caller.principal?.narrowed
+        ? `${NEED} working with the operator's full powers. ${NARROWED_OPERATOR_TURN_MESSAGE}`
+        : `${NEED}; Station has no recorded owner for this session, so it cannot tell whose browser this agent would use.`,
     };
   if (!caller.localProjectId || caller.projectIdSource !== 'session-record')
     return {

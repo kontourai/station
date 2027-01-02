@@ -125,6 +125,83 @@ function safeContentType(value: string | null): string {
 
 const STREAM_PATH = /\/(stream\.mjpeg|stream\.avcc)$/;
 
+function guardedVideoStream(
+  body: ReadableStream<Uint8Array>,
+  signal: AbortSignal,
+  isCurrent: () => boolean,
+  release: () => void,
+) {
+  const reader = body.getReader();
+  let output: ReadableStreamDefaultController<Uint8Array>;
+  let timer: ReturnType<typeof setInterval>;
+  let ended = false;
+  let reading = false;
+  let upstreamClosed = false;
+  function finish() {
+    ended = true;
+    clearInterval(timer);
+    signal.removeEventListener('abort', stop);
+    release();
+  }
+  function stop() {
+    if (ended) return;
+    finish();
+    output.close();
+    void reader.cancel().catch(() => undefined);
+  }
+  function close() {
+    // The reader can close while its last chunk is still being delivered.
+    upstreamClosed = true;
+    if (reading || ended) return;
+    finish();
+    output.close();
+  }
+  function fail(error: unknown) {
+    if (ended) return;
+    finish();
+    output.error(error);
+  }
+  function check() {
+    try {
+      if (isCurrent()) return true;
+    } catch {
+      // An unanswered check cannot keep the picture open.
+    }
+    stop();
+    return false;
+  }
+  return new ReadableStream<Uint8Array>(
+    {
+      start(controller) {
+        output = controller;
+        void reader.closed.then(close, fail);
+        timer = setInterval(check, 3_000);
+        timer.unref();
+        if (signal.aborted) stop();
+        else signal.addEventListener('abort', stop, { once: true });
+      },
+      async pull(controller) {
+        reading = true;
+        try {
+          const next = await reader.read();
+          if (!ended && !next.done && check()) controller.enqueue(next.value);
+        } catch (error) {
+          fail(error);
+        } finally {
+          reading = false;
+          if (upstreamClosed) close();
+        }
+      },
+      cancel(reason) {
+        finish();
+        return reader.cancel(reason);
+      },
+    },
+    // Never queue a checked frame for a later read under different access.
+    { highWaterMark: 0 },
+  );
+}
+
 /**
  * Status as a non-operator may see it: states and versions, never the
  * failure detail text (it can name host paths and command output).
@@ -629,27 +706,14 @@ export function createDeviceToolchainRoutes(deps: DeviceToolchainRoutesDeps) {
         "default-src 'none'; sandbox",
       );
       let responseBody = method === 'HEAD' ? null : upstream.body;
-      if (responseBody && !released) {
+      if (responseBody && isStream) {
+        responseBody = guardedVideoStream(
+          responseBody,
+          c.req.raw.signal,
+          () => deps.isRequestPrincipalCurrent(c.req.raw),
+          release,
+        );
         handedOff = true;
-        const reader = responseBody.getReader();
-        responseBody = new ReadableStream<Uint8Array>({
-          async pull(controller) {
-            try {
-              const next = await reader.read();
-              if (next.done) {
-                release();
-                controller.close();
-              } else controller.enqueue(next.value);
-            } catch (error) {
-              release();
-              controller.error(error);
-            }
-          },
-          cancel(reason) {
-            release();
-            return reader.cancel(reason);
-          },
-        });
       }
       return new Response(responseBody, {
         status: upstream.status,

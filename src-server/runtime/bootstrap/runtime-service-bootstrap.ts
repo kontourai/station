@@ -31,6 +31,7 @@ import {
 } from '../../security/managed-engine-limits.js';
 import { ACPManager } from '../../services/acp/acp-bridge.js';
 import { engineLaunchFactsFor } from '../../services/acp/acp-engine-descriptors.js';
+import { onEngineAccountChanged } from '../../services/acp/engine-auth-status.js';
 import {
   EngineCredentials,
   registerEngineCredentials,
@@ -54,7 +55,7 @@ import {
 import { MANAGED_INSTALL_DEFINITIONS } from '../../services/engines/managed-install-pins.js';
 import { registerManagedRuntimeInstalls } from '../../services/engines/managed-runtime-installs.js';
 import { FeedbackService } from '../../services/feedback/feedback-service.js';
-import { resolveCanonicalSkillSources } from '../../services/flow/flow-agents-skills-source.js';
+import { operatorSkillSources } from '../../services/flow/flow-agents-skills-source.js';
 import { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -64,6 +65,7 @@ import { scanPluginCommandSkills } from '../../services/plugins/plugin-command-s
 import { FileTreeService } from '../../services/projects/file-tree-service.js';
 import { LayoutService } from '../../services/projects/layout-service.js';
 import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
+import { ProjectPlaces } from '../../services/projects/project-places.js';
 import { ProjectService } from '../../services/projects/project-service.js';
 import { stationShortNames } from '../../services/projects/project-short-names.js';
 import { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
@@ -73,6 +75,7 @@ import {
 } from '../../services/secrets/secret-binding-administration.js';
 import type { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
 import { SshEnvironmentService } from '../../services/ssh/ssh-environment-service.js';
+import { errorMessage } from '../../utils/error-message.js';
 import { NovaSonicProvider } from '../../voice/providers/nova-sonic.js';
 import { VoiceSessionService } from '../../voice/voice-session.js';
 import {
@@ -244,9 +247,6 @@ export function createRuntimeServiceBundle(
   const skillService =
     factories.createSkillService?.(context.configLoader, context.logger) ??
     new SkillService(context.configLoader, context.logger, {
-      // Canonical Flow Agents skills (deliver, plan-work, verify-work, …)
-      // from the installed package become browsable/assignable Station
-      // skills — a read-only source adapter, no copied content (S3 item 3).
       ...(agentPluginLoader
         ? {
             experienceSource: (identity, effect, permission) =>
@@ -261,7 +261,7 @@ export function createRuntimeServiceBundle(
         agentPluginLoader?.listSkillExperiences() ??
         Promise.resolve({ experiences: [], diagnostics: [] }),
       canonicalSources: (composition) => [
-        ...resolveCanonicalSkillSources(),
+        ...operatorSkillSources(),
         ...(agentPluginLoader?.skillSources(composition) ?? []),
       ],
       pluginCommandSource: (projectHomeDir, takenNames) =>
@@ -341,6 +341,9 @@ export function createRuntimeServiceBundle(
         tasks: context.tasks,
         report: (message, meta) => context.logger.warn(message, meta),
       }),
+      new ProjectPlaces(context.projectHomeDir, () =>
+        storageAdapter.listProjects(),
+      ),
     );
 
   const providerService =
@@ -461,6 +464,18 @@ export function createRuntimeServiceBundle(
         ?.enabled !== false,
   );
 
+  const engineChecks = new FileConnectionSmokeEvidenceStore(
+    context.projectHomeDir,
+  );
+  onEngineAccountChanged((connectionId) => {
+    engineChecks.forget(connectionId).catch((error: unknown) => {
+      context.logger.warn('An old engine check could not be removed', {
+        connectionId,
+        error: errorMessage(error),
+      });
+    });
+  });
+
   connectionService = factories.createConnectionService
     ? factories.createConnectionService(
         providerService,
@@ -513,7 +528,7 @@ export function createRuntimeServiceBundle(
         (updates) => context.configLoader.updateAppConfig(updates),
         context.orchestrationEventStore.createCredentialApplicationFactory(),
         runtimeAuthHealthMonitor,
-        new FileConnectionSmokeEvidenceStore(context.projectHomeDir),
+        engineChecks,
         [
           providerService,
           context.configLoader,

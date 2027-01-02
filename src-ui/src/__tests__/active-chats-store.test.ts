@@ -653,14 +653,14 @@ describe('ActiveChatsStore queued follow-up retention (UX audit T3)', () => {
     const store = storeWith(storage);
 
     store.updateChat('agent:q', {
-      queuedMessages: ['x'.repeat(40_000), 'y'.repeat(40_000)],
+      queuedMessages: ['x'.repeat(900_000), 'y'.repeat(900_000)],
     });
     vi.advanceTimersByTime(400);
     expect(store.getSnapshot()['agent:q']?.queuedMessages).toEqual([
-      'y'.repeat(40_000),
+      'y'.repeat(900_000),
     ]);
 
-    store.updateChat('agent:q', { queuedMessages: ['z'.repeat(200_000)] });
+    store.updateChat('agent:q', { queuedMessages: ['z'.repeat(2_000_000)] });
     expect(store.getSnapshot()['agent:q']?.queuedMessages).toHaveLength(1);
   });
 

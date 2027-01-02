@@ -62,6 +62,7 @@ vi.mock('../contexts/NavigationContext', () => ({
 }));
 const scheduler = vi.hoisted(() => ({
   jobs: [] as unknown[],
+  maySetUp: undefined as boolean | undefined,
   conversationTargets: false as boolean | undefined,
   run: vi.fn(),
   toggle: vi.fn(),
@@ -71,6 +72,7 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => previewFlags.on,
 }));
 vi.mock('../hooks/useScheduler', () => ({
+  useSchedulerStatus: () => ({ data: { maySetUp: scheduler.maySetUp } }),
   useSchedulerProviders: () => ({ data: [] }),
   usePreviewSchedule: () => ({ data: [] }),
   useAddJob: () => ({ mutate: vi.fn() }),
@@ -1290,6 +1292,23 @@ describe('the "This chat" card’s Automations section', () => {
     open.mockRestore();
     fireEvent.click(screen.getByRole('button', { name: 'All automations' }));
     expect(navigate).toHaveBeenCalledWith('/automations');
+  });
+
+  test('offers none to somebody whose automation would not run', async () => {
+    scheduler.conversationTargets = true;
+    scheduler.maySetUp = false;
+    schedule = { wakeUps: [], jobProposals: [], jobs: [] };
+    try {
+      mount(
+        <SessionScheduledSection conversationId={CONVERSATION} wrap={wrap} />,
+      );
+      await screen.findByRole('button', { name: 'All automations' });
+      expect(
+        screen.queryByRole('button', { name: 'New automation' }),
+      ).toBeNull();
+    } finally {
+      scheduler.maySetUp = undefined;
+    }
   });
 
   // A host that runs automations in a chat offers one for this chat even

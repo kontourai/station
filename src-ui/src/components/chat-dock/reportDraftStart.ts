@@ -51,7 +51,7 @@ export function reportDraftStart({
   focusChat: (sessionId: string) => void;
   getConnection: () => StationConnection | undefined;
   requestAuth?: () => void;
-  showToast: (message: string) => string;
+  showToast: (message: string, options: { tone: 'info' }) => string;
   upsertToast: (options: ToastOptions) => string;
 }) {
   let firstFinished = false;
@@ -270,6 +270,7 @@ export function reportDraftStart({
               isCurrent()
                 ? message
                 : 'The Station connection changed. Check your chats.',
+              { tone: 'info' },
             );
     },
     onLateResult: (firstChat, note, summary, resultChat, result) => {

@@ -28,6 +28,7 @@ import {
   inboxPlacementStartPort,
   readSessionDispatchFacts,
 } from '../../../runtime/routes/conversation-start-ports.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { memoryContinuationForInbox } from '../memory-exhaustion-continuation.js';
@@ -50,7 +51,11 @@ import { ThreadInboxDelivery } from '../thread-inbox.js';
  * finishes, so every turn is in flight at the restart.
  */
 const makeTempDir = trackTempDirs();
-const OWNER = 'owner-1';
+/**
+ * Each chat's recorded owner is the Station's owner, as for a chat they
+ * started: after a restart Station continues the chat for that owner.
+ */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 
 /**
  * Sessions the engine keeps across Station restarts (a resumable engine):
@@ -139,6 +144,7 @@ function bootAt(
   path: string,
   enabled = true,
   checkCapacity?: () => void,
+  access?: () => 'stands' | 'waits' | 'ended',
 ): Boot {
   const store = new EventStore(path);
   const bus = new EventBus();
@@ -148,10 +154,19 @@ function bootAt(
     eventBus: bus,
     eventStore: store,
     logger: { debug: vi.fn(), warn: vi.fn() },
+    ...(access
+      ? {
+          accessState: access,
+          // No turn here is one Station's own engine saved.
+          recoverDurableTurn: async () => 'not-owned' as const,
+          durableTurnGoesOn: () => false,
+        }
+      : {}),
   });
   const inbox = new ThreadInboxDelivery({
     store: store.threadInboxStore(),
     placementRefusal: (input) => continuation.placementRefusal(input),
+    accessWaits: (userId) => service.ownerAccessState(userId) === 'waits',
     foldEvents: (threadId) =>
       store
         .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
@@ -271,6 +286,7 @@ async function startWork(
   threadId: string,
   origin: TurnDispatchOrigin | 'person',
   task?: { taskId: string; status: TaskStatus; createdAt: string },
+  owner = OWNER,
 ): Promise<void> {
   await boot.service.dispatch(
     {
@@ -278,10 +294,10 @@ async function startWork(
       input: {
         threadId,
         provider: 'claude',
-        metadata: { userId: OWNER },
+        metadata: { userId: owner },
       },
     },
-    { userId: OWNER },
+    { userId: owner },
   );
   if (task) {
     expect(
@@ -302,8 +318,8 @@ async function startWork(
       input: { threadId, input: 'do the work', clientTurnId: randomUUID() },
     },
     origin === 'person'
-      ? { userId: OWNER, clientOrigin: person }
-      : { userId: OWNER },
+      ? { userId: owner, clientOrigin: person }
+      : { userId: owner },
     origin === 'person' || origin === 'unknown'
       ? undefined
       : { dispatchOrigin: origin },
@@ -350,6 +366,37 @@ const continuationsTo = (boot: Boot, threadId: string) =>
   );
 
 describe('continue unattended work after a restart (#4512)', () => {
+  test('a coding engine’s work for a Station the owner is still asked about is closed at the restart, and goes on once after the answer', async () => {
+    const path = join(makeTempDir('station-restart-asked-'), 'o.sqlite');
+    let access: 'stands' | 'waits' = 'stands';
+    const first = bootAt(path, true, undefined, () => access);
+    first.service.initialize();
+    await first.service.whenInterruptedTurnsRecovered();
+    await startWork(first, 'asked', 'delegation', undefined, 'station:asked');
+    await first.restart();
+
+    access = 'waits';
+    const next = bootAt(path, true, undefined, () => access);
+    next.service.initialize();
+    const turns = await next.service.whenInterruptedTurnsRecovered();
+    expect(turns).toMatchObject([{ threadId: 'asked' }]);
+    // Nothing runs, so nothing reads as working while the owner is asked.
+    expect(next.service.hasActiveTurn('asked')).toBe(false);
+    expect(next.continuation.continueRecovered(turns)).toMatchObject([
+      { kind: 'queued' },
+    ]);
+    await next.inbox.idle();
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(continuationsTo(next, 'asked')).toHaveLength(0);
+
+    access = 'stands';
+    await vi.waitFor(() =>
+      expect(continuationsTo(next, 'asked')).toHaveLength(1),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(continuationsTo(next, 'asked')).toHaveLength(1);
+  });
+
   test.each([
     'available',
     'canceled',

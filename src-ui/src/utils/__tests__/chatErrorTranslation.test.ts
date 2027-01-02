@@ -500,6 +500,22 @@ describe('translateChatError', () => {
     expect(result.hint).toBeTruthy();
   });
 
+  test('a provider that went away is named, and Send again is said to ask once more', () => {
+    for (const code of ['station_agent_turn_failed', undefined]) {
+      const input = { message: 'The model provider stopped answering.', code };
+      expect(
+        translateChatError({ ...input, providerName: 'Ollama' }),
+      ).toMatchObject({
+        title: 'This answer was cut off',
+        body: 'Ollama stopped answering.',
+        hint: 'Send again asks the same question once more.',
+      });
+      expect(translateChatError(input).body).toBe(
+        'The model provider stopped answering.',
+      );
+    }
+  });
+
   it("classifies the station-agent adapter's retriable turn failure by code, with a retry hint and no invented cause", () => {
     const result = translateChatError({
       message: 'The response stream failed.',
@@ -905,10 +921,20 @@ describe('model refusal (model_not_advertised)', () => {
       "ACP model value unsupported: connection 'opencode' did not advertise 'gpt-6.1-sol' for this session.",
   };
 
+  it('preserves an unknown selector in full when the engine refuses it', () => {
+    const id = `custom-${'a'.repeat(80)}`;
+    const message = refusal.message.replace('gpt-6.1-sol', id);
+    expect(translateChatError({ ...refusal, message }).body).toBe(
+      `${message} Nothing was sent.`,
+    );
+  });
+
   it('is deterministic and names nothing as started: not retryable, no "temporary" hint', () => {
     const translated = translateChatError(refusal);
     expect(translated.title).toBe("This engine doesn't offer that model");
-    expect(translated.body).toBe(`${refusal.message} Nothing was sent.`);
+    expect(translated.body).toBe(
+      "ACP model value unsupported: connection 'opencode' did not advertise 'GPT 6.1 Sol' for this session. Nothing was sent.",
+    );
     expect(translated.hint).toContain('Choose a model this engine offers');
     expect(translated.hint).toContain('send again');
     // The conversation continues in a successor session: not a terminal chat.
@@ -993,4 +1019,36 @@ test('a message that waited too long for the agents says so, and can be sent aga
   expect(told.body).toContain('was not sent');
   expect(told.hint).toBe('Retry sends it.');
   expect(told.retryable).not.toBe(false);
+});
+
+test('an engine that gave no answer, or can’t run, is named in the server’s own words', () => {
+  const silent = translateChatError({
+    status: 400,
+    code: 'engine_no_answer',
+    message:
+      'Codex has not answered yet. Station goes on asking, so try again in a moment. Nothing was sent.',
+  });
+  expect(silent.title).toBe('The engine hasn’t answered yet');
+  expect(silent.body).toContain('Codex has not answered yet.');
+  expect(silent.retryable).not.toBe(false);
+
+  const missing = translateChatError({
+    status: 400,
+    code: 'engine_not_ready',
+    message:
+      'Codex is not ready. Codex CLI (codex-cli) is missing: Install Codex. Nothing was sent.',
+  });
+  expect(missing.title).toBe('The engine can’t start yet');
+  expect(missing.body).toContain('Install Codex');
+  expect(missing.signIn).toBeUndefined();
+
+  // One that only needs its login offers just that.
+  expect(
+    translateChatError({
+      status: 400,
+      code: 'engine_not_ready',
+      message:
+        'Codex is not ready. Codex login (codex-auth) is missing: Sign in to Codex. Nothing was sent.',
+    }),
+  ).toMatchObject({ title: 'Codex needs you to sign in', signIn: true });
 });

@@ -11,6 +11,10 @@ import {
   describeDeviceScope,
   partitionPairedDevices,
 } from '../../core/deviceActivity';
+import {
+  asksWhoseBeforeDeleting,
+  waitingForOwner,
+} from '../../core/deviceOwnerRequests';
 import { DeviceScopeEditor } from './DeviceScopeEditor';
 
 interface PairedDeviceListProps {
@@ -18,7 +22,7 @@ interface PairedDeviceListProps {
   /** Passed in rather than read here so labels re-render on the owner's tick. */
   now: number;
   onRevoke: (device: PairedDevice) => void;
-  onRemoveRevoked: (device: PairedDevice) => void;
+  onRemoveRevoked: (device: PairedDevice, wasMine?: boolean) => void;
   /** station#3816: apply a new scope to a live device. */
   onChangeScope: (
     device: PairedDevice,
@@ -43,7 +47,7 @@ function DeviceRow({
   device: PairedDevice;
   now: number;
   onRevoke: (device: PairedDevice) => void;
-  onRemoveRevoked: (device: PairedDevice) => void;
+  onRemoveRevoked: (device: PairedDevice, wasMine?: boolean) => void;
   onChangeScope: (
     device: PairedDevice,
     scope: PairingScope[],
@@ -58,6 +62,7 @@ function DeviceRow({
   // station#3816: the scope editor and the revoke confirm are mutually
   // exclusive — one question at a time in a row this small.
   const [editingScope, setEditingScope] = useState(false);
+  const [askingWhose, setAskingWhose] = useState(false);
   const activity = describeDeviceActivity(device, now);
   const provenance = describeDeviceProvenance(device);
   const accountBinding = describeDeviceAccountBinding(device);
@@ -72,6 +77,7 @@ function DeviceRow({
   // station#3845: what this device can delegate NOW, not what it was minted
   // for — its scope is editable, so the claim has to be re-derived.
   const delegation = describeDelegationStanding(device);
+  const waiting = waitingForOwner(device);
 
   return (
     <div className="station-connect-row station-connect-row--static">
@@ -103,8 +109,10 @@ function DeviceRow({
           )}
           {device.revokedAt === null &&
             !device.suspended &&
-            !device.connectedClients && (
-              <span className="station-connect-chip">Has access</span>
+            (waiting !== undefined || !device.connectedClients) && (
+              <span className="station-connect-chip">
+                {waiting ?? 'Has access'}
+              </span>
             )}
         </div>
         <div className="station-connect-row__meta">
@@ -144,15 +152,18 @@ function DeviceRow({
             </>
           ) : editingScope ? null : (
             <>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setEditingScope(true)}
-                aria-label={`Change access for ${device.name}`}
-                className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
-              >
-                Change access
-              </button>
+              {/* Its question comes first; what it may do is asked after. */}
+              {!(waiting && device.viewerCanAnswerOwner) && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setEditingScope(true)}
+                  aria-label={`Change access for ${device.name}`}
+                  className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
+                >
+                  Change access
+                </button>
+              )}
               <button
                 type="button"
                 disabled={busy}
@@ -165,18 +176,53 @@ function DeviceRow({
             </>
           )}
         </div>
-      ) : (
+      ) : askingWhose ? null : (
         <div className="station-connect-row__actions station-connect-row__actions--static">
           <button
             type="button"
             disabled={busy}
-            onClick={() => onRemoveRevoked(device)}
+            onClick={() =>
+              asksWhoseBeforeDeleting(device)
+                ? setAskingWhose(true)
+                : onRemoveRevoked(device)
+            }
             aria-label={`Remove the record for ${device.name}`}
             className="station-connect-btn station-connect-btn--secondary station-connect-btn--inline"
           >
             Remove record
           </button>
         </div>
+      )}
+      {askingWhose && (
+        <fieldset className="station-connect-whose">
+          <legend>Was this your device?</legend>
+          <p className="station-connect-row__meta">
+            If it was, its older chats stay yours. If not, you can’t open them
+            any more. You can’t change this later.
+          </p>
+          <div className="station-connect-footer">
+            {(
+              [
+                ['It was mine', () => onRemoveRevoked(device, true)],
+                ['Somebody else’s', () => onRemoveRevoked(device)],
+                ['Cancel', undefined],
+              ] as const
+            ).map(([label, remove]) => (
+              <button
+                key={label}
+                type="button"
+                disabled={busy}
+                className="station-connect-btn station-connect-btn--secondary"
+                onClick={() => {
+                  setAskingWhose(false);
+                  remove?.();
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
       )}
       {editingScope && device.revokedAt === null && (
         <DeviceScopeEditor

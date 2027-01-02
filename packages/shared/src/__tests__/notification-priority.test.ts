@@ -125,6 +125,7 @@ describe('notification-priority classifyNotificationCategory', () => {
       'needs-input',
     );
     expect(classifyNotificationCategory('job-failure')).toBe('failed');
+    expect(classifyNotificationCategory('job-interrupted')).toBe('failed');
     expect(classifyNotificationCategory('pairing-request')).toBe('needs-input');
     expect(classifyNotificationCategory('job-missed')).toBe('failed');
     expect(classifyNotificationCategory('scheduler-unhealthy')).toBe('failed');

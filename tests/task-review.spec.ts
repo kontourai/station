@@ -43,16 +43,16 @@ const plan =
 async function writePlan(page: Page, desired: string) {
   await page.getByRole('tab', { name: 'Plan', exact: true }).click();
   const editor = page.getByRole('region', { name: 'Task room editor' });
-  await editor.getByRole('button', { name: 'Edit brief', exact: true }).click();
+  await editor.getByRole('button', { name: 'Edit plan', exact: true }).click();
   const input = editor.getByRole('textbox', {
-    name: 'Task brief',
+    name: 'Plan',
     exact: true,
   });
   await expect(input).toBeEditable();
   await input.click();
   await input.fill(desired);
   await expect(input).toHaveValue(desired);
-  await editor.getByRole('button', { name: 'View brief', exact: true }).click();
+  await editor.getByRole('button', { name: 'View plan', exact: true }).click();
   await expect(
     editor.getByRole('status').filter({ hasText: /^Saved$/ }),
   ).toHaveText('Saved', {
@@ -88,17 +88,29 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       });
     }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-    const [reviewResponse] = await Promise.all([
+    const [reviewResponse, screenResponse] = await Promise.all([
       page.waitForResponse(
         (response) =>
           /\/api\/tasks\/[^/]+\/review$/.test(
             new URL(response.url()).pathname,
           ) && response.request().method() === 'GET',
       ),
+      prefix === 'screens'
+        ? page.waitForResponse(
+            (response) =>
+              /\/api\/tasks\/[^/]+\/review\/captures\/[^/]+\/content$/.test(
+                new URL(response.url()).pathname,
+              ) && response.request().method() === 'GET',
+          )
+        : undefined,
       page.goto(reviewUrl),
     ]);
     expect(reviewResponse.ok()).toBe(true);
     await reviewResponse.finished();
+    if (screenResponse) {
+      expect(screenResponse.ok()).toBe(true);
+      expect(await screenResponse.finished()).toBeNull();
+    }
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.getByRole('article', { name: /^Thread \d+$/ }).first(),
@@ -159,7 +171,7 @@ async function shots(page: Page, testInfo: TestInfo, prefix: string) {
       const probes = [
         ['Review tab', page.getByRole('tab', { name: 'Review', exact: true })],
         ['Share', page.getByRole('button', { name: 'Share', exact: true })],
-        ['Brief', page.getByRole('button', { name: 'Brief', exact: true })],
+        ['Summary', page.getByRole('button', { name: 'Summary', exact: true })],
         ...(await page
           .locator('.review-evidence .review-chip, .review-image .review-chip')
           .all()
@@ -263,7 +275,18 @@ async function clipShots(page: Page, testInfo: TestInfo, reviewUrl: string) {
       ]);
       expect(saved.ok()).toBe(true);
     }
-    await page.goto(reviewUrl);
+    // The Review list can arrive while the selected Plan is still loading.
+    const planPath = `/api${new URL(reviewUrl).pathname}/review/items/plan/`;
+    const [planResponse] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          response.request().method() === 'GET' &&
+          new URL(response.url()).pathname.startsWith(planPath),
+      ),
+      page.goto(reviewUrl),
+    ]);
+    expect(planResponse.ok()).toBe(true);
+    expect(await planResponse.finished()).toBeNull();
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     await expect(
       page.locator('.task-review .review-document__markdown'),
@@ -1085,9 +1108,23 @@ syncBuiltinESMExports();
       await expect(session.getByRole('option')).toHaveText(
         `127.0.0.1:${address.port}`,
       );
-      await capture
-        .getByRole('button', { name: 'Capture Screen', exact: true })
-        .click();
+      const captureScreen = async () => {
+        // Opening Appearance to photograph the Timeline cancels pending saves.
+        const [saved] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname ===
+                `/api/tasks/${taskId}/review/captures`,
+          ),
+          capture
+            .getByRole('button', { name: 'Capture Screen', exact: true })
+            .click(),
+        ]);
+        expect(saved.status()).toBe(201);
+        expect(await saved.finished()).toBeNull();
+      };
+      await captureScreen();
       const image = page
         .getByRole('region', { name: 'Screen review' })
         .getByRole('img');
@@ -1141,9 +1178,7 @@ syncBuiltinESMExports();
           await page
             .getByRole('button', { name: 'Capture', exact: true })
             .click();
-          await capture
-            .getByRole('button', { name: 'Capture Screen', exact: true })
-            .click();
+          await captureScreen();
         }
         await timelineShots(page, info);
       }

@@ -126,6 +126,36 @@ function resolved(requestId: string, status: string) {
 }
 
 describe('#3390 live input request record', () => {
+  test('the live transcript keeps the question when another device answers it', () => {
+    const prompt = 'Should climbs under 5 m count?';
+    handleRequestOpenedEvent(
+      'http://localhost:0',
+      opened('climbs', {
+        inputRequest: {
+          ...form,
+          source: 'harness:claude',
+          requester: 'Claude',
+          message: 'The agent has questions for you',
+          body: {
+            kind: 'form',
+            fields: [
+              { name: 'height', kind: 'string', title: prompt, required: true },
+            ],
+          },
+        },
+      }),
+    );
+    handleRequestResolvedEvent(resolved('climbs', 'approved'));
+    expect(shellRecords()).toMatchObject([
+      {
+        requester: 'Claude Code',
+        message: prompt,
+        questions: [prompt],
+        outcome: 'accepted',
+      },
+    ]);
+  });
+
   test('a form opens pending in the streaming shell and records an answer given elsewhere', () => {
     handleRequestOpenedEvent(
       'http://localhost:0',

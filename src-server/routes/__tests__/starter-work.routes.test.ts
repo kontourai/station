@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { TEST_AUTHOR } from '../../__test-utils__/task-change-author.js';
 import {
   StarterWorkPrerequisiteError,
   StarterWorkTargetError,
@@ -13,6 +14,7 @@ import { createStarterWorkRoutes } from '../starter-work.js';
 /** The launching request's principal; these tests launch as one caller. */
 const STARTER_ROUTE_OPTIONS = {
   ownerForRequest: () => ({ ownerUserId: 'owner-1' }),
+  authorForRequest: () => TEST_AUTHOR,
 };
 
 function registry() {

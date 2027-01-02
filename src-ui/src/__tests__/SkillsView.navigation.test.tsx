@@ -314,7 +314,9 @@ test('a failed Create retains the dirty draft and its exit protection', async ()
   fillNewSkill();
   fireEvent.click(screen.getByRole('button', { name: 'Create' }));
   await waitFor(() =>
-    expect(showToastMock).toHaveBeenCalledWith('Try again in a moment.'),
+    expect(showToastMock).toHaveBeenCalledWith('Try again in a moment.', {
+      tone: 'error',
+    }),
   );
   expect(navigationStore.getSnapshot().pathname).toBe('/skills/new');
   expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
@@ -495,7 +497,9 @@ test('removing a filtered skill preserves the query and returns keyboard focus t
   await requestRemoval();
   await act(async () => removal.resolve());
   await waitFor(() =>
-    expect(showToastMock).toHaveBeenCalledWith('Skill removed'),
+    expect(showToastMock).toHaveBeenCalledWith('Skill removed', {
+      tone: 'success',
+    }),
   );
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));
   await act(
@@ -523,6 +527,7 @@ test('a refused removal preserves the filtered selection and its retry trigger',
   await waitFor(() =>
     expect(showToastMock).toHaveBeenCalledExactlyOnceWith(
       'The skill could not be removed.',
+      { tone: 'error' },
     ),
   );
   await waitFor(() => expect(queryClient.isMutating()).toBe(0));

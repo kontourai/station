@@ -16,6 +16,7 @@ import { EventEmitter } from 'node:events';
 import { isRecord } from './ndjson.ts';
 import {
   BOOT_STEP_LIMIT_MAX_MS,
+  CORE_PORT_TAKEN_EXIT_CODE,
   CORE_STARTUP_REFUSED_EXIT_CODE,
   type GenerationState,
   type GenerationStatus,
@@ -27,6 +28,7 @@ import {
   MAX_LISTENER_SPARES,
   RESTART_DEFAULTS,
   type RestartPolicy,
+  type StartStep,
   type SupervisorEvent,
   type SupervisorState,
   type SupervisorToCoreMessage,
@@ -125,7 +127,7 @@ export interface GenerationManagerOptions {
   /** A generation started while none served, and did not come to serve. */
   onFailedStart?: (failed: FailedStart) => void;
   /** A start moved on; the step may take this long, if it said so. */
-  onStartProgress?: (limitMs: number | undefined) => void;
+  onStartProgress?: (limitMs: number | undefined, at?: StartStep) => void;
   /**
    * A service: failed starts never end the supervisor. It pauses longer, and
    * what serves the page stays up to say why.
@@ -133,6 +135,11 @@ export interface GenerationManagerOptions {
   keepTrying?: boolean;
   /** How long to pause after a failed start, at least. */
   pauseAfterFailedStart?: () => number;
+  /**
+   * How long a start may stand still while nothing serves, given the usual
+   * time (`timeToStandStill`).
+   */
+  timeToStandStill?: (usualMs: number) => number;
   /** A generation serves: earlier failed starts are over. */
   onServing?: () => void;
   /** Called once when crash restarts exceed the failure budget. */
@@ -841,16 +848,17 @@ export class GenerationManager {
       gen.bootSteps.add(step);
       this.log(`generation ${gen.id} start: ${step}`);
     }
-    gen.boot = {
+    const at: StartStep = {
       step,
       ...(done === undefined ? {} : { done }),
       ...(total === undefined ? {} : { total }),
     };
+    gen.boot = at;
     const limit = count(message.limitMs);
     const bounded =
       limit === undefined ? undefined : Math.min(limit, BOOT_STEP_LIMIT_MAX_MS);
     gen.extendBoot?.(bounded);
-    this.options.onStartProgress?.(bounded);
+    this.options.onStartProgress?.(bounded, at);
   }
 
   /** Protocol 1.3: relays a granted generation's workload request to the host. */
@@ -1016,6 +1024,19 @@ export class GenerationManager {
     }
   }
 
+  /**
+   * More than the usual time is named to whoever watches the clock too: an
+   * update would otherwise go back while this start still has time.
+   */
+  private timeForStart(usualMs: number): number {
+    const ms = this.options.timeToStandStill?.(usualMs) ?? usualMs;
+    if (ms > usualMs) {
+      this.log(`giving this start ${ms}ms, after one that ran out of time`);
+      this.options.onStartProgress?.(ms);
+    }
+    return ms;
+  }
+
   /** Launches one generation; a terminal refusal is distinct from a retryable failure. */
   private async launchActive(
     entry: string,
@@ -1025,15 +1046,12 @@ export class GenerationManager {
     const parked = await this.waitForDeadline(
       gen,
       'parked',
-      this.handoffConfig.bootParkTimeoutMs,
+      this.timeForStart(this.handoffConfig.bootParkTimeoutMs),
     );
     if (parked === 'ok' && !this.stopping) {
+      const readyMs = this.timeForStart(this.handoffConfig.readinessTimeoutMs);
       this.promote(gen);
-      const ready = await this.waitForDeadline(
-        gen,
-        'serving',
-        this.handoffConfig.readinessTimeoutMs,
-      );
+      const ready = await this.waitForDeadline(gen, 'serving', readyMs);
       if (ready === 'ok' && !this.stopping) {
         this.trial = null;
         return gen;
@@ -1050,11 +1068,15 @@ export class GenerationManager {
       this.options.onFailedStart?.({
         reason: refused
           ? 'refused'
-          : endedItself
-            ? 'exited'
-            : parked === 'ok'
-              ? 'stood-still'
-              : 'never-loaded',
+          : gen.exitCode === CORE_PORT_TAKEN_EXIT_CODE
+            ? 'port-taken'
+            : endedItself
+              ? 'exited'
+              : parked === 'ok'
+                ? 'stood-still'
+                : 'never-loaded',
+        // An end by a signal, such as for want of memory, is not its own.
+        ...(endedItself && gen.exitCode ? { code: gen.exitCode } : {}),
         ...gen.boot,
       });
     if (refused) {

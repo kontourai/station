@@ -49,6 +49,22 @@ describe('device pairing request actions (#765 D5)', () => {
     );
   });
 
+  it.each([false, true])(
+    'keeps the explicit login answer on the wire (%s)',
+    async (bindVerifiedIdentity) => {
+      authenticatedFetchMock.mockResolvedValue(
+        new Response(null, { status: 200 }),
+      );
+      await confirmDevicePairingRequest(
+        { requestId: 'req-1', matchNumber: '482913', bindVerifiedIdentity },
+        'http://station.test',
+      );
+      expect(JSON.parse(authenticatedFetchMock.mock.calls[0]![1].body)).toEqual(
+        { matchNumber: '482913', bindVerifiedIdentity },
+      );
+    },
+  );
+
   it('reports passkey review as pending rather than completed', async () => {
     authenticatedFetchMock.mockResolvedValue(
       new Response(

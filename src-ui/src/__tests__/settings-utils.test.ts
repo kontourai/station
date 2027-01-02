@@ -214,7 +214,7 @@ describe('settings utils', () => {
       expect(deviceSettingsStore.get('theme')).toBe('light');
       expect(deviceSettingsStore.get('inboxSections')).toEqual({
         snoozed: false,
-        earlier: false,
+        earlier: true,
       });
     });
 

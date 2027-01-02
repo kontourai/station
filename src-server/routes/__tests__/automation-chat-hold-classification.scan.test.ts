@@ -69,7 +69,7 @@ const PERSON_APPROVES =
 
 /** Every Station Control tool. */
 const STATION_CONTROL_TOOLS: Record<string, Row> = {
-  // Devices, agents, skills, appearance, personal boards.
+  // Devices, agents, skills, appearance.
   request_device_agent_access: exempt(NO_CHAT),
   device_list: exempt(NO_CHAT),
   device_open: exempt(NO_CHAT),
@@ -103,9 +103,6 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   record_skill_outcome: exempt(NO_CHAT),
   get_appearance: exempt(NO_CHAT),
   propose_appearance: exempt(NO_CHAT),
-  list_personal_boards: exempt(NO_CHAT),
-  get_personal_board: exempt(NO_CHAT),
-  propose_personal_board: exempt(NO_CHAT),
 
   // Chats.
   list_conversations: exempt(STATE_ONLY),
@@ -312,6 +309,7 @@ const STATION_CONTROL_TOOLS: Record<string, Row> = {
   read_pull_request_guide: exempt(NO_CHAT),
   write_pull_request_guides: exempt(NO_CHAT),
   declare_pull_request: exempt(OWN_ONLY),
+  declare_file: exempt(OWN_ONLY),
   get_task_brief: asks(
     'src-server/services/projects/task-brief-source.ts',
     'automationChatHoldForBrief.current',

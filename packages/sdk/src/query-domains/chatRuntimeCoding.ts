@@ -321,8 +321,14 @@ export interface CodingChanges {
   /** Repositories of their own inside this one, which a commit leaves out. */
   nested?: string[];
   revision: string | null;
-  /** New files the patch leaves out: a credential, a link, one too large. */
+  /** What the patch leaves out: a credential, a link, whatever is too large. */
   undrawn?: string[];
+  /** Why, by path. Absent on an older host. */
+  undrawnReasons?: Record<string, string>;
+  /** How many changed files have a name that is no text, so nobody can choose them. */
+  unnamed?: number;
+  /** Files kept changing during the read: the patch may be a moment old. */
+  changing?: boolean;
   /** Why there is no patch, when the files are known but it cannot be drawn. */
   patchError?: string;
 }
@@ -369,6 +375,9 @@ async function readCodingChanges(
     files: result.data?.files ?? [],
     nested: result.data?.nested ?? [],
     undrawn: result.data?.undrawn ?? [],
+    undrawnReasons: result.data?.undrawnReasons ?? {},
+    unnamed: result.data?.unnamed ?? 0,
+    changing: result.data?.changing === true,
     revision: result.data?.revision ?? null,
   };
 }

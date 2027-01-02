@@ -170,6 +170,12 @@ type Request =
       channelId: string;
       proposalId: string;
     }
+  | {
+      type: 'locate-latest';
+      scope: ProjectTaskRoomScope;
+      channelId: string;
+      limit: number;
+    }
   | { type: 'read-source-seal'; scope: ProjectTaskRoomScope; channelId: string }
   | { type: 'close' };
 if (
@@ -496,6 +502,14 @@ function validRequest(value: unknown): value is Request {
       typeof value.proposalId === 'string' &&
       value.proposalId.length > 0 &&
       value.proposalId.length <= 256
+    );
+  if (value.type === 'locate-latest')
+    return (
+      exactObject(value, ['type', 'scope', 'channelId', 'limit']) &&
+      validScope(value.scope) &&
+      typeof value.channelId === 'string' &&
+      Number.isSafeInteger(value.limit) &&
+      Number(value.limit) > 0
     );
   if (value.type === 'read')
     return (
@@ -1758,23 +1772,40 @@ function locateProposal(
     const identity = readIdentity(room.channel_id, request.proposalId);
     if (!identity || identity.seq <= room.retained_anchor_seq)
       return { kind: 'missing' };
-    const receipt = exactReceipt(identity, room.channel_id);
-    const before =
-      identity.seq > 1 ? historicalReceipt(room, identity.seq - 1) : undefined;
-    if (!receipt || (identity.seq > 1 && !before))
+    if (!exactReceipt(identity, room.channel_id))
       return { kind: 'unavailable' };
-    return {
-      kind: 'located',
-      cursor: {
-        schemaVersion: 'station.project-task-room-cursor/v1',
-        ...checkpoint(room),
-        afterSeq: identity.seq - 1,
-        afterEnvelopeDigest: before?.envelopeDigest ?? null,
-        afterCheckpointDigest:
-          before?.checkpoint.checkpointDigest ??
-          sha(`room-genesis:${room.channel_id}`),
-      },
-    };
+    return cursorAfter(room, identity.seq - 1);
+  } finally {
+    db.exec('COMMIT');
+  }
+}
+function cursorAfter(room: Head, afterSeq: number) {
+  const before = historicalReceipt(room, afterSeq);
+  if (afterSeq > 0 && !before) return { kind: 'unavailable' };
+  return {
+    kind: 'located',
+    cursor: {
+      schemaVersion: 'station.project-task-room-cursor/v1',
+      ...checkpoint(room),
+      afterSeq,
+      afterEnvelopeDigest: before?.envelopeDigest ?? null,
+      afterCheckpointDigest:
+        before?.checkpoint.checkpointDigest ??
+        sha(`room-genesis:${room.channel_id}`),
+    },
+  };
+}
+/** Locate the latest bounded window without scanning from the beginning. */
+function locateLatest(request: Extract<Request, { type: 'locate-latest' }>) {
+  db.exec('BEGIN');
+  try {
+    const room = head(request.scope);
+    if (!room || room.channel_id !== request.channelId)
+      return { kind: 'missing' };
+    return cursorAfter(
+      room,
+      Math.max(room.retained_anchor_seq, room.head_seq - request.limit),
+    );
   } finally {
     db.exec('COMMIT');
   }
@@ -1981,9 +2012,11 @@ async function handleRequest(message: unknown) {
               ? await sealSource(message.request, Number(message.id))
               : message.request.type === 'locate-proposal'
                 ? locateProposal(message.request)
-                : message.request.type === 'read'
-                  ? read(message.request)
-                  : { kind: 'closed' };
+                : message.request.type === 'locate-latest'
+                  ? locateLatest(message.request)
+                  : message.request.type === 'read'
+                    ? read(message.request)
+                    : { kind: 'closed' };
   } catch {
     result = { kind: 'unavailable' };
   }

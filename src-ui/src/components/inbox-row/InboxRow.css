@@ -57,8 +57,8 @@
 }
 
 /* #5398: "Last message may not have arrived" with Check, under the row's
-   status. A flag beside the status, not a status: the caution hue without
-   the act-now pulse, and the row stays in the lane its status gives it. It
+   status. A flag beside the status, not a status: only the person can
+   check it, so its sign is amber like all that needs them, and the row stays in the lane its status gives it. It
    sits outside the row's open button (Check is a control of its own), so it
    is tucked up against the button's last line and starts where its text
    starts. */
@@ -79,6 +79,7 @@
 }
 .inbox-row__flag-glyph {
   flex: 0 0 auto;
+  color: var(--st-warning);
 }
 /* Check meets the touch floor on a phone; on a desktop it stays a line tall. */
 .inbox-row__flag-action {
@@ -199,6 +200,11 @@
 }
 .inbox-row__context::before {
   content: "· ";
+}
+/* The point parts words; with no place to name, only the agent's mark follows. */
+.inbox-row[data-no-place]
+  .inbox-row__context:not(:has(.inbox-row__station))::before {
+  content: none;
 }
 
 /* The project's mark before its name (decorative; the name is the identity):
@@ -354,28 +360,26 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Four coloured meanings (`WorkStatusTone`), each its own colour (C6):
- * act-now is the accent (it is the thing to click), a quiet run is the
- * caution amber, in-motion is the positive green, broken is the error red.
- * Everything else stays neutral. Attention and caution used to share the
- * amber, so "needs you" and "might be stuck" read as one. */
-/* Action fills do not guarantee text contrast on the selected row. */
+/* Three coloured meanings (`WorkStatusTone`), each its own colour (C6):
+ * what needs the person is amber, here as on Home and in the Inbox, in-motion
+ * is the positive green, broken is the error red. A colour theme moves the
+ * accent, so none of them is the accent. Everything else is neutral, a quiet
+ * or cut-off run too: its word and clock say it, and nobody has to act.
+ * The word of what needs the person stays in the text colour, which reads on
+ * a selected row; its sign carries the amber. */
 .inbox-row__status[data-tone="attention"] .inbox-row__word {
   color: var(--k-text);
 }
 
 .inbox-row__status[data-tone="attention"] .inbox-row__status-glyph,
 .inbox-row__slim-status[data-tone="attention"] {
-  color: var(--accent-primary);
+  color: var(--st-warning);
 }
 
 .inbox-row__status[data-tone="caution"] .inbox-row__word,
 .inbox-row__status[data-tone="caution"] .inbox-row__status-glyph,
-.inbox-row__slim-status[data-tone="caution"],
-.inbox-row__flag {
-  /* The kit's caution, as on every newer surface (Cut off on a child card),
-     so one caution reads in one colour everywhere. */
-  color: var(--k-caution);
+.inbox-row__slim-status[data-tone="caution"] {
+  color: var(--k-text-muted);
 }
 
 .inbox-row__status[data-tone="active"] .inbox-row__word,
@@ -636,7 +640,6 @@
 /* The row, not the open button, carries the hover/current treatment here:
  * the actions are a sibling of the button, so a button-only highlight
  * stopped short of them and read as a second, unrelated control. */
-.inbox-row--touch:has(.inbox-row__open:hover),
 .inbox-row--touch:has(.inbox-row__open:focus-visible),
 .inbox-row--touch.is-current,
 .inbox-row--hover:has(> .inbox-row__flag):has(.inbox-row__open:hover),
@@ -644,6 +647,14 @@
 .inbox-row--hover.is-current:has(> .inbox-row__flag) {
   border-color: var(--border-secondary);
   background: var(--bg-tertiary);
+}
+
+/* A finger leaves its hover on the row it touched last. */
+@media (hover: hover) {
+  .inbox-row--touch:has(.inbox-row__open:hover) {
+    border-color: var(--k-line-strong);
+    background: var(--k-panel-raised);
+  }
 }
 
 .inbox-row--touch.is-current,
@@ -750,6 +761,11 @@
   -webkit-box-orient: vertical;
   white-space: normal;
 }
+/* A title that may wrap is sized as it is drawn. Kept for its bold rendering,
+   the second line stood empty under many a read one. */
+.inbox-row--card.inbox-row--touch .inbox-row__title[data-title]::after {
+  font-weight: inherit;
+}
 
 .inbox-row-family {
   min-width: 0;
@@ -817,8 +833,12 @@
   height: 12px;
 }
 
+/* What slides under stays inside the row. The unread dot hangs beside it, so
+   the row is cut that much further out. */
 .inbox-row--swipe {
-  overflow: hidden;
+  clip-path: inset(
+    0 0 0 calc(-1 * var(--inbox-row-unread-dot)) round var(--k-radius-md)
+  );
   touch-action: pan-y;
   min-height: 76px;
 }
@@ -903,9 +923,17 @@
   font-size: var(--k-text-sm);
 }
 
+.inbox-row__open[data-context-menu-open],
+.inbox-row:has(
+    > .inbox-row__actions [aria-haspopup="menu"][aria-expanded="true"]
+  )
+  > .inbox-row__open,
 .inbox-row.is-current .inbox-row__open {
   background: color-mix(in srgb, var(--st-accent) 14%, var(--k-panel));
   border-color: color-mix(in srgb, var(--k-action) 60%, var(--k-line));
+}
+
+.inbox-row.is-current .inbox-row__open {
   box-shadow: inset 3px 0 0 var(--k-action);
 }
 .inbox-row__time {
@@ -1065,11 +1093,8 @@
 }
 /* The status column takes the row's own two lines instead of stacking by
    itself: the status centres on the title's first line and the time sits on
-   the project line, at every title length. The Task preview row puts its
-   column on one line and keeps the stack. */
-.inbox-row:not(.inbox-row--task-preview)
-  .inbox-row__open
-  > .inbox-row__status-column {
+   the project line, at every title length. */
+.inbox-row.inbox-row .inbox-row__open > .inbox-row__status-column {
   grid-template-rows: subgrid;
   align-items: center;
   gap: 0;
@@ -1077,7 +1102,7 @@
 /* Every status ends on the row's edge. One too long for the column wraps,
    still ending there, with the mark directly before its first line: the
    status is text here, not a flex row, so the mark stays with the words. */
-.inbox-row:not(.inbox-row--task-preview)
+.inbox-row.inbox-row
   .inbox-row__open
   > .inbox-row__status-column
   > .inbox-row__status {
@@ -1087,7 +1112,7 @@
   padding-block-start: max(0px, calc((var(--inbox-row-title-line) - 1lh) / 2));
   text-align: end;
 }
-.inbox-row--card.inbox-row--touch:not(.inbox-row--task-preview)
+.inbox-row.inbox-row--card.inbox-row--touch
   .inbox-row__open
   > .inbox-row__status-column
   > .inbox-row__status {
@@ -1096,13 +1121,13 @@
     1.35
   );
 }
-.inbox-row:not(.inbox-row--task-preview)
+.inbox-row.inbox-row
   .inbox-row__open
   > .inbox-row__status-column
   .inbox-row__status-glyph {
   vertical-align: middle;
 }
-.inbox-row:not(.inbox-row--task-preview)
+.inbox-row.inbox-row
   .inbox-row__open:has(> .inbox-row__status-column)
   > .inbox-row__project-line {
   align-self: center;
@@ -1219,28 +1244,8 @@
   vertical-align: -2px;
 }
 
-.inbox-row.inbox-row--task-preview
-  .inbox-row__open:has(.inbox-row__status-column)
-  > .inbox-row__title {
-  grid-row: 2;
-}
-
-.inbox-row--task-preview .inbox-row__project-line {
-  grid-row: 1;
-}
-
-.inbox-row--task-preview .inbox-row__status-column {
-  grid-row: 2;
-}
-
-.inbox-row__task-kind {
-  grid-column: 2;
-  grid-row: 1;
-  justify-self: end;
-}
-
-.inbox-row.inbox-row--task-attention {
-  display: block;
+.chat-row > :is(.inbox-row__task-attention-details, .inbox-row__question-link) {
+  grid-column: 1 / -1;
 }
 
 .inbox-row__task-attention-details {

@@ -1,0 +1,15 @@
+{
+  "revision": "faeff2b3a8dfaac502e4b25b976fca7a7459a5bf",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"A page that waits for its owner, or could not learn who is using it, now asks beside the page when its event stream returns and is rebuilt only for another answer. A confirmed page still doesn't ask again. What this page says about reconnecting and refreshing still holds.","inputs":["docs/design/notification-delivery.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"A page that waits for its owner, or could not learn who is using it, now asks beside the page when its event stream returns and is rebuilt only for another answer. A confirmed page still doesn't ask again. What this page says about reconnecting and refreshing still holds.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"A page that waits for its owner, or could not learn who is using it, now asks beside the page when its event stream returns and is rebuilt only for another answer. A confirmed page still doesn't ask again. What this page says about reconnecting and refreshing still holds.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"A page that waits for its owner, or could not learn who is using it, now asks beside the page when its event stream returns and is rebuilt only for another answer. A confirmed page still doesn't ask again. What this page says about reconnecting and refreshing still holds.","inputs":["docs/patterns/frontend.md","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"A page that waits for its owner, or could not learn who is using it, now asks beside the page when its event stream returns and is rebuilt only for another answer. A confirmed page still doesn't ask again. What this page says about reconnecting and refreshing still holds.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/AuthorityQueryContext.tsx"]}
+  ]
+}

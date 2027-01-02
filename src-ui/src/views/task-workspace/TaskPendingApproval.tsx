@@ -57,7 +57,7 @@ function ExecutionApprovals({
         transcript.events.filter(
           (event) => event.threadId === session.threadId,
         ),
-      ).filter((request) => request.requestKind === 'approval'),
+      ),
     [transcript.events, session.threadId],
   );
   return (

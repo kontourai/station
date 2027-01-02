@@ -79,6 +79,8 @@ import {
   nativeStationControlToolCatalog,
 } from './station-control-native-tools.js';
 import { createNativeStationKnowledgeTools } from './station-knowledge-native-tools.js';
+import { callAgentTool, callAgentToolWithForm } from './tool-call-deadline.js';
+import { trackToolCall } from './tool-calls-under-way.js';
 import {
   describeLoaderFailure,
   isLoaderProgrammingFailure,
@@ -282,8 +284,8 @@ function toolServerOpener(
         throw error;
       }
     },
-    check: async (connection, timeoutMs) => {
-      const tools = await connection.readTools?.(timeoutMs);
+    check: async (connection, timeoutMs, whileBusy) => {
+      const tools = await connection.readTools?.(timeoutMs, { whileBusy });
       if (tools) connection.tools = tools;
       return connection.isUsable?.() !== false;
     },
@@ -1073,7 +1075,7 @@ function createPrincipalScopedMCPTools(
       tool,
       logger,
       false,
-      async (args, route) => {
+      async (args, route, signal) => {
         const provider = await selectProvider();
         const connection = await principalScopedConnection(
           custody,
@@ -1089,7 +1091,13 @@ function createPrincipalScopedMCPTools(
             ).catch(() => undefined);
           },
         );
-        return callToolWithRoute(connection, tool.originalName, args, route);
+        return callToolWithRoute(
+          connection,
+          tool.originalName,
+          args,
+          route,
+          signal,
+        );
       },
     ),
   );
@@ -1178,11 +1186,27 @@ function callToolWithRoute(
   name: string,
   args: Record<string, unknown> | undefined,
   route: MCPElicitationRoute | undefined,
+  signal?: AbortSignal,
 ): Promise<unknown> {
-  const run = () => connection.client.callTool({ name, arguments: args ?? {} });
-  return route && connection.withElicitationRoute
-    ? connection.withElicitationRoute(route, run)
-    : run();
+  return trackToolCall(connection, () => {
+    const withElicitationRoute =
+      connection.withElicitationRoute?.bind(connection);
+    if (!route || !withElicitationRoute)
+      return callAgentTool(connection.client, name, args ?? {}, signal);
+    const run = (answer: MCPElicitationRoute, wire?: AbortSignal) =>
+      callAgentTool(connection.client, name, args ?? {}, wire, {
+        route: answer,
+        withElicitationRoute,
+      });
+    return signal ? callAgentToolWithForm(route, signal, run) : run(route);
+  });
+}
+
+interface ToolTurnOptions {
+  elicitation?: unknown;
+  abortController?: { signal?: AbortSignal };
+  abortSignal?: AbortSignal;
+  toolContext?: { abortSignal?: AbortSignal };
 }
 
 function toStationMCPTool(
@@ -1193,13 +1217,18 @@ function toStationMCPTool(
   execute?: (
     args: Record<string, unknown>,
     route: MCPElicitationRoute | undefined,
+    signal?: AbortSignal,
   ) => Promise<unknown>,
 ): Tool<any> {
   const call =
     execute ??
     (connection
-      ? (args: Record<string, unknown>, route?: MCPElicitationRoute) =>
-          callToolWithRoute(connection, tool.originalName, args, route)
+      ? (
+          args: Record<string, unknown>,
+          route?: MCPElicitationRoute,
+          signal?: AbortSignal,
+        ) =>
+          callToolWithRoute(connection, tool.originalName, args, route, signal)
       : undefined);
   if (!call) throw new Error('An MCP tool needs a connection or an executor.');
   const declaredReplay = isNativeStationControl
@@ -1219,18 +1248,25 @@ function toStationMCPTool(
     _meta: tool._meta,
     ui: tool.ui,
     execute: async (args: Record<string, unknown>, execOptions?: unknown) => {
+      const options = execOptions as ToolTurnOptions | undefined;
+      const signal =
+        options?.abortController?.signal ??
+        options?.abortSignal ??
+        options?.toolContext?.abortSignal;
       try {
         // #3284: the executor runs the call with the turn's route on the
         // connection it actually uses (a per-person connection is chosen per
         // call), so a form the server sends reaches this turn.
         const route = isNativeStationControl
           ? undefined
-          : turnElicitationRoute(execOptions);
-        const result = await call(args, route);
+          : turnElicitationRoute(options?.elicitation, signal);
+        const result = await call(args, route, signal);
         return isNativeStationControl
           ? result
           : requireToolServerResult(result, 'tool-call', tool.serverId, logger);
       } catch (error) {
+        if (!isNativeStationControl && signal?.aborted)
+          throw new DOMException('Stream aborted by client', 'AbortError');
         throw captureToolServerOperationFailure(
           error,
           'tool-call',
@@ -1254,19 +1290,10 @@ function toStationMCPTool(
  * should answer it. The turn's abort cancels a form still open.
  */
 function turnElicitationRoute(
-  execOptions: unknown,
+  elicit: unknown,
+  turnSignal?: AbortSignal,
 ): MCPElicitationRoute | undefined {
-  const options = execOptions as
-    | {
-        elicitation?: unknown;
-        abortController?: { signal?: AbortSignal };
-        abortSignal?: AbortSignal;
-      }
-    | undefined;
-  const elicit = options?.elicitation;
   if (typeof elicit !== 'function') return undefined;
-  const turnSignal =
-    options?.abortController?.signal ?? options?.abortSignal ?? undefined;
   return async ({ serverId, params, signal }) => {
     const answer = await elicit({
       type: 'mcp-elicitation',

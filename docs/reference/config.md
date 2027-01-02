@@ -5,6 +5,53 @@ most behavior: `config/app.json` for runtime-wide settings and
 `agents/<slug>/agent.json` per agent. Shared saved-Station metadata is separate
 at `$STATION_ROOT/config/profiles.json`.
 
+Station keeps this folder to your account, on every system. It makes a new one
+private, and closes one that other accounts on the computer can open each time
+it starts. On Windows, the folders with saved keys, sign-ins, settings and
+Library files stay closed even when another program opens the folder around
+them again. If Station can't close something, it still starts and tells you.
+Commands that would save a key or a sign-in there stop instead.
+
+On Windows, Station closes the folder only where it is clearly yours:
+
+| The folder | With Station data in it | New |
+| --- | --- | --- |
+| Belongs to you, or to the administrators because Station once ran as one | Closes it | The same |
+| Belongs to an account Windows no longer knows, as after a new installation | Makes it yours, with everything in it, and closes it | The same |
+| Belongs to another account, or Windows doesn't tell whose it is | Works as before, leaves the folder open, and tells you | Asks you to choose a folder of your own |
+| Is on a network drive, or on a drive that keeps no rights, such as many USB sticks | Works as before, leaves the folder open, and tells you | Asks you to choose a folder on another drive |
+
+In a folder that it leaves open, Station still protects what it always has, such
+as its log and the files of its service. Installing the service there closes the
+whole folder.
+
+Station's databases can be damaged on a network drive:
+[SQLite's write-ahead log](https://sqlite.org/wal.html) doesn't work over a
+network. Projects can be on one.
+
+Single files inside your folder that belong to another account stay as they are,
+with all their rights, and Station tells you how many there are. If that is a
+folder with your saved keys, whoever uses the account can read them and sign in
+to your Station as you.
+
+On Windows, `station fresh`, `--clean`, `station home reset`,
+`station home restore` and uninstalling with `-PurgeData` never delete or replace
+a folder that belongs to another account. On macOS and Linux, Station doesn't
+check that before a reset or a restore.
+
+If you give another account access to a single file or folder deep in the Library
+yourself, in Windows, it keeps that access.
+
+A folder can be open for a moment on Windows while files in it are in use by
+another program; the next start closes what it finds open. A backup program
+that runs under another account may no longer be able to read this folder, so
+check once that your backup still works.
+
+Station changes only this folder and what is in it, never the folders above. To
+let Windows pass down the rights of the folder above again, stop Station and run
+`icacls "<data folder>" /reset /T /C`. On macOS and Linux, use `chmod` on the
+folder. Station closes it again at its next start.
+
 For usage context, see [docs/guides/agent-configuration.md](../guides/agent-configuration.md).
 
 ---
@@ -72,7 +119,10 @@ returns 404 `feature_preview_disabled`, and a saved path keeps working. See [eng
 Settings for this Station home. A field's scope depends on its consumer:
 Station's own engine reads the model and prompt defaults below; external
 engines have their own configuration and do not automatically inherit them.
-Project or Agent choices can override applicable defaults.
+Project or Agent choices can override applicable defaults. On a personal
+Station, only the Station owner can change Station settings. A member's
+group and device scopes do not grant access to these routes. Members can
+still change their own appearance and keyboard shortcuts.
 
 The [settings registry](../../packages/contracts/src/settings-registry.ts)
 defines accepted settings, defaults, visibility, and validation used by Settings
@@ -81,7 +131,14 @@ also validates and migrates `app.json`. Prefer those interfaces to editing a
 running home's file. A machine's [managed policy](../guides/managed-policy.md#settings)
 can fix or default settings: Station applies those values for every reader,
 never writes them to `app.json`, and refuses a change to a locked setting. This page covers the main settings; the registry includes
-additional workspace, approval, contribution, and preview settings, and the `firstRun` compatibility record (written only by `POST /config/first-run`; Home no longer reads it).
+additional workspace, approval, contribution, and preview settings, and the `firstRun` compatibility record. Home no longer reads it.
+
+If `station config set --offline` or `station registry <url>` creates
+`config/app.json` before the first start, it uses the same initial settings
+as the server, including a pending `firstRun` record. Only
+`POST /config/first-run` can change that status. When Station loads an older
+file with just one setting, it supplies missing model defaults and leaves
+an absent `firstRun` record absent.
 
 ### core fields
 
@@ -102,23 +159,21 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 ### optional fields
 
+**Keep terminal history** controls recording. Set the directory, age and size limits with `station config set`, for example `station config set terminalHistoryMaxAgeDays 14`. Changing the switch preserves those limits.
+
 | field | type | default | description |
 |---|---|---|---|
 | `stationName` | string (1–64, one printable line) | the computer's name | What this Station is called on every device: the header, the Station page and the active Station's own row read it from `devicePresentation.stationName` on `/api/system/status`, whether that Station is this computer's or a remote one; a device that has just connected is told the same name in its pairing exchange. Absent, that is the computer's name. A name a device saved for a Station in its own list is that device's label for the entry and is not changed. Only the Station's local operator (or one of the owner's own devices) can change it; any other caller is refused with 403. A [managed policy](../guides/managed-policy.md#settings) can lock it. Settings → Advanced → System → Station name, or Rename on the Station page. |
-| `defaultMaxTurns` | positive integer | `200` | VoltAgent fallback after an authored Agent cap. It also sets the built-in Agent’s cap when explicitly configured. Without an explicit value, the built-in Agent uses VoltAgent’s own default. Strands and external engines use their own limits. |
-| `checkoutStaleAfterCommits` | positive integer | `50` | Commits behind its upstream branch at which a Project's checkout reads as stale for the `stale-project-checkout` preview ([Project checkout freshness](api.md#project-checkout-freshness)). |
-| `checkoutStaleAfterDays` | positive integer | `3` | Days a Project's checkout may lack a commit on its upstream branch, or go without a fetch, before it reads as stale for the same preview. |
-| `defaultMaxOutputTokens` | positive integer | no Station-applied cap | Output-token cap passed by Station's framework adapters when an Agent has no `guardrails.maxTokens`. Provider/model limits still apply. |
-| `systemPrompt` | string | [seeded Station prompt](../../src-server/domain/app-config-seed.ts) | Prepended when Station builds an authored Agent’s prompt. It replaces the built-in Station instructions. External runtimes receive their own Agent’s authored prompt. An absent or empty value is reseeded on load. |
+| `systemPrompt` | string | Empty | Station adds this text before each Agent’s own instructions on its engine, including the Assistant. Empty adds nothing. Claude Code, Codex and other external engines receive only the Agent’s own instructions. On upgrade, Station clears an exact match for the former factory text and keeps edited text. |
 | `templateVariables` | array | `AGENT_NAME=Station`, written on a new home and whenever the field is missing | Named replacements used by Station's prompt processing; built-in date/time and user variables are separate. |
 | `defaultChatFontSize` | number | `14` | Chat UI font size in pixels (10–24) |
 | `promptSuggestions` | boolean | `false` | Station Owner setting for [suggested follow-ups](../user/settings.md) across engines. New Claude Code and Codex sessions can use extra provider quota. Other engines that accept Station context receive an optional follow-up instruction on personal turns. |
 | `titleModel` | string (≤255) | unset | Model that names a Station-run conversation after its first completed turn, in the background. Only this setting turns it on: unset, no model is called (`structureModel` is never used for titles, since the prompt quotes the conversation), and the conversation keeps the title derived from its first message that names something (a prompt like "Continue" or "ok" never titles it). A generated title replaces only a prompt-derived one, never one supplied with the start. A hosted Station never generates titles. The generator uses bounded text generation, not a structured-output pass: it truncates each source text after 500 characters, requests at most 64 output tokens, waits up to 10 seconds, and normalizes accepted titles to NFC with a 60-character limit. The timeout stops waiting, not the provider call; failure leaves the existing title. See the [runtime caller](../../src-server/services/orchestration/conversation-title-generation.ts) and [model call](../../src-server/routes/chat/chat-title-generation.ts). |
 | `registryUrl` | string | bundled starter registry, if present | Plugin registry URL or path. Relative paths resolve from the process working directory (the install root under the CLI). When unset, `examples/registry/default.json` is used if present; otherwise no default registry provider is registered. Changing it takes effect after restarting Station. See [Plugin registry](../guides/plugins.md#plugin-registry). |
-| `builtinAgentEngineConnectionId` | engine connection id \| `null` | unset | Which engine runs the built-in Station identity. `null` is an authored choice of Station's own engine. When unset, Station adopts the single ready control-plane-capable engine and records that adoption here, so a later readiness change does not move it; genuine ambiguity records nothing and leaves the choice to you. It waits while an engine that could be the one has not answered its check, and asks again without a restart. See [agent engine unification](../design/agent-engine-unification.md#711-the-station-identitys-engine-is-app-state-not-agent-state). |
+| `builtinAgentEngineConnectionId` | engine connection id \| `null` | unset | Which engine runs the built-in Station identity. `null` is an authored choice of Station's own engine. When unset, Station adopts the single ready control-plane-capable engine and records that adoption here, so a later readiness change does not move it; genuine ambiguity records nothing and leaves the choice to you. It looks right after opening, waits while an engine that could be the one has not answered its check, and asks again without a restart. See [agent engine unification](../design/agent-engine-unification.md#711-the-station-identitys-engine-is-app-state-not-agent-state). |
 | `defaultApprovalMode` | `"connection-default"` \| `"ask"` \| `"auto"` \| `"never"` | `"connection-default"` | Approval posture applied when a session starts, below the chat's own pick, its Agent's default, its Project's new-chat approval mode ([Project new-chat defaults](api.md#project-new-chat-defaults)), and the signed-in person's per-engine default for new interactive chats; never applied to a session already running. Raising it to `"never"` (full access) needs the operator in person or an authenticated caller, such as a paired device, whose scope carries `approval:full-access` (for a device tied to a person, only while that person's Station group is Admin); an Agent can never set it. Under a [managed approval ceiling](../guides/managed-policy.md#approval-mode-ceiling), changing it to a mode above the ceiling is refused (403 `managed-policy-approval-ceiling`) for everyone, and a value already above it is lowered to the ceiling where it applies. A refused write is 403 `approval-full-access-not-granted`; when a paired device asked, the refusal names that device and the operator's grant command (`station environment access scope <device> --add approval:full-access`). When the device's person is in the Member group, the refusal names that group and People as the first step, and carries the grant command only if the device's own grant also lacks the scope. See [Device access and remote work](../guides/machine-relationships.md#what-a-paired-device-may-do-and-full-access). |
 | `providerAllowanceReceipts` | Record of opaque account keys to accepted notice revisions | Absent (off) | Set through **Show allowance from…** on the engine account page. Only the operator can write receipts with `PUT /config/app`. A patch with a null entry withdraws that account's permission. See [Provider honesty](../decisions/provider-honesty.md). |
-| `confinedNetwork` | `{ "mode": "full" }` \| `{ "mode": "restricted", "allowedHosts": string[] }` | `{ "mode": "full" }` | The network a confined session reaches (#4769). Absent or `full` leaves it open, as before. `restricted` applies only to starts that require confinement (a full-access session that someone other than you starts, such as a Project member, a shared Agent or delegated work). On macOS such a session's own connections go only to Station's per-session egress broker (outbound IPv4 TCP to this host's own addresses at the broker's port, where only the broker listens on loopback; Mach services limited to a reviewed local list), and the broker admits the engine's own model endpoint (derived from the Claude connection: an `https:` `ANTHROPIC_BASE_URL`, else `api.anthropic.com`) and the `allowedHosts`, refusing other hosts with HTTP 403; Station's in-process browser, the device tools, HTML previews, starting or steering other sessions, and operator settings are not offered to it. Changing it with `PUT /config/app` requires a verified Station Owner acting in person. Each entry is `host`, `host:port`, `*.domain` (subdomains only) or an IP literal (IPv6 in brackets), port 443 unless named; at most 256 entries. A value with an entry the broker cannot read is refused when written. A start that requires confinement and cannot run restricted is refused rather than run open: on Linux (bubblewrap), with Codex's own sandbox, with a Claude connection that uses Bedrock, Vertex, Foundry or a plain-HTTP base URL, and whenever the required sandbox cannot be applied. A missing confined credential, a folder too broad to confine, a resume bound elsewhere or an adoption pinned to the global configuration blocks a confined start under either network policy. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all. A refused connection appears as a warning toast while the session is open and in its diagnostics log. Read at each start that requires confinement. No Settings row yet: set it with `PUT /config/app`, `station config set` or a [managed policy](../guides/managed-policy.md#settings). See [restricted network](../design/approval-posture-server-ordered.md#restricted-network-4769). |
+| `confinedNetwork` | `{ "mode": "full" }` \| `{ "mode": "restricted", "allowedHosts": string[] }` | `{ "mode": "full" }` | The network a confined session reaches (#4769). Absent or `full` leaves it open, as before. `restricted` applies only to starts that require confinement (for example, delegated work that inherits full access without a host grant). On macOS such a session's own connections go only to Station's per-session egress broker (outbound IPv4 TCP to this host's own addresses at the broker's port, where only the broker listens on loopback; Mach services limited to a reviewed local list), and the broker admits the engine's own model endpoint (derived from the Claude connection: an `https:` `ANTHROPIC_BASE_URL`, else `api.anthropic.com`) and the `allowedHosts`, refusing other hosts with HTTP 403; Station's in-process browser, the device tools, HTML previews, starting or steering other sessions, and operator settings are not offered to it. Changing it with `PUT /config/app` requires a verified Station Owner acting in person. Each entry is `host`, `host:port`, `*.domain` (subdomains only) or an IP literal (IPv6 in brackets), port 443 unless named; at most 256 entries. A value with an entry the broker cannot read is refused when written. A start that requires confinement and cannot run restricted is refused rather than run open: on Linux (bubblewrap), with Codex's own sandbox, with a Claude connection that uses Bedrock, Vertex, Foundry or a plain-HTTP base URL, and whenever the required sandbox cannot be applied. A missing confined credential, a folder too broad to confine, a resume bound elsewhere or an adoption pinned to the global configuration blocks a confined start under either network policy. This network setting does not apply to ordinary Ask or Auto sessions or to a start with a host grant. It does not let a Project member start a coding engine on a personal Station. A refused connection appears as a warning toast while the session is open and in its diagnostics log. Read at each start that requires confinement. No Settings row yet: set it with `PUT /config/app`, `station config set` or a [managed policy](../guides/managed-policy.md#settings). See [restricted network](../design/approval-posture-server-ordered.md#restricted-network-4769). |
 | `projectParallelWriterPolicies` | Project-slug map of `isolate`, `share-with-warning`, or `refuse` | `{}` | Operator-only policy for [overlapping delegated writers](../design/isolated-agent-runs.md#parallel-station-writers). Each Project uses `isolate` unless listed here. |
 | `runtime` | `"voltagent"` \| `"strands"` | `"voltagent"` | Agent framework runtime. Read once at startup, so a change applies after a restart: `station config set runtime strands`, then restart Station. |
 | `gitRemote` | string | — | Not currently used. The update path reads the git remote from the Station checkout itself, never from config. |
@@ -168,6 +223,14 @@ writes when they apply. Confined Codex worktrees commit to private objects
 and refs and read the common objects through a read-only alternate. Station
 preserves these worktrees after session exit. Manage their output through Git
 in the child checkout.
+
+A grant made from a paired device names it in the grant list
+(`madeByDevice`). A delegation grant stays when that device is removed, and the
+removal names the grant so the operator can revoke it too. An Autopilot grant
+counts only while the device that made it may still give full access: with less
+access, after its removal, or paired again with less, it ends, and the list says
+so. A turn that is running finishes. Grants made on the Station computer are not
+affected.
 
 Revocation and expiry block further turns in a child that used the grant.
 Start a new session to apply the current policy. An unreadable grant file
@@ -273,7 +336,7 @@ lower defaults; user choice wins otherwise. `STATION_AUTHOR_TELEMETRY_ENDPOINT`
 is a build-time server-banner constant, empty in source, never a runtime enabling
 variable. It is exposed in resolved telemetry configuration independently of the
 operator address. An empty build value leaves the sender inactive. An author
-address under `/v1/lite/` limits Kontour to anonymous counts after notice and
+address under `/v1/lite/` limits Kontour to the daily report, once chosen, and
 fixed-choice feedback. See the [program decision](../decisions/telemetry-tiers.md).
 
 URLs cannot contain embedded credentials, a query or a fragment. Destination
@@ -323,8 +386,7 @@ the [Connections Guide](../guides/connections.md) and
   "defaultLLMProvider": "ollama",
   "defaultModel": "llama3.1",
   "invokeModel": "llama3.1",
-  "structureModel": "llama3.1",
-  "defaultMaxOutputTokens": 16384
+  "structureModel": "llama3.1"
 }
 ```
 
@@ -340,8 +402,6 @@ connection and account. They do not assert current provider availability.
   "defaultModel": "selected-bedrock-model-id",
   "invokeModel": "selected-tool-model-id",
   "structureModel": "selected-structure-model-id",
-  "defaultMaxTurns": 15,
-  "defaultMaxOutputTokens": 16384,
   "systemPrompt": "You are working in the {{project}} project. Today is {{date}}.",
   "templateVariables": [
     { "key": "project", "type": "static", "value": "my-app" },
@@ -539,6 +599,11 @@ removed immediately. A blob still shared with another conversation survives:
 content addressing means those are the same bytes, and the other conversation
 still shows them.
 
+A file that an agent delivers (`declare_output`, or `declare_file` on another
+engine, up to 5 MB) is kept here too and follows the same rules, so it stays readable when the folder it was in is gone.
+Without room for it, the delivery succeeds all the same and the file stays only
+in its folder.
+
 Once a day Station removes the blobs nothing names and nobody stored or read for
 a week: the file of a queued message that was taken back, one stored just before
 Station stopped, or one that could not be removed with its conversation.
@@ -566,7 +631,7 @@ copy and caches the bytes it sent under that reference instead.
 
 | variable | default | description |
 |---|---|---|
-| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. |
+| `STATION_ATTACHMENT_RETENTION_DAYS` | none | Days an attachment blob is kept after it was last referenced: written, re-attached to another turn, or served to a transcript. A successful blob read refreshes its filesystem timestamp; merely leaving a conversation open does not. While this is set, a file that an agent delivered keeps the agent's separate copy of the Project, as its copy with the chat won't last. |
 | `STATION_ATTACHMENT_MAX_BYTES` | none | Total bytes of attachment blobs from which on new files are refused. Task rooms are counted separately. |
 
 One conversation takes at most 64 MiB of attachments, encoded
@@ -599,7 +664,7 @@ for per-message limits and Task incarnation binding.
 
 The write side above has a matching self-read path — Station can answer "what did you just log" without an operator tailing a file by hand.
 
-- **`GET /api/diagnostics/logs`** — query params `level` (minimum severity floor, `trace`..`fatal`; invalid values 400 naming the accepted list), `since`/`until` (inclusive bounds; send ISO 8601 timestamps, although the current route accepts any string `Date.parse` can parse and returns 400 only when parsing fails), `q` (case-insensitive substring matched against the rendering **the caller will actually receive**, never the other one — a remote caller can only search what a remote caller could see; `q=[REDACTED]` matches any redacted-path entry that had a field redacted), `limit` (default 200, hard cap 1000, clamped rather than rejected). Scans the daily files newest-first, reading each one backward in bounded chunks (never a whole-file load), and returns the **last N matches found in its bounded backward scan, ordered by parsed timestamp** (it does not scan the entire history to prove the globally newest timestamps), stopping early once `limit` is satisfied or a 32 MiB per-query scan budget (`DEFAULT_SERVER_LOG_SCAN_BUDGET_BYTES`) is spent. Response: `{ entries, truncated, scannedFiles, unreadableFiles, oldestScannedDay, skippedMalformedLines, scanBudgetExhausted }` — the reader is explicit about what it actually covered: an unopenable day file counts in `unreadableFiles` (and forces `truncated: true`) rather than silently shrinking coverage (a successfully-opened but 0-byte day file yields no lines and is excluded from `scannedFiles`/`oldestScannedDay`; content coverage is unaffected), and `scanBudgetExhausted` names the I/O cap specifically when it's the reason for truncation. Gated at the same pairing-scope tier as `GET /api/diagnostics/bundle` (`src-server/security/pairing-route-scopes.ts`). The pairing-scope gate still applies; agent callers also need the grant below.
+- **`GET /api/diagnostics/logs`** — query params `level` (minimum severity floor, `trace`..`fatal`; invalid values 400 naming the accepted list), `since`/`until` (inclusive bounds; send ISO 8601 timestamps, although the current route accepts any string `Date.parse` can parse and returns 400 only when parsing fails), `q` (case-insensitive substring matched against the rendering **the caller will actually receive**, never the other one — a remote caller can only search what a remote caller could see; `q=[REDACTED]` matches any redacted-path entry that had a field redacted), `limit` (default 200, hard cap 1000, clamped rather than rejected). Scans the daily files newest-first, reading each one backward in bounded chunks (never a whole-file load), and returns the **last N matches found in its bounded backward scan, ordered by parsed timestamp** (it does not scan the entire history to prove the globally newest timestamps), stopping early once `limit` is satisfied or a 32 MiB per-query scan budget (`DEFAULT_SERVER_LOG_SCAN_BUDGET_BYTES`) is spent. Response: `{ entries, truncated, scannedFiles, unreadableFiles, oldestScannedDay, skippedMalformedLines, scanBudgetExhausted, notKept? }` (`notKept: 'unprotected'` while Station writes no log because it can't keep the files to your account) — the reader is explicit about what it actually covered: an unopenable day file counts in `unreadableFiles` (and forces `truncated: true`) rather than silently shrinking coverage (a successfully-opened but 0-byte day file yields no lines and is excluded from `scannedFiles`/`oldestScannedDay`; content coverage is unaffected), and `scanBudgetExhausted` names the I/O cap specifically when it's the reason for truncation. Gated at the same pairing-scope tier as `GET /api/diagnostics/bundle` (`src-server/security/pairing-route-scopes.ts`). The pairing-scope gate still applies; agent callers also need the grant below.
 - **`GET /api/diagnostics/confinement-preflight`** (#4774) — no parameters. This host's confinement facts before any start, for `station doctor`: `{ engines: [{ engine, mechanism, level, mechanismState, mechanismReason, confinedAuthentication, restrictedNetwork }], decidedAtStart }` (the `ConfinementPreflight` shape in `@kontourai/station-contracts/execution-confinement`). `mechanismState` is the start's own provider check (`available`/`unavailable`, with the provider's reason) or `engine-reported` for Codex's sandbox. `confinedAuthentication` is Claude's start-time credential check over the server's inherited environment, the Claude connection's environment and the app home of its active credential profile (`available` with `source: environment | config-dir`, `unavailable` with `fallback: confined-credential-unavailable`, or `unverified`), each with `appliesTo: starts-without-own-credential-profile`: an Agent with its own credential profile, or a credential-recovery restart, is decided at start. Engines without that check answer `not-applicable`. `restrictedNetwork` (#4769) says whether that mechanism can limit a confined start to Station's egress broker on this host (`available`, or `unavailable` with the reason: Codex's sandbox and bubblewrap never can, and an unavailable mechanism cannot either). `decidedAtStart` lists the fallbacks that depend on the workspace or conversation. Reading it creates no app-home profile and no spawn TMPDIR; the connection settings come from the ordinary app config load, which, like any config read, may write a default `config/app.json` when none exists and may rewrite an existing one when it normalizes it (for example filling missing defaults or removing legacy, internal or retired keys). The answer is states, kinds and fixed setup text, never an environment value or credential content; reason text from a provider or a failed lookup passes through Station's free-text sanitizer, which redacts known credential shapes and replaces URLs and the absolute paths it recognizes. On macOS the first call may run the Seatbelt probe a confined start would also run once per server process (on Linux, the bubblewrap probe): a synchronous spawn, in a throwaway OS temporary directory that it removes, that pauses the server for up to 10 seconds, and whose result, a failure included, is cached for the process and used by later starts. Same pairing-scope tier as `GET /api/diagnostics/bundle`; a host without it answers 404.
 - **`read_logs`** MCP tool (station-control) — calls the same HTTP handler. Its caller binding determines redaction; the internal hop alone is insufficient. Its tool schema accepts integer limits 1–1000, while the HTTP route clamps an out-of-range value.
 - **Redaction on egress:** without bound owner authority (home-possession or owner-device standing), the reader applies `redactDeep` to secret-named fields and secret-pattern redaction to string leaves, including message and error text. Both filtering and output use this rendering. With bound owner authority, the reader uses the unredacted stored entry. This differs from stdout, where write-time redaction remains in place.
@@ -733,12 +798,13 @@ Defines a single agent. The directory name is the agent's slug.
 | `icon` | string | no | Icon identifier for the UI |
 | `model` | string | no | Legacy model selection fallback. `execution.modelId` and the selected provider determine current routing; the ID is not necessarily a Bedrock model. |
 | `region` | string | no | AWS region override for this agent |
-| `maxSteps` | integer or null | no | VoltAgent model steps per turn, including a turn with a model override. Valid values are 1–100. Null or absent uses `defaultMaxTurns` or the finite fallback. Strands and external engines use their own limits. |
+| `maxSteps` | integer or null | no | VoltAgent model steps per turn, including a turn with a model override. Valid values are 1–100. Null or absent uses 200 for custom Agents. The built-in Assistant uses the framework default. Strands and external engines use their own limits. |
 | `tools` | object | no | Tool and MCP server configuration |
 | `guardrails` | object | no | Model inference constraints |
 | `commands` | object | no | Slash commands available in this agent's chat |
 | `ui` | object | no | UI configuration including quick prompts |
-| `skills` | string[] | no | Skill IDs available to this agent |
+| `skills` | string[] | no | Skill names. An empty list disables Station delivery. See [Skill assignment](../guides/agent-configuration.md#skill-assignment) for older records. |
+| `skillBindings` | object | no | Selection mode and saved source identities keyed by skill name |
 | `execution` | object | no | Runtime, provider, and optional model dispatch policy |
 | `execution.sharedTurns` | object | no | Saved declaration for shared Tasks. Version `station.agent-shared-turns/v1`, mode `model-only`, and `allowedModelIds` with 1–160 distinct IDs of up to 512 characters each. The Shared Task agents preview additionally requires an eligible Project Agent, an approved browser and an exact installed local Ollama model. See [Inspect shared Task models](../guides/agent-configuration.md#inspect-shared-task-models). |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
@@ -937,7 +1003,7 @@ show where token and sampling values are passed.
 
 | field | type | description |
 |---|---|---|
-| `maxTokens` | number | Maximum output tokens (overrides `defaultMaxOutputTokens`) |
+| `maxTokens` | number | Maximum output tokens per model call. Without a cap, the model’s own limit applies. |
 | `temperature` | number | Sampling temperature; file schema accepts 0–2, while a provider may impose narrower limits. |
 | `topP` | number | Nucleus sampling probability. On VoltAgent it is ignored, with a warning, when `temperature` is also set: several providers reject both together, so `temperature` wins. Strands passes both through. |
 | `stopSequences` | string[] | Not currently applied. Typed and accepted, but no engine reads it today — do not rely on it to constrain output. |

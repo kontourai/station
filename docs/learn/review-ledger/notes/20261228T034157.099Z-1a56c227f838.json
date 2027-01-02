@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"The shell's change since the last look: the function that shortens a computer's name for the device's own name is now compiled for phones too, as the function calling it already was. Read the passages on the device name a request brings and on who sees pending names: the name is still display text and decides nothing.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs"]}
+  ]
+}

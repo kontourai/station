@@ -23,7 +23,8 @@ const insidePath = (folder: string, projectFolder: string) =>
  * is involved: the tool works in one, or it works in the Project's folder
  * while the open chat works in one. Without a copy there is nothing to tell
  * apart, and no line. An old conversation that never had a folder of its own
- * gets the line too: nothing else says why the tool shows this one.
+ * gets the line too: nothing else says why the tool shows this one. So does a
+ * chat before its first message, which can get a copy of its own.
  */
 export function PanelPlace({
   projectSlug,
@@ -45,7 +46,8 @@ export function PanelPlace({
     isSeparateCopy(chat.folder, projectFolder);
   const copy = isSeparateCopy(folder, projectFolder);
   const inside = copy ? '' : insidePath(folder, projectFolder);
-  if (!copy && !inside && !chatHasCopy && !chat?.kept) return null;
+  if (!copy && !inside && !chatHasCopy && !chat?.kept && !chat?.onlyHere)
+    return null;
   return (
     // Station names a copy with a number, so its chat's title tells which. In
     // a narrow pane only the title gives way.

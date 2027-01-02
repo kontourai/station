@@ -8,106 +8,104 @@ import { type ReactNode, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { DisclosureToggle } from '../../components/DisclosureToggle';
-import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
+import { InfoGlyph, LockGlyph, PlayGlyph } from '../../components/icons/Glyph';
 import { StatusChip } from '../../components/StatusChip';
 import { formatDateTime, messageTime } from '../../utils/relativeTime';
 import '../../components/detail-layout.css';
 
 export function TaskAcceptance({
   view,
+  reviewer,
   disabled,
+  pending,
   onRun,
 }: {
   view: TaskCodeReviewView;
+  reviewer: ReactNode;
   disabled: boolean;
+  pending: boolean;
   onRun(check: NonNullable<TaskCodeReviewRequest['check']>): void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState(false);
   const [lines, setLines] = useState<number[]>([]);
   const id = useId();
   const { requirements, requirementsUnavailable, workspace } = view;
-  if (!requirements && !requirementsUnavailable) return null;
-  const reason = workspace.dirty
-    ? 'Commit all changes first.'
-    : requirementsUnavailable;
+  if (!requirements) return <p>{requirementsUnavailable}</p>;
+  if (workspace.dirty) return <p>Commit all changes first.</p>;
   return (
     <>
-      <DisclosureToggle
-        expanded={open}
-        controls={id}
-        onToggle={() => setOpen(!open)}
-      >
-        Check requirements
-      </DisclosureToggle>
-      {open && (
-        <div id={id} className="task-code-review__request">
-          {reason ? (
-            <p>{reason}</p>
-          ) : (
-            requirements && (
+      <div className="task-code-review__choices">
+        {requirements.items.map(({ line, text }) => (
+          <Checkbox
+            key={line}
+            className="task-code-review__requirement"
+            label={
               <>
-                <p className="detail-meta">
-                  <LockGlyph />
-                  Read-only · Local commands ·{' '}
-                  <code title={workspace.headSha}>
-                    {workspace.headSha?.slice(0, 8)}
-                  </code>
-                </p>
-                <div className="task-code-review__choices">
-                  {requirements.items.map(({ line, text }) => (
-                    <Checkbox
-                      key={line}
-                      className="task-code-review__requirement"
-                      label={
-                        <>
-                          <span>{text}</span>
-                          <span className="task-code-review__line">
-                            Line {line}
-                          </span>
-                        </>
-                      }
-                      checked={lines.includes(line)}
-                      disabled={
-                        disabled || (lines.length >= 8 && !lines.includes(line))
-                      }
-                      onChange={(event) =>
-                        setLines(
-                          event.target.checked
-                            ? [...lines, line].sort((a, b) => a - b)
-                            : lines.filter((i) => i !== line),
-                        )
-                      }
-                    />
-                  ))}
-                </div>
-                <p className="task-code-review__note">
-                  Selected lines go to a fresh reviewer and stay in this
-                  repository. Charges may apply.
-                </p>
-                <ActionRow
-                  align="end"
-                  secondary={
-                    <span className="task-code-review__note" role="status">
-                      {lines.length} selected · 8 max
-                    </span>
-                  }
-                  overflowLabel="More requirement actions"
-                  primary={
-                    <Button
-                      disabled={disabled || !lines.length}
-                      onClick={() =>
-                        onRun({ revision: requirements.revision, lines })
-                      }
-                    >
-                      Run check
-                    </Button>
-                  }
-                />
+                <span>{text}</span>
+                <span className="task-code-review__line">Line {line}</span>
               </>
-            )
-          )}
+            }
+            checked={lines.includes(line)}
+            disabled={pending || (lines.length >= 8 && !lines.includes(line))}
+            onChange={(event) =>
+              setLines(
+                event.target.checked
+                  ? [...lines, line].sort((a, b) => a - b)
+                  : lines.filter((i) => i !== line),
+              )
+            }
+          />
+        ))}
+      </div>
+      <div className="detail-heading">
+        <DisclosureToggle
+          expanded={details}
+          controls={id}
+          onToggle={() => setDetails(!details)}
+        >
+          How checks run
+        </DisclosureToggle>
+        <span className="task-code-review__note" role="status">
+          {lines.length} selected · 8 max
+        </span>
+      </div>
+      {details && (
+        <div id={id} className="task-requirements__details">
+          <span className="detail-meta">
+            <LockGlyph />
+            Read-only · Local commands
+          </span>
+          <p>
+            A fresh reviewer runs local commands on a copy of this commit.
+            Selected lines and results stay in the repository.
+          </p>
+          <p>
+            Head commit <code>{workspace.headSha}</code>
+          </p>
+          <p>
+            Plan revision <code>{requirements.revision}</code>
+          </p>
         </div>
       )}
+      <div className="task-code-review__controls">
+        {reviewer}
+        <ActionRow
+          overflowLabel="More requirement actions"
+          primary={
+            <Button
+              disabled={disabled || !lines.length}
+              pending={pending}
+              pendingLabel="Requesting check…"
+              onClick={() => onRun({ revision: requirements.revision, lines })}
+            >
+              <PlayGlyph /> Run check
+            </Button>
+          }
+        />
+      </div>
+      <p className="task-code-review__note">
+        Selected lines go to the reviewer. Charges may apply.
+      </p>
     </>
   );
 }
@@ -123,24 +121,40 @@ export function RequirementCheckLabel({
   entry: TaskCodeReviewEntry;
   incomplete: boolean;
 }) {
-  const observed = check.items.filter(
+  const passed = check.items.filter(
     ({ observation }) => observation?.outcome === 'observed',
   ).length;
   const stale =
     entry.freshness !== 'same-revision' ||
     entry.requirementsFreshness !== 'unchanged';
-  const allObserved = !incomplete && !stale && observed === check.items.length;
+  const failed = check.items.filter(
+    ({ observation }) => observation?.outcome === 'failed',
+  ).length;
+  const unchecked = check.items.length - passed - failed;
   return (
     <>
       <span className="task-requirements__label">
-        <span>Requirement check</span>
-        <StatusChip tone={allObserved ? 'neutral' : 'caution'}>
-          {incomplete
-            ? 'Incomplete'
-            : stale
-              ? 'Recheck'
-              : `${observed}/${check.items.length} observed`}
-        </StatusChip>
+        {incomplete || stale ? (
+          <>
+            <span>Requirement check</span>
+            <StatusChip tone="caution">
+              {incomplete ? 'Incomplete' : 'Recheck'}
+            </StatusChip>
+          </>
+        ) : (
+          <>
+            <span className="sr-only">Requirement check</span>
+            {failed > 0 && (
+              <StatusChip tone="negative">{failed} failed</StatusChip>
+            )}
+            {passed > 0 && (
+              <StatusChip tone="neutral">{passed} passed</StatusChip>
+            )}
+            {unchecked > 0 && (
+              <StatusChip tone="caution">{unchecked} not checked</StatusChip>
+            )}
+          </>
+        )}
       </span>
       <span className="task-requirements__meta">
         {entry.reviewers.map(({ name }) => name).join(', ') ||
@@ -158,9 +172,9 @@ export function RequirementCheckLabel({
 }
 
 const outcomes = {
-  observed: { label: 'Observed', tone: 'neutral' },
+  observed: { label: 'Passed', tone: 'neutral' },
   failed: { label: 'Failed', tone: 'negative' },
-  unverified: { label: 'Unverified', tone: 'caution' },
+  unverified: { label: 'Not checked', tone: 'caution' },
 } as const;
 
 export function RequirementObservations({

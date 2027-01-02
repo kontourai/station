@@ -18,7 +18,7 @@ export function useDeviceSetupDialog(requestScope: ApiRequestScope) {
     dialog: open ? (
       <LazyBoundary
         load={loadWizard}
-        pending={null}
+        opens={{ title: 'Set up devices', closeLabel: 'Close device setup' }}
         componentProps={{
           requestScope,
           onClose: () => {

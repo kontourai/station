@@ -155,6 +155,7 @@ const METADATA_ABSENT_MODEL_IDENTITY: TurnModelIdentity = {
  */
 export function resolveTurnModelIdentity(
   msg: TurnIdentitySource,
+  modelName: (modelId: string) => string = (id) => modelIdentityLabel(id),
 ): TurnModelIdentity {
   const envelope = readEnvelope(msg);
   if (!envelope) return METADATA_ABSENT_MODEL_IDENTITY;
@@ -178,7 +179,7 @@ export function resolveTurnModelIdentity(
     claims.push({
       slot: 'agreed',
       label: 'Model',
-      value: modelIdentityLabel(requested),
+      value: modelName(requested),
       description: `Station requested this model and the engine reported it (${requested})`,
     });
   } else {
@@ -186,7 +187,7 @@ export function resolveTurnModelIdentity(
       claims.push({
         slot: 'requested',
         label: 'Requested',
-        value: modelIdentityLabel(requested),
+        value: modelName(requested),
         description: `Model requested (${requested})`,
       });
     }
@@ -194,7 +195,7 @@ export function resolveTurnModelIdentity(
       claims.push({
         slot: 'reported',
         label: 'Reported',
-        value: modelIdentityLabel(reported),
+        value: modelName(reported),
         description: `Model reported by engine (${reported})`,
       });
     }

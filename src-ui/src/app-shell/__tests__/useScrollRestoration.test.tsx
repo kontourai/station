@@ -4,7 +4,7 @@
 import { act, render } from '@testing-library/react';
 import { useRef } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { useScrollRestoration } from '../useScrollRestoration';
+import { pageScroll, useScrollRestoration } from '../useScrollRestoration';
 
 /**
  * SHELL-07, measured on the audited build:
@@ -235,6 +235,38 @@ describe('useScrollRestoration', () => {
     scroller.setCapacity(8428);
     poll();
     expect(scroller.element.scrollTop).toBe(3000);
+  });
+
+  test('a page opened under the same pathname starts at the top and stays there', () => {
+    const { container, rerender, unmount } = render(
+      <Harness routeKey="/pages" />,
+    );
+    const scroller = clampingScroller(container);
+    scroller.setCapacity(8428);
+    scroller.userScrollTo(3000);
+    act(() => pageScroll.openAt(0));
+    expect(scroller.element.scrollTop).toBe(0);
+
+    // Coming back to another page of the route: the old place still waits for
+    // the content to grow, and must not arrive after the page was opened.
+    scroller.userScrollTo(3000);
+    rerender(<Harness routeKey="/pages-away" />);
+    scroller.setCapacity(0);
+    rerender(<Harness routeKey="/pages" />);
+    act(() => pageScroll.openAt(0));
+    scroller.setCapacity(8428);
+    poll(2);
+    expect(scroller.element.scrollTop).toBe(0);
+
+    // Back to a page whose content is still arriving waits for its place.
+    scroller.setCapacity(0);
+    act(() => pageScroll.openAt(1200));
+    expect(scroller.element.scrollTop).toBe(0);
+    scroller.setCapacity(8428);
+    poll();
+    expect(scroller.element.scrollTop).toBe(1200);
+    unmount();
+    expect(() => pageScroll.openAt(0)).not.toThrow();
   });
 
   test('a route the user has never opened starts at the top', () => {

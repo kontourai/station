@@ -177,6 +177,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -254,12 +255,10 @@ function renderDock(
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={chatInput as any}
-          setShowStatsPanel={vi.fn()}
           onNewChat={onNewChat}
         />
       </PreviewProvider>

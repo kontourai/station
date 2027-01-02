@@ -23,6 +23,17 @@ on:
 permissions:
   contents: read
 
+# Landing checks on main coalesce: one runs, one waits, and a newer landing
+# replaces the waiting one. Nothing is lost, because the checked range starts
+# at the newest main commit with a green verdict
+# (scripts/main-landing-base.mjs). Every other run has a group of its own.
+concurrency:
+  group: ${{ github.event_name == 'push' && 'ci-main-landing' || format('ci-run-{0}', github.run_id) }}
+  cancel-in-progress: false
+
+# A minute without one byte per second lets Git return control to the
+# checkout action for a retry. Bound the whole step as well, so short
+# publishers still have time to report a failure.
 jobs:
   classify:
     name: Exact full-diff classification
@@ -33,13 +44,16 @@ jobs:
     # already admits merge_group by event, so its outputs were unread there
     # and its runner hop only delayed every later job.
     if: ${{ github.event_name != 'pull_request_target' && github.event_name != 'merge_group' }}
-    # `actions: read` is for merge-group-verdict's run and job listings, which
-    # work undeclared only while the repository is public. This job never
+    # The read grants are for the proof lookups (runs, jobs, the landed pull
+    # request and its statuses), which work undeclared only while the
+    # repository is public. This job never
     # runs on pull_request_target (its `if` above), so no candidate code holds
     # it; the actionlint gate allows the grant only with that exact `if`.
     permissions:
       contents: read
       actions: read
+      pull-requests: read
+      statuses: read
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 10
     outputs:
@@ -49,11 +63,23 @@ jobs:
       # exact SHA and base already passed fast-checks and Merge-queue
       # regression; direct pushes, batches and any lookup failure keep the
       # classifier's answer.
-      heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && 'false' || steps.classify.outputs.heavy }}
+      # That proof covers only the push's own range. If an earlier landing that
+      # needs checks is still unproven, the range starts before it and the
+      # lane runs. A direct landing of an unchanged, proven tree counts too.
+      heavy: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.settled == 'true' && 'false' || steps.classify.outputs.heavy }}
+      # What the reused proof covered; empty when nothing was reused. A proof
+      # that does not record it is never reused.
+      reused-coverage: ${{ steps.merge-group-verdict.outputs.verified == 'true' && steps.landing-base.outputs.settled == 'true' && steps.merge-group-verdict.outputs.coverage || '' }}
+      # Where the unchecked part of main starts; empty on dispatch.
+      base: ${{ steps.landing-base.outputs.base }}
       container: ${{ steps.classify.outputs.container }}
       classification: ${{ steps.classify.outputs.classification }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -63,10 +89,19 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      - id: classify
-        name: Classify the complete before..sha diff
+      # Not fail-open: a verdict over the wrong range would be worse than none.
+      - id: landing-base
+        name: Find where the unchecked part of main starts
+        if: ${{ github.event_name == 'push' }}
+        timeout-minutes: 3
         env:
-          BEFORE: ${{ github.event.before || '0000000000000000000000000000000000000000' }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/main-landing-base.mjs --workflow=ci.yml --job="Main landing verdict"
+
+      - id: classify
+        name: Classify the complete unchecked diff
+        env:
+          BEFORE: ${{ steps.landing-base.outputs.base || '0000000000000000000000000000000000000000' }}
           AFTER: ${{ github.sha }}
         run: node scripts/classify-ci-change.mjs --before "$BEFORE" --after "$AFTER" >> "$GITHUB_OUTPUT"
 
@@ -98,7 +133,7 @@ jobs:
     name: PR source admission
     if: ${{ github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions:
       contents: read
       pull-requests: read
@@ -112,8 +147,14 @@ jobs:
       # Only an explicit `false` defers the heavy checks; an empty output (this
       # job skipped, failed or not started) runs them.
       heavy: ${{ steps.heavy.outputs.heavy }}
+      # True only when the pull request carries the `full-checks` label.
+      full-checks: ${{ steps.heavy.outputs.full-checks }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.workflow_sha }}
           persist-credentials: false
@@ -228,9 +269,11 @@ jobs:
   fast-checks-plan:
     name: fast-checks plan
     needs: [classify, pr-admission]
-    # Same admission as the part jobs beside it: same-repository PRs, the
-    # merge queue, dispatch, and heavy pushes. Forks stay on fork-smoke.
-    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}
+    # Same admission as the part jobs beside it: same-repository PRs (once
+    # heavy checks are admitted), the merge queue, dispatch, and heavy pushes.
+    # Unarmed pushes under STATION_PR_HEAVY_CHECKS=when-armed spend no plan
+    # runner. Forks stay on fork-smoke.
+    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository) || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true') }}
     permissions:
       contents: read
     concurrency:
@@ -238,14 +281,10 @@ jobs:
       group: ci-fast-plan-${{ github.event_name }}${{ github.event.action == 'auto_merge_enabled' && '-armed' || '' }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
       cancel-in-progress: true
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    # The legacy path below runs the whole ci:fast lane here, so the fence
-    # covers its fifteen-minute budget + actionlint (5) + install (15) +
-    # Chromium (20) + planning (5) + ~3 minutes of unbounded setup = 63;
-    # ci-workflow-contract.test.ts pins the sum.
-    timeout-minutes: 65
+    # Checkout (5) + install (15) + planning (5) + setup/upload (5) = 30.
+    timeout-minutes: 30
     outputs:
       # Exact-plan validation is separate from full-corpus completion.
-      legacy: ${{ steps.mode.outputs.legacy }}
       integration-ready: ${{ steps.merge-decision.outputs.integration-ready }}
       full-regression: ${{ steps.merge-decision.outputs.full-regression }}
       shards: ${{ steps.plan.outputs.shards }}
@@ -253,6 +292,10 @@ jobs:
       empty: ${{ steps.plan.outputs.empty }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           # The selection is the diff against the base, which a depth-1
           # checkout cannot resolve.
@@ -269,90 +312,21 @@ jobs:
           node-version-file: .nvmrc
           package-manager-cache: false
 
-      # TRANSITIONAL (#2709). A candidate branched before the sharded lane
-      # has no scripts/fast-checks-shard.mjs; under pull_request_target this
-      # base workflow would otherwise red its required check until it merged
-      # main. Such a candidate takes the legacy path: this job runs its whole
-      # unsharded `npm run ci:fast` (today's behaviour and trust: a candidate
-      # that deletes the script gets its own ci:fast, never less), the shards
-      # are skipped, and the aggregator requires this job and
-      # fast-checks-statics instead of receipts. On legacy candidates the
-      # statics run twice (here and in fast-checks-statics, which an old
-      # candidate's ci:fast also runs in full, selection included); that is
-      # the accepted cost of the transition.
-      # REMOVE once open pull requests have merged main: delete this step,
-      # the three `legacy` steps below, the `outputs` block, the shards'
-      # legacy `if`, and the aggregator's legacy branch (and their pins in
-      # ci-workflow-governance.mjs, actionlint-gate.mjs and their tests).
-      - name: Detect a candidate without the sharded lane
-        id: mode
-        run: |
-          if [ -f scripts/fast-checks-shard.mjs ]; then
-            echo "legacy=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "::warning::candidate predates the sharded fast-checks lane; running its unsharded ci:fast (merge main to shard)"
-            echo "legacy=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      # Legacy only: the lane's gate:workflows needs actionlint.
-      - name: Install pinned actionlint
-        if: ${{ steps.mode.outputs.legacy == 'true' }}
-        timeout-minutes: 5
-        env:
-          ACTIONLINT_ARCHIVE: actionlint_1.7.12_linux_amd64.tar.gz
-          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
-        run: |
-          mkdir -p "$RUNNER_TEMP/actionlint"
-          curl --fail --location --retry 3 --output "$RUNNER_TEMP/$ACTIONLINT_ARCHIVE" \
-            "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
-          echo "$ACTIONLINT_SHA256  $RUNNER_TEMP/$ACTIONLINT_ARCHIVE" | sha256sum --check --status
-          tar -xzf "$RUNNER_TEMP/$ACTIONLINT_ARCHIVE" -C "$RUNNER_TEMP/actionlint"
-          echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
-
       - run: npm run dependencies:ci
         timeout-minutes: 15
 
-      - name: Restore trusted Chromium cache
-        if: ${{ steps.mode.outputs.legacy == 'true' }}
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        with:
-          path: ~/.cache/ms-playwright
-          key: station-playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install Chromium for changed-set touch-target checks
-        if: ${{ steps.mode.outputs.legacy == 'true' }}
-        timeout-minutes: 20
-        run: |
-          echo "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" >> "$GITHUB_ENV"
-          for attempt in 1 2 3; do
-            echo "Playwright install attempt $attempt"
-            if PLAYWRIGHT_BROWSERS_PATH="$HOME/.cache/ms-playwright" timeout 360 npx playwright install chromium; then
-              exit 0
-            fi
-            echo "::warning::Playwright install attempt $attempt timed out or failed; retrying"
-            sleep 15
-          done
-          echo "::error::Playwright install failed after 3 attempts"
-          exit 1
-
-      # No STATION_CI_FAST_SCOPE: the whole lane, selection included.
-      - name: Run legacy unsharded ci:fast
-        if: ${{ steps.mode.outputs.legacy == 'true' }}
-        env:
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          STATION_TYPECHECK_SLOTS: '4'
-        run: npm run ci:fast
-
       - name: Plan the affected-test selection
         id: plan
-        if: ${{ steps.mode.outputs.legacy == 'false' }}
         timeout-minutes: 5
         env:
           # Rollout handshake: a new planner under the old base workflow must
           # retain its fixed four-way split; older planners ignore this opt-in.
           STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true'
           STATION_FAST_CHECKS_SKIP_EMPTY_SHARDS: 'true'
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          # Bound PR inner-loop fanout on the shared free pool; merge groups,
+          # main pushes, dispatch and full-checks keep the full 16-shard cap.
+          STATION_FAST_CHECKS_MAX_SHARDS: ${{ github.event_name == 'pull_request_target' && needs.pr-admission.outputs.full-checks != 'true' && '6' || '' }}
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           # Parity with the lane step's env (review F1). #5884: 2, as in
           # fast-checks-statics (see the comment on its "Run fast CI lane" step).
           STATION_TYPECHECK_SLOTS: '2'
@@ -362,7 +336,6 @@ jobs:
       # failed upload must fail this job rather than be swallowed. `overwrite`
       # lets a re-run of this job replace the plan its dependents re-read.
       - name: Upload fast-checks plan
-        if: ${{ steps.mode.outputs.legacy == 'false' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fast-checks-plan-${{ github.run_id }}
@@ -375,79 +348,44 @@ jobs:
       # obligations stay explicit; exhaustive qualification runs on main.
       - name: Decide merge integration from the authoritative plan
         id: merge-decision
-        if: ${{ always() && !cancelled() && github.event_name == 'merge_group' }}
+        if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' }}
         env:
-          HEAD_SHA: ${{ github.sha }}
-          PLAN_BASE: ${{ github.event.merge_group.base_sha }}
+          HEAD_SHA: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+          PLAN_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
         run: node scripts/merge-queue-regression-decision.mjs --plan="$RUNNER_TEMP/fast-checks-plan/fast-checks-plan.json" --head="$HEAD_SHA" --base="$PLAN_BASE"
 
   fast-checks-shard:
     name: fast-checks shard ${{ matrix.shard }}
-    needs: [pr-admission, fast-checks-plan, actionlint-artifact]
+    needs: [classify, pr-admission, fast-checks-plan, actionlint-artifact]
     # The status function is load-bearing (#2709 re-land). Without one,
     # GitHub prefixes success(), which is false when ANY ancestor did not
     # succeed -- and `classify` is skipped on every pull_request_target, so
     # #2797's shards were skipped on every same-repository pull request while
     # the plan succeeded (run 36308041839). The condition therefore names the
     # plan's own result: a shard runs only when the plan succeeded (which it
-    # can only do under that job's admission guard) AND planned. A legacy
-    # candidate (transitional) or an explicitly empty plan skips the shards;
-    # the aggregator independently verifies an empty plan before accepting it. ci-fast-checks-job-graph.test.ts evaluates this
-    # under GitHub's job-status semantics for every event. The pinned actionlint
-    # artifact must also have succeeded (#4748): a shard never falls back to
-    # fetching the archive itself.
+    # can only do under that job's admission guard) AND planned. An explicitly
+    # empty plan skips the shards; the aggregator independently verifies an
+    # empty plan before accepting it. ci-fast-checks-job-graph.test.ts evaluates
+    # this under GitHub's job-status semantics for every event. The pinned
+    # actionlint artifact must also have succeeded (#4748): a shard never falls
+    # back to fetching the archive itself.
     # Deferred only on an explicit `heavy=false` (STATION_PR_HEAVY_CHECKS).
-    if: ${{ always() && !cancelled() && needs.fast-checks-plan.result == 'success' && needs.actionlint-artifact.result == 'success' && needs.fast-checks-plan.outputs.legacy == 'false' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}
+    if: ${{ always() && !cancelled() && needs.fast-checks-plan.result == 'success' && needs.actionlint-artifact.result == 'success' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}
     permissions:
       contents: read
     concurrency:
       # On a paid provider (STATION_CI_RUNNERS) each run has its own group and
       # waits for no other pull request. The slots below are for GitHub's pool.
-      # Five bounded PR shard groups retain every planned matrix leg. The
-      # group is (last PR digit mod 5 + shard - 1) mod 5, so shards 1-4 of one
-      # PR never share a group and shard 1, which every plan has, spreads over
-      # all five. Measured 2026-11-12/14, three groups left PR shards waiting
-      # a median 44 minutes for a group, the busiest occupied 93% of the time.
-      #   last digit | shard 1 | shard 2 | shard 3 | shard 4
-      #   0 or 5     | even    | odd     | third   | fourth
-      #   1 or 6     | odd     | third   | fourth  | fifth
-      #   2 or 7     | third   | fourth  | fifth   | even
-      #   3 or 8     | fourth  | fifth   | even    | odd
-      #   4 or 9     | fifth   | even    | odd     | third
-      # The odd/even/third names are kept, now as plain labels, so runs
-      # created under the previous mapping share those slots while both run.
-      # A plan above 1,600 files runs 5 to 16 legs (#5829). The ring simply
-      # continues: leg n takes slot (last digit mod 5 + n - 1) mod 5, so legs
-      # 1-4 keep the table above and every leg to 16 stays inside these five
-      # slots. Legs 5 and up can share a group with an earlier leg of the same
-      # PR. `queue: max` holds an extra leg as pending until its slot is free,
-      # but GitHub bounds that queue: up to 100 jobs can be pending per
-      # concurrency group, and when the queue is full any additional job is
-      # cancelled. `cancel-in-progress: false` keeps the running job and
-      # only a failed merge-group shard cancels its siblings. PR
-      # source shard work therefore never exceeds five running slots, however
-      # many legs a plan has. Each row below lists legs 1-16.
-      # The release-bot PR (same three-part identity as the build-ios.yml
-      # heavy-lane guard) is re-pushed on every main push; its shard and
-      # statics jobs share one slot of their own and never enter these five.
-      # A train (a combined pull request, branch `train/…` of this repository)
-      # has eight places of its own, four by the parity of its number: two
-      # trains test side by side, and neither waits behind single pull requests.
-      # `max-parallel` keeps it at four legs. Forks never get them, and neither
-      # do merge groups, whose groups are their own. A superseded or cancelled
-      # run releases its places like any other.
-      # Required integration and diagnostics use separate source identities.
+      # Each PR, including a train, rotates through five names by PR number.
+      # Legs 6-10 and 16 use a second set. Thus 1-10 can run together,
+      # 11-16 reuse 1-6, and two trains share ten places in GitHub's pool.
+      # The release bot keeps one place. Merge groups keep separate capacity.
       group: >-
         ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
         github.event.pull_request.head.repo.full_name == github.repository &&
         github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
         (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-shard-{0}-{1}', github.run_id, matrix.shard) ||
-        github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') &&
-        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-{0}-{1}',
-        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd',
-        (matrix.shard == 1 || matrix.shard == 5 || matrix.shard == 9 || matrix.shard == 13) && 'a' || (matrix.shard == 2 || matrix.shard == 6 || matrix.shard == 10 || matrix.shard == 14) && 'b' ||
-        (matrix.shard == 3 || matrix.shard == 7 || matrix.shard == 11 || matrix.shard == 15) && 'c' || 'd') ||
-        github.event_name == 'pull_request_target' && (
+        github.event_name == 'pull_request_target' && format('{0}{1}',
         (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '5')) && (
         matrix.shard == 1 && 'ci-pr-shards-even' || matrix.shard == 2 && 'ci-pr-shards-odd' || matrix.shard == 3 && 'ci-pr-shards-third' || matrix.shard == 4 && 'ci-pr-shards-fourth' ||
         matrix.shard == 5 && 'ci-pr-shards-fifth' || matrix.shard == 6 && 'ci-pr-shards-even' || matrix.shard == 7 && 'ci-pr-shards-odd' || matrix.shard == 8 && 'ci-pr-shards-third' ||
@@ -477,8 +415,9 @@ jobs:
         matrix.shard == 5 && 'ci-pr-shards-fourth' || matrix.shard == 6 && 'ci-pr-shards-fifth' || matrix.shard == 7 && 'ci-pr-shards-even' || matrix.shard == 8 && 'ci-pr-shards-odd' ||
         matrix.shard == 9 && 'ci-pr-shards-third' || matrix.shard == 10 && 'ci-pr-shards-fourth' || matrix.shard == 11 && 'ci-pr-shards-fifth' || matrix.shard == 12 && 'ci-pr-shards-even' ||
         matrix.shard == 13 && 'ci-pr-shards-odd' || matrix.shard == 14 && 'ci-pr-shards-third' || matrix.shard == 15 && 'ci-pr-shards-fourth' || matrix.shard == 16 && 'ci-pr-shards-fifth'
-        )
-        ) || format('ci-fast-shard-{0}-{1}-{2}-{3}-{4}',
+        ),
+        (matrix.shard == 6 || matrix.shard == 7 || matrix.shard == 8 || matrix.shard == 9 || matrix.shard == 10 || matrix.shard == 16) && '-second' || '') ||
+        format('ci-fast-shard-{0}-{1}-{2}-{3}-{4}',
         matrix.shard, github.event_name, github.event.pull_request.number || github.ref,
         github.event.pull_request.head.sha || github.sha, github.event.pull_request.base.sha) }}
       queue: max
@@ -487,15 +426,14 @@ jobs:
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # The twenty-minute shard budget (FAST_CHECKS_SHARD_BUDGET_MS, enforced
     # by the shard runner) + actionlint (5) + install (15) + zsh (5) +
-    # Chromium (20) + ~3 minutes of unbounded setup = 68;
+    # Chromium (20) + checkout (5) + other setup (3) = 73;
     # ci-workflow-contract.test.ts pins the sum.
-    timeout-minutes: 70
+    timeout-minutes: 75
     strategy:
       fail-fast: ${{ github.event_name == 'merge_group' }}
-      # One run keeps at most four shard legs in flight on every event, the
-      # concurrency the twelve-runner merge-group reserve was measured against
-      # (two candidates, eight shard jobs). A larger plan runs in waves (#5829).
-      max-parallel: 4
+      # Pull requests stay bounded on the shared free pool; merge groups and
+      # main pushes keep ten legs in flight per run.
+      max-parallel: ${{ github.event_name == 'pull_request_target' && 4 || 10 }}
       matrix:
         # Older candidates do not emit adaptive outputs and retain their plan's
         # four-way split. Unplanned legs are absent, never runner-backed skips.
@@ -508,6 +446,10 @@ jobs:
       # lifecycle variables match `npm run ci:fast`. ci-workflow-contract.test.ts
       # pins this parity against fast-checks-statics.
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -613,17 +555,18 @@ jobs:
           test -x /bin/zsh
           /bin/zsh --version
 
-      # Same provisioning as fast-checks-statics: the selection can include
-      # real-Chromium touch-target checks (station#3513).
+      # Provision Chromium only when this shard's slice actually runs browser
+      # or touch-target checks. Older slicers omit requires-chromium and keep
+      # the previous install.
       - name: Restore trusted Chromium cache
-        if: ${{ steps.slice.outputs.empty == 'false' }}
+        if: ${{ steps.slice.outputs.empty == 'false' && steps.slice.outputs.requires-chromium != 'false' }}
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         with:
           path: ~/.cache/ms-playwright
           key: station-playwright-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - name: Install Chromium for changed-set touch-target checks
-        if: ${{ steps.slice.outputs.empty == 'false' }}
+        if: ${{ steps.slice.outputs.empty == 'false' && steps.slice.outputs.requires-chromium != 'false' }}
         timeout-minutes: 20
         run: |
           echo "PLAYWRIGHT_BROWSERS_PATH=$HOME/.cache/ms-playwright" >> "$GITHUB_ENV"
@@ -648,7 +591,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
           SHARD_COUNT: ${{ needs.fast-checks-plan.outputs.shard-count || '4' }}
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
           # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
           # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
           # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
@@ -698,14 +641,10 @@ jobs:
       contents: read
     concurrency:
       # On a paid provider each run has its own group, as for the shards.
-      # Three repository-wide PR statics slots, with no pending replacement,
-      # keyed by the PR number's last digit so every run of one PR shares one:
+      # Three repository-wide PR slots, with no pending replacement, keyed by
+      # the PR number's last digit so every run of one PR shares one:
       #   last digit | 0, 2, 4, 6 | 1, 3, 5 | 7, 8, 9
       #   slot       | even       | odd     | third
-      # Measured 2026-11-15, two slots left one PR waiting 70 minutes for
-      # statics while shard slots and runners were free. The odd/even names
-      # are kept, now as plain labels, so runs created under the parity
-      # mapping share those slots while both run; only digits 7, 8 and 9 moved.
       # Obsolete heads are cancelled by the trusted supersession workflow.
       # Metadata-only edits never enter this source-job group. The release-bot
       # PR uses its one ci-pr-release-bot slot, shared with its shards.
@@ -726,12 +665,16 @@ jobs:
       queue: max
       cancel-in-progress: false
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    # Allow 5 minutes for actionlint, 20 for Chromium, 15 for ci:fast,
-    # 18 for browser journeys and 3 for setup and cleanup. The workflow
-    # contract test checks the job covers all five allowances.
-    timeout-minutes: 61
+    # Allow 5 minutes each for checkout and actionlint, 15 for install,
+    # 15 for ci:fast and 5 for setup and smoke.
+    # The workflow contract test checks this constant.
+    timeout-minutes: 45
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           # Veritas binds evidence to the PR base/head diff; a depth-1 merge
           # checkout cannot resolve those exact revisions.
@@ -777,33 +720,111 @@ jobs:
           tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint"
           echo "$RUNNER_TEMP/actionlint" >> "$GITHUB_PATH"
 
-      - id: feedback
-        name: Classify duplicate PR feedback
-        if: github.event_name == 'pull_request_target'
-        shell: bash
+      - run: npm run dependencies:ci
+
+      - name: Check queue before statics
+        if: github.event_name == 'merge_group'
+        run: node scripts/check-queue-failure.mjs
+
+      - name: Run fast CI lane
+        id: fast_ci
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          classifier="$RUNNER_TEMP/feedback.mjs"
-          if git show "$BASE_SHA:scripts/classify-ci-change.mjs" > "$classifier" &&
-             result=$(node "$classifier" --scope browser-pr --mode candidate --before "$BASE_SHA" --after "$HEAD_SHA") &&
-             [[ "$result" == 'relevant=false' ]]; then
-            echo 'Deferring duplicate feedback to the merge queue'
-            echo 'relevant=false' >> "$GITHUB_OUTPUT"
-          fi
+          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
+          # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
+          # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
+          # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
+          # overlapping `veritas:readiness` appear to starve the runner on
+          # large diffs: the hosted runner is lost mid-job. Those losses are
+          # tracked in #5884; raise this again only with evidence they are gone.
+          STATION_TYPECHECK_SLOTS: '2'
+          # #2709: the affected-test selection runs in fast-checks-shard, so
+          # this job runs only the fixed static invariants of the lane.
+          STATION_CI_FAST_SCOPE: statics
+        run: npm run ci:fast
+
+      - name: Report contract-test changes for review
+        if: always()
+        env:
+          STATION_REVIEW_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main' }}
+        run: node scripts/test-contract-review.mjs
+
+      # Synthetic fixture only: the reference-hardware lane owns actual
+      # latency evidence, so arbitrary PR runners cannot pass it by accident.
+      - name: Run interactive workspace performance smoke
+        run: npm run performance:workspace:smoke
+
+      - name: Upload bounded fast-feedback diagnostics
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        # Diagnostics: a storage/quota failure here is an infrastructure
+        # condition, not a verdict on the code. It must not redden a job
+        # whose work passed (station#2218).
+        continue-on-error: true
+        with:
+          name: ci-fast-verification-${{ github.run_id }}-statics
+          path: |
+            .kontourai/verification-receipts/
+            .kontourai/verification-output/
+            .kontourai/veritas/external/test-contract-review.json
+            .kontourai/code-health/
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 14
+
+  # Browser E2E journeys run on coalesced pushes to main, merge groups,
+  # manual dispatch, or pull requests carrying the explicit `full-checks`
+  # label. Ordinary PR inner loops stay on fast-checks-plan, shards and statics.
+  fast-checks-journeys:
+    name: fast-checks journeys
+    needs: [classify, pr-admission]
+    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && needs.pr-admission.outputs.full-checks == 'true' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository)) }}
+    permissions:
+      contents: read
+    concurrency:
+      group: >-
+        ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.ref == 'changeset-release/main' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.event.pull_request.user.login == 'station-automation[bot]' && 'ci-pr-release-bot' ||
+        (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'blacksmith') && github.event_name == 'pull_request_target' && format('ci-pr-paid-journeys-{0}', github.run_id) ||
+        github.event_name == 'pull_request_target' && startsWith(github.event.pull_request.head.ref, 'train/') &&
+        github.event.pull_request.head.repo.full_name == github.repository && format('ci-pr-train-journeys-{0}',
+        (endsWith(format('{0}', github.event.pull_request.number), '0') || endsWith(format('{0}', github.event.pull_request.number), '2') || endsWith(format('{0}', github.event.pull_request.number), '4') || endsWith(format('{0}', github.event.pull_request.number), '6') || endsWith(format('{0}', github.event.pull_request.number), '8')) && 'even' || 'odd') ||
+        github.event_name == 'pull_request_target' && format('ci-pr-journeys-{0}',
+        (endsWith(format('{0}', github.event.pull_request.number), '7') || endsWith(format('{0}', github.event.pull_request.number), '8') || endsWith(format('{0}', github.event.pull_request.number), '9')) && 'third' ||
+        (endsWith(format('{0}', github.event.pull_request.number), '1') || endsWith(format('{0}', github.event.pull_request.number), '3') || endsWith(format('{0}', github.event.pull_request.number), '5')) && 'odd' ||
+        'even') || format('ci-fast-journeys-{0}-{1}-{2}-{3}', github.event_name,
+        github.event.pull_request.number || github.ref, github.event.pull_request.head.sha || github.sha,
+        github.event.pull_request.base.sha) }}
+      queue: max
+      cancel-in-progress: false
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 60
+    steps:
+      - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
+
+      - name: Check queue before setup
+        if: github.event_name == 'merge_group'
+        run: node scripts/check-queue-failure.mjs
+
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
 
       - run: npm run dependencies:ci
 
-
-      # fast-checks' changed-test selection can include real-Chromium
-      # touch-target checks (NotificationContainer, station#3513) whenever
-      # the merge snapshot touches notification code — and they fail loud
-      # (not silently skip) without a browser, redding every affected PR.
-      # `playwright install` is called directly so the exported path wins
-      # over install:playwright's node_modules pin. Bounded + retried per
-      # #3517. A main-only Nightly warms the version-bound cache; installation
-      # still runs so a miss or incomplete cache cannot bypass provisioning.
       - name: Restore trusted Chromium cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
@@ -825,93 +846,43 @@ jobs:
           echo "::error::Playwright install failed after 3 attempts"
           exit 1
 
-      - name: Check queue before statics
-        if: github.event_name == 'merge_group'
-        run: node scripts/check-queue-failure.mjs
-
-      - name: Run fast CI lane
-        id: fast_ci
-        env:
-          STATION_CI_FAST_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-          # #5884: 2 is the slot count the RAM-based default (1 per 8 GiB)
-          # picks on this 4 vCPU / ~15.6 GiB runner. This job had been set to 4
-          # (station#2621) to use the idle CPUs, but four parallel `tsc` lanes
-          # overlapping `veritas:readiness` appear to starve the runner on
-          # large diffs: the hosted runner is lost mid-job. Those losses are
-          # tracked in #5884; raise this again only with evidence they are gone.
-          STATION_TYPECHECK_SLOTS: '2'
-          # #2709: the affected-test selection runs in fast-checks-shard, so
-          # this job runs only the fixed static invariants of the lane.
-          STATION_CI_FAST_SCOPE: statics
-        run: npm run ci:fast
-
-      - name: Report contract-test changes for review
-        if: always()
-        env:
-          STATION_REVIEW_BASE: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.event.before || 'origin/main' }}
-        run: node scripts/test-contract-review.mjs
-
-      # Synthetic fixture only: the reference-hardware lane owns actual
-      # latency evidence, so arbitrary PR runners cannot pass it by accident.
-      - name: Run interactive workspace performance smoke
-        run: npm run performance:workspace:smoke
-
       - name: Stop rejected queue work
         if: github.event_name == 'merge_group'
         run: node scripts/check-queue-failure.mjs
 
-      # Keep critical browser journeys inside the existing required check.
-      # PRs defer on an explicit cheap run or a non-runtime diff. Every
-      # viable merge group still runs the complete journey set.
-      # The separate manual diagnostic below depends on full-regression and
-      # cannot supply pre-merge evidence when that manual job is skipped.
       # Its clean instance startup runs build:ui, including the candidate bundle
       # budget, before serving that same fresh build. Do not build it twice.
       - name: Verify critical browser journeys before merge
-        if: ${{ needs.pr-admission.outputs.heavy != 'false' && (github.event_name != 'pull_request_target' || steps.feedback.outputs.relevant != 'false') }}
         env:
           STATION_UI_BUNDLE_BUDGET: enforce
           VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE: '0'
           STATION_REQUIRED_SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           # Journeys that run only when their own files change, here and in
           # the merge queue (`whenChanged` in tests/e2e-manifest.mjs).
-          STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        # With the first-start journeys, the 93 tests took 9m28s on one
-        # runner and reached the old 12-minute limit during the last test
-        # on a slower runner. Leave room for runner variation.
+          STATION_PR_SMOKE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.classify.outputs.base }}
         timeout-minutes: 18
         run: npm run test:e2e:pr-smoke
 
       - name: Upload bounded fast-feedback diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        # Diagnostics: a storage/quota failure here is an infrastructure
-        # condition, not a verdict on the code. It must not redden a job
-        # whose work passed (station#2218).
         continue-on-error: true
         with:
-          name: ci-fast-verification-${{ github.run_id }}
+          name: ci-fast-verification-${{ github.run_id }}-journeys
           path: |
             .kontourai/verification-receipts/
             .kontourai/verification-output/
             .kontourai/test-impact/failed-reports/
-            .kontourai/veritas/external/test-contract-review.json
-            .kontourai/code-health/
             .kontourai/browser-evidence/
             playwright-report/
             test-results/
           if-no-files-found: ignore
-          # station#4132: upload-artifact v4 EXCLUDES hidden files by default,
-          # and .kontourai is a hidden directory — without this line the step
-          # matched nothing on every failing run ("No artifacts will be
-          # uploaded") while the artifacts sat on disk. Four phantom gate
-          # failures in one evening were undiagnosable because of it.
           include-hidden-files: true
           retention-days: 14
 
   fast-checks:
     name: ${{ github.event_name == 'pull_request_target' && github.event.action == 'edited' && !github.event.changes.base && 'fast-checks (metadata only)' || 'fast-checks' }}
-    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, ui-bundle-delta]
+    needs: [classify, pr-admission, fast-checks-plan, fast-checks-shard, fast-checks-statics, fast-checks-journeys, ui-bundle-delta, repo-scans]
     # Source execution aggregate; the trusted source-policy reconciler owns
     # admission independently of metadata-only check-suite replacement.
     # `always()` without `!cancelled()`, deliberately: a
@@ -934,20 +905,19 @@ jobs:
       cancel-in-progress: true
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     timeout-minutes: 10
+    outputs:
+      landing: ${{ steps.landing.outputs.complete }}
+      # Tests the plan deferred, unlike an empty plan, were needed and did not
+      # run here. The queue accepts that bound too, but it has to stay visible.
+      coverage: ${{ steps.verify.outputs.provisional == 'true' && 'provisional' || steps.verify.outcome == 'success' && 'planned' || '' }}
     steps:
       # Base-controlled under pull_request_target: this shell comes from the
       # base branch's workflow, so the job-result half of the verdict cannot
       # be rewritten by the candidate. `classify` is excluded because it is
       # skipped for every pull request by design.
-      #
-      # TRANSITIONAL legacy branch (#2709): a candidate without the sharded
-      # lane ran its whole ci:fast in fast-checks-plan, so that job and
-      # fast-checks-statics must succeed and the shards must have skipped.
-      # Only the exact outputs 'true'/'false' choose a branch; a missing or
-      # garbled one fails. Remove the `true)` arm with the plan job's
-      # detection step.
       - name: Require every fast-checks part job to succeed
         env:
+          EVENT: ${{ github.event_name }}
           NEEDS: ${{ toJSON(needs) }}
         run: |
           echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
@@ -955,51 +925,54 @@ jobs:
             echo "::error::Cold Home grew before first paint. See the UI entry bundle delta log. Defer startup work or get owner approval for this head."
             exit 1
           fi
-          LEGACY="$(echo "$NEEDS" | jq -r '.["fast-checks-plan"].outputs.legacy // ""')"
           if echo "$NEEDS" | jq -e '.["pr-admission"].outputs.heavy == "false"' > /dev/null; then
             echo "$NEEDS" | jq -e '
-              .["fast-checks-plan"].result == "success" and
-              (.["fast-checks-plan"].outputs.legacy | . == "true" or . == "false") and
+              .["fast-checks-plan"].result == "skipped" and
               .["fast-checks-statics"].result == "skipped" and
-              .["fast-checks-shard"].result == "skipped"
+              .["fast-checks-shard"].result == "skipped" and
+              .["fast-checks-journeys"].result == "skipped"
             ' > /dev/null
             exit 0
           fi
-          case "$LEGACY" in
-            false)
-              echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and (.["fast-checks-shard"].result == "success" or (.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped"))' > /dev/null
-              ;;
-            true)
-              echo "::warning::legacy candidate: fast-checks ran unsharded in fast-checks-plan"
-              echo "$NEEDS" | jq -e '.["fast-checks-plan"].result == "success" and .["fast-checks-statics"].result == "success" and .["fast-checks-shard"].result == "skipped"' > /dev/null
-              ;;
-            *)
-              echo "::error::fast-checks-plan reported no valid legacy mode"
-              exit 1
-              ;;
-          esac
+          echo "$NEEDS" | jq -e --arg event "$EVENT" '
+            .["fast-checks-plan"].result == "success" and
+            .["fast-checks-statics"].result == "success" and
+            (.["fast-checks-shard"].result == "success" or (.["fast-checks-plan"].outputs.empty == "true" and .["fast-checks-shard"].result == "skipped")) and
+            (if $event == "pull_request_target" and .["pr-admission"].outputs["full-checks"] != "true"
+             then (.["fast-checks-journeys"].result == "skipped" or .["fast-checks-journeys"].result == "success")
+             else .["fast-checks-journeys"].result == "success" end)
+          ' > /dev/null
 
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
+          # This job checks receipts with Node alone. Keep the candidate's
+          # scripts and root metadata, including the runtime pin.
+          sparse-checkout: scripts
           fetch-depth: 1
           persist-credentials: false
           repository: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha }}
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
 
       - name: Download fast-checks plan
-        if: ${{ needs.fast-checks-plan.outputs.legacy != 'true' }}
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: fast-checks-plan-${{ github.run_id }}
           path: ${{ runner.temp }}/fast-checks-plan
 
       - name: Download fast-checks shard receipts
-        if: ${{ needs.fast-checks-plan.outputs.legacy != 'true' && needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}
+        if: ${{ needs.fast-checks-plan.outputs.empty != 'true' && needs.pr-admission.outputs.heavy != 'false' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: fast-checks-receipt-*-${{ github.run_id }}-*
@@ -1009,7 +982,7 @@ jobs:
       # a shard that ran anything but its own slice fails the check.
       - name: Verify fast-checks shard receipts
         id: verify
-        if: ${{ needs.fast-checks-plan.outputs.legacy != 'true' && needs.pr-admission.outputs.heavy != 'false' }}
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node scripts/fast-checks-shard.mjs aggregate --plan-dir="$RUNNER_TEMP/fast-checks-plan" --receipts-dir="$RUNNER_TEMP/fast-checks-receipts"
@@ -1034,6 +1007,45 @@ jobs:
         if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
         run: echo "heavy checks ran on this head"
 
+      # `fast-checks` keeps its meaning while the merge queue and main push
+      # add the outer-loop checks. On a pull request inner loop, plan + shards +
+      # statics establish `Landing proof`; on main/merge_group/dispatch (or
+      # `full-checks` PRs), journeys, source scans and start size join too.
+      - name: Judge the complete landing proof
+        id: landing
+        if: ${{ needs.pr-admission.outputs.heavy != 'false' }}
+        env:
+          EVENT: ${{ github.event_name }}
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          # Slim PR inner loops defer journeys, source scans and start size to
+          # coalesced main pushes unless `full-checks` opted in.
+          missing=$(echo "$NEEDS" | jq -r '
+            ($event == "pull_request_target" and .["pr-admission"].outputs["full-checks"] != "true") as $slim_pr |
+            [
+              (if .["fast-checks-plan"].outputs["integration-ready"] != "true" then "a valid integration plan" else empty end),
+              (if ($slim_pr and .["fast-checks-journeys"].result == "skipped") or .["fast-checks-journeys"].result == "success"
+               then empty else "the browser journeys" end),
+              (if ($slim_pr and .["repo-scans"].result == "skipped") or .["repo-scans"].result == "success"
+               then empty else "the repository source scans" end),
+              (if ($event == "merge_group" or $event == "push" or $event == "workflow_dispatch") or
+                  ($slim_pr and .["ui-bundle-delta"].result == "skipped") or
+                  (.["ui-bundle-delta"].result == "success" and
+                    (.["ui-bundle-delta"].outputs["first-paint"] |
+                      . == "pass" or . == "not-applicable" or
+                      (. == "regression" and $paint == "true")))
+               then empty else "the cold Home start size" end)
+            ] | join(", ")' --arg event "$EVENT" --arg paint "$(echo "$NEEDS" | jq -r '.["pr-admission"].outputs["paint-approved"] // ""')")
+          if [ -n "$missing" ]; then
+            echo "::warning title=No landing proof::This run lacks $missing. Merge main if the branch is older than these checks; otherwise read that job and re-run it."
+            exit 0
+          fi
+          echo "complete=true" >> "$GITHUB_OUTPUT"
+
+      - name: Record complete landing proof
+        if: ${{ steps.landing.outputs.complete == 'true' }}
+        run: echo "every landing check ran on this commit"
+
   # Queue heads publish in merge-queue-regression, sharing its runner.
   source-policy:
     name: Publish source admission
@@ -1047,9 +1059,9 @@ jobs:
   delivery-plan:
     name: Plan affected delivery checks
     needs: [pr-admission, fast-checks, fork-smoke, source-policy, repo-scans, ui-bundle-delta, pr-title]
-    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && (needs.fast-checks.result == 'success' || needs.fork-smoke.result == 'success') && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') }}
+    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && (needs.pr-admission.outputs.full-checks == 'true' || contains(github.event.pull_request.labels.*.name, 'full-checks')) && (needs.fast-checks.result == 'success' || needs.fork-smoke.result == 'success') && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') }}
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     permissions: { contents: read, pull-requests: read }
     outputs:
       install: ${{ steps.plan.outputs.install }}
@@ -1059,6 +1071,10 @@ jobs:
       ecosystem: ${{ steps.plan.outputs.ecosystem }}
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.workflow_sha }}
           fetch-depth: 0
@@ -1104,7 +1120,7 @@ jobs:
       group: ci-pr-title-${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha }}
       cancel-in-progress: false
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - name: Mark title policy pending before setup
         env:
@@ -1123,9 +1139,20 @@ jobs:
 
       - name: Check out workflow policy for pull-request title
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /scripts/pr-title-check.mjs
+            /scripts/commit-message-gate.mjs
+            /scripts/lib/bounded-capture.mjs
+            /scripts/lib/module-entry.mjs
           repository: ${{ github.repository }}
           ref: ${{ github.event_name == 'pull_request_target' && github.workflow_sha || github.event.merge_group.base_sha }}
 
@@ -1162,11 +1189,14 @@ jobs:
     name: UI entry bundle delta (report only)
     outputs:
       regression: ${{ steps.delta.outputs.regression }}
+      # pass, regression or not-applicable. Empty when nothing was measured,
+      # which the aggregate refuses.
+      first-paint: ${{ steps.delta.outputs.first-paint }}
     # #1703: attribute entry-bundle bytes to the pull request that added them.
-    # The report scopes itself before installing and runs alongside fast-checks.
-    # The browser gate measures the composed candidate separately in the queue.
+    # Runs on pull requests carrying `full-checks`; coalesced pushes to main
+    # run `main-first-paint` and merge groups run `ui-first-paint`.
     needs: pr-admission
-    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ always() && !cancelled() && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.pr-admission.outputs.full-checks == 'true' && github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository }}
     permissions:
       contents: read
     concurrency:
@@ -1178,6 +1208,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           # The merge base must be reachable from the PR head.
           fetch-depth: 0
@@ -1197,7 +1231,20 @@ jobs:
         id: delta
         env:
           STATION_UI_BUNDLE_DELTA_BASE: ${{ github.event.pull_request.base.sha }}
+          STATION_FIRST_PAINT_REPORT: ${{ runner.temp }}/ui-first-paint.json
         run: node scripts/ui-bundle-delta-report.mjs
+
+      # Main reads this for a head whose growth the owner approved
+      # (scripts/main-first-paint-budget.mjs).
+      - name: Keep the start size measured on this head
+        if: ${{ steps.delta.outputs.first-paint == 'pass' || steps.delta.outputs.first-paint == 'regression' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: first-paint-${{ github.event.pull_request.head.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ui-first-paint.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 90
 
   fork-smoke:
     name: Fork pull-request smoke
@@ -1211,12 +1258,15 @@ jobs:
       contents: read
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
     # Contains the fifteen-minute raw ci:fast budget (#2577) plus setup
-    # (checkout, actionlint, dependencies:ci; ~2 minutes observed on
-    # fast-checks). ci-workflow-contract.test.ts requires at least lane +
-    # bounded steps + 3 minutes = 18; twenty leaves room for a slow install.
-    timeout-minutes: 20
+    # (5 minutes for checkout, 3 for other setup and cleanup, plus
+    # 2 minutes of headroom for a slow install).
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1299,6 +1349,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.sha }}
           fetch-depth: 0
@@ -1364,20 +1418,20 @@ jobs:
     # changed-test selection in fast-checks never picks them. They run beside
     # fast-checks rather than inside it, so they neither spend its budget nor
     # wait on it.
-    # On a pull request a red here is early feedback: it is not a required
-    # check and not part of the source-verification verdict. In the merge
-    # queue `Merge-queue regression` requires it: nothing else before landing
-    # runs these suites, and two pull requests that each pass can break a scan
-    # together.
-    # Under STATION_PR_HEAVY_CHECKS every push runs it, and an arming run
-    # skips it since the head's push run already scanned.
-    if: ${{ github.event_name == 'merge_group' || (github.event_name == 'pull_request_target' && (github.event.action != 'edited' || github.event.changes.base) && github.event.action != 'auto_merge_enabled' && github.event.pull_request.head.repo.full_name == github.repository) }}
+    # On a pull request a red here is early feedback for the source policy,
+    # but `Landing proof`, `Merge-queue regression` and `Main landing
+    # verdict` require it. Two pull requests that each pass can break a scan
+    # together, so the queue and main run it on the combined tree.
+    # Runs on coalesced pushes to main, merge groups, workflow_dispatch, or
+    # pull requests carrying `full-checks`.
+    needs: [classify, pr-admission]
+    if: ${{ always() && !cancelled() && (github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch' || needs.classify.outputs.heavy == 'true' || (github.event_name == 'pull_request_target' && needs.pr-admission.outputs.admitted != 'false' && needs.pr-admission.outputs.heavy != 'false' && needs.pr-admission.outputs.full-checks == 'true' && (github.event.action != 'edited' || github.event.changes.base) && (github.event.action != 'auto_merge_enabled' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') && github.event.pull_request.head.repo.full_name == github.repository)) }}
     permissions:
       contents: read
     concurrency:
       # Same identity rule as fast-checks: the head sha is part of it, so a
       # run for an older commit can never cancel the current head's run.
-      group: ci-repo-scans-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
+      group: ci-repo-scans-${{ github.event_name }}${{ github.event.action == 'auto_merge_enabled' && '-armed' || '' }}-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}-${{ github.event.pull_request.base.sha }}
       cancel-in-progress: true
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04-4' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
     # 53 suites measured at 73s wall on a dev host at load ~30 (82-125s at
@@ -1387,6 +1441,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 1
           persist-credentials: false
@@ -1416,6 +1474,10 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1488,12 +1550,107 @@ jobs:
           echo "::error::$message"
           echo "$message" >> "$GITHUB_STEP_SUMMARY"
 
+  # The cold Home start of the combined range on main. Each pull request was
+  # measured against its own merge base, so only this sees landings together.
+  # It runs landed code only. No UI build input in the range ends it before the
+  # install; a commit the merge queue proved never gets here.
+  main-first-paint:
+    name: Main cold Home start
+    needs: classify
+    if: ${{ always() && !cancelled() && github.event_name == 'push' && needs.classify.outputs.heavy == 'true' }}
+    permissions: { contents: read, actions: read, pull-requests: read }
+    runs-on: ubuntu-22.04
+    timeout-minutes: 35
+    outputs:
+      # pass, not-applicable or accounted. `regression` is a finding; empty
+      # means that nothing was measured or judged.
+      state: ${{ steps.budget.outputs.accounted == 'true' && 'accounted' || steps.delta.outputs.first-paint }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Setup pinned pnpm
+        uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version-file: .nvmrc, package-manager-cache: false }
+      - name: Measure the start since the newest green landing
+        id: delta
+        env:
+          STATION_UI_BUNDLE_DELTA_BASE: ${{ needs.classify.outputs.base }}
+          STATION_FIRST_PAINT_REPORT: ${{ runner.temp }}/ui-first-paint.json
+        run: node scripts/ui-bundle-delta-report.mjs
+      - name: Compare growth with what the landings were allowed
+        id: budget
+        if: ${{ steps.delta.outputs.first-paint == 'regression' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANDING_BASE: ${{ needs.classify.outputs.base }}
+          STATION_FIRST_PAINT_APPROVERS: ${{ vars.STATION_FIRST_PAINT_APPROVERS }}
+          STATION_FIRST_PAINT_REPORT: ${{ runner.temp }}/ui-first-paint.json
+        run: node scripts/main-first-paint-budget.mjs
+      - name: Keep the measurement
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: main-first-paint-${{ github.sha }}
+          path: ${{ runner.temp }}/ui-first-paint.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Report a start that was not measured
+        if: ${{ !cancelled() && steps.delta.outputs.first-paint == '' }}
+        run: |
+          echo '::error::The cold Home start on main was not measured: infrastructure, not a regression. Re-run this job.'
+          exit 1
+
+  # The one answer about a commit on main: did everything pass that lies
+  # between the newest green landing and this commit? A replaced or cancelled
+  # run has no green verdict, and the next range then includes its landing
+  # (scripts/main-landing-base.mjs). Windows and iOS answer in their own
+  # workflows. Broad coverage that the plan defers stays with the full
+  # regression, as in the merge queue.
+  main-landing-verdict:
+    name: Main landing verdict
+    needs: [classify, fast-checks, main-first-paint]
+    if: ${{ always() && github.event_name == 'push' }}
+    permissions: { contents: read }
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 3
+    steps:
+      - name: Require every landing check on this commit
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e '
+            .classify.result == "success" and
+            (.classify.outputs.base | test("^[0-9a-f]{40}$")) and
+            (
+              (.classify.outputs.heavy == "true" and .["fast-checks"].result == "success" and .["fast-checks"].outputs.landing == "true" and
+                (.["fast-checks"].outputs.coverage | . == "planned" or . == "provisional") and
+                .["main-first-paint"].result == "success" and
+                (.["main-first-paint"].outputs.state | . == "pass" or . == "not-applicable" or . == "accounted")) or
+              (.classify.outputs.heavy == "false" and .["fast-checks"].result == "skipped" and .["main-first-paint"].result == "skipped")
+            )
+          ' > /dev/null
+      - name: Mark the landing verdict provisional
+        if: ${{ needs.fast-checks.outputs.coverage == 'provisional' || needs.classify.outputs.reused-coverage == 'provisional' }}
+        run: echo "tests that the plan deferred still belong to the full regression"
+
   diff:
     if: github.event_name == 'merge_group'
     runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: useblacksmith/checkout@75c49b6ed30ce59336e9252425796cfcfac155f8 # v1.8.3
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -1531,11 +1688,23 @@ jobs:
       # Only trusted base code runs with status-write access. Publish even on
       # a failed aggregate. The workflow_run reconciler remains the fallback.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        # Leave two minutes of the queue tail for setup and publication.
+        timeout-minutes: 4
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         id: policy
         if: ${{ !cancelled() }}
         with:
           ref: ${{ github.event.merge_group.base_sha }}
+          fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /scripts/source-verification-policy.mjs
+            /scripts/lib/github-evidence-fetch.mjs
+            /scripts/lib/module-entry.mjs
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         id: runtime
         if: ${{ !cancelled() && steps.policy.outcome == 'success' }}

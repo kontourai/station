@@ -4,6 +4,9 @@ import type {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { useReposQuery } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
+import { useNavigationActions } from '../../contexts/NavigationContext';
+import { inItsPlace, latePart } from '../LazyBoundary';
+import { Empty, SkeletonBlock } from '../state';
 import { BranchToolbar } from './BranchToolbar';
 import { DiffPanel } from './DiffPanel';
 import {
@@ -11,6 +14,21 @@ import {
   PullRequestsPanel,
 } from './PullRequestsPanel';
 import './CodingDiffPaneBody.css';
+
+const TrackChangesCard = latePart(
+  () =>
+    import('./TrackChangesCard').then((module) => ({
+      default: module.TrackChangesCard,
+    })),
+  inItsPlace('the change tracking options', <SkeletonBlock />),
+);
+const GitMissingCard = latePart(
+  () =>
+    import('../git-install/GitMissingCard').then((module) => ({
+      default: module.GitMissingCard,
+    })),
+  inItsPlace('the Git setup options', <SkeletonBlock />),
+);
 
 type DiffPaneView = 'changes' | 'pulls';
 
@@ -51,8 +69,12 @@ export function CodingDiffPaneBody({
   const [jump, setJump] = useState<PullRequestLinkIdentity | null>(null);
   const repoRoot = activeRepoRoot ?? workingDir;
   // The toolbar's own read: it asks about this folder, not a repository in it.
-  const folderMissing = useReposQuery({ projectSlug, workingDir }).data
-    ?.folderMissing;
+  const { data: folder, isPending } = useReposQuery({
+    projectSlug,
+    workingDir,
+  });
+  const { navigate } = useNavigationActions();
+  const folderMissing = folder?.folderMissing;
   useEffect(() => {
     if (folderMissing) onFolderMissing?.();
   }, [folderMissing, onFolderMissing]);
@@ -60,6 +82,38 @@ export function CodingDiffPaneBody({
     if (next === 'pulls' && view !== 'pulls') setJump(null);
     setView(next);
   };
+  if (folder?.gitMissing)
+    return (
+      <GitMissingCard
+        fallback={
+          <Empty
+            variant="compact"
+            label="Git isn’t installed on this Station"
+          />
+        }
+      />
+    );
+  // Not the diff first and then the card.
+  if (isPending) return <SkeletonBlock />;
+  // No history: one press changes that.
+  if (
+    folder &&
+    folder.answered !== false &&
+    !folder.workspaceIsRepo &&
+    folder.repos.length === 0
+  )
+    return (
+      <TrackChangesCard
+        projectSlug={projectSlug}
+        workingDir={workingDir}
+        onChooseFolder={() =>
+          navigate(`/projects/${encodeURIComponent(projectSlug)}/settings`)
+        }
+        fallback={
+          <Empty variant="compact" label="This folder has no Git repository" />
+        }
+      />
+    );
   return (
     <div className="workspace-coding-diff-pane">
       <BranchToolbar

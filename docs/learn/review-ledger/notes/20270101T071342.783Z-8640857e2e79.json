@@ -1,0 +1,7 @@
+{
+  "revision": "e87c48f389efd3d752cb04044520b31cd42ce282",
+
+  "notes": [
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Checked the Setup Bundle service description, local plugin share and restore-review preview check and inactive managed restore against the trial procedure. The setup control still transfers one Skill. The separate review copy carries no local grants and the comparison still requires an independent recipient.","inputs":["docs/guides/qualifying-station-defaults.md","src-server/services/setup-bundle/setup-bundle-service.ts"]}
+  ]
+}

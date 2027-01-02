@@ -68,6 +68,12 @@ Updating has three separate steps:
    free space on the volume where Station is installed, then choose **Retry
    install**. **Copy details** copies the full diagnostic.
 
+   On Windows the setup program runs from a new folder that no other account
+   can replace. It lies beside the download, or in your user folder when others
+   can change that place, and a later start removes it. When neither place is
+   safe, nothing is installed, and the app names the folder and the steps that
+   make it safe.
+
 The Updates panel and Settings show check failures with the updater's own
 text; the sidebar control does not announce routine check failures. The
 desktop package includes the built-in Station server, so installing
@@ -292,6 +298,15 @@ only device setup with guidance; see
 release signer seals `station-node` with Kontour's Developer ID and only the JIT
 entitlement; the outer app stays entitlement-free.
 
+The [local conversation server](../reference/cli.md#local-conversation-server)
+ships as `dist-server/station-mcp.js`. The full desktop app resolves the
+installed script and private Node executable for the setup panel. Pairing
+runs this script against the active Station, sends the matching number to
+the main window and saves the approved read-only credential in the OS keyring.
+The MCP client launches the same script over stdio. Reconnecting after an
+in-place update loads the new version. Debug shells, AppImage mounts and
+builds without the bundled runtime offer CLI setup.
+
 The frontend remains a production Vite build embedded in Tauri. The backend
 ships compiled JavaScript plus its external runtime dependencies, native
 libraries, schemas, skills, and licenses. Desktop staging omits backend source
@@ -302,13 +317,37 @@ ancestor, without changing any previously planned Node dependency resolution.
 This reduces duplicate runtime trees while preserving required and peer versions,
 including npm aliases. Windows staging rejects dependency paths that would exceed
 Win32 file or directory limits beneath a 45-character installation root; shallow
-WiX/NSIS source aliases alone do not protect installed paths. The NSIS preinstall
+WiX/NSIS source aliases alone do not protect installed paths. There is one alias
+per `node_modules` directory: the Tauri CLI passes the whole list to WiX in the
+`TAURI_CONFIG` environment variable. In tests with neutral packages the MSI check
+failed with 32,766 characters and passed with 32,000. The Windows build therefore stops
+when `TAURI_CONFIG` is longer than 16,000. The NSIS preinstall
 hook enforces the maximum installation-root length computed from all staged
-resource destinations before its runtime cleanup. Longer custom roots
+resource destinations before its runtime cleanup. Staging also refuses
+a source path of more than 259 characters as Tauri passes it on, so a checkout in
+a very deep directory has to move. Longer custom roots
 must be shortened. This does not require changing the machine's long-path policy.
 Windows Nightly uses Tauri's per-user NSIS installer. The in-app updater
 passes `/UPDATE` to skip the uninstaller. The installer still downloads in
-full and checks disk space for a complete replacement. After installing the
+full and checks disk space for a complete replacement. Before it deletes
+anything, it waits up to 40 seconds for Station's own server to end, because
+Windows cannot replace a running program. If the server is still there, it says
+"Station is still finishing its work. Wait a moment, then press Retry. Nothing
+was changed." If somebody opened the app again, it says "Station is open again.
+Close it, then press Retry. Nothing was changed." Cancel stops before anything
+is deleted; a silent update does the same and exits with code 5. If the app's
+updater started the installer, it then tries to open the installed version,
+without the arguments the app had and without checking that it opened.
+
+This is a check before the files are replaced, not a lock during it. Somebody
+who opens the app after the check can still make the update stop half-way: the
+bundler's own check for a running app comes after the hook has removed the old
+server files. The check also can't tell a running program from one that Windows
+doesn't let the installer write to. It covers only these two programs: another
+program that holds a file in `node_modules` open is still noticed only while
+files are being replaced.
+
+After installing the
 new private Node, it checks the previous build's dependency digest. A changed
 or missing digest triggers replacement without a scan. For a matching digest,
 the new Node verifies paths and contents against the installer's SHA-256 digest. A match leaves `node_modules`
@@ -466,6 +505,9 @@ Check the workflow run for the revision under review.
 ## Startup cost and Linux graphics
 
 Desktop caches a successful login-shell PATH lookup for the app process.
+In debug WebDriver builds on Unix, the shell test runner sets
+`STATION_DISABLE_LOGIN_PATH_RESOLVE=1` to keep its filtered PATH for the
+registry and server. This keeps the runner's Node first and host engines out.
 A failed lookup uses the current inherited PATH and retries on the next call
 after a 30-second floor, so a slow shell cannot run on every request. An explicit
 built-in server restart clears both the cache and retry floor before the next launch; quitting

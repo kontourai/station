@@ -6,8 +6,6 @@ import type { ConversationListItem } from '@kontourai/station-contracts/orchestr
  * list reads the same recorded fact, the inventory row's fork provenance, so
  * the relation is the same on every device.
  */
-type ForkedRow = Pick<ConversationListItem, 'id' | 'forkProvenance'>;
-
 /** The conversation `row` is a side chat of, when the server recorded one. */
 export function sideChatParentId(
   row: Pick<ConversationListItem, 'forkProvenance'> | undefined,
@@ -16,19 +14,4 @@ export function sideChatParentId(
   return forkedFrom?.relation === 'side-chat'
     ? forkedFrom.sourceConversationId
     : undefined;
-}
-
-/**
- * `rows` without the side chats whose parent is also in `rows`: those are
- * listed under that parent. A side chat whose parent is not in the list (not
- * loaded yet, or gone) keeps its own row, so it is never unreachable.
- */
-export function withoutListedSideChats<T extends ForkedRow>(
-  rows: readonly T[],
-): T[] {
-  const ids = new Set(rows.map((row) => row.id));
-  return rows.filter((row) => {
-    const parentId = sideChatParentId(row);
-    return parentId === undefined || !ids.has(parentId);
-  });
 }

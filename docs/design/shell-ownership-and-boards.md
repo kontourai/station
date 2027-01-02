@@ -1,5 +1,11 @@
 # Shell ownership scopes and Boards
 
+> **Prelaunch amendment (#7155).** [Retiring Personal Boards](../decisions/personal-boards.md)
+> retains D1 ownership and the later Project subject. The separate editor,
+> template picker and Board creation controls below describe the earlier
+> product. #7162 owns retirement. The [user guide](../user/personal-boards.md)
+> describes the current experience.
+
 > **Activity retirement amendment:** Activity and its Quick review pane are
 > removed. Home and the inbox list work; Session links and child transcripts
 > open in Chat. The Activity-specific delivery notes below describe the earlier
@@ -14,14 +20,10 @@
 > [view](../../src-ui/src/views/PersonalBoardView.tsx); the
 > [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
 > reads the list and loads [row controls](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
-> when it has apps to show. [Personal Board authoring](../user/personal-boards.md)
-> adds templates, a visual section editor, live projections and chat proposals
-> with explicit preview and Apply. Existing Layout tabs remain supported.
-> Still unbuilt: instance-shared Boards (storage only, no route or UI), placing
-> the Review layout kind on a Board, arbitrary plugin-pane composition from
-> the Board editor and Board-list reorder. Clone and subject-bound template opening
-> now have a [personal layout API](../reference/contracts.md#personal-project-layouts-2996);
-> their Board UX remains #2997. Use the
+> when it has apps to show. [Saved content](../user/personal-boards.md)
+> remains readable after the editor and proposal tools retired. The Plugin apps preview supports personal ordering.
+> Clone and subject-bound template opening now have a [personal layout API](../reference/contracts.md#personal-project-layouts-2996);
+> the private view journey remains with #2997. Use the
 > [pane authoring guide](../guides/workspace-pane-authoring.md) for the
 > current pane contract.
 >
@@ -176,22 +178,24 @@ listed channel. Opening one navigates to the room's address.
 Clicking a collapsed project opens a popup with its Layouts followed by
 **Open project**. Layout and Board-availability reads are enabled only for visible
 expanded views or an explicitly opened rail popup. Failed Layout reads show
-Retry rather than treating cached data as current. The Projects list itself
-follows the same rule: a failed first read is one compact row with Retry (none
-after a refusal retrying cannot change), a failed refresh keeps the held rows
-under a quiet note with Refresh, an offline device says **Offline** instead of
-a failure, and a confirmed empty answer says **Nothing here yet**. The rail
-shows a single mark for the failure, a Retry button only when Retry can help.
-While Station can't be reached, Projects and Apps stay quiet: the connection
-state speaks for them, and they load again when Station returns.
-Escape, focus leaving,
-outside pointer input, navigation and changing sidebar presentation dismiss
+Retry when another attempt can help. If the first Projects read fails, the
+sidebar shows one compact row and the rail shows a single mark. A failed
+refresh keeps the rows and shows their age in the heading. **Retry** and
+**Refresh** appear only when another attempt can help. The expanded list
+says **No projects yet** after a confirmed empty answer. A device awaiting
+owner confirmation shows setup instructions instead.
+
+While Station can't be reached, the Station button says **Offline**. Projects
+and Apps show the age of any saved rows, such as **As of 4:52 PM**. They show
+a shared time once and load again when Station returns.
+
+Escape, focus leaving, outside pointer input, navigation and changing sidebar presentation dismiss
 the popup. The header's sidebar control toggles the desktop rail or the
 mobile drawer. The header retains breadcrumbs, its Layout picker,
 notifications and Station controls, and ends with its region controls. The
-phone drawer follows the same places-only rule as the desktop map. Conversations
-are reached through the chat bar's **Inbox**, rather than a second recent-chat
-list in the drawer. The
+phone drawer follows the same places-only rule as the desktop map. **Chats**
+opens the Chats page or, with the Chat workspace preview off, the dock.
+The drawer has no separate list of recent chats. The
 account control moved to the footer
 ([pane workspace plan](../plans/pane-workspace.md)); the phone's `⋯` menu keeps
 a Profile row while the drawer is closed.
@@ -207,8 +211,8 @@ as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
 The default-off **Apps library** preview adds **Your apps** to this section's
 top, in the expanded sidebar and the phone drawer. It presents the same personal
 Layout inventory as searchable launch tiles, grouped by recorded plugin source,
-and edits metadata through the existing SDK mutations. Named creation opens the
-Board editor. Layout hosting, plugin admission and owner authority stay in their
+and edits metadata through the existing SDK mutations. Details also offers read-only
+inspection of saved content. Layout hosting, plugin admission and owner authority stay in their
 existing boundaries. See [the user journey](../user/personal-boards.md#browse-apps).
 Instance-shared Boards remain in #2997. Behind the Plugin apps preview, a
 person's order is stored per person through `POST /api/me/layouts/reorder`
@@ -228,9 +232,10 @@ actions on desktop, web and mobile. Its accessible name and tooltip report
 available update details, app download progress and restart readiness, with an
 indicator when attention is needed. Notifications stay in the header.
 
-By default, open chats and drafts appear in the chat dock and its inbox.
-The [Chat workspace preview](chat-composer.md#chat-workspace-preview) lists
-chats under their projects and keeps drafts in the chat composer. The obsolete section-visibility
+With the [Chat workspace preview](chat-composer.md#chat-workspace-preview)
+off, the sidebar’s Chats row opens the chat list in a bottom dock or on a
+phone. A side dock opens without a list. With the preview on, the Chats
+page owns the list. The obsolete section-visibility
 controls are removed from Appearance. Older device settings and preference
 backups retain their stored section values for compatibility.
 
@@ -409,8 +414,8 @@ from its authorized Session. The collapsed map opens the same channel list as
 an expanded Project and keeps one tab stop across its rows.
 
 Local connection and recovery facts are owned by the Station control and remain
-readable offline. Short client outcomes use toasts and local recent-message recall;
-that recall is separate from the projected attention count. App and server update
+readable offline. Short client outcomes use toasts, which are not kept once they
+leave the screen and are in no attention count. App and server update
 actions share the sidebar Updates panel while retaining separate mechanisms.
 
 Independent-review receipts and the "run independent review" action move

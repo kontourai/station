@@ -3,12 +3,13 @@ import {
   useUpdateProjectMutation,
 } from '@kontourai/station-sdk';
 import { getProject } from '@kontourai/station-sdk/client';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import type { ContextMenuPoint } from '../../hooks/useContextMenuGesture';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
@@ -18,6 +19,19 @@ import {
   type OverflowMenuHandle,
 } from '../ActionOverflowMenu';
 import { Dialog } from '../Dialog';
+import {
+  ArchiveGlyph,
+  ArrowDownGlyph,
+  ArrowUpGlyph,
+  ChecklistGlyph,
+  CopyGlyph,
+  DashboardGlyph,
+  EditGlyph,
+  NewChatGlyph,
+  ReopenGlyph,
+  SettingsGlyph,
+  TrashGlyph,
+} from '../icons/Glyph';
 import { ProjectIconPicker } from '../project-icon/ProjectIconPicker';
 import { WriteOutcome } from '../WriteOutcome';
 import type { ProjectRowReorderProps } from './useProjectListReorder';
@@ -31,19 +45,12 @@ export function ProjectRowMenu({
 }: {
   project: ProjectMetadata;
   reorder?: ProjectRowReorderProps;
-  request: number;
+  request: { point?: ContextMenuPoint | null };
   phone: boolean;
   onNavigate?: () => void;
 }) {
   const menu = useRef<OverflowMenuHandle>(null);
-  const handled = useRef(0);
-  useEffect(() => {
-    if (handled.current === request) return;
-    handled.current = request;
-    menu.current?.open();
-  }, [request]);
-
-  const { navigate } = useNavigationActions();
+  const { navigate, setLayout } = useNavigationActions();
   const toast = useToast(true);
   const scope = useHostRequestAuthorityScope();
   const lifecycle = useProjectLifecycleMutation(project.slug, scope);
@@ -52,6 +59,12 @@ export function ProjectRowMenu({
   const [deleteTrigger, setDeleteTrigger] = useState<HTMLElement>();
   const archived = project.lifecycle?.state === 'archived';
   const path = `/projects/${encodeURIComponent(project.slug)}`;
+  const showMenu = useEffectEvent(({ point }: typeof request) => {
+    menu.current?.open(point, point === undefined || phone ? [] : { path });
+  });
+  useEffect(() => {
+    showMenu(request);
+  }, [request]);
   const rename = useConfirmedWrite({
     write: (name: string) =>
       update.mutateAsync({ slug: project.slug, name, requestScope: scope }),
@@ -77,11 +90,13 @@ export function ProjectRowMenu({
           restore
             ? undefined
             : [{ label: 'Undo', onClick: () => changeArchive(true) }],
+          'success',
         );
       },
       () =>
         toast?.showToast(
           restore ? "Couldn't restore project" : "Couldn't archive project",
+          { tone: 'error' },
         ),
     );
   }
@@ -90,6 +105,7 @@ export function ProjectRowMenu({
     {
       key: 'chat',
       label: 'New chat in project',
+      glyph: <NewChatGlyph />,
       onSelect: () => {
         onNavigate?.();
         if (!dispatchNewChatIntent({ selection: { context: project.slug } }))
@@ -99,21 +115,29 @@ export function ProjectRowMenu({
     {
       key: 'task',
       label: 'New task',
+      glyph: <ChecklistGlyph />,
       onSelect: () => {
         onNavigate?.();
-        navigate(path, { compose: 'task' });
+        setLayout(project.slug, 'tasks', { newTask: true });
       },
     },
     {
       key: 'rename',
       label: 'Rename',
+      glyph: <EditGlyph />,
       separatorBefore: true,
       onSelect: () => setEditing('name'),
     },
-    { key: 'icon', label: 'Change icon', onSelect: () => setEditing('icon') },
+    {
+      key: 'icon',
+      label: 'Change icon',
+      glyph: <DashboardGlyph />,
+      onSelect: () => setEditing('icon'),
+    },
     {
       key: 'settings',
       label: 'Project settings',
+      glyph: <SettingsGlyph />,
       onSelect: () => {
         navigate(`${path}/settings`);
         onNavigate?.();
@@ -124,12 +148,17 @@ export function ProjectRowMenu({
           {
             key: 'copy',
             label: 'Copy folder path',
+            glyph: <CopyGlyph />,
             onSelect: () => {
               void navigator.clipboard
                 .writeText(project.workingDirectory!)
                 .then(
-                  () => toast?.showToast('Folder path copied'),
-                  () => toast?.showToast("Couldn't copy folder path"),
+                  () =>
+                    toast?.showToast('Folder path copied', { tone: 'success' }),
+                  () =>
+                    toast?.showToast("Couldn't copy folder path", {
+                      tone: 'error',
+                    }),
                 );
             },
           },
@@ -138,6 +167,7 @@ export function ProjectRowMenu({
     {
       key: 'up',
       label: 'Move up',
+      glyph: <ArrowUpGlyph />,
       separatorBefore: true,
       disabled: !reorder || reorder.index === 0,
       onSelect: () => reorder?.moveBy?.(-1),
@@ -145,12 +175,14 @@ export function ProjectRowMenu({
     {
       key: 'down',
       label: 'Move down',
+      glyph: <ArrowDownGlyph />,
       disabled: !reorder || reorder.index + 1 >= reorder.count,
       onSelect: () => reorder?.moveBy?.(1),
     },
     {
       key: 'archive',
       label: archived ? 'Unarchive' : 'Archive',
+      glyph: archived ? <ReopenGlyph /> : <ArchiveGlyph />,
       separatorBefore: true,
       disabled: lifecycle.isPending,
       onSelect: () => changeArchive(archived),
@@ -158,6 +190,7 @@ export function ProjectRowMenu({
     {
       key: 'delete',
       label: 'Delete…',
+      glyph: <TrashGlyph />,
       tone: 'danger',
       onSelect: setDeleteTrigger,
     },
@@ -200,7 +233,9 @@ export function ProjectRowMenu({
                 {
                   onSuccess: () => setEditing(undefined),
                   onError: () =>
-                    toast?.showToast("Couldn't update project icon"),
+                    toast?.showToast("Couldn't update project icon", {
+                      tone: 'error',
+                    }),
                 },
               )
             }
@@ -215,7 +250,9 @@ export function ProjectRowMenu({
                 {
                   onSuccess: () => setEditing(undefined),
                   onError: () =>
-                    toast?.showToast("Couldn't update project icon"),
+                    toast?.showToast("Couldn't update project icon", {
+                      tone: 'error',
+                    }),
                 },
               )
             }

@@ -122,6 +122,13 @@ export type StartPickerMenu = {
     | 'station';
   trigger: HTMLElement | null;
   agentSlug?: string;
+  /** Only connected destinations can replace a missing local engine. */
+  offer?: Pick<
+    ComponentProps<typeof StartStationMenu>,
+    'stations' | 'peerListUpdatedAt' | 'onChoose'
+  >;
+  /** The person chose a Station before choosing an Agent. */
+  forStation?: { id: string; name: string };
   /** With `agents`: Start asks who should do it. */
   asking?: true;
 };
@@ -183,6 +190,7 @@ export function StartPickerMenus({
     refreshSetup,
     modelsForAgent,
     executionModelsForAgent,
+    stillAnsweringFor,
     defaultEffectiveModelForAgent,
     modelConnections,
     acpConnections,
@@ -223,7 +231,10 @@ export function StartPickerMenus({
         onSetUpConnections={() => onSetup('connections')}
         modelLabelFor={(agent) => start.modelFor(agent).label}
         modelUnavailableFor={(agent) =>
-          modelsForAgent(agent).length === 0 && !modelsLoading
+          modelsForAgent(agent).length === 0 &&
+          !modelsLoading &&
+          // Not told yet is not "none": the picker says who still answers.
+          stillAnsweringFor(agent).length === 0
         }
         onOpenModel={(agent) =>
           setMenu({
@@ -233,6 +244,8 @@ export function StartPickerMenus({
           })
         }
         onChoose={(agent) => {
+          if (menu.forStation)
+            start.setExecutionEnvironment(agent, menu.forStation.id);
           start.chooseAgent(agent.slug);
           onFeedbackClear();
           close();
@@ -246,7 +259,12 @@ export function StartPickerMenus({
         interactionDisabled={interactionDisabled}
         search={search}
         onSearch={onSearch}
-        notice={viewModel.compatibilityMessage}
+        notice={
+          menu.forStation
+            ? `Runs on ${menu.forStation.name}`
+            : viewModel.compatibilityMessage
+        }
+        forStation={Boolean(menu.forStation)}
         onClose={close}
       />
     );
@@ -287,6 +305,24 @@ export function StartPickerMenus({
         onClose={close}
       />
     );
+  if (menu.kind === 'station' && menu.offer) {
+    const { stations, peerListUpdatedAt, onChoose } = menu.offer;
+    return (
+      <StartStationMenu
+        anchor={menu.trigger}
+        layer={layer}
+        stations={stations}
+        selectedId="current"
+        stationsUnavailable={false}
+        peerListUpdatedAt={peerListUpdatedAt}
+        onChoose={(station) => {
+          close();
+          onChoose(station);
+        }}
+        onClose={close}
+      />
+    );
+  }
   const agent = viewModel.scopedAgents.find(
     (entry) => entry.slug === menu.agentSlug,
   );
@@ -304,15 +340,7 @@ export function StartPickerMenus({
         projectSelected={Boolean(viewModel.selectedProject)}
         onChoose={(environmentId) => {
           start.setExecutionEnvironment(agent, environmentId);
-          // Another Station runs its own engines: choosing one continues
-          // straight to that Station's engine and model, which Start needs.
-          if (environmentId === 'current') close();
-          else
-            setMenu({
-              kind: 'model',
-              trigger: menu.trigger,
-              agentSlug: agent.slug,
-            });
+          close();
         }}
         onClose={close}
       />
@@ -321,6 +349,7 @@ export function StartPickerMenus({
     anchor: menu.trigger,
     layer,
     models: executionModelsForAgent(agent),
+    stillAnswering: stillAnsweringFor(agent),
     loading: modelsLoading,
     modelConnections,
     onClose: close,

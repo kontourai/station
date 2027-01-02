@@ -196,7 +196,8 @@
   line-height: 1;
 }
 
-/* Sidebar: nested under the Project, aligned with its layout chips. */
+/* Sidebar: nested under the Project, aligned with its layout chips. The
+   panel's icon rule sizes "New channel" there (ProjectSidebar.css). */
 .conversation-list--sidebar {
   gap: var(--k-space-2);
   margin: var(--k-space-1) 0 var(--k-space-2)
@@ -207,6 +208,12 @@
 
 .conversation-list--sidebar .conversation-list__heading {
   padding: 0 0 0 var(--k-space-2);
+}
+/* Its "+" under the one at Projects; on touch both are as wide as a finger. */
+.conversation-list--sidebar:not(.conversation-list--touch)
+  > .conversation-list__section
+  > .conversation-list__heading {
+  padding-inline-end: calc(var(--k-space-2) - var(--k-border-thin));
 }
 
 /* Phone page: full-width rows, room for a thumb. */

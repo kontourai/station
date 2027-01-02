@@ -63,6 +63,10 @@ SilentInstall silent
 !define PRODUCTNAME "Station space fixture"
 !macro CheckIfAppIsRunning binary product
 !macroend
+!macro StationStartAgain
+  FileOpen `$0 "`$INSTDIR\started-again.txt" w
+  FileClose `$0
+!macroend
 !include "$hooksRoot\nsis-hooks.nsh"
 OutFile "$installer"
 InstallDir "$install"
@@ -109,6 +113,35 @@ SectionEnd
       $results += @{ name=$scenario; exitCode=$update.ExitCode; result='PASSED' }
     }
     if ((Get-Content -LiteralPath $replacement -Raw) -ne 'replacement-build') { throw 'Successful preflight did not install the replacement' }
+  }
+  $results += @{ name=$case.name; exitCode=$process.ExitCode; result='PASSED' }
+}
+# Station's server still runs from the installation. The installer waits for it
+# to end by itself, and otherwise stops with the installation as it was.
+$installer = Join-Path $ProofRoot 'sufficient.exe'
+$install = Join-Path $ProofRoot 'sufficient'
+$program = Join-Path $install 'station-node.exe'
+$serverFile = Join-Path $install 'dist-server/server.txt'
+$startedAgain = Join-Path $install 'started-again.txt'
+foreach ($case in @(@{ name='server-ends'; seconds=5; code=0 }, @{ name='server-stays'; seconds=120; code=5 })) {
+  New-Item -ItemType Directory -Force -Path (Split-Path $serverFile) | Out-Null
+  Set-Content -LiteralPath $serverFile -Value 'previous-server'
+  $server = Start-Process -FilePath $program -ArgumentList '-e',"`"setTimeout(()=>{},$($case.seconds * 1000))`"" -PassThru -WindowStyle Hidden
+  try {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $process = Start-Process -FilePath $installer -ArgumentList '/UPDATE' -PassThru -WindowStyle Hidden
+    if (!$process.WaitForExit(90000)) { throw "Fixture installer did not settle: $($case.name); inspect before continuing" }
+    if ($process.ExitCode -ne $case.code) { throw "Expected exit $($case.code), received $($process.ExitCode): $($case.name)" }
+    if ($case.name -eq 'server-ends') {
+      if ($clock.Elapsed.TotalSeconds -lt 3) { throw 'The installer did not wait for the running server' }
+      if (Test-Path -LiteralPath $serverFile) { throw 'The installer kept the previous server' }
+    } else {
+      if ($server.HasExited) { throw 'The installer ended the running server' }
+      if (!(Test-Path -LiteralPath $serverFile)) { throw 'The installer deleted files before it could replace them' }
+      if (!(Test-Path -LiteralPath $startedAgain)) { throw 'The installer did not start the previous version again' }
+    }
+  } finally {
+    if (!$server.HasExited) { $server.Kill(); $server.WaitForExit() }
   }
   $results += @{ name=$case.name; exitCode=$process.ExitCode; result='PASSED' }
 }

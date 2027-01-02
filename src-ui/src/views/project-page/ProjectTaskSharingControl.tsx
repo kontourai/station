@@ -371,7 +371,7 @@ function ProjectTaskSharingControlInner({
             : 'Not shared with Project viewers'}
         </strong>
         <p>
-          Project members can read the brief and all past and future messages
+          Project members can read the plan and all past and future messages
           from people. {!shared && 'Check for sensitive text before sharing.'}
         </p>
         <details>

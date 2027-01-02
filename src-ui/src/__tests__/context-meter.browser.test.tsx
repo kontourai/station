@@ -22,7 +22,7 @@ const controls: Plugin = {
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
       StatsContext:
         'export const useStats = () => ({ stats: { contextWindowPercentage: 4 }, refetch: () => {} });',
     };
@@ -43,6 +43,8 @@ const controls: Plugin = {
       'ComposerContextUsage',
     ];
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     // The Agent & model picker reads the context window label from here.
     modules.SessionModelPicker +=
       ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
@@ -240,7 +242,11 @@ test('large text keeps a full ring and long model usage readable in a narrow pan
     expect.soft(await fits()).toBe(true);
     const model = page.locator('summary').filter({ hasText: 'Model' });
     const id = 'local-model-' + 'abcdef1234567890'.repeat(8);
-    const name = model.getByText(id);
+    // Its readable name; the exact ID is in the field below it.
+    const name = model.getByText(
+      `Local Model Abcdef1234567890${'abcdef1234567890'.repeat(7)}`,
+      { exact: true },
+    );
     expect(
       await name.evaluate((el) => {
         const style = getComputedStyle(el);

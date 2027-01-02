@@ -31,6 +31,7 @@ async function readBoardEnvelope(res: Response): Promise<BoardEnvelope> {
 /** Every board route test not specifically about B2 authorization gets this. */
 const ALLOW_ALL: BoardRouteAuthorization = {
   canReadSession: () => true,
+  canChangeSession: () => true,
   taskExists: () => true,
 };
 
@@ -44,6 +45,7 @@ test('Board CLI arranges owned widgets and preserves route refusals', async () =
     canReadSession: (id, request) =>
       id === SESSION_REF.id &&
       request.headers.get('authorization') === 'Bearer owner',
+    canChangeSession: () => true,
     taskExists: (projectId, taskId) =>
       projectId === 'project-1' && taskId === 'task-1',
   };
@@ -492,8 +494,11 @@ describe('board routes — authorization (B2 fix round)', () => {
   function scopedAuthz(
     readableSessions: Record<string, string[]>,
     existingTasks: Array<{ projectId: string; id: string }>,
+    changeable = readableSessions,
   ): BoardRouteAuthorization {
     return {
+      canChangeSession: (sessionId, request) =>
+        (changeable[principalOf(request)] ?? []).includes(sessionId),
       canReadSession: (sessionId, request) =>
         (readableSessions[principalOf(request)] ?? []).includes(sessionId),
       taskExists: (projectId, taskId) =>
@@ -536,6 +541,39 @@ describe('board routes — authorization (B2 fix round)', () => {
     expect(getRes.status).toBe(200);
     const body = await readBoardEnvelope(getRes);
     expect(body.data.widgets).toHaveLength(1);
+  });
+
+  test('a chat’s board is read by whoever reads the chat, and changed only by who may change it', async () => {
+    const reference = { kind: 'session', id: 'shared' } as const;
+    const { app } = await appFor(
+      scopedAuthz({ [OWNER]: ['shared'], [OTHER]: ['shared'] }, [], {
+        [OWNER]: ['shared'],
+      }),
+    );
+    const pin = (name: string) => ({
+      reference,
+      name,
+      block: { type: 'card', title: 'A', body: 'x' },
+    });
+    expect(
+      (await app.request('/pin', authedRequest(pin('kept'), OWNER))).status,
+    ).toBe(200);
+    for (const [path, body] of [
+      ['/pin', pin('theirs')],
+      ['/move', { reference, name: 'kept' }],
+      ['/unpin', { reference, name: 'kept' }],
+    ] as const)
+      expect(
+        (await app.request(path, authedRequest(body, OTHER))).status,
+        path,
+      ).toBe(404);
+    const seen = await app.request('/?kind=session&id=shared', {
+      headers: { authorization: `Bearer ${OTHER}` },
+    });
+    expect(seen.status).toBe(200);
+    expect(
+      (await readBoardEnvelope(seen)).data.widgets.map(({ name }) => name),
+    ).toEqual(['kept']);
   });
 
   test("cross-session denial: a caller authorized for session A cannot read session B's board", async () => {

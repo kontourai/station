@@ -1,0 +1,99 @@
+{
+  "revision": "96633903fc83a15f7a798eba645b2a04f3d00d67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced runtime bootstrap from the Agent Plugin loader to SkillService. Existing module ownership holds and the linked plugin section now covers review exclusion.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Verified the raw Station review key survives invalid extension handling as an exclusion signal. Checked ordinary discovery and the three dormant cases with a real loader and SkillService.","inputs":["docs/architecture/modules/plugins.md","src-server/services/plugins/__tests__/agent-plugin-loader.test.ts","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked live package reads at publication and the independent MCP projection. Dormant review files remain package-readable and the discovery restriction is described in the Agent Plugins reference.","inputs":["docs/guides/plugins.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Verified inherited and named lookup through SkillService with the package present. A current host withholds valid, unsupported and null reviews. Older discovery exposed all three bundled Skills without a binding.","inputs":["docs/reference/agent-plugins.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the separate listSkillExperiences path and normal experience fixtures. Only a review declaration changes canonical Skill discovery.","inputs":["docs/reference/skill-experiences.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the 151-topic bundle and checked that the only changed topic is the loader contract. Discovery and topic access remain unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/code-review/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/code-review/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/codebase-design/DEEPENING.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/codebase-design/DEEPENING.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/codebase-design/DESIGN-IT-TWICE.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/codebase-design/DESIGN-IT-TWICE.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/codebase-design/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/codebase-design/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/domain-modeling/ADR-FORMAT.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/domain-modeling/ADR-FORMAT.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/domain-modeling/GLOSSARY-FORMAT.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/domain-modeling/GLOSSARY-FORMAT.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/domain-modeling/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/domain-modeling/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/grill-me/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/grill-me/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/grill-with-docs/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/grill-with-docs/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/grilling/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/grilling/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/implement/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/implement/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/improve-codebase-architecture/HTML-REPORT.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/improve-codebase-architecture/HTML-REPORT.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/improve-codebase-architecture/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/improve-codebase-architecture/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/prototype/LOGIC.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/prototype/LOGIC.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/prototype/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/prototype/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/prototype/UI.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/prototype/UI.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/research/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/research/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/domain.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/domain.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-github.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-github.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-local.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-local.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/triage-labels.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/triage-labels.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/tdd/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/tdd/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/tdd/mocking.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/tdd/mocking.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/tdd/tests.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/tdd/tests.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/to-spec/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/to-spec/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/to-tickets/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/to-tickets/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/triage/AGENT-BRIEF.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/triage/AGENT-BRIEF.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/triage/OUT-OF-SCOPE.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/triage/OUT-OF-SCOPE.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/triage/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/triage/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/wayfinder/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/wayfinder/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/wizard/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/matt-pocock-engineering/skills/wizard/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/product-workshop/skills/product-workshop/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/product-workshop/skills/product-workshop/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/rich-skill-experience/skills/stress-test-idea/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/rich-skill-experience/skills/stress-test-idea/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/unblock-review/README.md","note":"Verified the example requires no install. Confirmed the old implicit discovery path and the updated host exclusion with the same files.","inputs":["examples/unblock-review/README.md"]},
+
+    {"path":"examples/visual-project-inspection/skills/inspect-onboarding/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/visual-project-inspection/skills/inspect-onboarding/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/visual-skill-experience/skills/stress-test-idea/SKILL.md","note":"Checked the owning manifest for this Skill and its supporting references. Its experiences declaration has no review key, so Skill discovery is unchanged.","inputs":["examples/visual-skill-experience/skills/stress-test-idea/SKILL.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"schemas/agent-plugins/1.0.0/UPSTREAM.md","note":"Verified loader still selects vendored schemas. This change only extends the local Station namespace and leaves upstream schema bytes untouched.","inputs":["schemas/agent-plugins/1.0.0/UPSTREAM.md","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"src-server/services/plugins/__fixtures__/agent-plugins-example/UPSTREAM.md","note":"Checked the existing official fixture and test. Its manifest has no review field, so ordinary Skill discovery and the adapted fixture scope remain unchanged.","inputs":["src-server/services/plugins/__fixtures__/agent-plugins-example/UPSTREAM.md","src-server/services/plugins/__tests__/agent-plugin-loader.test.ts"]},
+
+    {"path":"src-server/services/plugins/__fixtures__/agent-plugins-example/skills/migrate-agent-plugin/SKILL.md","note":"Checked the existing official fixture and test. Its manifest has no review field, so ordinary Skill discovery and the adapted fixture scope remain unchanged.","inputs":["src-server/services/plugins/__fixtures__/agent-plugins-example/skills/migrate-agent-plugin/SKILL.md","src-server/services/plugins/__tests__/agent-plugin-loader.test.ts","src-server/services/plugins/agent-plugin-loader.ts"]}
+  ]
+}

@@ -199,59 +199,37 @@ test.describe
     });
 
     test('the operator can add and reopen a Library file while a contributor cannot read it', async () => {
-      const preview = '/api/feature-previews/project-library';
       const library = `/api/projects/${SLUG}/library`;
-      const catalog = await operatorJson('/api/feature-previews');
-      expect(catalog.status).toBe(200);
-      const original = catalog.body.data.find(
-        (flag: { id: string }) => flag.id === 'project-library',
-      );
-      expect(typeof original?.enabled).toBe('boolean');
-      const enabled = await operatorJson(preview, {
-        method: 'PUT',
-        body: { enabled: true },
+      const page = operator.page;
+      await page.goto(`${live.ui}/projects/${SLUG}?section=sources`);
+      const section = page.locator('#section-library');
+      await expect(section.getByText('This Library is empty')).toBeVisible();
+      const chooser = page.waitForEvent('filechooser');
+      await section
+        .getByRole('button', { name: 'Add files', exact: true })
+        .click();
+      await (await chooser).setFiles({
+        name: 'notes.txt',
+        mimeType: 'text/plain',
+        buffer: Buffer.from('Notes for the next meeting'),
       });
-      expect(enabled.status, JSON.stringify(enabled.body)).toBe(200);
-      try {
-        const page = operator.page;
-        await page.goto(`${live.ui}/projects/${SLUG}?section=sources`);
-        const section = page.locator('#section-library');
-        await expect(section.getByText('This Library is empty')).toBeVisible();
-        const chooser = page.waitForEvent('filechooser');
-        await section
-          .getByRole('button', { name: 'Add files', exact: true })
-          .click();
-        await (await chooser).setFiles({
-          name: 'notes.txt',
-          mimeType: 'text/plain',
-          buffer: Buffer.from('Notes for the next meeting'),
+      const previewFile = page.getByRole('button', {
+        name: 'Preview notes.txt',
+      });
+      await expect(previewFile).toBeVisible();
+      await page.reload();
+      await previewFile.click();
+      await expect(page.getByText('Notes for the next meeting')).toBeVisible();
+      await guestGuards();
+      for (const path of [
+        library,
+        `${library}/uploads/content?path=notes.txt`,
+      ]) {
+        const denied = await asGuest(path);
+        expect(denied.status, denied.text).toBe(403);
+        expect(JSON.parse(denied.text)).toEqual({
+          error: { code: 'account_bound_device_route_forbidden' },
         });
-        const previewFile = page.getByRole('button', {
-          name: 'Preview notes.txt',
-        });
-        await expect(previewFile).toBeVisible();
-        await page.reload();
-        await previewFile.click();
-        await expect(
-          page.getByText('Notes for the next meeting'),
-        ).toBeVisible();
-        await guestGuards();
-        for (const path of [
-          library,
-          `${library}/uploads/content?path=notes.txt`,
-        ]) {
-          const denied = await asGuest(path);
-          expect(denied.status, denied.text).toBe(403);
-          expect(JSON.parse(denied.text)).toEqual({
-            error: { code: 'account_bound_device_route_forbidden' },
-          });
-        }
-      } finally {
-        const restored = await operatorJson(preview, {
-          method: 'PUT',
-          body: { enabled: original.enabled },
-        });
-        expect(restored.status, JSON.stringify(restored.body)).toBe(200);
       }
     });
 
@@ -537,13 +515,13 @@ test.describe
       expect(mentionRecord, 'the mention record').toBeTruthy();
       // Opening it from For you lands on the message, in view and marked.
       await operator.page.goto(`${live.ui}/notifications`);
-      const forYou = operator.page.getByRole('region', { name: 'For you' });
+      const forYou = operator.page.getByRole('region', { name: /^For you/ });
       const row = forYou.getByRole('button', {
         name: /mentioned you in #general/,
       });
       await expect(row).toHaveCount(1);
       // Explicitly unread before it is opened.
-      await expect(row).toHaveAccessibleName(/, unread/);
+      await expect(row).toHaveAccessibleName(/^New:/);
       // The ordinary user action: Enter on the focused row.
       await row.focus();
       await operator.page.keyboard.press('Enter');
@@ -557,13 +535,13 @@ test.describe
       // Back on Notifications the same row now reads as read. The For you
       // region must be present: a missing or loading section cannot pass.
       const readRow = async () => {
-        const settled = operator.page.getByRole('region', { name: 'For you' });
+        const settled = operator.page.getByRole('region', { name: /^For you/ });
         await expect(settled).toBeVisible({ timeout: 15_000 });
         const rows = settled.getByRole('button', {
           name: /mentioned you in #general/,
         });
         await expect(rows).toHaveCount(1);
-        await expect(rows).not.toHaveAccessibleName(/, unread/);
+        await expect(rows).not.toHaveAccessibleName(/^New:/);
         return rows;
       };
       await operator.page.goto(`${live.ui}/notifications`);

@@ -52,7 +52,7 @@ for (const width of [360, 390, 1440]) {
           name: 'What would you like done?',
         });
         const start = form.getByRole('button', { name: 'Start', exact: true });
-        const history = page.getByRole('heading', { name: 'Recent work' });
+        const history = page.getByRole('heading', { name: 'Your projects' });
         await expect(input).toBeEditable();
         await expect(history).toBeVisible();
         await expect.poll(() => fontRequests).toBeGreaterThan(0);
@@ -91,7 +91,7 @@ for (const width of [360, 390, 1440]) {
         await expect(fallbackPicker).toBeVisible();
         await expect(
           fallbackPicker.getByRole('button', {
-            name: 'gpt-5.3-codex',
+            name: 'GPT 5.3 Codex',
             exact: true,
           }),
         ).toBeEnabled();
@@ -137,7 +137,7 @@ for (const width of [360, 390, 1440]) {
         );
         await expect(
           picker.getByRole('button', {
-            name: 'gpt-5.3-codex',
+            name: 'GPT 5.3 Codex',
             exact: true,
           }),
         ).toBeEnabled();
@@ -152,11 +152,8 @@ for (const width of [360, 390, 1440]) {
   }
 }
 
-// The Project toolbar exercises several controls together during the same
-// swap as the page title. Home has only Start.
-for (const [path, width, ready] of [
-  ['/projects/station', 1440, { role: 'button', name: 'Task' }],
-] as const) {
+// Measure the Project composer and page title during the same font swap.
+for (const [path, width] of [['/projects/station', 1440]] as const) {
   test(`keeps Project controls in place through the font swap on ${path} at ${width}px`, async ({
     page,
   }) => {
@@ -192,15 +189,12 @@ for (const [path, width, ready] of [
     );
     try {
       await page.goto(path, { waitUntil: 'domcontentloaded' });
-      await expect(
-        page.getByRole(ready.role, { name: ready.name, exact: true }),
-      ).toBeVisible({ timeout: 15_000 });
+      const start = page
+        .getByRole('form', { name: 'Start work', exact: true })
+        .getByRole('button', { name: 'Start', exact: true });
+      await expect(start).toBeVisible({ timeout: 15_000 });
       await expect.poll(() => fontRequests).toBeGreaterThan(0);
-      const task = page.getByRole(ready.role, {
-        name: ready.name,
-        exact: true,
-      });
-      await expect(task).toHaveCSS('font-family', /^"DM Sans"/);
+      await expect(start).toHaveCSS('font-family', /^"DM Sans"/);
       // Repeated labels must compare with their own occurrence.
       const projectText = () =>
         page.evaluate(() => {
@@ -247,7 +241,7 @@ for (const [path, width, ready] of [
         await page.evaluate(() => document.fonts.check('500 14px "DM Sans"')),
       ).toBe(false);
       const before = await projectText();
-      expect(before.map(([label]) => label)).toContain('Task #1');
+      expect(before.map(([label]) => label)).toContain('Start #1');
       releaseFonts();
       await page.evaluate(async () => {
         for (const face of [
@@ -265,6 +259,8 @@ for (const [path, width, ready] of [
       expect(
         await page.evaluate(() => document.fonts.check('500 14px "DM Sans"')),
       ).toBe(true);
+      await expect(start).toBeVisible();
+      await expect(start).toHaveCSS('font-family', /^"DM Sans"/);
       const after = new Map(
         (await projectText()).map(([text, ...box]) => [text, box]),
       );

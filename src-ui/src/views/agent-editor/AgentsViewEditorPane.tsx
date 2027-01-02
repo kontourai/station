@@ -10,11 +10,11 @@ import { agentRunnability } from '../../components/agent-runnability';
 import { Button } from '../../components/Button';
 import { InfoGlyph, LockGlyph } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
+import { SettledOutcome } from '../../components/SettledOutcome';
 import { ErrorState } from '../../components/state/ErrorState';
-import { WriteOutcome } from '../../components/WriteOutcome';
 import type { AgentData } from '../../contexts/AgentsContext';
-import type { WriteState } from '../../hooks/useConfirmedWrite';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import type { WriteState } from '../../hooks/useSettledWrite';
 import type { NavigationView, Tool } from '../../types';
 import { AgentAddModal } from '../AgentAddModal';
 import { AgentEditorForm, type AgentFormData } from '../AgentEditorForm';
@@ -48,7 +48,6 @@ interface AgentsViewEditorPaneProps {
   dirty: boolean;
   unsavedCount: number;
   saveState: WriteState;
-  onCheckSave: () => void;
   onDiscard: () => void;
   isSaving: boolean;
   validationErrors: Record<string, string>;
@@ -103,7 +102,6 @@ export function AgentsViewEditorPane({
   dirty,
   unsavedCount,
   saveState,
-  onCheckSave,
   onDiscard,
   isSaving,
   validationErrors,
@@ -382,10 +380,8 @@ export function AgentsViewEditorPane({
                 locked={locked}
                 dirty={dirty}
                 outcome={
-                  <WriteOutcome state={saveState} onCheck={onCheckSave} />
-                }
-                saveRefusal={
-                  saveState.kind === 'refused' ? saveState.said : undefined
+                  // Save itself stands beside it, for another try.
+                  <SettledOutcome dismissible state={saveState} />
                 }
                 sectionAction={(active) =>
                   locked ? undefined : active === 'skills' ? (
@@ -414,15 +410,13 @@ export function AgentsViewEditorPane({
                   !isAcpManaged && dirty ? (
                     <>
                       {!isMobile && <span>{unsavedCount} unsaved</span>}
-                      <Button onClick={onDiscard} disabled={isSaving}>
-                        Discard
-                      </Button>
+                      {!isSaving && (
+                        <Button onClick={onDiscard}>Discard</Button>
+                      )}
                       <Button
                         variant="primary"
                         className="agent-editor__save-btn"
-                        disabled={
-                          locked || isSaving || saveState.kind === 'unconfirmed'
-                        }
+                        disabled={locked || isSaving}
                         onClick={onSave}
                       >
                         Save

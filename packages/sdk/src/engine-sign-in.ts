@@ -6,11 +6,20 @@ import type {
   EngineSignInView,
   ManagedInstallStateView,
 } from '@kontourai/station-contracts/engine-sign-in';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { z } from 'zod';
+import { envelopeError } from './client/api-error-message';
 import { type ApiRequestScope, getJson, mutateJson } from './client/http';
 import { unlessDeadline } from './client/request-deadline';
-import { invalidateEngineReadiness } from './server-events';
+import {
+  forgetEngineReadiness,
+  invalidateEngineReadiness,
+} from './server-events';
 
 export type {
   EngineHostAuthStatus,
@@ -100,6 +109,8 @@ const hostAuthSchema = z
         installId: z.string(),
         version: z.string(),
         state: installStateSchema,
+        number: z.string().optional(),
+        other: z.string().optional(),
       })
       .strict()
       .optional(),
@@ -153,6 +164,8 @@ const signInViewSchema = z
             name: z.string(),
             description: z.string().optional(),
             kind,
+            operation: z.literal('sign-out').optional(),
+            accountName: z.string().optional(),
             termsNotice: termsNotice.optional(),
           })
           .strict(),
@@ -173,6 +186,7 @@ const attemptSchema = z
     id: z.string(),
     methodId: z.string(),
     kind,
+    operation: z.literal('sign-out').optional(),
     state: z.enum(['running', 'succeeded', 'failed', 'cancelled', 'timed-out']),
     startedAt: z.string(),
     terminal: z
@@ -203,13 +217,10 @@ async function readBody(response: Response): Promise<unknown> {
     !('success' in body) ||
     body.success !== true
   )
-    throw new Error(
-      body &&
-        typeof body === 'object' &&
-        'error' in body &&
-        typeof body.error === 'string'
-        ? body.error
-        : 'This Station could not complete the sign-in request.',
+    throw envelopeError(
+      response,
+      body,
+      'This Station could not complete the sign-in request.',
     );
   return 'data' in body ? body.data : null;
 }
@@ -233,32 +244,72 @@ function attemptKey(scope: ApiRequestScope, connectionId: string) {
   ];
 }
 
+// An attempt can finish while an earlier read or manual check is in flight.
+// Give both the waiting caller and the cache the replacement in that case.
+function keepNewerAnswer<T>(client: QueryClient, key: string[]) {
+  const before = client.getQueryData<T>(key);
+  return (answer: T) => {
+    const current = client.getQueryData<T>(key);
+    return current !== undefined && current !== before ? current : answer;
+  };
+}
+
+function publishCompletion(
+  client: QueryClient,
+  scope: ApiRequestScope,
+  connectionId: string,
+  attempt: z.infer<typeof attemptSchema>,
+) {
+  const signedOut = attempt.operation === 'sign-out';
+  client.setQueryData<EngineSignInView>(
+    viewKey(scope, connectionId),
+    (view) =>
+      view && {
+        ...view,
+        status: {
+          state: signedOut ? 'unauthenticated' : 'authenticated',
+          source: signedOut ? 'status-command' : 'sign-in',
+          checkable: view.status.checkable,
+        },
+      },
+  );
+}
+
 export function useEngineSignInQuery(
   connectionId: string,
   scope: ApiRequestScope,
   enabled: boolean,
 ) {
+  const client = useQueryClient();
+  const key = viewKey(scope, connectionId);
   return useQuery({
-    queryKey: viewKey(scope, connectionId),
-    queryFn: async ({ signal }) =>
-      signInViewSchema.parse(
-        await readBody(
-          await getJson(`${base(scope, connectionId)}/sign-in`, {
-            requestScope: scope,
-            signal,
-          }),
-        ),
-      ) as EngineSignInView,
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const latest = keepNewerAnswer<EngineSignInView>(client, key);
+      return latest(
+        signInViewSchema.parse(
+          await readBody(
+            await getJson(`${base(scope, connectionId)}/sign-in`, {
+              requestScope: scope,
+              signal,
+            }),
+          ),
+        ) as EngineSignInView,
+      );
+    },
     enabled,
     staleTime: 15000,
     gcTime: 0,
     retry: false,
     refetchOnWindowFocus: false,
-    // A managed install reports its progress through the view.
-    refetchInterval: (query) =>
-      query.state.data?.hostAuth?.install?.state.kind === 'installing'
+    // A managed install reports its progress through the view, and so does
+    // the end of another installation that this one waits for.
+    refetchInterval: (query) => {
+      const install = query.state.data?.hostAuth?.install;
+      return install?.state.kind === 'installing' || install?.other
         ? 1500
-        : false,
+        : false;
+    },
   });
 }
 
@@ -269,19 +320,25 @@ export function useEngineSignInCheckMutation(
 ) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async () =>
-      signInViewSchema.parse(
-        await readBody(
-          await mutateJson(
-            `${base(scope, connectionId)}/sign-in/check`,
-            'POST',
-            { requestScope: scope },
-            {},
+    mutationFn: async () => {
+      const key = viewKey(scope, connectionId);
+      const latest = keepNewerAnswer<EngineSignInView>(client, key);
+      const view = latest(
+        signInViewSchema.parse(
+          await readBody(
+            await mutateJson(
+              `${base(scope, connectionId)}/sign-in/check`,
+              'POST',
+              { requestScope: scope },
+              {},
+            ),
           ),
-        ),
-      ) as EngineSignInView,
+        ) as EngineSignInView,
+      );
+      client.setQueryData(key, view);
+      return view;
+    },
     onSuccess: (view) => {
-      client.setQueryData(viewKey(scope, connectionId), view);
       if (view.status.state === 'authenticated')
         invalidateEngineReadiness(client);
     },
@@ -304,21 +361,38 @@ export function useEngineSignInAttemptQuery(
   return useQuery({
     queryKey: attemptKey(scope, connectionId),
     queryFn: async ({ signal }) => {
+      const key = attemptKey(scope, connectionId);
+      const latest = keepNewerAnswer<z.infer<typeof attemptSchema> | null>(
+        client,
+        key,
+      );
       const data = await readBody(
         await getJson(`${base(scope, connectionId)}/sign-in/attempt`, {
           requestScope: scope,
           signal,
         }),
       );
-      const attempt = data === null ? null : attemptSchema.parse(data);
-      const before = client.getQueryData<{ state?: string } | null>(
-        attemptKey(scope, connectionId),
+      const attempt = latest(data === null ? null : attemptSchema.parse(data));
+      const before = client.getQueryData<z.infer<typeof attemptSchema> | null>(
+        key,
       );
+      // A finished attempt first seen on mount is history. Only a transition
+      // we observed can replace the engine's current status.
+      if (
+        !signal.aborted &&
+        attempt?.state === 'succeeded' &&
+        before?.state === 'running' &&
+        before.id === attempt.id
+      )
+        publishCompletion(client, scope, connectionId, attempt);
       // A sign-in that finished here emits no engine status event, so this
       // client re-reads readiness itself; the default for new chats waits on
       // it (#5401).
-      if (attempt?.state === 'succeeded' && before?.state !== 'succeeded')
-        invalidateEngineReadiness(client);
+      if (attempt?.state === 'succeeded' && before?.state !== 'succeeded') {
+        if (attempt.operation === 'sign-out')
+          forgetEngineReadiness(client, connectionId);
+        else invalidateEngineReadiness(client);
+      }
       return attempt;
     },
     enabled,
@@ -337,20 +411,37 @@ export function useEngineSignInMutation(
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (
-      action: { kind: 'start'; methodId: string } | { kind: 'cancel' },
+      action:
+        | { kind: 'start' | 'sign-out'; methodId: string }
+        | { kind: 'cancel' },
     ) => {
       const data = await readBody(
         await mutateJson(
-          `${base(scope, connectionId)}/sign-in/${action.kind === 'start' ? 'start' : 'attempt'}`,
-          action.kind === 'start' ? 'POST' : 'DELETE',
+          `${base(scope, connectionId)}/sign-in/${action.kind === 'cancel' ? 'attempt' : 'start'}`,
+          action.kind === 'cancel' ? 'DELETE' : 'POST',
           { requestScope: scope },
-          action.kind === 'start' ? { methodId: action.methodId } : undefined,
+          action.kind === 'cancel'
+            ? undefined
+            : {
+                methodId: action.methodId,
+                ...(action.kind === 'sign-out'
+                  ? { confirmedSignOut: true }
+                  : {}),
+              },
         ),
       );
       return data === null ? null : attemptSchema.parse(data);
     },
-    onSuccess: (attempt) =>
-      client.setQueryData(attemptKey(scope, connectionId), attempt),
+    onSuccess: (attempt, action) => {
+      if (action.kind !== 'cancel' && attempt?.state === 'succeeded')
+        publishCompletion(client, scope, connectionId, attempt);
+      client.setQueryData(attemptKey(scope, connectionId), attempt);
+    },
+    // Another window may have one running: then its link and "Cancel" are here.
+    onError: () =>
+      client.invalidateQueries({
+        queryKey: attemptKey(scope, connectionId),
+      }),
     retry: false,
     gcTime: 0,
   });
@@ -374,8 +465,10 @@ export function useEngineCredentialMutation(
           ),
         ),
       ) as EngineSignInView,
-    onSuccess: (view) =>
-      client.setQueryData(viewKey(scope, connectionId), view),
+    onSuccess: (view) => {
+      client.setQueryData(viewKey(scope, connectionId), view);
+      forgetEngineReadiness(client, connectionId);
+    },
     retry: false,
     gcTime: 0,
   });
@@ -483,32 +576,38 @@ export function useEngineHostAuthSignOutMutation(
           ),
         ),
       ) as EngineSignInView,
-    onSuccess: (view) =>
-      client.setQueryData(viewKey(scope, connectionId), view),
+    onSuccess: (view) => {
+      client.setQueryData(viewKey(scope, connectionId), view);
+      forgetEngineReadiness(client, connectionId);
+    },
     retry: false,
     gcTime: 0,
   });
 }
 
-/** Installs a managed engine. `consent` is the literal `true` a person gave. */
+/**
+ * Installs a managed engine. `consent` is the literal `true` a person gave,
+ * and `number` the one of the view they saw.
+ */
 export function useManagedEngineInstallMutation(
   connectionId: string,
   scope: ApiRequestScope,
 ) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { consent: true }) =>
+    mutationFn: async (input: { consent: true; number: string | undefined }) =>
       installStateSchema.parse(
         await readBody(
           await mutateJson(
             `${base(scope, connectionId)}/managed-install`,
             'POST',
             { requestScope: scope },
-            { consent: input.consent },
+            input,
           ),
         ),
       ) as ManagedInstallStateView,
-    onSuccess: () =>
+    // Refused as well: how it stands by now is in the view.
+    onSettled: () =>
       void client.invalidateQueries({
         queryKey: viewKey(scope, connectionId),
       }),

@@ -26,7 +26,10 @@ import {
 import { createRequire } from 'node:module';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import { getSystemErrorName, promisify } from 'node:util';
-import { withWindowsPlainAncestors } from '@kontourai/station-shared/windows-file-security';
+import {
+  assertWindowsFileAt,
+  withWindowsPlainAncestors,
+} from '@kontourai/station-shared/windows-file-security';
 
 /** Why the Library cannot verify files on this host. */
 export type ProjectLibraryUnavailableReason =
@@ -576,7 +579,25 @@ function darwinDirectory(
   };
 }
 
-function pathDirectory(directory: string): LibraryDirectory {
+/**
+ * `held` is the directory's final path on Windows. A name is opened by its
+ * whole path there, so each opened file is asked where it really is.
+ */
+function pathDirectory(directory: string, held?: string): LibraryDirectory {
+  const openHere = async (
+    name: string,
+    flags: string | number,
+    mode?: number,
+  ) => {
+    const handle = await open(join(directory, name), flags, mode);
+    try {
+      if (held !== undefined) assertWindowsFileAt(handle.fd, held, name);
+      return handle;
+    } catch (error) {
+      await handle.close();
+      throw error;
+    }
+  };
   return {
     async nameBinding() {
       const folder = await stat(directory, { bigint: true });
@@ -655,8 +676,8 @@ function pathDirectory(directory: string): LibraryDirectory {
     async withDirectory(name, use) {
       const child = join(directory, name);
       if (process.platform === 'win32')
-        return withWindowsPlainAncestors(join(child, 'entry'), async () =>
-          use(pathDirectory(child), await lstat(child, { bigint: true })),
+        return withWindowsPlainAncestors(join(child, 'entry'), async (held) =>
+          use(pathDirectory(child, held), await lstat(child, { bigint: true })),
         );
       const handle = await open(child, DIRECTORY_FLAGS);
       try {
@@ -670,7 +691,7 @@ function pathDirectory(directory: string): LibraryDirectory {
     },
     async createUpload() {
       const name = `.upload-${randomUUID()}.tmp`;
-      const handle = await open(join(directory, name), 'wx', 0o600);
+      const handle = await openHere(name, 'wx', 0o600);
       return {
         name,
         stat: () => handle.stat({ bigint: true }),
@@ -680,7 +701,7 @@ function pathDirectory(directory: string): LibraryDirectory {
       };
     },
     async openFile(name) {
-      const handle = await open(join(directory, name), NOFOLLOW_FILE);
+      const handle = await openHere(name, NOFOLLOW_FILE);
       return {
         fd: handle.fd,
         stat: () => handle.stat({ bigint: true }),
@@ -694,12 +715,34 @@ function pathDirectory(directory: string): LibraryDirectory {
     publish: (from, to) => link(join(directory, from), join(directory, to)),
     publishLeavesSource: true,
     renameFolderToFree: (from, to) =>
-      renameFolderToFreeByPath(directory, from, to),
-    rename: (from, to) => rename(join(directory, from), join(directory, to)),
+      whenLetGo(() => renameFolderToFreeByPath(directory, from, to)),
+    rename: (from, to) =>
+      whenLetGo(() => rename(join(directory, from), join(directory, to))),
     link: (from, to) => link(join(directory, from), join(directory, to)),
     unlink: (name) => unlink(join(directory, name)),
-    rmdir: (name) => rmdir(join(directory, name)),
+    rmdir: (name) => whenLetGo(() => rmdir(join(directory, name))),
   };
+}
+
+/**
+ * Windows refuses to move or remove a folder while anybody uses it or a file
+ * in it, also a listing of Station's own. Waits a moment for them to finish.
+ * It answers EBUSY for the folder itself, but EPERM for a file in it, which can
+ * mean a missing permission just as well, so both are passed on as they are.
+ */
+async function whenLetGo(change: () => Promise<void>): Promise<void> {
+  if (process.platform !== 'win32') return change();
+  const until = Date.now() + 2_000;
+  while (true) {
+    try {
+      return await change();
+    } catch (error) {
+      const { code } = error as NodeJS.ErrnoException;
+      if (code !== 'EBUSY' && code !== 'EPERM') throw error;
+      if (Date.now() >= until) throw error;
+      await new Promise((done) => setTimeout(done, 50));
+    }
+  }
 }
 
 /**
@@ -738,8 +781,9 @@ export async function renameFolderToFreeByPath(
  *   resolves the held descriptor itself. Each walk first checks that
  *   `/proc/self/fd/<root>` is the held root, and refuses with
  *   `ProjectLibraryUnavailableError` instead of falling back to names.
- * - Windows keeps every ancestor open without delete sharing and refuses any
- *   reparse point, so the held names cannot move while in use.
+ * - Windows keeps the last directory open without delete sharing, refuses any
+ *   reparse point, and asks the held directory where it really is, so the held
+ *   names cannot move while in use. Each file it opens is asked as well.
  */
 export function withLibraryDirectory<T>(
   root: string,
@@ -800,8 +844,8 @@ async function walkLibraryDirectory<T>(
         parent = child;
       }
     }
-    return withWindowsPlainAncestors(join(path, 'entry'), async () =>
-      use(pathDirectory(path), await lstat(path, { bigint: true })),
+    return withWindowsPlainAncestors(join(path, 'entry'), async (held) =>
+      use(pathDirectory(path, held), await lstat(path, { bigint: true })),
     );
   }
 

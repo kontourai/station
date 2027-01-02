@@ -1,65 +1,10 @@
 /** @vitest-environment jsdom */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   installVisualViewportInset,
   VISUAL_VIEWPORT_BOTTOM_INSET_VAR,
 } from '../hooks/useMobileVisualViewport';
-
-const css = readFileSync(
-  join(__dirname, '..', 'components', 'DetailHeader.css'),
-  'utf8',
-);
-
-/**
- *the sticky mobile Save bar offset itself by the chat
- * dock's height and the safe-area inset, but not by the VISIBLE viewport's
- * bottom inset — the number the dock itself re-anchors to when the software
- * keyboard opens. The dock published that inset onto its own element, where a
- * sibling could not read it, so with an editor input focused the dock rose
- * above the keyboard and Save stayed behind it.
- */
-/**
- * The LAST rule for `selector` — the phone one. `.detail-header__mobile-footer`
- * is declared twice: `display: none` at desktop, then positioned inside the
- * mobile block. Reading the first match asserts against the wrong rule and
- * passes for the wrong reason.
- */
-function mobileRuleBody(selector: string): string {
-  const index = css.lastIndexOf(`${selector} {`);
-  expect(index, `${selector} not found`).toBeGreaterThan(-1);
-  return css.slice(index, css.indexOf('}', index));
-}
-
-/** The last declaration of a custom property, likewise. */
-function declaration(name: string): string {
-  const index = css.lastIndexOf(`${name}:`);
-  expect(index, `${name} not found`).toBeGreaterThan(-1);
-  return css.slice(index, css.indexOf(';', index));
-}
-
-/**
- * archive#3902 folded the three terms this bar used to add up here into one
- * shell-owned token, `--dock-bottom-clearance` (index.css). That token's terms,
- * the visible-viewport inset among them, are pinned where it is declared, by
- * `dock-bottom-clearance.test.ts`; this file pins that the bar and the body it
- * floats over consume it rather than a smaller number of their own.
- */
-describe('the mobile Save bar tracks the visible viewport', () => {
-  test('its bottom offset is the shared dock clearance', () => {
-    expect(mobileRuleBody('.detail-header__mobile-footer')).toContain(
-      'var(--dock-bottom-clearance)',
-    );
-  });
-
-  test('and so is the clearance a scrolling body reserves for it', () => {
-    expect(declaration('--detail-body-bottom-clearance')).toContain(
-      'var(--dock-bottom-clearance)',
-    );
-  });
-});
 
 describe('installVisualViewportInset', () => {
   afterEach(() => {

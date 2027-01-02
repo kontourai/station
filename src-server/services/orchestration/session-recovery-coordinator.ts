@@ -2,6 +2,7 @@ import type {
   RecoveryClaim,
   RecoveryTransition,
 } from '@kontourai/monument/recovery';
+import { ORCHESTRATION_SHUTDOWN_EXIT_REASON } from '@kontourai/monument/session-boundary';
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
 import type {
   ConnectionRecoveryDecision,
@@ -35,6 +36,7 @@ import {
   MAX_RECOVERY_HORIZON_MS,
   resolveRecoveryDueAt,
 } from '../connections/connection-recovery-policy.js';
+import type { AccessState } from '../ssh/environment-security-service.js';
 import { type CredentialRecoveryModule } from './credential-recovery-module.js';
 import type { EventStore } from './event-store.js';
 import type { RecoveryDispatchAdapter } from './recovery-dispatch-adapter.js';
@@ -120,6 +122,7 @@ export class SessionRecoveryCoordinator {
     ReturnType<typeof setTimeout>
   >();
   private stopping = false;
+  private resetQueue = Promise.resolve();
   private readonly inFlight = new Set<Promise<void>>();
   private readonly lifecycleByFingerprint = new Map<string, Promise<void>>();
   private readonly dispatchControllers = new Map<string, AbortController>();
@@ -174,12 +177,16 @@ export class SessionRecoveryCoordinator {
        * it.
        */
       autoResume?: () => boolean | Promise<boolean>;
+      /** Startup can restore timers before the configured Agents are available. */
+      usageLimitResumeReady?: Promise<void>;
       /**
        * A person's choice on one stop ("Resume at <reset>" / "Don't
        * resume"), which decides it instead of `autoResume`. Absent: the
        * setting decides every stop, as before.
        */
       resumeChoices?: UsageLimitResumeChoices;
+      /** Whether whoever this chat is for may still start something here. */
+      accessState?: (threadId: string) => AccessState;
     },
   ) {
     this.credentialRecovery = options.credentialRecovery;
@@ -242,7 +249,17 @@ export class SessionRecoveryCoordinator {
     }
     for (const intent of this.ledger.pending()) {
       if (intent.outcome !== 'armed' || !intent.dueAt) continue;
-      this.schedule(intent.fingerprint, intent.dueAt);
+      // The owner may take longer to answer than a due time stays valid.
+      if (this.accessWaits(intent)) this.scheduleAccessLook(intent.fingerprint);
+      else {
+        // The horizon bounds provider advice when arming, not time spent offline.
+        const due =
+          this.isWaitingForReset(intent) &&
+          Date.parse(intent.dueAt) <= this.now().getTime()
+            ? this.now().toISOString()
+            : intent.dueAt;
+        this.schedule(intent.fingerprint, due);
+      }
     }
     void this.credentialRecovery?.reconcile();
   }
@@ -626,9 +643,16 @@ export class SessionRecoveryCoordinator {
   private async claimAndResume(
     fingerprint: string,
     autoResumeAllowed = true,
+    onDispatch?: (sent: Promise<void>) => void,
   ): Promise<void> {
-    if (this.disposed) return;
+    if (this.stopping || this.disposed) return;
     if (!this.passesSourceTerminalFence(fingerprint)) return;
+    const due = this.ledger.find(fingerprint);
+    if (due?.outcome === 'armed' && this.accessWaits(due)) {
+      // Nobody can say yet, so nothing is sent and nothing is closed either.
+      this.scheduleAccessLook(fingerprint);
+      return;
+    }
     // A reconstructed due intent still gets the same credential-recovery
     // Module before ordinary replay. Its durable claim remains the authority.
     if (this.credentialRecovery) {
@@ -651,7 +675,9 @@ export class SessionRecoveryCoordinator {
         this.retireWaiting(waiting, 'canceled', obstacle);
         return;
       }
-      if (!autoResumeAllowed) {
+      // A choice made while the setting loaded still wins.
+      const choice = this.readResumeChoice(fingerprint);
+      if (choice ? choice === 'hold' : !autoResumeAllowed) {
         this.retireWaiting(waiting, 'manual', 'auto-resume-off');
         return;
       }
@@ -662,12 +688,13 @@ export class SessionRecoveryCoordinator {
       now: this.now().toISOString(),
     });
     if (prepared.kind !== 'owner') return;
-    await this.dispatchPrepared(fingerprint, prepared.attempt);
+    await this.dispatchPrepared(fingerprint, prepared.attempt, onDispatch);
   }
 
   private async dispatchPrepared(
     fingerprint: string,
     attempt: RecoveryClaim,
+    onDispatch?: (sent: Promise<void>) => void,
   ): Promise<void> {
     const intent = this.ledger.find(fingerprint);
     if (!intent) return;
@@ -681,7 +708,9 @@ export class SessionRecoveryCoordinator {
       await this.failIntent(intent);
       return;
     }
-    this.launchDispatch(intent, source, attempt);
+    const dispatch = this.dispatchClaimedIntent(intent, source, attempt);
+    this.trackOperation(dispatch);
+    onDispatch?.(dispatch);
   }
 
   /**
@@ -724,6 +753,7 @@ export class SessionRecoveryCoordinator {
         (current.outcome !== 'armed' && current.outcome !== 'manual')
       )
         return;
+      if (this.accessWaits(current)) return;
       const obstacle = this.dispatchObstacle(current);
       if (obstacle) {
         result = this.retireWaiting(current, 'canceled', obstacle)
@@ -779,6 +809,7 @@ export class SessionRecoveryCoordinator {
         (current.outcome !== 'armed' && current.outcome !== 'manual')
       )
         return;
+      if (this.accessWaits(current)) return;
       const obstacle = this.dispatchObstacle(current);
       if (obstacle) {
         result = this.retireWaiting(current, 'canceled', obstacle)
@@ -1123,27 +1154,29 @@ export class SessionRecoveryCoordinator {
       );
       return;
     }
-    // #3157: the setting is read before the claim's serialized turn, so the
-    // claim itself keeps its synchronous path to dispatch. A person's choice
-    // on this stop decides it instead.
-    this.trackOperation(
-      this.autoResumeAllowedFor(fingerprint).then((allowed) => {
-        if (this.disposed) return;
-        void this.enqueueLifecycle(fingerprint, () =>
-          this.claimAndResume(fingerprint, allowed),
-        );
-      }),
-    );
-  }
-
-  private launchDispatch(
-    intent: ConnectionRecoveryIntent,
-    source: ReplayableTurnStart,
-    dispatchAttempt: RecoveryClaim,
-  ): void {
-    this.trackOperation(
-      this.dispatchClaimedIntent(intent, source, dispatchAttempt),
-    );
+    // A burst of overdue resets shares the one engine-start lease. Leave
+    // each stop armed and cancellable until its turn. Join the handoff
+    // outside the fingerprint lock (settlement itself takes that lock).
+    const next = this.resetQueue.then(async () => {
+      await this.options.usageLimitResumeReady;
+      if (this.stopping || this.disposed) return;
+      if (this.ledger.find(fingerprint)?.outcome !== 'armed') return;
+      const choice = this.readResumeChoice(fingerprint);
+      const allowed = choice
+        ? choice === 'resume'
+        : await this.autoResumeAllowed();
+      if (this.stopping || this.disposed) return;
+      let dispatch: Promise<void> | undefined;
+      await this.enqueueLifecycle(fingerprint, () =>
+        this.claimAndResume(fingerprint, allowed, (sent) => {
+          dispatch = sent;
+        }),
+      );
+      await dispatch;
+    });
+    this.resetQueue = next.catch(() => {
+      if (!this.stopping && !this.disposed) this.deferUnreadFence(fingerprint);
+    });
   }
 
   private async interruptLateRecoveredTurn(
@@ -1547,19 +1580,15 @@ export class SessionRecoveryCoordinator {
     );
   }
 
-  /** The person's choice on this stop, else the setting. */
-  private async autoResumeAllowedFor(fingerprint: string): Promise<boolean> {
-    let choice: UsageLimitResumeChoice | undefined;
+  private readResumeChoice(
+    fingerprint: string,
+  ): UsageLimitResumeChoice | undefined {
     try {
-      choice = this.options.resumeChoices?.read(fingerprint);
+      return this.options.resumeChoices?.read(fingerprint);
     } catch {
-      // An unreadable choice falls back to the setting, which itself fails
-      // closed.
-      choice = undefined;
+      // An unreadable choice falls back to the setting, which fails closed.
+      return undefined;
     }
-    if (choice === 'resume') return true;
-    if (choice === 'hold') return false;
-    return this.autoResumeAllowed();
   }
 
   /**
@@ -1569,11 +1598,7 @@ export class SessionRecoveryCoordinator {
   usageLimitResumeChoice(threadId: string): UsageLimitResumeChoice | undefined {
     const waiting = this.waitingUsageLimitIntent(threadId);
     if (waiting?.outcome !== 'armed') return undefined;
-    try {
-      return this.options.resumeChoices?.read(waiting.fingerprint);
-    } catch {
-      return undefined;
-    }
+    return this.readResumeChoice(waiting.fingerprint);
   }
 
   /**
@@ -1619,6 +1644,49 @@ export class SessionRecoveryCoordinator {
     }
   }
 
+  /** The owner is still asked about whoever this is for. */
+  private accessWaits(intent: ConnectionRecoveryIntent): boolean {
+    return this.options.accessState?.(intent.threadId) === 'waits';
+  }
+
+  /** Asks again soon, however long ago the resume was due. */
+  private scheduleAccessLook(fingerprint: string): void {
+    this.schedule(
+      fingerprint,
+      new Date(
+        this.now().getTime() + SOURCE_TERMINAL_FENCE_RETRY_MS,
+      ).toISOString(),
+    );
+  }
+
+  /** Only the replay that owns this turn can rematerialize a shutdown binding. */
+  canRestartForReset(threadId: string, sourceTurnId: string): boolean {
+    const key = this.activeByThread.get(threadId);
+    if (!key) return false;
+    const intent = this.ledger.find(key);
+    return (
+      intent?.sourceTurnId === sourceTurnId &&
+      intent.outcome === 'resumed' &&
+      intent.dispatchSettlement === 'prepared' &&
+      this.closedForShutdown(intent)
+    );
+  }
+
+  private closedForShutdown(intent: ConnectionRecoveryIntent): boolean {
+    if (!intent.usageLimit || intent.decision !== 'wait-until-reset')
+      return false;
+    const store = this.options.eventStore;
+    const exit = store.latestEventByMethod(intent.threadId, 'session.exited');
+    const source = store.eventById(intent.threadId, intent.sourceEventId);
+    return (
+      exit?.payload.method === 'session.exited' &&
+      exit.payload.reason === ORCHESTRATION_SHUTDOWN_EXIT_REASON &&
+      exit.payload.provider === intent.provider &&
+      source?.turnId === intent.sourceTurnId &&
+      exit.globalSequence > source.globalSequence
+    );
+  }
+
   /**
    * #3157: why a due resume must not be sent: the conversation moved on, the
    * Session is waiting on the user, or the Session is gone.
@@ -1628,8 +1696,13 @@ export class SessionRecoveryCoordinator {
   ): ConnectionRecoveryOutcomeReason | undefined {
     const store = this.options.eventStore;
     const session = store.readSessionByThread(intent.threadId);
-    if (session?.status === 'closed' || session?.status === 'dead')
+    if (
+      (session?.status === 'closed' && !this.closedForShutdown(intent)) ||
+      session?.status === 'dead'
+    )
       return 'session-ended';
+    if (this.options.accessState?.(intent.threadId) === 'ended')
+      return 'access-ended';
     const source = store.eventById(intent.threadId, intent.sourceEventId);
     if (
       source &&

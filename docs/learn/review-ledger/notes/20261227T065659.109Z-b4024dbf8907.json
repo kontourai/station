@@ -1,0 +1,7 @@
+{
+  "revision": "449d4e86ff54bfc29dcd846f87e0c2e152412751",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"The saved session index is gone from the app, so the migration row no longer names it; the other rows are unchanged.","inputs":["docs/design/station-connection.md"]}
+  ]
+}

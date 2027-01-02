@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"A delegation credential resolves to the remote Station principal station:<id>, never a person. Checked against orchestration-request-principal.ts and the parity test.","inputs":["docs/design/station-connection.md"]}
+  ]
+}

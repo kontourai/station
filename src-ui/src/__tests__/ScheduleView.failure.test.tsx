@@ -126,6 +126,7 @@ vi.mock('../components/scheduler/scheduleValue', async (importOriginal) => {
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => [
     { slug: 'helper', name: 'Release helper', engineDisplayName: 'Codex' },
+    { slug: 'opencode', name: 'OpenCode', engineDisplayName: 'Opencode' },
   ],
 }));
 
@@ -995,7 +996,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     const { rerender } = render(<ScheduleView />);
     expect(screen.getByText("Couldn't load automations")).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
-    expect(screen.queryByText(/^From /)).toBeNull();
+    expect(screen.queryByText(/^As of /)).toBeNull();
     // It is the family's compact row in the list's place: under the list's
     // own title, inside its section, never the page-filling card.
     const alert = screen.getByRole('alert');
@@ -1027,14 +1028,14 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     };
     afterEach(() => onlineManager.setOnline(true));
 
-    test('rows stay, with From {time} and Refresh; no card replaces the list', () => {
+    test('rows stay, with As of {time} and Refresh; no card replaces the list', () => {
       heldRows();
       render(<ScheduleView />);
       expect(screen.getByText('nightly-digest')).toBeTruthy();
       expect(screen.getByText('weekly-report')).toBeTruthy();
       expect(screen.queryByText("Couldn't load automations")).toBeNull();
       expect(screen.getByRole('status', { name: '' }).textContent).toMatch(
-        /^From .+·Refresh$/,
+        /^As of .+·Refresh$/,
       );
       // One answer, not the status notice as well.
       expect(
@@ -1047,16 +1048,13 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       expect(retryQueries.status).toHaveBeenCalledTimes(1);
     });
 
-    test('the note is the first thing under the All automations title, and Next 7 days stays as it was', () => {
+    test('the age is in the line of the All automations title, and Next 7 days stays as it was', () => {
       heldRows();
       render(<ScheduleView />);
-      const section = screen
-        .getByRole('heading', { name: 'All automations' })
-        .closest('section') as HTMLElement;
-      const body = section.querySelector('.page-section__body') as HTMLElement;
-      expect(body.firstElementChild?.classList.contains('held-read-note')).toBe(
-        true,
-      );
+      const title = screen.getByRole('heading', { name: 'All automations' });
+      expect(
+        title.nextElementSibling?.classList.contains('held-read-note'),
+      ).toBe(true);
       expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
       // Not above the page's other sections.
       const next = document.querySelector('.automations-section') as Element;
@@ -1094,7 +1092,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       ).toBeTruthy();
       expect(document.querySelectorAll('.held-read-note')).toHaveLength(1);
       expect(document.querySelector('.held-read-note')?.textContent).toMatch(
-        /^From .+·Refresh$/,
+        /^As of .+·Refresh$/,
       );
       expect(
         screen.queryByText(/couldn.t (refresh|load) run history/i),
@@ -1105,7 +1103,7 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       );
     });
 
-    test('only the runs read failed over cached runs: From {time} · Refresh, and Refresh reads the runs again', () => {
+    test('only the runs read failed over cached runs: As of {time} · Refresh, and Refresh reads the runs again', () => {
       seedTwoRunnableJobs();
       schedulerHooks.runs = [orphanRun()];
       const refetchRuns = runsRead({ error: new Error('runs down') });
@@ -1131,14 +1129,14 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       expect(document.querySelectorAll('.held-read-note')).toHaveLength(0);
     });
 
-    test('cached runs offline: Offline · from {time}, no button, no failure row', async () => {
+    test('cached runs offline: As of {time}, no button, no failure row', async () => {
       seedTwoRunnableJobs();
       schedulerHooks.runs = [orphanRun()];
       runsRead({});
       await act(async () => onlineManager.setOnline(false));
       render(<ScheduleView />);
       expect(document.querySelector('.held-read-note')?.textContent).toMatch(
-        /^Offline · from /,
+        /^As of [^·]+$/,
       );
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
       expect(screen.queryByText(/couldn.t (refresh|load)/i)).toBeNull();
@@ -1155,14 +1153,12 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
       ).toBe('true');
     });
 
-    test('offline it reads Offline · from {time}, with no Refresh', async () => {
+    test('offline it reads As of {time}, with no Refresh', async () => {
       heldRows();
       await act(async () => onlineManager.setOnline(false));
       render(<ScheduleView />);
       expect(screen.getByText('nightly-digest')).toBeTruthy();
-      expect(screen.getByRole('status').textContent).toMatch(
-        /^Offline · from /,
-      );
+      expect(screen.getByRole('status').textContent).toMatch(/^As of [^·]+$/);
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     });
@@ -1290,6 +1286,15 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     // No tiles, tabs or table chrome on an empty page.
     expect(screen.queryByRole('tab')).toBeNull();
     expect(screen.queryByText(/success rate|total runs/i)).toBeNull();
+  });
+
+  test('a row says the agent name only once when the engine has the same name', () => {
+    schedulerHooks.jobs.data = [
+      job({ target: { kind: 'dedicated', agent: 'opencode' } }),
+    ];
+    render(<ScheduleView />);
+    const row = screen.getByTestId('job-row-digest');
+    expect(within(row).getByText('OpenCode · its own chat')).toBeTruthy();
   });
 
   test('a row says the schedule, the next run, recent outcomes, status and who runs it', () => {
@@ -1553,7 +1558,9 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     const pauseError = within(screen.getByRole('alert')).getByText(
       /^Couldn't pause 'On job': /,
     );
-    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent);
+    expect(toast.showToast).toHaveBeenLastCalledWith(pauseError.textContent, {
+      tone: 'error',
+    });
     fireEvent.click(
       screen.getByRole('button', { name: 'Actions for Off job' }),
     );
@@ -1572,7 +1579,16 @@ describe('Automations list (first-release automations-inbox-01 and -02)', () => 
     ).toBeTruthy();
   });
 
-  test('automations that share a name are told apart by a Created date, and unique names carry none', () => {
+  test('automations that share a name are told apart by a Created date, and unique names carry none', ({
+    onTestFinished,
+  }) => {
+    vi.useFakeTimers({
+      toFake: ['Date'],
+      now: new Date('2026-12-05T12:00:00Z'),
+    });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     schedulerHooks.jobs.data = [
       job({
         name: 'weekly-brief',
@@ -1775,6 +1791,24 @@ describe('Next 7 days', () => {
       schedulerHooks.weeks[start] = { data, isLoading: false, isError: false };
   }
 
+  test('an empty week has one message for both layouts', () => {
+    vi.setSystemTime(new Date('2026-11-23T12:00:00.000Z'));
+    const digest = {
+      name: 'digest',
+      provider: 'built-in',
+      enabled: false,
+      prompt: 'Summarize',
+      weekOccurrences: { times: [], truncated: false },
+    };
+    seed([digest], { '2026-11-23': [digest] });
+    render(<ScheduleView />);
+    expect(
+      screen.getByText('Nothing scheduled in the next 7 days'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Next 7 days' })).toBeNull();
+    expect(screen.queryByText('Nothing scheduled')).toBeNull();
+  });
+
   test('reads this week and next, starts today, names automations by display name, and bounds each day', () => {
     // Saturday 21 November 2026, noon UTC.
     vi.setSystemTime(new Date('2026-11-21T12:00:00.000Z'));
@@ -1840,7 +1874,7 @@ describe('Next 7 days', () => {
     expect(within(today).getByRole('time').getAttribute('datetime')).toBe(
       '2026-11-21T16:00:00.000Z',
     );
-    expect(within(days[1]!).getByText('Nothing scheduled')).toBeTruthy();
+    expect(days[1]!.getAttribute('aria-label')).toMatch(/Nothing scheduled$/);
     // Five runs on Tuesday: three shown, then "2 more".
     const tuesday = days[3]!;
     expect(within(tuesday).getAllByText(/^Busy /)).toHaveLength(3);
@@ -1873,11 +1907,11 @@ describe('Next 7 days', () => {
     seed([job], { '2026-11-16': [job], '2026-11-23': [job] });
     render(<ScheduleView />);
     expect(screen.getByText("The next 7 days can't be shown")).toBeTruthy();
-    expect(screen.queryByText('Nothing scheduled')).toBeNull();
+    expect(screen.queryByText(/Nothing scheduled/)).toBeNull();
     expect(screen.getByRole('link', { name: 'older' })).toBeTruthy();
   });
 
-  test('a day chip opens its automation’s page', async () => {
+  test('one run keeps the week, labels six empty days and opens its automation’s page', async () => {
     vi.setSystemTime(new Date('2026-11-21T12:00:00.000Z'));
     const digest = {
       name: 'digest',
@@ -1901,9 +1935,15 @@ describe('Next 7 days', () => {
       ],
     });
     render(<ScheduleView />);
-    const chip = within(
-      screen.getByRole('list', { name: 'Next 7 days' }),
-    ).getByRole('button', { name: /Daily repo digest/ });
+    const week = screen.getByRole('list', { name: 'Next 7 days' });
+    expect(week.children).toHaveLength(7);
+    expect(
+      within(week).getAllByRole('listitem', { name: /Nothing scheduled$/ }),
+    ).toHaveLength(6);
+    expect(screen.queryByText(/Nothing scheduled/)).toBeNull();
+    const chip = within(week).getByRole('button', {
+      name: /Daily repo digest/,
+    });
     expect(chip.getAttribute('title')).toMatch(/ Daily repo digest$/);
     // Its name says the day, so a week of the same automation is told apart.
     expect(chip.textContent).toMatch(/^Today, .* Daily repo digest$/);

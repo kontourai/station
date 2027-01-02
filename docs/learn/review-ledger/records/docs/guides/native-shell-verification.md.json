@@ -196,7 +196,11 @@
 
     "src-desktop/src/desktop_update.rs",
 
-    "scripts/windows-installed-tree.mjs"
+    "scripts/windows-installed-tree.mjs",
+
+    "src-desktop/src/conversation_mcp.rs",
+
+    "src-ui/src/platform/native/conversationMcp.ts"
   ],
 
   "checks": [

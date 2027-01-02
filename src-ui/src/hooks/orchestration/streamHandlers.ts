@@ -1,10 +1,7 @@
 import { chatHostImageMapFromEvent } from '@kontourai/station-contracts/chat-host-images';
 import { claudeArtifactLinkOfEvent } from '@kontourai/station-contracts/claude-artifact';
 import { appearanceProposalReferenceOfEvent } from '@kontourai/station-contracts/custom-appearance';
-import type {
-  InputRequestOutcome,
-  InputRequestRecord,
-} from '@kontourai/station-contracts/input-request';
+import type { InputRequestRecord } from '@kontourai/station-contracts/input-request';
 import { toolPurposeView } from '../../components/chat/tool-display-view';
 import type { StationStateScope } from '../../connections/station-state';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
@@ -583,7 +580,9 @@ export function openInputRequestRecordPart(
 
 export function settleInputRequestRecordPart(
   event: { threadId: string; requestId: string },
-  outcome: (kind: InputRequestRecord['kind']) => InputRequestOutcome,
+  settlement: (
+    kind: InputRequestRecord['kind'],
+  ) => Pick<InputRequestRecord, 'outcome' | 'formExpiredAfterHour'>,
   station?: StationStateScope,
 ): void {
   const chatStore = activeChatsStore.forStation(station);
@@ -600,7 +599,7 @@ export function settleInputRequestRecordPart(
   const next = [...parts];
   next[index] = {
     ...parts[index],
-    inputRequestRecord: { ...record, outcome: outcome(record.kind) },
+    inputRequestRecord: { ...record, ...settlement(record.kind) },
   };
   chatStore.updateChat(event.threadId, {
     streamingMessage: { ...chat.streamingMessage, contentParts: next },

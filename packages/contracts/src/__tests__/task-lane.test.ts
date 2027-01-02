@@ -3,6 +3,7 @@ import type { OrchestrationSessionSummary } from '../orchestration.js';
 import type { TaskRecord } from '../task-graph.js';
 import {
   deriveTaskLane,
+  describeTaskWorkNow,
   partitionTaskBoard,
   type TaskBoardDerivation,
   type TaskLaneDerivation,
@@ -10,6 +11,7 @@ import {
   type TaskPullRequestFact,
   type TaskPullRequestFeedbackFact,
   taskBoardPlacement,
+  taskStateLine,
 } from '../task-lane.js';
 
 const OBSERVED = '2026-11-15T12:00:00.000Z';
@@ -127,6 +129,7 @@ function derive(
           ? session({ threadId: named.sessionId, lifecycleState: 'completed' })
           : undefined,
     pullRequests: input.pullRequests,
+    chatWork: input.chatWork,
   });
 }
 
@@ -188,7 +191,7 @@ describe('the lane table, one row at a time', () => {
       },
       'lane:needs_you',
       'answer',
-      'Needs input',
+      'Question',
       'Answer…',
     ],
     [
@@ -225,7 +228,7 @@ describe('the lane table, one row at a time', () => {
       { task: task({ openQuestionCount: 2 }) },
       'lane:needs_you',
       'taskQuestion',
-      'Needs input',
+      'Question',
       'Answer…',
     ],
     [
@@ -364,6 +367,19 @@ describe('the lane table, one row at a time', () => {
       'Open Task',
     ],
     [
+      '16b repair stopped before anything ran',
+      {
+        task: task({
+          status: 'blocked',
+          repairStop: { ran: false, reason: 'docker', at: OBSERVED },
+        }),
+      },
+      'lane:needs_you',
+      'repairStopped',
+      "Repair didn't start",
+      'Open Task',
+    ],
+    [
       '16 marked blocked',
       { task: task({ status: 'blocked' }) },
       'lane:needs_you',
@@ -424,7 +440,7 @@ describe('the lane table, one row at a time', () => {
       { task: task({ status: 'ready' }), pullRequests: [] },
       'lane:idle',
       'notStarted',
-      'Not started',
+      'To do',
       'Start',
     ],
   ])('%s', (_name, input, placement, rung, word, action) => {
@@ -611,6 +627,67 @@ describe('pull request facts that were not observed claim nothing', () => {
     });
     expect([derived.rung, derived.detail]).toEqual(['readyToMerge', '2 PRs']);
     expect(derived.nextAction.kind).toBe('open-pull-request');
+  });
+
+  // #4834: a GitLab merge request is named `!n`, and counted as MRs.
+  test('a GitLab merge request is named !n and counted as MRs', () => {
+    const mr = (ref: string, status: Parameters<typeof pr>[1] = {}) => ({
+      ...pr(ref, status),
+      provider: 'gitlab',
+      host: 'gitlab.com',
+    });
+    expect(derive({ pullRequests: [mr('8')] }).detail).toBe('!8');
+    expect(
+      derive({
+        pullRequests: [
+          mr('7', { readiness: 'clean' }),
+          mr('8', { readiness: 'clean' }),
+        ],
+      }).detail,
+    ).toBe('2 MRs');
+    expect(
+      derive({
+        pullRequests: [
+          pr('7', { pullRequestState: 'MERGED' }),
+          mr('8', { pullRequestState: 'MERGED' }),
+        ],
+      }).detail,
+    ).toBe('2 PRs and MRs');
+  });
+
+  test('a GitLab merge request card says MR in its word and its action', () => {
+    const mr = (ref: string, status: Parameters<typeof pr>[1] = {}) => ({
+      ...pr(ref, status),
+      provider: 'gitlab',
+      host: 'gitlab.com',
+    });
+    const card = (input: Partial<TaskLaneInput>) => {
+      const derived = derive(input);
+      return [
+        derived.word,
+        derived.detail,
+        'label' in derived.nextAction ? derived.nextAction.label : undefined,
+      ];
+    };
+    expect(
+      card({ pullRequests: [mr('42', { readiness: 'unknown' })] }),
+    ).toEqual(['MR open', '!42', 'Open MR']);
+    expect(
+      card({ pullRequests: [mr('42', { draft: true, readiness: 'draft' })] }),
+    ).toEqual(['Draft MR', '!42', 'Open MR']);
+    expect(
+      card({
+        session: session({ lifecycleState: 'completed' }),
+        pullRequests: [mr('42', { pullRequestState: 'MERGED' })],
+      }),
+    ).toEqual(['MR merged', '!42', 'Mark done']);
+    expect(
+      card({ pullRequests: [{ ...unreadPr('42'), provider: 'gitlab' }] }),
+    ).toEqual(['MR status unavailable', '!42', 'Open MR']);
+    // A GitHub card still says PR.
+    expect(card({ pullRequests: [pr('7', { readiness: 'unknown' })] })).toEqual(
+      ['PR open', '#7', 'Open PR'],
+    );
   });
 
   test('the worst open PR wins and is the one named', () => {
@@ -859,5 +936,188 @@ describe('agent feedback adds a note, never a lane', () => {
     });
     expect(placed(ready)).toBe('lane:ready_to_merge');
     expect(ready.feedbackNote).toBeUndefined();
+  });
+});
+
+describe('who is working on a Task now', () => {
+  const ASKING = {
+    lifecycleState: 'needs_input',
+    transitionReason: 'input_requested',
+  } as const;
+  const asked = (threadId: string, overrides = {}) =>
+    session({ threadId, ...overrides });
+  const now = (input: Partial<TaskLaneInput> = {}) =>
+    describeTaskWorkNow({
+      task: task(),
+      session: undefined,
+      chatWork: { runs: [], complete: true },
+      ...input,
+    });
+
+  test('an agent asked in the chat counts like the Task\u2019s own run', () => {
+    expect(
+      now({ chatWork: { runs: [asked('chat-a', RUNNING)] } }),
+    ).toMatchObject({ kind: 'working', count: 1, run: { threadId: 'chat-a' } });
+    expect(
+      now({
+        session: session({ lifecycleState: 'completed' }),
+        chatWork: { runs: [asked('chat-a', RUNNING)] },
+      }),
+    ).toMatchObject({ kind: 'working', run: { threadId: 'chat-a' } });
+    // The same run named twice is one agent.
+    expect(
+      now({
+        session: session(RUNNING),
+        chatWork: { runs: [session(RUNNING), asked('chat-a', RUNNING)] },
+      }),
+    ).toMatchObject({ kind: 'working', count: 2 });
+  });
+
+  test('a question outranks work, and work outranks waiting', () => {
+    const waiting = [{ agentId: 'scout', sessionId: 'chat-c' }];
+    const runs = [asked('chat-a', RUNNING), asked('chat-b', ASKING)];
+    expect(now({ chatWork: { runs, waiting } })).toMatchObject({
+      kind: 'answer',
+      run: { threadId: 'chat-b' },
+      alsoWorking: 1,
+    });
+    expect(now({ chatWork: { runs: runs.slice(1) } })).not.toHaveProperty(
+      'alsoWorking',
+    );
+    expect(
+      now({ chatWork: { runs: runs.slice(0, 1), waiting } }),
+    ).toMatchObject({ kind: 'working' });
+    expect(now({ chatWork: { runs: [], waiting } })).toEqual({
+      kind: 'waiting',
+      agentId: 'scout',
+      sessionId: 'chat-c',
+    });
+  });
+
+  test('holds for every status a person can set, until the Task has ended', () => {
+    const chatWork = { runs: [asked('chat-a', RUNNING)] };
+    for (const status of ['todo', 'in_progress', 'review', 'blocked'] as const)
+      expect(now({ task: task({ status }), chatWork })?.kind).toBe('working');
+    for (const status of ['done', 'canceled'] as const)
+      expect(now({ task: task({ status }), chatWork })).toBeUndefined();
+  });
+
+  test('says nobody only when everything was read and the Task is in progress', () => {
+    expect(now()).toEqual({ kind: 'nobody' });
+    // Someone who may not see every chat is not told that nobody works.
+    expect(now({ chatWork: { runs: [] } })).toBeUndefined();
+    expect(now({ task: task({ status: 'todo' }) })).toBeUndefined();
+    expect(now({ session: 'unreadable' })).toBeUndefined();
+    expect(now({ chatWork: undefined })).toBeUndefined();
+  });
+
+  test('files the Task by the chat\u2019s agent, but keeps its own failed run in front', () => {
+    const working = { runs: [asked('chat-a', RUNNING)], complete: true };
+    const failed = session({ lifecycleState: 'failed', status: 'error' });
+    expect(
+      derive({
+        session: session({ lifecycleState: 'completed' }),
+        chatWork: working,
+      }),
+    ).toMatchObject({
+      rung: 'running',
+      activity: { lane: 'running' },
+      evidence: { sessionId: 'chat-a' },
+    });
+    expect(derive({ session: failed, chatWork: working }).rung).toBe('failed');
+    expect(
+      derive({
+        session: failed,
+        chatWork: { runs: [asked('chat-b', ASKING)] },
+      }).nextAction,
+    ).toMatchObject({ kind: 'open-session', sessionId: 'chat-b' });
+  });
+
+  test('says it in one line, the same for every place', () => {
+    const line = (input: Partial<TaskLaneInput>, agent?: string) => {
+      const value = { status: 'in_progress' as const, ...input.task };
+      return taskStateLine(value.status, derive(input), agent);
+    };
+    const complete = true;
+    const runs = [asked('chat-a', RUNNING)];
+    expect(line({ chatWork: { runs, complete } }, 'Scout')).toBe(
+      'Scout is working',
+    );
+    expect(
+      line({ chatWork: { runs: [...runs, asked('b', RUNNING)], complete } }),
+    ).toBe('2 agents are working');
+    // Its turn is open, but its engine has not begun: that is not "working".
+    const held = { ...RUNNING, engineStartWait: { since: OBSERVED } };
+    expect(
+      line({ chatWork: { runs: [asked('chat-a', held)], complete } }, 'Scout'),
+    ).toBe('Scout is waiting for another engine to start');
+    // Its own turn is over; what it started still ends, here or elsewhere.
+    for (const [state, words] of [
+      ['stopping', 'Stopping'],
+      ['waiting-on-peer', 'Waiting on another Station process'],
+      ['unknown', "Can't tell if Scout is working"],
+      ['running', 'Scout is working'],
+    ] as const) {
+      const owned = {
+        ...RUNNING,
+        ownedWork: {
+          state,
+          ownLifecycleState: 'canceled' as const,
+          runningChildCount: 0,
+          pendingStopCount: 1,
+          pendingStops: [],
+        },
+      };
+      expect(
+        line(
+          { chatWork: { runs: [asked('chat-a', owned)], complete } },
+          'Scout',
+        ),
+        state,
+      ).toBe(words);
+    }
+    expect(
+      line({ chatWork: { runs: [asked('b', ASKING)], complete } }, 'Scout'),
+    ).toBe('Scout needs your answer');
+    expect(
+      line(
+        {
+          chatWork: {
+            runs: [],
+            waiting: [{ agentId: 'scout', sessionId: 'c' }],
+          },
+        },
+        'Scout',
+      ),
+    ).toBe('Scout is starting');
+    expect(
+      line(
+        {
+          chatWork: {
+            runs: [],
+            waiting: [{ agentId: 'scout', sessionId: 'c', folderBusy: true }],
+          },
+        },
+        'Scout',
+      ),
+    ).toBe('Scout starts when the folder is free');
+    expect(line({ chatWork: { runs: [], complete } })).toBe(
+      'In progress \u00b7 nobody working',
+    );
+    // Not told who works, a reader sees the status alone.
+    expect(line({ task: task(), chatWork: { runs: [] } })).toBe('In progress');
+    // The Task's own question says more than nobody working.
+    expect(
+      line({
+        task: task({ openQuestionCount: 1 } as Partial<TaskRecord>),
+        chatWork: { runs: [], complete },
+      }),
+    ).toBe('Question');
+  });
+
+  test('an open question in the chat marks the board as waiting on the person', () => {
+    const board = derive({ chatWork: { runs: [asked('chat-b', ASKING)] } });
+    expect(board.waitingOnYou).toBe(true);
+    expect(board.now?.kind).toBe('answer');
   });
 });

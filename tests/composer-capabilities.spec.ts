@@ -35,7 +35,7 @@ const PROJECT = {
 };
 
 const LONG_MODEL_NAME =
-  'CODEX (BRIAN-MEDIA PROXY) / GPT 6.1 Sol with an intentionally long display label';
+  'CODEX (ATTIC-MEDIA PROXY) / GPT 6.1 Sol with an intentionally long display label';
 
 const AGENTS = [
   {
@@ -468,7 +468,22 @@ const openStartComposer = (page: Page, label: 'desktop' | 'phone') =>
     ? openDockStartComposer(page)
     : openHomeStartComposer(page);
 
-/** Attach through the control a person uses: the paperclip and its picker. */
+async function attachmentControl(
+  page: Page,
+  composer: import('@playwright/test').Locator,
+  label: 'desktop' | 'phone',
+) {
+  if (label === 'desktop')
+    return composer.getByRole('button', { name: 'Attach files' });
+  await composer
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  return page
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Attach files/ });
+}
+
+/** Attach through the native picker in a new or ongoing chat. */
 async function attachThroughPicker(
   page: Page,
   button: import('@playwright/test').Locator,
@@ -834,7 +849,7 @@ for (const [label, viewport] of [
       .fill('read these notes');
     await attachThroughPicker(
       page,
-      composer.getByRole('button', { name: 'Attach files' }),
+      await attachmentControl(page, composer, label),
       NOTES,
     );
     const files = composer.getByRole('list', { name: 'Files for this chat' });
@@ -940,11 +955,11 @@ for (const [label, viewport] of [
     await seedRoutes(page, executionRequests);
     const { composer } = await openStartComposer(page, label);
     const mic = composer.getByRole('button', { name: 'Set up dictation' });
-    await expect(mic).toBeVisible();
-    // By keyboard alone: Tab from the message box to the microphone.
+    // Focusing Home's resting composer reveals its tools.
     await composer
       .getByRole('textbox', { name: 'What would you like done?' })
       .focus();
+    await expect(mic).toBeVisible();
     let reached = false;
     for (let tabs = 0; tabs < 15 && !reached; tabs += 1) {
       await page.keyboard.press('Tab');
@@ -986,7 +1001,7 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
+    await expect(textarea).toHaveAttribute('placeholder', 'Type a message…');
     const stop = page.getByRole('button', { name: 'Stop the current turn' });
     await expect(stop).toBeVisible();
     await evidence(page, testInfo, `running-turn-empty-${label}.png`);
@@ -1088,7 +1103,7 @@ for (const [label, viewport] of [
       exact: true,
     });
     const textarea = messageComposer.getByRole('textbox');
-    await expect(textarea).toHaveAttribute('placeholder', 'Write a message…');
+    await expect(textarea).toHaveAttribute('placeholder', 'Type a message…');
     const conversationId = executionRequests[0].conversationId;
     await emitMockOrchestrationEvent(page, 'orchestration:snapshot', {
       sessions: [
@@ -1219,18 +1234,11 @@ for (const [label, viewport] of [
 
     // Attach is not disabled by the running turn; a file joins the draft and
     // the composer says why it waits, with the way out beside it.
-    let attach = page
-      .locator('.chat-controls-row')
-      .getByRole('button', { name: 'Attach files' });
-    if (label === 'phone') {
-      // The phone bar folds Attach into its leading `+` (#6559).
-      await page
-        .getByRole('button', { name: 'Composer actions', exact: true })
-        .click();
-      attach = page
-        .getByRole('menu', { name: 'Composer actions' })
-        .getByRole('menuitem', { name: /^Attach files/ });
-    }
+    const attach = await attachmentControl(
+      page,
+      page.locator('.chat-input__capsule'),
+      label,
+    );
     await expect(attach).toBeEnabled();
     await attachThroughPicker(page, attach, NOTES);
     const reason = messageComposer.getByText(
@@ -1329,6 +1337,7 @@ test.describe('on a touch phone', () => {
     const field = composer.getByRole('textbox', {
       name: 'What would you like done?',
     });
+    await field.tap();
     // With nobody chosen to hear them, the microphone opens setup.
     const mic = composer.getByRole('button', { name: 'Set up dictation' });
     await expect(mic).not.toHaveAttribute('aria-disabled', 'true');

@@ -49,6 +49,7 @@ vi.mock('../hooks/useUnsavedGuard', () => ({
 
 import { ContextCompactionControl } from '../components/conversation-stats/ContextCompactionControl';
 import { TaskSupervisionPanel } from '../views/task-workspace/TaskSupervisionPanel';
+import { useHasTaskHandoff } from '../views/task-workspace/useTaskSupervision';
 
 afterEach(() => {
   cleanup();
@@ -59,7 +60,9 @@ function mount(element: React.ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  render(<QueryClientProvider client={client}>{element}</QueryClientProvider>);
+  return render(
+    <QueryClientProvider client={client}>{element}</QueryClientProvider>,
+  );
 }
 const response = (data: unknown) =>
   new Response(JSON.stringify({ success: true, data }), { status: 200 });
@@ -180,7 +183,9 @@ test('supervision pause and stop use the displayed generation and retain visible
     state: 'paused',
     coordinatorConversationId: 'coordinator',
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Stop supervision' }));
+  const stop = screen.getByRole('button', { name: 'Stop supervision' });
+  await waitFor(() => expect(stop).toHaveProperty('disabled', false));
+  fireEvent.click(stop);
   await waitFor(() => expect(api.mutate).toHaveBeenCalledTimes(2));
   expect(api.mutate.mock.calls[1][3]).toMatchObject({
     expectedGeneration: 4,
@@ -190,11 +195,11 @@ test('supervision pause and stop use the displayed generation and retain visible
   expect(screen.getByText('No resend permitted')).toBeTruthy();
   const history = screen.getByRole('button', { name: 'Limits and activity' });
   expect(history.getAttribute('aria-expanded')).toBe('false');
-  expect(screen.queryByText('attention: No resend permitted')).toBeNull();
+  expect(screen.queryByText('Needs attention: No resend permitted')).toBeNull();
   fireEvent.click(history);
-  expect(screen.getByText('attention: No resend permitted')).toBeTruthy();
+  expect(screen.getByText('Needs attention: No resend permitted')).toBeTruthy();
   fireEvent.click(history);
-  expect(screen.queryByText('attention: No resend permitted')).toBeNull();
+  expect(screen.queryByText('Needs attention: No resend permitted')).toBeNull();
   expect(api.delivery).not.toHaveBeenCalled();
   api.delivery.mockResolvedValue({ outcome: 'indeterminate' });
   fireEvent.click(
@@ -253,6 +258,69 @@ test('supervision is not offered while the coordinator-session preview is off', 
   expect(api.get).not.toHaveBeenCalled();
 });
 
+function HandoffDetails() {
+  const authority = { apiBase: 'http://host', authorityKey: 'current' };
+  const saved = useHasTaskHandoff(authority, 'project', 'task', 'created');
+  return (
+    <>
+      <output>{saved ? 'Saved handoff' : 'No handoff'}</output>
+      <TaskSupervisionPanel
+        projectSlug="alpha"
+        taskId="task"
+        taskCreatedAt="created"
+        projectId="project"
+        authority={authority}
+      />
+    </>
+  );
+}
+
+const emptyReport = { intent: null, serverNow: 100, wakes: [] };
+test.each([
+  undefined,
+  null,
+  {},
+  { ...emptyReport, wakes: [null] },
+  { ...emptyReport, away: {} },
+  {
+    ...emptyReport,
+    away: { questions: [], decisions: [], working: false, plan: {} },
+  },
+  { ...emptyReport, intent: { state: 'active', generation: 1 } },
+  {
+    ...emptyReport,
+    intent: {
+      state: 'active',
+      generation: 1,
+      policy: { stopAt: 200, maxWakes: 1 },
+      away: {},
+    },
+  },
+])(
+  'an incomplete supervision response (%j) offers a safe reload',
+  async (data) => {
+    api.get
+      .mockResolvedValueOnce(response(data))
+      .mockResolvedValueOnce(
+        response({ intent: null, wakes: [], serverNow: Date.now() }),
+      );
+    mount(<HandoffDetails />);
+    const reload = await screen.findByRole('button', {
+      name: 'Reload supervision',
+    });
+    expect(screen.queryByRole('button', { name: 'Set limits' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Enable supervision' }),
+    ).toBeNull();
+    fireEvent.click(reload);
+    expect(
+      await screen.findByRole('button', { name: 'Open work chats' }),
+    ).toBeTruthy();
+    expect(api.get).toHaveBeenCalledTimes(2);
+    expect(api.mutate).not.toHaveBeenCalled();
+  },
+);
+
 test('Finish while away needs answered questions, confirms explicit limits and retains the report after Stop', async () => {
   const plan = {
     goal: 'Fix checkout',
@@ -281,6 +349,11 @@ test('Finish while away needs answered questions, confirms explicit limits and r
     policy: { maxWakes: 2, stopAt: view.serverNow + 3600_000 },
     away: { ...plan, generation: 1, startedAt: view.serverNow },
   };
+  const wakes = [
+    { id: 'current', generation: 1, state: 'queued' },
+    { id: 'earlier', generation: 0, state: 'queued' },
+    { id: 'pending', generation: 1, state: 'pending' },
+  ];
   api.get
     .mockResolvedValueOnce(
       response({
@@ -293,29 +366,24 @@ test('Finish while away needs answered questions, confirms explicit limits and r
       }),
     )
     .mockResolvedValueOnce(response(view))
-    .mockResolvedValueOnce(response({ ...view, intent: running }))
+    .mockResolvedValueOnce(response({ ...view, intent: running, wakes }))
     .mockResolvedValueOnce(
       response({
         ...view,
         intent: { ...running, state: 'cancelled', generation: 2 },
+        wakes,
       }),
     );
   api.mutate.mockImplementation(async () => response({}));
-  mount(
-    <TaskSupervisionPanel
-      projectSlug="alpha"
-      taskId="task"
-      taskCreatedAt="created"
-      projectId="project"
-      authority={{ apiBase: 'http://host', authorityKey: 'current' }}
-    />,
-  );
+  const details = mount(<HandoffDetails />);
   expect(await screen.findByText('Keep failed orders?')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Set limits' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Answer questions' }));
   expect(window.location.search).toContain('taskView=plan');
   expect(api.mutate).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh plan' }));
+  expect(screen.getByText('No handoff')).toBeTruthy();
+  details.unmount();
+  mount(<HandoffDetails />);
   const next = await screen.findByRole('button', { name: 'Set limits' });
   await waitFor(() => expect(next).toHaveProperty('disabled', false));
   fireEvent.click(next);
@@ -323,7 +391,7 @@ test('Finish while away needs answered questions, confirms explicit limits and r
   fireEvent.click(screen.getByRole('button', { name: /Follow up for/ }));
   fireEvent.click(await screen.findByText('1 hour'));
   fireEvent.click(screen.getByRole('button', { name: /Maximum follow-ups/ }));
-  fireEvent.click(await screen.findByText('2 messages'));
+  fireEvent.click(await screen.findByText('2 follow-ups'));
   expect(api.mutate).not.toHaveBeenCalled();
   fireEvent.click(start);
   const stop = await screen.findByRole('button', { name: 'Stop follow-ups' });
@@ -334,20 +402,99 @@ test('Finish while away needs answered questions, confirms explicit limits and r
     hours: 1,
     maxWakes: 2,
   });
-  expect(screen.getByText(/Verification unconfirmed/)).toBeTruthy();
+  expect(screen.getByText('Saved handoff')).toBeTruthy();
+  expect(screen.queryByText(/Verification unconfirmed/)).toBeNull();
+  expect(screen.getByText('1 of 2 follow-ups used')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Limits and activity' }));
+  expect(screen.getByText('Queued for coordinator')).toBeTruthy();
+  expect(screen.getByText('Earlier · Queued for coordinator')).toBeTruthy();
+  expect(screen.getByText('Awaiting confirmation')).toBeTruthy();
+  await waitFor(() => expect(stop).toHaveProperty('disabled', false));
   fireEvent.click(stop);
-  expect(await screen.findByText('Follow-ups ended')).toBeTruthy();
+  expect(await screen.findByText('Follow-ups stopped')).toBeTruthy();
   expect(screen.getByText('The lead is still working.')).toBeTruthy();
+  expect(screen.getByText('1 of 2 follow-ups used')).toBeTruthy();
+  expect(api.get).toHaveBeenCalledTimes(4);
   expect(screen.queryByRole('button', { name: 'Start handoff' })).toBeNull();
   expect(api.mutate.mock.calls[1][3]).toEqual({
     action: 'stop-away',
     expectedGeneration: 1,
   });
   expect(screen.queryByRole('button', { name: 'Set limits' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'New handoff' }));
-  expect(screen.queryByRole('button', { name: 'Refresh report' })).toBeNull();
+  const replace = screen.getByRole('button', { name: 'New handoff' });
+  await waitFor(() => expect(replace).toHaveProperty('disabled', false));
+  fireEvent.click(replace);
+  expect(
+    screen.queryByRole('region', { name: 'While you were away' }),
+  ).toBeNull();
   expect(screen.getByRole('button', { name: 'Set limits' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Back to report' }));
-  expect(screen.getByText('Follow-ups ended')).toBeTruthy();
+  expect(screen.getByText('Follow-ups stopped')).toBeTruthy();
   expect(api.mutate).toHaveBeenCalledTimes(2);
 });
+
+test.each([
+  { stopAt: 99, maxWakes: 2, reason: 'Time limit reached' },
+  { stopAt: 200, maxWakes: 1, reason: 'Follow-up limit reached' },
+])(
+  'a failed handoff read can recover and show $reason without sending anything',
+  async ({ stopAt, maxWakes, reason }) => {
+    const plan = {
+      revision: 'current',
+      goal: 'Finish checkout',
+      requirements: ['Keep the cart'],
+      lead: 'Lead',
+      coordinator: 'Coordinator',
+    };
+    const away = { questions: [], decisions: [], working: true };
+    api.get
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'Read failed' }), { status: 503 }),
+      )
+      .mockResolvedValueOnce(
+        response({
+          serverNow: 100,
+          intent: null,
+          wakes: [],
+          coordinatorConversationId: 'coordinator',
+          away: {
+            ...away,
+            blocked: 'Reload the saved plan before handing off.',
+          },
+        }),
+      )
+      .mockResolvedValueOnce(
+        response({
+          serverNow: 100,
+          intent: {
+            generation: 1,
+            state: 'active',
+            policy: { stopAt, maxWakes },
+            away: { ...plan, startedAt: 1, generation: 1 },
+          },
+          wakes: [{ id: 'queued', generation: 1, state: 'queued' }],
+          away: { ...away, plan },
+        }),
+      );
+    mount(
+      <TaskSupervisionPanel
+        projectSlug="alpha"
+        taskId="task"
+        taskCreatedAt="created"
+        projectId="project"
+        authority={{ apiBase: 'http://host', authorityKey: 'current' }}
+      />,
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Reload supervision' }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload plan' }));
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(screen.getByText('The lead is still working.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'End handoff' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Stop follow-ups' }),
+    ).toBeNull();
+    expect(api.mutate).not.toHaveBeenCalled();
+  },
+);

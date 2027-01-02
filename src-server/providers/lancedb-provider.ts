@@ -30,8 +30,24 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
-function vectorsFile(dataDir: string, namespace: string): string {
-  return join(dataDir, namespace, 'vectors.json');
+/**
+ * The folder of a namespace. `project-<slug>:<category>` can't be one on
+ * Windows, which allows no colon in a name. Nothing could be stored under it
+ * there, so only Windows gets another name, and no older folder is left behind.
+ */
+export function vectorsFolder(
+  dataDir: string,
+  namespace: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  return join(
+    dataDir,
+    platform === 'win32' ? namespace.replaceAll(':', '%3A') : namespace,
+  );
+}
+
+export function vectorsFile(dataDir: string, namespace: string): string {
+  return join(vectorsFolder(dataDir, namespace), 'vectors.json');
 }
 
 function loadDocs(dataDir: string, namespace: string): VectorDocument[] {
@@ -117,15 +133,18 @@ export class LanceDBProvider implements IVectorDbProvider {
   }
 
   async createNamespace(namespace: string): Promise<void> {
-    mkdirSync(join(this.dataDir, namespace), { recursive: true });
+    mkdirSync(vectorsFolder(this.dataDir, namespace), { recursive: true });
   }
 
   async deleteNamespace(namespace: string): Promise<void> {
-    await rm(join(this.dataDir, namespace), { recursive: true, force: true });
+    await rm(vectorsFolder(this.dataDir, namespace), {
+      recursive: true,
+      force: true,
+    });
   }
 
   async namespaceExists(namespace: string): Promise<boolean> {
-    return existsSync(join(this.dataDir, namespace));
+    return existsSync(vectorsFolder(this.dataDir, namespace));
   }
 
   async addDocuments(namespace: string, docs: VectorDocument[]): Promise<void> {

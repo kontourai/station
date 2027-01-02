@@ -50,6 +50,9 @@ const REVIEWED_RESOURCE_HEAVY_VITEST_FILES = Object.freeze([
   'src-server/services/devices/toolchain/__tests__/device-tool-runtime.process.test.ts',
   // #699: buildPlugin starts esbuild's service child; no direct import.
   'packages/shared/src/__tests__/plugin-build.test.ts',
+  // The plugin builders launch npm and its children through the build API.
+  'packages/shared/src/__tests__/plugin-dependency-install.test.ts',
+  'src-server/routes/plugins/__tests__/plugin-bundles-npm.test.ts',
 ]);
 
 function temporaryRoot() {
@@ -371,6 +374,17 @@ describe('Vitest resource manifest', () => {
     ).toBeLessThan(WINDOWS_COMMAND_LINE_LIMIT);
   }, 70_000);
 
+  it('keeps room below the Windows limit for the next entries', () => {
+    // Entries come from many branches at once: early enough to act on it, not
+    // when Windows already refuses to start the tests.
+    expect(
+      assertWindowsCommandLineFits(
+        worstCaseOrdinaryCommand(ordinaryVitestExcludes()),
+      ),
+      'the list of special test files has little room left on Windows; make ordinaryVitestExcludes shorter before adding to it',
+    ).toBeLessThan(30_000);
+  });
+
   it('refuses an ordinary command line that could exceed the Windows limit', () => {
     // One file per directory compacts to nothing: an oversized exclusion.
     const oversized = Array.from(
@@ -397,11 +411,13 @@ describe('Vitest resource manifest', () => {
         'b/z.test.ts',
         'c/odd,name.test.ts',
         'a/__tests__/x.test.ts',
+        'a/__tests__/w.test.tsx',
         // Inside braces, `..` reads as a range.
         'a/__tests__/v1..2.test.ts',
       ]),
     ).toEqual([
-      'a/__tests__/{x.test.ts,y.test.ts}',
+      'a/__tests__/w.test.tsx',
+      'a/__tests__/{x,y}.test.ts',
       'b/z.test.ts',
       'a/__tests__/v1..2.test.ts',
       'c/odd,name.test.ts',

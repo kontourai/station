@@ -45,7 +45,7 @@
 }
 .task-code-review__details code,
 .task-code-review__details .task-code-review__base,
-.task-requirements__details > code {
+.task-requirements__details code {
   font-family: var(--k-font-mono);
 }
 .task-code-review__details code {
@@ -96,13 +96,13 @@
 }
 
 .task-code-review__line,
-.task-requirements__meta,
-.task-requirements .disclosure-toggle {
+.task-requirements__meta {
   color: var(--k-text-muted);
   font-size: var(--st-meta);
 }
 
-.task-code-review__line {
+.task-code-review__line,
+.task-code-review__request .detail-heading [role="status"] {
   white-space: nowrap;
 }
 
@@ -119,6 +119,7 @@
 .task-requirements__label {
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: var(--k-space-1) var(--k-space-2);
   margin-bottom: var(--k-space-1);
 }

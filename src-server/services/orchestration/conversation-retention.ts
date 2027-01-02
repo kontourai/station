@@ -1,9 +1,15 @@
 import { closeSync, existsSync, openSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
+import { overwriteDeletedText } from '../../utils/erase-rows.js';
+import { errorMessage } from '../../utils/error-message.js';
+import { createLogger } from '../../utils/logger.js';
 import { isSqliteContentionError } from '../../utils/sqlite-wal.js';
+import { PROJECTION_FOLD_METHODS } from './session-projection-reader.js';
 import type { SqliteDatabase } from './sqlite-database.js';
+
+const logger = createLogger({ name: 'conversation-retention' });
 
 const DAY_MS = 86_400_000;
 const quoteColumn = (name: string) => `"${name.replaceAll('"', '""')}"`;
@@ -11,6 +17,8 @@ const SCAN_LIMIT = 64;
 const MOVE_LIMIT = 24;
 const MAX_PASS_BYTES = 64 * 1024 ** 2;
 const MAX_PASS_ROWS = 100_000;
+/** Given back to the disk at a time: a megabyte. */
+const VACUUM_PAGES = 256;
 
 const TABLES = [
   ['orchestration_events', 'thread_id = ?'],
@@ -69,9 +77,24 @@ export function conversationRetentionDays(value: string | undefined): number {
   return days;
 }
 
+/** SQLite says so of a file that is damaged, or is no database at all. */
+export function isDamagedDatabase(error: unknown): boolean {
+  const code = (error as { errcode?: unknown } | undefined)?.errcode;
+  // The low byte: SQLITE_CORRUPT and SQLITE_NOTADB, also in longer forms.
+  return typeof code === 'number' && [11, 26].includes(code & 0xff);
+}
+
+/** Why the archive can't be read, where waiting does not help. */
+export type ArchiveProblem = 'damaged' | 'missing';
+
 type HotDatabase = SqliteDatabase & { readonly isTransaction: boolean };
 type Candidate = { thread_id: string; updated_at: string };
 type Marker = { event_count: number; archived_at: number };
+interface ArchivedListing {
+  archivedAt: number;
+  eventCount: number;
+  rows: unknown[];
+}
 type Pass = {
   moved: { conversationId: string; sessions: number; events: number }[];
   busy: boolean;
@@ -81,6 +104,10 @@ export class ConversationRetention {
   private scanAfter?: Candidate;
   private pruneAfter = '';
   private markerStatement?: ReturnType<SqliteDatabase['prepare']>;
+  /** By thread: an archived chat cannot change until it is restored. */
+  private readonly listings = new Map<string, ArchivedListing>();
+
+  private listingFailureLogged = false;
 
   constructor(
     private readonly hot: HotDatabase,
@@ -91,6 +118,18 @@ export class ConversationRetention {
     return `${this.path}.archive.sqlite`;
   }
 
+  get fileName(): string {
+    return basename(this.archivePath);
+  }
+
+  /** Nothing when the error is about something else, or passes by itself. */
+  problem(error: unknown): ArchiveProblem | undefined {
+    if (isDamagedDatabase(error)) return 'damaged';
+    const code = (error as { errcode?: unknown } | undefined)?.errcode;
+    // SQLITE_CANTOPEN also stands for a file that is only locked away.
+    return code === 14 && !existsSync(this.archivePath) ? 'missing' : undefined;
+  }
+
   private marker(threadId: string): Marker | undefined {
     this.markerStatement ??= this.hot.prepare(
       'SELECT event_count, archived_at FROM orchestration_retention WHERE thread_id = ? AND archived_at IS NOT NULL',
@@ -98,14 +137,17 @@ export class ConversationRetention {
     return this.markerStatement.get(threadId) as Marker | undefined;
   }
 
-  read<T>(threadId: string, query: (db: SqliteDatabase) => T): T {
+  read<T>(
+    threadId: string,
+    query: (db: SqliteDatabase, archived: boolean) => T,
+  ): T {
     for (let attempt = 0; attempt < 3; attempt++) {
       const marker = this.marker(threadId);
       const cold = marker
         ? new DatabaseSync(this.archivePath, { readOnly: true, timeout: 0 })
         : undefined;
       try {
-        const result = query(cold ?? this.hot);
+        const result = query(cold ?? this.hot, cold !== undefined);
         if (marker?.archived_at === this.marker(threadId)?.archived_at)
           return result;
       } finally {
@@ -157,6 +199,109 @@ export class ConversationRetention {
     }
   }
 
+  /**
+   * The events a list row is folded from, for each of these threads that is
+   * archived: the first and the latest of every method the fold reads, and the
+   * ones in between that the live table's kept facts name. The
+   * live table has none of them, and a row built from nothing loses its name,
+   * Agent and Project and reads as queued. Each chat is read once and kept
+   * while it stays archived, so a list that is polled opens the archive only
+   * for a chat it has not shown before. An archive that is missing or damaged
+   * costs those rows their facts, never the list.
+   */
+  archivedListings(
+    threadIds: readonly string[],
+  ): ReadonlyMap<string, ArchivedListing> {
+    const wanted = new Set(threadIds);
+    const markers = new Map(
+      (
+        this.hot
+          .prepare(
+            'SELECT thread_id, event_count, archived_at FROM orchestration_retention WHERE archived_at IS NOT NULL',
+          )
+          .all() as Array<Marker & { thread_id: string }>
+      ).map((row) => [row.thread_id, row]),
+    );
+    for (const id of this.listings.keys())
+      if (!markers.has(id)) this.listings.delete(id);
+    const result = new Map<string, ArchivedListing>();
+    const missing: Array<Marker & { thread_id: string }> = [];
+    for (const [id, marker] of markers) {
+      if (!wanted.has(id)) continue;
+      const known = this.listings.get(id);
+      if (known?.archivedAt === marker.archived_at) result.set(id, known);
+      else missing.push(marker);
+    }
+    if (!missing.length) return result;
+    const methods = PROJECTION_FOLD_METHODS.map(() => '?').join(', ');
+    let cold: DatabaseSync | undefined;
+    try {
+      cold = new DatabaseSync(this.archivePath, { readOnly: true, timeout: 0 });
+      const read = cold.prepare(
+        `SELECT * FROM orchestration_events
+         WHERE thread_id = ?1 AND sequence IN (
+           SELECT MIN(sequence) FROM orchestration_events
+             WHERE thread_id = ?1 AND method IN (${methods}) GROUP BY method
+           UNION
+           SELECT MAX(sequence) FROM orchestration_events
+             WHERE thread_id = ?1 AND method IN (${methods}) GROUP BY method
+           UNION
+           SELECT sequence FROM orchestration_events
+             WHERE thread_id = ?1 AND id IN (SELECT value FROM json_each(?))
+         ) ORDER BY sequence`,
+      );
+      const facts = this.hot.prepare(
+        'SELECT event_id FROM orchestration_session_projection_facts WHERE thread_id = ?',
+      );
+      for (const marker of missing) {
+        const listing = {
+          archivedAt: marker.archived_at,
+          eventCount: marker.event_count,
+          rows: read.all(
+            marker.thread_id,
+            ...PROJECTION_FOLD_METHODS,
+            ...PROJECTION_FOLD_METHODS,
+            JSON.stringify(
+              (facts.all(marker.thread_id) as Array<{ event_id: string }>).map(
+                (fact) => fact.event_id,
+              ),
+            ),
+          ),
+        };
+        this.listings.set(marker.thread_id, listing);
+        result.set(marker.thread_id, listing);
+      }
+    } catch (error) {
+      // Being written right now: the next read has it.
+      if (!isSqliteContentionError(error)) this.logUnreadable(error);
+    } finally {
+      cold?.close();
+    }
+    return result;
+  }
+
+  /**
+   * Whose archived chat this is, for the list. When the archive is missing or
+   * damaged nobody can say, so that chat is not listed and the others are.
+   */
+  listedOwner(readOwner: () => string | undefined): string | undefined {
+    try {
+      return readOwner();
+    } catch (error) {
+      if (isSqliteContentionError(error)) throw error;
+      this.logUnreadable(error);
+      return undefined;
+    }
+  }
+
+  private logUnreadable(error: unknown): void {
+    if (this.listingFailureLogged) return;
+    this.listingFailureLogged = true;
+    logger.warn('The archive of older chats could not be read for the list', {
+      error: errorMessage(error),
+    });
+  }
+
   archivedEventCount(threadId: string): number | undefined {
     return this.marker(threadId)?.event_count;
   }
@@ -169,6 +314,81 @@ export class ConversationRetention {
     this.hot
       .prepare('DELETE FROM orchestration_retention WHERE thread_id = ?')
       .run(threadId);
+  }
+
+  /** For good, and without bringing it back; `clearCopies` takes the copy. */
+  drop(threadId: string): void {
+    if (!this.hot.isTransaction)
+      throw new Error('Dropping an archived chat needs a hot writer.');
+    this.hot
+      .prepare('DELETE FROM orchestration_archived_ids WHERE thread_id = ?')
+      .run(threadId);
+    this.forget(threadId);
+  }
+
+  /**
+   * Removes the copy of a chat that is no longer archived, in short pieces: a
+   * long chat in one piece would hold up everybody. Safe to repeat, and to
+   * stop anywhere.
+   */
+  async clearCopies(threadId: string, pieceMs: number): Promise<void> {
+    let free = Number.POSITIVE_INFINITY;
+    while (existsSync(this.archivePath)) {
+      const left = this.withWriter(() => {
+        if (this.marker(threadId)) return 0;
+        const cold = this.openCold();
+        try {
+          if (this.removeSomeCopies(cold, threadId, pieceMs))
+            return Number.POSITIVE_INFINITY;
+          cold.exec(`PRAGMA incremental_vacuum(${VACUUM_PAGES})`);
+          const row = cold.prepare('PRAGMA freelist_count').get();
+          return Number(row?.freelist_count ?? 0);
+        } finally {
+          cold.close();
+        }
+      });
+      // A file that cannot shrink is left as it is.
+      if (left === 0 || (Number.isFinite(left) && left >= free)) return;
+      free = left;
+      await new Promise((resolve) => setTimeout(resolve, pieceMs / 2));
+    }
+  }
+
+  /** Whether some are left after one piece. */
+  private removeSomeCopies(
+    cold: DatabaseSync,
+    threadId: string,
+    pieceMs: number,
+  ): boolean {
+    if (
+      !cold
+        .prepare('SELECT 1 FROM archive_threads WHERE thread_id = ?')
+        .get(threadId)
+    )
+      return false;
+    const until = performance.now() + pieceMs;
+    cold.exec('BEGIN IMMEDIATE');
+    try {
+      for (const [table, match] of [...TABLES].reverse()) {
+        const remove = cold.prepare(
+          `DELETE FROM ${table} WHERE rowid IN
+             (SELECT rowid FROM ${table} WHERE ${match} LIMIT 8)`,
+        );
+        while (Number(remove.run(threadId).changes) > 0)
+          if (performance.now() >= until) {
+            cold.exec('COMMIT');
+            return true;
+          }
+      }
+      cold
+        .prepare('DELETE FROM archive_threads WHERE thread_id = ?')
+        .run(threadId);
+      cold.exec('COMMIT');
+      return false;
+    } catch (error) {
+      if (cold.isTransaction) cold.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   pruneThread(threadId: string): void {
@@ -413,6 +633,7 @@ export class ConversationRetention {
     try {
       db.exec(`PRAGMA synchronous = FULL; PRAGMA temp_store = FILE; PRAGMA auto_vacuum = INCREMENTAL;
         CREATE TABLE IF NOT EXISTS archive_threads(thread_id TEXT PRIMARY KEY)`);
+      overwriteDeletedText(db);
       return db;
     } catch (error) {
       db.close();

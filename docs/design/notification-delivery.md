@@ -55,12 +55,15 @@ the first is in the card's **⋯** menu. Two cards show on a desktop and one on 
 phone; the rest wait behind one overflow row (**{n} more · View all**, with
 **Dismiss all**). A repeat reads `{message} ×3`. See
 [troubleshoot with an agent](troubleshoot-in-app.md).
-On touch, a sideways swipe dismisses a transient toast, and an approval card
-in the approval queue while no decision on it is in flight: the alert goes,
-and the request stays open in its chat. Pairing cards keep their explicit
-dismiss. When the phone Inbox is open, it reserves
-space for the displayed notification stack so the scope and search controls
-stay reachable. Taller stacks and the Inbox list scroll independently.
+A request that waits for the person is never drawn over the page: the bell
+counts it and the Inbox lists it. The count is calm, and red only when
+something that failed is among it; a phone chat that covers the bell shows the
+same number in the same look at its way back. The bell's number pulses once when something
+new needs the person, and a screen reader hears it once. Neither happens for
+the chat on screen, and Reduced motion leaves the pulse out.
+On touch, a sideways swipe dismisses a transient toast. Pairing cards keep
+their explicit dismiss. When the phone Inbox is open, the stack moves to the bottom so the
+page's heading and Project filter stay reachable. Taller stacks and the Inbox list scroll independently.
 
 The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)
 loads on the first live notice. If the download fails while Station cannot be
@@ -68,18 +71,21 @@ reached, nothing more is said: the connection state already covers it. The stack
 downloads by itself when Station returns, and draws the notices still waiting in
 memory. If it stays failed with Station in reach, "Couldn't load notifications."
 appears where a notice would. It stands over the page and never moves it.
-**Close** puts it away until someone asks for the approval queue. **Retry** keeps
+**Close** puts it away until another notice arrives. **Retry** keeps
 the current page and its draft open and requests a fresh copy of the failed
-module, including its styles. **Reload Station** restarts the entire page. Save
-any pending edits first.
+module, including its styles. **Reload Station** restarts the entire page and
+asks first, as text you haven't sent may be lost. Where only a reload brings the
+module back, it is offered in place of **Retry**.
 
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
 specific updates grouped together. Closing the summary or letting a routine
-group settle moves those updates to **Recent app messages** for this Station.
+group settle ends those pop-ups; no list of past pop-ups is kept. News of an
+agent or the Station has its entry in the Inbox. An answer to what the person
+just did has none, so its failures pop up even with **Quiet** alerts.
 Live actions stay in memory only. Choosing a card opens its destination or
 details. Commands still require their labeled buttons. Minimizing Undo leaves
-its remaining time intact. Approvals stay in their separate queue.
+its remaining time intact.
 Alert levels apply per device. The account’s Appearance motion setting
 controls the entrance, updated counts and success feedback. System uses
 subtle movement by default. Expressive adds a spring and a fading ring.
@@ -96,13 +102,81 @@ before the event stream connects refreshes once after the first connection
 catches up. This brings in updates saved during startup without replaying
 their alerts or sounds.
 
-The bell shows up to three **Needs you** rows and five **Updates**. When
-Station's answer about what needs the person cannot be read, the
+The bell and the [Inbox page](../../src-ui/src/pages/inbox/InboxPage.tsx) build
+their rows from [one set of lists](../../src-ui/src/components/notifications/inbox-lists.ts).
+**Needs you** holds requests first, then messages this device could not send,
+then what failed or stopped, including automations. Every row in it is an entry
+the one rule below counts, so the list and the numbers agree. **Finished** holds
+the rest with its result. A stored failure notice only knows its own time: it is
+in **Finished**, or left out while an entry says the same of now. While the
+scheduler stands still and an automation waits for it, the operator's list has
+one entry for that (`automations-not-running`), which leaves once it runs again. The bell shows up to three requests, three failures and
+five finished entries; **Open inbox** opens the full list, which can be
+filtered by Project. The top bar's search finds the entries of both.
+
+One rule in the contract, `isNeedsYouAttentionItem`, decides what every **Needs
+you** number counts: the page, the bell, a Project's badge and the app icon. It
+counts requests and also chats that failed or were cut off. A chat counts once,
+however many things are open in it, and stands in the lists as one card that
+names each of them. `needsYouKey` says what an entry counts as, for the number
+and the lists alike. The chat's name stands on top and opens it. Each request in
+a card keeps its own text and buttons. An agent's question is a **Question** with
+its own words, however the engine sent it: `isInputRequestEvent` decides that for
+the entry (`asksQuestion`), the chat and its row. One that comes with a form or a
+link is answered in the chat. What the requests of a list ask appears at
+once, and a button that allows something takes no press for half a second after it
+moved or appeared (`useStillBeforeAllow`), so a press meant for one card can't
+reach another. The chat dock's list does the same. Refusing stays open.
+While the Station can't be reached, as the top bar says it, nothing can be allowed,
+refused or sent (`useStationOutage`). Words stand in the room of the buttons
+(`WhileAway`), so no card moves when the outage begins or ends, and an answer can
+go on being written. Nothing is sent later by itself: once the Station
+is back, each request is read again before it can be answered, and its buttons take
+a press only once they have been in sight for half a second. An entry
+leaves when it is answered, continued or marked done, a failure also when its chat
+is opened; the Station keeps
+that per person, so it holds on every device. A snoozed entry is out of the
+number until its time, or until something new needs the person. Chats that one
+restart cut off are one row (`restart`), and each of them counts. Such a chat
+does not leave because somebody opened it: it leaves when the person continues it,
+writes in it or marks it done, and comes back if another restart cuts it off again.
+The card, the alert on a phone, Home, the list of chats and the chat itself say what
+happened in the same words (`INTERRUPTION_SENTENCES`): Station restarted while it was
+running or before the person answered, or the agent stopped. Recovery writes which one
+into its record, and the Session's summary carries it (`interruptedWork`). A request
+that never held the work up does not count as waiting (`isRequestCutOff`).
+A failed chat counts as opened when the person has viewed it after it failed.
+One that stopped for want of a sign-in stays until its engine is signed in or it
+is marked done. The Station records when it began to count failures
+(`attention-counting.json`). Older ones are listed apart and never enter the
+number. The Station adds automations that need the person in
+`automationsNeedingYou`, from the automations that reader may see, and
+`needsYou` puts them into the one number. An automation that stopped at a tool
+has an entry of its own and counts only there. A Task that is
+blocked or up for review is waiting, not asking: Home and the Project show it, and
+it is in no number here. A message a device could
+not send is counted by the bell on that device only, because nothing else knows
+of it.
+
+An app can meet a kind of entry it has no words for, because its Station is
+newer. The SDK turns it into a plain `notice` (`readAttentionItem`) with the
+title and text the Station gave it. It is listed under **Needs you**, counted and
+snoozed like the rest, and never left out. So every new kind needs a `title` and
+a `body` that make sense on their own.
+
+A [turn's notice](../../src-server/services/orchestration/turn-completion-notifications.ts)
+carries how many files the turn changed when its engine reports file changes.
+**Finished** says "answered" only when the engine reports them and there were
+none. The dot on a finished row is the chat's own read state, because a
+finished turn's notice can no longer be marked read after it expires.
+
+An entry that arrives while the person is on a list does not move its rows: the
+heading offers **Show 1 new**. It comes in by itself once they leave the list.
+
+When Station's answer about what needs the person cannot be read, the
 [bell](../../src-ui/src/components/header/HeaderBell.tsx) shows no number; a fault
 while it draws removes the bell, not the page around it.
-**Open inbox** opens the full list, where the person can filter by Project or
-search. The bell and the Inbox use the same viewer-scoped count and context
-line. Each row can include the Agent, Project and chat that Station recorded.
+
 A failed chat offers its known recovery step or **Open chat**. **Mark done**
 and bulk completion are held behind **Undo** and only save eligible
 updates at the displayed revision. The row menu includes the available
@@ -133,13 +207,13 @@ full request information available through **Details** when Station has it.
 Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
-for the chat the person is reading.
+for the chat the person is reading. A notification sounds once per browser, even
+when its live updates move from one tab to another
+([rule](../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
 
-[NotificationsPage](../../src-ui/src/pages/NotificationsPage.tsx) shows local
-recent messages separately from server attention. Persistence is opt-in through
-caller-approved `recallText`, bounded by count and age, and scoped to the selected
-Station on this device. Raw messages, metadata, details, and actions are not
-persisted as recall. Switching Stations clears active notices and rejects stale
+Pop-ups live in memory only. Nothing of them is stored, and one that needs the
+person later must be an Inbox entry or a Station condition instead. Switching
+Stations clears active notices and rejects stale
 scoped callbacks. Approval requests retain their separate server-backed lifecycle.
 
 Durable connection, pairing, local-service, and recovery conditions live in
@@ -304,8 +378,9 @@ between. An attached session with a pending episode reads Running
 The release names the episode's last terminal event, the same key the card
 derives from the event log, and the card dates that Done from the release on
 every rebuild. A finish held past the two-minute alert window therefore still
-alerts once, even when the send waits out the per-phone floor. The Station
-notification is left to the card, so this is the phone's only alert. A
+alerts once, even when the send waits out the per-phone floor. That alert is
+the card's only on a phone that gets no pushes of its own; elsewhere the
+Station notification rings and the card shows the finish in silence. A
 change to the episodes flushes the card, so a hold that releases with no bus
 event updates it by the next recheck. A Done alerts only under its released
 key: a successful `session.exited` after the turn keeps the released entry
@@ -323,6 +398,22 @@ while that surface shows the record's session. A focused laptop showing
 another chat, or none, leaves the phone's alert in place and gets its own.
 Attention and failed keep surface-wide focus, and so does a surface whose
 client does not report what it shows.
+
+### Snoozed chats
+
+A chat a person has snoozed is quiet for them until its time. There is one
+record per person ([`PersonalSnoozes`](../../src-server/services/projects/personal-snoozes.ts)),
+and three readers of it: the attention projection, the delivery router and the
+agent-activity card.
+
+- The router plans `done` and `info` records of a snoozed chat in the app only,
+  for that person's surfaces. An `attention` or `failed` record is new by
+  definition and goes out: it also ends the snooze. One whose alert was still
+  waiting when the person snoozed is not sent after all.
+- The card leaves the chat out, so it has neither a row, a count nor an alert.
+- Inside the app, a snoozed chat's finished answer makes no banner and no sound.
+- Other people who can read the chat are not affected.
+- If the record cannot be read, the alert goes out.
 
 ### Project notification scope (#5072)
 
@@ -591,8 +682,8 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   `{ registered, registrationId }` for the caller's own device, with no token
   or key, and 503 when a registration file is unreadable; it is not gated on
   the gateway URL. The phone's refresh uses it to notice a registration the
-  Station dropped (a gateway "unregistered" answer clears it, and a device
-  paired again is a new device with none).
+  Station dropped. An "unregistered" answer clears the last matching
+  token's registration. Pairing again creates a new device with none.
   Revoking or replacing a device drops its registration, and a registration
   whose device is no longer active is never listed. Hosted-tenant mode
   disables these routes, as it does Web Push; an invalid gateway URL, or a
@@ -723,16 +814,12 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   two the queue leaves the next slot free for the card, so a burst cannot
   starve it, and the count is cleared when the card sends or has nothing
   left to send.
-  It does not retry a failed send (like Web Push); a 410 clears the
-  registration. It does not carry what the card already announces: the
-  same `isCardAlerted` rule as the iOS alert channel (see "What is carried"
-  under "iOS: notification alerts"), which requires the `onActivityCard`
-  mark the approval-inbox and turn-completion writers set only when the card
-  carries the event. So an orchestration approval or a Done or Failed turn
-  in a listed session, and the registry twin of a Station-agent approval,
-  are left to the card; an approval in an ephemeral session, a stopped
-  turn, and every other registry approval are carried. The known edges
-  listed there apply on Android too. On the
+  An attention or failed alert the gateway could not take is tried again up
+  to five times over some minutes, unless its retract or a newer version
+  comes first; each try carries the first one's `created_at`, so the phone
+  drops a repeat. Anything else is not tried again (like Web Push); a 410
+  clears the registration. This push is what rings, also for what the card
+  shows (see "What rings" under "iOS: notification alerts"). On the
   phone (`StationNotifications.kt`) each urgency has its own notification
   channel; one Android notification per id per registration; a history of
   the newest `created_at` seen per id (64 ids) drops a duplicate or older
@@ -744,11 +831,13 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   lifecycle events (never streamed content), coalesces per Station, and reads
   the session read model once per reading principal: each phone reads with
   the read authority its own device credential carries
-  (`pairedDevicePrincipal` — the device's tailnet person binding, else the
-  operator for a credential minted with home-possession or a device holding
-  [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02), else the device
-  itself), so a card never holds a session that credential may not
-  read. Only a person's device with `orchestration:read`, not bound to a
+  (`pairedDevicePrincipal` — the device's person binding, else the
+  operator: a device with no person binding is the operator's, narrowed by
+  its scope, with or without
+  [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
+  unless the startup migration left it awaiting the operator's confirmation,
+  when it reads as itself and receives none of the owner's notices),
+  so a card never holds a session that credential may not read. Only a person's device with `orchestration:read`, not bound to a
   deployment account, may register or be read for; a device narrowed below
   that gets one final empty card and then nothing. A scope change requests
   a flush (`DevicePairingService.onDeviceAccessChanged`), so that card goes
@@ -757,11 +846,10 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   its registration (`cardShown`), so a restart before that flush still sends
   the final card, and a phone that never showed a row is never sent one. A
   revoked or replaced device has no registration left to send to; its last
-  card expires on its own, within two hours. A phone
-  paired by code but reached through Tailscale Serve lists sessions as its
-  WhoIs person, and a local-UI device's requests resolve to the local
-  operator, so either one's in-app list can differ from its card; the card
-  never exceeds what the device credential may read. The registration file
+  card expires on its own, within two hours. Tailscale Serve does not
+  change whose sessions an owner’s phone can read. A local UI grant also
+  acts as the operator. A card never exceeds what the device credential
+  may read. The registration file
   is cached in memory and re-read when its file identity changes, which covers
   `station environment reset` from another process; two processes writing it
   in the same instant can still lose one write. It sends one card per registered
@@ -773,7 +861,10 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   session also projects `queued` and stays off the card), `running` →
   `running`, an approval request (`review_pending`, which the lifecycle fold
   derives from an unresolved non-input `request.opened`) →
-  `waiting_for_approval`, `needs_input` → `waiting_for_input`, `blocked` →
+  `waiting_for_approval`, `needs_input`, or a queue held for a model
+  (`heldQueue`) with no turn running, → `waiting_for_input`, as is a question
+  an engine sent as an approval (`sessionAttentionKind`; its alert is titled
+  "Question" and does not carry the question's text), `blocked` →
   `stale` (live, but not counted as attention: the phone's attention means an
   approval or input request), `completed` → `completed` (`running` while the
   finish is held, see "Finished alerts" above), `failed` → `failed`;
@@ -808,9 +899,9 @@ The Station side mirrors Web Push (`push-routes.ts`, `WebPushChannel`):
   publisher's single unref'd timer with backoff (5 s, ×3, at most 5 min,
   8 timed attempts; after that only a new event retries). A live card is
   re-sent 30 minutes before its two-hour expiry, and the publisher flushes
-  once shortly after boot. A 410 clears that registration (unless the phone
-  re-registered with a new token meanwhile); a registration pinned to a push
-  key this Station no longer holds is dropped. Requests never follow
+  once shortly after boot. An FCM 410 clears that registration unless the
+  phone has since changed its token. The publisher drops a registration
+  pinned to a push key this Station no longer holds. Requests never follow
   redirects. The listener never throws, and the runtime stops the publisher
   (and its timer) on shutdown. Implementation:
   `src-server/services/notifications/` (`agent-activity-card.ts`,
@@ -847,11 +938,11 @@ status).
   are free to mint. The phone never reports a per-activity token, so nothing
   on the phone uses a credential in the background. Registration makes no
   network call.
-- **Registration.** The same route, with
-  `{ token, packageName, platform: 'ios', apnsEnvironment }`: the token is
-  the ActivityKit push-to-start token (hex, 32 to 100 bytes, stored
-  lowercase), `packageName` one of `NATIVE_PUSH_IOS_BUNDLES`, and
-  `apnsEnvironment` `production` or `sandbox`. The answer is unchanged. iOS
+- **Registration.** The same route takes `platform: 'ios'`, a `packageName`
+  from `NATIVE_PUSH_IOS_BUNDLES`, and `apnsEnvironment` set to `production`
+  or `sandbox`. Send the ActivityKit push-to-start `token`, the ordinary
+  `alertToken`, or both. Each is 32 to 100 bytes of hex, stored in
+  lowercase. The answer is unchanged. iOS
   records live in their own sidecar, `security/native-push-ios-registrations.json`
   (0600, schemaVersion 1), with the started `activity` (`startedAt`, a random
   `runId`, `channelId`, `channelAuth`) and `channelDeletes` (ended
@@ -904,8 +995,9 @@ status).
   interval, backoff, alert bookkeeping and per-principal read are the
   Android publisher's. Answers: 200 sent (a fresh `channelAuth` in it, after
   the gateway rotated its secret, is stored); 410 `{ result: 'unregistered' }`
-  clears the registration (at a start the gateway has already deleted the
-  channel it made); 410 `{ result: 'channel-gone' }` and 403
+  on a start clears the matching push-to-start token. The gateway has
+  already deleted the channel it made. A phone with an alert token keeps
+  receiving ordinary alerts. A 410 `{ result: 'channel-gone' }` and 403
   `{ result: 'channel-unauthorized' }` forget the activity, and the retry
   starts a new one; a 410 naming neither is retried with backoff; 422 is
   refused for good (a refused end still forgets the activity, which goes
@@ -947,14 +1039,15 @@ status).
 
 Issue #2589. A notification the delivery router decides to send to an
 iPhone goes out as a regular APNs alert push through the gateway, beside the
-Live Activity card. The Station side is built and dormant: nothing is sent
-until a phone registers an alert token, and the app half is inside the same
-off-by-default plugin build as the Live Activity. The gateway route is not
+Live Activity card. Turning on "Agent activity on this phone" requests
+notification permission and registers the alert token if available.
+Both features use the same off-by-default plugin build. The gateway route is not
 dormant: a gateway deployed with its APNs secrets set and the route's own
 `ALERT_PER_TOKEN_LIMITER` binding (declared in `wrangler.jsonc`) serves
 `/v1/apns/alert` live to any correctly signed request; without that binding
-the route answers 503. The gateway is deployed by hand
-(`deploy/push-gateway/README.md`); no workflow deploys it.
+the route answers 503. Kontour deploys the gateway from its own
+infrastructure; no workflow in this repository deploys it
+(`deploy/push-gateway/README.md`).
 
 - **Token.** The Live Activity push-to-start token cannot address a regular
   alert, so the app also asks UIKit for its APNs device token
@@ -974,9 +1067,10 @@ the route answers 503. The gateway is deployed by hand
   (`StationAgentActivityAlerts`). The `alert_token` command asks for alert
   and sound permission, registers, and answers `unconfigured` (build not
   signed for push), `denied`, or the token as lowercase hex, within 10 s. It
-  shows the system permission prompt the first time, so the web layer must
-  call it only from an explicit user action (turning alerts on), never on
-  launch or refresh.
+  can show the system prompt on first use. The app asks for the first
+  token only when the person turns on agent activity or chooses "Allow
+  notifications". A refresh requests a token only if the phone already
+  registered one for this Station.
 - **Registration.** The iOS registration takes an optional `alertToken`
   (lowercase hex, 32 to 100 bytes). It is stored only when sent, so a record
   without one is byte-identical to before. A record that has one makes the
@@ -985,15 +1079,16 @@ the route answers 503. The gateway is deployed by hand
   `cardShown` in the Android file: such a Station answers 503 for native push
   until it is upgraded again, or `security/native-push-ios-registrations.json`
   is deleted and agent activity is turned on again on the phone.
-- **Alert-token web-layer contract** (separate from the implemented iOS
-  push-to-start registration described in Delivery status):
-  - every registration and re-registration of an iPhone that should get
-    alerts must restate `alertToken`; one that omits it turns alerts off for
-    that phone (the stored token is dropped);
-  - alerts ride on a Live Activity registration: the route requires the
-    push-to-start `token` (iOS 18+), so there is no alerts-only
-    registration, and an iPhone below iOS 18 gets no alerts;
-  - call `alert_token` only from an explicit user action (see Token).
+- **What the app sends.** Each registration replaces the previous set of
+  tokens. Omitting `alertToken` stops ordinary alerts. An iPhone with Live
+  Activities off or below iOS 18 can register just `alertToken`. A phone
+  with notifications denied can still register the card if available.
+  Station refuses a request with neither token. Older hosts require
+  `token` and return 400 for an alerts-only request. They cannot read a
+  registration file containing an alerts-only record after a downgrade.
+  A timeout reading one token leaves the other usable. During refresh,
+  the app can reuse the previous token only in the same APNs environment.
+  If both features are off, refresh leaves the registration in place.
 - **Request.** `POST /v1/apns/alert`, `{ bundleId, environment, deviceToken,
   registrationId, kind, collapseId, sealed }`, signed like every gateway
   request. The gateway builds the whole APNs body: topic the bundle id, push
@@ -1041,8 +1136,8 @@ the route answers 503. The gateway is deployed by hand
   alert route answers 503 without that binding). The ceiling is shared by
   every signer of a token, the phone's own Station included: a stranger who
   knows the token can spend it, and the owner's alerts over it are refused
-  with 429, which the channel reports as retry, and the router does not
-  retry a push, so they are dropped to the inbox. Accepted: a per-signer
+  with 429. The channel retries urgent alerts as described below.
+  The record stays in the Inbox even if every attempt fails. Accepted: a per-signer
   ceiling would let a stranger buy fresh budgets by minting keys (keys are
   free), which is the flood this limiter exists to stop, while the
   starvation costs only lock-screen alerts (the inbox, the in-app toast and
@@ -1052,64 +1147,28 @@ the route answers 503. The gateway is deployed by hand
   stamped `sk` against the pinned Station key, plus Apple's notification
   filtering entitlement (`com.apple.developer.usernotifications.filtering`),
   without which an extension cannot suppress a push, only rewrite it.
-- **What is carried.** What the Live Activity card already announces is not
-  sent as an alert, so one event is not announced twice:
-  `isCardAlerted(notification)` in `delivery/card-alerted-categories.ts`
-  (shared with Android's alert channel, #2588). It is true only for an
-  `approval-request`, `turn-completed`, `turn-stopped` or `turn-failed`
-  record that its writer marked `onActivityCard: true` and whose metadata
-  says it is about an orchestration session (`sessionKind: 'runtime'` with
-  a `sessionId`, and `requestKind`, when present, `'orchestration'`),
-  because the card is built from the orchestration session read model. The
-  writers (approval-inbox.ts, turn-completion-notifications.ts) mark a
-  record only when the card carries its event: the session is not
-  ephemeral (inbound webhooks start ephemeral sessions, which
-  `listSessionReadModel` leaves out), and a turn terminal leaves the session
-  Done or Failed on the card (an aborted or cancelled turn folds to
-  `canceled`, which the card leaves off, so a stopped turn still alerts). No
-  other source may set the mark: `schedule()` refuses it from REST
-  `POST /notifications`, providers and every other producer.
-  One registry approval is on the card too: a Station-agent
-  session relays each turn through `/chat`, so a tool approval there is both
-  a registry approval and, republished by the adapter, the thread's
-  orchestration `request.opened`. The relay names its thread in the
-  internal `x-station-orchestration-thread` header (accepted only from a
-  direct internal caller, and only for the request's own conversation), and
-  that approval's registry notification carries
-  `metadata.orchestrationThreadId` equal to its `sessionId`, marked
-  `onActivityCard` under the same session rule; that twin does not alert
-  either. Every other registry approval (a managed chat outside
-  orchestration, an MCP UI call, an ACP bridge request, a Kit action:
-  `sessionKind: 'managed'`, `requestKind: 'registry'`, no
-  `orchestrationThreadId`) never writes the orchestration `request.opened`
-  that puts a session on the card as waiting for approval, so it still
-  alerts, as does any record that is unmarked or fails one of these checks
-  (including one written before the mark existed). One known edge: the
-  twin is marked when the approval registers, but the card's entry needs
-  the adapter to receive the injected approval chunk; a relay stream that
-  aborts in between leaves that approval with no phone alert (the inbox
-  still has it). A second known edge is timing: the mark says the card
-  carries the event, not that the card alerted. This channel decides once,
-  when the record is created, but the card alerts only on the state it
-  reads after its ~1 s coalescing and the 3 s per-phone floor, so a Done or
-  Failed superseded before the card sends (a queued follow-up or Flow step
-  starting the next turn at once, or `runtime.error` followed by
-  `turn.aborted`) is marked yet alerts nowhere. A finish also alerts only
-  within two minutes of happening (`FINISH_ALERT_WINDOW_MS`), while a
-  failed card send backs off for up to five minutes, so a finish whose card
-  lands late raises no alert either. The inbox keeps both. Only the two
-  phone alert channels (this one and Android's) read the stamp: the two
-  records of a Station-agent approval are still two notifications
-  everywhere else. The exclusion does not look at the phone: with Live
-  Activities (or the Android card) turned off, the card-announced
-  notifications raise no alert at all (the inbox keeps them).
+- **What rings.** On Android and on iPhones registered with an `alertToken`,
+  Station uses notification pushes for requests, questions and finished or
+  failed turns. The card stays silent even when delivery settings or focus
+  suppress the push (see `getsNotificationPushes` in
+  `native-push-registration-store.ts`). Station cannot tell whether the
+  phone displays the card. Live Activities can be off, the system can
+  refuse a card, or Android can block its channel. On an iPhone registered
+  only for Live Activities, the card can still alert.
+  `metadata.onActivityCard`, set only by approval-inbox.ts and
+  turn-completion-notifications.ts, says that the card shows an event; nothing
+  decides by it whether a phone rings.
   Info-level notifications are not carried either (fixed text for them would
   say nothing).
 - **Channel.** `ApnsAlertChannel` (`delivery/apns-alert-channel.ts`) is the
   router's `apns-alert` channel: it lists iOS registrations that carry an
-  alert token, skips one pinned to another push key, and on 410
-  `unregistered` drops only the alert token (the registration and its Live
-  Activity stay), and only while it is still the token sent to.
+  alert token and skips registrations pinned to another push key. On 410
+  `unregistered`, Station drops the matching alert token. A phone with a
+  push-to-start token keeps its card. For both kinds of push the response
+  must still match the registration ID, Station key, bundle, environment
+  and attempted token. Losing the last token retires the registration
+  and preserves pending channel cleanup. If the phone disables the card
+  during a start, Station ends the new activity and deletes its channel.
 - **Retract.** Not supported (`retract: false`). APNs cannot remove a
   delivered notification; only code on the phone can
   (`removeDeliveredNotifications`), which needs the app running: a background
@@ -1137,10 +1196,14 @@ the route answers 503. The gateway is deployed by hand
   route has no freshness bound; it only navigates and reads. The hook and the take command are unit-tested on macOS
   and compile for the iOS simulator; cold- and warm-start taps on a device
   are not verified.
-- **Remaining alert-specific work.** Foreground alert presentation and
-  web-layer alert-token registration are separate from the implemented iOS
-  Live Activity registration. A push-to-start registration does not by
-  itself enable regular alert pushes.
+- **Retries.** After a temporary failure the channel retries an attention
+  or failed alert up to five times. It waits 5, 15, 45, 135 and 405 seconds
+  between attempts. Each retry requires a delivered record that remains
+  unread and undismissed. All attempts share one `apns-collapse-id` so
+  APNs can combine them. Gateway acceptance does not prove delivery.
+- **Remaining alert-specific work.** Foreground alert presentation. On a real
+  iPhone nothing of this section has been verified: neither the token, nor the
+  opened text, nor a tap, nor that Apple accepts the gateway's key.
 - **Enablement checklist** (in addition to the Live Activity slice D steps):
   1. Push on the App ID (alerts need no broadcast capability or extension),
      and the `ALERT_PER_TOKEN_LIMITER` binding deployed with the gateway.
@@ -1178,7 +1241,7 @@ the route answers 503. The gateway is deployed by hand
 | Push gateway (`deploy/push-gateway`) | built and deployed; FCM only. Verified end to end with a throwaway Station key |
 | Station notifications on Android (#2588: gateway kind, `FcmAlertChannel`, `StationNotifications.kt`) | built; the channel is tested through the production delivery wiring against the gateway's own verifier and request parser, and the phone opens the shared known-answer vector in a JVM unit test. Not yet verified on a device or emulator. The gateway change is deployed |
 | Station publisher (push key, device tokens, card building, session state → gateway) | built; cards are sealed to each phone. Verified against the gateway's own verifier and request parser, and against the phone's opener through a shared known-answer vector. FCM rotates tokens without the app open and the plugin has no `onNewToken` hook, so the app re-registers on start and on return to the foreground |
-| Web registration (`configure`, `pushToken`, settings UI) | built: Settings → Notifications → "Agent activity on this phone", shown only when the host reports `remote-push` enabled: an Android build with all four `STATION_FIREBASE_*` values, or an iOS build with the Live Activity plugin (`STATION_IOS_LIVE_ACTIVITY=1`), where it also stays hidden until the plugin's `status` reports the build signed for push (`pushConfigured`) on iOS 18. iOS registers `{ token, packageName, platform: 'ios', apnsEnvironment }` from the plugin's push-to-start token and the environment it names, and asks for no notification permission. Registrations are kept per Station; the card key goes from the Station's response straight to the plugin (on iOS, into the keychain group shared with the widget) and is never kept in WebView storage. The app re-registers on start and return to the foreground when the token (or its APNs environment) changed, the registration is a day old, or the Station's `GET /api/system/native-push` reports no registration or a different `registrationId`; a Station without that route (404/405) or one that cannot answer leaves the first two rules. The iOS path is unit-tested against the plugin's reply shapes only; no device has run it |
+| Web registration (`configure`, `pushToken`, settings UI) | built: Settings → Notifications → "Agent activity on this phone", shown only when the host reports `remote-push` enabled: an Android build with all four `STATION_FIREBASE_*` values, or an iOS build with the Live Activity plugin (`STATION_IOS_LIVE_ACTIVITY=1`), where it also stays hidden until the plugin's `status` reports the build signed for push (`pushConfigured`) for iOS. Enabling asks for notification permission and registers the available tokens for one APNs environment. Alerts work without the card, including below iOS 18. Registrations are kept per Station; the card key goes from the Station's response straight to the plugin (on iOS, into the keychain group shared with the widget) and is never kept in WebView storage. The app re-registers on start and return to the foreground when the token (or its APNs environment) changed, the registration is a day old, or the Station's `GET /api/system/native-push` reports no registration or a different `registrationId`; a Station without that route (404/405) or one that cannot answer leaves the first two rules. The iOS path is unit-tested against the plugin's reply shapes only; no device has run it |
 | One card per Station on the phone | built: each registration has its own card, replay state and intents; cards open only with that registration's key and must carry its Station's key thumbprint |
 | APNs in the gateway (`/v1/apns/live-activity`, `/v1/apns/channels`) | built: one broadcast channel per activity, created inside its start, bound to the Station key by `channelAuth`, and recorded in a SQLite-backed Durable Object ledger that a three-minute sweep reconciles against Apple, with bounded deletion opportunities shared across scopes after expiry and grace. The Durable Object is chosen for correctness (a strongly consistent single writer: Workers KV's eventual consistency could let the sweep miss a fresh record and delete a live channel); the sweep's cadence and per-run caps are shaped by the Workers Free plan's 50-subrequest limit, and Free's CPU limit is not yet verified. The ledger also keeps a guard of six accepted starts per device per UTC day against a runaway honest Station (not an abuse bound; the per-key and global limiters are); an end may carry the fixed alert. Live on a gateway deployed with the `APNS_AUTH_KEY` and `APNS_CHANNEL_AUTH_SECRET` secrets set, dark without them; the gateway is deployed by hand, no workflow deploys it; tested against a fake APNs only |
 | iOS Station side (registration, `native-push-ios-registrations.json`, planner, tombstones, live-activity and channel requests) | built; every request body is checked against the gateway's own APNs request parsers, and every gateway answer against the Station's handling |
@@ -1249,7 +1312,7 @@ surface: this computer's desktop app reads `local:desktop-<installationId>`,
 a desktop app paired to a remote Station reads `device:<id>`, both from
 `GET /api/notifications/deliveries?after=&epoch=` with the
 `X-Station-Desktop-Installation` header. Every entry has already passed focus
-presence, quiet hours, mutes and minimum urgency, and is redacted per the
+presence, quiet hours, mutes, snoozed chats and minimum urgency, and is redacted per the
 surface's `hideContent`. A reader shows what it reads and filters nothing.
 
 This feed is the direct HTTP/bearer path. The selected native relay member route

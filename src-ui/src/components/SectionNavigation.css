@@ -14,14 +14,16 @@
   text-decoration: none;
   padding-inline: var(--k-space-3);
   border-block-end: var(--k-border-thin) solid var(--k-line);
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--k-space-2);
   min-block-size: 3.5rem;
 }
 
 .section-navigation__row-copy {
   display: grid;
   text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .section-navigation__row-value {

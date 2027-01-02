@@ -11,7 +11,11 @@ import {
   reviewRequirementsMessage,
 } from '../../components/review/reviewEvidenceCopy';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  ErrorState,
+  LastingState,
+  SkeletonBlock,
+} from '../../components/state';
 import {
   flowGateProofCheck,
   VerificationCodeProvenance,
@@ -72,7 +76,7 @@ export function TaskRoomVerification({
     visible && hasReviewCheckout,
   );
   const retained = hasKeptGates ? (gates.data ?? []) : [];
-  const checks: VerificationProofCheck[] = retained.flatMap((record) => {
+  const gateChecks: VerificationProofCheck[] = retained.flatMap((record) => {
     if (!('evaluation' in record)) return [];
     const {
       ref,
@@ -157,12 +161,14 @@ export function TaskRoomVerification({
         : undefined,
     });
   });
+  const checks: VerificationProofCheck[] = [];
   if (hasReviewCheckout) {
     for (const entry of reviews.data?.requests ?? []) {
       if (entry.receiptId)
         checks.push(reviewProofCheck(entry, entry.receiptId));
     }
   }
+  checks.push(...gateChecks);
   const gatesUnavailable =
     hasKeptGates &&
     (gates.error || retained.some((record) => 'state' in record));
@@ -225,7 +231,9 @@ function reviewProofCheck(
           {entry.freshness !== 'same-revision' && (
             <p>{revisionLabels[entry.freshness]}</p>
           )}
-          {entry.failureReason && <p>{entry.failureReason}</p>}
+          <LastingState>
+            {entry.failureReason && <p>{entry.failureReason}</p>}
+          </LastingState>
           <RequirementObservations check={check}>
             {entry.freshness === 'same-revision' && (
               <p>{revisionLabels[entry.freshness]}</p>
@@ -249,6 +257,18 @@ function reviewProofCheck(
         <StatusChip tone={incomplete ? 'caution' : 'neutral'}>
           {incomplete ? 'Review incomplete' : 'Review recorded'}
         </StatusChip>
+        {entry.freshness !== 'same-revision' && (
+          <StatusChip tone="caution">
+            {revisionLabels[entry.freshness]}
+          </StatusChip>
+        )}
+        {requirements && (
+          <StatusChip tone="caution">
+            {entry.requirementsFreshness === 'changed'
+              ? 'Requirements changed'
+              : 'Requirements unavailable'}
+          </StatusChip>
+        )}
       </>
     ),
     ran: (

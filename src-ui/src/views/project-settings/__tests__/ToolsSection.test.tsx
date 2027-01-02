@@ -51,6 +51,7 @@ function Editor({ save }: { save: (payload: unknown) => void }) {
     defaultModelSelection: 'fixed',
     defaultApprovalModeSelection: 'fixed',
     defaultApprovalMode: 'inherit',
+    copyEngineChats: true,
     toolDefaults: { mcpServers: ['missing'] },
   });
   return (

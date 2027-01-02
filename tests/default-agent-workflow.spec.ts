@@ -19,7 +19,7 @@ import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture'
 
 const DEFAULT_PROJECT = {
   id: 'p-default',
-  slug: 'station',
+  slug: 'default',
   name: 'Default',
   description: 'Default project',
   hasWorkingDirectory: false,
@@ -32,6 +32,10 @@ const DEFAULT_AGENT = {
   name: 'Station',
   description: 'Default agent with full access to manage Station',
   source: 'local',
+  engineId: 'station',
+  engineDisplayName: 'Station',
+  engineDefault: true,
+  available: true,
   model: 'llama3.2',
 };
 
@@ -68,6 +72,7 @@ async function seedDefaultAgentRoutes(
     failAfterRequests?: number;
     inventorySource?: 'store' | 'runtime';
     initialConversations?: Array<{
+      canRename?: boolean;
       id: string;
       resourceId: string;
       userId: string;
@@ -80,6 +85,7 @@ async function seedDefaultAgentRoutes(
 ) {
   const state = {
     conversations: (options?.initialConversations ?? []) as Array<{
+      canRename?: boolean;
       id: string;
       resourceId: string;
       userId: string;
@@ -102,6 +108,7 @@ async function seedDefaultAgentRoutes(
       agentSlug: 'station',
       projectSlug: 'default',
       title: conversation.title,
+      canRename: conversation.canRename,
       createdAt: conversation.createdAt,
       updatedAt: conversation.updatedAt,
       messageCount: state.messagesByConversation[conversation.id]?.length ?? 0,
@@ -140,6 +147,19 @@ async function seedDefaultAgentRoutes(
   );
 
   await Promise.all([
+    // Keep a live boot response from preselecting another engine before the
+    // fixture's Agent and provider reads settle.
+    page.route('**/api/boot', (route) =>
+      route.fulfill(
+        json({
+          version: 1,
+          sections: {
+            projects: { data: { success: true, data: [DEFAULT_PROJECT] } },
+            agents: { data: { success: true, data: [DEFAULT_AGENT] } },
+          },
+        }),
+      ),
+    ),
     page.route('**/api/system/status', (route) =>
       route.fulfill(
         json({
@@ -418,12 +438,14 @@ async function seedDefaultAgentRoutes(
       }
 
       const conversationId = request.conversationId ?? 'conv-default-1';
+      const title = executionRequests[0]?.message;
+      if (!title) throw new Error('Missing opening message');
       state.conversations = [
         {
           id: conversationId,
           resourceId: 'default',
           userId: 'casey',
-          title: 'Station Chat',
+          title,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:10Z',
         },
@@ -551,7 +573,7 @@ async function openDefaultAgentSession(
       'Chat ready.',
     );
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeVisible({ timeout: 10_000 });
   }
   // Check the accepted chat's reply trigger after the opening turn (#6559).
@@ -605,7 +627,7 @@ test.describe('Default agent workflow', () => {
       'open the chat',
     ]);
 
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     const sendButton = page.getByRole('button', { name: 'Send', exact: true });
 
     for (const [command, matcher] of [
@@ -676,7 +698,10 @@ test.describe('Default agent workflow', () => {
     await expect(page).toHaveURL(
       (url) => url.pathname === `/usage/${encodeURIComponent(threadId!)}`,
     );
-    const usage = page.getByRole('tabpanel', { name: 'Usage', exact: true });
+    // At this width the chat's inspector lies over the chat, as a dialog.
+    const usage = page
+      .getByRole('dialog', { name: 'Details', exact: true })
+      .getByRole('region', { name: 'Usage', exact: true });
     await expect(
       usage.getByRole('heading', { name: 'This chat used', exact: true }),
     ).toBeVisible();
@@ -714,16 +739,12 @@ test.describe('Default agent workflow', () => {
       'say hi in 3 words',
     ]);
 
-    await page
-      .getByRole('complementary', { name: 'Chats' })
-      .getByRole('button', { name: 'Browse all conversations', exact: true })
-      .click();
-    await expect(page.locator('.conversation-history')).toContainText(
-      'History · 1',
-    );
-    await expect(page.locator('.conversation-history')).toContainText(
-      'Station Chat',
-    );
+    await expect(
+      page
+        .getByRole('complementary', { name: 'Chats' })
+        .locator('.inbox-row')
+        .getByRole('button', { name: /^open the chat Station / }),
+    ).toHaveCount(1);
   });
 
   test('#749 resolves one runtime inventory row before opening and revalidates it after reload', async ({
@@ -913,7 +934,7 @@ test.describe('Default agent workflow', () => {
       .toBe(1);
     await expect(page.getByText('The recorded basis.')).toBeVisible();
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeEnabled();
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
 
@@ -925,12 +946,12 @@ test.describe('Default agent workflow', () => {
       .poll(() => openRequests, { message: 'reload revalidation request' })
       .toBeGreaterThanOrEqual(2);
     await expect(
-      page.locator('textarea[placeholder*="Type a message"]'),
+      page.locator('textarea[placeholder*="Write a message"]'),
     ).toBeEnabled();
     await expect(page.getByText(/is read-only/)).toHaveCount(0);
   });
 
-  test('surfaces provider errors ephemerally instead of silently no-oping', async ({
+  test('keeps a refused follow-up visible with its failure and recovery actions', async ({
     page,
   }) => {
     const { executionRequests } = await seedDefaultAgentRoutes(page, {
@@ -943,7 +964,7 @@ test.describe('Default agent workflow', () => {
       answerWith: executionRequests,
     });
 
-    const textarea = page.locator('textarea[placeholder*="Type a message"]');
+    const textarea = page.locator('textarea[placeholder*="Write a message"]');
     await closeRunSetup(page);
     await textarea.fill('trigger failure');
     const refusal = page.waitForResponse(
@@ -962,18 +983,22 @@ test.describe('Default agent workflow', () => {
       success: false,
       error: 'Synthetic provider failure',
     });
-    // archive#191 R1: the SDK client now parses the server's JSON error body
-    // instead of discarding it behind a bare 'HTTP ${status}' string, so the
-    // error card shows the real failure reason. The card is titled "Error"
-    // with the reason as its body (`formatChatErrorDisplay`), not one
-    // "Error: <reason>" string, and offers Retry.
-    const transcript = page.getByRole('log', {
-      name: 'Conversation transcript',
-    });
-    await expect(transcript).toContainText('Synthetic provider failure');
+    const failed = page
+      .getByRole('log', { name: 'Conversation transcript' })
+      .getByRole('article')
+      .filter({ hasText: 'trigger failure' });
     await expect(
-      transcript.getByRole('button', { name: 'Retry' }),
+      failed.getByRole('status').filter({ hasText: /^Not sent$/ }),
     ).toBeVisible();
+    await expect(
+      failed.getByRole('button', { name: 'Send now' }),
+    ).toBeEnabled();
+    await expect(failed.getByRole('button', { name: 'Discard' })).toBeEnabled();
+    await failed.getByText('Details', { exact: true }).click();
+    await expect(failed.locator('details[open]')).toContainText(
+      'Synthetic provider failure',
+    );
+    await expect(textarea).toHaveValue('trigger failure');
     expect(executionRequests.map((request) => request.message)).toEqual([
       'open the chat',
       'trigger failure',
@@ -1070,6 +1095,10 @@ test.describe('Default agent workflow', () => {
             data: [
               {
                 threadId: conversationId,
+                conversationId,
+                assignedAgentSlug: 'station',
+                projectSlug: 'default',
+                displayTitle: 'Failed Chat',
                 provider: 'station-agent',
                 status: 'failed',
                 lifecycleState: 'idle',
@@ -1104,11 +1133,15 @@ test.describe('Default agent workflow', () => {
       await page.goto('/?dock=open');
       await page.getByRole('button', { name: /^More dock actions/ }).click();
       await page.getByRole('menuitem', { name: /^Open chat…/ }).press('Enter');
-      const picker = page.getByRole('dialog', {
-        name: 'Open chat',
+      // The search in the list of chats, which holds them all.
+      const list = page.getByRole('complementary', {
+        name: 'Chats',
         exact: true,
       });
-      const row = picker.getByRole('button', { name: /^Failed Chat\b/ });
+      await expect(
+        list.getByRole('searchbox', { name: 'Search chats' }),
+      ).toBeFocused();
+      const row = list.getByRole('button', { name: /^Failed Chat\b/ });
       await expect(row).toBeVisible();
       await row.click();
 
@@ -1148,6 +1181,7 @@ test.describe('Default agent workflow', () => {
           resourceId: 'default',
           userId: 'casey',
           title: 'Alpha Chat',
+          canRename: true,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:10Z',
         },
@@ -1156,6 +1190,7 @@ test.describe('Default agent workflow', () => {
           resourceId: 'default',
           userId: 'casey',
           title: 'Beta Chat',
+          canRename: true,
           createdAt: '2026-04-12T00:00:00Z',
           updatedAt: '2026-04-12T00:00:05Z',
         },
@@ -1178,41 +1213,32 @@ test.describe('Default agent workflow', () => {
       localStorage.removeItem('recentAgents');
     });
     await page.goto('/?dock=open');
-    await expect(
-      page.getByRole('button', {
-        name: 'Browse all conversations',
-        exact: true,
-      }),
-    ).toBeVisible({
-      timeout: 15_000,
-    });
+    const list = page.getByRole('complementary', { name: 'Chats' });
+    const row = (title: string) =>
+      list.locator('.inbox-row').filter({ hasText: title });
+    await expect(row('Alpha Chat')).toBeVisible({ timeout: 15_000 });
+    await expect(row('Beta Chat')).toBeVisible();
 
-    await page
-      .getByRole('button', { name: 'Browse all conversations', exact: true })
-      .click();
-    const history = page.locator('.conversation-history');
-    await expect(history).toContainText('Alpha Chat');
-    await expect(history).toContainText('Beta Chat');
-
-    const alphaItem = page
-      .locator('.session-item')
-      .filter({ hasText: 'Alpha Chat' });
-    await alphaItem.getByTitle('Rename').click();
+    const act = async (title: string, action: string) => {
+      await row(title).hover();
+      await row(title)
+        .getByRole('button', { name: `Actions for ${title}` })
+        .click();
+      await page.getByRole('menuitem', { name: action, exact: true }).click();
+    };
     await closeRunSetup(page);
-    await page.locator('.session-item__rename-input').fill('Renamed Chat');
-    await closeRunSetup(page);
-    await page.locator('.session-item__rename-input').press('Enter');
-    await expect(history).toContainText('Renamed Chat');
+    await act('Alpha Chat', 'Rename…');
+    const rename = page.getByRole('dialog', { name: 'Rename chat' });
+    await rename.getByLabel('Chat name').fill('Renamed Chat');
+    await rename.getByRole('button', { name: 'Save' }).click();
+    await expect(row('Renamed Chat')).toBeVisible();
+    await expect(row('Alpha Chat')).toHaveCount(0);
 
-    const betaItem = page
-      .locator('.session-item')
-      .filter({ hasText: 'Beta Chat' });
-    await betaItem.getByTitle('Delete').click();
-    await page.getByRole('button', { name: 'Delete' }).last().click();
-    await expect(history).not.toContainText('Beta Chat');
-
-    await page.getByRole('button', { name: 'Clear all' }).click();
-    await page.getByRole('button', { name: 'Clear all' }).last().click();
-    await expect(history).toContainText('No chats yet');
+    await act('Beta Chat', 'Delete chat…');
+    const ask = page.getByRole('alertdialog', { name: 'Delete “Beta Chat”?' });
+    await expect(ask).toContainText('This can’t be undone.');
+    await ask.getByRole('button', { name: 'Delete chat', exact: true }).click();
+    await expect(row('Beta Chat')).toHaveCount(0);
+    await expect(row('Renamed Chat')).toBeVisible();
   });
 });

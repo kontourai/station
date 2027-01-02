@@ -30,14 +30,6 @@
   outline: none;
 }
 
-.agent-page__save-refusal {
-  /* It has a ground of its own, so its words keep off the edge. */
-  --empty-inset: var(--st-row-x);
-  border-radius: var(--st-radius-card);
-  background: var(--st-danger-soft);
-  color: var(--st-on-soft);
-}
-
 .agent-page__name {
   display: inline-flex;
   align-items: center;
@@ -51,6 +43,8 @@
 
 .agent-page__rename {
   min-inline-size: var(--touch-target-min, 0px);
+  /* As high as a finger, without making the name's line higher. */
+  margin-block: calc(-1 * var(--k-space-2));
 }
 
 .agent-inline-editor .editor__lock-banner {

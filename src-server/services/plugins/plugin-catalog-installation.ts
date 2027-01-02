@@ -55,6 +55,8 @@ function bindCatalogInstallation(
     return null;
   let readiness: PluginInstallationReadiness = { state: 'ready' };
   let activationInFlight = false;
+  let changeInterrupted = false;
+  let changeUnconfirmed: string | undefined;
   if (captured?.installation) {
     const current = journal!.currentInstallation(pluginId);
     if (
@@ -68,6 +70,13 @@ function bindCatalogInstallation(
       inspection.state === 'observed' &&
       inspection.admission === 'activation-pending' &&
       pluginActivationInFlight(journal!, pluginId);
+    const hold =
+      inspection.state === 'observed' && inspection.admission === 'fenced'
+        ? journal!.retirementHold(captured.installation)
+        : null;
+    changeInterrupted = hold?.state === 'interrupted';
+    if (hold?.state === 'unproven' || hold?.state === 'possibly-running')
+      changeUnconfirmed = hold.id;
     readiness = captured.isCurrent()
       ? { state: 'ready' }
       : inspection.state === 'observed' &&
@@ -87,6 +96,10 @@ function bindCatalogInstallation(
     readiness,
     /** This process still holds the plugin's activation: it settles by itself. */
     activationInFlight,
+    /** Station ended while removing or replacing it; it stays off. */
+    changeInterrupted,
+    /** The same, but Station cannot prove it ended: names what a person confirms. */
+    changeUnconfirmed,
     /** The journal generation this observation bound, for display reads only. */
     installation: captured?.installation,
     artifact: {

@@ -5,6 +5,7 @@
  * recorder) and the network are doubles, so each test can say which Station
  * was contacted and what reached the draft.
  */
+
 import { voiceRegistry } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import {
@@ -34,6 +35,7 @@ import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceCon
 import { VoiceProviderContext } from '../contexts/VoiceProviderContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { SPEECH_OFF, stationIdentity } from '../providers/voice/speechChoice';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 const at = vi.hoisted(() => ({
   id: 'a',
@@ -268,7 +270,14 @@ const draft = () =>
   screen.getByRole<HTMLTextAreaElement>('textbox', {
     name: (name) => name !== 'Next message',
   });
-const setup = () => screen.findByRole('dialog', { name: 'Set up dictation' });
+async function setup() {
+  const { dialog } = await findDialogWithControl(
+    'Set up dictation',
+    'button',
+    'Record',
+  );
+  return dialog;
+}
 
 /** The open list of services. It stands outside the dialog it belongs to. */
 const row = (name: string) => screen.findByRole('menuitemradio', { name });

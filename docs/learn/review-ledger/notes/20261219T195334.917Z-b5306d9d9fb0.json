@@ -1,0 +1,9 @@
+{
+  "revision": "709f7032799a01d2949cffc7aaa2b3a416296ee8",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Follow-up #5784 delta: the snapshot path builds a new delegate card with conditional spreads instead of an outer ternary (same fields: turn identity when the summary names one, sequence and epoch when it carries one). No label, pruning, ordering or folding behaviour changed. placement.md and getting-started.md describe card labels and folding only; still accurate. background-tasks-store.test.ts 390 passed.","inputs":["src-ui/src/contexts/background-tasks-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Follow-up #5784 delta: the snapshot path builds a new delegate card with conditional spreads instead of an outer ternary (same fields: turn identity when the summary names one, sequence and epoch when it carries one). No label, pruning, ordering or folding behaviour changed. placement.md and getting-started.md describe card labels and folding only; still accurate. background-tasks-store.test.ts 390 passed.","inputs":["src-ui/src/contexts/background-tasks-store.ts"]}
+  ]
+}

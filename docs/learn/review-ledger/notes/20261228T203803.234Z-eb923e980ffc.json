@@ -1,0 +1,23 @@
+{
+  "revision": "af1f8150a3b34a35490d36b8368aa3a64e27649e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked all 22 watched names against Main Health and the Room copy push filters and dispatch. Traced cancellation annotations through the tracker and the separate one-day close rule. The reporting test replays job 161909212016 from run 52348346511. All 256 focused cases passed locally. This review covers the change from faac50d39c and does not establish hosted delivery or a cause for the stalled checkout.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/scheduled-failure-reporting.test.ts",".github/workflows/room-copy-platforms.yml","scripts/main-health-comment-policy.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the audit and CodeQL tracker sections against the Main Health workflow and reporting tests. Room copy joins the watch list and job timeouts get a specific explanation. The audit owner, missed schedule, success evidence, CodeQL step and close policy are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml","scripts/__tests__/scheduled-failure-reporting.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the testing guide references in the contributor instructions, scripts overview, code quality and daily driver guides. The edit covers Main Health cancellations and the workflow table. The linked fixture, journey, performance, Gallery, scheduling and local verification instructions still apply.","inputs":["docs/guides/testing.md"]}
+  ]
+}

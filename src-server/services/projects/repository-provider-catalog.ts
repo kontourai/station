@@ -58,7 +58,7 @@ function catalogFailure(error: unknown): RepositoryProviderUnavailable {
     if (
       'stderr' in error &&
       typeof error.stderr === 'string' &&
-      /(?:HTTP 401|To get started with GitHub CLI, please run:|not logged in to any GitLab hosts)/i.test(
+      /(?:HTTP 401|To get started with GitHub CLI, please run:|To use GitHub CLI in a GitHub Actions workflow, set the GH_TOKEN environment variable|not logged in(?:to| to) any Git(?:Hub|Lab) hosts)/i.test(
         error.stderr,
       )
     )
@@ -127,6 +127,27 @@ function checkedRepository(
 /** Uses the same neutral, hardened CLI ownership as the forge PR adapters. No token is read or retained. */
 export class RepositoryProviderCatalog {
   constructor(private readonly transport: Transport = hostTransport) {}
+
+  /**
+   * The account the GitHub list is read with. `null`: nobody is signed in.
+   * `undefined`: GitHub could not be asked.
+   */
+  async gitHubAccount(): Promise<string | null | undefined> {
+    try {
+      const { stdout } = await this.transport('gh', [
+        'api',
+        'user',
+        '--hostname',
+        'github.com',
+      ]);
+      return userSchema.parse(JSON.parse(stdout)).login;
+    } catch (error) {
+      return catalogFailure(error).code === 'repository_catalog_unavailable'
+        ? undefined
+        : null;
+    }
+  }
+
   async list(
     provider: RepositoryProvider,
     page: number,

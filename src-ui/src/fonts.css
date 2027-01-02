@@ -26,6 +26,30 @@
  * JetBrains Mono © JetBrains).
  */
 
+/* The splash and the app both load this sheet before the kit. Keep their
+   defaults ahead of the kit's :root rules and below inline font preferences. */
+html:root {
+  /* The launch status must honor Text size before the app tokens arrive. */
+  --k-text-md: calc(14px * var(--st-font-scale, 1));
+  --k-font-ui: var(
+    --st-font-ui,
+    "DM Sans",
+    "DM Sans Fallback",
+    "DM Sans Roboto Fallback",
+    system-ui,
+    sans-serif
+  );
+  --k-font-mono: var(
+    --st-font-mono,
+    "JetBrains Mono",
+    "JetBrains Mono Fallback",
+    "SF Mono",
+    "Fira Code",
+    "Cascadia Code",
+    monospace
+  );
+}
+
 /* Arial regular is width-matched separately at 400/500 against 352 rendered
  * Gallery control labels at 16px, excluding the Home/Inbox validation text.
  * The fit minimizes squared relative width error; 186 disjoint labels at

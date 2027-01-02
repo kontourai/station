@@ -104,6 +104,7 @@ export interface EnrichedAgentProjection {
    */
   deniedCommandCatalog?: DelegationDeniedCommandCatalog;
   skills?: string[];
+  skillBindings?: AgentSpec['skillBindings'];
   workflowWarnings?: string[];
   source?: AgentSource;
   plugin?: string;
@@ -145,6 +146,13 @@ export interface EnrichedAgentProjection {
   project?: string;
   audience?: AgentSpec['audience'];
   ownership?: { findings: AgentOwnershipFinding[] };
+  /**
+   * What the Agent runs on has not confirmed yet that it can: `checking` while
+   * Station asks it, `no-answer` once it stayed silent for its limit. Neither
+   * means unavailable, so `available`, `unavailableReason` and
+   * `unavailableFix` are absent then. A missing field means confirmed.
+   */
+  readiness?: 'checking' | 'no-answer';
   available?: boolean;
   unavailableReason?: string;
   /**

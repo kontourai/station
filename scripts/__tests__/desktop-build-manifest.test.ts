@@ -5,6 +5,7 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -14,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, test } from 'vitest';
+import { markIosClient, verifyIosClient } from '../ios-client-assets.mjs';
 import { npmBuildInvocation } from '../lib/desktop-build-command.mjs';
 import {
   assertNativeClientBuildManifestBytes,
@@ -36,6 +38,58 @@ function makeRoot(): string {
   mkdirSync(join(root, 'dist-server'), { recursive: true });
   return root;
 }
+
+describe('iOS simulator client embedded by Tauri', () => {
+  function fixture() {
+    const root = makeRoot();
+    const dist = join(root, 'dist-ui');
+    mkdirSync(join(dist, 'assets'), { recursive: true });
+    mkdirSync(join(root, 'src-desktop'));
+    writeFileSync(
+      join(root, 'src-desktop/station-client-build.json'),
+      'current',
+    );
+    writeFileSync(join(dist, 'index.html'), 'current');
+    const js = join(dist, 'assets/entry-12345678.js');
+    writeFileSync(js, 'one');
+    return { root, dist, js, executable: join(root, 'Station') };
+  }
+
+  test('refuses an absent build, a second marker, and any later output change', () => {
+    const { root, dist, js, executable } = fixture();
+    expect(() => verifyIosClient(root, executable)).toThrow(/changed/);
+    markIosClient(root);
+    expect(() => markIosClient(root)).toThrow(/prior/);
+    writeFileSync(js, 'two');
+    expect(() => verifyIosClient(root, executable)).toThrow(/changed/);
+    writeFileSync(js, 'one');
+    writeFileSync(join(dist, 'old'), 'stale');
+    expect(() => verifyIosClient(root, executable)).toThrow(/changed/);
+    rmSync(js);
+    expect(() => verifyIosClient(root, executable)).toThrow(/Missing native/);
+  });
+
+  test('checks the executable for this build key and its actual chunk names', () => {
+    const { root, dist, executable } = fixture();
+    markIosClient(root);
+    const marker = readdirSync(dist).find((name) =>
+      name.startsWith('station-ios-client-'),
+    );
+    const image = `/index.html\0/${marker}\0/assets/entry-12345678.js`;
+    writeFileSync(executable, image);
+    verifyIosClient(root, executable);
+    for (const wrong of [
+      '',
+      image.replace(/[0-9a-f]{64}/, '0'.repeat(64)),
+      image.replace('12345678', '87654321'),
+      `${image}/assets/stale-12345678.js`,
+      `${image}/station-ios-client-${'0'.repeat(64)}.txt`,
+    ]) {
+      writeFileSync(executable, wrong);
+      expect(() => verifyIosClient(root, executable)).toThrow(/packaged/i);
+    }
+  });
+});
 
 function makeGitCheckout(root: string): void {
   const git = (...args: string[]) =>

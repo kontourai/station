@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "purpose": "Code from anywhere. On your own, or with your team.",
+  "purpose": "Your coding agents, within reach.",
   "builtOn": [
     {
       "product": "bearing",
@@ -94,7 +94,7 @@
   ],
   "product": "station",
   "title": "Station",
-  "tagline": "Code from anywhere. On your own, or with your team.",
+  "tagline": "Your coding agents, within reach.",
   "repo": "kontourai/station",
   "landing": "README.md",
   "documents": [

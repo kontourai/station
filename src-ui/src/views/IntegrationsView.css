@@ -172,10 +172,6 @@
   block-size: 44px;
 }
 
-.tool-server-actions--phone > .action-row__status {
-  flex-basis: 100%;
-}
-
 .tool-server-add-footer {
   display: grid;
   inline-size: 100%;
@@ -208,4 +204,13 @@
   background: var(--k-bg);
   border-block-start: 1px solid var(--border-primary);
   padding-block: var(--k-space-3);
+}
+
+.tool-server-save-bar--phone > [role="status"] {
+  flex-basis: 100%;
+  min-block-size: var(--k-space-6);
+}
+
+.tool-server-save-bar--phone > .action-row {
+  margin-inline-start: auto;
 }

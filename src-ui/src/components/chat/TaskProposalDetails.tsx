@@ -1,7 +1,91 @@
 import type { TaskProposal } from '@kontourai/station-contracts/task-graph';
-import { type ComponentType, useId, useRef, useState } from 'react';
+import {
+  type ComponentType,
+  type ReactNode,
+  type Ref,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { useOverflows } from '../../hooks/useOverflows';
+import { useTaskProposalAcceptance } from '../../lib/task-proposal-answer';
 import { Button } from '../Button';
+import { LiveStatusGlyph } from '../status/LiveStatusGlyph';
+import './TaskShaping.css';
+
+export function PendingTaskProposal({
+  proposal,
+  sessionId,
+  turnId,
+}: {
+  proposal: TaskProposal;
+  sessionId: string;
+  turnId: string;
+}) {
+  const { remembered } = useTaskProposalAcceptance(sessionId, turnId);
+  return remembered ? (
+    <CreatedTaskProposal title={proposal.title} />
+  ) : (
+    <TaskProposalDetails proposal={proposal} />
+  );
+}
+
+export function CreatedTaskProposal({
+  title,
+  buttonRef,
+  failed,
+  onOpen,
+  children,
+}: {
+  title: string;
+  buttonRef?: Ref<HTMLButtonElement>;
+  failed?: boolean;
+  onOpen?: () => void;
+  children?: ReactNode;
+}) {
+  const [slow, setSlow] = useState(false);
+  const checking = !onOpen && !failed;
+  useEffect(() => {
+    if (!checking) return;
+    const timer = setTimeout(() => setSlow(true), 1000);
+    return () => clearTimeout(timer);
+  }, [checking]);
+  const confirmed = 'Task created:';
+  return (
+    <section
+      className="task-proposal task-proposal--created"
+      aria-label="Task proposal"
+      data-confirmed={!!onOpen}
+    >
+      <p className="task-proposal__answer" role="status">
+        <LiveStatusGlyph kind={onOpen ? 'done' : 'idle'} />
+        <span>
+          <span className="task-proposal__result" data-confirmed={confirmed}>
+            <span>
+              {onOpen
+                ? confirmed
+                : checking && slow
+                  ? 'Checking…'
+                  : 'Proposal:'}
+            </span>
+          </span>{' '}
+          <strong>{title}</strong>
+        </span>
+      </p>
+      <Button
+        ref={buttonRef}
+        variant="secondary"
+        size="sm"
+        disabled={!onOpen}
+        onClick={onOpen}
+      >
+        Open Task
+      </Button>
+      {children}
+    </section>
+  );
+}
 
 /**
  * Everything a person agrees to: the goal, when it is reached, and, quietly,

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, statSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
+import { mkdir, readdir, rmdir } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { BUILTIN_KNOWLEDGE_NAMESPACES } from '@kontourai/station-contracts/knowledge';
 import {
@@ -51,6 +51,7 @@ import {
   requireProjectRepository,
 } from './git-read-repository.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
+import type { ProjectPlaces } from './project-places.js';
 import type { ProjectShortNames } from './project-short-names.js';
 
 const logger = createLogger({ name: 'project-service' });
@@ -364,6 +365,24 @@ export function defaultedProjectWorkingDirectory(
   return resolve(expandTilde(stationOwnedWorkspaceDirectory(slug, home)));
 }
 
+/** The folder of a Project that names none. */
+export interface NewFolder {
+  /** Where it is made. Absent: where the last one was. */
+  parent?: string;
+  /** What an attempt that was cut off had made. */
+  folder?: string;
+  /** Told its name before it is made. */
+  announce?: (folder: string) => void;
+}
+
+async function isEmptyFolder(path: string): Promise<boolean> {
+  try {
+    return (await readdir(path)).length === 0;
+  } catch {
+    return false;
+  }
+}
+
 export class ProjectService {
   /**
    * `manifests` is optional so a caller that only needs project CRUD (tests,
@@ -399,6 +418,8 @@ export class ProjectService {
     >,
     /** Whether something of a deleted Project still names a short name. */
     readonly shortNames?: ProjectShortNames,
+    /** Where Station makes a Project's folder. */
+    readonly places?: ProjectPlaces,
   ) {}
 
   /**
@@ -513,13 +534,18 @@ export class ProjectService {
    *   Project gets the next free short name;
    * - `take-back`: somebody brings an earlier Project back, and knows that what
    *   it left will belong to it again.
+   *
+   * `newFolder` is about a Project that names no folder of its own.
    */
   createProject(
     config: ProjectCreate,
     reservedId?: string,
     shortName: 'chosen' | 'from-name' | 'take-back' = 'chosen',
+    newFolder?: NewFolder,
   ): Promise<ProjectConfig> {
-    return this.oneAtATime(() => this.create(config, reservedId, shortName));
+    return this.oneAtATime(() =>
+      this.create(config, reservedId, shortName, newFolder),
+    );
   }
 
   private creating: Promise<unknown> = Promise.resolve();
@@ -535,15 +561,33 @@ export class ProjectService {
     config: ProjectCreate,
     reservedId: string | undefined,
     shortName: 'chosen' | 'from-name' | 'take-back',
+    newFolder: NewFolder = {},
   ): Promise<ProjectConfig> {
     assertWritableProjectIcon(config.icon);
-    // #4517: a project may not choose a setting the managed policy locks.
-    const project = await this.prepareProjectConfig(
-      projectUpdatesWithoutLockedFields(config),
-      reservedId,
-      shortName,
-    );
-    await this.publishNewProject(project);
+    let made: string | undefined;
+    let project: ProjectConfig;
+    try {
+      // #4517: a project may not choose a setting the managed policy locks.
+      project = await this.prepareProjectConfig(
+        projectUpdatesWithoutLockedFields(config),
+        reservedId,
+        shortName,
+        {
+          ...newFolder,
+          announce: (folder) => {
+            made = folder;
+            newFolder.announce?.(folder);
+          },
+        },
+      );
+      await this.publishNewProject(project);
+    } catch (error) {
+      // Only an empty one, and a saved request looks after its own.
+      if (made && !newFolder.announce && !this.worksIn(made))
+        await rmdir(made).catch(() => {});
+      throw error;
+    }
+    if (made && newFolder.parent) this.places?.remember(newFolder.parent);
     projectOps.add(1, { operation: 'create' });
     // Readers never see a field a lock hides, the create response included,
     // and every response names the same repository a later read would.
@@ -678,10 +722,37 @@ export class ProjectService {
       );
   }
 
+  private worksIn(folder: string): boolean {
+    try {
+      return this.storageAdapter
+        .listProjects()
+        .some(({ workingDirectory }) => workingDirectory === folder);
+    } catch {
+      return true;
+    }
+  }
+
+  /** A visible folder; without places to choose from, one in the data folder. */
+  private async makeFolder(
+    name: string,
+    slug: string,
+    { parent, folder, announce }: NewFolder = {},
+  ): Promise<string> {
+    if (this.places) {
+      // An attempt that was cut off made it, and it is still empty.
+      if (folder && (await isEmptyFolder(folder))) return folder;
+      return this.places.claim({ name, parent }, announce);
+    }
+    const workspace = defaultedProjectWorkingDirectory(slug);
+    await mkdir(workspace, { recursive: true });
+    return workspace;
+  }
+
   private async prepareProjectConfig(
     config: ProjectCreate,
     reservedId: string | undefined,
     shortName: 'chosen' | 'from-name' | 'take-back',
+    newFolder?: NewFolder,
   ): Promise<ProjectConfig> {
     // #2144 slice 2, same rule as `updateProject`: `null` on a
     // settings-override field means "no override", not "store null". The two
@@ -710,6 +781,7 @@ export class ProjectService {
     // Rebound, not reassigned: a reassigned parameter keeps its declared
     // (nullable) type, and every read below must see the narrowed one.
     if (config.defaultAgent === null) delete normalized.defaultAgent;
+    if (normalized.copyEngineChats === true) delete normalized.copyEngineChats;
     const input = normalized;
 
     // Derive name from working directory basename if not provided
@@ -755,9 +827,7 @@ export class ProjectService {
       if (isolation === 'worktree') {
         await assertProjectWorktreeDirectory(slug, undefined);
       } else {
-        const workspace = defaultedProjectWorkingDirectory(slug);
-        await mkdir(workspace, { recursive: true });
-        input.workingDirectory = resolve(expandTilde(workspace));
+        input.workingDirectory = await this.makeFolder(name, slug, newFolder);
       }
     } else if (isolation === 'worktree') {
       await assertProjectWorktreeDirectory(slug, requestedDirectory);
@@ -852,6 +922,7 @@ export class ProjectService {
       updated.legacyRulesResolution = 'dismissed';
     }
     if (updates.defaultAgent === null) delete updated.defaultAgent;
+    if (updated.copyEngineChats === true) delete updated.copyEngineChats;
     if (updated.defaultEnvironment?.kind === 'current') {
       delete updated.defaultEnvironment;
     }

@@ -1,6 +1,13 @@
-import { chmodSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
 import { rmDirSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import { afterAll, afterEach } from 'vitest';
 
@@ -45,7 +52,13 @@ export function trackTempDirs(
   options: { lifetime?: 'test' | 'file'; base?: string } = {},
 ): (prefix: string) => string {
   const created: string[] = [];
-  const cleanup = () => removeTempDirs(created.splice(0));
+  // A Station whose home is a temp dir makes its Projects' folders beside it.
+  const cleanup = () =>
+    removeTempDirs(
+      created
+        .splice(0)
+        .flatMap((directory) => [directory, `${directory}-projects`]),
+    );
   if (options.lifetime === 'file') afterAll(cleanup);
   else afterEach(cleanup);
   return (prefix) => {
@@ -80,6 +93,51 @@ export function removeTempDirs(
 }
 
 /**
+ * Every SQLite database this test file used, so that the ones a test left open
+ * can be found by folder. The class is read past the module registry: a test
+ * that replaces `node:sqlite` still runs its databases on this prototype.
+ */
+const usedDatabases = new Set<WeakRef<DatabaseSync>>();
+const knownDatabases = new WeakSet<DatabaseSync>();
+const { prototype } = process.getBuiltinModule('node:sqlite').DatabaseSync;
+for (const method of ['exec', 'prepare'] as const) {
+  const original = prototype[method] as (...args: unknown[]) => unknown;
+  Reflect.set(
+    prototype,
+    method,
+    function (this: DatabaseSync, ...args: unknown[]) {
+      if (!knownDatabases.has(this)) {
+        knownDatabases.add(this);
+        usedDatabases.add(new WeakRef(this));
+      }
+      return Reflect.apply(original, this, args);
+    },
+  );
+}
+
+/**
+ * The databases of this thread that are still open inside `directory`. A
+ * database a worker thread or another process holds is not among them.
+ */
+export function openDatabasesIn(directory: string): DatabaseSync[] {
+  let real = directory;
+  try {
+    real = realpathSync.native(directory);
+  } catch {
+    // Already gone; compare the spelling as given.
+  }
+  const inside = (location: string) =>
+    [directory, real].some((root) => location.startsWith(root + sep));
+  const open: DatabaseSync[] = [];
+  for (const reference of usedDatabases) {
+    const database = reference.deref();
+    if (!database?.isOpen) usedDatabases.delete(reference);
+    else if (inside(database.location() ?? '')) open.push(database);
+  }
+  return open;
+}
+
+/**
  * `force` only suppresses ENOENT. A test that made part of its tree
  * read-only (to exercise a write failure) makes the first attempt fail —
  * reported as ENOTEMPTY rather than EACCES once retries are on — and would
@@ -87,6 +145,11 @@ export function removeTempDirs(
  * try once more. Keep the original failure if recovery fails too.
  */
 function removeTempDir(directory: string): void {
+  // Windows deletes no folder with an open file in it, so a store a test did
+  // not close would fail the test after its last assertion. That Station
+  // itself closes its stores is `stop-closes-stores.test.ts`'s to prove.
+  if (process.platform === 'win32')
+    for (const database of openDatabasesIn(directory)) database.close();
   try {
     rmDirSyncRetrying(directory, { maxRetries: 3, retryDelay: 100 });
   } catch (error) {

@@ -38,7 +38,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 const path =
-  '/home/brian/dev/github/kontourai/station-worktrees/queue-ui-concepts/mockups/queue/index.html';
+  '/home/casey/dev/github/kontourai/station-worktrees/queue-ui-concepts/mockups/queue/index.html';
 function mount(markdown: string) {
   const client = new QueryClient();
   clients.push(client);
@@ -49,7 +49,7 @@ function mount(markdown: string) {
           projectSlug: 'station',
           projectId: 'project',
           dockProjectSlug: 'station',
-          projectRoots: ['/home/brian/dev/github/kontourai/station'],
+          projectRoots: ['/home/casey/dev/github/kontourai/station'],
           openPathInMain: null,
         }}
       >

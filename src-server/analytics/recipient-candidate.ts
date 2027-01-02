@@ -69,7 +69,11 @@ export const recipientCandidateSchema = z
 export const recipientCandidateInput = z
   .object({
     operationId: enrollmentOperationId,
-    proposedSourceOrigin: analyticsOriginSchema,
+    // A source is read over HTTPS only: plain HTTP on this computer, which
+    // other analytics addresses admit, is no source a person may name.
+    proposedSourceOrigin: analyticsOriginSchema.refine(
+      (value) => new URL(value).protocol === 'https:',
+    ),
     sourceIntent: enrollmentIntentSchema.refine(
       (value) => value.phase === 'prepared',
     ),

@@ -211,7 +211,9 @@ describe('coding layout working directory is derived, not persisted', () => {
     expect(rejected.status).toBe(400);
     const error = (await json(rejected)).error as string;
     expect(error).toContain('config.workingDirectory');
-    expect(error).toContain('/repos/demo');
+    expect(error).toContain("project 'demo'");
+    // A member of the Project reads this too.
+    expect(error).not.toContain('/repos/demo');
     // Refused means refused: nothing was written.
     expect(existsSync(join(home, 'projects', 'demo', 'layouts'))).toBe(false);
   });

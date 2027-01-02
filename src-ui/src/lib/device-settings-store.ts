@@ -33,12 +33,11 @@ import {
   type AccountPreferencesPatch,
 } from '@kontourai/station-contracts/account-preferences';
 import {
+  DEFAULT_NOTIFICATION_SOUND_PREFERENCES,
   DEVICE_SETTINGS_REGISTRY,
   type DeviceSettingDefinition,
   type DeviceSettings,
   INBOX_SECTION_IDS,
-  NOTIFICATION_SOUND_CATEGORIES,
-  NOTIFICATION_SOUND_VALUES,
   type NotificationSound,
   normalizePriorShortcutBinding,
   priorStringList,
@@ -85,8 +84,10 @@ const PRIOR_DEVICE_SETTINGS_EVENT = 'station-device-settings-changed';
  * registry defaults.
  * v2 -> v3 retires the pre-release global Coding panel preference; generic
  * Panel choices within a Layout start from their registered defaults.
+ * v3 -> v4 consolidates notification sounds into one Needs you preference.
+ * v4 -> v5 moves the estimate choice into the answer details.
  */
-const CURRENT_ENVELOPE_VERSION = 3;
+const CURRENT_ENVELOPE_VERSION = 5;
 
 export interface DeviceSettingsEnvelope {
   version: number;
@@ -284,7 +285,7 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'draftsCollapsed',
     'draftsHidden',
   ],
-  replySignature: ['model', 'cost', 'duration', 'tokens', 'time'],
+  replySignature: ['model', 'cost', 'duration', 'tokens', 'time', 'estimates'],
   inboxSections: [
     'pinned',
     'snoozed',
@@ -298,6 +299,37 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'external',
   ],
 };
+
+function isTone(value: unknown): value is NotificationSound {
+  return value === 'chime' || value === 'bell' || value === 'pulse';
+}
+
+function readNotificationSounds(value: unknown) {
+  if (value === undefined) return DEFAULT_NOTIFICATION_SOUND_PREFERENCES;
+  if (!isRecord(value)) return;
+  if ('enabled' in value || 'tone' in value) {
+    if (typeof value.enabled !== 'boolean' || !isTone(value.tone)) return;
+    return { enabled: value.enabled, tone: value.tone };
+  }
+  // Collapse saved category choices on import. Completion and stop no longer
+  // interrupt, so their previous defaults must never undo a deliberate mute.
+  const choices = [
+    'approval-request',
+    'pairing-request',
+    'job-failure',
+    'job-missed',
+    'scheduler-unhealthy',
+    'turn-failed',
+  ]
+    .map((key) => value[key])
+    .filter((sound) => sound !== undefined);
+  if (choices.some((sound) => sound !== 'none' && !isTone(sound))) return;
+  const tone = choices.find(isTone);
+  return {
+    enabled: choices.length === 0 || tone !== undefined,
+    tone: tone ?? DEFAULT_NOTIFICATION_SOUND_PREFERENCES.tone,
+  };
+}
 
 function validateFeatureSettings(
   candidate: Record<string, unknown>,
@@ -339,24 +371,15 @@ function validateFeatureSettings(
     candidate.toastMode !== 'quiet'
   )
     return { valid: false };
-  const sounds = candidate.notificationSounds;
-  if (sounds !== undefined) {
-    if (!isRecord(sounds)) return { valid: false };
-    for (const category of NOTIFICATION_SOUND_CATEGORIES) {
-      if (
-        Object.hasOwn(sounds, category) &&
-        !NOTIFICATION_SOUND_VALUES.includes(
-          sounds[category] as NotificationSound,
-        )
-      ) {
-        return { valid: false };
-      }
-    }
-  }
+  const sounds = readNotificationSounds(candidate.notificationSounds);
+  if (!sounds) return { valid: false };
 
   // These switches were retired; migration/import must not keep resurrecting
   // them in the canonical envelope. Preserve unknown future fields otherwise.
-  const value = { ...candidate };
+  const value: Record<string, unknown> = {
+    ...candidate,
+    notificationSounds: sounds,
+  };
   for (const key of [
     'voiceModeEnabled',
     'meetingTranscriptionEnabled',
@@ -530,12 +553,6 @@ function validateImportedValue<K extends keyof DeviceSettings>(
               value: {
                 ...(definition.defaultValue as object),
                 ...outcome.value,
-                notificationSounds: {
-                  ...(
-                    definition.defaultValue as DeviceSettings['featureSettings']
-                  ).notificationSounds,
-                  ...(outcome.value.notificationSounds as object | undefined),
-                },
               } as unknown as DeviceSettings[K],
             }
           : { valid: false };
@@ -773,6 +790,33 @@ function runMigrationLadder(raw: unknown): DeviceSettingsEnvelope {
       case 2:
         envelope = migrateEnvelopeV2ToV3(envelope);
         break;
+      case 3: {
+        const features = envelope.values.featureSettings;
+        const notificationSounds = readNotificationSounds(
+          features?.notificationSounds,
+        );
+        envelope = { ...envelope, version: 4 };
+        if (features && notificationSounds) {
+          envelope.values = {
+            ...envelope.values,
+            featureSettings: { ...features, notificationSounds },
+          };
+        }
+        break;
+      }
+      case 4: {
+        const { showEstimatedCosts, ...values } =
+          envelope.values as Partial<DeviceSettings> & {
+            showEstimatedCosts?: unknown;
+          };
+        if (typeof showEstimatedCosts === 'boolean')
+          values.replySignature = {
+            ...values.replySignature,
+            estimates: showEstimatedCosts,
+          };
+        envelope = { version: 5, values };
+        break;
+      }
       default:
         envelope = { ...envelope, version: envelope.version + 1 };
     }
@@ -1064,6 +1108,14 @@ class DeviceSettingsStore {
   isPersistenceFailed = (): boolean => this.persistenceFailed;
 
   getEnvelope = (): DeviceSettingsEnvelope => this.envelope;
+
+  /** Never clear a newer local edit while an account import was in flight. */
+  finishAnswerImport = (choice: DeviceSettings['replySignature']): void => {
+    const fresh = this.readPersistedEnvelope();
+    if (!valuesEqual(fresh.values.replySignature, choice)) return;
+    delete fresh.values.replySignature;
+    this.applyEnvelope(fresh);
+  };
 
   /** Where the resolved appearance comes from right now. */
   getAppearanceSource = (): AppearanceSource | 'cache' =>

@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"docs/guides/self-hosted-broker.md","note":"The shell's change since the last look: the function that shortens a computer's name for the device's own name is now compiled for phones too, as the function calling it already was. Read the two passages that cite the shell, the combined native shell's registration and the registered native commands: neither depends on the device's name.","inputs":["docs/guides/self-hosted-broker.md","src-desktop/src/lib.rs"]}
+  ]
+}

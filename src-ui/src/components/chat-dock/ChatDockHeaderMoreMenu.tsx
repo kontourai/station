@@ -1,5 +1,9 @@
 import type React from 'react';
-import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import {
+  ActionOverflowMenu,
+  type OverflowAction,
+  type OverflowMenuHandle,
+} from '../ActionOverflowMenu';
 
 /**
  * The More menu's groups, in the order they render, each set off by a
@@ -12,6 +16,7 @@ export const DOCK_MORE_GROUPS = [
   'copy',
   'about',
   'region',
+  'developer',
 ] as const;
 export type DockMoreGroup = (typeof DOCK_MORE_GROUPS)[number];
 
@@ -48,6 +53,7 @@ export function groupDockMoreActions(
  */
 export function ChatDockHeaderMoreMenu(props: {
   actions: readonly DockMoreAction[];
+  handleRef?: React.Ref<OverflowMenuHandle>;
   triggerRef?: React.RefObject<HTMLButtonElement | null>;
   badgeCount?: number;
   badgeLabel?: string;

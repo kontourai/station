@@ -101,7 +101,7 @@ describe('SkillShortcutRegistrar', () => {
     act(() => registered[0].handler());
     expect(mocks.toast).toHaveBeenCalledWith(
       'Open a chat before running a shortcut.',
-      'warning',
+      { tone: 'warning' },
     );
   });
 

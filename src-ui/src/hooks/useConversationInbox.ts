@@ -1,6 +1,7 @@
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import {
+  ChatHttpError,
   type ConversationQueueAction,
   cancelConversationInboxEntry,
   DEFAULT_CLIENT_REQUEST_TIMEOUT_MS,
@@ -278,6 +279,24 @@ export function useConversationInbox(
         : undefined,
     updating: queueUpdate.isPending,
     updateError: queueUpdate.isError,
+    resendError:
+      queueUpdate.isError && queueUpdate.variables.action.kind === 'resend'
+        ? {
+            key: queueUpdate.variables.action.key,
+            missingFile:
+              queueUpdate.error instanceof ChatHttpError &&
+              queueUpdate.error.stationEnvelope &&
+              queueUpdate.error.code === 'attachment_unavailable',
+            message:
+              queueUpdate.error instanceof ChatHttpError &&
+              queueUpdate.error.stationEnvelope &&
+              (queueUpdate.error.code === 'attachment_unavailable' ||
+                queueUpdate.error.code === 'conversation_inbox_full') &&
+              queueUpdate.error.serverMessage
+                ? queueUpdate.error.serverMessage
+                : 'Couldn’t send. Your message is still here.',
+          }
+        : undefined,
     updateQueue: async (
       action:
         | Exclude<ConversationQueueAction, { kind: 'promote' }>

@@ -1,5 +1,5 @@
 import { Button } from '../../components/Button';
-import { EngineGlyph } from '../../components/icons/Glyph';
+import { EditGlyph } from '../../components/icons/Glyph';
 import {
   describeReadFailure,
   describeWriteFailure,
@@ -42,8 +42,8 @@ export function ProjectKnowledgeRulesEditor({
   return (
     <div className="project-page__rules-editor">
       <div className="project-page__rules-hint">
-        <EngineGlyph /> Edit <code>project-rules.md</code> only. For new
-        sessions, manage Project instructions in General.
+        <EditGlyph /> Edit <code>project-rules.md</code> only. For new sessions,
+        manage Project instructions in General.
       </div>
       {!rulesLoaded && (rulesLoading || !rulesError) ? (
         <SkeletonBlock count={1} label="Loading rules" />

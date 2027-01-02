@@ -1,9 +1,9 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   describeTaskPullRequest,
   type TaskPullRequestFact,
 } from '@kontourai/station-contracts/task-lane';
-import { StatusChip } from '../../components/StatusChip';
-import { TASK_TONE } from './taskStatusPresentation';
+import { TaskStateChip } from './TaskStateChip';
 import './TaskPullRequestChip.css';
 
 export function TaskPullRequestChip({
@@ -20,6 +20,8 @@ export function TaskPullRequestChip({
   const fact = facts[0];
   if (!fact) return null;
   const { word, tone } = describeTaskPullRequest(fact);
+  // A GitLab merge request reads "MR !42", a pull request "PR #42" (#4834).
+  const { abbreviation, reference } = pullRequestWording(fact);
   return (
     <button
       type="button"
@@ -28,10 +30,10 @@ export function TaskPullRequestChip({
       aria-describedby={describedBy}
       onClick={() => onOpen(fact)}
     >
-      <StatusChip tone={TASK_TONE[tone].badge}>
-        PR #{fact.ref}
+      <TaskStateChip tone={tone}>
+        {abbreviation} {reference}
         {facts.length > 1 ? ` +${facts.length - 1}` : ''} · {word}
-      </StatusChip>
+      </TaskStateChip>
     </button>
   );
 }

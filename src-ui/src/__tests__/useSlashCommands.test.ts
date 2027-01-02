@@ -6,6 +6,7 @@ import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const useProviderCommandsQueryMock = vi.fn();
+const refetch = vi.fn();
 const useAgentMcpPromptsQueryMock = vi.fn(() => ({ data: undefined }));
 let skills: any[] = [];
 let agents: any[] = [];
@@ -20,8 +21,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({
     data: [{ id: 'context-compaction', enabled: compactionPreview }],
   }),
-  useProviderCommandsQuery: (...args: unknown[]) =>
-    useProviderCommandsQueryMock(...args),
+  useProviderCommandsQuery: (...args: unknown[]) => ({
+    refetch,
+    ...useProviderCommandsQueryMock(...args),
+  }),
   useAgentMcpPromptsQuery: (...args: unknown[]) =>
     useAgentMcpPromptsQueryMock(...(args as [])),
 }));
@@ -72,6 +75,46 @@ describe('useSlashCommands — ACP command source (#149 orchestration cutover)',
     ];
   });
 
+  it('reads the list again each time the menu opens: an engine lists its commands only once it runs', () => {
+    refetch.mockReset();
+    useProviderCommandsQueryMock.mockReturnValue({ data: [] });
+    const { rerender } = renderHook(
+      ({ open }) => useSlashCommands('kiro', null, undefined, [], open),
+      { initialProps: { open: false } },
+    );
+    expect(refetch).not.toHaveBeenCalled();
+    rerender({ open: true });
+    rerender({ open: true });
+    expect(refetch).toHaveBeenCalledTimes(1);
+    rerender({ open: false });
+    rerender({ open: true });
+    expect(refetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows only what the chat’s own engine lists', () => {
+    agents = [
+      {
+        ...agents[0]!,
+        slug: 'mine',
+        execution: { agentConnectionId: 'goose' },
+      },
+    ];
+    useProviderCommandsQueryMock.mockReturnValue({
+      data: [
+        { name: 'a', description: 'A', connectionIds: ['goose', 'kiro'] },
+        { name: 'b', description: 'B', connectionIds: ['kiro'] },
+        // From a Station that does not say whose it is.
+        { name: 'c', description: 'C' },
+      ],
+    });
+    const { result } = renderHook(() => useSlashCommands('mine'));
+    expect(
+      result.current.commands
+        .filter(({ source }) => source === 'acp')
+        .map(({ cmd }) => cmd),
+    ).toEqual(['/a', '/c']);
+  });
+
   it("reads the ACP command list from the orchestration provider-commands query ('acp'), not a per-agent ACP query", () => {
     useProviderCommandsQueryMock.mockReturnValue({
       data: [
@@ -107,6 +150,38 @@ describe('useSlashCommands — ACP command source (#149 orchestration cutover)',
         source: 'acp',
         availability: { available: true },
       },
+    ]);
+  });
+
+  it("lists the person's commands beside the engine's, and keeps the engine's own reachable where both have one word", () => {
+    useProviderCommandsQueryMock.mockReturnValue({
+      data: [
+        { name: 'review', description: 'Engine review', passthrough: false },
+        { name: 'plan', description: 'Show the plan', passthrough: false },
+      ],
+    });
+    agents = [
+      {
+        ...agents[0],
+        skills: ['review'],
+        commands: { explain: { name: 'explain', prompt: 'Explain.' } },
+      },
+    ];
+    skills = [
+      { name: 'review', command: { enabled: true, global: false } },
+      { name: 'elsewhere', command: { enabled: true, global: false } },
+    ];
+
+    const { result } = renderHook(() => useSlashCommands('kiro'));
+
+    expect(
+      result.current.commands.map(({ cmd, source }) => [cmd, source]),
+    ).toEqual([
+      ['/usage', 'builtin'],
+      ['/explain', 'custom'],
+      ['/review', 'skill'],
+      ['/engine:review', 'acp'],
+      ['/plan', 'acp'],
     ]);
   });
 
@@ -364,5 +439,78 @@ describe('#4405 (A34): MCP prompts are read only for Agents the Station runtime 
       'writer',
       expect.anything(),
     );
+  });
+});
+
+describe('Chat details commands keep the chat’s own command sources', () => {
+  it('keeps the Agent’s custom commands, its MCP prompts and the /model gate', () => {
+    useProviderCommandsQueryMock.mockReturnValue({ data: [] });
+    skills = [];
+    agents = [
+      {
+        slug: 'writer',
+        name: 'Writer',
+        commands: { draft: { name: 'draft', description: 'Draft a note' } },
+      },
+    ];
+    useAgentMcpPromptsQueryMock.mockReturnValue({
+      data: {
+        prompts: [
+          {
+            command: 'review',
+            name: 'review',
+            description: 'Review a change',
+            arguments: [],
+          },
+        ],
+      },
+    } as never);
+    const { result } = renderHook(() =>
+      useSlashCommands(
+        'writer',
+        null,
+        {
+          bindingReadiness: 'ready',
+          catalogSource: 'none',
+          catalogReason: null,
+          visibleModels: [],
+          capabilityState: {
+            system_prompt: true,
+            mcp: true,
+            tool_execution: true,
+            model_catalog: false,
+            model_selection: false,
+          },
+        },
+        [],
+        // Not choosing a command right now (`menuOpen`), then this chat's own
+        // commands: with them, the catalog offers /fresh.
+        false,
+        { canStartFresh: true },
+      ),
+    );
+    const byCmd = (cmd: string) =>
+      result.current.catalog.find((command) => command.cmd === cmd);
+    expect(byCmd('/draft')).toMatchObject({ source: 'custom' });
+    expect(byCmd('/review')).toMatchObject({
+      source: 'mcp-prompt',
+      availability: { available: true },
+    });
+    expect(byCmd('/model')).toMatchObject({
+      availability: {
+        available: false,
+        reason: 'Requires model selection capability',
+      },
+    });
+    expect(result.current.commands.map(({ cmd }) => cmd)).not.toContain(
+      '/model',
+    );
+    expect(byCmd('/fresh')).toBeTruthy();
+    // Without this chat's own commands there is no /fresh: it comes from them.
+    const plain = renderHook(() => useSlashCommands('writer'));
+    expect(
+      plain.result.current.catalog.find((command) => command.cmd === '/fresh'),
+    ).toBeUndefined();
+    useAgentMcpPromptsQueryMock.mockReturnValue({ data: undefined });
   });
 });

@@ -48,7 +48,9 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   LIVE_NOTIFICATION_STATUSES: ['pending', 'delivered'],
   useNotificationsQuery: () => ({ data: notifications, isLoading: false }),
   useAttentionQuery: () => ({ data: attention, isLoading: false }),
+  useSchedulerJobs: () => ({ data: [], isPending: false, isLoading: false }),
   useDevicePresentation: () => undefined,
+  usePersonNotificationsQuery: () => ({ data: [], isSuccess: true }),
   useFeaturePreviewsQuery: () => ({ data: snoozePreviews }),
   useSnoozeAttentionItemMutation: () => ({
     mutate: snoozeAttention,
@@ -77,6 +79,12 @@ vi.mock('../contexts/ApiBaseContext', () => ({
     isCurrent: () => true,
   }),
   useApiBase: () => ({ apiBase: 'http://station.test' }),
+}));
+
+// A failed chat's row leads somewhere, which the app always provides.
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
 vi.mock('../platform/PlatformProfileContext', () => ({
@@ -142,7 +150,7 @@ function renderHeader(showNotifications: boolean, onClose = vi.fn()) {
 /** The panel arrives across a dynamic import, so its first paint is async. */
 async function openPanel() {
   const handle = renderHeader(true);
-  await screen.findByText('Inbox', {
+  await screen.findByText(/^(Inbox|Needs you · 1)$/, {
     selector: '.notification-history__title',
   });
   return handle;
@@ -177,14 +185,15 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       const { onClose, rerenderWith } = await openPanel();
 
       chooseRowAction('Mark done', {
+        trigger: 'Actions for Automation finished',
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,
       });
       expect(screen.getByRole('button', { name: 'Undo' })).toBeTruthy();
 
-      // Close the way a user does: a click anywhere outside the popover.
-      fireEvent.mouseDown(document.body);
+      // Close the way a user does: a press anywhere outside the popover.
+      fireEvent.pointerDown(document.body);
       expect(onClose).toHaveBeenCalled();
       rerenderWith(false);
 
@@ -205,12 +214,62 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
     }
   });
 
+  test('closing the page saves two shown updates and their related notification together', async () => {
+    const time = notifications[0].updatedAt;
+    attention = {
+      items: [
+        {
+          id: 'session-failed:nightly',
+          kind: 'session-failed',
+          title: 'Nightly build',
+          createdAt: time,
+          updatedAt: time,
+          openHref: '/?chat=nightly&dock=open',
+          source: { threadId: 'nightly' },
+        },
+      ],
+      pendingCount: 1,
+    };
+    notifications.push({
+      ...notifications[0],
+      id: 'mirror',
+      category: 'turn-failed',
+      metadata: { threadId: 'nightly' },
+    });
+    await openPanel();
+    // The failed chat needs the person, the other one is finished.
+    chooseRowAction('Mark done', {
+      trigger: 'Actions for Nightly build',
+      within:
+        document.querySelector<HTMLElement>('.notification-history') ??
+        undefined,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark these done' }));
+    expect(screen.getAllByRole('button', { name: 'Undo' })).toHaveLength(2);
+    expect(dismiss).not.toHaveBeenCalled();
+
+    await act(async () => {
+      window.dispatchEvent(new Event('pagehide'));
+      // A closing page cannot wait for the first answer to send the next request.
+      expect(dismiss).toHaveBeenCalledTimes(3);
+      for (const target of [
+        { kind: 'attention', id: 'session-failed:nightly', version: time },
+        { kind: 'notification', id: 'mirror', revision: 3 },
+        { kind: 'notification', id: 'notif-1', revision: 3 },
+      ])
+        expect(dismiss).toHaveBeenCalledWith(target, expect.anything(), {
+          keepalive: true,
+        });
+    });
+  });
+
   test('a dismissal left pending still commits once its window elapses', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       const { rerenderWith } = await openPanel();
 
       chooseRowAction('Mark done', {
+        trigger: 'Actions for Automation finished',
         within:
           document.querySelector<HTMLElement>('.notification-history') ??
           undefined,
@@ -219,7 +278,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
 
       const offer = toastStore
         .getSnapshot()
-        .find((toast) => toast.message === 'Marked done');
+        .find((toast) => toast.message === 'Marking done…');
       expect(offer).toBeDefined();
       // The application's persistent notification rail exposes the notice
       // even after the bell closes.
@@ -231,6 +290,7 @@ describe('HeaderActions + NotificationHistory — undo survives closing', () => 
       expect(dismiss).toHaveBeenCalledWith(
         { kind: 'notification', id: 'notif-1', revision: 3 },
         expect.anything(),
+        { keepalive: true },
       );
     } finally {
       vi.useRealTimers();

@@ -1,0 +1,7 @@
+{
+  "revision": "09233e3d2fb6333b1673fe453d3479aad0ef915b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked InstalledPluginInventory against pluginSelectionId, PluginManagementView, PluginDetailPanel and the interrupted-change guide. A stale link leaves the list available. A rejected directory keeps a separate identity. The operator confirms uncertain ownership first and gets only applicable recovery controls. The original browser walk proved the blank detail on the old link. This review covers the correction by source.","inputs":["docs/architecture/modules/plugins.md","src-server/routes/plugins/plugin-install-routes.ts","src-server/services/plugins/installed-plugin-inventory.ts","src-server/services/plugins/package-mcp-admission.ts","src-server/services/plugins/plugin-catalog-installation.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-installation-service.ts","tests/plugin-rejection-visibility.spec.ts"]}
+  ]
+}

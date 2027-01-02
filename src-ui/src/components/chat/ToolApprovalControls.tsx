@@ -14,7 +14,14 @@ import {
 } from '../../hooks/orchestration/answerRequest';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
 import { useIsMobile } from '../../hooks/useIsMobile';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  ANSWER_ON_OWNER_DEVICE,
+  useOperatorNarrowedByDevice,
+} from '../../hooks/useOperatorNarrowedByDevice';
+import {
+  describeStationFailure,
+  somebodyElsesPart,
+} from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
 import { AutomationChatMarker } from '../AutomationChatMarker';
 import { Button } from '../Button';
@@ -102,6 +109,13 @@ function ApprovalContentStatus({ gate }: { gate?: ApprovalContentGate }) {
   );
 }
 
+interface ApprovalFailure {
+  summary: string;
+  detail?: string;
+  /** Station took the decision and nobody can approve here; Deny stays. */
+  refused?: boolean;
+}
+
 /** The decision lifecycle above, shared by the inline buttons and the sheet. */
 function useApprovalDecision(
   onApprove: ToolApprovalHandler,
@@ -149,10 +163,7 @@ function useApprovalDecision(
     }
   }, [shared, localPhase]);
 
-  const [localFailure, setFailure] = useState<{
-    summary: string;
-    detail?: string;
-  } | null>(null);
+  const [localFailure, setFailure] = useState<ApprovalFailure | null>(null);
   const [localChosen, setChosen] = useState<
     'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny'
   >();
@@ -169,7 +180,7 @@ function useApprovalDecision(
               : 'trust'
         : 'once'
     : localChosen;
-  const failure =
+  const failure: ApprovalFailure | null =
     localFailure ??
     (shared?.phase === 'unconfirmed'
       ? {
@@ -220,6 +231,7 @@ function useApprovalDecision(
           return;
         setFailure({
           summary: translated.body,
+          refused: !!somebodyElsesPart(error),
         });
       },
     );
@@ -278,7 +290,7 @@ function ApprovalDecisionStatus({
   showSentCheck,
 }: {
   phase: ApprovalPhase;
-  failure: { summary: string; detail?: string } | null;
+  failure: ApprovalFailure | null;
   check?: () => Promise<void>;
   checking?: boolean;
   showSentCheck?: boolean;
@@ -310,7 +322,9 @@ function ApprovalDecisionStatus({
                 ? 'Delivery is not confirmed.'
                 : phase === 'sent'
                   ? 'Current status is not confirmed.'
-                  : 'Your decision was not delivered.'
+                  : failure.refused
+                    ? 'Not approved'
+                    : 'Your decision was not delivered.'
             }
             description={failure.summary}
             action={
@@ -356,6 +370,9 @@ export default function ToolApprovalControls({
 }) {
   const isMobile = useIsMobile();
   const approvalSheet = useApprovalSheet();
+  // RD-1: the operator through a narrowed device cannot answer; it is told
+  // where to, with no button Station would refuse.
+  const narrowed = useOperatorNarrowedByDevice();
   const reference =
     approvalSheet?.apiBase !== undefined &&
     request.threadId &&
@@ -371,6 +388,15 @@ export default function ToolApprovalControls({
   // #5869: a held chat's approval says so where it is answered.
   const automationChatHeld = useAutomationChatHeld();
   const marker = <AutomationChatMarker held={automationChatHeld} />;
+  if (narrowed)
+    return (
+      <p
+        className="tool-approval__elsewhere"
+        data-approval-controls="elsewhere"
+      >
+        {ANSWER_ON_OWNER_DEVICE}
+      </p>
+    );
   if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
     return request.threadId ? (
       <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>
@@ -486,6 +512,7 @@ function ToolApprovalSheet({
     <DecisionActionRow
       body={gatedDecisionBody(contentGate, allowedDecisions)}
       busy={busy}
+      allowDisabled={failure?.refused}
       inFlight={inFlight}
       chosen={chosen}
       onChoose={decide}
@@ -555,6 +582,7 @@ function ToolApprovalButtons({
       <DecisionButtons
         body={gatedDecisionBody(contentGate, allowedDecisions)}
         busy={busy}
+        allowDisabled={failure?.refused}
         inFlight={phase === 'sending' || phase === 'sent'}
         chosen={chosen}
         onChoose={decide}

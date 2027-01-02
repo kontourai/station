@@ -570,4 +570,20 @@ describe('ProposedChangeService', () => {
       expect(readFileSync(file, 'utf8')).toBe(bytes);
     },
   );
+
+  test('drops what a deleted chat proposed, also from the earlier version of the file', async () => {
+    const file = join(dir, 'proposed-changes.json');
+    await service.create({
+      ...createInput('going'),
+      proposedSnapshot: { content: 'the harbour invoice' },
+    });
+    await service.create({ ...createInput('staying'), sessionId: 'session-2' });
+    expect(readFileSync(`${file}.previous`, 'utf8')).toContain('harbour');
+    await service.forget(['session-1']);
+    expect(service.list().map(({ id }) => id)).toEqual(['staying']);
+    expect(readFileSync(file, 'utf8')).not.toContain('harbour');
+    expect(existsSync(`${file}.previous`)).toBe(false);
+    await service.forget(['session-1']);
+    expect(service.list()).toHaveLength(1);
+  });
 });

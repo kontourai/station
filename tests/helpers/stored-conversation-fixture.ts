@@ -59,11 +59,50 @@ export async function mockStoredTurnDirectory(page: Page) {
   );
 }
 
+/**
+ * What an opened chat reads beside its messages, as each route answers a
+ * conversation that has none of it: no worktree, no terminal runs, nothing
+ * scheduled. And the note that the person has seen it.
+ */
+export async function mockOpenedChatReads(page: Page, id: string) {
+  await page.route(`**/api/conversations/${id}/acknowledgement`, (route) =>
+    route.fulfill(json({ success: true })),
+  );
+  await page.route(
+    `**/api/orchestration/sessions/${id}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
+    (url) =>
+      url.pathname === '/api/terminal/runs' &&
+      url.searchParams.get('conversationId') === id,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(json({ success: true, data: { runs: [] } }))
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(`**/api/orchestration/agent-schedule/${id}`, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(
+          json({
+            success: true,
+            data: { wakeUps: [], jobProposals: [], jobs: [] },
+          }),
+        )
+      : rejectUnexpectedFixtureRequest(route),
+  );
+}
+
 export async function storeConversation(
   page: Page,
   awaitingApproval = false,
   {
-    displayTitle,
+    displayTitle = TITLE,
     newerChat,
   }: { displayTitle?: string; newerChat?: { id: string; title: string } } = {},
 ) {
@@ -192,22 +231,8 @@ export async function storeConversation(
           )
         : rejectUnexpectedFixtureRequest(route),
   );
-  await page.route(
-    `**/api/conversations/${THREAD_ID}/acknowledgement`,
-    (route) => route.fulfill(json({ success: true })),
-  );
-  await page.route(
-    `**/api/orchestration/sessions/${THREAD_ID}/worktree-settlement`,
-    (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill(
-            json({ success: true, data: { settlement: null, worktree: null } }),
-          )
-        : rejectUnexpectedFixtureRequest(route),
-  );
-  // What an open chat reads next, as each route answers a conversation that
-  // has none of it: no Project chat layer (the client's own 404 meaning),
-  // no terminal runs, and nothing scheduled.
+  await mockOpenedChatReads(page, THREAD_ID);
+  // No Project chat layer (the client's own 404 meaning).
   await page.route('**/api/projects/default/chat-defaults', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -216,27 +241,6 @@ export async function storeConversation(
           body: JSON.stringify({ success: false, error: 'Not found' }),
         })
       : rejectUnexpectedFixtureRequest(route),
-  );
-  await page.route(
-    (url) =>
-      url.pathname === '/api/terminal/runs' &&
-      url.searchParams.get('conversationId') === THREAD_ID,
-    (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill(json({ success: true, data: { runs: [] } }))
-        : rejectUnexpectedFixtureRequest(route),
-  );
-  await page.route(
-    `**/api/orchestration/agent-schedule/${THREAD_ID}`,
-    (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill(
-            json({
-              success: true,
-              data: { wakeUps: [], jobProposals: [], jobs: [] },
-            }),
-          )
-        : rejectUnexpectedFixtureRequest(route),
   );
   await page.route(
     `**/api/orchestration/session-reads/${THREAD_ID}/turn-directory*`,

@@ -11,6 +11,7 @@
  * fixture.json: {
  *   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs',   // what a trial of this version does
  *   ignoreTerm?: boolean,                   // `service run` ignores SIGTERM
+ *   silentStop?: boolean,                   // its Station doesn't answer while it is stopped
  *   homeSchemaVersion?: number,             // a trial migrates the home to it
  *   stage?: 'real' | string                 // how an active child stages:
  *                                           // install.sh stage-only, or this version
@@ -51,6 +52,7 @@ const instanceName = flag('instance') ?? 'default';
 const fixture: {
   trial?: 'prepare' | 'exit' | 'hang' | 'slow' | 'moves-then-hangs';
   ignoreTerm?: boolean;
+  silentStop?: boolean;
   homeSchemaVersion?: number;
   stage?: string;
 } = existsSync(join(versionDir, 'fixture.json'))
@@ -90,8 +92,14 @@ async function serviceRun(): Promise<void> {
       return;
     }
     log('term');
-    publishServiceLivenessRecord(target, false);
-    process.exit(0);
+    const end = () => {
+      publishServiceLivenessRecord(target, false);
+      process.exit(0);
+    };
+    if (!fixture.silentStop) return end();
+    link.onSilentStop?.();
+    // As long as it takes to end it, and for a test to look.
+    setTimeout(end, 1_500);
   });
   const target = {
     instanceName,
@@ -140,13 +148,15 @@ async function serviceRun(): Promise<void> {
     }
     writeFileSync(join(home, 'config', 'trial-wrote.json'), `"${version}"\n`);
     if (fixture.trial === 'exit') {
+      link.onFailedStart?.('The last start ended by itself.');
+      await new Promise((resolve) => setTimeout(resolve, 250));
       log('trial-exit');
       process.exit(3);
     }
     if (fixture.trial === 'slow') {
       // Longer than the launcher waits, and moving all the time.
       for (let step = 0; step < 4; step += 1) {
-        link.onProgress?.(undefined);
+        link.onProgress?.(undefined, { step: 'tasks', done: step, total: 4 });
         await new Promise((resolve) => setTimeout(resolve, 2_500));
       }
       log('trial-slow');

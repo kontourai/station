@@ -1,0 +1,15 @@
+{
+  "revision": "e17e95f79f6e0fc3567e3b9c40b22d2fd6282d21",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Verified added nested-concurrency assertion in scripts/__tests__/run-ci-fast.test.ts: documented ci:fast contracts remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified added nested-concurrency assertion in scripts/__tests__/run-ci-fast.test.ts: documented ci:fast contracts remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Verified added nested-concurrency assertion in scripts/__tests__/run-ci-fast.test.ts: documented ci:fast contracts remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified added nested-concurrency assertion in scripts/__tests__/run-ci-fast.test.ts: documented ci:fast contracts remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Verified added nested-concurrency assertion in scripts/__tests__/run-ci-fast.test.ts: documented ci:fast contracts remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]}
+  ]
+}

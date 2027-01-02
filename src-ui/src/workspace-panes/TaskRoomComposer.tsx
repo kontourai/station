@@ -18,8 +18,7 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
-  lazy,
-  Suspense,
+  type ReactNode,
   useCallback,
   useEffect,
   useId,
@@ -28,12 +27,8 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
-import { IconButton } from '../components/IconButton';
-import {
-  CloseGlyph,
-  DocumentGlyph,
-  WarningGlyph,
-} from '../components/icons/Glyph';
+import { CloseGlyph } from '../components/icons/Glyph';
+import { inItsPlace, latePart } from '../components/LazyBoundary';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -54,9 +49,11 @@ import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { whenSendingAllowed, whoIsHere } from '../lib/accessDoubt';
 import { draftAwaitsPerson, usePersonalDraftKey } from '../lib/personalDraft';
+import { mayTakeWork, waitLabel } from '../utils/readiness-wait';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
+import { TaskContextButton } from './TaskContextButton';
 import { TaskRoomBriefPreview } from './TaskRoomBriefPreview';
 import {
   openTaskRoomDraft,
@@ -78,10 +75,17 @@ import { pause, untilAnswered } from './until-answered';
 import { READING_MS, useSavedRequest } from './useSavedRequest';
 import './TaskRoomComposer.css';
 
-const TaskTeamInvitation = lazy(() => import('./TaskTeamInvitation'));
+const TaskTeamInvitation = latePart(
+  () => import('./TaskTeamInvitation'),
+  inItsPlace('the team', <SkeletonBlock label="Loading team" />),
+);
 
-const TaskReferenceMenu = lazy(
+const TaskReferenceMenu = latePart(
   () => import('../components/task-references/TaskReferenceMenu'),
+  inItsPlace(
+    'Task references',
+    <SkeletonBlock label="Loading Task references" />,
+  ),
 );
 
 export interface TaskAgentIntent {
@@ -138,6 +142,22 @@ type NotSent =
   | typeof PAGE_LEFT_FILES
   | typeof UNCLEAR
   | typeof NO_ANSWER;
+
+/** Keep the announcement separate from its actions above the send box. */
+function TaskSendNotice({
+  message,
+  children,
+}: {
+  message: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="task-room-send-notice">
+      <p role="status">{message}</p>
+      {children}
+    </div>
+  );
+}
 
 function AgentRequestNotSent({ refusal }: { refusal: NotSent }) {
   const navigation = useNavigationOptional();
@@ -197,10 +217,14 @@ function startsWithSelectedPerson(value: string, person?: string) {
 }
 
 /** The ready Agents a text typed by hand (`@name …`) could mean. */
-function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
-  value: string,
-  targets: readonly T[] = [],
-) {
+function agentsNamedBy<
+  T extends {
+    id: string;
+    name: string;
+    ready: boolean;
+    readiness?: 'checking' | 'no-answer';
+  },
+>(value: string, targets: readonly T[] = []) {
   const typed = /^@([^\s]+)\s+([\s\S]*)$/.exec(value.trimStart());
   if (!typed) return undefined;
   const name = typed[1].toLowerCase();
@@ -208,7 +232,7 @@ function agentsNamedBy<T extends { id: string; name: string; ready: boolean }>(
     prompt: typed[2],
     agents: targets.filter(
       (target) =>
-        target.ready &&
+        mayTakeWork(target) &&
         (target.id.toLowerCase() === name ||
           target.name.toLowerCase() === name),
     ),
@@ -305,6 +329,7 @@ export function TaskRoomComposer({
   readable,
   agentIntent,
   onAgentIntentHandled,
+  done,
 }: {
   taskId: string;
   taskCreatedAt: string;
@@ -314,6 +339,7 @@ export function TaskRoomComposer({
   /** An Agent profile asked to invite or address its Agent here. */
   agentIntent?: TaskAgentIntent;
   onAgentIntentHandled?(): void;
+  done?: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
   const compact = useIsMobile();
@@ -411,6 +437,7 @@ export function TaskRoomComposer({
   const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
   const [preview, setPreview] = useState<TaskRoomContextSnapshot>();
   const [checkingBrief, setCheckingBrief] = useState(false);
+  const [briefUnavailable, setBriefUnavailable] = useState(false);
   const briefSelection = useRef(0);
   const [draftOwner, setDraftOwner] = useState<string>();
   const owner = JSON.stringify([
@@ -480,6 +507,7 @@ export function TaskRoomComposer({
       setDraft(copy.draft);
       setRecipient(recipient);
       setLeadingPerson(copy.leadingPerson);
+      setBriefUnavailable(false);
       setIncludeBrief(copy.includeBrief);
       setReviewedBriefDigest(copy.reviewedBriefDigest);
       setUnconfirmed(copy.unconfirmed);
@@ -516,6 +544,7 @@ export function TaskRoomComposer({
       setDraftOwner(writing.since ? owner : undefined);
       setReviewedBriefDigest(undefined);
       setPreview(undefined);
+      setBriefUnavailable(false);
       setIncludeBrief(true);
       setRecoveryError(false);
       setShowDiscardRecovery(false);
@@ -707,7 +736,6 @@ export function TaskRoomComposer({
   const boxLocked = sending ? connectionChanged || recoveryHeld : locked;
   const [teamOwner, setTeamOwner] = useState<string>();
   const [invitee, setInvitee] = useState<string>();
-  // The brief goes to Agents only, so its choice shows once one is asked.
   const asksAgent =
     !!recipient ||
     (!startsWithSelectedPerson(draft, leadingPerson) &&
@@ -797,8 +825,8 @@ export function TaskRoomComposer({
       name: target.name,
       agent: true,
       handle: target.id,
-      description: target.description,
-      ready: target.ready,
+      description: waitLabel(target) ?? target.description,
+      ready: mayTakeWork(target),
       unavailableReason: target.unavailableReason,
     })),
     ...(room?.live?.participants ?? [])
@@ -840,7 +868,7 @@ export function TaskRoomComposer({
     },
   });
   const canReviewBrief =
-    !!recipient &&
+    asksAgent &&
     includeBrief &&
     !unconfirmed &&
     readable &&
@@ -852,12 +880,6 @@ export function TaskRoomComposer({
     reviewedBriefDigest &&
     visibleBrief &&
     reviewedBriefDigest !== visibleBrief.digest;
-
-  const previewLabel = checkingBrief
-    ? 'Loading…'
-    : briefChanged
-      ? 'Brief changed'
-      : 'Preview brief';
 
   /**
    * What Station says now, or nothing after a while: a reading waits for the
@@ -880,6 +902,7 @@ export function TaskRoomComposer({
     return undefined;
   };
   const refreshBrief = async () => {
+    setBriefUnavailable(false);
     const selection = ++briefSelection.current;
     const generation = ownerGeneration.current;
     const refreshed = await readNow(requests);
@@ -896,7 +919,7 @@ export function TaskRoomComposer({
       return;
     }
     if (!refreshed?.context) {
-      setNotice('Task brief is unavailable. Try again or uncheck the brief.');
+      setBriefUnavailable(true);
       return;
     }
     return refreshed.context;
@@ -916,6 +939,7 @@ export function TaskRoomComposer({
     }
   };
   const removeBrief = () => {
+    setBriefUnavailable(false);
     setIncludeBrief(false);
     setReviewedBriefDigest(undefined);
     setPreview(undefined);
@@ -1097,7 +1121,7 @@ export function TaskRoomComposer({
       }
       if (selectedRecipient) {
         const currentRecipient = targets?.find(
-          (target) => target.id === selectedRecipient.id && target.ready,
+          (target) => target.id === selectedRecipient.id && mayTakeWork(target),
         );
         if (!currentRecipient) {
           setNotice(
@@ -1279,6 +1303,7 @@ export function TaskRoomComposer({
             setRecipient(undefined);
             clearFiles();
             setReviewedBriefDigest(undefined);
+            setBriefUnavailable(false);
             setIncludeBrief(true);
             setUnconfirmed(undefined);
             // The room shows a dispatched Agent at work.
@@ -1409,7 +1434,8 @@ export function TaskRoomComposer({
                   saved.recipient &&
                   agents &&
                   !agents.some(
-                    (agent) => agent.id === saved.recipient?.id && agent.ready,
+                    (agent) =>
+                      agent.id === saved.recipient?.id && mayTakeWork(agent),
                   )
                 ) {
                   setNotice(
@@ -1486,15 +1512,14 @@ export function TaskRoomComposer({
       )}
       <div className="task-room-send-notices">
         {(inDoubt ? noAnswerYet || stillStarting || !sending : noAnswerYet) && (
-          <div className="task-room-send-notice">
-            <p role="status">
-              {doubt({
-                asked: !unconfirmedMessage,
-                trying: sending,
-                waiting: writing.waiting > 0,
-                starting: stillStarting,
-              })}
-            </p>
+          <TaskSendNotice
+            message={doubt({
+              asked: !unconfirmedMessage,
+              trying: sending,
+              waiting: writing.waiting > 0,
+              starting: stillStarting,
+            })}
+          >
             <Button
               variant="ghost"
               size="sm"
@@ -1503,24 +1528,52 @@ export function TaskRoomComposer({
             >
               Discard
             </Button>
-          </div>
+          </TaskSendNotice>
         )}
         {(notSent || checkingSaved || notice) && (
-          <div className="task-room-send-notice">
-            <p role="status">
-              {notSent && <AgentRequestNotSent refusal={notSent} />}
-              {checkingSaved &&
-                'Station is finding out whether your request was sent.'}
-              {(notSent || checkingSaved) && notice && ' '}
-              {notice}
-            </p>
-          </div>
+          <TaskSendNotice
+            message={
+              <>
+                {notSent && <AgentRequestNotSent refusal={notSent} />}
+                {checkingSaved &&
+                  'Station is finding out whether your request was sent.'}
+                {(notSent || checkingSaved) && notice && ' '}
+                {notice}
+              </>
+            }
+          />
         )}
+        {canReviewBrief &&
+          (briefUnavailable ||
+            visibleBrief?.text.includes('Brief shortened to fit')) && (
+            <TaskSendNotice
+              message={
+                briefUnavailable
+                  ? 'Task brief is unavailable.'
+                  : 'The brief exceeds 16,000 characters. The agent will see where it was shortened.'
+              }
+            >
+              {briefUnavailable && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={locked}
+                  onClick={removeBrief}
+                >
+                  Message only
+                </Button>
+              )}
+            </TaskSendNotice>
+          )}
       </div>
       <RoomComposer
         id={`${id}-message`}
         label="Message the Task"
-        placeholder="Message the Task…"
+        placeholder={
+          done
+            ? 'This Task is done. You can still leave a note.'
+            : 'Message the Task…'
+        }
         value={sending && !connectionChanged ? writing.next : draft}
         textareaRef={textarea}
         disabled={!writable || boxLocked || !scope}
@@ -1571,7 +1624,10 @@ export function TaskRoomComposer({
           owner,
         }}
         inputProps={{
-          'aria-controls': mention.open ? `${id}-agents` : undefined,
+          'aria-controls':
+            mention.open && mention.filtered.length
+              ? `${id}-agents`
+              : undefined,
           'aria-activedescendant':
             mention.open && mention.filtered.length
               ? `${id}-agents-option-${mention.selected}`
@@ -1680,70 +1736,37 @@ export function TaskRoomComposer({
               </fieldset>
             )}
             {showReferences && (
-              <Suspense
-                fallback={<SkeletonBlock label="Loading Task references" />}
-              >
-                <TaskReferenceMenu
-                  key={owner}
-                  disabled={locked}
-                  onDiscard={() => setShowDiscardRecovery(true)}
-                  taskId={taskId}
-                  taskCreatedAt={taskCreatedAt}
-                  projectSlug={projectSlug}
-                  context={
-                    !requests.isError ? requests.data?.context : undefined
-                  }
-                  draft={draft}
-                  onAdd={(request) => {
-                    if (!scope?.isCurrent() || currentOwner.current !== owner)
-                      return;
-                    setDraftOwner(owner);
-                    setDraft((current) =>
-                      current ? `${current}\n\n${request}` : request,
-                    );
-                    textarea.current?.focus();
-                  }}
-                />
-              </Suspense>
+              <TaskReferenceMenu
+                key={owner}
+                disabled={locked}
+                onDiscard={() => setShowDiscardRecovery(true)}
+                taskId={taskId}
+                taskCreatedAt={taskCreatedAt}
+                projectSlug={projectSlug}
+                context={!requests.isError ? requests.data?.context : undefined}
+                draft={draft}
+                onAdd={(request) => {
+                  if (!scope?.isCurrent() || currentOwner.current !== owner)
+                    return;
+                  setDraftOwner(owner);
+                  setDraft((current) =>
+                    current ? `${current}\n\n${request}` : request,
+                  );
+                  textarea.current?.focus();
+                }}
+              />
             )}
-            {asksAgent && (
-              <label className="task-room-brief-choice">
-                <input
-                  type="checkbox"
-                  aria-label="Include brief"
-                  checked={includeBrief}
-                  disabled={locked}
-                  onChange={(event) =>
-                    event.currentTarget.checked
-                      ? setIncludeBrief(true)
-                      : removeBrief()
-                  }
-                />
-                {showReferences ? 'Brief' : 'Include brief'}
-              </label>
+            {asksAgent && readable && !recoveryLocked && scope?.isCurrent() && (
+              <TaskContextButton
+                included={includeBrief}
+                changed={!!briefChanged}
+                reviewing
+                disabled={locked}
+                onClick={() =>
+                  includeBrief ? void previewBrief() : setIncludeBrief(true)
+                }
+              />
             )}
-            {canReviewBrief &&
-              (compact ? (
-                <IconButton
-                  className="room-composer__tool"
-                  aria-label={previewLabel}
-                  aria-haspopup="dialog"
-                  disabled={locked}
-                  onClick={() => void previewBrief()}
-                >
-                  {briefChanged ? <WarningGlyph /> : <DocumentGlyph />}
-                </IconButton>
-              ) : (
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  aria-haspopup="dialog"
-                  disabled={locked}
-                  onClick={() => void previewBrief()}
-                >
-                  {previewLabel}
-                </Button>
-              ))}
           </>
         }
         below={
@@ -1763,12 +1786,6 @@ export function TaskRoomComposer({
                 textarea.current?.focus();
               }}
             />
-            {visibleBrief?.text.includes('Brief shortened to fit') && (
-              <p className="room-composer__status" role="status">
-                The brief exceeds 16,000 characters. A shortened version with a
-                notice will be attached.
-              </p>
-            )}
             <p className="sr-only" id={`${id}-help`}>
               Enter to send, Shift+Enter for a new line. Type @ for agents and
               people, / for commands.
@@ -1777,21 +1794,19 @@ export function TaskRoomComposer({
         }
       />
       {canInvite && scope && teamOwner === owner && (
-        <Suspense fallback={<SkeletonBlock label="Loading team" />}>
-          <TaskTeamInvitation
-            key={owner}
-            scope={scope}
-            projectSlug={projectSlug}
-            taskId={taskId}
-            taskCreatedAt={taskCreatedAt}
-            invitee={invitee}
-            onClose={() => setTeamOwner(undefined)}
-            onPosted={() => {
-              setTeamOwner(undefined);
-              setNotice('Invitation posted. Request work separately.');
-            }}
-          />
-        </Suspense>
+        <TaskTeamInvitation
+          key={owner}
+          scope={scope}
+          projectSlug={projectSlug}
+          taskId={taskId}
+          taskCreatedAt={taskCreatedAt}
+          invitee={invitee}
+          onClose={() => setTeamOwner(undefined)}
+          onPosted={() => {
+            setTeamOwner(undefined);
+            setNotice('Invitation posted. Request work separately.');
+          }}
+        />
       )}
       {connectionChanged ? (
         <p role="alert">
@@ -1799,7 +1814,7 @@ export function TaskRoomComposer({
           Task to resolve it.
         </p>
       ) : null}
-      {preview && visibleBrief && (
+      {preview && canReviewBrief && !requests.isError && (
         <TaskRoomBriefPreview
           brief={preview}
           changed={preview.digest !== reviewedBriefDigest}

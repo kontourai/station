@@ -29,7 +29,11 @@ import {
 import { ClockGlyph } from '../../components/icons/Glyph';
 import { RememberDevice } from '../../components/RememberDevice';
 import { StatusChip } from '../../components/StatusChip';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  AttachedNotice,
+  ErrorState,
+  SkeletonBlock,
+} from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import {
   checkServerHealth,
@@ -191,11 +195,6 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
             refresh={() => void reported.refetch()}
           />
         )}
-        {failure && (
-          <p className="station-routes__failure" role="status">
-            {failure}
-          </p>
-        )}
         <div className="station-routes__probe">
           <div className="detail-heading">
             <h4>Before you leave</h4>
@@ -203,18 +202,22 @@ function StationRoutes({ connection }: { connection: SavedConnection }) {
               {health.checking ? 'Checking…' : 'Check now'}
             </Button>
           </div>
+          <AttachedNotice
+            notice={failure ? { tone: 'warning', text: failure } : null}
+          >
+            <p className="station-routes__meta">
+              {health.checking
+                ? null
+                : !checkedAt
+                  ? 'No verified check on this device yet.'
+                  : kind === 'lan' || kind === 'local'
+                    ? 'Remote access is unconfirmed.'
+                    : 'This device can reach the Station.'}
+            </p>
+          </AttachedNotice>
           <p className="station-routes__meta">
             Keep the host awake. Test on cellular from your paired phone.
           </p>
-          {!health.checking &&
-            !failure &&
-            (!checkedAt || kind === 'lan' || kind === 'local') && (
-              <p className="station-routes__meta">
-                {checkedAt
-                  ? 'Remote access is unconfirmed.'
-                  : 'No verified check on this device yet.'}
-              </p>
-            )}
         </div>
         <ul className="station-routes__list">
           {routes.map((endpoint) => {

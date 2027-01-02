@@ -15,8 +15,8 @@ import { AppViewPickerSurface } from '../../components/app-views/AppViewPickerSu
 import { Button } from '../../components/Button';
 import { PlusGlyph } from '../../components/icons/Glyph';
 import { ProjectIcon } from '../../components/icons/ProjectIcon';
-import { LazyBoundary } from '../../components/LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { LazyBoundary, MissingPart } from '../../components/LazyBoundary';
+import { SkeletonBlock } from '../../components/state';
 import { ReadFailure } from '../../components/state/ReadFailure';
 import { useRetainedReadFailure } from '../../components/state/useRetainedReadFailure';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
@@ -128,11 +128,8 @@ function OperatorProjectFrame(props: ProjectFrameProps) {
                   }),
               }}
               pending={<SkeletonBlock count={2} label="Loading views" />}
-              unavailable={(retry) => (
-                <ErrorState
-                  title="Couldn't open views"
-                  action={<Button onClick={retry}>Retry</Button>}
-                />
+              unavailable={(action) => (
+                <MissingPart title="Couldn't open views" action={action} />
               )}
             />
           </AppViewPickerSurface>

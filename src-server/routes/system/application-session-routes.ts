@@ -16,14 +16,27 @@ import {
   type ApplicationSessionService,
 } from '../../services/identity/application-session-service.js';
 
+/** Renewing keeps the same person, so it is not one of them. */
+const SIGNS_IN_OR_OUT =
+  /\/(?:exchange|login|revoke|revoke-alias|adopt-cookie\/complete)$/;
+
 /** These endpoints run before the cookie-specific account router; the owner validates Origin and Device proof. */
 export function createApplicationSessionRoutes(
   service?: ApplicationSessionService,
+  /** Somebody signed in or out on the device this request came from. */
+  signedInOrOut?: (request: Request) => void,
 ) {
   const app = new Hono();
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
+    const request = c.req.raw;
     await next();
+    if (
+      request.method === 'POST' &&
+      c.res.ok &&
+      SIGNS_IN_OR_OUT.test(new URL(request.url).pathname)
+    )
+      signedInOrOut?.(request);
   });
   // No account/Device admission has happened for these public control routes
   // yet, so the body owner's Request replacement cannot lose verified proof.

@@ -726,6 +726,22 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
   const OTHER_PR = { ...PR, ref: '8' };
 
+  test('another person’s chat cannot wait for GitHub, which Station reads with its owner’s sign-in', async () => {
+    const e = await setup({ owner: 'human:deployment:mira' });
+    await e.featurePreviews.setEnabled('github-automation-actions', true);
+    for (const [name, args] of [
+      ['watch_workflow_run', { repository: 'someone/private' }],
+      [
+        'watch_pull_request',
+        { repository: 'someone/private', pullRequestNumber: 7 },
+      ],
+    ] as const) {
+      const refused = await e.tool(name, args);
+      expect(refused.isError, refused.text).toBe(true);
+      expect(refused.text).toContain('station_control_role_required');
+    }
+  });
+
   test('a verified MCP watch receives one matching signed webhook through the listening runtime', async () => {
     const e = await setup();
     const repo = 'kontourai/station';

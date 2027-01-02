@@ -65,12 +65,9 @@ interface ChooserRow {
  * panes) is exactly what a region's own chooser is for. Home drops out by
  * its own `regions` (`main` only). No new placement rule lives here.
  *
- * A row is enabled iff the pane inventory can supply the surface's pane
- * under the dock's context (`regionSurfacePane(id).instance(context)`): a
- * coding pane has no instance without a project, so it lists disabled with
- * the dock's own sentence for that refusal (`unsupplied`) — listed, not
- * hidden, so the reader learns what the region COULD hold and what unlocks
- * it. A surface placed in another region is listed too (the toolbar's offer
+ * A row whose pane needs a Project the dock doesn't have says so and opens
+ * all the same: the tab then lets the person choose one (`PanelProject`).
+ * A surface placed in another region is listed too (the toolbar's offer
  * menu already offers a placed surface) with "Move here from <Region>":
  * choosing it is `placeSurface`'s existing move, which hides the region it
  * empties (#2153). A surface this region already holds reads "Already here"
@@ -97,8 +94,10 @@ function chooserRows(
     )
     .map((surface) => {
       const pane = regionSurfacePane(surface.id);
-      const enabled = pane !== undefined && pane.instance(context) !== null;
-      const detail = enabled ? null : describeOpenInRegionRefusal('unsupplied');
+      const enabled = pane !== undefined;
+      // Without a Project the tab itself offers the choice.
+      const detail =
+        enabled && pane.instance(context) === null ? 'Needs a Project' : null;
       const placement = panePlacementState(regions, surface.id);
       const state =
         (enabled &&
@@ -261,8 +260,8 @@ function ChooserPanel({
  * surface that does not declare it — is one sentence under the rows
  * (`describeOpenInRegionRefusal`), and the chooser stays open with it.
  *
- * Works without a project: the rows that need one list disabled with the
- * reason; Chat, Activity, Agents and Device do not need one. Bottom refuses
+ * Works without a project: the rows that need one say so and still open; Chat,
+ * Activity, Agents and Device do not need one. Bottom refuses
  * nothing — the registry's `regions` decide, and every dock surface declares
  * all three edges.
  */
@@ -284,8 +283,8 @@ export function RegionEmptyChooser({
   onClose?: () => void;
   /**
    * The dock's project read is in flight: NO rows, because a projectless
-   * `context` during the read would list the coding rows disabled with a
-   * remedy for a state the user is not in, and then flip them enabled.
+   * `context` during the read would say "Needs a Project" on the coding rows
+   * and then take it back.
    * Inline that is the placeholder sentence alone; in the PANEL it is one
    * line saying so, because a panel the user just held open must not be
    * empty air (#2155 review M3 — the "+" can decline to render at all while

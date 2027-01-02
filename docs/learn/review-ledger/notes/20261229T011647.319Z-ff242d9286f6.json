@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the edited Settings guidance for effects on context, usage and model configuration. Read recovery and Task evidence labels leave those settings and measurements unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]}
+  ]
+}

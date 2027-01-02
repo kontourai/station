@@ -1,0 +1,7 @@
+{
+  "revision": "04c644fe77e229730cecdb2560c6c96653501596",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The index line about the connection design still describes that page; only one table cell there changed.","inputs":["docs/README.md","docs/design/station-connection.md"]}
+  ]
+}

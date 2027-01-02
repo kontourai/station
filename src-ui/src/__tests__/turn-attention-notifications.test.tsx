@@ -31,6 +31,7 @@ import {
   resetTurnAttentionNotifications,
   STOP_FACT_GRACE_MS,
 } from '../hooks/orchestration/turnAttentionNotifications';
+import { publishSnoozedChats } from '../utils/snoozed-chats';
 
 const BG = 'chat-background';
 const FG = 'chat-foreground';
@@ -165,10 +166,9 @@ describe('end-of-turn toasts', () => {
     emit({ method: 'turn.completed', turnId: 'turn-1', outputText: answer });
 
     expect(toastCards()).toHaveLength(1);
-    expect(screen.getByText('Agent turn')).toBeTruthy();
     expect(screen.getByText('Dev Agent (Codex) finished')).toBeTruthy();
-    const snippet = screen.getByText(/^Done I renamed loginUser to signIn/);
-    expect(snippet.textContent?.length).toBeLessThanOrEqual(100);
+    const snippet = screen.getByText(/^· Done I renamed loginUser to signIn/);
+    expect(snippet.textContent?.length).toBeLessThanOrEqual(103);
     expect(snippet.textContent?.endsWith('…')).toBe(true);
     expect(screen.getByText('Refactor auth')).toBeTruthy();
 
@@ -216,6 +216,24 @@ describe('end-of-turn toasts', () => {
     emit({ method: 'turn.aborted', turnId: 'turn-2', reason: 'crashed' });
     passGrace();
     expect(toastCards()).toHaveLength(0);
+  });
+
+  test('a snoozed chat says nothing about an answer, but does when it fails', () => {
+    const release = publishSnoozedChats(new Map([[BG, Date.now() + 60_000]]));
+    startTurn('turn-1');
+    emit({ method: 'turn.completed', turnId: 'turn-1', outputText: 'Done.' });
+    expect(toastCards()).toHaveLength(0);
+    startTurn('turn-2');
+    emit({ method: 'turn.aborted', turnId: 'turn-2', reason: 'crashed' });
+    passGrace();
+    expect(toastCards()).toHaveLength(1);
+    act(() => toastStore.dismissAll());
+    act(() => vi.advanceTimersByTime(PRESENCE_FALLBACK_MS));
+
+    release();
+    startTurn('turn-3');
+    emit({ method: 'turn.completed', turnId: 'turn-3', outputText: 'Done.' });
+    expect(toastCards()).toHaveLength(1);
   });
 
   test('a chat with the dock closed counts as background', () => {
@@ -268,7 +286,7 @@ describe('end-of-turn toasts', () => {
     expect(toastCards()).toHaveLength(0);
   });
 
-  test('opening the chat takes its toast away, and leaves another chat’s', () => {
+  function finishBothChats() {
     navigationStore.setDockState(false);
     for (const threadId of [BG, FG]) {
       emit({ method: 'turn.started', turnId: 'turn-1', threadId, prompt: 'x' });
@@ -279,7 +297,41 @@ describe('end-of-turn toasts', () => {
         outputText: 'Done.',
       });
     }
-    expect(toastCards()).toHaveLength(2);
+  }
+
+  test('snoozing a chat while a dialog holds the group leaves only the other answer', async () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    let release = () => {};
+    try {
+      finishBothChats();
+      expect(toastStore.getSnapshot().map(({ message }) => message)).toEqual([
+        '2 chats finished',
+      ]);
+      expect(toastCards()).toHaveLength(0);
+      act(() => {
+        release = publishSnoozedChats(new Map([[FG, Date.now() + 60_000]]));
+      });
+      await act(async () => {
+        dialog.remove();
+      });
+      act(() => vi.advanceTimersByTime(200));
+      expect(toastCards()).toHaveLength(1);
+      expect(toastCards()[0].textContent).toContain('Refactor auth');
+      expect(toastCards()[0].textContent).not.toContain('Other chat');
+      fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+      expect(navigationStore.getSnapshot().activeChat).toBe(BG);
+    } finally {
+      dialog.remove();
+      release();
+    }
+  });
+
+  test('opening the chat takes its toast away, and leaves another chat’s', () => {
+    finishBothChats();
+    expect(toastCards()).toHaveLength(1);
+    expect(screen.getByText('2 chats finished')).toBeTruthy();
     act(() => {
       navigationStore.setActiveChat(BG);
       navigationStore.setDockState(true);
@@ -363,10 +415,10 @@ describe('end-of-turn toasts', () => {
     expect(toastCards()).toHaveLength(0);
     passGrace();
     expect(
-      screen.getByText(
-        'Dev Agent (Codex) failed: Usage limit reached. Try again at 5pm.',
-      ),
-    ).toBeTruthy();
+      toastCards()[0]?.querySelector('.toast-card__conversation > span')
+        ?.textContent,
+    ).toBe('Refactor auth · Usage limit reached. Try again at 5pm.');
+    expect(screen.getByText('Dev Agent (Codex) failed')).toBeTruthy();
   });
 
   test('a deferred-retriable Codex error is not the end of the turn', () => {
@@ -427,9 +479,8 @@ describe('end-of-turn toasts', () => {
       initiatedBy: 'stall',
     });
     passGrace();
-    expect(
-      screen.getByText('Dev Agent (Codex) stopped: no progress'),
-    ).toBeTruthy();
+    expect(screen.getByText('Dev Agent (Codex) stopped')).toBeTruthy();
+    expect(screen.getByText('· no progress')).toBeTruthy();
   });
 
   test('an abort nothing asked for reads as a failure, with why', () => {
@@ -440,10 +491,9 @@ describe('end-of-turn toasts', () => {
       reason: 'The engine ended before the turn started.',
     });
     passGrace();
+    expect(screen.getByText('Dev Agent (Codex) failed')).toBeTruthy();
     expect(
-      screen.getByText(
-        'Dev Agent (Codex) failed: The engine ended before the turn started.',
-      ),
+      screen.getByText('· The engine ended before the turn started.'),
     ).toBeTruthy();
   });
 
@@ -459,7 +509,7 @@ describe('end-of-turn toasts', () => {
       screen.getByText('Dev Agent (Codex) replied on its own'),
     ).toBeTruthy();
     expect(
-      screen.getByText('The background build finished green.'),
+      screen.getByText('· The background build finished green.'),
     ).toBeTruthy();
   });
 });

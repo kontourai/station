@@ -154,7 +154,11 @@ or bundled module asset tree and immutable compiled validators are shared across
 Skill, MCP-document, MCP-entry, and unsupported-transport failures remain isolated at
 their specified boundary. Every recognized package root is excluded from legacy
 recursive Skill discovery, even when the package fails fatally or none of its portable
-Skills validate. Unreadable Skill enumeration is isolated to that component. Recognized
+Skills validate. A package declaring a Station `review` also stays out of
+canonical Agent Skill discovery. The loader retains the declaration's presence
+even if validation disables the extension, so an unsupported version cannot
+expose the bundled Skills to Agents. Unreadable Skill enumeration is isolated
+to that component. Recognized
 packages never enter the legacy `prompts` or copied-`integrations` contribution paths,
 and the shared hidden-content manifest scan runs before format dispatch. Stdio path and
 environment projection owns containment, default cwd, single-pass placeholders, and
@@ -195,6 +199,42 @@ admission for that package. The returned claim alone may release a proved never-
 reservation. SDK settlement retains possible effects, and foreign, crashed or PID-reused
 owners are never pruned.
 
+**One exception: the fence of a removal or replacement whose process has ended.**
+`requestRetirement` may take that fence over, so a person can finish removing the
+plugin or install it again; otherwise a Station that died partway would leave it stuck
+for good. [The proof](../../../src-server/services/plugins/plugin-retirement-owner.ts)
+needs two things: the mark was written on this computer, and no process here has the
+recorded id with its start time. The writing computer is recorded beside each fence
+(`package_plugin_change_hosts`, a hash of the machine's own id, on Linux with its process
+namespace). A mark from another computer, from another container that may still run, or
+from a Station that did not record this yet proves nothing. Known limit: computers
+cloned from one image can share that id, so two of them on one data folder are not told
+apart. The fence then stays until the
+operator confirms that no other Station is using the home. That confirmation names
+the exact fence, follows the lifecycle check above like every other write, is refused
+while a process that may own the fence is running, and lasts only as long as the Station process it was given to. A change still
+running in another live process is never taken over. Taking the fence over
+does not open admission: the plugin's code stays off until the removal or reinstall
+succeeds, and a failed attempt puts the old fence back. The exception covers the fence
+only. Claims and possible effects stay on record, because the end of the process that
+started them does not prove that they stopped. A removal or an install first gives a
+selected plugin whose files are gone an empty place again (`restoreMissingPluginPlace`),
+so the same two ways out work when someone deleted them.
+
+**A plugin in the old format is one folder, so only whole folders move.**
+[`plugin-folder-change.ts`](../../../src-server/services/plugins/plugin-folder-change.ts) gives
+each change, a Git or catalog update too, a folder `plugins/.replaced/<plugin>~<date>~<number>/`.
+The names in it say how far the change got; there is no other record. `before` goes back by
+itself, `aside` means that the next version is complete in its place, `deleting` that the plugin
+counts as removed. The plugin's Agents and integrations are written or removed only after that
+point, from the folder in place, by the same functions as in an ordinary change. So
+`settleUnfinishedPluginChanges`, at the start of Station and on Reload plugins, takes a change
+back or finishes it, under the publication lock. An `aside` ends in `plugins/.kept/<plugin>/`,
+which the operator deletes with `DELETE /api/plugins/:name/files-put-aside`. The next one
+replaces it if its files still have the digest they had when Station installed them.
+`plugin-folder-change.test.ts` ends Station after each whole move and looks at what the person
+has then.
+
 **Contract.** The active journal bounds generations and claims; settled effects and
 retired empty generations move into separate SQLite history tables. That compaction is
 not a bounded total-history or safe-deletion guarantee. Corrupt or oversized metadata
@@ -214,10 +254,13 @@ generation selection while retaining old code and the independent data scope.
 `package-mcp-admission.test.ts` covers concurrent reservation/fencing and owner
 crash with two real EventStore processes, and exact no-effect release,
 same-content incarnation ABA, commit uncertainty and fixed-capacity refusal
-against one real store. See [MCP UI
+against one real store. `plugin-interrupted-change.test.ts` kills a real installer
+partway through a removal and an update, then finishes or reinstalls it;
+`plugin-interrupted-change.routes.test.ts` holds the table of every way out against every
+state, through the routes the app's page calls. See [MCP UI
 host](../../design/mcp-ui-host.md#shared-package-admission-evidence-control-plane-prerequisite).
 **Do not reintroduce:** new database opens, bare SDK-close drain receipts,
-dead-parent/TTL release, declaration absence as historical proof, or a mutable caller
+dead-parent/TTL release of a claim, declaration absence as historical proof, or a mutable caller
 flag that upgrades this evidence into package deletion authority.
 
 Public executable readers use `capturePluginRuntimeArtifact()` in
@@ -281,8 +324,10 @@ for consent and extraction limits and the route/component evidence owners.
 
 [The lifecycle check](../../../src-server/routes/plugins/plugin-operator-authority.ts)
 is the one rule for every verb that changes Station plugin code or its
-configuration: the operator in person or one of their own devices, never an
-agent. It is built on `isOperatorInPersonNotAgent` and reads only the principal
+configuration. Only the operator may do so, never an agent. On a personal
+Station, an operator's paired device needs both `orchestration:operate` and
+`terminal:operate` to act as the owner. The check uses
+`isOperatorInPersonNotAgent` and reads only the principal
 the auth boundary bound to the request.
 
 **Intent and Interface.** `stationPluginOperatorOnly(what)` is route middleware;
@@ -305,10 +350,10 @@ emits `plugins:browser-admission-changed` with its name. In the browser,
 once a Station lists a plugin, treats a plugin whose code may have run in the
 window and that a successfully read listing no longer admits (turned off,
 removed, hidden or not ready, but not a row still activating or unreadable)
-as withdrawn, and re-checks admission whenever
-the general stream reopens. Every successful
-install, recovery or direct update records its installer and scope in
-[the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
+as withdrawn. Whenever the general stream reopens, it re-reads the list and
+rebuilds the registry if a plugin's admission, version or permissions changed.
+Every successful install, recovery or direct update records its installer and
+scope in [the attribution record](../../../src-server/services/plugins/plugin-install-attribution.ts),
 display and audit data only; removal clears it. The scope is always `station`
 until user and project plugins exist.
 
@@ -351,10 +396,13 @@ structured warning through the supplied logger. A failure resolving a managed al
 currently returns a rejected row without that warning; collection visibility and logging
 are separate. Provider resolution and Registry installed-state consume only valid scan
 entries, while `GET /api/plugins` projects both valid and rejected entries. A rejected
-directory has no trustworthy plugin version, permissions, bundle, settings, update, or
-removal claim. Apps › Library therefore gives it a distinct selection identity,
-renders the exact rejection and repair instruction, and offers only the existing Reload
-plugins recovery action.
+directory does not establish a plugin's identity, version, permissions or settings.
+Apps › Library gives it a distinct selection identity. Once the inventory loads,
+a link without a matching row leaves the list available. The operator can select
+the rejected row to read the reason and repair instructions. If another Station
+might still be changing the plugin, the operator must confirm that it has stopped
+before taking further action. Otherwise the row offers removal and, when allowed,
+reinstallation. Reload plugins is available unless the plugin's files are gone.
 
 **Seam, Implementation, callers, and tests.** The canonical collection route, provider
 resolver, and JSON manifest registry share this scanner; the SDK validates the

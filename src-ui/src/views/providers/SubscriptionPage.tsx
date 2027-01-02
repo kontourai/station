@@ -16,6 +16,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions } from '../../components/page-frame';
+import { SettledOutcome, SWITCH_WORDS } from '../../components/SettledOutcome';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, Skeleton, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
@@ -197,7 +198,7 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
 
   const automatic =
     !recovery.isError && recovery.data?.policy?.automatic === true;
-  const failure = apply.error ?? policy.error;
+  const failure = policy.error;
 
   return (
     <div className="subscription-page">
@@ -247,17 +248,23 @@ export function SubscriptionPage({ engineId }: { engineId: string }) {
                     inUse={account.ref === active}
                     canSwitch={
                       canSwitch &&
-                      (!apply.isPending || apply.variables?.ref === account.ref)
+                      (!apply.isPending || apply.ref === account.ref)
                     }
-                    switching={
-                      apply.isPending && apply.variables?.ref === account.ref
-                    }
+                    switching={apply.isPending && apply.ref === account.ref}
                     scope={scope}
                     onUse={choose}
                   />
                 ))}
               </ul>
             )}
+            {/* No action: trying again asks first, because it can cost money. */}
+            <div className="settled-outcome-host">
+              <SettledOutcome
+                dismissible
+                state={apply.state}
+                words={SWITCH_WORDS}
+              />
+            </div>
             {failure && (
               <p className="subscription-page__failure" role="alert">
                 {describeStationFailure(failure).body}

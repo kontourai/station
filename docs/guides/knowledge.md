@@ -334,9 +334,11 @@ Code) before writing the Project's first file into it. A scan with nothing to
 write registers nothing.
 
 Registering `code` makes indexed Project files retrievable, as indexing
-promises. In each chat turn of that Project, Station searches the Project's
-RAG namespaces for the user's message and adds the best-matching chunks
-(at most four, above a minimum score) to the turn's context. Unscoped and
+promises. In a private chat of the Station owner, Station searches the
+Project's RAG namespaces for the user's message and adds the best-matching chunks
+(at most four, above a minimum score) to the turn's context. Station leaves
+out Project rules and document matches in another person's chat or when
+others can read the answer. Unscoped and
 cross-Project knowledge search include them too. Retrieval needs an embedding
 connection; without one, chats and search get nothing from them. A later scan
 adds files new to the namespace and reads again a file that changed since a
@@ -440,17 +442,9 @@ the Corpus adapter binding when opening a root and before cached reads, but does
 not pin that identity across a Station restart. Replacing the store directory can
 therefore cause a reopened registration to adopt a different store. Durable host
 binding is tracked in [corpus#61](https://github.com/kontourai/corpus/issues/61).
-Proposals submitted through this route are attributed to the operator; Corpus
-refuses that same person as an approver. Corpus permits the proposer to reject a
-proposal, but rejection retains its content. Proposal content remains in the
-store until erased through a separately authorized flow.
-With the preview enabled, open **Your knowledge → Look up a memory or
-proposal by ID**. Choose a proposal or enter an ID. The preview identifies
-the target. Affected claims are
-unavailable until a producer-authored Surface bundle exists ([surface#360](https://github.com/kontourai/surface/issues/360)).
-Corpus provides a cascade preview, but Station does not show it yet.
-Erasure remains unavailable until index cleanup and recovery are fenced
-([#4593](https://github.com/kontourai/station/issues/4593)).
+For candidates submitted through this route, the operator is the proposer
+and can reject the proposal but cannot approve it. Corpus keeps the content
+of rejected proposals. They no longer appear in **Your saved memories**.
 
 ### Choose what a chat remembers
 
@@ -509,6 +503,30 @@ Settings. Repeating an approved routine in a fresh message can offer
 **Draft skill** in **Your saved memories**. Review the name and instructions
 before choosing **Download SKILL.md**. The file is a separate copy.
 Downloading it neither installs the skill nor shares it with other people.
+
+### Delete a memory
+
+In **Settings → Your knowledge → Your saved memories**, choose **Delete** on a
+memory. Station first lists the memories that rest only on this one and go with
+it, and those that also rest on something else and stay. Those may repeat what
+you delete. If your memories change while the question is open, nothing is
+deleted and Station shows you the new list.
+
+If Station can’t confirm the result, choose **Delete** again to retry the
+same request. Once Station removes the selected private memory, you can’t
+restore it. New chats, search and recall no longer use that record. Station
+overwrites its text, search entries and review in its own files. If a file is
+in use, Station finishes cleanup later. A marker remains without the text.
+
+Deleting a saved memory leaves your chats in place. Deleting a chat or
+clearing its history removes its words from chat search. To remove a memory
+you saved separately, delete it in **Your saved memories**.
+
+Station can't take back what has already left the memory:
+
+- Chats that already used the memory keep what they wrote.
+- Backups can still hold a copy.
+- A connected Neo4j graph can still hold a copy.
 
 On an answer with a recorded context receipt, the lock indicates private
 memory and the folder indicates project sources. Expand **Added context**
@@ -607,7 +625,8 @@ Known limits:
   more, still marked as background.
 - **Other people's sessions.** The brief follows the person a session belongs
   to. A session another person started on this Station gets no brief from your
-  memory, and Station does not yet brief them from theirs.
+  memory, and Station does not yet brief them from theirs. Station also
+  leaves out your private memory when others can read the answer.
 - **Surface accumulation.** Station does not run Surface's projection (it needs
   custody records Station does not hold), so a conflict is found by comparing
   claims in the same subject and property. The Kit reports these as
@@ -992,7 +1011,7 @@ deleted. This means
 `./station knowledge search`/`search_knowledge` and the K3 index cover past conversations the same
 way they cover any other root: no separate "search my chat history" surface to learn.
 
-Two things make this root different from a personal or project store:
+Three things make this root different from a personal or project store:
 
 - **Read-only.** `root:conversations` is a derived projection, not somewhere you write new records.
   Every mutation (create/update/link/etc.) is rejected — the CLI/API surfaces this as an HTTP 405,
@@ -1001,6 +1020,10 @@ Two things make this root different from a personal or project store:
   automatically appear in search results — run `./station knowledge reindex --root=root:conversations`
   (or a plain `./station knowledge reindex`, which covers every root) after conversations you want to
   find have happened.
+- **Deleting is not.** Deleting a chat, or clearing its history, also overwrites its title and words
+  in the index, whether the setting is on or off. If something else is using the index at that
+  moment, search no longer shows them, and Station removes them shortly after, or at its next start.
+  A connected Neo4j graph can still hold a copy.
 
 See [docs/design/knowledge-foundation.md](../design/knowledge-foundation.md)'s "Derived read-only
 roots" note for the implementation detail (canonical source, the `READ_ONLY` error code, and how
@@ -1032,13 +1055,14 @@ adapter instead of the create action.
 
 **Connecting an Obsidian Kit store.** For ordinary notes, use [Markdown folders](#search-a-live-folder-or-obsidian-vault). For a writable Kit store, connect a vault
 you already keep in Obsidian, via **Connect a writable Obsidian store** (with Scoped recall off, **Connect an existing Obsidian vault instead**). This is only
-offered until you have a writable personal store. Enter the vault's path, then run "Validate" before "Connect" becomes available. Validation
-checks that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
+offered until you have a writable personal store. Enter the vault's path, then choose **Check folder** before **Connect** becomes available. The check
+confirms that the path exists, is a directory, and looks like a real vault (it has an `.obsidian/`
 folder, or is simply non-empty). An honest failure — a missing path, a path that isn't a directory,
 or an empty directory with no `.obsidian/` marker — is shown as a named error with the real reason
-(e.g. "storeRoot is an empty directory with no .obsidian/ vault marker"), never a generic "something
-went wrong" message and never silently creates a fresh store instead. Only once
-validation reports success does "Connect" register the vault as your personal knowledge store.
+(e.g. "This folder is empty. Choose your Obsidian vault."), never a generic "something
+went wrong" message and never silently creates a fresh store instead. The answer
+takes the place of the hint under the path. Only after a good check does **Connect** register the
+vault as your personal knowledge store.
 
 **Changing a registered store is not migration.** The current registry contract has separate
 create and deregister operations but no atomic replace operation. Settings therefore does not offer
@@ -1324,7 +1348,7 @@ The plugin deliberately keeps the two-layer authority boundary visible:
 
 It shows personal roots plus roots for the active project only. Root choice stays explicit, so the
 surface does not invent an automatic recall-routing policy. If there is no relevant root, it links
-to `Settings → Knowledge` instead of showing an empty successful graph. A graph failure and a
+to `Settings → Your knowledge` instead of showing an empty successful graph. A graph failure and a
 canonical-record failure remain distinct visible errors.
 
 From the repository root, build and install it like the other examples:
@@ -1658,6 +1682,8 @@ Those require their own configured service or device observation.
 
 
 ## Reviewed learning lifecycle
+
+Lessons need a Station on Mac or Linux. On Windows, Station doesn't offer them.
 
 With **Learning lifecycle review** enabled, open a done Task and find
 **Lessons for the Project**. Choose **Review as learning** on a standing

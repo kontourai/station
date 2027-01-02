@@ -22,9 +22,11 @@ import {
   modelChoiceKey,
   visibleModelChoices,
 } from '../../settings/modelPickerSelection';
-import type {
-  ModelProviderOption,
-  SelectableModel,
+import {
+  type ModelProviderOption,
+  modelDisplayLabel,
+  modelListLabels,
+  type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { Button } from '../Button';
 import {
@@ -38,10 +40,10 @@ import {
 } from '../icons/Glyph';
 import { ModelIcon } from '../icons/ModelIcon';
 import { ModelRuntimeOptionFields } from '../ModelRuntimeOptionFields';
-import { useWarningVisibility } from '../notifications/hidden-warnings';
-import { Empty, FilteredEmpty, SkeletonList } from '../state';
+import { FilteredEmpty, SkeletonList } from '../state';
 import { ModelCatalogUnavailableState } from './ModelCatalogUnavailableState';
 import { ModelPickerDialogFrame } from './ModelPickerDialogFrame';
+import { StaleModelCatalogNote } from './StaleModelCatalogNote';
 import './SessionModelPicker.css';
 
 const FavoriteGlyph = glyph(
@@ -116,6 +118,7 @@ function moveModelFocus(
 
 const ModelRow = memo(function ModelRow({
   model,
+  name,
   active,
   favorite,
   onChoose,
@@ -123,6 +126,8 @@ const ModelRow = memo(function ModelRow({
   onMoveFocus,
 }: {
   model: SelectableModel;
+  /** Its name in this list (`modelListLabels`). */
+  name: string;
   active: boolean;
   favorite: boolean;
   onChoose: (model: SelectableModel) => void;
@@ -133,8 +138,8 @@ const ModelRow = memo(function ModelRow({
   ) => void;
 }) {
   const favoriteTarget = model.providerName
-    ? `${model.name} (${model.providerName})`
-    : model.name;
+    ? `${name} (${model.providerName})`
+    : name;
   return (
     <div className="session-model-picker__model-row">
       <button
@@ -157,7 +162,7 @@ const ModelRow = memo(function ModelRow({
         }
       >
         <ModelIcon model={model} />
-        <span className="session-model-picker__model-name">{model.name}</span>
+        <span className="session-model-picker__model-name">{name}</span>
         <small>
           {[model.engineName, model.providerName, model.stationName]
             .filter(Boolean)
@@ -204,50 +209,6 @@ const ModelRow = memo(function ModelRow({
     </div>
   );
 });
-
-/**
- * The retained catalog's notice. Hidden, it stays hidden for this catalog
- * until the models it holds change; a confirmed refresh forgets the choice.
- */
-function StaleModelCatalogNote({
-  stale,
-  catalog,
-  catalogName,
-  modelKeys,
-}: {
-  stale: boolean;
-  catalog: string;
-  catalogName?: string;
-  modelKeys: readonly string[];
-}) {
-  const { hidden, onHide } = useWarningVisibility(
-    `model-catalog:${catalog}`,
-    stale
-      ? {
-          label: catalogName
-            ? `Models for ${catalogName} could not be refreshed`
-            : 'Models could not be refreshed',
-          fingerprint: JSON.stringify([catalog, [...modelKeys].sort()]),
-        }
-      : null,
-  );
-  if (!stale || hidden) return null;
-  return (
-    <Empty
-      className="session-model-picker__state"
-      variant="compact"
-      label="Model data could not be refreshed"
-      description="Existing models, if shown, may be out of date."
-      action={
-        onHide && (
-          <Button variant="ghost" size="sm" onClick={onHide}>
-            Hide until it changes
-          </Button>
-        )
-      }
-    />
-  );
-}
 
 export function formatContextWindow(tokens: number): string {
   return tokens >= 1_000_000
@@ -576,12 +537,14 @@ export function SessionModelPicker({
     }),
     [],
   );
+  const nameOf = useMemo(() => modelListLabels(models), [models]);
   const renderModelRow = (model: SelectableModel) => {
     const key = modelChoiceKey(model, currentProviderId);
     return (
       <ModelRow
         key={JSON.stringify([model.executionAgentId, key])}
         model={model}
+        name={nameOf(model)}
         active={model === selectedModel}
         favorite={favoriteKeys.has(key)}
         {...stableRowActions}
@@ -685,6 +648,7 @@ export function SessionModelPicker({
         <>
           {scopedModels.length > 0 && (
             <StaleModelCatalogNote
+              className="session-model-picker__state"
               stale={stale}
               catalog={
                 currentProviderId ?? currentExecutionAgentId ?? 'station'
@@ -875,7 +839,7 @@ export function SessionModelPicker({
                         <ModelIcon model={selectedModel} size={28} />
                         <div>
                           <small>Current model</small>
-                          <strong>{selectedModel.name}</strong>
+                          <strong>{nameOf(selectedModel)}</strong>
                         </div>
                       </div>
                       {hasRuntimeOptions && onRuntimeOptionChange ? (
@@ -886,7 +850,7 @@ export function SessionModelPicker({
                           agentEngineScoped={agentEngineScoped}
                           effortSource={
                             isMobile && agentEngineScoped
-                              ? selectedModel.name
+                              ? nameOf(selectedModel)
                               : undefined
                           }
                           capabilities={capabilities}
@@ -934,7 +898,7 @@ export function SessionModelPicker({
             {isMobile
               ? 'Applies from your next message. New chats start from your defaults in Settings.'
               : conversationFooter.newChatDefaultModel
-                ? `Default for new chats · ${conversationFooter.newChatDefaultModel}`
+                ? `Default for new chats · ${modelDisplayLabel(conversationFooter.newChatDefaultModel, models)}`
                 : 'New chats use the Agent default'}
           </span>
           <a

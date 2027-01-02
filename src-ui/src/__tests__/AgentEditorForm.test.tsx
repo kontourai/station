@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { AgentEditorForm } from '../views/AgentEditorForm';
+import { formFromAgent } from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
 
 let agentConnections: any[] = [];
@@ -344,7 +345,7 @@ describe('AgentEditorForm', () => {
     expect(field.readOnly).toBe(true);
   });
 
-  test('codex-bound agent with authored skills shows the Skills tab in a read-only validation state naming the engine', () => {
+  test('codex-bound agent with authored skills says they are not looked up, and keeps the Skills tab open', () => {
     agentConnections = [
       {
         id: 'codex',
@@ -375,10 +376,13 @@ describe('AgentEditorForm', () => {
     );
 
     expect(screen.getByText('writing')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add skill' })).toBeNull();
+    // Codex can still call a skill with "/", so skills are added and removed
+    // here as on any engine; the sentence says what does not happen.
+    expect(screen.getByRole('button', { name: 'Add skill' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove writing' })).toBeTruthy();
     const banner = screen.getByRole('status');
-    expect(banner.textContent).toContain(
-      "Codex can't receive skills from Station",
+    expect(banner.textContent).toBe(
+      "Codex can't look up your skills by itself. You can still call one with /.",
     );
   });
 
@@ -524,27 +528,27 @@ describe('AgentEditorForm', () => {
         status: 'ready',
       },
     ];
-    const form = createForm({
-      execution: {
-        agentConnectionId: 'claude',
-        modelConnectionId: '',
-        runtimeOptions: {},
-      },
-    });
-
-    render(
+    const agent = {
+      slug: 'writer',
+      name: 'Writer',
+      execution: { agentConnectionId: 'claude' },
+    };
+    const view = (form: AgentFormData) => (
       <NavigationProvider>
         <AgentEditorForm
           {...baseProps({ form, agentConnections, tab: 'skills' })}
         />
-      </NavigationProvider>,
+      </NavigationProvider>
     );
-
+    const { rerender } = render(view(formFromAgent(agent)));
     expect(screen.getByRole('button', { name: 'Add skill' })).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
     expect(
-      screen.getByText('This engine connection supplies 2 default skills.'),
+      screen.getByText(/Inherits from the engine connection · a, b/),
     ).toBeTruthy();
+    expect(screen.queryByText('No skills attached')).toBeNull();
+    rerender(view(formFromAgent({ ...agent, skills: [] })));
+    expect(screen.queryByText(/Inherits from/)).toBeNull();
+    expect(screen.getByText('No skills attached')).toBeTruthy();
   });
 
   // DESIGN.md §3.2 Y2 — nothing on a CLI agent's page may contradict the

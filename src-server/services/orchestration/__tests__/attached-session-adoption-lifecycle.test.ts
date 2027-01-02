@@ -63,6 +63,7 @@ function fixture(provider: 'claude' | 'codex' = 'claude') {
   const deps: AttachedSessionAdoptionDeps = {
     adapterRegistry: { get: () => adapter },
     logger: { warn: () => {} },
+    canAdoptSession: () => true,
     canReadSessionForCommand: () => true,
     tenantContextFor: () => undefined,
     liveSessions: () => [],

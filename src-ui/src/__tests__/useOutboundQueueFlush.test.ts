@@ -5,7 +5,15 @@
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { createElement, StrictMode } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  onTestFinished,
+  vi,
+} from 'vitest';
 import {
   conversationCapabilitiesFromAuthority,
   type StationConnection,
@@ -47,6 +55,7 @@ vi.mock('../hooks/useActiveChatSessions', () => ({
 
 import { projectOutboundQueueEntries } from '../hooks/outboundQueueProjection';
 import { useOutboundQueueFlush } from '../hooks/useOutboundQueueFlush';
+import { publishStationAnswers } from '../lib/stationOnline';
 
 describe('useOutboundQueueFlush', () => {
   function target(id: string): StationConnection {
@@ -454,7 +463,11 @@ describe('useOutboundQueueFlush', () => {
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
-  it.each(['inbox_key_conflict', 'client_turn_input_conflict'])(
+  it.each([
+    'inbox_key_conflict',
+    'client_turn_input_conflict',
+    'chat-part-somebody-elses',
+  ])(
     'holds a definitive %s steer conflict as not sent instead of automatically retrying',
     async (code) => {
       let stored: unknown;
@@ -1502,6 +1515,19 @@ describe('useOutboundQueueFlush', () => {
     );
     // Held rows are the queue's to send while this app lives.
     expect(sendMessage).not.toHaveBeenCalled();
+    const network = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      await act(async () => {
+        publishStationAnswers(false);
+        publishStationAnswers(true);
+        await vi.dynamicImportSettled();
+      });
+      expect((await outboundDispatch.snapshot())[0]?.heldBy).toBeDefined();
+      expect(sendMessage).not.toHaveBeenCalled();
+    } finally {
+      network.mockRestore();
+      publishStationAnswers(true);
+    }
     activeChatsStore.updateChat('session-1', {
       queuedMessages: [],
       queuedMessageMetadata: [],
@@ -1530,6 +1556,86 @@ describe('useOutboundQueueFlush', () => {
       });
     }
     const longAgo = Date.now() - 10 * 60_000;
+
+    it.each(['ready', 'hidden', 'access in doubt'] as const)(
+      'sends once when Station answers without internet and the queue is available (%s)',
+      async (state) => {
+        const network = vi
+          .spyOn(navigator, 'onLine', 'get')
+          .mockReturnValue(false);
+        const visibility = vi
+          .spyOn(document, 'visibilityState', 'get')
+          .mockReturnValue('visible');
+        publishStationAnswers(false);
+        onTestFinished(() => {
+          network.mockRestore();
+          visibility.mockRestore();
+          settleAccessDoubt('');
+          publishStationAnswers(true);
+        });
+        storedRows([]);
+        await outboundDispatch.enqueue({
+          clientTurnId: 'local-recovery',
+          sessionId: 'session-1',
+          conversationId: 'session-1',
+          agentSlug: 'codex',
+          content: 'send when the local Station returns',
+        });
+        sendMessage.mockResolvedValue({
+          kind: 'accepted',
+          providerTurnId: 'local-turn',
+        });
+        const view = renderHook(() => useOutboundQueueFlush('http://api.test'));
+        try {
+          await waitFor(() =>
+            expect(
+              activeChatsStore.getSnapshot()['session-1']
+                ?.outboundQueuedTurns?.[0]?.clientTurnId,
+            ).toBe('local-recovery'),
+          );
+          expect(sendMessage).not.toHaveBeenCalled();
+          await act(async () => {
+            if (state === 'hidden') {
+              visibility.mockReturnValue('hidden');
+              document.dispatchEvent(new Event('visibilitychange'));
+            }
+            if (state === 'access in doubt') raiseAccessDoubt();
+            publishStationAnswers(true);
+            await vi.dynamicImportSettled();
+          });
+          if (state !== 'ready') {
+            expect(sendMessage).not.toHaveBeenCalled();
+            expect((await outboundDispatch.snapshot())[0]?.status).toBe(
+              'pending',
+            );
+            act(() => {
+              if (state === 'hidden') {
+                visibility.mockReturnValue('visible');
+                document.dispatchEvent(new Event('visibilitychange'));
+              } else settleAccessDoubt('');
+            });
+          }
+          await waitFor(async () =>
+            expect(await outboundDispatch.snapshot()).toMatchObject([
+              {
+                clientTurnId: 'local-recovery',
+                status: 'accepted',
+                providerTurnId: 'local-turn',
+              },
+            ]),
+          );
+          await act(async () => {
+            network.mockReturnValue(true);
+            window.dispatchEvent(new Event('online'));
+            await vi.dynamicImportSettled();
+          });
+          expect(sendMessage).toHaveBeenCalledTimes(1);
+          expect(sendMessage.mock.calls[0]?.[6]).toBe('local-recovery');
+        } finally {
+          view.unmount();
+        }
+      },
+    );
 
     it("the restored queue takes back a held copy before the flush could send it, so the queue's edit is the only sender", async () => {
       storedRows([
@@ -1695,6 +1801,26 @@ describe('useOutboundQueueFlush', () => {
       }
     });
 
+    it('goes on without internet while the Station answers, as one on this computer does', async () => {
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+      vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+      await orphanedLiveRow();
+      getTurnDelivery.mockRejectedValue(new Error('lookup unavailable'));
+      const view = renderHook(() => useOutboundQueueFlush('http://api.test'));
+      try {
+        await settleImports();
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(2_000);
+        });
+        await settleImports();
+        expect(getTurnDelivery).toHaveBeenCalledTimes(2);
+      } finally {
+        view.unmount();
+        await settleImports();
+        vi.useRealTimers();
+      }
+    });
+
     it.each([
       'hidden',
       'browser offline',
@@ -1712,6 +1838,9 @@ describe('useOutboundQueueFlush', () => {
           () => visibility,
         );
         vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+        // The network is all that is left to go by.
+        publishStationAnswers(false);
+        onTestFinished(() => publishStationAnswers(true));
         await orphanedLiveRow();
         getTurnDelivery.mockRejectedValue(new Error('lookup unavailable'));
         const view = renderHook(() => useOutboundQueueFlush('http://api.test'));
@@ -1825,6 +1954,9 @@ describe('useOutboundQueueFlush', () => {
           () => visibility,
         );
         vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+        // The network is all that is left to go by.
+        publishStationAnswers(false);
+        onTestFinished(() => publishStationAnswers(true));
         await orphanedLiveRow();
         let failLookup!: (error: Error) => void;
         let answerLookup = false;

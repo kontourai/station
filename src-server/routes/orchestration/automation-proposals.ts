@@ -25,8 +25,10 @@
 
 import {
   AUTOMATION_PROPOSAL_LIMITS,
+  type AutomationAction,
   type AutomationProposal,
   type AutomationProposalRefusalCode,
+  type AutomationRuleChatRefusal,
   isGitHubWebhookOnlyEventType,
 } from '@kontourai/station-contracts/automation';
 import { type Context, Hono } from 'hono';
@@ -61,6 +63,7 @@ import {
   GitHubNewItemsPreviewDisabled,
   githubAutomationObservationsPreviewEnabled,
 } from '../../services/automation/github-poll.js';
+import { RULE_CHAT_REFUSAL_COPY } from '../../services/automation/owners-chat.js';
 import type { SteppedEngineCheck } from '../../services/automation/stepped-engine.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
@@ -69,7 +72,7 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 import { errorMessage } from '../../utils/error-message.js';
-import type { AgentSchedulePerson } from './agent-schedule.js';
+import { type AgentSchedulePerson, personMayEnd } from './agent-schedule.js';
 
 const MAX_BODY_BYTES = 32 * 1024;
 const NO_STORE = { 'Cache-Control': 'no-store' };
@@ -151,6 +154,11 @@ export interface AutomationProposalRoutesDeps {
   /** Verified session IDs belonging to a conversation, for `post-to-thread` scoping. */
   conversationSessionIds?(conversationId: string): readonly string[];
   /**
+   * Why a rule may not write into the chat it names (`ruleChatRefusal`).
+   * Absent, Station cannot tell, and no such rule is proposed or created.
+   */
+  ruleChatRefusal?(threadId: string): AutomationRuleChatRefusal | undefined;
+  /**
    * #5869: whether a rule's Agent runs on an engine that may run a rule in
    * steps. Absent, no stepped rule is proposed or created.
    */
@@ -183,6 +191,9 @@ class FeaturePreviewConfirmRefusal extends Error {
     this.name = 'FeaturePreviewConfirmRefusal';
   }
 }
+
+/** The rule would write into a chat it may not; nothing is created. */
+class RuleChatRefusedError extends Error {}
 
 /** A recorded binding no longer holds; nothing is created or enabled. */
 class BindingChangedError extends Error {
@@ -217,6 +228,14 @@ export function createAutomationProposalRoutes(
     return answer && answer.supported === false
       ? answer.message
       : 'Station cannot tell right now which engine this rule’s Agent runs on, so it cannot run in steps. Try again.';
+  };
+  /** Why a rule may not write into the chat it names, in words. */
+  const chatRefused = (action: AutomationAction): string | undefined => {
+    if (action.kind !== 'post-to-thread') return undefined;
+    const refused = deps.ruleChatRefusal
+      ? deps.ruleChatRefusal(action.threadId)
+      : 'chat-unknown';
+    return refused && RULE_CHAT_REFUSAL_COPY[refused];
   };
   const refusal = (
     c: Context,
@@ -412,6 +431,11 @@ export function createAutomationProposalRoutes(
         if (capRefusal) return capRefusal;
       }
       if (result.kind === 'rule') {
+        const refused = chatRefused(result.rule.action);
+        if (refused)
+          return refusal(c, 'automation_proposal_exceeds_authority', refused);
+      }
+      if (result.kind === 'rule') {
         const refusal =
           newItemsRefusal(c, result.rule.match.type) ??
           capabilityPreviewRefusal(c, {
@@ -509,6 +533,7 @@ export function createAutomationProposalRoutes(
   /** The person and the conversation's proposal a request names, or a refusal. */
   const personProposal = (
     c: Context,
+    need: 'mutate' | 'end',
   ):
     | { person: AgentSchedulePerson; proposal: AutomationProposal }
     | Response => {
@@ -526,7 +551,10 @@ export function createAutomationProposalRoutes(
     const person = deps.person(c);
     const proposal = deps.store?.proposal(c.req.param('proposalId') ?? '');
     if (
-      !person?.mayMutate(conversationId) ||
+      !person ||
+      !(need === 'end'
+        ? personMayEnd(person, conversationId)
+        : person.mayMutate(conversationId)) ||
       !proposal ||
       proposal.conversationId !== conversationId ||
       deps.hosted
@@ -552,7 +580,7 @@ export function createAutomationProposalRoutes(
   app.post(
     '/agent-schedule/:conversationId/automation-proposals/:proposalId/decline',
     (c) => {
-      const found = personProposal(c);
+      const found = personProposal(c, 'end');
       if (found instanceof Response) return found;
       // Only from `open`: a Confirm that already claimed it wins.
       const declined = deps.store!.transition(
@@ -569,7 +597,7 @@ export function createAutomationProposalRoutes(
   app.post(
     '/agent-schedule/:conversationId/automation-proposals/:proposalId/confirm',
     async (c) => {
-      const found = personProposal(c);
+      const found = personProposal(c, 'mutate');
       if (found instanceof Response) return found;
       const { proposal, person } = found;
       const store = deps.store!;
@@ -702,6 +730,9 @@ export function createAutomationProposalRoutes(
             throw new BindingChangedError(binding);
         }
         assertGitHubNewItemsPreview(eventType, deps.newItemsPreview);
+        const refused =
+          proposal.kind === 'rule' && chatRefused(proposal.rule.action);
+        if (refused) throw new RuleChatRefusedError(refused);
         if (
           deps.observationsPreview &&
           ((proposal.kind === 'source' &&
@@ -737,6 +768,12 @@ export function createAutomationProposalRoutes(
           return c.json(error.body, 404, NO_STORE);
         if (error instanceof BindingChangedError)
           return bindingChanged(c, error.message);
+        if (error instanceof RuleChatRefusedError)
+          return refusal(
+            c,
+            'automation_proposal_exceeds_authority',
+            error.message,
+          );
         throw error;
       }
       let untrustedAtConfirm: boolean;
@@ -796,6 +833,12 @@ export function createAutomationProposalRoutes(
           return c.json(error.body, 404, NO_STORE);
         if (error instanceof BindingChangedError)
           return bindingChanged(c, error.message);
+        if (error instanceof RuleChatRefusedError)
+          return refusal(
+            c,
+            'automation_proposal_exceeds_authority',
+            error.message,
+          );
         if (error instanceof AutomationValidationError)
           return c.json(
             {
@@ -840,6 +883,8 @@ export function createAutomationProposalRoutes(
           if (error instanceof BindingChangedError)
             enableRefusal =
               'The reviewed Agent or its Project access changed before activation.';
+          if (error instanceof RuleChatRefusedError)
+            enableRefusal = error.message;
           deps.logger.warn('confirmed automation was created but not enabled', {
             proposalId: proposal.id,
             error: errorMessage(error),

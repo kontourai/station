@@ -39,7 +39,7 @@ const unrelated: Plugin = {
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
     };
     for (const name of [

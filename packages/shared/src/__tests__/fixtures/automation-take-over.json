@@ -1,0 +1,42 @@
+{
+  "ownerPermissions": { "maySetUp": true, "mayTakeOver": true },
+  "limitedPermissions": { "maySetUp": true, "mayTakeOver": false },
+  "automation_running": {
+    "status": 409,
+    "body": {
+      "success": false,
+      "code": "automation_running",
+      "error": "Job 'digest' is running. Take it over when it is done."
+    }
+  },
+  "automation_agent_unknown": {
+    "status": 409,
+    "body": {
+      "success": false,
+      "code": "automation_agent_unknown",
+      "error": "It writes in somebody else's chat, and Station can't tell which Agent answers there. Create it again as your own.",
+      "persisted": false
+    }
+  },
+  "automation_owner_only": {
+    "status": 403,
+    "body": {
+      "success": false,
+      "code": "automation_owner_only",
+      "error": "Only this Station's owner can do this: an automation runs an Agent, and an Agent answers only its owner.",
+      "persisted": false
+    }
+  },
+  "insufficient_scope": {
+    "status": 403,
+    "body": { "error": { "code": "insufficient_scope" } }
+  },
+  "station_owner_only": {
+    "status": 403,
+    "body": {
+      "success": false,
+      "code": "station_owner_only",
+      "error": "This is for this Station's owner."
+    }
+  }
+}

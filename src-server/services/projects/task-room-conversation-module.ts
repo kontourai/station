@@ -4,8 +4,14 @@ import {
   type CanonicalRuntimeEvent,
   isDeferredRetriableTurnError,
 } from '@kontourai/station-contracts/runtime-events';
-import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
-import type { TaskRoomWorkRecord } from '@kontourai/station-contracts/task-room-work';
+import {
+  type TaskRecord,
+  taskStatusLabel,
+} from '@kontourai/station-contracts/task-graph';
+import type {
+  TaskRoomContextSnapshot,
+  TaskRoomWorkRecord,
+} from '@kontourai/station-contracts/task-room-work';
 import {
   INTERNAL_SESSION_READ_SCOPE,
   type SessionReadAuthority,
@@ -15,8 +21,10 @@ import {
   type ProjectTaskRoomRuntime,
   TaskRoomAnswerUnavailableError,
 } from '../orchestration/project-task-room-runtime.js';
+import type { TaskConversation } from './conversation-for-agent.js';
 import { ReceiverExecutionRefusal } from './project-contribution-service.js';
-import type { TaskGraphService } from './task-graph-service.js';
+import type { ChangeAuthor } from './task-change-author.js';
+import type { AuthoredTaskGraph } from './task-graph-service.js';
 import type {
   TaskRoomInvocationAdmission,
   TaskRoomWorkModule,
@@ -24,7 +32,8 @@ import type {
 } from './task-room-work-module.js';
 
 interface Dependencies {
-  graph: Pick<TaskGraphService, 'startTaskRoomWork'>;
+  graph: Pick<AuthoredTaskGraph, 'by'>;
+  authorOf(request: Request): ChangeAuthor;
   readAgentLabel?(agentId: string): Promise<string | undefined>;
   work: TaskRoomWorkModule;
   room(): ProjectTaskRoomRuntime | undefined;
@@ -35,8 +44,13 @@ interface Dependencies {
   ): Promise<TaskRoomWorkScope | undefined>;
   sessions: Pick<
     OrchestrationService,
-    'readSession' | 'sessionQueries' | 'currentConversationSessionId'
+    | 'readSession'
+    | 'sessionQueries'
+    | 'currentConversationSessionId'
+    | 'readByOthers'
   >;
+  /** Whether anybody besides the Station's owner may read this Task now. */
+  readByOthers?(taskId: string): boolean;
   readBinding(
     sessionId: string,
   ): { taskId: string; projectId: string } | undefined | null;
@@ -136,10 +150,46 @@ export class TaskRoomConversationModule {
     if (binding) await this.reconcile(binding.taskId);
   }
 
+  /**
+   * An agent was just started for the Task, with every check that takes. So
+   * the Task moves off "To do" here and by itself: it is at work whether or
+   * not the shared history can be reached now. Answers the Task it moved.
+   */
+  async started(
+    task: { taskId: string; taskCreatedAt: string; agentId: string },
+    request: Request,
+  ): Promise<TaskRecord | undefined> {
+    const started = await this.deps.graph
+      .by(this.deps.authorOf(request))
+      .startTaskRoomWork(task.taskId, task.taskCreatedAt, task.agentId);
+    return started.changed ? started.task : undefined;
+  }
+
   async recorded(
     record: TaskRoomWorkRecord,
     request: Request,
     principal: PrincipalRef,
+    moved?: TaskRecord,
+  ): Promise<void> {
+    // A start whose outcome is unclear may be at work as well.
+    const [late] = await Promise.allSettled([
+      moved ?? this.started(record, request),
+    ]);
+    await this.shareRequest(
+      record,
+      request,
+      principal,
+      late.status === 'fulfilled' ? late.value : undefined,
+    );
+    if (late.status === 'rejected') throw late.reason;
+  }
+
+  /** The request, and the move it caused, in the Task's shared history. */
+  private async shareRequest(
+    record: TaskRoomWorkRecord,
+    request: Request,
+    principal: PrincipalRef,
+    started: TaskRecord | undefined,
   ): Promise<void> {
     await this.waitForPublication(record.taskId);
     const scope = await this.deps.authorize(record.taskId, request, principal);
@@ -156,31 +206,15 @@ export class TaskRoomConversationModule {
         : {}),
       text: `**@${(await this.deps.readAgentLabel?.(record.agentId)) ?? record.agentId}** ${record.prompt}`,
     });
-    const current = await this.deps.authorize(
-      record.taskId,
-      request,
-      principal,
-    );
-    if (
-      !current ||
-      current.taskCreatedAt !== record.taskCreatedAt ||
-      current.projectId !== scope.projectId ||
-      current.requesterId !== scope.requesterId
-    )
-      return;
-    const started = await this.deps.graph.startTaskRoomWork(
-      record.taskId,
-      record.taskCreatedAt,
-    );
-    if (started.changed)
+    if (started)
       await room.message({
         taskId: record.taskId,
         request,
         expectedTaskCreatedAt: record.taskCreatedAt,
-        proposalId: `room-status:${record.taskId}:${started.task.updatedAt}`,
-        occurredAt: started.task.updatedAt,
+        proposalId: `room-status:${record.taskId}:${started.updatedAt}`,
+        occurredAt: started.updatedAt,
         correlationId: 'room-status',
-        text: `Status → ${taskStatusLabel(started.task.status)}`,
+        text: `Status → ${taskStatusLabel(started.status)}`,
       });
   }
 
@@ -229,7 +263,53 @@ export class TaskRoomConversationModule {
       expectedTaskCreatedAt: input.taskCreatedAt,
       correlationId: `room-thread:${input.sessionId}`,
     });
-    return result.kind === 'committed' || result.kind === 'duplicate';
+    // The number is this reply's own, and its text was compared before the
+    // turn. A line that stands there already differs only in the time this
+    // repeat was stamped with: it is the one.
+    return (
+      result.kind === 'committed' ||
+      result.kind === 'duplicate' ||
+      (result.kind === 'rejected' && result.reason === 'idempotency-conflict')
+    );
+  }
+
+  async conversation(
+    taskId: string,
+    request: Request,
+    principal: PrincipalRef,
+  ): Promise<TaskConversation | undefined> {
+    // The personal transcript must never be copied into shared inference.
+    if (this.deps.readByOthers?.(taskId) !== false) return;
+    const scope = await this.deps.authorize(taskId, request, principal);
+    if (!scope) return;
+    const written = await this.deps.room()?.writtenMessages({
+      taskId,
+      request,
+      projectId: scope.roomProjectId,
+      taskCreatedAt: scope.taskCreatedAt,
+    });
+    if (!written) return;
+    const requests = await this.deps.work.list(taskId, () =>
+      this.deps.authorize(taskId, request, principal),
+    );
+    if (
+      requests.kind !== 'available' ||
+      this.deps.readByOthers?.(taskId) !== false
+    )
+      return;
+    const questions = new Map(
+      requests.records.map((record) => [
+        `room-request:${record.operationId}:${record.requesterId}`,
+        record.sessionId,
+      ]),
+    );
+    return {
+      ...written,
+      messages: written.messages.map(({ sessionId, ...message }) => {
+        const threadId = sessionId ?? questions.get(message.id);
+        return { ...message, ...(threadId ? { threadId } : {}) };
+      }),
+    };
   }
 
   async admission(
@@ -238,6 +318,7 @@ export class TaskRoomConversationModule {
       taskCreatedAt: string;
       sessionId: string;
       operationId: string;
+      context?: TaskRoomContextSnapshot;
     },
     request: Request,
     principal: PrincipalRef,
@@ -250,6 +331,13 @@ export class TaskRoomConversationModule {
     );
     if (!admitted || admitted.taskCreatedAt !== input.taskCreatedAt)
       return undefined;
+    // It began while only its owner could read, so it still holds what is
+    // private to them. Now others read here: a new question starts afresh.
+    const heldForOwnerAlone = () =>
+      this.deps.readByOthers?.(input.taskId) === true &&
+      !this.deps.sessions.readByOthers(input.sessionId);
+    if (heldForOwnerAlone()) return undefined;
+    let includesHistory = false;
     const recheck = async () => {
       const current = await this.deps.authorize(
         input.taskId,
@@ -274,6 +362,10 @@ export class TaskRoomConversationModule {
       const binding = this.deps.readBinding(input.sessionId);
       if (
         !current ||
+        heldForOwnerAlone() ||
+        (includesHistory &&
+          (this.deps.readByOthers?.(input.taskId) !== false ||
+            this.deps.sessions.readByOthers(input.sessionId))) ||
         current.taskCreatedAt !== admitted.taskCreatedAt ||
         current.projectId !== admitted.projectId ||
         current.roomProjectId !== admitted.roomProjectId ||
@@ -300,14 +392,20 @@ export class TaskRoomConversationModule {
         );
     };
     const releasePublication = this.holdPublication(input.taskId);
-    let clientTurnId: string;
+    let receipt: Awaited<ReturnType<TaskRoomWorkModule['admitReply']>>;
     try {
       await this.waitForPublication(input.taskId);
       await recheck();
-      clientTurnId = await this.deps.work.admitReply({
+      const conversation =
+        input.context && !this.deps.sessions.readByOthers(input.sessionId)
+          ? await this.conversation(input.taskId, request, principal)
+          : undefined;
+      receipt = await this.deps.work.admitReply({
         ...input,
         scope: admitted,
+        ...(conversation ? { conversation } : {}),
       });
+      includesHistory = receipt.includesHistory;
       await recheck();
     } catch (error) {
       releasePublication();
@@ -316,7 +414,19 @@ export class TaskRoomConversationModule {
     return {
       releasePublication,
       expectedSessionId: input.sessionId,
-      clientTurnId,
+      clientTurnId: receipt.clientTurnId,
+      appendix: receipt.appendix,
+      includesPlan: receipt.includesPlan,
+      ...(input.context
+        ? {
+            delivered: () =>
+              this.deps.work.replyDelivered(
+                input.taskId,
+                input.sessionId,
+                receipt.clientTurnId,
+              ),
+          }
+        : {}),
       roomBinding: { projectId: admitted.roomProjectId, taskId: input.taskId },
       recheck,
     };

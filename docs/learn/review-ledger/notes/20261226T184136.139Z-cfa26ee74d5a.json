@@ -1,0 +1,7 @@
+{
+  "revision": "431003a2e07a7466144d2724ed0f7a3debfdf7ec",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reread the steps for reading chats without a connection: Clear stands below the line now.","inputs":["docs/user/getting-started.md","src-ui/src/views/settings/OfflineReadingSection.tsx"]}
+  ]
+}

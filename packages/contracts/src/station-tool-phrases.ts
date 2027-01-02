@@ -385,14 +385,6 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
     ({ args }) => quoted(text(args, 'name')) ?? 'a Board item',
   ),
   board_read: read(fixed('a Board')),
-  list_personal_boards: listed('personal Boards'),
-  get_personal_board: read(named('Board', 'slug', 'a personal Board')),
-  propose_personal_board: entry(
-    'Proposed',
-    'Proposing',
-    'Propose',
-    fixed('a personal Board'),
-  ),
   get_appearance: read(fixed('your appearance')),
   propose_appearance: entry(
     'Proposed',
@@ -713,6 +705,10 @@ const STATION_TOOL_PHRASES: Readonly<Record<string, PhraseEntry>> = {
       return `a ${wording.noun}`;
     },
   ),
+  declare_file: entry('Delivered', 'Delivering', 'Deliver', ({ args }) => {
+    const path = text(args, 'path');
+    return path?.split(/[\\/]/u).at(-1) || 'a file';
+  }),
   get_task_brief: read(fixed('the Task brief')),
   task_summary_update: entry(
     'Updated',

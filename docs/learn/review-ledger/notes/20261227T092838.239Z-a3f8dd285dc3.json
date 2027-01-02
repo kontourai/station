@@ -1,0 +1,13 @@
+{
+  "revision": "30ad2f0353a4cd0f25a622b30730eae490df3ef7",
+
+  "notes": [
+    {"path":"docs/design/portable-project-identity.md","note":"New Project keeps Create off, marks the Name field and promises no folder when a fresh list shows a Project of that name; with an old list the Station still decides at the press. Read this page's words on naming, creating and refusals: the taken name is still refused by the Station, and nothing here says when the button can be pressed.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"New Project keeps Create off, marks the Name field and promises no folder when a fresh list shows a Project of that name; with an old list the Station still decides at the press. Read this page's words on naming, creating and refusals: the taken name is still refused by the Station, and nothing here says when the button can be pressed.","inputs":["docs/guides/connections.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"New Project keeps Create off, marks the Name field and promises no folder when a fresh list shows a Project of that name; with an old list the Station still decides at the press. Read this page's words on naming, creating and refusals: the taken name is still refused by the Station, and nothing here says when the button can be pressed.","inputs":["docs/guides/starter-work.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"New Project keeps Create off, marks the Name field and promises no folder when a fresh list shows a Project of that name; with an old list the Station still decides at the press. Read this page's words on naming, creating and refusals: the taken name is still refused by the Station, and nothing here says when the button can be pressed.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx","src-ui/src/hooks/useNewProjectModalState.ts"]}
+  ]
+}

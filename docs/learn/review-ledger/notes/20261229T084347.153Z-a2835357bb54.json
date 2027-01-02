@@ -1,0 +1,7 @@
+{
+  "revision": "591fce0f7730ddd93ba4973b3353406a53919ab0",
+
+  "notes": [
+    {"path":"deploy/push-gateway/README.md","note":"Checked the gateway README against deploy/push-gateway/package.json after pinning @noble/curves 2.5.2 and @noble/hashes 2.5.1 to the root devDependencies. The README still says those two packages match the repository pins and does not name the old 2.5.0 versions. The parity test in apns-token.test.ts is unchanged. Focused gateway suite 142/142 passed on 591fce0f77.","inputs":["deploy/push-gateway/README.md","deploy/push-gateway/package.json"]}
+  ]
+}

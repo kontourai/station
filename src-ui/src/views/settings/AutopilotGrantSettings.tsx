@@ -25,13 +25,16 @@ import {
 } from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
+/** `endedWithMaker`: the device that turned it on lost the right to. */
+type ListedAutopilotGrant = AutopilotGrant & { endedWithMaker?: true };
+
 export const AUTOPILOT_DESCRIPTION =
   'Automatically approves routine requests for a limited time. Workspace and policy limits still apply.';
 
 export function useAutopilotStatus(canRead: boolean) {
   const authority = useHostRequestAuthorityScope();
   const grants = useQuery(
-    grantListQuery<AutopilotGrant>(
+    grantListQuery<ListedAutopilotGrant>(
       'autopilot',
       canRead ? authority : undefined,
     ),
@@ -40,7 +43,7 @@ export function useAutopilotStatus(canRead: boolean) {
   if (!authority || grants.isError) return 'Unavailable';
   if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
   if (grants.data.managedBlocked) return 'Managed';
-  return grants.data.data.length > 0 ? 'On' : 'Off';
+  return grants.data.data.some((grant) => !grant.endedWithMaker) ? 'On' : 'Off';
 }
 
 export function AutopilotGrantSettings() {
@@ -78,7 +81,7 @@ function AutopilotControls({
   const warningId = useId();
   const client = useQueryClient();
   const endpoint = grantEndpoint(authority, 'autopilot');
-  const list = grantListQuery<AutopilotGrant>('autopilot', authority);
+  const list = grantListQuery<ListedAutopilotGrant>('autopilot', authority);
   const grants = useQuery({ ...list, refetchInterval: 10_000 });
 
   const mutate = useMutation({
@@ -168,14 +171,19 @@ function AutopilotControls({
               ? 'All chats'
               : `Chat tree · ${grant.scope.rootConversationId}`}
           </h4>
-          <StatusChip tone="caution">
-            {formatAutopilotExpiry(grant.expiresAt)}
+          <StatusChip tone={grant.endedWithMaker ? 'neutral' : 'caution'}>
+            {grant.endedWithMaker
+              ? 'Ended'
+              : formatAutopilotExpiry(grant.expiresAt)}
           </StatusChip>
+          {grant.endedWithMaker && (
+            <p>The device that turned it on may no longer skip approvals.</p>
+          )}
           <Button
             disabled={mutate.isPending}
             onClick={() => mutate.mutate({ kind: 'revoke', id: grant.id })}
           >
-            Stop
+            {grant.endedWithMaker ? 'Remove' : 'Stop'}
           </Button>
         </section>
       ))}

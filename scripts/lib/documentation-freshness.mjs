@@ -14,6 +14,7 @@ import { releaseVersioningOutputsBetween } from './release-versioning-review.mjs
 import { bindingFile } from './review-binding.mjs';
 import {
   createReviewInputComparator,
+  isUnpinnedInternalTestInput,
   reviewDecisionChanged,
 } from './review-history.mjs';
 import {
@@ -384,7 +385,7 @@ function explanationCoordinate(value) {
     value.startsWith('/') ||
     value.split('#')[0].includes(':') ||
     value.split('/').includes('..') ||
-    /\b(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|lan|home\.arpa)(?![a-z0-9-]|\.[a-z0-9-])|(?:[a-z0-9-]+\.)?ts\.net|desktop-win)\b|brian(?:[-_.\s\u2013]|%20|%2d)*media|\b(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d/i.test(
+    /\b(?:localhost|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:internal|corp|local|lan|home\.arpa)(?![a-z0-9-]|\.[a-z0-9-])|(?:[a-z0-9-]+\.)?ts\.net)\b|\b(?:127|10|192\.168|169\.254|172\.(?:1[6-9]|2\d|3[01])|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.\d/i.test(
       value,
     ) ||
     /@[a-z0-9.-]+\.(?:com|net|org)\b/i.test(value) ||
@@ -817,6 +818,24 @@ export function resolveDocumentationFreshness({
         input === entry.path &&
         entry.kind === 'historical' &&
         release.changelogs.has(input)));
+  const docTextCache = new Map();
+  const readDocText = (docPath) => {
+    if (!docTextCache.has(docPath)) {
+      try {
+        docTextCache.set(
+          docPath,
+          reader.exists(docPath) ? reader.read(docPath).toString('utf8') : null,
+        );
+      } catch {
+        docTextCache.set(docPath, null);
+      }
+    }
+    return docTextCache.get(docPath);
+  };
+  const unpinnedTestInput = (kind, entry, input) =>
+    kind === 'review' &&
+    reader.exists(bindingFile(input)) &&
+    isUnpinnedInternalTestInput(entry, input, () => readDocText(entry.path));
   // One log of the range, not one per note and input: each spawn costs more
   // than the walk on a busy host. Unlike a path-limited log this keeps commits
   // on simplified-away side branches, which only adds candidates to recheck.
@@ -921,12 +940,20 @@ export function resolveDocumentationFreshness({
           changedPaths,
           selection.mergeBase,
           head,
-        ).filter((input) => !releaseOutput(kind, entry, input));
+        ).filter(
+          (input) =>
+            !releaseOutput(kind, entry, input) &&
+            !unpinnedTestInput(kind, entry, input),
+        );
         // Working-tree edits are included even when HEAD still holds the old value.
         if (reviewDecisionChanged(old, entry) && !touched.includes(path))
           touched.push(path);
         for (const input of dependencies)
-          if (dirty.has(bindingFile(input)) && !touched.includes(input))
+          if (
+            dirty.has(bindingFile(input)) &&
+            !touched.includes(input) &&
+            !unpinnedTestInput(kind, entry, input)
+          )
             touched.push(input);
         /** @type {DocumentationFreshnessCoverageEntry | undefined} */
         const entryExplanation = explanation

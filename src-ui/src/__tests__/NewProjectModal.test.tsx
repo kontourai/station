@@ -2,7 +2,11 @@
  * @vitest-environment jsdom
  */
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -99,6 +103,11 @@ const createContinuationReference = vi.fn();
 const continuationFlags = new Set<string>();
 const applyProjectLayoutMock = vi.fn();
 const validateDirectoryMock = vi.fn();
+/** The folder check as the app has it: one query that follows the folder. */
+const folderCheckFixture = vi.hoisted(() => ({ real: false }));
+beforeEach(() => {
+  folderCheckFixture.real = false;
+});
 const setProjectMock = vi.fn();
 const setLayoutMock = vi.fn();
 const navigateMock = vi.fn();
@@ -153,6 +162,16 @@ beforeEach(() => {
   repositoryFixture.operationFails = null;
 });
 
+/** What the Station says about a new Project's folder; it can't say it without. */
+const placeFixture = vi.hoisted(() => ({
+  answer: undefined as
+    | undefined
+    | ((search: URLSearchParams) => object | Promise<object>),
+}));
+beforeEach(() => {
+  placeFixture.answer = undefined;
+});
+
 const StationHttpError = vi.hoisted(
   () =>
     class StationHttpError extends Error {
@@ -201,9 +220,27 @@ const reviewLayout = {
   lifecycle: { state: 'installed' },
 };
 
+const gitFixture = vi.hoisted(() => ({
+  state: 'ready',
+  refetch: vi.fn(async () => undefined),
+}));
+afterEach(() => {
+  gitFixture.state = 'ready';
+  gitFixture.refetch.mockClear();
+});
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   mutateJson: (...args: unknown[]) => repositoryFixture.mutate(...args),
+  useSystemStatusForApiBaseQuery: (
+    _apiBase: string,
+    _poll: unknown,
+    config: { enabled: boolean },
+  ) => ({
+    data: config.enabled
+      ? { developerServices: [{ id: 'git', state: gitFixture.state }] }
+      : undefined,
+    refetch: gitFixture.refetch,
+  }),
   getJson: async (url: string) => {
     if (
       repositoryFixture.enabled &&
@@ -233,6 +270,21 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
           },
         }),
       );
+    if (url.endsWith('/repository-providers/github/sign-in'))
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: { signIn: null, gitKeepsOwnSignIn: false },
+        }),
+      );
+    const place = /\/api\/projects\/creation-requests(\?.*)$/.exec(url);
+    if (place && placeFixture.answer) {
+      const folder = await placeFixture.answer(new URLSearchParams(place[1]));
+      if (folder instanceof Response) return folder;
+      return new Response(
+        JSON.stringify({ success: true, data: { available: false, folder } }),
+      );
+    }
     const acquisition =
       /^http:\/\/localhost:3000\/api\/projects\/repository-acquisitions\/([^/?]+)$/.exec(
         url,
@@ -256,7 +308,11 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
             { status: 404 },
           );
     }
-    if (url === 'http://localhost:3000/api/projects/creation-requests')
+    // An older Station doesn't know the question and answers without a folder.
+    if (
+      url.replace(/\?.*$/, '') ===
+      'http://localhost:3000/api/projects/creation-requests'
+    )
       return new Response(
         JSON.stringify({
           success: true,
@@ -307,7 +363,14 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   }),
   useUpdateProjectMutation: () => ({ mutateAsync: vi.fn() }),
   useReposQuery: () => reposQueryState,
-  useFileSystemBrowseQuery: () => ({ refetch: validateDirectoryMock }),
+  useFileSystemBrowseQuery: (path?: string) => {
+    const query = useQuery({
+      queryKey: ['fs', 'browse', path ?? '~'],
+      queryFn: async () => ({ path: path ?? '~', entries: [] }),
+      enabled: false,
+    });
+    return folderCheckFixture.real ? query : { refetch: validateDirectoryMock };
+  },
   useSshEnvironmentsQuery: () => ({ data: [], isLoading: false }),
   // The environment picker also offers paired Stations (#2289).
   usePeerCredentialsQuery: () => ({ data: [], isLoading: false }),
@@ -397,6 +460,7 @@ import {
   readProjectContinuation,
   stageProjectContinuation,
 } from '../lib/continue-in-project';
+import { StationUiError } from '../utils/StationUiError';
 
 function chooseFolder() {
   fireEvent.click(screen.getByRole('radio', { name: /^A folder/ }));
@@ -405,6 +469,13 @@ function chooseFolder() {
 function chooseClone() {
   fireEvent.click(screen.getByRole('radio', { name: /^Clone from Git/ }));
 }
+
+/** What screen readers hear: a notice keeps its empty place ready for them. */
+const statusSays = () =>
+  screen
+    .queryAllByRole('status')
+    .map(({ textContent }) => textContent)
+    .join('');
 
 describe('NewProjectModal', () => {
   test('an unsubmitted chat draft stays off other Projects and follows the created Project after renaming', async () => {
@@ -1267,67 +1338,43 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     { slug: 'audit-alpha-2', name: 'Audit Alpha 2' },
   ];
 
-  test('warns from the cache without blocking, then refuses on the refreshed list', async () => {
+  test('says from the cache that a Project has the name, and keeps Create off once a fresh list agrees', async () => {
     projectsQueryState.data = auditAlphaProjects;
+    const fresh = deferred<{ data: typeof auditAlphaProjects }>();
+    projectsRefetchMock.mockReturnValue(fresh.promise);
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
-
-    fireEvent.change(screen.getByLabelText('Name'), {
-      target: { value: 'Audit Alpha' },
-    });
-
-    // Cache-only: a warning the user can proceed past, never a veto.
-    const advisory = await screen.findByRole('status');
-    expect(advisory.textContent).toBe(
-      'A project called Audit Alpha may already exist. Station checks with the server when you create it.',
-    );
-    expect(screen.queryByRole('alert')).toBeNull();
+    const name = screen.getByLabelText('Name') as HTMLInputElement;
     const create = screen.getByRole('button', {
       name: 'Create project',
     }) as HTMLButtonElement;
+    fireEvent.change(name, { target: { value: 'Audit Alpha' } });
+
+    // The list may be old: it is said, and nothing is kept from anybody.
+    const notice = await screen.findByText(
+      'You already have a Project with this name.',
+    );
     expect(create.disabled).toBe(false);
+    expect(name.getAttribute('aria-invalid')).toBeNull();
 
-    fireEvent.click(create);
-
-    // The refreshed list agrees, so now it is a refusal, said as a chip with
-    // the free name to take instead — no slug, and no POST.
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Name taken');
-    // A fixable blocking error is the danger tone, the same as the field's
-    // border (editor-controls.css): not an amber chip beside a red border.
-    expect(alert.querySelector('.status-pill--negative')).not.toBeNull();
-    expect(alert.querySelector('.status-pill--caution')).toBeNull();
-    const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
-    expect(document.body.textContent).not.toMatch(/slug|audit-alpha-3/i);
+    await act(async () => fresh.resolve({ data: auditAlphaProjects }));
+    expect(create.disabled).toBe(true);
+    // The field to change is marked, and says why to a screen reader.
+    expect(name.getAttribute('aria-invalid')).toBe('true');
     expect(
-      (screen.getByLabelText('Name') as HTMLInputElement).getAttribute(
-        'aria-invalid',
-      ),
-    ).toBe('true');
-    expect(projectsRefetchMock).toHaveBeenCalled();
+      document.getElementById(name.getAttribute('aria-describedby')!)
+        ?.textContent,
+    ).toBe(notice.textContent);
+    // At its field, once, and with a name that is free.
+    expect(notice.closest('.editor-field')?.contains(name)).toBe(true);
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use Audit Alpha 3' }));
+    expect(name.value).toBe('Audit Alpha 3');
+    expect(screen.queryByText(/You already have a Project/)).toBeNull();
+
+    fireEvent.change(name, { target: { value: 'Audit Beta' } });
+    expect(create.disabled).toBe(false);
+    expect(name.getAttribute('aria-invalid')).toBeNull();
     expect(createProjectMock).not.toHaveBeenCalled();
-    await waitFor(() =>
-      expect(
-        (
-          screen.getByRole('button', {
-            name: 'Create project',
-          }) as HTMLButtonElement
-        ).disabled,
-      ).toBe(true),
-    );
-
-    // Taking the free name replaces the typed one, and the refusal goes with it.
-    fireEvent.click(useName);
-    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-      'Audit Alpha 3',
-    );
-    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
-    expect(
-      (
-        screen.getByRole('button', {
-          name: 'Create project',
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(false);
   });
 
   /**
@@ -1346,7 +1393,9 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Alpha' },
     });
-    expect(await screen.findByRole('status')).toBeTruthy();
+    expect(
+      await screen.findByText('You already have a Project with this name.'),
+    ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
@@ -1371,7 +1420,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
 
-  test('a duplicate the POST itself refuses shows the same Name taken chip and suggestion', async () => {
+  test('a duplicate the POST itself refuses is said at the field too, with the same suggestion', async () => {
     // The pre-check list was stale and said the name is free; the server's 409
     // is the authority, and the form then reads the list again.
     projectsRefetchMock
@@ -1385,8 +1434,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toBe('Name taken');
+    await screen.findByText('You already have a Project with this name.');
     expect(createProjectMock).toHaveBeenCalledTimes(1);
     const useName = screen.getByRole('button', { name: 'Use Audit Alpha 3' });
     expect(document.body.textContent).not.toMatch(
@@ -1396,7 +1444,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
       'Audit Alpha 3',
     );
-    await waitFor(() => expect(screen.queryByText('Name taken')).toBeNull());
+    expect(screen.queryByText(/You already have a Project/)).toBeNull();
   });
 
   test('a 409 the refreshed list does not explain keeps its own sentence', async () => {
@@ -1411,7 +1459,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
     await screen.findByText('Not created.');
-    expect(screen.queryByText('Name taken')).toBeNull();
+    expect(screen.queryByText(/You already have a Project/)).toBeNull();
   });
 
   describe('with a saved setup (durable creation)', () => {
@@ -1456,7 +1504,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       createProjectMock.mockRejectedValueOnce(takenName());
       await create();
 
-      expect((await screen.findByRole('alert')).textContent).toBe('Name taken');
+      await screen.findByText('You already have a Project with this name.');
       expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
         slug: 'audit-alpha',
         slugFromName: true,
@@ -1475,8 +1523,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       createProjectMock.mockRejectedValueOnce(takenName());
       await create();
 
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toBe('Name taken');
+      await screen.findByText('You already have a Project with this name.');
       // Nothing was created, so no saved setup is left and the form is live.
       expect(screen.queryByText(/Saved setup/)).toBeNull();
       expect(localStorage.getItem(savedSetupKey)).toBeNull();
@@ -1520,7 +1567,28 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       });
       expect(localStorage.getItem(savedSetupKey)).not.toBeNull();
       expect(screen.queryByLabelText('Name')).toBeNull();
-      expect(screen.queryByText('Name taken')).toBeNull();
+      expect(screen.queryByText(/You already have a Project/)).toBeNull();
+    });
+
+    test("a no to copying other tools' chats is part of the saved setup", async () => {
+      createProjectMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseFolder();
+      fireEvent.change(screen.getByLabelText('Project folder'), {
+        target: { value: '/code/quiet' },
+      });
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Quiet' },
+      });
+      fireEvent.click(
+        screen.getByRole('switch', { name: 'Copy chats from other tools' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
+
+      await screen.findByRole('dialog', { name: 'Finish setting up Quiet' });
+      expect(
+        JSON.parse(localStorage.getItem(savedSetupKey) ?? '{}').draft,
+      ).toMatchObject({ copyEngineChats: false });
     });
 
     test('the taken-name sentence without its data is not believed to have stored nothing', async () => {
@@ -1572,13 +1640,25 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
       target: { value: 'Audit Alpha' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
-    expect(await screen.findByRole('alert')).toBeTruthy();
+    // The fresh list said so before the press could go on.
+    const refusal = 'You already have a Project with this name.';
+    expect(await screen.findByText(refusal)).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Create project',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true),
+    );
+    expect(createProjectMock).not.toHaveBeenCalled();
 
     fireEvent.change(screen.getByLabelText('Name'), {
       target: { value: 'Audit Beta' },
     });
 
-    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    await waitFor(() => expect(screen.queryByText(refusal)).toBeNull());
     expect(
       (
         screen.getByRole('button', {
@@ -1598,7 +1678,7 @@ describe('NewProjectModal refusals (4-HOME-007, 4-HOME-008, SHELL-01)', () => {
     });
 
     expect(screen.queryByRole('alert')).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
     fireEvent.click(screen.getByRole('button', { name: 'Create project' }));
     await waitFor(() => expect(createProjectMock).toHaveBeenCalled());
   });
@@ -1858,7 +1938,7 @@ describe('NewProjectModal: one question, three sources', () => {
   function stationClones(
     ...outcomes: Array<
       | { kind: 'ready'; checkout: string }
-      | { kind: 'failed' }
+      | { kind: 'failed'; cause?: 'git-missing' | 'github-sign-in' }
       | { kind: 'refused'; reason: string }
     >
   ) {
@@ -1894,7 +1974,10 @@ describe('NewProjectModal: one question, three sources', () => {
                 request: body,
                 phase: 'failed',
                 error:
-                  'Repository acquisition failed. Check source access and the requested branch or tag, then try again.',
+                  "Git couldn't copy this repository. Check the address, this computer's access to it, and the branch or tag, then try again.",
+                ...(outcome?.kind === 'failed' && outcome.cause
+                  ? { cause: outcome.cause }
+                  : {}),
               };
         repositoryFixture.records.set(body.requestId, record);
         return new Response(JSON.stringify({ success: true, data: record }));
@@ -1920,7 +2003,7 @@ describe('NewProjectModal: one question, three sources', () => {
         .getAllByRole('radio')
         .map((radio) => radio.parentElement?.textContent),
     ).toEqual([
-      'Start emptyA new, empty workspace on Kontour Station',
+      'Start emptyA new, empty folder on Kontour Station',
       'A folderA folder already on Kontour Station',
       'Clone from GitGitHub, GitLab or any Git URL',
     ]);
@@ -2013,7 +2096,7 @@ describe('NewProjectModal: one question, three sources', () => {
     ).toBeTruthy();
     expect(
       screen.getByText(
-        'Station works in this folder. Nothing is moved or copied.',
+        'Station works in this folder. No files are moved or copied.',
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/Recommended/)).toBeNull();
@@ -2066,7 +2149,7 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.change(input, { target: { value: '/code/site' } });
 
     // What the server found describes it.
-    const status = await screen.findByRole('status');
+    const status = await screen.findByText(/Git repository/);
     const describedBy = input.getAttribute('aria-describedby');
     expect(describedBy).toBeTruthy();
     expect(
@@ -2092,7 +2175,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(alert.textContent).toBe(
       "That folder doesn't exist on Kontour Station",
     );
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
     expect(input.getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -2102,6 +2185,7 @@ describe('NewProjectModal: one question, three sources', () => {
       workspaceIsRepo: false,
       repos: [],
     };
+    const detected = () => screen.getByText(/Not a Git repository/);
     const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseFolder();
     fireEvent.change(screen.getByLabelText('Project folder'), {
@@ -2112,13 +2196,13 @@ describe('NewProjectModal: one question, three sources', () => {
         'Notes',
       ),
     );
-    expect(screen.getByRole('status').textContent).toBe('Not a Git repository');
+    expect(detected().textContent).toBe('Not a Git repository');
     // What the server found belongs to the folder field: it sits in that
     // field's own block, in the slot an error would take, not with Name.
     const folderField = screen
       .getByLabelText('Project folder')
       .closest('.editor-field');
-    expect(folderField?.contains(screen.getByRole('status'))).toBe(true);
+    expect(folderField?.contains(detected())).toBe(true);
     expect(folderField?.contains(screen.getByLabelText('Name'))).toBe(false);
     expect(screen.queryByText(/Git repository ·/)).toBeNull();
 
@@ -2134,7 +2218,7 @@ describe('NewProjectModal: one question, three sources', () => {
     });
     view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
     await waitFor(() =>
-      expect(screen.getByRole('status').textContent).toBe(
+      expect(detected().textContent).toBe(
         'Not a Git repository · has Git repositories inside',
       ),
     );
@@ -2245,7 +2329,7 @@ describe('NewProjectModal: one question, three sources', () => {
       ),
     );
     expect(screen.queryByText(/Git repository/)).toBeNull();
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(statusSays()).toBe('');
   });
 
   test('a half-typed folder does not name the project until the server has answered', async () => {
@@ -2289,6 +2373,381 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(
       createProjectMock.mock.calls[0]?.[0].workingDirectory,
     ).toBeUndefined();
+  });
+
+  describe('where the folder goes', () => {
+    /** A Station where `taken` is there already. */
+    const folders = (...taken: string[]) => {
+      placeFixture.answer = (search) => {
+        const parent = search.get('parent') || '~/Station';
+        const usual = parent === '~/Station' ? {} : { usual: '~/Station' };
+        const name =
+          search.get('name')?.toLowerCase().replaceAll(' ', '-') ?? 'project';
+        return parent === '~/gone'
+          ? {
+              parent,
+              folder: `${parent}/${name}`,
+              problem: 'missing-parent',
+              ...usual,
+            }
+          : taken.includes(name)
+            ? { parent, folder: `${parent}/${name}-2`, taken: name, ...usual }
+            : { parent, folder: `${parent}/${name}`, ...usual };
+      };
+    };
+    const line = () =>
+      document.querySelector('.new-project-modal__place')?.textContent;
+    const name = (value: string) =>
+      fireEvent.change(screen.getByLabelText('Name'), { target: { value } });
+
+    test('follows the name while it is typed, without waiting for the end', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor');
+      await waitFor(() => expect(line()).toContain('~/Station/harbor'));
+      // Sixteen keys, 50 ms apart: the line waits 200 ms, and typing never
+      // stops for that long.
+      const seen = new Set<string | undefined>();
+      for (let keys = 1; keys <= 16; keys += 1) {
+        name(`Harbor${'s'.repeat(keys)}`);
+        await act(() => new Promise((next) => setTimeout(next, 50)));
+        seen.add(line());
+      }
+      expect(seen.size).toBeGreaterThan(1);
+    });
+
+    test('says one thing when both the name and the folder are taken', async () => {
+      projectsQueryState.data = [{ slug: 'harbor-map', name: 'Harbor-Map' }];
+      folders('harbor-map');
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      await waitFor(() =>
+        // No folder is promised for a name that can't be used.
+        expect(line()).toBe('Goes to ~/StationChange'),
+      );
+      expect(
+        screen
+          .getAllByText(/You already have a Project/)
+          .map((said) => said.textContent),
+        // Another spelling than what was typed, so it is worth saying.
+      ).toEqual(['You already have a Project called Harbor-Map.']);
+    });
+
+    test('has a way back to Station’s own folder after Change', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+      expect(screen.queryByRole('button', { name: /^Use/ })).toBeNull();
+      fireEvent.change(screen.getAllByLabelText(/folder/i).at(-1)!, {
+        target: { value: '~/work' },
+      });
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Use ~/Station' }),
+      );
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/harbor-mapChange'),
+      );
+    });
+
+    test('keeps one order for every source', () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      for (const source of [/^Start empty/, /^A folder/, /^Clone from Git/]) {
+        const card = screen.getByRole('radio', { name: source });
+        fireEvent.click(card);
+        expect(
+          card.compareDocumentPosition(screen.getByLabelText('Name')) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+      }
+    });
+
+    test('is said under the name, follows it, and is where the Project is made', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/harbor-mapChange'),
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        name: 'Harbor map',
+        parentDirectory: '~/Station',
+      });
+      expect(
+        createProjectMock.mock.calls[0]?.[0].workingDirectory,
+      ).toBeUndefined();
+    });
+
+    test.each(['Start empty', 'Clone from Git'])(
+      'Create before the Station said where waits for that, and goes there: %s',
+      async (source) => {
+        const answer = deferred<{ parent: string; folder: string }>();
+        placeFixture.answer = () => answer.promise;
+        stationClones({ kind: 'ready', checkout: '/home/me/work/harbor-map' });
+        render(<NewProjectModal isOpen onClose={onCloseMock} />);
+        if (source === 'Clone from Git') {
+          chooseClone();
+          typeCloneUrl('https://git.example.com/acme/notes-api.git');
+        }
+        name('Harbor map');
+        fireEvent.click(createProjectButton());
+        await act(() => new Promise((next) => setTimeout(next, 50)));
+        expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+        expect(createProjectMock).not.toHaveBeenCalled();
+        await act(async () =>
+          answer.resolve({ parent: '~/work', folder: '~/work/harbor-map' }),
+        );
+        await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+        expect(
+          source === 'Clone from Git'
+            ? repositoryFixture.mutate.mock.calls[0]?.[3]
+            : createProjectMock.mock.calls[0]?.[0],
+        ).toMatchObject({
+          parentDirectory: '~/work',
+          ...(source === 'Clone from Git'
+            ? { projectName: 'Harbor map' }
+            : { name: 'Harbor map' }),
+        });
+      },
+    );
+
+    test.each(['never comes', 'fails', 'is 429', 'is 408'])(
+      'Create says so when the answer about where %s, keeps what was typed, and works later',
+      async (what) => {
+        const answer = deferred<{ parent: string; folder: string }>();
+        placeFixture.answer = () => {
+          if (what === 'fails') throw new TypeError('Failed to fetch');
+          if (what.startsWith('is '))
+            return Response.json(
+              { success: false, error: 'Not now' },
+              { status: Number(what.slice(3)) },
+            );
+          return answer.promise;
+        };
+        stationClones({ kind: 'ready', checkout: '/home/me/work/harbor-map' });
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        try {
+          render(<NewProjectModal isOpen onClose={onCloseMock} />);
+          chooseClone();
+          typeCloneUrl('https://git.example.com/acme/notes-api.git');
+          name('Harbor map');
+          fireEvent.click(createProjectButton());
+          await act(() => vi.advanceTimersByTimeAsync(5_000));
+          expect(screen.getByRole('alert').textContent).toBe(
+            "Station didn't answer. Try again.",
+          );
+          const field = screen.getByLabelText('Name') as HTMLInputElement;
+          expect(field.value).toBe('Harbor map');
+          expect(field.matches(':disabled')).toBe(false);
+          expect(
+            (
+              screen.getByLabelText(
+                'Address of the repository',
+              ) as HTMLInputElement
+            ).value,
+          ).toBe('https://git.example.com/acme/notes-api.git');
+          // Never without the place: that clone would lie somewhere else.
+          expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+
+          placeFixture.answer = () => ({
+            parent: '~/work',
+            folder: '~/work/harbor-map',
+          });
+          answer.resolve({ parent: '~/work', folder: '~/work/harbor-map' });
+          await act(() => vi.advanceTimersByTimeAsync(2_500));
+          expect(screen.queryByRole('alert')).toBeNull();
+          fireEvent.click(createProjectButton());
+          await waitFor(() =>
+            expect(repositoryFixture.mutate).toHaveBeenCalled(),
+          );
+        } finally {
+          vi.useRealTimers();
+        }
+        expect(repositoryFixture.mutate.mock.calls[0]?.[3]).toMatchObject({
+          projectName: 'Harbor map',
+          parentDirectory: '~/work',
+        });
+      },
+    );
+
+    test('Create right after another place was typed goes there', async () => {
+      folders();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+      fireEvent.change(screen.getAllByLabelText(/folder/i).at(-1)!, {
+        target: { value: '~/work' },
+      });
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0].parentDirectory).toBe(
+        '~/work',
+      );
+    });
+
+    test('a clone goes to the same place, called like the Project', async () => {
+      folders();
+      stationClones({ kind: 'ready', checkout: '/home/me/Station/notes-api' });
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/Station/notes-apiChange'),
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(repositoryFixture.mutate.mock.calls[0]?.[3]).toMatchObject({
+        projectName: 'Notes API',
+        parentDirectory: '~/Station',
+      });
+      // The clone made the folder; the Project is made in it.
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        workingDirectory: '/home/me/Station/notes-api',
+      });
+      expect(createProjectMock.mock.calls[0]?.[0]).not.toHaveProperty(
+        'parentDirectory',
+      );
+    });
+
+    test('a taken name gets the next one, and the folder that has it can be used instead of a clone', async () => {
+      folders('notes-api');
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      await waitFor(() =>
+        expect(line()).toBe(
+          'Goes to ~/Station/notes-api-2notes-api is taken.Use it insteadChange',
+        ),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Use it instead' }));
+      expect(
+        (screen.getByRole('radio', { name: /^A folder/ }) as HTMLInputElement)
+          .checked,
+      ).toBe(true);
+      expect(
+        (screen.getByLabelText('Project folder') as HTMLInputElement).value,
+      ).toBe('~/Station/notes-api');
+      expect(line()).toBeUndefined();
+      expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+    });
+
+    test('can be changed; a folder that isn’t there is said, and nothing is made in it', async () => {
+      folders();
+      savedCreationFixture.realPath = false;
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      name('Harbor map');
+      fireEvent.click(await screen.findByRole('button', { name: 'Change' }));
+      const field = screen.getByLabelText('Project folder');
+      expect((field as HTMLInputElement).value).toBe('~/Station');
+      fireEvent.change(field, { target: { value: '~/gone' } });
+      // With the way back to Station's own folder.
+      await waitFor(() =>
+        expect(line()).toBe('That folder isn’t there.Use ~/Station'),
+      );
+      expect((createProjectButton() as HTMLButtonElement).disabled).toBe(true);
+      fireEvent.change(field, { target: { value: '~/work' } });
+      await waitFor(() =>
+        expect(line()).toBe('Goes to ~/work/harbor-mapUse ~/Station'),
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        parentDirectory: '~/work',
+      });
+    });
+  });
+
+  test('says before creating that chats of other tools are copied, and sends a no', async () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    const copyChats = () =>
+      screen.queryByRole('switch', { name: 'Copy chats from other tools' });
+    // Start empty has no folder with chats in it.
+    expect(copyChats()).toBeNull();
+
+    chooseFolder();
+    expect(copyChats()?.getAttribute('aria-checked')).toBe('true');
+    expect(
+      screen.getByText(
+        'Station copies the full text of the chats you have in this folder with Claude Code, Codex and other tools.',
+      ),
+    ).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/quiet' },
+    });
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Quiet' },
+    });
+    fireEvent.click(copyChats()!);
+    expect(copyChats()?.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+      workingDirectory: '/code/quiet',
+      copyEngineChats: false,
+    });
+  });
+
+  test('left on, nothing about it is sent', async () => {
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseFolder();
+    fireEvent.change(screen.getByLabelText('Project folder'), {
+      target: { value: '/code/open' },
+    });
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Open' },
+    });
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(createProjectMock.mock.calls[0]?.[0]).not.toHaveProperty(
+      'copyEngineChats',
+    );
+  });
+
+  test('a no survives a clone that was interrupted', async () => {
+    const pending = holdClone();
+    const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Copy chats from other tools' }),
+    );
+    fireEvent.click(createProjectButton());
+    await screen.findByRole('dialog', { name: 'Creating Notes API' });
+    const [id, record] = [...repositoryFixture.records][0]!;
+    first.unmount();
+    sessionStorage.clear();
+    repositoryFixture.records.set(id, {
+      ...(record as object),
+      phase: 'failed',
+      interrupted: true,
+    });
+    pending.resolve(Response.json({ success: false }, { status: 503 }));
+    repositoryFixture.mutate.mockImplementationOnce(async () =>
+      Response.json({
+        success: true,
+        data: {
+          ...(record as object),
+          phase: 'ready',
+          checkoutPath: '/fixture/checkout-2',
+        },
+      }),
+    );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    await screen.findByRole('dialog', { name: 'Finish setting up Notes API' });
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Finish setup' }),
+    );
+    await waitFor(() =>
+      expect(createProjectMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          workingDirectory: '/fixture/checkout-2',
+          copyEngineChats: false,
+        }),
+      ),
+    );
   });
 
   test('Clone from Git offers GitHub, GitLab and URL, and never says provider', () => {
@@ -2373,8 +2832,120 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(repositoryFixture.mutate).not.toHaveBeenCalled();
   });
 
+  test('a new Project stays in its form until it is made, and is never called unconfirmed', async () => {
+    savedCreationFixture.enabled = true;
+    const made = deferred<{ id: string; slug: string }>();
+    createProjectMock.mockReturnValueOnce(made.promise);
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    fireEvent.change(screen.getByLabelText('Name'), {
+      target: { value: 'Tide' },
+    });
+    fireEvent.click(createProjectButton());
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(screen.getByRole('heading', { name: 'New project' })).toBeTruthy();
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+      'Tide',
+    );
+    expect(document.body.textContent).not.toMatch(/Finish set|couldn't/);
+    await act(async () => made.resolve({ id: 'made', slug: 'tide' }));
+    await waitFor(() => expect(setProjectMock).toHaveBeenCalledWith('tide'));
+  });
+
+  describe('one press on Create, from a repository', () => {
+    const startClone = () => {
+      folderCheckFixture.real = true;
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      const create = createProjectButton();
+      fireEvent.click(create);
+      return create;
+    };
+
+    test('makes the Project in the clone', async () => {
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      startClone();
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+        name: 'Notes API',
+        workingDirectory: '/work/notes-api',
+      });
+      await waitFor(() =>
+        expect(setProjectMock).toHaveBeenCalledWith('my-project'),
+      );
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
+    });
+
+    test('never looks unfinished while the Project is being made', async () => {
+      savedCreationFixture.enabled = true;
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      const made = deferred<{ id: string; slug: string }>();
+      createProjectMock.mockReturnValueOnce(made.promise);
+      startClone();
+      await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+      expect(
+        screen.getByRole('heading', { name: 'Creating Notes API' }),
+      ).toBeTruthy();
+      expect(document.body.textContent).not.toMatch(/Finish set|couldn't/);
+      await act(async () => made.resolve({ id: 'made', slug: 'notes-api' }));
+      await waitFor(() =>
+        expect(setProjectMock).toHaveBeenCalledWith('notes-api'),
+      );
+    });
+
+    test('makes it once when the clone takes long and the button is pressed again', async () => {
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      const clone = repositoryFixture.mutate.getMockImplementation()!;
+      const arrived = deferred<void>();
+      repositoryFixture.mutate.mockImplementation(async (...args) => {
+        await arrived.promise;
+        return clone(...args);
+      });
+      const create = startClone();
+      fireEvent.click(create);
+      expect(
+        await screen.findByRole('heading', { name: 'Creating Notes API' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Create project' }),
+      ).toBeNull();
+      expect(createProjectMock).not.toHaveBeenCalled();
+      await act(async () => arrived.resolve());
+      await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
+      expect(createProjectMock).toHaveBeenCalledTimes(1);
+    });
+
+    test('says at the button why the Project was not made, and the next press uses the same clone', async () => {
+      stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+      createProjectMock.mockRejectedValueOnce(
+        new StationUiError('There is no room left on this computer.'),
+      );
+      startClone();
+      const why = await screen.findByText(
+        'There is no room left on this computer.',
+      );
+      // Not in the part that scrolls away from the button.
+      expect(why.closest('.new-project-modal__draft-scroll')).toBeNull();
+      expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
+        'Notes API',
+      );
+      fireEvent.click(createProjectButton());
+      await waitFor(() => expect(setProjectMock).toHaveBeenCalled());
+      expect(repositoryFixture.mutate).toHaveBeenCalledTimes(1);
+      const [first, second] = createProjectMock.mock.calls.map(
+        ([request]) => request.repositoryAcquisitionId,
+      );
+      expect(first).toBeTruthy();
+      expect(second).toBe(first);
+    });
+  });
+
   test('one Create clones the repository and then makes the project in the clone', async () => {
     stationClones({ kind: 'ready', checkout: '/work/notes-api' });
+    // What the folder field's check answers here: it was asked about the
+    // folder from before the clone, and that question was dropped.
+    validateDirectoryMock.mockResolvedValue({ error: null });
     render(<NewProjectModal isOpen onClose={onCloseMock} />);
     chooseClone();
     typeCloneUrl('https://git.example.com/acme/notes-api.git');
@@ -2413,6 +2984,12 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.click(createProjectButton());
 
     await screen.findByText("Station couldn't clone this repository.");
+    // What can be wrong, in order: the address, or this Station's access to it.
+    expect(
+      screen.getByText(
+        "Check the address, and that Kontour Station's computer can open it.",
+      ),
+    ).toBeTruthy();
     // The record does not say why, so the form does not guess: not that the
     // repository is missing, and not that a sign-in is at fault.
     expect(screen.queryByText(/doesn't exist/)).toBeNull();
@@ -2428,12 +3005,10 @@ describe('NewProjectModal: one question, three sources', () => {
         .getByLabelText('Address of the repository')
         .getAttribute('aria-invalid'),
     ).toBe('true');
-    expect(
-      screen.getByText('Nothing was created. Fix the address and try again.'),
-    ).toBeTruthy();
-    // Try again is the footer's primary and the block's own action.
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
+    // One way to try again: the footer's.
     expect(screen.getAllByRole('button', { name: 'Try again' })).toHaveLength(
-      2,
+      1,
     );
     expect(screen.queryByRole('button', { name: 'Create project' })).toBeNull();
     expect(
@@ -2448,6 +3023,108 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(screen.getByText(/^Operation /)).toBeTruthy();
   });
 
+  test('without Git on the Station computer it says so before a clone is tried, and asks again by itself', async () => {
+    gitFixture.state = 'not_installed';
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const view = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      expect(
+        screen.getByText("Git isn't installed on Kontour Station."),
+      ).toBeTruthy();
+      expect(
+        screen.getByText('Install it, or use a folder instead.'),
+      ).toBeTruthy();
+      // Nothing to fill in that could only fail, and no Create for it.
+      expect(screen.queryByLabelText('Address of the repository')).toBeNull();
+      expect(createProjectButton()).toHaveProperty('disabled', true);
+      await act(() => vi.advanceTimersByTimeAsync(5_000));
+      expect(gitFixture.refetch).toHaveBeenCalled();
+      // Installed meanwhile: the form is back without a press.
+      gitFixture.state = 'ready';
+      view.rerender(<NewProjectModal isOpen onClose={onCloseMock} />);
+      expect(screen.getByLabelText('Address of the repository')).toBeTruthy();
+      expect(screen.queryByText(/Git isn't installed/)).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+  });
+
+  test('without Git, Use a folder goes on with a folder', () => {
+    gitFixture.state = 'not_installed';
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a folder' }));
+    expect(screen.getByLabelText('Project folder')).toBeTruthy();
+    expect(screen.queryByText(/Git isn't installed/)).toBeNull();
+  });
+
+  test('a clone that failed for a missing Git does not blame the address', async () => {
+    stationClones({ kind: 'failed', cause: 'git-missing' });
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://git.example.com/acme/notes-api.git');
+    fireEvent.click(createProjectButton());
+    expect(
+      await screen.findByText("Git isn't installed on the Station computer."),
+    ).toBeTruthy();
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
+    expect(
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
+    ).not.toBe('true');
+  });
+
+  test('a private GitHub repository Git has no sign-in for is one press away from being cloned', async () => {
+    stationClones(
+      { kind: 'failed', cause: 'github-sign-in' },
+      { kind: 'ready', checkout: '/work/menu-board' },
+    );
+    const clones = repositoryFixture.mutate.getMockImplementation();
+    const signIns: string[] = [];
+    repositoryFixture.mutate.mockImplementation(
+      async (url: string, method: string, ...rest: unknown[]) => {
+        if (!url.endsWith('/repository-providers/github/sign-in'))
+          return clones?.(url, method, ...rest);
+        signIns.push(method);
+        // Signed in already; only Git had never been told.
+        return new Response(
+          JSON.stringify({
+            success: true,
+            data: {
+              signIn: {
+                phase: 'completed',
+                expiresAt: '2026-12-27T20:00:00.000Z',
+              },
+              gitKeepsOwnSignIn: false,
+            },
+          }),
+        );
+      },
+    );
+    render(<NewProjectModal isOpen onClose={onCloseMock} />);
+    chooseClone();
+    typeCloneUrl('https://github.com/harbour/menu-board.git');
+    fireEvent.click(createProjectButton());
+    expect(
+      await screen.findByText('This repository needs a GitHub sign-in'),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Check the address/)).toBeNull();
+    expect(
+      screen
+        .getByLabelText('Address of the repository')
+        .getAttribute('aria-invalid'),
+    ).not.toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to GitHub' }));
+    await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
+    expect(signIns).toEqual(['POST']);
+    expect(createProjectMock.mock.calls[0]?.[0]).toMatchObject({
+      workingDirectory: '/work/menu-board',
+    });
+  });
+
   test('Try again after a failed clone clones again and, on success, makes the project', async () => {
     stationClones(
       { kind: 'failed' },
@@ -2459,9 +3136,7 @@ describe('NewProjectModal: one question, three sources', () => {
     fireEvent.click(createProjectButton());
     await screen.findByText("Station couldn't clone this repository.");
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     expect(repositoryFixture.mutate).toHaveBeenCalledTimes(2);
@@ -2493,9 +3168,7 @@ describe('NewProjectModal: one question, three sources', () => {
       screen.getByText("Station couldn't clone this repository."),
     ).toBeTruthy();
     expect(createProjectMock).not.toHaveBeenCalled();
-    expect(
-      screen.getByText('Nothing was created. Fix the address and try again.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
   });
 
   test('Use a folder instead moves to the folder source with nothing created', async () => {
@@ -2569,9 +3242,7 @@ describe('NewProjectModal: one question, three sources', () => {
     const firstId = firstRequest?.requestId;
     expect(firstId).toBeTruthy();
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() =>
       expect(repositoryFixture.mutate).toHaveBeenCalledTimes(2),
@@ -2619,18 +3290,14 @@ describe('NewProjectModal: one question, three sources', () => {
 
     // The operation question comes back 404: the Station never recorded it.
     await screen.findByText('Station has no record of this clone.');
-    expect(
-      screen.getByText('Nothing was created. Fix the address and try again.'),
-    ).toBeTruthy();
+    expect(screen.getByText('Nothing was created.')).toBeTruthy();
     const firstRequest = repositoryFixture.mutate.mock.calls[0]?.[3] as
       | { requestId: string }
       | undefined;
     const firstId = firstRequest?.requestId;
     expect(firstId).toBeTruthy();
 
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Try again' })[1] as HTMLElement,
-    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     await waitFor(() => expect(createProjectMock).toHaveBeenCalledTimes(1));
     const second = repositoryFixture.mutate.mock.calls[1];
@@ -2713,7 +3380,7 @@ describe('NewProjectModal: one question, three sources', () => {
     expect(details.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText(/^Operation /)).toBeTruthy();
     // The server's own record is there for whoever reports it.
-    expect(screen.getByText(/Repository acquisition failed/)).toBeTruthy();
+    expect(screen.getByText(/Git couldn't copy this repository/)).toBeTruthy();
   });
 
   function holdClone() {
@@ -2943,6 +3610,75 @@ describe('NewProjectModal: one question, three sources', () => {
         }),
       ),
     );
+  });
+
+  describe('a window that was closed while the clone ran', () => {
+    /** Closes it during the clone of "Closed", and lets the clone finish. */
+    async function closeDuringClone() {
+      const pending = holdClone();
+      const first = render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      chooseClone();
+      typeCloneUrl('https://git.example.com/acme/notes-api.git');
+      fireEvent.change(screen.getByLabelText('Name'), {
+        target: { value: 'Closed' },
+      });
+      fireEvent.click(createProjectButton());
+      await screen.findByRole('dialog', { name: 'Creating Closed' });
+      const [id, record] = [...repositoryFixture.records][0]!;
+      first.unmount();
+      sessionStorage.clear();
+      repositoryFixture.records.set(id, {
+        ...(record as object),
+        phase: 'ready',
+        checkoutPath: '/fixture/checkout-1',
+        workingDirectory: '/fixture/checkout-1',
+        resolvedCommit: READY_COMMIT,
+      });
+      pending.resolve(Response.json({ success: false }, { status: 503 }));
+      repositoryFixture.mutate.mockClear();
+      return id;
+    }
+
+    test('keeps the name that was typed', async () => {
+      const id = await closeDuringClone();
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Finish setup' }),
+      );
+      await waitFor(() =>
+        expect(createProjectMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Closed',
+            repositoryAcquisitionId: id,
+          }),
+        ),
+      );
+    });
+
+    test('asks for another name in the form when a Project got it meanwhile, and uses the same clone', async () => {
+      const id = await closeDuringClone();
+      projectsQueryState.data = [{ slug: 'closed', name: 'Closed' }];
+      projectsRefetchMock.mockImplementation(async () => ({
+        data: projectsQueryState.data,
+      }));
+      render(<NewProjectModal isOpen onClose={onCloseMock} />);
+      expect(
+        await screen.findByText('You already have a Project with this name.'),
+      ).toBeTruthy();
+      const name = (await screen.findByLabelText('Name')) as HTMLInputElement;
+      expect(name.value).toBe('Closed');
+      fireEvent.change(name, { target: { value: 'Opened' } });
+      fireEvent.click(createProjectButton());
+      await waitFor(() =>
+        expect(createProjectMock).toHaveBeenCalledWith(
+          expect.objectContaining({
+            name: 'Opened',
+            repositoryAcquisitionId: id,
+          }),
+        ),
+      );
+      expect(repositoryFixture.mutate).not.toHaveBeenCalled();
+    });
   });
 
   test('picking a project for a draft opens nothing, so its foot says nothing about what opens', () => {

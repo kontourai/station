@@ -8,8 +8,10 @@ import {
   within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { useRef, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { phoneObservation } from '../../../tests/helpers/waiting-device';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { ChatWorkspaceLists } from '../components/chat-dock/ChatWorkspaceLists';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
@@ -19,6 +21,7 @@ import type { WorkspaceSideChatInventory } from '../components/chat-dock/Workspa
 import { useListRefresh } from '../components/refresh/ListRefresh';
 import { conversationStateKey } from '../connections/station-state';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
@@ -27,6 +30,7 @@ import { readSnoozes } from '../utils/activity-snooze-store';
 import { readInboxDismissals } from '../utils/inbox-dismissal-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import type { WorkFacts } from '../views/home/work-facts';
+import { chooseOverflow } from './helpers/overflow-menu';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
@@ -38,6 +42,12 @@ vi.mock('../contexts/KeyboardShortcutsContext', async (importOriginal) => ({
       id === 'dock.openConversation' ? 'Ctrl+O' : '',
   }),
 }));
+
+const InApp = ({ children }: { children: ReactNode }) => (
+  <NavigationProvider>
+    <KeyboardShortcutsProvider>{children}</KeyboardShortcutsProvider>
+  </NavigationProvider>
+);
 
 const NOW = Date.parse('2026-11-05T00:00:00Z');
 const item = (id: string, title: string): HomeWorkItem => ({
@@ -225,7 +235,6 @@ function Harness({
           status={layout === 'shared' ? workspaceStatus : undefined}
           exiting={!open}
           onCloseChat={() => {}}
-          onOpenHistory={() => {}}
           sync={{ failed, pending: false, updating: false, refresh }}
         />
       ) : (
@@ -276,10 +285,72 @@ function mount(
         />
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
-    { wrapper: NavigationProvider },
+    { wrapper: InApp },
   );
   return { failures, acknowledge, unmount: rendered.unmount };
 }
+
+test.each([
+  ['the owner’s device with full access', false, true],
+  ['a device of the owner’s paired for less', true, false],
+])(
+  '%s: Delete is offered only where Station would do it',
+  async (_name, limited, offered) => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    function Panel() {
+      const refresh = useListRefresh({
+        scope: 'station-a',
+        refresh: async () => {},
+      });
+      return (
+        <ChatDockInboxPanel
+          authority={{
+            apiBase: 'http://station-a',
+            authorityKey: 'station-a',
+            isCurrent: () => true,
+          }}
+          items={[{ ...items[0]!, controlMode: 'read-only-attached' }]}
+          activeChatSessionId={null}
+          openChatSessionIds={[]}
+          onFocusChat={() => {}}
+          onOpenConversation={async () => true}
+          onOpenSession={() => {}}
+          onOpenFailed={() => {}}
+          onAcknowledgeConversation={() => {}}
+          now={NOW}
+          exiting={false}
+          onCloseChat={() => {}}
+          sync={{ failed: false, pending: false, updating: false, refresh }}
+        />
+      );
+    }
+    renderWithIsolatedConnections(
+      <QueryClientProvider client={client}>
+        <AuthorityPersistenceContext.Provider
+          value={{
+            status: 'verified',
+            namespace: 'principal-a',
+            observation: phoneObservation('human:local:operator', { limited }),
+          }}
+        >
+          <Panel />
+        </AuthorityPersistenceContext.Provider>
+      </QueryClientProvider>,
+      { wrapper: InApp },
+    );
+    const title = await screen.findByText('First selection');
+    fireEvent.contextMenu(title.closest('.inbox-row__open')!);
+    expect(
+      await screen.findByRole('menuitem', { name: 'Open chat' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: /^Delete/ }) !== null).toBe(
+      offered,
+    );
+  },
+);
 
 test('the palette keeps a stored chat open request alive through Ctrl+Enter', async () => {
   const user = userEvent.setup();
@@ -396,10 +467,11 @@ test('the Chats page status filter persists into the phone Chats panel', async (
   expect(
     await list.findByRole('button', { name: /^Second selection\b/ }),
   ).toBeTruthy();
-  await user.selectOptions(
-    list.getByRole('combobox', { name: 'Status' }),
-    'Working',
-  );
+  await user.click(list.getByRole('button', { name: 'Filter chats' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Working' }));
+  expect(
+    list.getByRole('button', { name: 'Filter chats: Working' }),
+  ).toBeTruthy();
   expect(
     list.queryByRole('button', { name: /^Second selection\b/ }),
   ).toBeNull();
@@ -480,7 +552,7 @@ test('a resolved side chat follows its parent in the palette', async () => {
     </QueryClientProvider>
   );
   const rendered = renderWithIsolatedConnections(view(new Map()), {
-    wrapper: NavigationProvider,
+    wrapper: InApp,
   });
   const palette = within(
     await screen.findByRole('dialog', { name: 'Open chat' }),
@@ -566,6 +638,39 @@ test('mobile restores focus when the host closes Chats while opening its reader'
   await user.click(screen.getByRole('button', { name: /^Second selection\b/ }));
   await waitFor(() => expect(document.activeElement).toBe(trigger));
   expect(screen.queryByRole('region', { name: 'Chats' })).toBeNull();
+});
+
+test('a chat found by searching still opens when the search is cleared meanwhile, and not when another is typed', async () => {
+  const user = userEvent.setup();
+  const answers: (() => void)[] = [];
+  const open = vi.fn<Open>(
+    (_id, _agent, _project, _name, _model, _updated, _accepted, activation) =>
+      new Promise<Awaited<ReturnType<Open>>>((resolve) => {
+        answers.push(() =>
+          resolve(activation?.beforeFocus?.() ? true : 'cancelled'),
+        );
+      }),
+  );
+  const { acknowledge } = mount('desktop', open);
+  const search = screen.getByRole('searchbox');
+  const press = async () => {
+    await user.clear(search);
+    await user.type(search, 'First');
+    await user.click(
+      screen.getByRole('button', { name: /^First selection\b/ }),
+    );
+  };
+
+  await press();
+  await user.clear(search);
+  await act(async () => answers[0]!());
+  expect(acknowledge).toHaveBeenCalledWith(items[0]);
+
+  acknowledge.mockClear();
+  await press();
+  await user.type(search, ' and more');
+  await act(async () => answers[1]!());
+  expect(acknowledge).not.toHaveBeenCalled();
 });
 
 for (const layout of ['desktop', 'mobile'] as const) {
@@ -665,12 +770,21 @@ for (const layout of ['desktop', 'mobile'] as const) {
       if (layout === 'mobile')
         await user.click(screen.getByRole('button', { name: 'Search chats' }));
       const search = screen.getByRole<HTMLInputElement>('searchbox');
+      // The search inside messages has answered: nothing there.
+      clients
+        .at(-1)!
+        .setQueryData(['message-search', 'First selection'], { matches: [] });
       await user.type(search, 'First selection');
       expect(
-        screen.getByText('No chats match “First selection” in Workshop'),
+        await screen.findByText('No chats match “First selection” in Workshop'),
       ).toBeTruthy();
       await user.click(
-        screen.getByRole('button', { name: 'Search all projects' }),
+        screen.getByRole('button', {
+          name:
+            layout === 'mobile'
+              ? 'Search all projects'
+              : 'Show 1 in other Projects',
+        }),
       );
       expect(search.value).toBe('First selection');
       expect(
@@ -857,7 +971,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         fireEvent.contextMenu(
           screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(screen.getByRole('button', { name: 'Details' }));
+        chooseOverflow('More for selected conversations', 'Details');
         await user.click(
           await screen.findByRole('button', { name: /^In 1 hour,/ }),
         );
@@ -874,7 +988,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         fireEvent.contextMenu(
           screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(screen.getByRole('button', { name: 'Details' }));
+        chooseOverflow('More for selected conversations', 'Details');
         await user.click(
           await screen.findByRole('button', { name: 'Wake now' }),
         );
@@ -889,7 +1003,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         fireEvent.contextMenu(
           screen.getByRole('button', { name: /^First selection\b/ }),
         );
-        await user.click(screen.getByRole('button', { name: 'Details' }));
+        chooseOverflow('More for selected conversations', 'Details');
         await user.click(
           await screen.findByRole('button', { name: 'Mark done' }),
         );
@@ -922,7 +1036,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
 for (const layout of ['desktop', 'mobile'] as const) {
   test(
     layout +
-      ' keeps the last list visible while Retry recovers a failed refresh',
+      ' keeps the last list visible while Refresh recovers a failed refresh',
     async () => {
       mount(layout, async () => true, 'principal-a', true);
       expect(
@@ -930,12 +1044,9 @@ for (const layout of ['desktop', 'mobile'] as const) {
           name: /^First selection\b/,
         }),
       ).toBeTruthy();
-      // The phone dock keeps its rows under the shared held note, whose
-      // action is Refresh; the desktop dock keeps its pinned Retry row.
-      const action = layout === 'mobile' ? 'Refresh' : 'Retry';
-      fireEvent.click(screen.getByRole('button', { name: action }));
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
       await waitFor(() =>
-        expect(screen.queryByRole('button', { name: action })).toBeNull(),
+        expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull(),
       );
       expect(
         screen.getByRole('button', {
@@ -980,7 +1091,6 @@ for (const remote of [false, true]) {
         onOpenConversation: async () => true,
         onOpenSession: () => {},
         onCloseChat: () => {},
-        onOpenHistory: () => {},
         now: NOW,
       };
       const client = new QueryClient();

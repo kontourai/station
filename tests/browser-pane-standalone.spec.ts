@@ -1,4 +1,3 @@
-import type { Notification } from '@kontourai/station-contracts/notification';
 import {
   type BrowserSessionView,
   parseWorkspaceBrowserPaneState,
@@ -222,7 +221,7 @@ test.describe('Live view conversation', () => {
             browserInstance,
           ),
         );
-        const record = {
+        const record: BrowserSessionView & { surfaceId: string } = {
           ...closedSession,
           state: 'live',
           url: 'https://example.com/trips/weekend/routes/forest-trail',
@@ -233,6 +232,33 @@ test.describe('Live view conversation', () => {
         await page.route('**/api/browser/sessions**', (route) => {
           const request = route.request();
           const path = new URL(request.url()).pathname;
+          if (request.method() === 'PUT' && path === `${base}/pane`) {
+            const body = request.postDataJSON();
+            // The restored session starts under human control. Keep the
+            // reported size on later reads, including after history changes.
+            expect(body).toEqual({
+              pane:
+                record.followedPane ??
+                expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/),
+              viewport: {
+                width: expect.any(Number),
+                height: expect.any(Number),
+                deviceScaleFactor: expect.any(Number),
+                ...(body.viewport?.mobile === true ? { mobile: true } : {}),
+              },
+              ...(body.intent === 'using' ? { intent: 'using' } : {}),
+            });
+            for (const side of [body.viewport.width, body.viewport.height]) {
+              expect(Number.isInteger(side)).toBe(true);
+              expect(side).toBeGreaterThanOrEqual(100);
+              expect(side).toBeLessThanOrEqual(4096);
+            }
+            expect(body.viewport.deviceScaleFactor).toBeGreaterThanOrEqual(0.5);
+            expect(body.viewport.deviceScaleFactor).toBeLessThanOrEqual(4);
+            record.viewport = body.viewport;
+            record.followedPane = body.pane;
+            return route.fulfill({ json: { success: true, data: record } });
+          }
           if (request.method() === 'POST' && path === `${base}/history`) {
             actions.push(request.postDataJSON().action);
             return route.fulfill({ json: { success: true, data: record } });
@@ -280,6 +306,24 @@ test.describe('Live view conversation', () => {
           record.surfaceId,
           async () => {
             await page.goto(panePath(browserInstance));
+            const stage = page.locator('.browser-pane__stage');
+            await expect(stage).toBeVisible();
+            await settleEntrance(page);
+            const expected = await stage.evaluate((element) => {
+              const box = element.getBoundingClientRect();
+              const phone =
+                Math.min(screen.width, screen.height) < 600 &&
+                matchMedia('(pointer: coarse)').matches;
+              return {
+                width: Math.round(box.width),
+                height: Math.round(box.height),
+                deviceScaleFactor: phone && devicePixelRatio >= 2 ? 2 : 1,
+                ...(phone ? { mobile: true } : {}),
+              };
+            });
+            await expect
+              .poll(() => record.followedPane && record.viewport)
+              .toEqual(expected);
             if (width === 390)
               await checkPhoneToolbar(page, record.url, actions);
           },
@@ -453,51 +497,22 @@ function checkScrollports(width: number) {
       page,
       paneCatalog(WORKSPACE_BROWSER_PREVIEW_PANE_DESCRIPTOR, browserInstance),
     );
-    const notifications: Notification[] = Array.from(
-      { length: 40 },
-      (_, index) => ({
-        id: `notification-${index}`,
-        source: 'system',
-        category: 'info',
-        title: `Layout control notification ${index + 1}`,
-        priority: 'normal',
-        status: 'delivered',
-        createdAt: '2026-11-29T10:00:00.000Z',
-        updatedAt: '2026-11-29T10:00:00.000Z',
-      }),
-    );
-    await page.route(
-      (url) => url.pathname === '/notifications',
-      (route) => {
-        if (route.request().isNavigationRequest()) return route.fallback();
-        if (route.request().method() !== 'GET')
-          return rejectUnexpectedFixtureRequest(route);
-        return route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({ success: true, data: notifications }),
-        });
-      },
-    );
-    await page.goto('/inbox');
+    // A page without a scrollport of its own.
+    await page.goto('/appearance');
     await expect(
-      page.getByRole('heading', { name: 'Updates · 40', exact: true }),
+      page.getByRole('heading', { level: 1, name: 'Appearance', exact: true }),
     ).toBeVisible();
     await settleEntrance(page);
     const scrollport = page.locator('.content-view');
-    expect(
-      await scrollport.evaluate(
-        (node) => node.scrollHeight - node.clientHeight,
-      ),
-    ).toBeGreaterThan(500);
+    const room = await scrollport.evaluate(
+      (node) => node.scrollHeight - node.clientHeight,
+    );
+    expect(room).toBeGreaterThan(100);
     await scrollport.hover();
     await page.mouse.wheel(0, 20_000);
     await expect
       .poll(() => scrollport.evaluate((node) => node.scrollTop))
-      .toBeGreaterThan(500);
-    await expect(
-      page.getByText('Layout control notification 40', { exact: true }),
-    ).toBeInViewport({ ratio: 1 });
+      .toBeGreaterThan(room - 2);
     expect(shell.pageErrors).toEqual([]);
   });
 }

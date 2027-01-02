@@ -124,11 +124,7 @@
 
     "docs/design/station-connection.md",
 
-    "docs/guides/native-model-channel-lab.md",
-
-    "docs/user/away.md",
-
-    "docs/user/task-acceptance.md"
+    "docs/guides/native-model-channel-lab.md"
   ],
 
   "checks": [

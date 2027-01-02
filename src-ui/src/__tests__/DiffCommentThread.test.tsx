@@ -3,7 +3,7 @@
  */
 
 import type { DiffComment } from '@kontourai/station-sdk';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { DiffCommentThread } from '../components/coding-layout/DiffCommentThread';
 
@@ -79,7 +79,12 @@ describe('DiffCommentThread', () => {
     });
     expect((submit as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(submit);
-    expect(onSubmit).toHaveBeenCalledWith('needs a guard');
+    expect(onSubmit).toHaveBeenCalledWith('needs a guard', expect.anything());
+    // Still there until it is saved.
+    const field = screen.getByLabelText<HTMLTextAreaElement>('Comment');
+    expect(field.value).toBe('  needs a guard  ');
+    act(() => onSubmit.mock.calls[0][1]());
+    expect(field.value).toBe('');
   });
 
   test('cancel invokes onCancel', () => {

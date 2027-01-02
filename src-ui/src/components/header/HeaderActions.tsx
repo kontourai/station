@@ -11,6 +11,7 @@ import { pendingMatchNumberDescription } from '@kontourai/station-contracts/matc
 import { telemetry } from '@kontourai/station-sdk';
 import {
   type ComponentProps,
+  type ReactNode,
   useEffect,
   useId,
   useLayoutEffect,
@@ -40,7 +41,11 @@ import { resolveAgentExecution } from '../../utils/execution';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { selectHelpPromptTarget } from '../agent-selection-policy';
 import { ArrowDownGlyph, WarningGlyph } from '../icons/Glyph';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  type PartAction,
+} from '../LazyBoundary';
 import { useStationConditions } from '../notifications/StationConditions';
 import { SkeletonBlock } from '../state';
 import { HeaderBell } from './HeaderBell';
@@ -85,7 +90,7 @@ const helpLaunch = {
   selectTarget: selectHelpPromptTarget,
   resolveExecution: resolveAgentExecution,
   track: (
-    outcome: 'no-target' | 'launched' | 'send-failed',
+    outcome: 'no-target' | 'draft-opened' | 'launched' | 'send-failed',
     projectScoped: boolean,
   ) =>
     telemetry.track('ui.chat.entry', {
@@ -96,6 +101,9 @@ const helpLaunch = {
 };
 interface HeaderActionsProps {
   currentView?: NavigationView;
+  /** The search. The Station button stands before it, so that a word such as
+   *  "Offline" grows into the free room and moves neither search nor bell. */
+  search?: ReactNode;
   showHelp: boolean;
   /** Where focus goes when Help closes and its opener is gone. */
   helpOpener?: HTMLElement | null;
@@ -183,21 +191,22 @@ function HelpMenuLoadFailure({
   isOpen,
   failedWhileClosed,
   onClose,
-  onRetry,
+  action,
   returnFocusTarget,
 }: {
   isOpen: boolean;
   failedWhileClosed: boolean;
   onClose: () => void;
-  onRetry: () => void;
+  action: PartAction;
   returnFocusTarget: HTMLElement | null;
 }) {
   const retried = useRef(false);
+  const { again } = action;
   useEffect(() => {
     if (!isOpen || !failedWhileClosed || retried.current) return;
     retried.current = true;
-    onRetry();
-  }, [isOpen, onRetry, failedWhileClosed]);
+    again();
+  }, [isOpen, again, failedWhileClosed]);
 
   if (!isOpen) return null;
   if (failedWhileClosed) return <HelpMenuPending />;
@@ -209,9 +218,12 @@ function HelpMenuLoadFailure({
       }}
     >
       <LazyBoundaryError
-        onRetry={() => {
-          retried.current = true;
-          onRetry();
+        action={{
+          ...action,
+          onClick: () => {
+            retried.current = !action.needs;
+            action.onClick();
+          },
         }}
       />
     </HelpMenuSurface>
@@ -234,6 +246,7 @@ function StationSwitchShortcut({ onToggle }: { onToggle: () => void }) {
 
 export function HeaderActions({
   currentView,
+  search,
   showHelp,
   helpOpener,
   showNotifications,
@@ -258,7 +271,6 @@ export function HeaderActions({
   }, [showHelp]);
   const [helpMenu] = useState(() =>
     retryableUiChunk(
-      'HelpMenuController',
       () => import('./HelpMenuController'),
       () => helpIsOpen.current,
     ),
@@ -318,6 +330,9 @@ export function HeaderActions({
   useEffect(() => {
     if (showNotifications) setHasOpenedNotifications(true);
   }, [showNotifications]);
+
+  // The notification tray opens anchored to the bell (#6215).
+  const bellRef = useRef<HTMLButtonElement>(null);
 
   // archive#3311: the connection surface is self-describing — status dot +
   // state as visible text + labeled identity — instead of an unlabeled name
@@ -403,6 +418,7 @@ export function HeaderActions({
     pendingApproval?.matchNumber
       ? pendingMatchNumberDescription(pendingApproval.matchNumber)
       : undefined,
+    stationConditions.length > 0 ? 'needs a look' : undefined,
     'Station menu',
   ]
     .filter(Boolean)
@@ -537,10 +553,10 @@ export function HeaderActions({
               : undefined,
           }}
           pending={null}
-          unavailable={(onRetry) => (
+          unavailable={(action) => (
             <HeaderLoadFailure
               onClose={() => setConnectionMenuOpen(false)}
-              onRetry={onRetry}
+              action={action}
             />
           )}
         />
@@ -555,7 +571,10 @@ export function HeaderActions({
         />
       )}
 
+      {search}
+
       <HeaderBell
+        buttonRef={bellRef}
         showNotifications={showNotifications}
         onOpenNotifications={onOpenNotifications}
         onCloseNotifications={onCloseNotifications}
@@ -567,14 +586,16 @@ export function HeaderActions({
             isOpen: showNotifications,
             onClose: onCloseNotifications,
             onViewAll: onViewAllNotifications,
+            severalStations: connections.length > 1,
+            anchorRef: bellRef,
           }}
           pending={null}
           // Kept mounted after closing, so a failure shows only while open.
-          unavailable={(onRetry) =>
+          unavailable={(action) =>
             showNotifications ? (
               <HeaderLoadFailure
                 onClose={onCloseNotifications}
-                onRetry={onRetry}
+                action={action}
                 surface={{ id: 'inbox', label: 'the inbox' }}
               />
             ) : null
@@ -585,14 +606,21 @@ export function HeaderActions({
       {(showHelp || keepHelpMounted) && (
         <LazyBoundary
           load={helpMenu.load}
-          unavailable={(onRetry) => (
+          unavailable={(action) => (
             <HelpMenuLoadFailure
               isOpen={showHelp}
               failedWhileClosed={helpMenu.failedWhileClosed()}
               onClose={onCloseHelp}
-              onRetry={() => {
-                helpMenu.resetFailure();
-                onRetry();
+              action={{
+                ...action,
+                onClick: () => {
+                  helpMenu.resetFailure();
+                  action.onClick();
+                },
+                again: () => {
+                  helpMenu.resetFailure();
+                  action.again();
+                },
               }}
               returnFocusTarget={helpOpener ?? null}
             />
@@ -641,8 +669,8 @@ export function HeaderActions({
             onOpenProfile,
           }}
           pending={null}
-          unavailable={(onRetry) => (
-            <HeaderLoadFailure onClose={onCloseOverflow} onRetry={onRetry} />
+          unavailable={(action) => (
+            <HeaderLoadFailure onClose={onCloseOverflow} action={action} />
           )}
         />
       )}

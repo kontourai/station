@@ -2289,6 +2289,26 @@ describe('Task routes', () => {
       expect(response.headers.get('Cache-Control')).toBe('private, no-store');
     }
     expect(readUserInput).toHaveBeenCalledTimes(2);
+    // Who may read the chat, but not edit this Project's Tasks, links nothing.
+    const reader = createTaskRoutes(service, {
+      taskDispatcher: inertTaskDispatcher,
+      readAuthorityForRequest: () => authority,
+      readUserInput,
+      mayEditProjectTasks: (_request, projectId) =>
+        projectId !== 'project-alpha',
+    });
+    const refused = await reader.request(`/${task.id}/references`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'user-input',
+        sessionId: 'historical-session',
+        eventId: 'steer-3',
+      }),
+    });
+    expect(refused.status).toBe(404);
+    expect(readUserInput).toHaveBeenCalledTimes(2);
+    expect(service.readTaskUserInputReferenceLinks(task.id)).toHaveLength(2);
     const listed = await readJson(
       await app.request(`/${task.id}/user-input-references`),
     );

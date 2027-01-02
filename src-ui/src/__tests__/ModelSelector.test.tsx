@@ -50,6 +50,69 @@ describe('ModelSelector', () => {
     expect(onChange).toHaveBeenCalledWith('sonnet');
   });
 
+  test('a model with only an id reads the same in the field, the list and as the default', () => {
+    const models = [
+      { id: 'scripted-long', name: 'scripted-long', originalId: '' },
+      {
+        id: 'zai/glm-5.3',
+        name: 'zai/glm-5.3',
+        originalId: 'zai/glm-5.3',
+        catalogRoute: { providerId: 'zai', modelId: 'glm-5.3' },
+      },
+    ];
+    const { rerender } = render(
+      <ModelSelector
+        value="scripted-long"
+        onChange={vi.fn()}
+        models={models}
+      />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    expect(input.value).toBe('Scripted Long');
+
+    rerender(
+      <ModelSelector
+        value=""
+        defaultModel="zai/glm-5.3"
+        onChange={vi.fn()}
+        models={models}
+      />,
+    );
+    expect(input.value).toBe('GLM 5.3 (default)');
+    fireEvent.focus(input);
+    // The first row leaves it to the default; the model itself stays below it.
+    expect(screen.getByText('GLM 5.3 (default)')).toBeTruthy();
+    expect(screen.getByText('GLM 5.3')).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'scripted l' } });
+    expect(screen.getByText('Scripted Long')).toBeTruthy();
+    expect(screen.queryByText('GLM 5.3')).toBeNull();
+  });
+
+  test('two routes to one model stay apart, and the exact id finds its own', () => {
+    const route = (providerId: string) => ({
+      id: `${providerId}/glm-5.3`,
+      name: 'GLM 5.3',
+      originalId: `${providerId}/glm-5.3`,
+      catalogRoute: { providerId, modelId: 'glm-5.3', displayName: 'GLM 5.3' },
+    });
+    const models = [route('zai'), route('openrouter')];
+    const onChange = vi.fn();
+    render(
+      <ModelSelector value="zai/glm-5.3" onChange={onChange} models={models} />,
+    );
+    const input = screen.getByRole<HTMLInputElement>('textbox');
+    expect(input.value).toBe('GLM 5.3 · zai');
+    fireEvent.focus(input);
+    expect(screen.getByText('GLM 5.3 · openrouter')).toBeTruthy();
+
+    fireEvent.change(input, { target: { value: 'openrouter/glm-5.3' } });
+    expect(screen.queryByText('GLM 5.3 · zai')).toBeNull();
+    // It is offered, so it is not also taken for an id the list lacks.
+    expect(screen.queryByText(/^Use /)).toBeNull();
+    fireEvent.mouseDown(screen.getByText('GLM 5.3 · openrouter'));
+    expect(onChange).toHaveBeenCalledWith('openrouter/glm-5.3');
+  });
+
   test('accepts an off-catalog model id typed in (custom entry)', () => {
     const onChange = vi.fn();
     render(

@@ -29,7 +29,7 @@ import { useSidebarPillRegions } from './pill-region-open';
  * this chunk before the menu appears, and a fetch that fails renders nothing — `unavailable={() => null}` at the call
  * site, because an error card with two buttons planted permanently in a 240px
  * rail is a worse answer for a menu than no menu. That renderer discards
- * `LazyBoundary`'s own `onRetry`, so the retry is NOT the boundary's: the call
+ * `LazyBoundary`'s own Retry, so the retry is NOT the boundary's: the call
  * site gives it a `key` the gesture owns, and each new gesture mounts a fresh
  * boundary that runs the import again.
  */

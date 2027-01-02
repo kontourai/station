@@ -296,6 +296,20 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
     options.generation,
   );
 
+  // Once per opening and permission: the person may just have taken it away,
+  // and an app that asks again and again must not fill the screen with this.
+  const toldAbout = useRef(new Set<string>());
+  const tellNotAllowed = useCallback(
+    (permission: string, attempt: string) => {
+      if (toldAbout.current.has(permission)) return;
+      toldAbout.current.add(permission);
+      toastStore.show(
+        `${pluginName} tried to ${attempt}, which it isn't allowed to do. Its permissions are in Apps › Library.`,
+      );
+    },
+    [pluginName],
+  );
+
   const notify = useCallback(
     (notice: PaneHostNotice) => {
       const now = Date.now();
@@ -325,6 +339,7 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
       // what keeps an unconsented grant from becoming a shell the user
       // cannot steer.
       if (!granted?.includes('navigation.dock')) {
+        tellNotAllowed('navigation.dock', 'open another page');
         refuse('navigate', 'permission-required');
         return;
       }
@@ -360,7 +375,7 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
       // its project-layout case.)
       navigate(route.pathname, route.params);
     },
-    [granted, pluginName, refuse],
+    [granted, pluginName, refuse, tellNotAllowed],
   );
 
   const presentUnavailable = useCallback(
@@ -398,6 +413,7 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
       // all. The budget bounds the RATE, which was never the concern here:
       // the first dialog is the one that steals the keystroke.
       if (!granted?.includes('ui.confirm')) {
+        tellNotAllowed('ui.confirm', 'ask you something');
         refuse('confirm', 'permission-required');
         return Promise.resolve('cancelled' as const);
       }
@@ -414,7 +430,7 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
         message: request.message,
       });
     },
-    [confirmChromeRequest, granted, pluginName, refuse],
+    [confirmChromeRequest, granted, pluginName, refuse, tellNotAllowed],
   );
 
   const host = useMemo<WorkspacePaneHostContract>(
@@ -572,6 +588,8 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
           !granted?.includes('agents.invoke') ||
           options.authorizeExperience?.() !== true
         ) {
+          if (capability && active && !granted?.includes('agents.invoke'))
+            tellNotAllowed('agents.invoke', 'use an Agent');
           refuse(method, 'experience-unavailable', id);
           return true;
         }
@@ -762,6 +780,7 @@ export function useFramePaneHost(options: FramePaneHostOptions): FramePaneHost {
       options.relatedPanes,
       active,
       granted,
+      tellNotAllowed,
     ],
   );
 

@@ -32,10 +32,14 @@ export function LazyInboxLinkedPullRequest(
           />
         </span>
       }
-      unavailable={(retry) => (
+      unavailable={(action) => (
         <span className="inbox-row__pull-request">
-          <button className="inbox-row__chip" type="button" onClick={retry}>
-            Retry PR
+          <button
+            className="inbox-row__chip"
+            type="button"
+            onClick={action.onClick}
+          >
+            {action.needs ? action.label : 'Retry PR'}
           </button>
         </span>
       )}

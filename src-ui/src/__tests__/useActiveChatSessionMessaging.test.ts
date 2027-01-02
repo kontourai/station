@@ -505,6 +505,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
             onClick: expect.any(Function),
           }),
         ],
+        'success',
       );
       const open = memoryNotice.showToast.mock.calls[0]![3][0].onClick;
       open();
@@ -744,29 +745,27 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
   );
 
   it.each([
-    ['/review', 'Enter a value for topic'],
-    ['/review ""', 'Enter a value for topic'],
-    ['/review " "', 'Enter a value for topic'],
+    ['/review', '/review needs: a value for “topic”.'],
+    ['/review ""', '/review needs: a value for “topic”.'],
+    ['/review " "', '/review needs: a value for “topic”.'],
     [
       '/review release notes prod extra',
-      'Use at most 3 arguments. Quote a value that contains spaces',
+      '/review takes at most 3 values; put quotes around one with spaces.',
     ],
-    ['/ping surplus', 'This command takes no arguments'],
-  ])(
-    'refuses %s without sending or counting a run',
-    async (input, diagnostic) => {
-      cachedAgentCatalog = [authoredAgent];
-      await sendSlashMessage(input);
-      expect(addEphemeralMessageMock).toHaveBeenCalledWith(sessionId, {
-        role: 'system',
-        // Command output answers what was typed: the next send clears it.
-        endsWhen: 'next-send',
-        content: expect.stringContaining(diagnostic),
-      });
-      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
-      expect(runSkillMock).not.toHaveBeenCalled();
-    },
-  );
+    ['/ping surplus', '/ping takes no values.'],
+  ])('refuses %s without sending or counting a run', async (input, reason) => {
+    cachedAgentCatalog = [authoredAgent];
+    await sendSlashMessage(input);
+    expect(updateChatMock).toHaveBeenCalledWith(sessionId, {
+      commandNotice: {
+        line: input,
+        text: `Nothing was sent. ${reason}`,
+        attempt: 1,
+      },
+    });
+    expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    expect(runSkillMock).not.toHaveBeenCalled();
+  });
 
   it.each(['authored', 'skill'])(
     'preserves literal argument bytes through the %s send path',
@@ -805,17 +804,23 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     },
   );
 
-  it('forwards engine-owned ACP command text before authored argument validation', async () => {
-    const message = '/review "unterminated';
-    cachedAgentCatalog = [{ ...authoredAgent, engineConnectionType: 'acp' }];
-    await sendSlashMessage(message);
-    expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
-      'http://api.test',
-      expect.objectContaining({ message }),
-      expect.anything(),
-    );
-    expect(runSkillMock).not.toHaveBeenCalled();
-  });
+  it.each([
+    ['/plan "unterminated', '/plan "unterminated'],
+    // The agent has a /review of its own; this names the engine's.
+    ['/engine:review "unterminated', '/review "unterminated'],
+  ])(
+    'forwards an ACP engine’s own command %s as typed, before any argument validation',
+    async (typed, message) => {
+      cachedAgentCatalog = [{ ...authoredAgent, engineConnectionType: 'acp' }];
+      await sendSlashMessage(typed);
+      expect(sendExecutionMessageMock).toHaveBeenCalledExactlyOnceWith(
+        'http://api.test',
+        expect.objectContaining({ message }),
+        expect.anything(),
+      );
+      expect(runSkillMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses the ordinary local send path for an invalid saved remote destination', async () => {
     activeChatsStore.updateChat(sessionId, { peerChatInvalid: true });
@@ -2624,6 +2629,64 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     ).toBeUndefined();
   });
 
+  it('keeps an existing draft and offers a fork only after a verified refusal of the new send', async () => {
+    activeChatsStore.updateChat(sessionId, {
+      conversationId: 'conv-durable',
+      orchestrationSessionStarted: true,
+    });
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'Unconfirmed start',
+        'conversation_start_unconfirmed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId, 'codex', undefined, 'Check the route');
+    });
+    expect(activeChatsStore.getSnapshot()[sessionId]?.input).toBe(
+      'Check the route',
+    );
+    expect(addEphemeralMessageMock).toHaveBeenCalledWith(
+      sessionId,
+      expect.objectContaining({
+        continueInNewChat: {},
+        content:
+          "Station can't tell if this chat is still starting. Your new message wasn't sent.",
+      }),
+    );
+    expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+  });
+
+  it('a refused first start puts the message back in the new chat composer', async () => {
+    sendExecutionMessageMock.mockRejectedValueOnce(
+      new CodedOrchestrationError(
+        400,
+        'The engine stopped before it could start the chat. Nothing was sent.',
+        'provider_session_start_failed',
+      ),
+    );
+    const { result } = renderHook(() => useSendMessage('http://api.test'));
+    await act(async () => {
+      await result.current(
+        sessionId,
+        'codex',
+        undefined,
+        'Print the harbor timetable',
+      );
+    });
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    const chat = activeChatsStore.getSnapshot()[sessionId];
+    expect(chat?.input).toBe('Print the harbor timetable');
+    expect(chat?.orchestrationSessionStarted).not.toBe(true);
+    expect(chat?.messages?.at(-1)).toMatchObject({
+      content: 'Print the harbor timetable',
+      deliveryNotice: { state: 'not-sent' },
+    });
+    expect(chat?.conversationOpenFailed).not.toBe(true);
+  });
+
   // The server wraps every failed engine start in SESSION_START_INDETERMINATE.
   // The engine's own failure must still be translated (an expired login
   // stays "sign-in has expired"), but the notice must not offer a blind
@@ -2910,11 +2973,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice).not.toContain('Validation failed');
   });
 
-  // The route's own refusal body for an engine that cannot take the attached
-  // images (`orchestration.ts` dispatch catch + the forwarded
-  // `attachment_input_unsupported` code), thrown by the REAL fetcher. The
-  // generic fallback called it possibly "temporary" and offered Retry, which
-  // sends the same attachments into the same refusal.
+  // Use the real fetcher to decode a refused file. The generic fallback
+  // offered Retry, which would send the same file into the same refusal.
   it('an attachment refusal is not presented as transient: no Retry, a Remove attachments action', async () => {
     const actual = await vi.importActual<
       typeof import('@kontourai/station-sdk/client')
@@ -2924,7 +2984,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       new Response(
         JSON.stringify({
           success: false,
-          error: 'This engine did not advertise image attachment support.',
+          error: 'This engine does not support file attachments.',
           receipt: {
             commandId: 'cmd-1',
             commandType: 'sendTurn',
@@ -2966,6 +3026,10 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     );
     expect(notice?.content).toContain('Nothing was sent.');
     expect(notice?.content).not.toContain('Retrying may help');
+    expect(notice?.content).not.toMatch(/try again/i);
+    expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
+    expect(chat?.input).toBe('look');
+    expect(chat?.attachmentStages).toEqual([stagedSnapshot]);
     expect(notice?.action?.label).toBe('Remove attachments');
     // The handshake answer the composer reads is re-read, not left cached.
     expect(invalidateMock).toHaveBeenCalledWith(['connections', 'engines']);
@@ -3329,7 +3393,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(notice?.content).toContain(
       "**This engine doesn't offer that model**",
     );
-    expect(notice?.content).toContain("'gpt-6.1-sol'");
+    expect(notice?.content).toContain("'GPT 6.1 Sol'");
     expect(notice?.content).toContain('Nothing was sent.');
     expect(notice?.content).not.toContain('Retrying may help');
     expect(notice?.content).not.toContain('may already have started');
@@ -3862,30 +3926,22 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     });
   });
 
-  // archive#3686. Two things are asserted together on purpose: the COPY
-  // differs by cause, and everything else — the durable enqueue, its
-  // arguments, the resulting status — is identical. The fix claims queueing
-  // behaviour is untouched and only the claim to the user changed; a test that
-  // checked copy alone would let a cause-specific enqueue regression through
-  //which would lose the message on reload.
+  // The durable enqueue, its arguments and the resulting status are the same
+  // whatever the browser says about the network, and the message's own note is
+  // the only thing that speaks: no second notice in the transcript.
   const undeliverableCases = [
     {
       name: 'a send that threw while the browser reports a network',
       onLine: true,
-      expected: "Send wasn't confirmed — queued to retry automatically",
-      forbidden: /offline/i,
     },
     {
       name: 'a send that threw while the browser reports no network',
       onLine: false,
-      expected:
-        'Your browser reports no network — queued to retry automatically',
-      forbidden: /couldn't reach/i,
     },
   ] as const;
 
   for (const testCase of undeliverableCases) {
-    it(`queues ${testCase.name} identically, and says only what it observed`, async () => {
+    it(`queues ${testCase.name} identically, without a second notice`, async () => {
       // jsdom inherits `onLine` from Navigator.prototype, so cleanup must
       // DELETE the injected own property; a restore-if-present cleanup never
       // runs and leaks the value into later tests.
@@ -3920,18 +3976,7 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
           expect.objectContaining({ content: 'send later' }),
         ]);
 
-        // Only this differs.
-        const notice = chat?.ephemeralMessages?.at(-1);
-        expect(notice?.content).toBe(testCase.expected);
-        expect(notice?.content).not.toMatch(testCase.forbidden);
-        // The message may already have reached Station: Discard asks first.
-        expect(notice?.action?.label).toBe('Discard…');
-        expect(notice?.action?.confirm).toBe('unconfirmed-discard');
-        // The composer repeats this notice's Discard while a short dock hides
-        // the transcript; it finds the notice by this flag, which a send
-        // failure (the composer's other repeated line) must not carry.
-        expect(notice?.queuedRetry).toBe(true);
-        expect(notice?.sendFailure).toBeUndefined();
+        expect(chat?.ephemeralMessages ?? []).toEqual([]);
       } finally {
         delete (window.navigator as { onLine?: unknown }).onLine;
       }
@@ -3967,43 +4012,6 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     } finally {
       delete (window.navigator as { onLine?: unknown }).onLine;
     }
-  });
-
-  it('awaits the original offline Discard and surfaces durable-delete rejection', async () => {
-    sendExecutionMessageMock.mockRejectedValueOnce(new TypeError('offline'));
-    let rejectDelete!: (error: Error) => void;
-    discardOutboundTurnMock.mockImplementationOnce(
-      () =>
-        new Promise<void>((_resolve, reject) => {
-          rejectDelete = reject;
-        }),
-    );
-    const { result } = renderHook(() => useSendMessage('http://api.test'));
-
-    await act(async () => {
-      await result.current(sessionId, 'codex', undefined, 'send later');
-    });
-    const discard = activeChatsStore
-      .getSnapshot()
-      [sessionId]?.ephemeralMessages?.at(-1)?.action?.handler;
-
-    let discardRequest!: Promise<unknown>;
-    act(() => {
-      discardRequest = Promise.resolve(discard?.());
-    });
-    expect(activeChatsStore.getSnapshot()[sessionId]?.status).toBe('queued');
-    await vi.waitFor(() => {
-      expect(rejectDelete).toBeTypeOf('function');
-    });
-
-    await act(async () => {
-      rejectDelete(new Error('disk full'));
-      await discardRequest;
-    });
-    expect(activeChatsStore.getSnapshot()[sessionId]).toMatchObject({
-      status: 'error',
-      error: 'Discard failed: Try again in a moment.',
-    });
   });
 
   it('gives the words back when neither Station nor this browser can take them', async () => {
@@ -4154,6 +4162,50 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       [],
     );
   });
+
+  it.each([
+    ['a channel answer', 'guide', 400, true],
+    ['a different engine', 'codex', 400, false],
+    ['a temporary failure', 'guide', 503, false],
+  ] as const)(
+    'points back to the channel only for a refused reply to a channel answer (%s)',
+    async (_label, executionAgentId, status, inChannel) => {
+      activeChatsStore.updateChat(sessionId, {
+        agentSlug: 'guide',
+        executionAgentId,
+        conversationId: sessionId,
+        input: 'What changed?',
+      });
+      sendExecutionMessageMock.mockRejectedValueOnce(
+        Object.assign(
+          new Error(
+            'Execution override requires an available receiver-owned default engine Agent',
+          ),
+          { status, stationEnvelope: true },
+        ),
+      );
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(sessionId, 'guide', sessionId, 'What changed?');
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+      const chat = activeChatsStore.getSnapshot()[sessionId];
+      const message = chat.messages?.at(-1);
+      const reason = 'This answer was given in a channel. Reply there.';
+      if (inChannel) {
+        expect(message?.deliveryNotice).toMatchObject({
+          state: 'not-sent',
+          description: reason,
+          canRetry: false,
+        });
+        expect(chat.error).toBe(reason);
+        expect(message?.action).toBeUndefined();
+      } else {
+        expect(message?.deliveryNotice?.description).not.toBe(reason);
+        expect(message?.action?.label).toBe('Retry');
+      }
+    },
+  );
 
   it.each(['provider_session_starting', 'provider_turn_in_progress'])(
     'keeps a definitive %s refusal in the composer when Station did not queue it',
@@ -5034,6 +5086,42 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(steerOrchestrationTurnMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['', 'review this'],
+    ['typed meanwhile', 'review this\n\ntyped meanwhile'],
+  ])(
+    "a steer refused because a part is somebody else's says why; with “%s” in the box nothing is lost",
+    async (typed, left) => {
+      enableSteerOutbox();
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        orchestrationProvider: 'claude',
+        orchestrationDurability: STEERING_ENGINE_DURABILITY,
+        openTurnId: 'turn-open',
+        conversationId: sessionId,
+        input: 'review this',
+      });
+      const words =
+        'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+      submitConversationSteerMock.mockImplementationOnce(async () => {
+        if (typed) activeChatsStore.updateChat(sessionId, { input: typed });
+        throw new CodedOrchestrationError(
+          403,
+          words,
+          'chat-part-somebody-elses',
+        );
+      });
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        await result.current(sessionId, 'claude', sessionId, 'review this');
+      });
+      const state = activeChatsStore.getSnapshot()[sessionId];
+      expect(state.input).toBe(left);
+      expect(state.ephemeralMessages?.at(-1)?.content).toBe(words);
+      expect(await outboundDispatch.snapshot()).toEqual([]);
+    },
+  );
+
   it.each(['lost response', 'mismatched inner identity'])(
     'keeps a busy follow-up in the outbox after a %s',
     async (failure) => {
@@ -5797,7 +5885,11 @@ describe('useCancelMessage', () => {
     });
   });
 
-  afterEach(() => activeChatsStore.removeChat(sessionId));
+  afterEach(() => {
+    activeChatsStore.removeChat(sessionId);
+    // Server activity survives closing a chat and is reused when it reopens.
+    activeChatsStore.clearAllConversationActivity();
+  });
 
   it('interrupts the server turn before aborting the local stream', async () => {
     const { result } = renderHook(() => useCancelMessage('http://api.test'));
@@ -5983,6 +6075,57 @@ describe('useCancelMessage', () => {
     );
     expect(controller.signal.aborted).toBe(true);
     expect(activeChatsStore.getSnapshot()[sessionId]?.status).toBe('idle');
+  });
+
+  it.each(['cooperative', 'forced'] as const)(
+    'a %s receipt leaves the end of the tracked reply to its transcript',
+    async (outcome) => {
+      activeChatsStore.updateChat(sessionId, { openTurnId: 'turn-1' });
+      interruptOrchestrationTurnMock.mockResolvedValueOnce({
+        ...cooperativeStop,
+        outcome,
+      });
+      const { result } = renderHook(() => useCancelMessage('http://api.test'));
+      let receipt!: StopTurnOutcome;
+      await act(async () => {
+        receipt = await result.current(sessionId);
+      });
+      const tracked = activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId;
+      expect(tracked).toBe('turn-1');
+      expect(describeStopTurnOutcome(receipt, tracked)).toBeUndefined();
+      expect(describeStopTurnOutcome(receipt, 'other')).toMatch(/^Stopped/);
+    },
+  );
+
+  it('keeps only the stopped reply pending across the receipt and the closed activity record', async () => {
+    const record = { conversationId: 'server-thread-1', asOfSequence: 1 };
+    const openTurn = {
+      turnId: 'turn-1',
+      threadId: 'server-thread-1',
+      startedAt: '2026-12-26T12:00:00Z',
+    };
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: { ...record, openTurn },
+    });
+    const { result } = renderHook(() => useCancelMessage('http://api.test'));
+    await act(async () => {
+      await result.current(sessionId);
+    });
+    const stopped = () =>
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId;
+    expect(stopped()).toBe('turn-1');
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: { ...record, asOfSequence: 2 },
+    });
+    expect(stopped()).toBe('turn-1');
+    activeChatsStore.updateChat(sessionId, {
+      conversationActivity: {
+        ...record,
+        asOfSequence: 3,
+        openTurn: { ...openTurn, turnId: 'turn-2' },
+      },
+    });
+    expect(stopped()).toBeUndefined();
   });
 
   // The hang: while the request is outstanding the composer must show a

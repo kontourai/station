@@ -6,6 +6,7 @@ import {
   isRuntimeRequestPrincipalCurrent,
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../security/runtime-request-security.js';
+import { sameOwner } from '../services/identity/operator-owner.js';
 import { isCreateRequestHandle } from '../services/orchestration/create-request-claims.js';
 import type { EventStore } from '../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../services/orchestration/orchestration-service.js';
@@ -71,7 +72,7 @@ export function prepareChatMemoryCapture(
         !current(id) ||
         (store.conversationForSession(id)?.conversationId ?? id) !==
           conversationId ||
-        service.sessionRecordedOwnerId(id) !== owner ||
+        !sameOwner(service.sessionRecordedOwnerId(id), owner) ||
         store.readConversationProjectScope(id)?.projectSlug !== null ||
         !deps.ownsConversation(owner, conversationId) ||
         service.isCoordinatorForPerson(conversationId, owner) ||

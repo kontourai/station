@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PROJECT_LIBRARY_V1 } from '@kontourai/station-contracts/project-library';
 import { describe, expect, test } from 'vitest';
@@ -132,6 +132,88 @@ describe('Project Library routes', () => {
       await app.request('/api/projects/research/library'),
     );
     expect(empty.data.items).toEqual([]);
+  });
+
+  test('the first file of a Project is added, also into a folder of its own', async () => {
+    for (const path of ['note.txt', 'notes/brief.md']) {
+      // Each into a Library that has no folder yet.
+      const { app } = station();
+      const uploads = '/api/projects/research/library/uploads';
+      const query = `path=${encodeURIComponent(path)}`;
+      expect(
+        (await json(await app.request('/api/projects/research/library'))).data
+          .items,
+      ).toEqual([]);
+      const added = await app.request(`${uploads}?${query}`, {
+        method: 'PUT',
+        body: 'First words',
+      });
+      expect(added.status, await added.clone().text()).toBe(201);
+      const read = await app.request(`${uploads}/content?${query}`);
+      expect(await read.text()).toBe('First words');
+      expect(
+        (await app.request(`${uploads}?${query}`, { method: 'DELETE' })).status,
+      ).toBe(200);
+      const listed = await json(
+        await app.request('/api/projects/research/library'),
+      );
+      expect(listed.data.items).toEqual([]);
+    }
+  });
+
+  test.each([
+    ['a way up', '../note.txt'],
+    ['a way up in the middle', 'notes/../../note.txt'],
+    ['a way up as Windows writes it', '..\\note.txt'],
+    ['an absolute path', '/note.txt'],
+    ['a drive', 'C:\\note.txt'],
+    ['a drive without a slash', 'C:note.txt'],
+    ['a network folder', '\\\\server\\share\\note.txt'],
+    ['a second stream', 'note.txt:hidden'],
+    ['a dot at the end', 'note.'],
+    ['a space at the end', 'note.txt '],
+    ['a hidden file', '.env'],
+  ])('%s is refused, and nothing is written', async (_, path) => {
+    const { app, home } = station();
+    const before = readdirSync(home, { recursive: true });
+    const refused = await app.request(
+      `/api/projects/research/library/uploads?path=${encodeURIComponent(path)}`,
+      { method: 'PUT', body: 'x' },
+    );
+    expect(refused.status).toBe(400);
+    expect(await json(refused)).toMatchObject({ code: 'library-path-invalid' });
+    expect(readdirSync(home, { recursive: true })).toEqual(before);
+  });
+
+  test('a name Windows keeps for itself is refused there, and is a name like any other elsewhere', async () => {
+    const { app } = station();
+    for (const path of ['con.txt', 'notes/NUL', 'COM1/note.txt']) {
+      const answer = await app.request(
+        `/api/projects/research/library/uploads?path=${encodeURIComponent(path)}`,
+        { method: 'PUT', body: 'x' },
+      );
+      if (process.platform === 'win32') {
+        expect(answer.status).toBe(400);
+        expect(await json(answer)).toMatchObject({
+          code: 'library-name-reserved',
+          error: 'Windows doesn’t allow this name. Rename it and add it again.',
+        });
+      } else expect(answer.status).toBe(201);
+    }
+  });
+
+  test('a folder in the Library that leads outside takes no file', async () => {
+    const { app, home, workspace } = station();
+    const folder = join(home, 'project-library', PROJECT.id);
+    mkdirSync(folder, { recursive: true });
+    // Windows makes a junction without asking for rights; others, a link.
+    symlinkSync(workspace, join(folder, 'out'), 'junction');
+    const refused = await app.request(
+      '/api/projects/research/library/uploads?path=out%2Fnote.txt',
+      { method: 'PUT', body: 'x' },
+    );
+    expect(refused.status).toBe(400);
+    expect(readdirSync(workspace)).toEqual([]);
   });
 
   test('a link placed in the Library folder is never followed', async (context) => {

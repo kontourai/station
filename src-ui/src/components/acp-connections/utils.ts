@@ -18,7 +18,7 @@ type ACPConnectionStatusTone =
   | 'unavailable'
   | 'off';
 
-type RecommendedAction = 'Enable' | 'Reconnect' | 'Retry check' | null;
+type RecommendedAction = 'Enable' | 'Reconnect' | 'Connect again' | null;
 
 export function getACPConnectionStatusView(conn: ACPConnectionInfo) {
   const isConnected = conn.status === 'available';
@@ -44,7 +44,7 @@ export function getACPConnectionStatusView(conn: ACPConnectionInfo) {
     : !conn.enabled
       ? 'Enable'
       : isUnavailable || isSlow
-        ? 'Retry check'
+        ? 'Connect again'
         : isError || isDisconnected || (!isConnected && !isConnecting)
           ? 'Reconnect'
           : null;

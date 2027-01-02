@@ -128,9 +128,7 @@
 
     "src-ui/src/__tests__/has-invalidation-scope.test.ts",
 
-    "src-ui/src/lib/settled-height.ts",
-
-    "src-ui/src/components/detail-layout.css"
+    "src-ui/src/lib/settled-height.ts"
   ],
 
   "checks": [

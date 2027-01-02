@@ -176,7 +176,7 @@ test('opens only the clicked shared Task human history and document', async () =
     await screen.findByRole('button', { name: 'Shared planning' }),
   );
   expect(
-    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+    screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected'),
   ).toBe('true');
   expect(screen.queryByText('Visible message')).toBeNull();
   fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
@@ -192,10 +192,10 @@ test('opens only the clicked shared Task human history and document', async () =
   expect(screen.getByText('Visible message')).toBeTruthy();
   const chatTab = screen.getByRole('tab', { name: 'Chat' });
   expect(chatTab.tabIndex).toBe(0);
-  expect(screen.getByRole('tab', { name: 'Brief' }).tabIndex).toBe(-1);
+  expect(screen.getByRole('tab', { name: 'Plan' }).tabIndex).toBe(-1);
   fireEvent.keyDown(chatTab, { key: 'ArrowRight' });
   expect(document.activeElement).toBe(
-    screen.getByRole('tab', { name: 'Brief' }),
+    screen.getByRole('tab', { name: 'Plan' }),
   );
   expect(
     await screen.findByRole('heading', { name: 'Shared goal' }),
@@ -393,7 +393,7 @@ test('only new shared messages signal activity on the Brief without taking the r
   fireEvent.click(chat);
   expect(await screen.findByText('New shared message')).toBeTruthy();
   expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
   expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
 });
 
@@ -458,7 +458,7 @@ test('a live Brief update preserves focus and draft until access is withdrawn', 
   );
   expect(await screen.findByText('Friday at ten')).toBeTruthy();
   expect(
-    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+    screen.getByRole('tab', { name: 'Plan' }).getAttribute('aria-selected'),
   ).toBe('true');
   const composer = await screen.findByRole('textbox', {
     name: 'Reply to this Task',
@@ -792,7 +792,7 @@ test.each([
     expect(
       screen.queryByText('Shared document is too large to display.'),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
     expect(screen.queryByText(new RegExp(copy))).toBeNull();
     expect(
       screen.getByText('Shared document is too large to display.'),
@@ -1054,7 +1054,7 @@ test('a history transport outage stays on Chat while Brief remains readable', as
   expect(
     await screen.findByText('Shared history is unavailable.'),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Plan' }));
   expect(
     await screen.findByRole('heading', { name: 'Shared goal' }),
   ).toBeTruthy();

@@ -23,6 +23,11 @@ describe('iOS TestFlight channel config', () => {
       ),
       'utf8',
     );
+    expect(workflow).not.toContain('npm run build:native-client');
+    expect(workflow).toContain(
+      'test ! -e dist-ui && STATION_BUILD_BRANCH="$AUTHORITY_REF" node scripts/write-native-client-build-manifest.mjs',
+    );
+    expect(workflow).toContain('test -s dist-ui/index.html');
     expect(workflow).toContain('node scripts/write-ios-build-manifest.mjs');
     expect(workflow).toContain(
       'STATION_BUILD_BRANCH="$AUTHORITY_REF" STATION_CLIENT_BUILD_REUSE=1 npx tauri ios build',

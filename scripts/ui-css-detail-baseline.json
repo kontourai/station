@@ -98,11 +98,6 @@
       "uppercase": 1,
       "literal-spacing": 4
     },
-    "src-ui/src/components/chat-dock/SessionInventoryCompact.css": {
-      "letter-spacing": 1,
-      "uppercase": 1,
-      "literal-spacing": 9
-    },
     "src-ui/src/components/chat/ChatLinkChip.css": {
       "font-size-small-em": 2,
       "literal-spacing": 3
@@ -368,10 +363,6 @@
       "uppercase": 5,
       "literal-spacing": 22
     },
-    "src-ui/src/views/personal-board/PersonalBoard.css": {
-      "letter-spacing": 1,
-      "uppercase": 1
-    },
     "src-ui/src/views/plugin-management/PluginPermissionsSection.css": {
       "letter-spacing": 1,
       "uppercase": 1,
@@ -606,9 +597,6 @@
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
       "literal-spacing": 3
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "literal-spacing": 7
-    },
     "src-ui/src/components/editor-controls.css": {
       "literal-spacing": 5
     },
@@ -652,12 +640,6 @@
     "src-ui/src/components/pull-requests/PullRequestFeedbackDialog.css": {
       "literal-spacing": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "literal-spacing": 5
-    },
-    "src-ui/src/components/session-failure/SessionFailureAlert.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "literal-spacing": 1
     },
@@ -689,9 +671,6 @@
     "src-ui/src/pages/AppearancePage.css": {
       "literal-spacing": 7
     },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "literal-spacing": 1
-    },
     "src-ui/src/views/EngineAccountOverview.css": {
       "literal-spacing": 9
     },
@@ -709,9 +688,6 @@
     },
     "src-ui/src/views/developer/SystemTab.css": {
       "literal-spacing": 3
-    },
-    "src-ui/src/views/home/blocks/activity-bars.css": {
-      "literal-spacing": 4
     },
     "src-ui/src/views/project-page-frame.css": {
       "literal-spacing": 2

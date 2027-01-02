@@ -1,7 +1,0 @@
-{
-  "revision": "7e8107a2aaff368ce32767b278c48bb176d9c6f8",
-
-  "notes": [
-    {"path":"docs/user/away.md","note":"Checked the mutually exclusive report actions against the guide. Active handoffs offer Stop follow-ups and stopped handoffs offer New handoff. Both retain the same Review destination.","inputs":["docs/user/away.md","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx","src-ui/src/views/task-workspace/TaskAway.tsx","src-ui/src/__tests__/ContextEfficiencyControls.test.tsx","src-ui/src/__tests__/TaskAway.browser.test.tsx"]}
-  ]
-}

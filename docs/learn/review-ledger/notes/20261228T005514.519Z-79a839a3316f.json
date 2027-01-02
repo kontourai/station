@@ -1,0 +1,13 @@
+{
+  "revision": "022cd7934be6ddaef385f925b4c5671ad9bd9ba7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The UnifiedSearchService link still points to the same heading in workspace surfaces. In the cited source only a comment changed its words; when the readers start is described under that heading.","inputs":["docs/architecture/module-map.md","src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Read the passage on the search readers against runtime-search.ts: from source on Windows both start on the next turn, after the per-boot secret file and its directory are protected; elsewhere they start at once, and each read waits for its readers before its deadline. The new words say the same as before.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the passages on search: request scope, signals, source availability and exact locators are unchanged. In the cited source only a comment changed its words.","inputs":["docs/reference/sdk.md","src-server/services/search/runtime-search.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Read how the shipped pages are made and checked: unchanged. The shipped copy was made again for one sentence in workspace surfaces, and its check is green.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

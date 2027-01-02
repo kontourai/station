@@ -130,7 +130,13 @@
 
     "src-ui/src/views/account/GuestReviewSelection.tsx",
 
-    "src-server/services/identity/__tests__/local-account-provider.test.ts"
+    "src-server/services/identity/__tests__/local-account-provider.test.ts",
+
+    "src-ui/src/views/task-workspace/InspectAnswerEvidence.tsx",
+
+    "src-ui/src/views/task-workspace/TaskTurnReferenceView.tsx",
+
+    "tests/task-answer-support.spec.ts"
   ],
 
   "checks": [

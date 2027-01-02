@@ -59,6 +59,7 @@ async function mount(page: Page) {
     'src-ui/src/tokens.css',
     'src-ui/src/index.css',
     'packages/sdk/src/components/ActionControl.css',
+    'src-ui/src/components/image-preview-frame.css',
     'src-ui/src/components/ImageInspector.css',
   ]) {
     await page.addStyleTag({ path: join(ROOT, file) });

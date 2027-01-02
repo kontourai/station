@@ -1,5 +1,5 @@
 import { useConnections } from '@kontourai/station-connect';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { StartupScreen } from '../../components/StartupScreen';
 import { usePlatformProfile } from '../PlatformProfileContext';
@@ -9,15 +9,29 @@ const loadMemberShell = () =>
     default: module.NativeRelayMemberShell,
   }));
 
-/** Saved native routing intent selects this entry even before account sign-in. */
+function StationChoice({ children }: { children: ReactNode }) {
+  const [otherOptions, setOtherOptions] = useState(false);
+  if (otherOptions) return children;
+  return (
+    <LazyBoundary
+      load={loadMemberShell}
+      componentProps={{ onOtherOptions: () => setOtherOptions(true) }}
+      pending={<StartupScreen message="Loading saved Stations" />}
+    />
+  );
+}
+
 export function NativeRelayEntryBoundary({
   children,
 }: {
   children: ReactNode;
 }) {
   const profile = usePlatformProfile();
-  const { activeConnection } = useConnections();
-  if (!profile.isTauri || !activeConnection?.nativeBrokerRoute) return children;
+  const { activeConnection, connections } = useConnections();
+  if (!profile.isTauri) return children;
+  if (!activeConnection && connections.some((item) => item.nativeBrokerRoute))
+    return <StationChoice>{children}</StationChoice>;
+  if (!activeConnection?.nativeBrokerRoute) return children;
   return (
     <LazyBoundary
       load={loadMemberShell}

@@ -22,40 +22,65 @@ import { parseEpochMs } from './parseEpochMs';
 const DAY_MS = 24 * 60 * 60_000;
 const SHORT_DATE_AFTER_MS = 7 * DAY_MS;
 
+const SHORT_DATE_TIME = {
+  day: 'numeric',
+  month: 'short',
+  hour: '2-digit',
+  minute: '2-digit',
+} satisfies Intl.DateTimeFormatOptions;
+
+const ROOM_DAY = {
+  weekday: 'long',
+  month: 'long',
+  day: 'numeric',
+} satisfies Intl.DateTimeFormatOptions;
+
 const DATE_FORMATS = {
+  eventTimestamp: { dateStyle: 'full', timeStyle: 'long' },
+  roomDay: ROOM_DAY,
+  roomDayWithYear: { ...ROOM_DAY, year: 'numeric' },
   short: { month: 'short', day: 'numeric' },
   year: { month: 'short', day: 'numeric', year: 'numeric' },
-  absolute: {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  },
+  shortDateTime: SHORT_DATE_TIME,
+  absolute: { ...SHORT_DATE_TIME, year: 'numeric' },
   clock: { hour: 'numeric', minute: '2-digit' },
   weekday: { weekday: 'short' },
+  full: {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  },
 } satisfies Record<string, Intl.DateTimeFormatOptions>;
 
 let dateFormatters:
   | Partial<Record<keyof typeof DATE_FORMATS, Intl.DateTimeFormat>>
   | undefined;
 
-function formatLocalDate(
+export function formatLocalDate(
   date: Date,
-  format: keyof typeof DATE_FORMATS,
+  format: keyof typeof DATE_FORMATS | 'clockWithoutPeriod',
 ): string {
   if (Number.isNaN(date.getTime())) return 'Invalid Date';
   if (!dateFormatters) {
     dateFormatters = {};
+    // The next render may have a different default locale or time zone.
     queueMicrotask(() => {
       dateFormatters = undefined;
     });
   }
-  dateFormatters[format] ??= new Intl.DateTimeFormat(
-    undefined,
-    DATE_FORMATS[format],
-  );
-  return dateFormatters[format].format(date);
+  const key = format === 'clockWithoutPeriod' ? 'clock' : format;
+  dateFormatters[key] ??= new Intl.DateTimeFormat(undefined, DATE_FORMATS[key]);
+  const formatter = dateFormatters[key];
+  if (format !== 'clockWithoutPeriod') return formatter.format(date);
+  return formatter
+    .formatToParts(date)
+    .filter((part) => part.type !== 'dayPeriod')
+    .map((part) => part.value)
+    .join('')
+    .trim();
 }
 
 export function relativeTime(
@@ -86,6 +111,14 @@ function shortDate(at: number, now: number): string {
   const date = new Date(at);
   const sameYear = date.getFullYear() === new Date(now).getFullYear();
   return formatLocalDate(date, sameYear ? 'short' : 'year');
+}
+
+/** A local date and time, including the year only when it differs from today’s. */
+export function shortDateTime(at: number, now: number): string {
+  if (!Number.isFinite(at) || at <= 0) return '';
+  const date = new Date(at);
+  const sameYear = date.getFullYear() === new Date(now).getFullYear();
+  return formatLocalDate(date, sameYear ? 'shortDateTime' : 'absolute');
 }
 
 /**

@@ -1,5 +1,5 @@
 /* The Task room's adapter around the shared RoomComposer: recovery notices,
-   the brief choice and inline statuses. The frame itself is RoomComposer's. */
+   Task context and inline statuses. The frame itself is RoomComposer's. */
 .task-room-composer {
   display: flex;
   flex: 0 0 auto;
@@ -67,23 +67,6 @@
   min-height: 44px;
   min-width: 44px;
 }
-.task-room-brief-choice {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--k-space-2);
-  min-height: calc(var(--k-space-6) - var(--k-space-1));
-  margin: 0;
-  padding-inline: var(--k-space-2);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-  white-space: nowrap;
-}
-/* The shared checkbox draws the box and the tick (control-recipes.css). */
-.task-room-brief-choice input {
-  inline-size: 18px;
-  block-size: 18px;
-  margin: 0;
-}
 .task-room-inline-status {
   margin: var(--k-space-1) var(--k-space-4);
   color: var(--k-text-muted);
@@ -103,21 +86,6 @@
 .task-room-composer--compact > .button,
 .task-room-composer--compact .task-room-inline-status {
   margin-inline: var(--k-space-3);
-}
-
-.task-room-composer--compact .task-room-brief-choice {
-  min-height: 44px;
-}
-
-.room-composer--compact .task-room-brief-choice {
-  min-height: 44px;
-}
-/* Phones: a 44px press area. The mark stays at its centre, and the margin
-   takes the added room back, so the label stands where it did. */
-.room-composer--compact .task-room-brief-choice input {
-  inline-size: 44px;
-  block-size: 44px;
-  margin-inline: calc((18px - 44px) / 2);
 }
 
 .task-room-brief-preview {
@@ -177,11 +145,4 @@
 }
 .room-composer--compact .room-composer__bar:has(.task-room-recipient) {
   column-gap: 0;
-}
-.room-composer--compact .task-room-recipient ~ .task-room-brief-choice {
-  padding-inline: 0;
-  gap: var(--k-space-1);
-}
-.room-composer--compact .task-room-recipient ~ .task-room-brief-choice input {
-  margin-inline-start: 0;
 }

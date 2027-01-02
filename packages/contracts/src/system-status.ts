@@ -271,6 +271,30 @@ export type ServiceUpdateIntent = 'stage' | 'apply' | 'update';
  */
 export type ServiceStagePhase = 'downloading' | 'verifying' | 'installing';
 
+/** One update as the launcher records it; the optional fields are newer. */
+export interface ServiceUpdateAttempt {
+  requestId: string | null;
+  fromVersion: string;
+  targetVersion: string;
+  /** When the launcher took it over and began to stop Station. */
+  startedAt?: string;
+  /** When the copy of the data was complete that a way back puts in place. */
+  backedUpAt?: string;
+  /** When the new version was last started. */
+  trialStartedAt?: string;
+  /**
+   * What the new version's last failed start came to, in one sentence without
+   * paths; absent when none failed.
+   */
+  lastStart?: string;
+}
+
+/**
+ * Whether the data from before the update is in place again: `not-needed` when
+ * nothing had touched it. Absent from launchers before it was kept.
+ */
+export type ServiceUpdateRestored = 'yes' | 'not-needed' | 'no';
+
 /**
  * The service launcher's update progress for a prebuilt-archive install
  * (#2675 slice D), as `GET /api/system/core-update/service-update` reads it
@@ -319,38 +343,31 @@ export type ServiceUpdateProgress =
       totalBytes?: number;
     }
   | { state: 'staged'; requestId: string; version: string; stagedAt: string }
-  | {
+  | (ServiceUpdateAttempt & {
       state: 'updating';
-      requestId: string | null;
       phase: ServiceUpdatePhase;
-      fromVersion: string;
-      targetVersion: string;
       attempts: number;
-    }
-  | {
-      state: 'committed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
-      finishedAt: string;
-    }
-  | {
+      /**
+       * Where the new version's start is, when it said so. While `stopping`:
+       * the step `silent`, when the earlier version doesn't answer and is
+       * being ended.
+       */
+      at?: { step: string; done?: number; total?: number };
+    })
+  | (ServiceUpdateAttempt & { state: 'committed'; finishedAt: string })
+  | (ServiceUpdateAttempt & {
       state: 'rolled-back' | 'failed';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       finishedAt: string;
-    }
-  | {
+    })
+  | (ServiceUpdateAttempt & {
       state: 'needs-operator';
-      requestId: string | null;
-      fromVersion: string;
-      targetVersion: string;
       reason: string;
+      restored?: ServiceUpdateRestored;
       restoreAttempts: number;
       finishedAt: string;
-    }
+    })
   | {
       state: 'up-to-date';
       requestId: string;
@@ -465,6 +482,44 @@ export type HomeRecoveryDisclosure =
       snapshotCreatedAt: string;
       authorityTransferred: false;
     };
+
+/**
+ * Other accounts on this computer can open Station's data folder, and Station
+ * couldn't close it. Told to the owner only, and absent otherwise.
+ */
+export interface DataFolderDisclosure {
+  /**
+   * `keys`: a real other account owns the folder that keys are written into.
+   * `someone`: it owns the whole data folder. `network`: it is on a network
+   * drive. `drive`: its drive keeps no rights. In these, Station changes
+   * nothing. `owner`: it belongs to an account that no longer exists here, and
+   * Station couldn't take it over. `refused`: Windows didn't let Station close
+   * it. `unsure`: Station couldn't even see who can open it. `others`: nothing
+   * but `others` is wrong.
+   */
+  reason:
+    | 'keys'
+    | 'someone'
+    | 'network'
+    | 'drive'
+    | 'owner'
+    | 'refused'
+    | 'unsure'
+    | 'others';
+  /** What it is about: the folder, or something in it. */
+  path: string;
+  /** The other account of `keys` and `someone`, when Windows can name it. */
+  name?: string;
+  /** Files of real other accounts inside. They stay as they are. */
+  others?: {
+    /** Only when all of them belong to one account that has a name. */
+    name?: string;
+    /** Not when some of them were gone at the last look. */
+    files?: number;
+    /** One whose rights Windows changed when the folder around it was closed. */
+    changed?: string;
+  };
+}
 
 /** Where an effective workload memory budget came from. */
 export type WorkloadBudgetSource = 'environment' | 'settings' | 'default';

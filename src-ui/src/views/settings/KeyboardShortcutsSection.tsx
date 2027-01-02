@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { Empty } from '../../components/state';
 import {
@@ -7,10 +7,15 @@ import {
   type KeyboardShortcut,
   type ShortcutContextKey,
   type ShortcutWhen,
+  useKeyboardShortcuts,
   useShortcutRegistry,
 } from '../../contexts/KeyboardShortcutsContext';
 import { listedShortcuts } from '../../contexts/listedShortcuts';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import {
+  CHATS_PAGE_SHORTCUTS,
+  isChatsPageShortcut,
+} from '../../settings/chats-page-shortcuts';
 import {
   browserReservedReason,
   normalizeShortcutKey,
@@ -44,6 +49,41 @@ function describeCondition(when: ShortcutWhen): string {
     : 'Never matches';
 }
 
+/** Where a command answers to its key. */
+function describeUse({ id, when }: KeyboardShortcut): string {
+  if (isChatsPageShortcut(id)) return 'Chats page';
+  return when ? describeCondition(when) : 'No extra condition';
+}
+
+/**
+ * Lists the keys of the Chats page while that page isn't there to do it. They
+ * run nothing from here. The page's own registration takes over when it opens,
+ * and one that is there already is left alone.
+ */
+export function KeyboardShortcutsSection() {
+  const [ready, setReady] = useState(false);
+  const { getAllShortcuts } = useShortcutRegistry();
+  const { register } = useKeyboardShortcuts();
+  // Once, for as long as the list is open: a changed key is not a new list.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the names are read only as it opens.
+  useLayoutEffect(() => {
+    const there = new Set(getAllShortcuts().map(({ id }) => id));
+    const releases = Object.values(CHATS_PAGE_SHORTCUTS)
+      .filter(({ id }) => !there.has(id))
+      .map((shortcut) =>
+        register({ ...shortcut, when: { or: [] }, handler: () => false }),
+      );
+    setReady(true);
+    return () => {
+      for (const release of releases) release();
+    };
+  }, [register]);
+
+  // A deep link scrolls as soon as its row mounts. Include the Chats
+  // commands on the first render so they cannot push Skill shortcuts away.
+  return ready ? <ShortcutEditor /> : null;
+}
+
 function capturedBinding(
   event: React.KeyboardEvent,
   isMac: boolean,
@@ -66,7 +106,7 @@ function capturedBinding(
   };
 }
 
-export function KeyboardShortcutsSection() {
+function ShortcutEditor() {
   const {
     getAllShortcuts,
     getDefaultBinding,
@@ -90,8 +130,7 @@ export function KeyboardShortcutsSection() {
     const listed = listedShortcuts(shortcuts);
     if (!query) return listed;
     return listed.filter((shortcut) => {
-      const context = shortcut.when ? describeCondition(shortcut.when) : '';
-      return `${shortcut.description} ${shortcut.id} ${context}`
+      return `${shortcut.description} ${shortcut.id} ${describeUse(shortcut)}`
         .toLowerCase()
         .includes(query);
     });
@@ -128,7 +167,9 @@ export function KeyboardShortcutsSection() {
   }
 
   const renderShortcut = (shortcut: KeyboardShortcut) => {
-    const condition = shortcut.when;
+    const condition = isChatsPageShortcut(shortcut.id)
+      ? undefined
+      : shortcut.when;
     const warning = shortcut.disabled ? null : browserReservedReason(shortcut);
     const isCapturing = capturingId === shortcut.id;
     const display = isCapturing ? 'Press keys…' : getDisplay(shortcut.id);
@@ -136,9 +177,7 @@ export function KeyboardShortcutsSection() {
       <article key={shortcut.id} className="shortcut-editor__row">
         <div className="shortcut-editor__command">
           <strong>{shortcut.description}</strong>
-          <span>
-            {condition ? describeCondition(condition) : 'No extra condition'}
-          </span>
+          <span>{describeUse(shortcut)}</span>
           {warning && (
             <span className="shortcut-editor__warning">{warning}</span>
           )}
@@ -215,7 +254,7 @@ export function KeyboardShortcutsSection() {
         <div className="shortcut-editor__intro">
           <p>
             Search a command, then select its shortcut and press the keys you
-            want. The list shows commands registered in this view.
+            want.
           </p>
           {isMobile && (
             <p className="shortcut-editor__notice" role="note">

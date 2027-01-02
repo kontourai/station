@@ -83,11 +83,13 @@ describe('generated conversation titles (#4266)', () => {
       assistantText: string;
     }) => Promise<string | null>,
     enabled = true,
+    ownersChat?: (threadId: string) => boolean,
   ) {
     const generator = vi.fn(generate);
     const titles = new ConversationTitleGeneration({
       eventStore: store,
       enabled: () => enabled,
+      ...(ownersChat ? { ownersChat } : {}),
       generate: generator,
       logger: { warn: vi.fn() },
     });
@@ -115,6 +117,31 @@ describe('generated conversation titles (#4266)', () => {
     expect(listedTitle()).toMatchObject({
       title: 'Dock header overflow',
       titleSource: 'generated',
+    });
+  });
+
+  // The owner's title model names only the owner's own chats: anyone
+  // else's keeps the title its first message gave it.
+  test('a chat that is not the owner’s is not sent to the title model', async () => {
+    start();
+    const completed = exchange(
+      1,
+      'Why does the dock header overflow?',
+      'It wraps.',
+    );
+    const { titles, generator } = generation(
+      async () => 'Never',
+      true,
+      () => false,
+    );
+
+    titles.observe(completed);
+    await titles.settled();
+
+    expect(generator).not.toHaveBeenCalled();
+    expect(listedTitle()).toMatchObject({
+      title: 'Why does the dock header overflow?',
+      titleSource: 'prompt',
     });
   });
 

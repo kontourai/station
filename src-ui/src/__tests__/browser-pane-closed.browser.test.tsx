@@ -38,7 +38,7 @@ const transport = async (input, init) => {
 createRoot(document.getElementById('root')).render(
   <KeyboardShortcutsProvider><QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>
     <div style={{height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-primary)'}}>
-      <BrowserPane projectSlug="alpha" target={{kind: 'session', browserSessionId: 's1'}}
+      <BrowserPane paneKey="pane-1" projectSlug="alpha" target={{kind: 'session', browserSessionId: 's1'}}
         browserSessionIds={['s1']} onTabsChange={() => {}} onAttach={() => {}} transport={transport} />
     </div>
   </QueryClientProvider></KeyboardShortcutsProvider>);

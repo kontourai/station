@@ -80,14 +80,89 @@
 .exact-request__command {
   min-width: 0;
   margin: 0;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-bg);
   color: var(--k-text);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
+}
+
+/* The box grows, never the text in it: whether all of it is shown is measured
+   on the text itself. */
+/* The padding is the box's: inside the text it would show half a fifth line. */
+.exact-request__box {
+  min-width: 0;
+  box-sizing: border-box;
+  padding: var(--k-space-2) var(--k-space-3);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  background: var(--k-bg);
+}
+
+/* On a card the request has its room before it is read: one line, as most are,
+   and its row of buttons. Up to four lines are shown until it is unfolded. */
+.exact-request--card {
+  container-type: inline-size;
+  --exact-request-line: calc(var(--k-text-sm) * 1.5);
+  --exact-request-button: max(
+    32px,
+    var(--st-control-h),
+    var(--touch-target-min, 0px)
+  );
+}
+
+/* One waiting line, where the request's first line will stand. */
+.exact-request__box > .skeleton-block {
+  padding: 0;
+}
+.exact-request__box > .skeleton-block > .skeleton {
+  inline-size: 60%;
+  block-size: var(--exact-request-line);
+  min-block-size: 0;
+}
+
+.exact-request--card .exact-request__command {
+  line-height: var(--exact-request-line);
+}
+
+/* Its row of buttons, and a second where the ways to look and the ways to
+   answer don't fit beside each other. */
+.exact-request--card > .exact-request__bar {
+  min-block-size: calc(
+    var(--exact-request-button) +
+    clamp(0px, (16.5rem - 100cqi) * 999, var(--exact-request-button))
+  );
+  margin-block-start: auto;
+  row-gap: 0;
+}
+
+/* With its own way to the chat it needs a second row sooner. */
+.exact-request--card[data-own-link] > .exact-request__bar {
+  min-block-size: calc(
+    var(--exact-request-button) +
+    clamp(0px, (21rem - 100cqi) * 999, var(--exact-request-button))
+  );
+}
+
+/* Why "Allow" is locked, below the buttons: they stay where they are when it
+   goes. */
+.exact-request__reason {
+  flex: 1 0 100%;
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  line-height: calc(var(--k-text-sm) * 1.5);
+  text-align: end;
+}
+.exact-request__reason:empty {
+  display: none;
+}
+
+/* On a phone the labels need the room more than the buttons' edges do. Text is
+   set a little wider on some systems, and must not start another row. */
+@container (inline-size < 19rem) {
+  .exact-request--card .exact-request__actions .button {
+    padding-inline: var(--k-space-2);
+  }
 }
 
 .exact-request__command--clamped {
@@ -105,7 +180,15 @@
 }
 
 .chat-row > .exact-request--row {
-  padding: 0 var(--chat-row-padding) var(--chat-row-padding);
+  padding: 0 var(--chat-row-padding) var(--chat-row-pad-block);
+}
+/* A finger's press area is taller than the words in it, so it reaches into the
+   room under the name instead of adding to it. */
+.chat-row--phone > .exact-request.exact-request--row {
+  position: relative;
+  z-index: 1;
+  margin-block-start: calc(-1 * var(--chat-row-pad-block));
+  padding-block-end: 0;
 }
 
 .exact-request__summary {

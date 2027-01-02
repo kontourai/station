@@ -13,18 +13,27 @@ import {
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
-import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
+import { useLookAfterLeaving } from '../../hooks/useBackgroundStatusReconciliation';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { openExternalLink } from '../../platform/openExternalLink';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TerminalPanel } from '../coding-layout/TerminalPanel';
 import { hostActionCopy, hostLabel } from '../host-action/host-action-copy';
+import { LazyBoundary } from '../LazyBoundary';
 import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
-import { SkeletonBlock } from '../state';
+import { AttachedNotice, SkeletonBlock } from '../state';
 import { EngineHostAuthSection } from './EngineHostAuthSection';
+import {
+  describeEngineSignInFailure,
+  signInRunningAt,
+} from './engineSignInFailure';
 import './EngineSignInPanel.css';
+
+const loadSignOutConfirmation = () =>
+  import('../modals/ConfirmModal').then(({ ConfirmModal }) => ({
+    default: ConfirmModal,
+  }));
 
 const STATE_LABEL: Record<EngineSignInView['status']['state'], string> = {
   authenticated: 'Signed in',
@@ -76,12 +85,12 @@ function statusDetail(view: EngineSignInView, engineOff: boolean): string {
     case 'station-vault':
       return `Station keeps ${engineName}'s sign-in itself.`;
     default:
+      if (!status.checkable)
+        return `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
       // Off: Station has not asked, which is not the same as not being able to tell.
-      if (engineOff)
-        return `${engineName} is off, so Station has not checked its sign-in. Check again checks it now.`;
-      return status.checkable
-        ? `Station could not tell whether ${engineName} is signed in.`
-        : `${engineName} has no sign-in check Station can run. A chat will say if it needs a sign-in.`;
+      return engineOff
+        ? `${engineName} is off, so Station has not checked its sign-in. Check sign-in checks it now.`
+        : `Station could not tell whether ${engineName} is signed in.`;
   }
 }
 
@@ -108,25 +117,43 @@ function AttemptView({
   attempt,
   engineName,
   onCancel,
+  onLeave,
   cancelling,
+  statusKnown,
 }: {
   attempt: EngineSignInAttempt;
+  statusKnown: boolean;
   engineName: string;
   onCancel: () => void;
+  onLeave: () => void;
   cancelling: boolean;
 }) {
+  const signOut = attempt.operation === 'sign-out';
   if (attempt.state !== 'running') {
     const text =
       attempt.state === 'succeeded'
-        ? `${engineName} finished signing in.`
+        ? signOut
+          ? `Signed out of ${engineName}.`
+          : `${engineName} finished signing in.`
         : attempt.state === 'cancelled'
-          ? 'The sign-in was cancelled.'
+          ? signOut
+            ? 'Sign-out cancelled.'
+            : 'The sign-in was cancelled.'
           : attempt.state === 'timed-out'
-            ? 'The sign-in took too long and was stopped.'
-            : `The sign-in did not finish.${attempt.message ? ` ${attempt.message}` : ''}`;
+            ? signOut
+              ? 'Sign-out took too long and was stopped.'
+              : 'The sign-in took too long and was stopped.'
+            : (attempt.message ??
+              (signOut
+                ? 'Sign-out did not finish.'
+                : 'The sign-in did not finish.'));
     return (
       <p
-        className="engine-sign-in__attempt"
+        className={
+          attempt.state === 'succeeded' && statusKnown
+            ? 'sr-only'
+            : 'engine-sign-in__attempt'
+        }
         role={attempt.state === 'succeeded' ? 'status' : 'alert'}
       >
         {text}
@@ -137,7 +164,11 @@ function AttemptView({
     <div className="engine-sign-in__attempt" role="status" aria-live="polite">
       {attempt.kind === 'terminal' && attempt.terminal ? (
         <>
-          <span>Finish in the terminal below.</span>
+          <span>
+            {signOut
+              ? `Signing out of ${engineName}…`
+              : 'Finish in the terminal below.'}
+          </span>
           <div className="engine-sign-in__terminal">
             {attempt.terminal.projectId && attempt.terminal.bindingKey ? (
               // The server started this session; the view attaches by id.
@@ -158,18 +189,28 @@ function AttemptView({
           </div>
         </>
       ) : (
-        <span>Waiting for {engineName} to finish signing in.</span>
+        <span>
+          {signOut
+            ? `Signing out of ${engineName}…`
+            : `Waiting for ${engineName} to finish signing in.`}
+        </span>
       )}
       {(attempt.links ?? []).map((link) => (
         <span key={link} className="engine-sign-in__link">
           <code>{link}</code>
-          <Button size="sm" onClick={() => void openExternalLink(link)}>
+          <Button
+            size="sm"
+            onClick={() => {
+              onLeave();
+              void openExternalLink(link);
+            }}
+          >
             Open link
           </Button>
         </span>
       ))}
       <Button size="sm" onClick={onCancel} pending={cancelling}>
-        Cancel sign-in
+        {signOut ? 'Cancel sign-out' : 'Cancel sign-in'}
       </Button>
     </div>
   );
@@ -273,12 +314,12 @@ export function EngineSignInPanel({
    * False for an engine that is turned off. A check runs the engine's
    * program, so nothing here runs it on its own then (not on open, not for an
    * earlier finished sign-in), and no sign-in or key can be started: only the
-   * person's "Check again" runs it.
+   * person's "Check sign-in" runs it.
    */
   engineOn?: boolean;
   /**
-   * The page already offers the check that repairs this engine ("Retry
-   * check"), so this panel does not offer a second one beside it.
+   * The page already offers the check that repairs this engine ("Connect
+   * again"), so this panel does not offer a second one beside it.
    */
   repairedByPage?: boolean;
 }) {
@@ -320,7 +361,7 @@ function ScopedEngineSignInPanel({
   // allowed; a device that is not allowed still gets its own explanation.
   const canStart = signInAllowed && engineOn;
   // An engine that is off keeps the one read of an earlier attempt and never
-  // polls it; "Check again" is how a person asks for its status then.
+  // polls it; "Check sign-in" is how a person asks for its status then.
   const attempt = useEngineSignInAttemptQuery(
     connectionId,
     scope,
@@ -330,6 +371,7 @@ function ScopedEngineSignInPanel({
   const check = useEngineSignInCheckMutation(connectionId, scope);
   const signIn = useEngineSignInMutation(connectionId, scope);
   const credential = useEngineCredentialMutation(connectionId, scope);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
 
   // Read the engine's sign-in methods once if this Station has not yet, for a
   // caller that allows it (see `engineOn`).
@@ -360,36 +402,44 @@ function ScopedEngineSignInPanel({
     finishedId.current = current.id;
     if (current.state === 'succeeded') {
       check.mutate();
-      onSignedIn?.();
+      if (current.operation !== 'sign-out') onSignedIn?.();
     }
   }, [current, check, onSignedIn, engineOn]);
 
-  useBackgroundStatusReconciliation({
-    active: Boolean(
-      view.data &&
-        view.data.status.state !== 'authenticated' &&
-        !view.isFetching &&
-        !check.isPending &&
-        current?.state !== 'running',
-    ),
-    resetKey: `${scope.apiBase}:${scope.authorityKey}:${connectionId}`,
-    initialDelayMs: null,
-    recheckOnFocus: true,
-    recheckOnVisible: true,
-    recheckOnOnline: false,
-    eventDebounceMs: 1_500,
-    check: async () => {
-      const fresh = await view.refetch();
-      return fresh.data?.status.state === 'authenticated'
-        ? 'settled'
-        : 'pending';
+  // Another window has this sign-in running: it is shown, not the refusal, and
+  // the refusal doesn't come back once it has ended.
+  const startOvertaken =
+    current?.state === 'running' &&
+    signIn.isError &&
+    signIn.variables?.kind !== 'cancel';
+  const forgetRefusal = signIn.reset;
+  useEffect(() => {
+    if (startOvertaken) forgetRefusal();
+  }, [startOvertaken, forgetRefusal]);
+
+  // Many engines are signed in to in their own terminal, so the first return
+  // to this panel counts as coming back from there.
+  const leave = useLookAfterLeaving({
+    look: () => {
+      if (view.data?.status.state !== 'authenticated') void view.refetch();
     },
+    left: true,
+    busy:
+      !view.data ||
+      view.isFetching ||
+      check.isPending ||
+      current?.state === 'running',
   });
 
   // The panel's frame: its own card, or a titled section of the page.
   const frame = (children: ReactNode, actions?: ReactNode) =>
     variant === 'section' ? (
-      <PageSection title="Sign-in" headingAs="h2" actions={actions}>
+      <PageSection
+        className="engine-sign-in-section"
+        title="Sign-in"
+        headingAs="h2"
+        actions={actions}
+      >
         <div className="engine-sign-in engine-sign-in--section">{children}</div>
       </PageSection>
     ) : (
@@ -411,20 +461,104 @@ function ScopedEngineSignInPanel({
 
   const data = view.data;
   const running = current?.state === 'running';
-  const error = check.error || signIn.error || credential.error;
-  const methods = data.methods ?? [];
+  const signOut = data.methods?.find(
+    (method) => method.operation === 'sign-out',
+  );
+  const checking = engineOn && (running || signIn.isPending);
+  const state = checking ? 'unknown' : data.status.state;
+  const showMethods = !checking && state !== 'authenticated';
+  // For a shared login the pill gives the result. Keep the next step, and
+  // explain an uncertain, refused or last-known status as before.
+  const sharedLoginKnown = signOut && engineOn && state !== 'unknown';
+  const showDetail =
+    !checking && (!sharedLoginKnown || data.status.source === 'refusal');
+  const showLocation =
+    !checking && (!sharedLoginKnown || state === 'authenticated');
+  const statusLabel = checking
+    ? 'Checking…'
+    : signOut && state === 'unauthenticated'
+      ? 'Signed out'
+      : STATE_LABEL[state];
+  const methods = (data.methods ?? []).filter(
+    (method) => method.operation !== 'sign-out',
+  );
+  const signOutShown = state === 'authenticated' && signOut?.accountName;
+  // A later check can supersede the last completed attempt.
+  const superseded =
+    current?.state === 'succeeded' &&
+    (current.operation === 'sign-out'
+      ? state === 'authenticated'
+      : state === 'unauthenticated');
+  const refusal = startOvertaken ? null : signIn.error;
+  const elsewhere = signInRunningAt(refusal);
+  // The option whose press was refused, while its button is there: the refusal
+  // is said on it. Any other failure has its line under the panel.
+  const pressed =
+    signIn.variables && 'methodId' in signIn.variables
+      ? signIn.variables.methodId
+      : undefined;
+  const refusedAt =
+    refusal &&
+    (showMethods
+      ? methods.some((method) => method.id === pressed)
+      : signOutShown && signOut?.id === pressed)
+      ? pressed
+      : undefined;
+  const error = check.error || (refusedAt ? null : refusal) || credential.error;
+  const refusalNotice = (methodId: string) =>
+    methodId === refusedAt
+      ? {
+          tone: 'warning' as const,
+          text: describeEngineSignInFailure(refusal),
+          ...(elsewhere && {
+            action: {
+              label: 'Show it',
+              onClick: () =>
+                navigate(`/customize/engines/${encodeURIComponent(elsewhere)}`),
+            },
+          }),
+        }
+      : null;
+  // What became of an earlier try ends with the next press, refused or not.
+  const showAttempt =
+    running || (!signIn.isPending && !signIn.error && !superseded);
+  const maySignOut =
+    canStart && data.allowed.terminal && !running && !signIn.isPending;
   const paired = presentation?.deviceClass === 'paired';
+  const terminalHint =
+    data.allowed.terminal && presentation
+      ? hostActionCopy('engine-sign-in-terminal', presentation)
+      : null;
+  const shareTerminalHint =
+    methods.length > 1 && methods.every((method) => method.kind === 'terminal');
 
-  const checkAgain = repairedByPage ? null : (
-    <Button size="sm" pending={check.isPending} onClick={() => check.mutate()}>
-      Check again
+  // An engine without a check still lists its sign-in options, and only those
+  // can be read again: "Refresh" says so, "Check sign-in" would promise more.
+  // Signed in, or signed in by Station itself, there is nothing to read.
+  const { checkable } = data.status;
+  const offersCheck =
+    !repairedByPage &&
+    (checkable ||
+      Boolean(data.methodsError) ||
+      (!data.hostAuth?.status && state !== 'authenticated'));
+  const refreshesOptions = offersCheck && !checkable;
+  // Match the account card when the panel manages a shared CLI login.
+  const checkLabel = signOut || !checkable ? 'Refresh' : 'Check sign-in';
+  const checkAgain = offersCheck && (
+    <Button
+      size="sm"
+      className="engine-sign-in__check"
+      disabled={checking}
+      aria-hidden={checking || undefined}
+      pending={check.isPending}
+      onClick={() => check.mutate()}
+    >
+      {checkLabel}
     </Button>
   );
   const sectionActions = (
     <>
-      <StatusChip tone={STATE_TONE[data.status.state]}>
-        {STATE_LABEL[data.status.state]}
-      </StatusChip>
+      <StatusChip tone={STATE_TONE[state]}>{statusLabel}</StatusChip>
       {checkAgain}
     </>
   );
@@ -434,17 +568,64 @@ function ScopedEngineSignInPanel({
       {variant === 'card' && (
         <div className="engine-sign-in__status">
           <h3>Sign-in</h3>
-          <strong data-state={data.status.state}>
-            {STATE_LABEL[data.status.state]}
-          </strong>
+          <strong data-state={state}>{statusLabel}</strong>
           {checkAgain}
         </div>
       )}
-      <small>{statusDetail(data, !engineOn)}</small>
-      {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
-      {presentation && data.status.source !== 'station-vault' && (
-        <small>{hostActionCopy('engine-sign-in', presentation)}</small>
+      {showDetail && (
+        <small>
+          {statusDetail(data, !engineOn)}
+          {refreshesOptions && ' Refresh updates its sign-in options.'}
+        </small>
       )}
+      {signOutShown && (
+        <>
+          <div className="engine-sign-in__sign-out">
+            <Button
+              size="sm"
+              variant="secondary"
+              disabled={!maySignOut}
+              onClick={() => setConfirmSignOut(true)}
+            >
+              Sign out
+            </Button>
+            <AttachedNotice place="over" notice={refusalNotice(signOut.id)} />
+          </div>
+          {confirmSignOut && maySignOut && (
+            <LazyBoundary
+              load={loadSignOutConfirmation}
+              surface={{
+                id: 'engine-sign-out',
+                label: 'sign-out confirmation',
+              }}
+              pending={
+                <SkeletonBlock
+                  count={1}
+                  label="Loading sign-out confirmation"
+                />
+              }
+              componentProps={{
+                isOpen: true,
+                title: `Sign out of ${signOut.accountName} on ${hostLabel(presentation)}?`,
+                message: `Other programs that use ${signOut.accountName}’s sign-in are signed out, too.`,
+                confirmLabel: 'Sign out',
+                cancelLabel: 'Cancel',
+                onCancel: () => setConfirmSignOut(false),
+                onConfirm: () => {
+                  setConfirmSignOut(false);
+                  signIn.mutate({ kind: 'sign-out', methodId: signOut.id });
+                },
+              }}
+            />
+          )}
+        </>
+      )}
+      {/* Where the engine keeps its sign-in; not said when Station keeps it. */}
+      {showLocation &&
+        presentation &&
+        data.status.source !== 'station-vault' && (
+          <small>{hostActionCopy('engine-sign-in', presentation)}</small>
+        )}
       {!signInAllowed && (
         <small>
           Sign-in access is disabled for this device. The Station's operator can
@@ -477,35 +658,33 @@ function ScopedEngineSignInPanel({
         />
       )}
 
-      {current && (
+      {current && showAttempt && (
         <AttemptView
           attempt={current}
+          statusKnown={state !== 'unknown'}
           engineName={data.engineName}
           cancelling={signIn.isPending}
           onCancel={() => signIn.mutate({ kind: 'cancel' })}
+          onLeave={leave}
         />
       )}
 
-      {methods.length > 0 && (
+      {showMethods && shareTerminalHint && terminalHint && (
+        <small>{terminalHint}</small>
+      )}
+      {showMethods && methods.length > 0 && (
         <ul className="engine-sign-in__methods">
           {methods.map((method) => {
             const terminalBlocked =
               method.kind === 'terminal' && !data.allowed.terminal;
             return (
               <li key={method.id}>
-                <div>
+                <AttachedNotice notice={refusalNotice(method.id)}>
                   <strong>{method.name}</strong>
                   {method.description && <small>{method.description}</small>}
                   {method.kind === 'terminal' &&
-                    !terminalBlocked &&
-                    presentation && (
-                      <small>
-                        {hostActionCopy(
-                          'engine-sign-in-terminal',
-                          presentation,
-                        )}
-                      </small>
-                    )}
+                    !shareTerminalHint &&
+                    terminalHint && <small>{terminalHint}</small>}
                   {method.kind === 'agent' && presentation && (
                     <small>
                       {hostActionCopy('engine-sign-in-browser', presentation)}
@@ -521,16 +700,11 @@ function ScopedEngineSignInPanel({
                   {method.termsNotice && (
                     <TermsNote notice={method.termsNotice} />
                   )}
-                </div>
+                </AttachedNotice>
                 <Button
                   size="sm"
                   variant="primary"
                   disabled={!canStart || terminalBlocked || running}
-                  pending={
-                    signIn.isPending &&
-                    signIn.variables?.kind === 'start' &&
-                    signIn.variables.methodId === method.id
-                  }
                   onClick={() =>
                     signIn.mutate({ kind: 'start', methodId: method.id })
                   }
@@ -545,10 +719,10 @@ function ScopedEngineSignInPanel({
       {data.methodsError && (
         <small role="alert">
           {data.engineName} didn't list its sign-in options. Choose{' '}
-          {repairedByPage ? 'Retry check' : 'Check again'} to ask once more.
+          {repairedByPage ? 'Connect again' : checkLabel} to ask once more.
         </small>
       )}
-      {methods.length === 0 && data.signInHint && (
+      {showMethods && methods.length === 0 && data.signInHint && (
         <small>{data.signInHint}</small>
       )}
 
@@ -582,7 +756,7 @@ function ScopedEngineSignInPanel({
       )}
       {error && (
         <p role="alert" className="engine-sign-in__error">
-          {describeStationFailure(error).body}
+          {describeEngineSignInFailure(error)}
         </p>
       )}
     </>,

@@ -21,11 +21,14 @@ import {
 } from '../routes/chat/session-summary-generation.js';
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
-import { isOperatorInPersonNotAgent } from '../security/coding-authority.js';
+import { isOperatorActingInPerson } from '../security/narrowed-operator-device.js';
+import { runtimeRequestPrincipalMayAccessHttpRoute } from '../security/runtime-request-security.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
 import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
-import { isDeploymentAccountPrincipalId } from '../services/identity/deployment-authentication-service.js';
+import { sameOwner } from '../services/identity/operator-owner.js';
+import { heldToProjectRoles } from '../services/identity/principal-kinds.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_REASON } from '../services/orchestration/coding-engine-for-others.js';
 import {
   type ContextCompactionObservation,
   ContextCompactionService,
@@ -96,11 +99,17 @@ export function canUseTaskSource(
     | 'projectSharedTasks'
     | 'configLoader'
     | 'storageAdapter'
+    | 'environmentSecurityService'
   >,
   task: TaskRecord,
   userId: string,
   execute = false,
 ): boolean {
+  // A composition without the pairing store still knows the operator's id.
+  const isOperatorOwnerId = (principalId: string) =>
+    context.environmentSecurityService?.isOperatorOwnedPrincipalId?.(
+      principalId,
+    ) === true;
   try {
     const current = context.taskGraphService.readTaskView(task.id);
     if (
@@ -120,6 +129,7 @@ export function canUseTaskSource(
       context.storageAdapter,
     );
     const source = createCanonicalTaskSourceReader({
+      isOperatorOwnerId,
       readTask: (id) => context.taskGraphService.readTaskView(id),
       projects: () => context.projectService.listProjects(),
       shares: context.projectSharedTasks,
@@ -136,7 +146,7 @@ export function canUseTaskSource(
       })
     )
       return false;
-    if (!execute || !isDeploymentAccountPrincipalId(userId)) return true;
+    if (!execute || !heldToProjectRoles(userId, isOperatorOwnerId)) return true;
     return (
       context.projectMembership
         ?.admissionsForResolvedPrincipal(userId)
@@ -421,7 +431,14 @@ export function composeContextEfficiencyRuntime(
     actorId: string,
   ): Promise<ContextCompactionObservation | undefined> => {
     const current = service.currentConversationSessionId(conversationId);
-    if (!service.canUserMutateSession(current, actorId, undefined))
+    if (
+      !service.canUserMutateSession(
+        current,
+        actorId,
+        undefined,
+        /* no request: compaction acts for the command already admitted */ false,
+      )
+    )
       return undefined;
     const binding = events.readProjectTaskRoomExecutionBinding(current);
     const task = binding
@@ -514,7 +531,12 @@ export function composeContextEfficiencyRuntime(
       if (
         !compactionEnabled() ||
         current !== observed.sessionId ||
-        !service.canUserMutateSession(current, actor, undefined)
+        !service.canUserMutateSession(
+          current,
+          actor,
+          undefined,
+          /* no request: compaction acts for the command already admitted */ false,
+        )
       )
         return false;
       const binding = events.readProjectTaskRoomExecutionBinding(current),
@@ -572,6 +594,13 @@ export function composeContextEfficiencyRuntime(
           kind: 'failed',
           definite: true,
           reason: 'The summary source changed before generation.',
+        };
+      // The summary goes to a model on the owner's account.
+      if (!context.orchestrationService.mayWorkOnChat(observation.sessionId))
+        return {
+          kind: 'failed',
+          definite: true,
+          reason: ENGINE_OWNER_ONLY_REASON,
         };
       const generated = await generateSessionSummary({
         ctx: context.buildRuntimeContext(),
@@ -1172,9 +1201,9 @@ export function composeContextEfficiencyRuntime(
       taskCreatedAt: task.createdAt,
     });
     const existing = supervisors.read(key);
-    if (existing && existing.ownerUserId !== person.userId)
+    if (existing && !sameOwner(existing.ownerUserId, person.userId))
       return c.json({ success: false, error: 'Task not found' }, 404);
-    const operator = isOperatorInPersonNotAgent(c.req.raw);
+    const operator = isOperatorActingInPerson(c.req.raw);
     if (existing?.away && !operator)
       return c.json({ success: false, error: 'Task not found' }, 404);
     try {
@@ -1379,6 +1408,63 @@ export function composeContextEfficiencyRuntime(
   return {
     compactions,
     supervision,
+    // Only called for operator-readable Work map Tasks. Do not run the
+    // observer, inspect a transcript or return a binding or conversation ID.
+    supervisionFacts(
+      request: Request,
+      task: TaskRecord,
+      userId: string | undefined,
+    ) {
+      if (
+        !supervisionEnabled() ||
+        !userId ||
+        !runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          {
+            method: 'GET',
+            path: `/api/tasks/${encodeURIComponent(task.id)}/supervision`,
+          },
+        )
+      )
+        return;
+      const intent = supervisors.read(
+        projectSupervisionKey({
+          projectId: task.projectId,
+          taskId: task.id,
+          taskCreatedAt: task.createdAt,
+        }),
+      );
+      if (
+        !intent ||
+        !sameOwner(intent.ownerUserId, userId) ||
+        intent.sourceGrant !== sourceGrant(task) ||
+        !canUseTaskSource(context, task, userId) ||
+        coordinator.designation(userId)?.conversationId !==
+          intent.coordinatorConversationId
+      )
+        return;
+      const { state, generation, hold, attention, observation } = intent;
+      return {
+        state,
+        generation,
+        hold,
+        attention,
+        observation: observation && {
+          wait: observation.wait,
+          observedAt: observation.observedAt,
+          checkpointRevision: observation.checkpointRevision,
+          uncertainEffect: observation.uncertainEffect,
+          nextEligibleAt:
+            observation.observedAt &&
+            observation.observedAt >= Date.parse(task.updatedAt) &&
+            !observation.uncertainEffect &&
+            (observation.nextEligibleAt ?? 0) > Date.now()
+              ? observation.nextEligibleAt
+              : undefined,
+        },
+      };
+    },
     reconcile,
     start() {
       if (timer || closed) return;

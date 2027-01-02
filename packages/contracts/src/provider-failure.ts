@@ -8,6 +8,8 @@ import { CONFINEMENT_REFUSAL_CODES } from './execution-confinement.js';
 import {
   AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from './execution-target.js';
@@ -19,9 +21,15 @@ import {
   MANAGED_POLICY_REMOTE_CLIENTS_CODE,
   MANAGED_POLICY_UPDATES_REFUSED_CODE,
 } from './managed-policy-codes.js';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from './model-provider-ambiguous.js';
+import {
+  AGENT_CONFIGURATION_CHANGED_CODE,
+  AGENT_START_CANCELLED_CODE,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from './model-provider-ambiguous.js';
 import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+  CONTINUATION_UNCONFIRMED_CODE,
+  CONTINUATION_UNSTARTED_CODE,
   CONVERSATION_CONTEXT_UNAVAILABLE_CODE,
   CONVERSATION_FORK_REFUSAL_CODES,
   CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE,
@@ -257,6 +265,15 @@ export const PROVIDER_FAILURE_KINDS = {
   [PROVIDER_PLAN_QUOTA_EXHAUSTED_CODE]: 'quota_exhausted',
   'acp-transport-closed': 'unavailable',
   sandbox_unavailable: 'permission_denied',
+  // A coding engine starts only for this Station's owner.
+  engine_owner_only: 'permission_denied',
+  // The same, until the owner has said whose the chat is.
+  owner_answers_first: 'permission_denied',
+  access_ended: 'permission_denied',
+  // Whose chat it is can't be read, so nobody goes on in it.
+  'chat-owner-unreadable': 'permission_denied',
+  // A usage source address in a private network is never read.
+  recipient_source_private_address: 'permission_denied',
   provider_model_unavailable: 'model_unavailable',
   // A scheduled run needed a tool nobody was there to allow.
   tool_not_allowed: 'permission_denied',
@@ -290,6 +307,8 @@ export const PROVIDER_FAILURE_KINDS = {
   // clears a held start whose engine cannot report its end.
   [TURN_START_HELD_CODE]: 'busy',
   [TURN_START_BUSY_CODE]: 'busy',
+  [CONTINUATION_UNCONFIRMED_CODE]: 'conflict',
+  [CONTINUATION_UNSTARTED_CODE]: 'conflict',
   [CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE]: 'busy',
   [TURN_START_HELD_UNTIL_RESTART_CODE]: 'conflict',
   // Continuing a conversation on a paired Station: the paired Station refused
@@ -301,6 +320,10 @@ export const PROVIDER_FAILURE_KINDS = {
   [PAIRED_STATION_REQUIRED_CODE]: 'permission_denied',
   // The import this key saved was deleted before it started.
   [CONVERSATION_IMPORT_DELETED_CODE]: 'session_gone',
+  // A message, start or answer for a chat a person deleted: never sent again.
+  chat_deleted: 'session_gone',
+  // Copied chats would come back at once: the person turns copying off first.
+  copying_is_on: 'conflict',
   // A receipt lookup found no import. Sending a changed patch needs new consent.
   [CONVERSATION_CHECKPOINT_MISSING_CODE]: 'conflict',
   [ADOPTION_ENGINE_NOT_READY_CODE]: 'unavailable',
@@ -335,6 +358,10 @@ export const PROVIDER_FAILURE_KINDS = {
   [CLIENT_PROTOCOL_INVALID_ERROR_CODE]: 'input_unsupported',
   [EXECUTION_ENGINE_CHANGED_CODE]: 'conflict',
   [AGENTS_REFRESHING_CODE]: 'busy',
+  [AGENT_CONFIGURATION_CHANGED_CODE]: 'conflict',
+  [AGENT_START_CANCELLED_CODE]: 'cancelled',
+  [ENGINE_NO_ANSWER_CODE]: 'unavailable',
+  [ENGINE_NOT_READY_CODE]: 'unavailable',
   [EXECUTION_CREDENTIAL_CHANGED_CODE]: 'conflict',
   [AUTH_RATE_LIMITED_ERROR_CODE]: 'rate_limited',
   [APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE]: 'permission_denied',

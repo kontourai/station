@@ -88,10 +88,9 @@ export function AgentEditorForm(
       )?.provideToolServers?.length ?? undefined)
     : undefined;
   const skillsSupported = matrix.skills.state !== 'unsupported';
-  const engineDefaultSkillsHint = skillsSupported
-    ? ((boundConnection?.config as { provideSkills?: string[] } | undefined)
-        ?.provideSkills?.length ?? undefined)
-    : undefined;
+  const connectionSkills = (
+    boundConnection?.config as { provideSkills?: string[] } | undefined
+  )?.provideSkills;
 
   const stationEngine = engineKind === 'model';
   const cliModels = runtimeCatalogVisibleModels(boundConnection);
@@ -104,7 +103,13 @@ export function AgentEditorForm(
       pinnedAdd={props.pinnedSkillAdd}
       onOpenAddModal={onOpenAddModal}
       finding={findingFor('skills')}
-      engineDefaultSkillsHint={engineDefaultSkillsHint}
+      callable={matrix.commands.state !== 'unsupported'}
+      connectionSkills={
+        matrix.engineId === 'claude' && form.inheritConnectionSkills
+          ? (connectionSkills ?? [])
+          : undefined
+      }
+      stationSkills={skillsSupported && matrix.engineId === 'station'}
     />
   );
   const toolsTab = (

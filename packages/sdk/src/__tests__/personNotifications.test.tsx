@@ -1,7 +1,11 @@
 // @vitest-environment jsdom
 
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import {
+  focusManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { setClientCredentialResolver } from '../client/http';
@@ -192,4 +196,44 @@ test('a refused feed read keeps its status and says whether Station answered', a
     status: 502,
     stationEnvelope: false,
   });
+});
+
+test('the feed is asked once a minute while it is looked at, rests while hidden, and asks once on return', async () => {
+  vi.useFakeTimers();
+  try {
+    const scope = {
+      apiBase: base,
+      authorityKey: 'alice',
+      isCurrent: () => true,
+    };
+    setClientCredentialResolver(() => ({
+      origin: base,
+      requestAuthority: scope,
+    }));
+    const fetch = vi.fn(async () => response([]));
+    vi.stubGlobal('fetch', fetch);
+    focusManager.setFocused(true);
+    renderHook(() => usePersonNotificationsQuery(scope), {
+      wrapper: wrapper(
+        new QueryClient({
+          // As the app sets it: other lists stay as they are on return.
+          defaultOptions: { queries: { refetchOnWindowFocus: false } },
+        }),
+      ),
+    });
+    const after = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+    await after(0);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await after(60_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    focusManager.setFocused(false);
+    await after(600_000);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    focusManager.setFocused(true);
+    await after(0);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  } finally {
+    focusManager.setFocused(undefined);
+    vi.useRealTimers();
+  }
 });

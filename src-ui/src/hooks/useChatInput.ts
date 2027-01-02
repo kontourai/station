@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
+import { modelLabelParts } from '@kontourai/station-shared/model-label';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -15,6 +16,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { idleAfterFirstView } from '../app-shell/after-home-paint';
+import type { AskParent } from '../components/chat-dock/ChildChatNavigationContext';
 import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
@@ -28,12 +30,10 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import {
-  CHAT_DRAFT_MAX_CHARS,
-  chatDraftsStore,
-} from '../contexts/chat-drafts-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
+import { reloadStation } from '../lib/reload-station';
 import {
   loadSendPart,
   preloadSendParts,
@@ -55,6 +55,7 @@ import {
 } from '../utils/execution';
 import {
   modelIdentityLabel,
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -105,6 +106,7 @@ type ComposerChatSlice = Pick<
   | 'providerId'
   | 'defaultProviderId'
   | 'orchestrationProvider'
+  | 'commandNotice'
 > & { turnInFlight: boolean };
 
 function selectComposerSlice(
@@ -130,6 +132,7 @@ function selectComposerSlice(
     providerId: state.providerId,
     defaultProviderId: state.defaultProviderId,
     orchestrationProvider: state.orchestrationProvider,
+    commandNotice: state.commandNotice,
   };
 }
 
@@ -172,6 +175,11 @@ interface UseChatInputOptions {
   onSessionMigrate?: (newSessionId: string) => void;
   onAuthError?: () => void;
   onOpenNewChat?: () => void;
+  chatDetailsCommands?: {
+    canStartFresh: boolean;
+    /** `refused` keeps the typed command; the caller said why. */
+    run: (command: string) => 'handled' | 'refused' | false;
+  };
   /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
@@ -209,6 +217,38 @@ export interface PreparedOutgoingText {
   quotes: readonly DraftQuote[];
 }
 
+function droppedModelNotice(
+  dropped: string,
+  current: string | undefined,
+  models: readonly SelectableModel[],
+) {
+  // A model absent from the picker can still be running in this chat.
+  if (dropped === current) return;
+  const before = modelIdentityLabel(dropped, models);
+  const after = current
+    ? modelIdentityLabel(current, models)
+    : 'the default model';
+  // A short and full spelling of the same model (Opus 5, Claude Opus 5)
+  // is not a switch. Keep the full names when the providers differ.
+  if (current && modelLabelParts(before).rest === modelLabelParts(after).rest) {
+    // Several connections can offer the same id. Don't guess which one ran.
+    const provider = (id: string) => {
+      const matches = models.filter((model) => model.id === id);
+      if (matches.length !== 1) return;
+      const model = matches[0];
+      return (
+        model.catalogRoute?.providerId ?? model.providerName ?? model.providerId
+      );
+    };
+    const from = provider(dropped);
+    const to = provider(current);
+    if (from && to && from !== to)
+      return `${before} is no longer offered by ${from}. Using ${after} from ${to}.`;
+    return;
+  }
+  return `${before} is no longer offered. Using ${after}.`;
+}
+
 export function useChatInput({
   apiBase,
   sessionId,
@@ -225,6 +265,7 @@ export function useChatInput({
   onSessionMigrate,
   onAuthError,
   onOpenNewChat,
+  chatDetailsCommands,
   isChatVisible = true,
   showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
@@ -301,11 +342,24 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    commandQuery !== null,
+    chatDetailsCommands,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
+      const local = chatDetailsCommands?.run(command.trim().toLowerCase());
+      if (local === 'refused') {
+        closeAll();
+        return true;
+      }
+      if (local === 'handled') {
+        updateChat(sid, { input: '' });
+        closeAll();
+        dropSavedDraftText(sid);
+        return true;
+      }
       if (
         connection &&
         connection.routeKind !== 'host' &&
@@ -336,6 +390,8 @@ export function useChatInput({
     },
     [
       handleSlashCommand,
+      chatDetailsCommands,
+      updateChat,
       dropSavedDraftText,
       connection,
       openModel,
@@ -382,7 +438,7 @@ export function useChatInput({
             'Message not sent.',
             describeStationFailure(error),
           ),
-          'error',
+          { tone: 'error' },
         );
       }
     },
@@ -391,6 +447,17 @@ export function useChatInput({
 
   // Input value
   const input = activeChatState?.input || '';
+  /** Only while the box still holds the line it answers. */
+  const commandNotice =
+    activeChatState?.commandNotice?.line === input.trim()
+      ? activeChatState.commandNotice
+      : undefined;
+  const textFromBefore = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasTextFromBefore(sessionId ?? ''),
+  );
+  const textHasNoRoom = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasNoRoom(sessionId ?? ''),
+  );
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -459,9 +526,11 @@ export function useChatInput({
   const chosenModel = activeChatState?.requestedModel;
   const modelNotice =
     chosenModel == null && activeChatState?.droppedModel
-      ? `${modelIdentityLabel(activeChatState.droppedModel)} is no longer offered. Using ${
-          currentModel ? modelIdentityLabel(currentModel) : 'the default model'
-        }.`
+      ? droppedModelNotice(
+          activeChatState.droppedModel,
+          currentModel,
+          availableModels,
+        )
       : modelsUnchecked &&
           chosenModel &&
           !availableModels.some((model) => model.id === chosenModel)
@@ -515,9 +584,13 @@ export function useChatInput({
     ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
-      : availableModels.length === 0
-        ? 'This engine reported no selectable models.'
-        : undefined;
+      : // Chat workspace's reason (its Setup links to Providers); without the
+        // preview the picker keeps main's words.
+        chatDetailsCommands && stationModels && !hasSelectableStationModel
+        ? 'No ready provider offers a model for this chat.'
+        : availableModels.length === 0
+          ? 'This engine reported no selectable models.'
+          : undefined;
   const requiresObservedModelCatalog =
     engineModelSelection.state === 'session' &&
     engineModelSelection.channel === 'wire';
@@ -551,7 +624,7 @@ export function useChatInput({
     // A text on its way is in the saved draft only in case Station closes now.
     const restored = hasOutgoingText(sessionId) ? '' : getDraft(sessionId);
     // Only into an empty composer. What the composer already holds is the
-    // newer text, and can be longer than its saved copy, which is capped.
+    // newer text: its last words may not have been saved.
     if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
       updateChat(sessionId, { input: restored });
     }
@@ -735,7 +808,7 @@ export function useChatInput({
       overrideAttachments?: FileAttachment[],
       options?: {
         /**
-         * Ambient, model-facing context (timezone, geolocation, …) delivered
+         * Ambient, model-facing context (timezone, attached files, …) delivered
          * out-of-band (archive#685) — never spliced into the sent/persisted text.
          */
         ambientContext?: string;
@@ -826,12 +899,12 @@ export function useChatInput({
               ? {
                   action: {
                     label: 'Reload',
-                    handler: () => window.location.reload(),
+                    handler: reloadStation,
                   },
                 }
               : {}),
           });
-        else showToast(prepared.refused, 'error');
+        else showToast(prepared.refused, { tone: 'error' });
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
@@ -889,7 +962,7 @@ export function useChatInput({
           else if (overrideText)
             showToast(
               'An attachment did not upload. Your draft was kept with the attachment; retry it in the composer, then send.',
-              'error',
+              { tone: 'error' },
             );
           return;
         }
@@ -1103,6 +1176,57 @@ export function useChatInput({
     [sessionId, agentSlug, conversationId, sendMessageAction, connection],
   );
 
+  // A request from a child reader is a new, visible parent message.
+  // Only a foreground receipt or the host queue confirms where it went.
+  const askParent = useCallback<AskParent>(
+    async (text) => {
+      if (!sessionId || !agentSlug || connection?.isCurrent() === false)
+        return { kind: 'failed', reason: 'Parent chat unavailable' };
+      const result: { value: Awaited<ReturnType<AskParent>> } = {
+        value: { kind: 'failed', reason: "Couldn't send to the parent chat." },
+      };
+      const key = randomCorrelationId();
+      await sendMessageAction(
+        sessionId,
+        agentSlug,
+        conversationId,
+        text,
+        [],
+        undefined,
+        key,
+        {
+          connection,
+          preserveComposer: true,
+          queueOnBusy: true,
+          onQueued: () => {
+            result.value = { kind: 'queued' };
+          },
+          onAccepted: (receipt) => {
+            result.value = {
+              kind: 'sent',
+              messageId: 'turn-input:' + receipt.providerTurnId,
+            };
+          },
+          onAdmission: (status, error) => {
+            if (status === 'indeterminate')
+              result.value = {
+                kind: 'failed',
+                reason:
+                  "Couldn't confirm delivery. Check the parent before sending again.",
+              };
+            else if (error)
+              result.value = {
+                kind: 'failed',
+                reason: describeStationFailure(error).body,
+              };
+          },
+        },
+      );
+      return result.value;
+    },
+    [sessionId, agentSlug, conversationId, connection, sendMessageAction],
+  );
+
   /**
    * Send words spoken in a call while the composer holds something. Like a
    * composed message, the composer is not part of it: its draft, quotes and
@@ -1155,28 +1279,26 @@ export function useChatInput({
       !currentChat.currentSessionId &&
       !readPendingEngineStart(apiBase, currentChat.conversationId)
     ) {
-      showToast(
-        'Restoring this conversation before Stop is available.',
-        'info',
-      );
+      showToast('Restoring this conversation before Stop is available.', {
+        tone: 'info',
+      });
       return;
     }
-    // the notice used to be written BEFORE anything was known —
-    // "User canceled the ongoing request" was posted whether the interrupt
-    // succeeded, was refused, or never answered, and it described the user's
-    // intent rather than the engine's outcome. Now it renders the outcome the
-    // server derived (cooperative / forced / already-finished) or an honest
-    // indeterminate/failed state, and nothing at all when there was no turn.
     // Pass the tab's store key: useCancelMessage keys its activeChatsStore
     // snapshot by this id and resolves the receipted child session itself.
     // Passing currentSessionId here made that lookup miss whenever the child
     // id drifted from the tab id, so Stop silently answered not-running.
     const outcome = await cancelMessage(sessionId);
     if (outcome.kind === 'not-running') return;
+    const content = describeStopTurnOutcome(
+      outcome,
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId,
+    );
+    if (!content) return;
     addEphemeralMessage(sessionId, {
       role: 'system',
       endsWhen: 'next-send',
-      content: describeStopTurnOutcome(outcome),
+      content,
     });
   }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
 
@@ -1202,9 +1324,9 @@ export function useChatInput({
           : [current.input, sanitizeChatInput(draftText)]
               .filter(Boolean)
               .join('\n\n');
-      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+      if (input !== undefined && input.length > CHAT_INPUT_MAX_CHARS)
         throw new StationUiError(
-          'The capture description does not fit in this draft.',
+          'The capture description does not fit in this message.',
         );
       updateChat(sessionId, {
         attachments: [...(current.attachments ?? []), ...files],
@@ -1425,7 +1547,7 @@ export function useChatInput({
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
-          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
+          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${modelOptionLabel(model)}**`,
         });
       }
       if (!keepPickerOpen) closeModel();
@@ -1455,7 +1577,7 @@ export function useChatInput({
     if (!canModelSelect) {
       showToast(
         modelSelectionReason ?? 'You can’t change the model for this chat.',
-        'warning',
+        { tone: 'warning' },
       );
       return;
     }
@@ -1751,12 +1873,15 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,
@@ -1768,6 +1893,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,
@@ -1813,12 +1939,15 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
       modelNotice,
       modelQuery,
       commandQuery,
@@ -1826,6 +1955,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,

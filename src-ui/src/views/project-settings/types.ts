@@ -47,6 +47,8 @@ export type ProjectForm = Pick<
   taskModel: string;
   taskProviderId: string;
   defaultWorkspaceIsolation: ProjectWorkspaceIsolationChoice;
+  /** An absent stored value is `true`. */
+  copyEngineChats: boolean;
   /** `fixed` is also what an absent stored value means. */
   defaultModelSelection: ProjectChatDefaultSelection;
   defaultApprovalModeSelection: ProjectChatDefaultSelection;

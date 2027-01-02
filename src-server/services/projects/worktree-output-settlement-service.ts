@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import {
   type OwnerIdentity,
   type OwnerLiveness,
@@ -6,6 +7,7 @@ import {
 } from '@kontourai/monument';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type {
+  WorktreeBranchLeft,
   WorktreeDiscardInspection,
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
@@ -55,6 +57,8 @@ type SettlementWorktrees = Pick<
   | 'observeSessionWorktree'
   | 'isSessionWorktreeIntact'
   | 'inspectSessionWorktree'
+  | 'readUnsavedWork'
+  | 'readBranchChanges'
   | 'baseContainment'
   | 'discardSessionWorktree'
   | 'readSessionBranchHead'
@@ -216,6 +220,48 @@ export function sessionWorktreeForSettlement(
   return metadata ? { kind: 'session', metadata } : { kind: 'none' };
 }
 
+/** How long Git may take to say whether a folder has changes. */
+const CHANGES_WITHIN_MS = 5_000;
+
+/**
+ * The copies of a repository that these Sessions got for themselves and that
+ * are still there, for the question before their chat is deleted. A Task's
+ * copy is the Task's.
+ */
+export async function separateCopiesOf(
+  sessionIds: readonly string[],
+  deps: {
+    startEvents(sessionId: string): Promise<unknown[]>;
+    settlements?: Pick<WorktreeOutputSettlementService, 'inspectForDiscard'>;
+  },
+): Promise<{ path: string; uncommittedChanges?: boolean }[]> {
+  const found = await Promise.all(
+    sessionIds.map(async (sessionId) => {
+      const worktree = sessionWorktreeForSettlement(
+        await deps.startEvents(sessionId),
+        sessionId,
+      );
+      if (worktree.kind !== 'session' || !existsSync(worktree.metadata.path))
+        return [];
+      const { metadata } = worktree;
+      const inspection =
+        deps.settlements &&
+        (await withinDeadline(
+          deps.settlements.inspectForDiscard({ sessionId, metadata }),
+          CHANGES_WITHIN_MS,
+          () => undefined,
+        ).catch(() => undefined));
+      return {
+        path: metadata.path,
+        ...(inspection?.state === 'present'
+          ? { uncommittedChanges: inspection.uncommittedChanges }
+          : {}),
+      };
+    }),
+  );
+  return [...new Map(found.flat().map((copy) => [copy.path, copy])).values()];
+}
+
 /**
  * This process's birth fingerprint, read once without blocking the event
  * loop: it never changes while the process lives. A failed read is retried
@@ -244,6 +290,21 @@ async function ownProcessBirth(): Promise<string | null> {
  * only once that process is provably gone; a retry with the intent's own
  * request key always completes it.
  */
+/**
+ * The branches as the record can hold them. It has a limit, and must never
+ * fail once the folder is gone, so it says how many it leaves out.
+ */
+function fittingBranches(
+  all: readonly WorktreeBranchLeft[],
+): Pick<WorktreeOutputSettlementEvidence, 'branchesLeft' | 'moreBranchesLeft'> {
+  let fitting = all.length;
+  while (JSON.stringify(all.slice(0, fitting)).length > 6000) fitting -= 1;
+  return {
+    ...(all.length > 0 ? { branchesLeft: all.slice(0, fitting) } : {}),
+    ...(fitting < all.length ? { moreBranchesLeft: all.length - fitting } : {}),
+  };
+}
+
 export class WorktreeOutputSettlementService {
   private readonly queue = createKeyedSerialQueue();
   private readonly now: () => Date;
@@ -355,6 +416,12 @@ export class WorktreeOutputSettlementService {
         branchCheckedOutElsewhere: inspection.checkedOutElsewhere,
         branchOperation: inspection.branchOperation,
       };
+      const unsaved =
+        inspection.kind === 'present'
+          ? await this.deps.worktrees
+              .readUnsavedWork(input.metadata)
+              .catch(() => undefined)
+          : undefined;
       return inspection.kind === 'folder-not-worktree'
         ? {
             state: 'folder-not-worktree',
@@ -376,6 +443,7 @@ export class WorktreeOutputSettlementService {
             head: inspection.head,
             uncommittedChanges: inspection.dirty,
             ignoredFiles: inspection.ignoredEntries,
+            ...(unsaved ? { unsaved } : {}),
             ...(inspection.locked
               ? { locked: true, lockReason: inspection.lockReason }
               : {}),
@@ -413,11 +481,19 @@ export class WorktreeOutputSettlementService {
         : await this.deps.worktrees
             .readSessionBranchHead(input.metadata)
             .catch(() => undefined);
+      let branchesLeft: WorktreeBranchLeft[] = [];
       const result = await this.deps.worktrees.finalize({
         ...input,
-        onPreserved: (reason) => {
+        onBranchesLeft: (branches) => {
+          branchesLeft = branches;
+        },
+        onPreserved: (reason, unsaved) => {
           try {
-            this.deps.store.recordCleanupPreservation(input.sessionId, reason);
+            this.deps.store.recordCleanupPreservation(
+              input.sessionId,
+              { reason, ...(unsaved ? { unsaved } : {}) },
+              input.terminalState,
+            );
           } catch {
             logger.warn(
               'Could not record why Session cleanup preserved the worktree.',
@@ -426,9 +502,27 @@ export class WorktreeOutputSettlementService {
         },
       });
       if (result === 'removed' && !decided)
-        await this.recordCleanup(input, head);
+        await this.recordCleanup(input, head, branchesLeft);
       return result;
     });
+  }
+
+  /** The changes on a branch that a removed worktree left, and on no other. */
+  async readBranchChanges(input: {
+    sessionId: string;
+    metadata: WorktreeSessionMetadata;
+    branch: string;
+  }) {
+    const record = this.read(input.sessionId);
+    return record?.evidence.branchesLeft?.some(
+      ({ branch }) => branch === input.branch,
+    )
+      ? await this.deps.worktrees.readBranchChanges(
+          input.metadata,
+          input.branch,
+          record.headCommit,
+        )
+      : undefined;
   }
 
   readCleanupPreservation(sessionId: string) {
@@ -442,6 +536,7 @@ export class WorktreeOutputSettlementService {
       terminalState: WorktreeTerminalState;
     },
     head: string | undefined,
+    branchesLeft: WorktreeBranchLeft[],
   ): Promise<void> {
     // Cleanup can keep a changed or checked-out branch.
     const afterCleanup = await this.deps.worktrees
@@ -457,7 +552,11 @@ export class WorktreeOutputSettlementService {
         actor: { kind: 'station', id: 'worktree-cleanup-policy' },
         requestKey: CLEANUP_REQUEST_KEY,
         ...(head ? { headCommit: head } : {}),
-        evidence: { terminalState: input.terminalState, afterCleanup },
+        evidence: {
+          terminalState: input.terminalState,
+          afterCleanup,
+          ...fittingBranches(branchesLeft),
+        },
         requestedAt: at,
         settledAt: at,
       },

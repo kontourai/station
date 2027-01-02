@@ -1,7 +1,0 @@
-{
-  "revision": "3c9f2b91af714c80face26238da92c5dcd0b91a6",
-
-  "notes": [
-    {"path":"docs/user/away.md","note":"The limit picker counts coordinator messages. Confirmed the clock, allowed durations, one to twelve messages, and explicit Start handoff action still match the guide.","inputs":["docs/user/away.md","src-ui/src/__tests__/ContextEfficiencyControls.test.tsx","src-ui/src/__tests__/TaskAway.browser.test.tsx","src-ui/src/views/task-workspace/TaskAway.tsx"]}
-  ]
-}

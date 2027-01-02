@@ -99,6 +99,8 @@ const MEMBER_DEVICE = 'member-device-credential-for-s5';
  * raced a revocation). Fails closed: not a person (delta review).
  */
 const UNKINDED_DEVICE = 'unkinded-device-credential-for-s5';
+/** RD-2: the operator's own read-only display, bound to the operator. */
+const OPERATOR_DISPLAY = 'operator-display-credential-for-s5';
 
 const CREDENTIALS: Record<
   string,
@@ -123,6 +125,11 @@ const CREDENTIALS: Record<
     authority: 'device-credential',
     deviceId: 'device-unkinded',
   },
+  [OPERATOR_DISPLAY]: {
+    authority: 'device-credential',
+    deviceId: 'device-operator-display',
+    deviceKind: 'device',
+  },
 };
 
 /**
@@ -138,6 +145,13 @@ function principalFor(request: Request) {
     principal?.kind === 'internal' ||
     principal?.authority === 'operator-credential'
   )
+    return {
+      id: LOCAL_OPERATOR_PRINCIPAL_ID,
+      kind: 'human' as const,
+      display: 'Operator',
+    };
+  // RD-2: a device bound to the operator resolves to the operator.
+  if (principal?.deviceId === 'device-operator-display')
     return {
       id: LOCAL_OPERATOR_PRINCIPAL_ID,
       kind: 'human' as const,
@@ -237,9 +251,11 @@ function createHarness(
       resolveGrantedScope: (candidate: string) =>
         candidate === MEMBER_DEVICE
           ? `${DEFAULT_GRANT_PAIRING_SCOPE} ${PAIRING_SCOPE_CODING_EXEC}`
-          : candidate in CREDENTIALS
-            ? DEFAULT_GRANT_PAIRING_SCOPE
-            : undefined,
+          : candidate === OPERATOR_DISPLAY
+            ? 'orchestration:read'
+            : candidate in CREDENTIALS
+              ? DEFAULT_GRANT_PAIRING_SCOPE
+              : undefined,
       resolveCredentialAuthority: (candidate: string) =>
         CREDENTIALS[candidate]?.authority,
       resolveCredentialDeviceId: (candidate: string) =>
@@ -288,7 +304,13 @@ function createHarness(
     }),
   );
   const request = (
-    caller: 'internal' | 'person' | 'delegation' | 'member' | 'unkinded',
+    caller:
+      | 'internal'
+      | 'person'
+      | 'delegation'
+      | 'member'
+      | 'unkinded'
+      | 'operator-display',
     method: string,
     path: string,
     body?: unknown,
@@ -312,7 +334,9 @@ function createHarness(
                       ? MEMBER_DEVICE
                       : caller === 'unkinded'
                         ? UNKINDED_DEVICE
-                        : OPERATOR
+                        : caller === 'operator-display'
+                          ? OPERATOR_DISPLAY
+                          : OPERATOR
                 }`,
               }),
         },
@@ -443,6 +467,38 @@ describe('#2323 S5: plugin lifecycle routes refuse Station’s agent caller', ()
     expect(allowed.status).not.toBe(403);
     expect(recoverInstalledPlugin).toHaveBeenCalledTimes(1);
   });
+
+  test.each([
+    [
+      'POST',
+      'confirm-interrupted-change',
+      { change: '11111111-1111-4111-8111-111111111111' },
+      404,
+    ],
+    // Nothing is there to delete, and that is what the person wants.
+    ['DELETE', 'files-put-aside', undefined, 200],
+  ] as const)(
+    '%s /:name/%s: only the operator, in person',
+    async (method, route, body, absent) => {
+      const { home } = makeHome();
+      const { request } = createHarness(home);
+      const send = (caller: Parameters<typeof request>[0]) =>
+        request(caller, method, `/api/plugins/some-plugin/${route}`, body);
+      for (const caller of ['internal', 'delegation', 'unkinded'] as const) {
+        const refused = await send(caller);
+        expect(refused.status, caller).toBe(403);
+        expect((await readJson(refused)).code, caller).toBe(
+          PLUGIN_PERSON_APPROVAL_REQUIRED,
+        );
+      }
+      // A person, but not the one who runs this Station.
+      const member = await send('member');
+      expect(member.status).toBe(403);
+      expect((await readJson(member)).code).toBe(PLUGIN_OPERATOR_REQUIRED);
+      // The operator reaches the handler: there is no such plugin here.
+      expect((await send('person')).status).toBe(absent);
+    },
+  );
 
   test('#2998: POST /:name/recover answers install trust refusals with the install route status and code', async () => {
     const { home } = makeHome();
@@ -815,11 +871,14 @@ describe('#2323 S5: proposals are the operator’s', () => {
     // Station's own agents resolve as the operator, and still read nothing:
     // an agent needs only the answer to its own create request (delta
     // review). Nor does a delegated Station or an unresolved device.
+    // RD-2: nor does the operator's read-only display, which could not take
+    // the install a proposal asks for.
     for (const caller of [
       'member',
       'internal',
       'delegation',
       'unkinded',
+      'operator-display',
     ] as const) {
       for (const path of [
         '/api/plugin-proposals',

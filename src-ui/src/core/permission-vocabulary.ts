@@ -1,4 +1,17 @@
-import type { PermissionTier } from '@kontourai/station-contracts/plugin';
+import type {
+  PermissionTier,
+  PluginPermissionPrompt,
+} from '@kontourai/station-contracts/plugin';
+
+/**
+ * A permission named in an install or recovery review. The dependency that
+ * asks for it stays in its own field: `permission` is looked up for its
+ * description, so a name written into it reads as a custom permission.
+ */
+export interface ReviewedPermission extends PluginPermissionPrompt {
+  /** Set when the permission belongs to a dependency, not the plugin itself. */
+  dependency?: string;
+}
 
 /**
  * The words Station uses for what a plugin permission LETS A PLUGIN DO
@@ -47,6 +60,13 @@ export function describePermission(permission: string): string {
   // is `Object.prototype`), and permission names come from a plugin manifest.
   const label = PERMISSION_LABELS[permission];
   return typeof label === 'string' ? label : 'Custom permission';
+}
+
+/** One permission inside a sentence. A custom one is only its own identifier. */
+export function namePermission(permission: string): string {
+  return Object.hasOwn(PERMISSION_LABELS, permission)
+    ? describePermission(permission)
+    : `custom permission ${permission}`;
 }
 
 /**

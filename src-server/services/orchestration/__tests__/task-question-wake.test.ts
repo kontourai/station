@@ -18,6 +18,7 @@ import {
   projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   INTERNAL_SESSION_READ_SCOPE,
@@ -37,6 +38,7 @@ import type { ConfigureRuntimeRoutesContext } from '../../../runtime/routes/runt
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { createLogger } from '../../../utils/logger.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -60,7 +62,8 @@ import {
   type ThreadInboxStore,
 } from '../thread-inbox.js';
 
-const OWNER = 'human:local:owner';
+/** The lead's recorded owner: the Station's owner, who leads the Task. */
+const OWNER = LOCAL_OPERATOR_PRINCIPAL_ID;
 const LEAD = 'session-lead';
 const HELPER = 'session-helper';
 const TASK_ID = 'task-1';
@@ -194,11 +197,11 @@ function boot(
         INTERNAL_SESSION_READ_SCOPE,
       ),
     start: async ({ threadId, payload, clientTurnId }) => {
-      // A lead that cannot take turns, as a Task-dispatched Session cannot
-      // until #4005: the start is refused before anything is sent.
+      // A lead that cannot take turns: the start is refused before anything is
+      // sent, with a known reason. One without a reason is tried again first.
       if (refuseSends)
         throw Object.assign(new Error('This Session cannot receive turns.'), {
-          code: 'session_not_receivable',
+          code: SESSION_ENDED_REJECTION_CODE,
         });
       try {
         const result = (await service.dispatch({
@@ -347,11 +350,14 @@ async function emit(
   });
 }
 
-/** The lead Session is live and idle, owned by OWNER. */
+/**
+ * The lead Session is live and idle, owned by OWNER. Started as a Task
+ * dispatch starts it: the owner is named in the start's `metadata.userId`.
+ */
 async function startLead(world: World) {
   await world.service.dispatch({
     type: 'startSession',
-    input: { threadId: LEAD, provider: 'claude' },
+    input: { threadId: LEAD, provider: 'claude', metadata: { userId: OWNER } },
   });
   await emit(world, 'session.started', {
     sessionId: LEAD,
@@ -539,40 +545,57 @@ describe('Task question lead wake (#4003)', () => {
     const first = await openTask();
     const store = first.world.store;
     const now = new Date().toISOString();
-    store.upsertSession({
-      threadId: HELPER,
-      provider: 'claude',
-      status: 'ready',
-      cwd: home,
-      createdAt: now,
-      updatedAt: now,
-    });
-    for (const event of [
-      {
-        method: 'session.started',
-        sessionId: HELPER,
-        metadata: { userId: OWNER },
-      },
-      {
-        method: 'turn.started',
-        turnId: 'part-1',
-        prompt: 'Check payment handling',
-      },
-      { method: 'turn.completed', turnId: 'part-1' },
-    ] as const)
-      store.appendEvent({
-        ...event,
-        eventId: `task-${event.method}`,
-        threadId: HELPER,
+    const recordLead = (session: string, userId: string) => {
+      store.upsertSession({
+        threadId: session,
         provider: 'claude',
+        status: 'ready',
+        cwd: home,
         createdAt: now,
+        updatedAt: now,
       });
+      for (const event of [
+        {
+          method: 'session.started',
+          sessionId: session,
+          metadata: { userId },
+        },
+        {
+          method: 'turn.started',
+          turnId: 'part-1',
+          prompt: 'Check payment handling',
+        },
+        { method: 'turn.completed', turnId: 'part-1' },
+      ] as const)
+        store.appendEvent({
+          ...event,
+          eventId: `task-${session}-${event.method}`,
+          threadId: session,
+          provider: 'claude',
+          createdAt: now,
+        });
+    };
+    recordLead(HELPER, 'human:person:other');
     store.coordinatorStore().designate({
       conversationId: LEAD,
       actor: { userId: OWNER },
       replace: false,
       now: 1,
     });
+    const other = await first.read();
+    expect(other.away?.blocked).toMatch(/your own workspace/);
+    // Starting the chat again leaves the Task pointing at its first session.
+    const successor = store.reserveNextConversationSession({
+      conversationId: HELPER,
+      predecessorSessionId: HELPER,
+      proposedSessionId: 'lead-restarted',
+      createdAt: now,
+    }).lineage.sessionId;
+    recordLead(successor, OWNER);
+    expect(task.sessionId).toBe(HELPER);
+    expect(first.world.service.currentConversationSessionId(HELPER)).toBe(
+      successor,
+    );
     const draft = await first.read();
     expect(draft.away).toMatchObject({
       plan: {
@@ -651,7 +674,7 @@ describe('Task question lead wake (#4003)', () => {
         method: 'turn.completed',
         turnId: 'second-checkpoint',
         eventId: 'second-checkpoint',
-        threadId: HELPER,
+        threadId: successor,
         provider: 'claude',
         createdAt: new Date().toISOString(),
       });
@@ -862,6 +885,149 @@ describe('Task question lead wake (#4003)', () => {
     );
   });
 
+  test('records the actual wake limit and exposes only a usable interval deadline', async () => {
+    const world = boot(path());
+    const store = world.store.projectSupervisionStore();
+    let now = 100_000;
+    const intent = store.configure(
+      {
+        projectId: 'project-1',
+        taskId: TASK_ID,
+        taskCreatedAt: CREATED_AT,
+        ownerUserId: OWNER,
+        coordinatorConversationId: LEAD,
+        state: 'active',
+        policy: {
+          maxWakes: 2,
+          maxNoProgressWakes: 1,
+          minIntervalMs: 1000,
+          stopAt: now + 60_000,
+        },
+      },
+      0,
+      () => true,
+    );
+    let actionKey = 'one',
+      checkpointRevision = 'a';
+    const submit = vi.fn(() => {
+      throw new Error('No submission expected');
+    });
+    const supervisor = new ProjectSupervision({
+      store,
+      now: () => now,
+      enabled: () => true,
+      placementCurrent: () => true,
+      inspect: () => 'accepted',
+      submit,
+      observe: async () => ({
+        taskId: TASK_ID,
+        taskCreatedAt: CREATED_AT,
+        ownerUserId: OWNER,
+        coordinatorConversationId: LEAD,
+        actionKey,
+        checkpointRevision,
+        wait: 'actionable',
+        reason: 'Checkpoint',
+        cursor: 'event',
+        sourceBinding: 'source',
+        nextEligibleAt: now,
+        uncertainEffect: false,
+      }),
+    });
+    const check = async (cause: string, eligible?: number) => {
+      await supervisor.reconcile();
+      const recorded = store.read(intent.key);
+      expect(recorded?.hold).toBe(cause);
+      expect(recorded?.observation?.observedAt).toBe(now);
+      expect(recorded?.observation?.nextEligibleAt).toBe(eligible);
+      expect(recorded?.attention).toBeTruthy();
+    };
+    await supervisor.reconcile();
+    await check('duplicate-delivery');
+    actionKey = 'two';
+    await check('no-progress-limit');
+    checkpointRevision = 'b';
+    await check('minimum-interval', 101_000);
+    now += 1000;
+    await supervisor.reconcile();
+    expect(store.read(intent.key)?.hold).toBeUndefined();
+    expect(store.read(intent.key)?.observation?.nextEligibleAt).toBeUndefined();
+    actionKey = 'three';
+    checkpointRevision = 'c';
+    await check('wake-limit');
+    expect(store.listWakes(intent.key)).toHaveLength(2);
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  test('lost acknowledgement remains pending, then unconfirmed across a real restart without resending', async () => {
+    const file = path();
+    let world = boot(file);
+    let now = 100_000;
+    const intent = world.store.projectSupervisionStore().configure(
+      {
+        projectId: 'project-1',
+        taskId: TASK_ID,
+        taskCreatedAt: CREATED_AT,
+        ownerUserId: OWNER,
+        coordinatorConversationId: LEAD,
+        state: 'active',
+        policy: {
+          maxWakes: 2,
+          maxNoProgressWakes: 1,
+          minIntervalMs: 1000,
+          stopAt: now + 600_000,
+        },
+      },
+      0,
+      () => true,
+    );
+    const submit = vi.fn(() => {
+      throw new Error('Lost acknowledgement');
+    });
+    const bootSupervisor = (inspection: 'absent' | 'unconfirmed') =>
+      new ProjectSupervision({
+        store: world.store.projectSupervisionStore(),
+        now: () => now,
+        enabled: () => true,
+        placementCurrent: () => true,
+        inspect: () => inspection,
+        submit,
+        observe: async () => ({
+          taskId: TASK_ID,
+          taskCreatedAt: CREATED_AT,
+          ownerUserId: OWNER,
+          coordinatorConversationId: LEAD,
+          actionKey: 'one',
+          checkpointRevision: 'a',
+          wait: 'actionable',
+          reason: 'Checkpoint',
+          cursor: 'event',
+          sourceBinding: 'source',
+          nextEligibleAt: now,
+          uncertainEffect: false,
+        }),
+      });
+    const supervisor = bootSupervisor('absent');
+    await supervisor.reconcile();
+    expect(world.store.projectSupervisionStore().read(intent.key)?.hold).toBe(
+      'pending-delivery',
+    );
+    await supervisor.reconcile();
+    expect(world.store.projectSupervisionStore().read(intent.key)?.hold).toBe(
+      'pending-delivery',
+    );
+    await crash(world);
+    world = boot(file);
+    now += 60_000;
+    const restarted = bootSupervisor('unconfirmed');
+    await restarted.reconcile();
+    const store = world.store.projectSupervisionStore();
+    expect(store.read(intent.key)?.hold).toBe('unconfirmed-delivery');
+    expect(store.read(intent.key)?.observation?.nextEligibleAt).toBeUndefined();
+    expect(store.listWakes(intent.key)).toMatchObject([{ state: 'attention' }]);
+    expect(submit).toHaveBeenCalledOnce();
+  });
+
   test('Project supervision holds explicit waits, future eligibility and unknown effects without reserving a model wake', async () => {
     const world = boot(path());
     await startLead(world);
@@ -955,7 +1121,11 @@ describe('Task question lead wake (#4003)', () => {
       if (predecessor === HELPER)
         await world.service.dispatch({
           type: 'startSession',
-          input: { threadId: HELPER, provider: 'claude' },
+          input: {
+            threadId: HELPER,
+            provider: 'claude',
+            metadata: { userId: OWNER },
+          },
         });
       const predecessorAccess =
         await world.runtime.sessionTaskContextAccess(predecessor);

@@ -134,7 +134,9 @@ vi.mock('../../../hooks/useUnsavedGuard', () => ({
 
 import { submitPullRequestReview } from '@kontourai/station-sdk/pull-request-review';
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
+import { forgetKeptTexts } from '../kept-text';
 import { PullRequestReviewPanel } from '../PullRequestReviewPanel';
+import { ConfirmedPerson } from './confirmed-person';
 
 const PATCH = `diff --git a/src/app.ts b/src/app.ts
 index 1111111..2222222 100644
@@ -194,11 +196,13 @@ function mount(onBack?: () => void) {
         onBack={onBack}
       />
     </QueryClientProvider>,
+    { wrapper: ConfirmedPerson },
   );
 }
 
 afterEach(() => {
   cleanup();
+  forgetKeptTexts();
   vi.clearAllMocks();
   snapshot.workspacePreview = false;
   snapshot.canApprove = false;
@@ -301,6 +305,52 @@ describe('pull request status', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
     expect(screen.getByRole('heading', { name: 'Changed files' })).toBeTruthy();
+  });
+
+  test('an unfinished comment is there again after the panel was away', async () => {
+    snapshot.canComment = true;
+    snapshot.current = base();
+    mount();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Half a thought' },
+    });
+    cleanup();
+    mount();
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Comment',
+        })
+      ).value,
+    ).toBe('Half a thought');
+  });
+
+  test('a comment whose answer was lost asks for a look first, also after the panel was away', async () => {
+    snapshot.canComment = true;
+    snapshot.current = base();
+    vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
+    mount();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Only once' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Post comment',
+      }),
+    );
+    await screen.findByRole('button', { name: 'Review again' });
+    cleanup();
+
+    mount();
+    const again = await screen.findByRole('button', { name: 'Review again' });
+    expect(screen.getByText(/The acknowledgement was lost/)).toBeTruthy();
+    const post = () => screen.getByRole('button', { name: 'Post comment' });
+    expect(post()).toHaveProperty('disabled', true);
+    // The page is read anew by now, so the person can compare and decide.
+    await waitFor(() => expect(again).toHaveProperty('disabled', false));
+    fireEvent.click(again);
+    await waitFor(() => expect(post()).toHaveProperty('disabled', false));
   });
 
   test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
@@ -775,6 +825,52 @@ describe('pull request status', () => {
     expect(openExternalLink).toHaveBeenCalledWith(
       'https://github.com/kontourai/station/pull/2049#discussion_r13',
     );
+  });
+
+  test.each([
+    [[{ name: 'b', state: 'success' }], 'Show the passed check'],
+    [
+      [
+        { name: 'a', state: 'failure' },
+        { name: 'b', state: 'skipped' },
+      ],
+      'Show the skipped check',
+    ],
+  ])(
+    'one settled check is named as one, not counted (%#)',
+    async (checks, text) => {
+      snapshot.current = base({
+        checks: { state: 'available', partial: false, checks },
+      } as Parameters<typeof base>[0]);
+      mount();
+      const label = await screen.findByText(text);
+      expect(label.closest('summary')).toBeTruthy();
+      expect(screen.queryByText(/Show (the other )?1 /)).toBeNull();
+    },
+  );
+
+  test('a failed check in the readiness line reads as a notice, with its icon', async () => {
+    snapshot.workspacePreview = true;
+    snapshot.current = base({
+      // Mergeable, so the failed check is what the line leads with (a
+      // conflict would come first).
+      pullRequest: { ...base().pullRequest, mergeability: 'mergeable' },
+      checks: {
+        state: 'available',
+        partial: false,
+        checks: [
+          { name: 'Unit tests', state: 'failure', required: true },
+          { name: 'Lint', state: 'success' },
+        ],
+      },
+    });
+    mount();
+    const alert = (await screen.findByText('Failed · Unit tests')).closest(
+      '.pull-request-review__readiness-alert',
+    );
+    expect(alert).toBeTruthy();
+    expect(alert!.querySelector('svg')).toBeTruthy();
+    expect(alert!.closest('.pull-request-review__readiness')).toBeTruthy();
   });
 
   test('three settled states read as a list: "passed, neutral or skipped"', async () => {

@@ -21,14 +21,14 @@ export function TaskRoomBriefPreview({
       subtitle={
         changed
           ? 'Review the new version before sending.'
-          : 'Included in this agent request'
+          : 'Saved Task and recent private chat. File names only for earlier attachments.'
       }
       closeLabel="Close brief preview"
       onClose={onClose}
       footer={
         <>
           <Button variant="secondary" onClick={onRemove}>
-            Leave out brief
+            Message only
           </Button>
           <Button variant="primary" onClick={onAccept}>
             {changed ? 'Use updated brief' : 'Done'}

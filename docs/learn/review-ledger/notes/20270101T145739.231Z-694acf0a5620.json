@@ -1,0 +1,7 @@
+{
+  "revision": "b93a2ade689afaf045d10738aa39bd943cdc6d73",
+
+  "notes": [
+    {"path":"docs/user/work-board.md","note":"Reviewed Work Board panning, revision checks, link resolution and keyboard controls. The canvas reuses the pin list only while the board, sorted pins and resolution map are unchanged. Mounted Chromium checks confirmed preview, one write on release, cancellation, refreshed links and conflict recovery. The guide remains accurate.","inputs":["src-ui/src/workspace-panes/SpatialBoardCanvas.tsx"]}
+  ]
+}

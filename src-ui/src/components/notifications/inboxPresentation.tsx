@@ -3,20 +3,15 @@ import {
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
 import type { Notification } from '@kontourai/station-contracts/notification';
-import type { AttentionItem } from '@kontourai/station-sdk';
 import type { ComponentType } from 'react';
+import type { AttentionKindFacts } from '../../utils/notificationLabels';
 import { BrandIcon, hasBundledEngineMark } from '../icons/BrandIcon';
 import {
   BellGlyph,
-  CheckGlyph,
-  DiffGlyph,
+  CloseGlyph,
   LockGlyph,
-  MessageGlyph,
   PhoneGlyph,
-  PlugGlyph,
-  PullRequestGlyph,
   ReturnGlyph,
-  SettingsGlyph,
   ShieldGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
@@ -30,12 +25,7 @@ import './inboxPresentation.css';
  * always neutral: a stored notification's category names where it came from,
  * not whether anything went wrong, and its tone must not claim otherwise.
  */
-export type InboxTone =
-  | 'caution'
-  | 'negative'
-  | 'active'
-  | 'decision'
-  | 'neutral';
+export type InboxTone = 'negative' | 'attention' | 'neutral';
 
 export interface InboxMark {
   Glyph: ComponentType<{ className?: string }>;
@@ -56,37 +46,22 @@ export function withEngineMark(mark: InboxMark, engine?: string): InboxMark {
     : mark;
 }
 
-export function attentionKindMark(kind: AttentionItem['kind']): InboxMark {
-  switch (kind) {
-    case 'approval':
-      return { Glyph: ShieldGlyph, tone: 'caution' };
-    case 'device-pairing':
-      return { Glyph: PhoneGlyph, tone: 'caution' };
-    case 'tool-request':
-      return { Glyph: PlugGlyph, tone: 'caution' };
-    case 'setup-incomplete':
-      return { Glyph: SettingsGlyph, tone: 'caution' };
-    case 'pull-request-feedback':
-      return { Glyph: PullRequestGlyph, tone: 'caution' };
-    case 'gate-route-back':
-      return { Glyph: ReturnGlyph, tone: 'caution' };
-    // Both are "Needs a decision": the work waits until a person decides.
-    case 'automation-stopped':
-    case 'gate-exception':
-      return { Glyph: NeedsYouGlyph, tone: 'decision' };
+/** The chat list's sign for what needs the person: “!” in amber. */
+const NEEDS_YOU: InboxMark = { Glyph: NeedsYouGlyph, tone: 'attention' };
+
+export function attentionKindMark(item: AttentionKindFacts): InboxMark {
+  if (item.interrupted) return { Glyph: WarningGlyph, tone: 'attention' };
+  switch (item.kind) {
     case 'session-failed':
-      return { Glyph: WarningGlyph, tone: 'negative' };
+    case 'message-delivery':
+      return { Glyph: CloseGlyph, tone: 'negative' };
     case 'gate-blocked':
       return { Glyph: LockGlyph, tone: 'negative' };
-    case 'needs_input':
-      return { Glyph: MessageGlyph, tone: 'active' };
-    case 'review_pending':
-    case 'gate-review':
-      return { Glyph: CheckGlyph, tone: 'active' };
-    case 'proposed-change':
-      return { Glyph: DiffGlyph, tone: 'active' };
-    case 'plugin-lifecycle-proposal':
-      return { Glyph: PlugGlyph, tone: 'active' };
+    // It says what happened; nobody has to do anything.
+    case 'gate-route-back':
+      return { Glyph: ReturnGlyph, tone: 'neutral' };
+    default:
+      return NEEDS_YOU;
   }
 }
 

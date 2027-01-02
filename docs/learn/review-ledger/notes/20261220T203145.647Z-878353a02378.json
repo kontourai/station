@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added the Principals and Project roles (v2) section, the administrator rescope exception, the Project sharing owner under v2 and the owner-notice audience. Checked against device-pairing-service.ts (validateDeviceScope, isPersonalConversationMember), runtime-routes.ts (pairing confirm, membership facts, Task board guard), audience-resolver.ts, conversations.ts and the pairing-routes and route-suite tests.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

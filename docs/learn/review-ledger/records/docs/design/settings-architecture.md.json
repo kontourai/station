@@ -64,8 +64,6 @@
 
     "src-server/domain/telemetry-configuration.ts",
 
-    "src-ui/src/views/settings/TelemetryDelivery.tsx",
-
     "src-ui/src/views/integrations/TelemetryDestinationGrants.tsx",
 
     "src-ui/src/contexts/AccountPreferencesProvider.tsx",
@@ -124,7 +122,9 @@
 
     "src-ui/src/__tests__/project-settings-fixtures.ts",
 
-    "src-ui/src/__tests__/project-settings.browser.test.tsx"
+    "src-ui/src/__tests__/project-settings.browser.test.tsx",
+
+    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"
   ],
 
   "checks": [

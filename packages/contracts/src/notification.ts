@@ -242,6 +242,24 @@ export interface NotificationEnvelopeV1 {
 export const TURN_COMPLETION_NOTIFICATION_SOURCE = 'turn-completion';
 
 /**
+ * On a {@link TURN_COMPLETION_NOTIFICATION_SOURCE} record: how many files the
+ * turn changed. Absent when the engine did not report it, and on records
+ * written before Station kept it; neither means zero.
+ */
+export const TURN_FILES_CHANGED_METADATA_KEY = 'filesChanged';
+
+/** The file count a finished turn's record carries, if it carries one. */
+export function turnFilesChanged(
+  notification: Pick<Notification, 'source' | 'metadata'>,
+): number | undefined {
+  if (notification.source !== TURN_COMPLETION_NOTIFICATION_SOURCE) return;
+  const count = notification.metadata?.[TURN_FILES_CHANGED_METADATA_KEY];
+  return typeof count === 'number' && Number.isInteger(count) && count >= 0
+    ? count
+    : undefined;
+}
+
+/**
  * The query parameter an OS notification's open link carries (Web Push,
  * the desktop alert feed): the id of the record whose alert was opened. The
  * client that loads the link marks that record read as opened, then removes

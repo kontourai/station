@@ -14,7 +14,7 @@ import { type RefObject, useId, useRef, useState } from 'react';
 import { useOptionalVoiceProviderContext } from '../../contexts/VoiceProviderContext';
 import { Dialog } from '../Dialog';
 import { CloseGlyph, MicGlyph, TalkGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
+import { inItsWindow, latePart } from '../LazyBoundary';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -27,7 +27,15 @@ import { useDictationEntry } from './useDictationEntry';
 import type { VoiceCallEntry } from './voiceCallEntry';
 import './VoiceOrb.css';
 
-const loadDictationSetup = () => import('./DictationSetup');
+const DictationSetup = latePart(
+  () => import('./DictationSetup'),
+  inItsWindow(({ onClose }) => ({
+    title: 'Set up dictation',
+    closeLabel: 'Close dictation setup',
+    size: 'sm',
+    onClose,
+  })),
+);
 
 interface VoiceOrbProps {
   state: STTState;
@@ -59,14 +67,10 @@ function GuidedOrb(props: VoiceOrbProps) {
     <>
       <Orb {...props} onStart={entry.begin} entry={entry} />
       {entry.setupOpen && (
-        <LazyBoundary
-          load={loadDictationSetup}
-          pending={null}
-          componentProps={{
-            supported: props.supported && !props.disabled,
-            onRecord: props.onStart,
-            onClose: entry.closeSetup,
-          }}
+        <DictationSetup
+          supported={props.supported && !props.disabled}
+          onRecord={props.onStart}
+          onClose={entry.closeSetup}
         />
       )}
     </>
@@ -122,6 +126,9 @@ function Orb({
     !checking &&
     // One row to set up and one that waits on the same setup is no choice.
     (canRecord || !call.needs);
+  const dialogOpen = entry?.setupOpen === true || (unavailable && showReason);
+  const dialog =
+    dialogOpen || (!isTranscribing && !checking && (needsSetup || unavailable));
   const name = isTranscribing
     ? 'Cancel transcription'
     : checking
@@ -150,8 +157,8 @@ function Orb({
       }}
       aria-disabled={(unavailable && !isTranscribing && !menu) || undefined}
       aria-busy={isTranscribing || checking || undefined}
-      aria-haspopup={menu ? 'menu' : undefined}
-      aria-expanded={menu ? menuOpen : undefined}
+      aria-haspopup={menu ? 'menu' : dialog ? 'dialog' : undefined}
+      aria-expanded={menu ? menuOpen : dialog ? dialogOpen : undefined}
       aria-label={name}
       title={
         isTranscribing

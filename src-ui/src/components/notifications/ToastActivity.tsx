@@ -2,11 +2,6 @@ import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { toastStore } from '../../contexts/ToastContext';
 import type { Notice } from './toast-plan';
 
-const reviewEvent = 'station:review-app-message';
-export function reviewAppMessage(id: string) {
-  window.dispatchEvent(new CustomEvent(reviewEvent, { detail: id }));
-}
-
 export function useToastActivity(
   items: Notice[],
   group: Notice[],
@@ -25,10 +20,8 @@ export function useToastActivity(
   );
   useLayoutEffect(() => {
     if (!enabled) return;
-    toastStore.present(
-      quiet.map((item) => item.id),
-      'quiet',
-    );
+    // Not to be shown, so there is nothing left of it here.
+    for (const item of quiet) toastStore.dismiss(item.id);
     toastStore.present(
       group.map((item) => item.id),
       'grouped',
@@ -47,23 +40,6 @@ export function useToastActivity(
       for (const item of selection) toastStore.pause(item.id, 'review', false);
     };
   }, [selection]);
-  useEffect(() => {
-    if (!enabled) return;
-    const review = (event: Event) => {
-      if (!(event instanceof CustomEvent)) return;
-      const item = toastStore
-        .getHistorySnapshot()
-        .find(
-          (item) =>
-            item.id === event.detail &&
-            !item.dismissed &&
-            item.presentation === 'quiet',
-        );
-      if (item) setSelection([item]);
-    };
-    window.addEventListener(reviewEvent, review);
-    return () => window.removeEventListener(reviewEvent, review);
-  }, [enabled]);
   const hide = (id: string) => {
     if (
       enabled &&

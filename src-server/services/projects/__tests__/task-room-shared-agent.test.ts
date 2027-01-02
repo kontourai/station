@@ -27,7 +27,10 @@ import {
 import { EventStore } from '../../orchestration/event-store.js';
 import { ProjectMembershipStore } from '../project-membership-store.js';
 import { ProjectSharedTaskStore } from '../project-shared-task-store.js';
-import type { SharedAgentSelection } from '../task-room-shared-agent.js';
+import {
+  resolveSharedAgentConfiguration,
+  type SharedAgentSelection,
+} from '../task-room-shared-agent.js';
 
 const temp = trackTempDirs();
 const databases: (DatabaseSync | EventStore)[] = [];
@@ -169,6 +172,7 @@ async function fixture() {
     agents,
     spec,
     shareId,
+    slug,
   };
 }
 
@@ -513,4 +517,60 @@ test('identical settings after withdrawal cannot satisfy the original retained c
   expect(f.generations.current(original.compute)).toBe(false);
   f.generations.begin('provider', provider.id);
   expect(await f.inspect()).toBeUndefined();
+});
+
+test('v2 (RD-7): any person member reaches the shared Agent by the same rule, however they signed in', async () => {
+  const f = await fixture();
+  // A Tailscale person added to the Project as a contributor, beside the
+  // deployment-account guest. Before the fix only an account member could
+  // use the shared Agent.
+  const pat = humanPrincipal('tailscale-serve', 'pat@example.test', 'Pat');
+  const invitation = f.members.invite(scope, owner, {
+    email: null,
+    role: 'contributor',
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+  });
+  f.members.accept(invitation.token, pat, []);
+  const resolve = (
+    member: () =>
+      | ReturnType<
+          typeof f.members.readableProjectAdmissionsForPrincipalId
+        >[number]['member']
+      | undefined,
+    expectedActorId: string,
+  ) =>
+    resolveSharedAgentConfiguration(
+      { agents: f.agents, providers: f.providers, generations: f.generations },
+      {
+        expectedActorId,
+        scope,
+        taskId: f.task.taskId,
+        taskCreatedAt: f.task.taskCreatedAt,
+        shareId: f.shareId,
+        agentId: f.slug,
+        modelId,
+      },
+      member,
+    );
+  const memberOf = (principalId: string) => () =>
+    f.members.readableProjectAdmissionsForPrincipalId(principalId)[0]?.member;
+  expect(await resolve(memberOf(pat.id), pat.id)).toMatchObject({
+    instructions: 'Private instruction',
+  });
+  expect(await resolve(memberOf(guest.id), guest.id)).toBeDefined();
+  // Another Station is never a member, whatever a row names.
+  const peerRow = () => {
+    const row = memberOf(pat.id)();
+    return row
+      ? {
+          ...row,
+          principal: {
+            id: 'station:peer',
+            kind: 'station' as const,
+            display: 'Peer',
+          },
+        }
+      : undefined;
+  };
+  expect(await resolve(peerRow, 'station:peer')).toBeUndefined();
 });

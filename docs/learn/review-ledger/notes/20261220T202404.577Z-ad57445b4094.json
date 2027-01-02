@@ -1,0 +1,7 @@
+{
+  "revision": "b5d92810a277fdb35feb843d584dc96f81bddf28",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rechecked against the threat model edits (authority model v2 section, rescope exception, Project sharing owner, notices); this page's references remain accurate.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

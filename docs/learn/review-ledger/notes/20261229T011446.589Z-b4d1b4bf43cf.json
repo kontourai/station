@@ -1,0 +1,7 @@
+{
+  "revision": "20933180452bcdfd2a73fd1e8571572272c0fe9c",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the slow preferences step against StationConnectingScreen and the active account query. Try again resets only the scoped read. Device approvals and access checks are unchanged.","inputs":["docs/guides/connections.md","src-ui/src/contexts/AccountPreferencesProvider.tsx"]}
+  ]
+}

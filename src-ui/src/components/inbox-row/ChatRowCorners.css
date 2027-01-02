@@ -1,7 +1,11 @@
 .inbox-row.chat-row {
   --chat-row-padding: var(--k-space-3);
+  --chat-row-pad-block: var(--k-space-2);
   --chat-row-meta-size: var(--k-text-sm);
   --chat-row-glyph-size: var(--k-space-4);
+  /* The dot stands whole in the room before the name. */
+  --inbox-row-unread-dot: 6px;
+  --inbox-row-unread-gap: var(--k-space-1);
   display: grid;
   isolation: isolate;
   grid-template-columns: minmax(0, 1fr) fit-content(75%);
@@ -11,12 +15,16 @@
   grid-area: 1 / 1 / 2 / -1;
   display: grid;
   grid-template-columns: subgrid;
-  grid-template-rows: auto auto minmax(var(--k-space-5), auto);
   align-content: center;
   align-items: center;
   width: 100%;
   gap: var(--k-space-1) var(--k-space-2);
-  padding: var(--chat-row-padding);
+  padding: var(--chat-row-pad-block) var(--chat-row-padding);
+}
+
+/* Room for the marks a person chose, only where there are any. */
+.inbox-row.chat-row:has(> .chat-row__right:not(:empty)) > .inbox-row__open {
+  grid-template-rows: auto auto minmax(var(--k-space-5), auto);
 }
 
 .inbox-row.chat-row
@@ -24,16 +32,57 @@
   padding-inline-start: var(--inbox-row-selection-inset);
 }
 
-.chat-row > .inbox-row__open > :is(.chat-row__header, .inbox-row__title) {
+/* In the row's middle, however many lines it has. */
+.inbox-row.chat-row .inbox-row__selection-mark {
+  top: 50%;
+  translate: 0 -50%;
+}
+
+.chat-row__name {
+  grid-row: 2;
+}
+/* Last on the first line, after the time, with or without a Project: so the
+   marks and the times each stand in one column, however long a time is. */
+.chat-row__header > .chat-row__agent,
+.chat-row__header:not(:has(> .chat-row__agent))::after {
+  order: 1;
+  flex: none;
+  min-inline-size: var(--chat-row-glyph-size);
+}
+.chat-row__header:not(:has(> .chat-row__agent))::after {
+  content: "";
+}
+.chat-row__agent > span {
+  display: flex;
+}
+
+.chat-row > .inbox-row__open > :is(.chat-row__header, .chat-row__name) {
   grid-column: 1 / -1;
   min-width: 0;
 }
 
 .chat-row__header {
+  grid-row: 1;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--k-space-2);
+  min-block-size: var(--inbox-row-line);
+}
+
+/* Without a Project the name stands on the first line, before the state and the
+   time, instead of under an empty one. */
+.chat-row[data-no-place] > .inbox-row__open > .chat-row__name {
+  grid-area: 1 / 1;
+}
+.chat-row[data-no-place] > .inbox-row__open > .chat-row__header {
+  grid-area: 1 / 2;
+  align-self: start;
+}
+/* What else that line can hold: an unsent draft, the automation it belongs to. */
+.chat-row[data-no-place] .chat-row__header > .inbox-row__project-line {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .chat-row
@@ -52,19 +101,120 @@
 }
 
 .chat-row .inbox-row__project-line {
+  gap: var(--k-space-1);
   color: var(--k-text-muted);
 }
 
+/* The Project's name gives way first, down to its mark; the state and the time
+   are what a person looks for. */
+.chat-row__header > .inbox-row__project-line {
+  flex: 1 1 0;
+  min-width: var(--k-space-4);
+}
+
 .chat-row__timing {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
   white-space: nowrap;
 }
 
-.chat-row__timing .work-run-duration__quiet {
-  color: var(--k-caution);
+.chat-row__timing > :not(.inbox-row__status) {
+  flex: none;
 }
 
-.chat-row__timing .inbox-row__status-glyph,
+/* The ⋯ takes the time's place and nothing else's: the state stays readable
+   while the pointer is there. A short time, with the gap before it, is as wide
+   as the ⋯, which grows in a narrow window, so nothing moves; a draft has a second action, which takes its word's place too. */
+.chat-row.inbox-row--hover {
+  --inbox-row-action-top: calc(
+    var(--k-border-thin) +
+    var(--chat-row-pad-block) +
+    (var(--inbox-row-line) - var(--inbox-row-action-size)) /
+    2
+  );
+}
+/* Before the agent's mark. Flat: its shadow would lie on that mark. */
+.chat-row.inbox-row--hover > .inbox-row__actions {
+  right: calc(
+    var(--inbox-row-pad-inline) +
+    var(--chat-row-marks, var(--chat-row-glyph-size)) +
+    var(--k-space-2)
+  );
+  box-shadow: none;
+}
+/* Marks of a chat handed from engine to engine overlap by one step each. */
+.chat-row:has([data-mark-count="2"]) {
+  --chat-row-marks: calc(2 * var(--chat-row-glyph-size) - var(--k-space-1));
+}
+.chat-row:has([data-mark-count="3"]) {
+  --chat-row-marks: calc(3 * var(--chat-row-glyph-size) - 2 * var(--k-space-1));
+}
+.chat-row.inbox-row--hover.inbox-row--has-actions
+  .chat-row__timing
+  > :not(.inbox-row__status, .sr-only) {
+  min-inline-size: calc(
+    max(var(--inbox-row-action-size), var(--touch-target-min, 0px)) -
+    var(--k-space-2)
+  );
+  text-align: end;
+}
+.chat-row__timing > :not(.inbox-row__status) {
+  opacity: var(--chat-row-when, 1);
+}
+.chat-row.inbox-row--hover.inbox-row--has-actions:is(
+  :hover,
+  :has(:focus-visible),
+  :has([aria-expanded="true"])
+) {
+  --chat-row-when: 0;
+}
+.chat-row.inbox-row--hover:is(
+    :hover,
+    :has(:focus-visible),
+    :has([aria-expanded="true"])
+  ):has(> .inbox-row__actions > .inbox-row__action:nth-child(2))
+  .chat-row__timing {
+  opacity: 0;
+}
+
+.chat-row__timing > .inbox-row__time {
+  font-size: inherit;
+}
+
+/* Beside its word a mark takes the size and the ink's width it has in the
+   other lists. */
+.chat-row__timing .inbox-row__status-glyph {
+  margin-inline-end: var(--k-space-1);
+}
+.chat-row__timing .inbox-row__status-glyph[data-kind="working"] {
+  inline-size: 12px;
+}
+.chat-row__timing .inbox-row__status-glyph[data-kind="needs-you"] {
+  inline-size: 2px;
+}
+
+.chat-row__timing .inbox-row__word {
+  flex: 0 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* An idle chat shows its age alone, as in the other lists. */
+.chat-row__timing > .inbox-row__status[data-idle] {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.chat-row__timing
+  > .inbox-row__status[data-tone="caution"]
+  :is(.inbox-row__word, .inbox-row__status-glyph),
+.chat-row__timing .chat-row__quiet {
+  color: var(--k-text-muted);
+}
+
 .chat-row__right .linked-pr-mark__glyph,
 .chat-row__fact > svg {
   inline-size: var(--chat-row-glyph-size);
@@ -76,6 +226,10 @@
   grid-area: 3 / 1;
   overflow: hidden;
 }
+/* The whole line, unless a person's chosen marks stand at its end. */
+.chat-row:not(:has(> .chat-row__right:not(:empty))) .chat-row__differences {
+  grid-column: 1 / -1;
+}
 
 .chat-row > .chat-row__right {
   grid-area: 1 / 2;
@@ -85,7 +239,7 @@
   z-index: var(--layer-sticky);
   min-block-size: var(--k-space-5);
   margin: 0 calc(var(--chat-row-padding) + var(--k-border-thin))
-    calc(var(--chat-row-padding) + var(--k-border-thin)) 0;
+    calc(var(--chat-row-pad-block) + var(--k-border-thin)) 0;
   white-space: nowrap;
   pointer-events: none;
 }
@@ -105,15 +259,17 @@
 
 .chat-row__right > .inbox-row__pull-request {
   position: static;
+  display: flex;
+  align-items: center;
   pointer-events: auto;
 }
 
-.chat-row__right > .inbox-row__pull-request[data-visual] .inbox-row__chip {
-  padding-inline: 0;
-}
-
-.chat-row > :is(.inbox-row__pull-request, .inbox-row__diff-stat) {
-  display: none;
+/* One line with the other facts, and like them without a box. */
+.chat-row__right > .inbox-row__pull-request .inbox-row__chip {
+  height: auto;
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
 }
 
 .chat-row > :is(.inbox-row__flag, .inbox-row__approval) {
@@ -135,16 +291,57 @@
 }
 
 .chat-row__failure {
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
 }
 
-/* A phone chat row takes the title and meta sizes the Task rows beside it
-   use (`.mobile-inbox .inbox-row`, the touch card's title floor); only its
-   glyphs grow. */
+/* No card, as on a computer: the list's own colour, which hides what a swipe
+   uncovers. Only a row that is pressed, open or chosen has a fill. */
 .inbox-row.chat-row.chat-row--phone {
   display: grid;
-  --chat-row-meta-size: var(--k-text-sm);
-  --chat-row-glyph-size: var(--k-space-5);
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+}
+
+/* As tall as its lines, which is always more than a finger needs; what a swipe
+   uncovers fits the same height. */
+.inbox-row.chat-row.chat-row--phone,
+.inbox-row.chat-row.chat-row--phone > .inbox-row__open {
+  min-block-size: var(--touch-target-min, 44px);
+}
+.chat-row--phone > .inbox-row__swipe-actions > button {
+  gap: var(--k-space-1);
+  padding-block: var(--k-space-1);
+}
+
+/* A request is painted over the row it ends. */
+.chat-row > .inbox-row__approval {
+  border-end-start-radius: var(--k-radius-md);
+  border-end-end-radius: var(--k-radius-md);
+}
+/* While choosing, what a row asks rests where it is: its words stay readable,
+   its buttons lose their fill. A chosen row is tinted whole, with that in it. */
+.inbox-row.chat-row > [inert]:not(.inbox-row__swipe-actions) button {
+  border-color: var(--k-line);
+  background: transparent;
+  box-shadow: none;
+  color: var(--k-text-muted);
+  opacity: 0.6;
+}
+.inbox-row.chat-row--phone:has(> .inbox-row__open[aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--st-accent) 11%, var(--k-panel));
+}
+/* The open chat's row and a chosen one keep their tint. */
+.inbox-row.chat-row--phone:not(.is-current)
+  > .inbox-row__open:not([aria-pressed="true"]) {
+  background: var(--k-panel);
+}
+/* The row shows a press itself; the browser's own grey patch lay over it. */
+.chat-row--phone > .inbox-row__open {
+  -webkit-tap-highlight-color: transparent;
+}
+.inbox-row.chat-row--phone:not(.is-current)
+  > .inbox-row__open:not([aria-pressed="true"]):active {
+  background: color-mix(in srgb, var(--k-text) 6%, var(--k-panel));
 }
 
 .inbox-row.chat-row .inbox-row__title[data-title] > .inbox-row__title-text,
@@ -154,4 +351,9 @@
   -webkit-box-orient: vertical;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+/* Sized as it is drawn, as on the phone: kept for its bold rendering, the
+   second line stood empty under many a read one. */
+.inbox-row.chat-row .inbox-row__title[data-title]::after {
+  font-weight: inherit;
 }

@@ -30,12 +30,12 @@ import { join } from 'node:path';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { captureLoggerLines } from '../../__test-utils__/logger-capture.js';
 import { ConfigLoader } from '../config-loader.js';
 import {
   AppConfigConflictError,
   appConfigSourceSignature,
   DEFAULT_MODEL,
-  DEFAULT_SYSTEM_PROMPT,
   loadAppConfigFile,
   mergeAppConfigUpdate,
   saveAppConfigFile,
@@ -65,7 +65,7 @@ describe('config-loader-app', () => {
         defaultModel: DEFAULT_MODEL,
         invokeModel: '',
         structureModel: '',
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        systemPrompt: '',
       }),
     );
     expect(config.templateVariables).toEqual(
@@ -113,11 +113,10 @@ describe('config-loader-app', () => {
     expect(Object.hasOwn(written, 'firstRun')).toBe(false);
   });
 
-  it('migrates legacy configs missing systemPrompt and AGENT_NAME', async () => {
+  it('leaves shared instructions blank without adding to an existing list of variables', async () => {
     const configDir = join(tempDir, 'config');
     const appPath = join(configDir, 'app.json');
     mkdirSync(configDir, { recursive: true });
-    writeFileSync(appPath, '{"defaultModel":"initial"}', 'utf8');
     writeFileSync(
       appPath,
       JSON.stringify(
@@ -135,15 +134,59 @@ describe('config-loader-app', () => {
 
     const config = await loadAppConfigFile(tempDir);
 
-    expect(config.systemPrompt).toBe(DEFAULT_SYSTEM_PROMPT);
+    expect(config.systemPrompt).toBe('');
     expect(config.defaultModel).toBe('foo');
-    expect(config.templateVariables).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ key: 'PROJECT', value: 'x' }),
-        expect.objectContaining({ key: 'AGENT_NAME', value: 'Station' }),
-      ]),
-    );
+    expect(config.templateVariables).toEqual([
+      { key: 'PROJECT', type: 'static', value: 'x' },
+    ]);
   });
+
+  // Pin what the previous release wrote, independently of the Assistant’s current prompt.
+  const factoryText = [
+    'You are {{AGENT_NAME}}, a helpful AI assistant.',
+    '',
+    'Be concise and direct. When you lack information, say so rather than guessing.',
+    '',
+    '## Environment',
+    'Date: {{date}}',
+    'Time: {{time}}',
+  ].join('\n');
+  const edited = factoryText.replace('helpful', 'Helpful');
+  it.each([
+    ['factory text', factoryText, ''],
+    ['one changed character', edited, edited],
+    ['empty text', '', ''],
+  ])(
+    'keeps shared instructions through two starts with %s',
+    async (_, stored, expected) => {
+      const config = await loadAppConfigFile(tempDir);
+      await saveAppConfigFile(tempDir, {
+        ...config,
+        systemPrompt: stored,
+        templateVariables: [],
+      });
+      const path = join(tempDir, 'config', 'app.json');
+      const log = captureLoggerLines('info');
+      try {
+        const first = await loadAppConfigFile(tempDir);
+        expect(first.systemPrompt).toBe(expected);
+        expect(first.templateVariables).toEqual([]);
+        expect(JSON.parse(readFileSync(path, 'utf8')).systemPrompt).toBe(
+          expected,
+        );
+        const signature = appConfigSourceSignature(tempDir);
+        expect(await loadAppConfigFile(tempDir)).toEqual(first);
+        expect(appConfigSourceSignature(tempDir)).toBe(signature);
+        expect(
+          log
+            .at('info')
+            .filter((line) => line.msg.includes('old default instructions')),
+        ).toHaveLength(stored === expected ? 0 : 1);
+      } finally {
+        log.stop();
+      }
+    },
+  );
 
   it('keeps a stored default for new chats across a write that does not name it', async () => {
     const configDir = join(tempDir, 'config');
@@ -194,7 +237,7 @@ describe('config-loader-app', () => {
     await expect(loadAppConfigFile(tempDir)).resolves.toEqual(
       expect.objectContaining({
         region: 'eu-west-1',
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        systemPrompt: '',
         invokeModel: '',
         structureModel: '',
       }),
@@ -222,6 +265,22 @@ describe('config-loader-app', () => {
     const config = await loadAppConfigFile(tempDir);
 
     expect(config.defaultModel).toBe(DEFAULT_MODEL);
+  });
+
+  it('completes a file that holds only one setting, and keeps it', async () => {
+    const path = join(tempDir, 'config', 'app.json');
+    mkdirSync(join(tempDir, 'config'), { recursive: true });
+    writeFileSync(path, JSON.stringify({ stationName: 'Studio' }), 'utf-8');
+
+    const config = await loadAppConfigFile(tempDir);
+
+    expect(config).toMatchObject({
+      stationName: 'Studio',
+      defaultModel: DEFAULT_MODEL,
+      systemPrompt: '',
+    });
+    expect(config.firstRun).toBeUndefined();
+    expect(JSON.parse(readFileSync(path, 'utf-8'))).toEqual(config);
   });
 
   it('refuses a forged app-config mutation authority', async () => {
@@ -426,7 +485,7 @@ describe('config-loader-app', () => {
           defaultModel: `external-model-${'x'.repeat(externalGeneration)}`,
           invokeModel: '',
           structureModel: '',
-          systemPrompt: DEFAULT_SYSTEM_PROMPT,
+          systemPrompt: '',
         }),
         'utf8',
       );
@@ -633,7 +692,7 @@ describe('config-loader-app', () => {
         defaultModel: 'x',
         invokeModel: 'y',
         structureModel: 'z',
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        systemPrompt: '',
         templateVariables: [
           { key: 'AGENT_NAME', type: 'static', value: 'Station' },
         ],
@@ -660,6 +719,28 @@ describe('config-loader-app', () => {
   // `managedChatOrchestration` is no longer an AppConfig field (ADR 0014
   // retired the flag), but files written by earlier releases can still
   // carry it. They must keep loading, and the stale key must not survive.
+  it('drops saved Station step and output limits, even malformed ones, without losing other values', async () => {
+    const dir = join(tempDir, 'config');
+    mkdirSync(dir, { recursive: true });
+    const path = join(dir, 'app.json');
+    writeFileSync(
+      path,
+      JSON.stringify({
+        defaultModel: 'kept',
+        invokeModel: 'invoke',
+        structureModel: 'structure',
+        defaultMaxTurns: 5,
+        defaultMaxOutputTokens: 'invalid',
+      }),
+    );
+    const config = await loadAppConfigFile(tempDir);
+    for (const value of [config, JSON.parse(readFileSync(path, 'utf8'))]) {
+      expect(value.defaultModel).toBe('kept');
+      expect(value).not.toHaveProperty('defaultMaxTurns');
+      expect(value).not.toHaveProperty('defaultMaxOutputTokens');
+    }
+  });
+
   it('loads a config file that still carries the retired managedChatOrchestration key', async () => {
     const configDir = join(tempDir, 'config');
     const appPath = join(configDir, 'app.json');
@@ -670,7 +751,7 @@ describe('config-loader-app', () => {
         defaultModel: 'x',
         invokeModel: 'y',
         structureModel: 'z',
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
+        systemPrompt: '',
         templateVariables: [
           { key: 'AGENT_NAME', type: 'static', value: 'Station' },
         ],

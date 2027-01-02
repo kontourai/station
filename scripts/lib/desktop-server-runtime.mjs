@@ -239,12 +239,8 @@ function planRuntimePackages(packageNames, projectRoot, outputRoot, work) {
  * same tree. In this dependency closure it is load-bearing data, not
  * documentation: `@kontourai/flow-agents` ships its canonical skills as
  * `skills/<name>/SKILL.md` (plus the kit skill trees, `POWER.md` files and
- * the prompt markdown), and Station's `resolveCanonicalSkillSources` requires
- * those exact files to exist — its `hasSkillFolders` drops a source whose
- * SKILL.md is missing, fail-open and unlogged, so pruning them silently
- * emptied the flow-agents-contributed skills from the packaged app on every
- * platform (Station's own skills were unaffected) while dev runs, against an
- * unpruned node_modules, stayed correct. `LICENSE.md` is also `.md`, and MIT
+ * the prompt markdown). Retain these payloads for explicit use even when
+ * the default Station catalog is empty. `LICENSE.md` is also `.md`, and MIT
  * text must accompany redistribution.
  */
 export const NON_RUNTIME_ARTIFACT = /(?:\.d\.[cm]?ts|\.map|\.pdb)$/i;
@@ -498,17 +494,25 @@ function stageWindowsWixPackage(
   target,
   work,
 ) {
-  const alias = `package-${String(windowsWixResources.entries.length).padStart(4, '0')}`;
-  const aliasRoot = join(windowsWixResources.root, alias);
-  cpSync(sourceRoot, aliasRoot, packageCopyOptions(sourceRoot, target, work));
+  // One alias per node_modules directory, not per package. The Tauri CLI hands
+  // this whole list to WiX in one environment variable, and the MSI check failed
+  // in tests once that variable got close to 32,767 characters.
+  const installed = relative(outputRoot, targetPackageRootPath).split(sep);
+  const packageStart = installed.lastIndexOf('node_modules') + 1;
+  const modules = installed.slice(0, packageStart).join('/');
+  const { aliases } = windowsWixResources;
+  let aliasRoot = aliases.get(modules);
+  if (!aliasRoot) {
+    aliasRoot = join(
+      windowsWixResources.root,
+      `modules-${String(aliases.size).padStart(4, '0')}`,
+    );
+    aliases.set(modules, aliasRoot);
+  }
+  const destination = join(aliasRoot, ...installed.slice(packageStart));
+  mkdirSync(dirname(destination), { recursive: true });
+  cpSync(sourceRoot, destination, packageCopyOptions(sourceRoot, target, work));
   if (work) work.wixCopies += 1;
-  windowsWixResources.entries.push({
-    aliasRoot,
-    target: join(
-      'node_modules',
-      relative(join(outputRoot, 'node_modules'), targetPackageRootPath),
-    ),
-  });
 }
 
 function writeWindowsWixTauriConfig(
@@ -522,11 +526,11 @@ function writeWindowsWixTauriConfig(
     // with a shallow source path that WiX 3.14 can bind.
     '../dist-desktop-runtime/node_modules': null,
   };
-  for (const { aliasRoot, target } of windowsWixResources.entries) {
+  for (const [target, aliasRoot] of windowsWixResources.aliases) {
     const source = relative(windowsTauriConfigRoot, aliasRoot)
       .split(sep)
       .join('/');
-    resources[source] = target.split(sep).join('/');
+    resources[source] = target;
   }
   const configPath = join(
     windowsWixResources.root,
@@ -608,9 +612,14 @@ function windowsInstallRootLimit(currentLimit, installedPath, isDirectory) {
   return limit;
 }
 
+/** The longest file path WiX and NSIS can read without long-path support. */
+const WINDOWS_SOURCE_FILE_MAX_LENGTH = 259;
+
 export function finalizeWindowsDesktopResourcePaths({
   projectRoot,
   resourceRoot = join(projectRoot, WINDOWS_DESKTOP_RUNTIME_RESOURCE_DIR),
+  // Tauri joins its config directory and a resource as written, so `..` counts.
+  bundlerRoot = join(projectRoot, 'src-desktop'),
 }) {
   const header = join(resourceRoot, 'installer-path-budget.nsh');
   rmSync(header, { force: true });
@@ -629,9 +638,12 @@ export function finalizeWindowsDesktopResourcePaths({
     ...overlay.bundle.resources,
   };
   let maxInstallRootLength = 259;
+  let maxSourceLength = 0;
   for (const [source, target] of Object.entries(resources)) {
     if (target === null) continue;
-    const pending = [{ source: resolve(configRoot, source), target }];
+    const resourceSource = resolve(configRoot, source);
+    const bundlerPrefix = `${bundlerRoot}/${source}`.length;
+    const pending = [{ source: resourceSource, target }];
     while (pending.length > 0) {
       const current = pending.pop();
       const isDirectory = lstatSync(current.source).isDirectory();
@@ -647,14 +659,23 @@ export function finalizeWindowsDesktopResourcePaths({
             target: join(current.target, entry),
           });
         }
+        continue;
       }
+      const sourceLength =
+        bundlerPrefix + current.source.length - resourceSource.length;
+      if (sourceLength > WINDOWS_SOURCE_FILE_MAX_LENGTH) {
+        throw new Error(
+          `Windows installer source path has ${sourceLength} characters, more than ${WINDOWS_SOURCE_FILE_MAX_LENGTH}: ${current.target}. Build from a shorter directory`,
+        );
+      }
+      maxSourceLength = Math.max(maxSourceLength, sourceLength);
     }
   }
   writeFileSync(
     header,
     `!define STATION_WINDOWS_MAX_INSTALL_ROOT ${maxInstallRootLength}\n`,
   );
-  return { maxInstallRootLength };
+  return { maxInstallRootLength, maxSourceLength };
 }
 
 export function stageDesktopServerRuntime({
@@ -742,7 +763,7 @@ export function stageDesktopServerRuntime({
   };
   const runtimeTarget = { platform, arch };
   const windowsWixResources = windowsWixResourceRoot
-    ? { root: resolve(windowsWixResourceRoot), entries: [] }
+    ? { root: resolve(windowsWixResourceRoot), aliases: new Map() }
     : undefined;
   if (windowsWixResources?.root === resolve(outputRoot)) {
     throw new Error(

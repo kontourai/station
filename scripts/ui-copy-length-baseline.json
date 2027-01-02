@@ -18,22 +18,11 @@
       "long-copy:text:p": 2,
       "multi-sentence:text:small": 1
     },
-    "src-ui/src/components/UsageSharingPrompt.tsx": {
-      "multi-sentence:text:p": 1,
-      "multi-sentence:text:PageCallout": 1
-    },
-    "src-ui/src/components/UsageTelemetryDisclosure.tsx": {
-      "long-copy:text:p": 1,
-      "multi-sentence:text:p": 2
-    },
     "src-ui/src/components/acp-connections/ACPConnectionSetupStages.tsx": {
       "long-copy:text:p": 1
     },
     "src-ui/src/components/chat-dock/DelegationLauncher.tsx": {
       "long-copy:literal:const": 1
-    },
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx": {
-      "long-copy:text:p": 1
     },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "multi-sentence:literal:return": 1
@@ -233,10 +222,6 @@
     "src-ui/src/views/monitoring/ContextDiagnostics.tsx": {
       "multi-sentence:text:p": 1
     },
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
-      "long-copy:literal:const": 1,
-      "multi-sentence:literal:const": 1
-    },
     "src-ui/src/views/plugin-management/InstallPreviewModal.tsx": {
       "long-copy:literal:return": 1
     },
@@ -349,16 +334,6 @@
       "multi-sentence:text:div": 1,
       "long-copy:text:span": 1,
       "long-copy:attr:message": 1
-    },
-    "src-ui/src/views/settings/TelemetryDelivery.tsx": {
-      "multi-sentence:text:p": 1
-    },
-    "src-ui/src/views/settings/TelemetryOutbox.tsx": {
-      "long-copy:text:p": 1,
-      "multi-sentence:text:p": 1
-    },
-    "src-ui/src/views/settings/TelemetryTierSettings.tsx": {
-      "multi-sentence:attr:description": 1
     },
     "src-ui/src/views/settings/VoiceFeaturesSection.tsx": {
       "long-copy:text:SettingsSection": 1,

@@ -90,6 +90,8 @@ test.each([
   ['POST', '/api/analytics/recipient-candidates/demo/outcomes', 200, []],
   ['POST', '/api/analytics/recipient-candidates/demo/query', 200, []],
   ['PUT', '/api/project-contributions/offer', 200, ['config']],
+  ['PUT', '/api/feature-previews/pane-apps', 200, ['feature-previews']],
+  ['PUT', '/api/feature-previews/pane-apps', 403, []],
   ['GET', '/api/projects/demo', 200, []],
   ['PATCH', '/api/projects/demo', 200, ['projects']],
   ['POST', '/api/projects', 201, ['projects']],
@@ -786,6 +788,44 @@ describe('resolveRuntimeCorsOrigin', () => {
       'Unhandled runtime HTTP non-Error throw',
       { correlationId: body.error.correlationId },
     );
+  });
+});
+
+test('a waiting access token is told why, and locks nobody out', async () => {
+  const app = new Hono();
+  configureRuntimeHttp({
+    app: app as never,
+    logger: createCapturingLogger(),
+    eventBus: new EventBus(),
+    security: {
+      verifyCredential: (candidate: string) => candidate === 'works',
+      resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
+      waitingTokenReason: (candidate: string) =>
+        candidate === 'waits' ? 'maker-not-recorded' : undefined,
+    },
+  });
+  app.get('/api/projects', (c) => c.json({ success: true }));
+  const call = (token: string) =>
+    app.request('http://station.test/api/projects', {
+      headers: { authorization: `Bearer ${token}` },
+    });
+  // More often than a guess may be made from one address.
+  for (let i = 0; i < 25; i++) {
+    const refused = await call('waits');
+    expect(refused.status).toBe(401);
+    expect(await refused.json()).toEqual({
+      error: {
+        code: 'authentication_required',
+        reason: 'access_token_waiting',
+        message:
+          'Token stopped: Station can’t tell which device made it. Make a new one in Settings on your phone, or the Station’s owner can keep this one under People.',
+      },
+    });
+  }
+  expect((await call('works')).status).toBe(200);
+  // A guess learns nothing.
+  expect(await (await call('guess')).json()).toEqual({
+    error: { code: 'authentication_required' },
   });
 });
 

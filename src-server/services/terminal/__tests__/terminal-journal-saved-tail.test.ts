@@ -162,6 +162,45 @@ describe('saved terminal history', () => {
     expect(names.size).toBeGreaterThan((await files(directory)).length);
   });
 
+  it('resumes bounded pages from disk into the memory tail after reopening', async () => {
+    const { directory, journal } = await saved();
+    for (let index = 1; index <= 8; index++)
+      await journal.append(lineOf(index, 1023));
+
+    const reopened = await open(directory, { tailLines: 4 });
+    // The initial size is sequence 1. Only lines 5 through 8 fit in memory.
+    for (const cursor of [3, 5, 7]) {
+      const page = await reopened.read(cursor, 2048);
+      expect(page.reset).toBe(false);
+      expect(page.records).toEqual([
+        { seq: cursor + 1, data: lineOf(cursor, 1023) },
+        { seq: cursor + 2, data: lineOf(cursor + 1, 1023) },
+      ]);
+    }
+    expect((await reopened.read(9)).records).toEqual([]);
+    await expect(reopened.read(10)).rejects.toThrow(
+      'sequence is in the future',
+    );
+
+    await reopened.append('new output');
+    expect((await reopened.read(9)).records).toEqual([
+      { seq: 10, data: '', resize: { cols: 80, rows: 24 } },
+      { seq: 11, data: 'new output' },
+    ]);
+  });
+
+  it('refuses a sequence gap between saved segments before serving the tail', async () => {
+    const { directory, journal } = await saved();
+    await journal.append('first');
+    await writeFile(
+      join(directory, '0000000000000004.jsonl'),
+      `${JSON.stringify({ seq: 4, data: 'after gap' })}\n`,
+    );
+    await expect(open(directory)).rejects.toThrow(
+      'Terminal journal sequence gap',
+    );
+  });
+
   it('keeps the terminal and its output when an old file cannot be deleted', async () => {
     const { directory, journal } = await saved();
     await print(journal, 1, 5_300);

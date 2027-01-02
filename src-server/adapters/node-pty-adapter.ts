@@ -24,7 +24,10 @@ import {
   PtyUnavailableError,
 } from '../domain/pty-adapter.js';
 import { createLogger } from '../utils/logger.js';
-import { terminatePtyProcessGroups } from './pty-process-groups.js';
+import {
+  isPtyTreeGone,
+  terminatePtyProcessGroups,
+} from './pty-process-groups.js';
 
 const logger = createLogger({ name: 'node-pty-adapter' });
 
@@ -332,6 +335,13 @@ class NodePtyProcess implements IPtyProcess {
     return this.termination;
   }
 
+  async isGone(): Promise<boolean> {
+    // Windows keeps no trace of who belonged to a console that has gone.
+    if (process.platform === 'win32' || !this.exited || !this.controllingTty)
+      return false;
+    return isPtyTreeGone(this.pid, this.controllingTty).catch(() => false);
+  }
+
   private terminateGroups(): Promise<void> {
     this.termination ??= (async () => {
       try {
@@ -341,6 +351,8 @@ class NodePtyProcess implements IPtyProcess {
           this.controllingTty,
         );
       } catch (error) {
+        // The next one tries again, not what is known to have failed.
+        this.termination = undefined;
         if (!this.exited) this.pty.kill('SIGKILL');
         throw error;
       }

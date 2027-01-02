@@ -113,10 +113,12 @@ export type WindowsArchive = {
  * STATION_TEST_CLI_LINGER_MS, `start` leaves a detached process holding its
  * output open, as a started Station does. `service status` prints
  * STATION_TEST_SERVICE_UNIT as its JSON's unit, as the service backend
- * would report a Task Scheduler task.
+ * would report a Task Scheduler task. STATION_TEST_CLI_MAKES names a file it
+ * makes, folder included.
  */
-const FIXTURE_STATION_CLI = `import { appendFileSync, readFileSync } from 'node:fs';
+const FIXTURE_STATION_CLI = `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { dirname } from 'node:path';
 const args = process.argv.slice(2);
 const release = JSON.parse(
   readFileSync(new URL('../.station-release.json', import.meta.url), 'utf8'),
@@ -133,8 +135,14 @@ if (process.env.STATION_TEST_CLI_LOG)
       root: process.env.STATION_ROOT,
       home: process.env.STATION_HOME,
       installRoot: process.env.STATION_INSTALL_ROOT,
+      temp: [process.env.TEMP, process.env.TMP],
     }) + '\\n',
   );
+// Something that appears while the installer works.
+if (process.env.STATION_TEST_CLI_MAKES) {
+  mkdirSync(dirname(process.env.STATION_TEST_CLI_MAKES), { recursive: true });
+  writeFileSync(process.env.STATION_TEST_CLI_MAKES, 'not yours');
+}
 // As a real \`start\` does, leave a detached process behind; this one keeps
 // the CLI's stdout and stderr open for STATION_TEST_CLI_LINGER_MS.
 if (args[0] === 'start' && process.env.STATION_TEST_CLI_LINGER_MS) {

@@ -27,7 +27,6 @@ const cascade = [
   'src-ui/src/components/chat/ConversationTimeline.css',
   'src-ui/src/components/coding-layout/CodingLayout.css',
   // Load route styles last, as when opening an editor after the shell.
-  'src-ui/src/views/personal-board/PersonalBoard.css',
   'src-ui/src/views/editor-layout.css',
 ]
   .map((path) => resolveCssImports(resolve(path)))
@@ -44,7 +43,7 @@ const controls: Plugin = {
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
     };
     for (const name of [
       'ApprovalModeChip',
@@ -62,6 +61,8 @@ const controls: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
@@ -89,7 +90,6 @@ const fixture = `
     '<div id="fields">',
     '<input data-field="global-input" type="text" value="x">',
     '<textarea data-field="global-textarea">x</textarea>',
-    '<div class="personal-board-workspace"><label>Description<textarea data-field="board-textarea">x</textarea></label></div>',
     '<div class="editor"><textarea data-field="editor-textarea">x</textarea></div>',
     '<select data-field="global-select"><option>x</option></select>',
     '<div class="request-sheet responsive-surface-panel">',
@@ -175,7 +175,6 @@ test('on a phone every field stays at 16px or more, and the composer and a messa
         expect(size, `${name} at ${label}`).toBeGreaterThanOrEqual(16);
       // Every field rule was measured (a renamed class would drop out silently).
       expect(Object.keys(sizes.fields).sort()).toEqual([
-        'board-textarea',
         'editor-textarea',
         'global-input',
         'global-select',

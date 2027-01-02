@@ -273,6 +273,7 @@ const SAMPLES: Record<KernelCommand['type'], KernelCommand> = {
   'inbox.read': { type: 'inbox.read', inboxId: 'i', key: 'k' },
   'inbox.list': { type: 'inbox.list', inboxId: 'i' },
   'inbox.listOpen': { type: 'inbox.listOpen' },
+  'inbox.listRefused': { type: 'inbox.listRefused' },
   'inbox.forget': { type: 'inbox.forget', inboxId: 'i' },
   'inbox.resolveUnconfirmed': {
     type: 'inbox.resolveUnconfirmed',
@@ -287,6 +288,7 @@ const SAMPLES: Record<KernelCommand['type'], KernelCommand> = {
 const READS = [
   'inbox.list',
   'inbox.listOpen',
+  'inbox.listRefused',
   'inbox.read',
   'steerReceipts.read',
   'turnBoundary.hasPossibleEffect',

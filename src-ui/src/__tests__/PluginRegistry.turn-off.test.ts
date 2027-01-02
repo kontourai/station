@@ -152,6 +152,33 @@ describe('withdrawing a plugin stops its code in open windows', () => {
     expect(registry.turnOff!.turnedOffPluginNames()).toEqual([PLUGIN]);
   });
 
+  // A hidden tab closes its stream on purpose (#6937), so it misses these too.
+  test.each([
+    ['updated', { version: '1.1.0' }],
+    ['replaced by another build', { installationGeneration: 'second' }],
+    ['given fewer permissions', { permissions: { granted: [] } }],
+  ])(
+    'a plugin %s while disconnected is loaded again, not withdrawn',
+    async (_, change) => {
+      const before = {
+        installationGeneration: 'first',
+        permissions: { granted: ['network'] },
+      };
+      station.listing = () => [drops(before)];
+      stubInventory();
+      const { registry } = newRegistry();
+      await loadInProcess(registry);
+      const reload = vi.spyOn(registry, 'reload').mockResolvedValue('ready');
+      expect(await registry.turnOff!.reconcile()).toBe('unchanged');
+      expect(reload).not.toHaveBeenCalled();
+
+      station.listing = () => [drops({ ...before, ...change })];
+      expect(await registry.turnOff!.reconcile()).toBe('reloaded');
+      expect(reload).toHaveBeenCalledOnce();
+      expect(registry.turnOff!.turnedOffPluginNames()).toEqual([]);
+    },
+  );
+
   test.each([
     ['removed', () => []],
     // A plugin hidden from this viewer is simply absent from their listing.
@@ -435,10 +462,19 @@ describe('withdrawing a plugin stops its code in open windows', () => {
   test('a Station that lists no plugin never loads withdrawal tracking', async () => {
     // First paint: the tracking module is fetched only once a plugin exists.
     station.listing = () => [];
-    stubInventory();
+    const fetchMock = stubInventory();
     const { registry } = newRegistry();
     expect(await registry.reload()).toBe('ready');
     expect(registry.turnOff).toBeUndefined();
+
+    // A reconnect reads the list once more and shows no loading state.
+    const states: string[] = [];
+    registry.subscribe(() => states.push(registry.getLoadStatus().state));
+    registry.readAgainQuietly();
+    registry.readAgainQuietly();
+    await vi.waitFor(() => expect(inventoryReads(fetchMock)).toBe(2));
+    expect(registry.turnOff).toBeUndefined();
+    expect(states).toEqual([]);
 
     station.listing = () => [drops()];
     await loadInProcess(registry);

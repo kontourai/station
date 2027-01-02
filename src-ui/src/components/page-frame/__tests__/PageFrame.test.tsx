@@ -104,6 +104,20 @@ describe('PageFrame', () => {
     );
   });
 
+  it('draws no header for a page the top bar names, and keeps its heading', () => {
+    const { container } = render(
+      <PageFrame
+        spec={{ title: 'Inbox', titleInBar: true }}
+        routeIdentity="notifications"
+      >
+        <p>body</p>
+      </PageFrame>,
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Inbox');
+    expect(container.querySelector('.page-frame__header')).toBeNull();
+    expect(screen.getByText('body')).toBeTruthy();
+  });
+
   it('portals route-owned mobile detail outside the frame and makes the page inert', () => {
     const { container } = render(
       <PageFrame spec={{ title: 'Models' }} routeIdentity="models-new">

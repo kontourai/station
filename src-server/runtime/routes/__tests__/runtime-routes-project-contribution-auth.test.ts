@@ -20,7 +20,7 @@
  *   station-control authority guard, #2377).
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import {
@@ -30,6 +30,7 @@ import {
 import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
@@ -179,8 +180,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
     else process.env.STATION_ROOT = ambientRoot;
     for (const store of stores.splice(0)) store.close();
     vi.restoreAllMocks();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   function pairDelegationDevice(
@@ -442,6 +442,7 @@ describe('project contribution routes over the REAL auth path (execution offers 
       expect(await refusedByRoute.json()).toEqual({
         success: false,
         error: 'Forbidden',
+        ...(body === undefined ? {} : { persisted: false }),
       });
     }
     expect(

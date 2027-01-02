@@ -20,13 +20,11 @@
  *   payload carries no title or body, so a future extension cannot reveal
  *   what the surface asked to hide. Urgency (sound, priority) is decided by
  *   the notification's urgency alone; hiding content never quiets it.
- * - What the Live Activity card already alerts on (`isCardAlerted`: the
- *   records their writers marked as on the card, which are orchestration
- *   approvals, the registry twin of a Station-agent approval, and turns that
- *   leave the session Done or Failed, all outside ephemeral sessions) is not
- *   carried, unconditionally: with Live Activities off on the phone those
- *   raise no alert (the inbox keeps them). Everything else, other registry
- *   approvals included, is carried.
+ * - This is what rings, also for approvals, questions and finished or failed
+ *   turns the Live Activity shows: Station cannot know whether Live
+ *   Activities are on, so on a phone listed here the card is sent without an
+ *   alert (`getsNotificationPushes`). A phone without an `alertToken` has only
+ *   the card, which then alerts itself.
  * - Retract: not supported (`capabilities.retract: false`). APNs has no call
  *   that removes a delivered notification; only code on the phone can
  *   (`removeDeliveredNotifications`), which needs the app to run: a
@@ -41,9 +39,12 @@
  * - Info-level notifications are not carried either: fixed text for them
  *   would say nothing, and the policy's per-surface `minUrgency` still
  *   applies to the rest.
- * - A 410 `unregistered` drops the alert token only (the registration and
- *   its Live Activity stay), and only while it is still the token sent to.
+ * - A 410 `unregistered` drops the matching alert token. A phone with
+ *   a Live Activity token keeps its registration and its card.
  *   Never throws: every failure is caught and logged without the token.
+ * - An attention or failed alert the gateway could not take now is tried
+ *   again up to {@link MAX_RETRIES} times over some minutes, each time only
+ *   if the record is still unread and unanswered (`readNotification`).
  */
 
 import { createHash } from 'node:crypto';
@@ -65,12 +66,12 @@ import {
   osNotificationTitle,
 } from '../os-notification-text.js';
 import type { PushSigningKey } from '../push-signing-key-store.js';
-import { isCardAlerted } from './card-alerted-categories.js';
 import {
   type ChannelTarget,
   type DeliveryChannel,
   type DeliveryOutcome,
   deviceSurfaceId,
+  isStillWanted,
   type SurfaceId,
 } from './channel.js';
 
@@ -106,6 +107,9 @@ export interface ApnsAlertGatewayRequest {
 }
 
 const REQUEST_TIMEOUT_MS = 10_000;
+/** Five more tries after 5 s, 15 s, 45 s, 2¼ min and 6¾ min. */
+const MAX_RETRIES = 5;
+const RETRY_BASE_MS = 5_000;
 const MAX_TITLE_CHARS = 200;
 const MAX_BODY_CHARS = 1_000;
 /** Sealed, this stays under the gateway's 3000-character limit. */
@@ -120,9 +124,10 @@ export interface ApnsAlertDevicePairing {
     }>;
     unreadable: Array<{ platform: 'android' | 'ios'; error: unknown }>;
   };
-  clearNativePushAlertToken(
+  clearNativePushIosToken(
     deviceId: string,
-    expectedAlertToken: string,
+    sent: NativePushIosRegistration,
+    field: 'token' | 'alertToken',
   ): unknown;
   environmentId(): string;
 }
@@ -132,8 +137,18 @@ export interface ApnsAlertChannelOptions {
   signingKey: { read(): PushSigningKey | null };
   gateway: { alertUrl: string; audience: string };
   logger: { warn(message: string, meta?: Record<string, unknown>): void };
+  /** The current record; without it a failed alert is not tried again. */
+  readNotification?: (id: string) => Promise<Notification | undefined>;
   fetchImpl?: typeof fetch;
   now?: () => number;
+  /** Tests: replaces the unref'd wait before another try. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+function defaultSleep(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms).unref?.();
+  });
 }
 
 type IosWithAlert = NativePushIosRegistration & { alertToken: string };
@@ -157,11 +172,8 @@ export class ApnsAlertChannel implements DeliveryChannel {
     this.#now = options.now ?? Date.now;
   }
 
-  accepts(notification: Notification, envelope: NotificationEnvelopeV1) {
-    return (
-      KIND_BY_URGENCY[envelope.urgency] !== undefined &&
-      !isCardAlerted(notification)
-    );
+  accepts(_notification: Notification, envelope: NotificationEnvelopeV1) {
+    return KIND_BY_URGENCY[envelope.urgency] !== undefined;
   }
 
   registrations(): Array<{ surface: SurfaceId; ref: string }> {
@@ -214,10 +226,47 @@ export class ApnsAlertChannel implements DeliveryChannel {
       return to.map(({ ref }) => ({ ref, result: 'rejected' as const }));
     const signingKey = key;
     return Promise.all(
-      to.map((target) =>
-        this.#deliverOne(notification, envelope, target, signingKey, stationId),
-      ),
+      to.map(async (target) => {
+        const outcome = await this.#deliverOne(
+          notification,
+          envelope,
+          target,
+          signingKey,
+          stationId,
+        );
+        if (outcome.result === 'retry' && URGENT.has(envelope.urgency))
+          void this.#retry(notification.id, envelope, target).catch((error) =>
+            this.#options.logger.warn('apns-alert: could not try again', {
+              error: errorMessage(error),
+            }),
+          );
+        return outcome;
+      }),
     );
+  }
+
+  /** Nobody may miss what needs them because the gateway was busy once. */
+  async #retry(
+    id: string,
+    envelope: NotificationEnvelopeV1,
+    target: ChannelTarget,
+  ): Promise<void> {
+    const sleep = this.#options.sleep ?? defaultSleep;
+    for (let tried = 0; tried < MAX_RETRIES; tried += 1) {
+      await sleep(RETRY_BASE_MS * 3 ** tried);
+      const current = await this.#options.readNotification?.(id);
+      if (!current || !isStillWanted(current)) return;
+      const key = this.#options.signingKey.read();
+      if (!key) return;
+      const { result } = await this.#deliverOne(
+        current,
+        envelope,
+        target,
+        key,
+        this.#options.devicePairing.environmentId(),
+      );
+      if (result !== 'retry') return;
+    }
   }
 
   async #deliverOne(
@@ -264,13 +313,13 @@ export class ApnsAlertChannel implements DeliveryChannel {
       });
       return { ref, result: 'rejected' };
     }
-    return this.#send(ref, request, registration.alertToken, key);
+    return this.#send(ref, request, registration, key);
   }
 
   async #send(
     deviceId: string,
     request: ApnsAlertGatewayRequest,
-    alertToken: string,
+    registration: IosWithAlert,
     key: PushSigningKey,
   ): Promise<DeliveryOutcome> {
     const bytes = Buffer.from(JSON.stringify(request), 'utf8');
@@ -305,16 +354,16 @@ export class ApnsAlertChannel implements DeliveryChannel {
     });
     if (status === 410 && result === 'unregistered') {
       try {
-        this.#options.devicePairing.clearNativePushAlertToken(
+        this.#options.devicePairing.clearNativePushIosToken(
           deviceId,
-          alertToken,
+          registration,
+          'alertToken',
         );
-      } catch (error) {
-        this.#options.logger.warn('apns-alert: failed to drop a dead token', {
-          error: errorMessage(error),
-        });
+      } catch {
+        this.#options.logger.warn('apns-alert: failed to drop a dead token');
       }
-      this.#registrations.delete(deviceId);
+      if (this.#registrations.get(deviceId) === registration)
+        this.#registrations.delete(deviceId);
       return { ref: deviceId, result: 'gone' };
     }
     // A 410 naming nothing is not guessed at; 401 can be transient.

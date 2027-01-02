@@ -8,7 +8,7 @@
 > [Task action runtime](../../src-server/runtime/automation-actions-runtime.ts), and
 > [isolated repair controller](../../src-server/services/automation/repair-controller.ts).
 > The [operator routes](../../src-server/routes/operations/automations.ts)
-> (#4513) list, create, edit, enable, disable and delete `dispatch-task` rules
+> (#4513) list, create, edit, enable, disable and delete `dispatch-task` and `post-to-thread` rules
 > and poll sources, list open episodes, retry an exhausted one and record a
 > person's answer at a stepped run's question ([Steps](#steps)); the
 > operator repair API does the same setup for isolated-repair rules. The
@@ -23,7 +23,10 @@
 > [the automations decision](../decisions/automations-unify-schedules.md),
 > Automations is the product surface for scheduled work: a scheduler job with
 > an optional target runs each time as a turn in a conversation, on any engine,
-> and agent check-backs are listed with it. That part ships. The GitHub event
+> and agent check-backs are listed with it. On a personal Station, only the
+> Station owner can set up or start a job. If Station cannot establish that a job is the owner's, it
+> waits for the owner to take it over. A job created from a device with
+> limited access keeps that limit on each run. The GitHub event
 > sources now have the default-off observation and bounded Task-action previews
 > described below. An isolated repair/publication API preview is also available; broader sources and full management UI remain proposed. They extend
 > the same Automations surface.
@@ -57,8 +60,12 @@ cannot establish success. The inbox deduplicates pending wakes by delivery
 key across a restart. Offline Station instances need a subsequent delivery
 or redelivery to observe an event they missed.
 
-A granted `post-to-thread` rule targets an existing conversation and can
-record a recovery notice through `closeOn`. It waits until the chat has no
+A granted `post-to-thread` rule targets an existing conversation of the
+Station owner's and can record a recovery notice through `closeOn`. Station
+refuses another person's chat, and one whose owner it does not know yet, when
+the rule is made, changed or enabled. It asks again at each run, before it
+marks the chat, holds it or changes its approval setting. The rule's row then
+says that it writes nothing, and why. It waits until the chat has no
 other turn. Its time, turn and token limits start with its own turn, so
 neither they nor turning the rule off stops anybody else's work there. A rule
 whose event grows too old first ends as `no_turn`. An untrusted trigger
@@ -292,7 +299,9 @@ What is not held:
 - Operator configuration tools (`update_agent`, `update_config`,
   `install_skill`, `create_integration` and the like): a later Session of a
   held chat that acts for the operator can use them as any operator chat
-  can. They change Station's configuration, not another chat.
+  can, except in a turn sent or steered from a device paired with limited
+  access, which is refused and told why. They change Station's configuration,
+  not another chat.
 - The session inventory: attachment names, tool names, output items and
   child Session ids.
 - What the chat's own Agent writes to its own Task (summary, records,
@@ -1184,6 +1193,13 @@ are materialized only after admission and worker-stop verification. Provider
 and App references are separate, and external secret-tool reads are bounded
 asynchronous process groups.
 
+A repair that stops blocks its Task and keeps why (`TaskRecord.repairStop`).
+Until Station's relay passes on a model request, nothing ran: the attempt ends
+as `failed`, its episode closes and the next event starts afresh. After that the
+result is unknown and the episode is fenced. On Windows a repair rule cannot go
+`live`, and a retained intent is refused as `docker_repairs_on_windows` before a
+Task exists or a credential is read.
+
 Unknown worker or publication effects remain indeterminate. Recovery inspects
 only the planned container name and exact owner/run labels and never relaunches
 an unknown attempt. Explicit operator resolution can release global admission
@@ -1196,10 +1212,11 @@ The container [qualification command](../guides/agent-efficiency.md#qualify-the-
 uses a real pinned CLI and synthetic Responses. The caller fixture uses a real
 Task graph and Git source/patch application, with fixture worker and GitHub
 transports. Neither establishes live inference/billing or hosted operation.
-The ordinary Docker bridge permits outbound traffic; desktop UID mapping and
-Windows execution remain unverified. No source or action is enabled by
-installation. CI's `QUALIFICATION_REPAIR_AGENT` selector is unchanged; Station's
-poller is configured independently and requires no AI key in GitHub CI.
+The ordinary Docker bridge permits outbound traffic; desktop UID mapping remains
+unverified. No source or action is enabled by
+installation. CI's `QUALIFICATION_REPAIR_AGENT` selector now accepts only
+`station` or unset (in-CI `codex` repair is retired); Station's poller is
+configured independently and requires no AI key in GitHub CI.
 
 ## 1. Problem and constraints
 
@@ -1226,10 +1243,10 @@ Four findings shape the design.
    [`qualification-repair.yml`](../../.github/workflows/qualification-repair.yml)
    and [`qualification-repair.mjs`](../../scripts/qualification-repair.mjs)
    keep one episode per P1 issue marker, keyed by the first failing
-   `run.id`, with one bounded attempt (`retry=true` tries again) and the
-   protected-path checks in a separate credential-free `publish` job. Only
-   the AI `repair` job needs replacing, and #3438 makes it opt-in through
-   `QUALIFICATION_REPAIR_AGENT`.
+   `run.id`, and hand off to Station or a maintainer via `needs-owner` (the
+   in-CI `codex` repair/publish jobs are retired; `QUALIFICATION_REPAIR_AGENT`
+   accepts `station` or unset, and protected-path validation lives in
+   `packages/contracts/src/qualification-repair-policy.mjs`).
 3. **"Hook" is taken.**
    [`agent-hooks.ts`](../../src-server/runtime/agents/agent-hooks.ts) is the
    agent lifecycle and tool-approval layer, and git hooks and Claude hooks
@@ -1663,8 +1680,9 @@ episode.
   token. The repo side sets `QUALIFICATION_REPAIR_AGENT=station` (the
   selector #3438 added). The full case works here with no AI keys in CI.
 - **S5.** UI, CLI and MCP parity, the Activity origin, and notifications.
-- **S6.** Fold the inbound-webhook audit and `SchedulerEvent` sources in,
-  then remove `OPENAI_API_KEY`.
+- **S6.** Fold the inbound-webhook audit and `SchedulerEvent` sources in.
+  (The in-CI `openai/codex-action` repair job and workflow references to
+  `secrets.OPENAI_API_KEY` are already retired.)
 
 ## 9. Owner decisions
 

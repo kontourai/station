@@ -551,7 +551,7 @@ export class TaskReviewModule {
           {
             kind: 'summary',
             id: 'summary',
-            label: 'Brief',
+            label: 'Summary',
             status: 'available',
             counts: emptyCounts(),
             ...(content ? { text: boundedText(summary.text) } : {}),
@@ -570,7 +570,7 @@ export class TaskReviewModule {
             preparedDocument: cached.prepared,
           },
         );
-      } else unavailable('summary', 'summary', 'Brief');
+      } else unavailable('summary', 'summary', 'Summary');
     }
     if (wants('output')) {
       // One owner listing supplies all immutable metadata and same-path provenance.

@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
+import { setTerminalProject } from '../../workspace-panes/page-chat';
 
 /**
  * A one-shot "open a shell here" request for a Project's Terminal pane, from
@@ -16,6 +17,8 @@ function emit() {
 }
 
 export function requestProjectShell(projectSlug: string): void {
+  // Asked for by name: a tab that stayed with another Project moves here.
+  setTerminalProject(null);
   if (pending.has(projectSlug)) return;
   pending.add(projectSlug);
   emit();

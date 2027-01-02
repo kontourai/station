@@ -85,8 +85,20 @@ export function createRuntimeSearch(input: {
    * where the thread never comes up — which is what used to happen to every
    * cold first search.
    */
-  void tasks.whenReady();
-  void transcripts.whenReady();
+  function warmReaders() {
+    if (closed) return;
+    void tasks.whenReady();
+    void transcripts.whenReady();
+  }
+
+  // Route setup synchronously protects the per-boot secret file and its directory.
+  // On Windows a tsx worker can start esbuild while PowerShell's pipes are
+  // inheritable, keeping spawnSync waiting for EOF after PowerShell exits.
+  // Let that stack unwind first. Bundled readers start without tsx.
+  if (process.platform === 'win32' && import.meta.url.endsWith('.ts'))
+    setImmediate(warmReaders);
+  else warmReaders();
+
   const current = (context: SearchReadContext) => {
     try {
       return (
@@ -214,6 +226,7 @@ export function createRuntimeSearch(input: {
       request: UnifiedSearchRequest,
       context: SearchReadContext,
       taskProjectRefs?: readonly string[],
+      taskRefs?: readonly string[],
     ): Promise<UnifiedSearchOutcome> {
       const unavailable: UnifiedSearchOutcome = {
         version: UNIFIED_SEARCH_V1,
@@ -232,12 +245,15 @@ export function createRuntimeSearch(input: {
                 descriptor: tasks.provider.descriptor,
                 search: (request, signal) =>
                   tasks.provider.search(
-                    taskProjectRefs
+                    taskProjectRefs || taskRefs
                       ? {
                           ...request,
                           filters: {
                             ...request.filters,
-                            projectRefs: taskProjectRefs,
+                            ...(taskProjectRefs
+                              ? { projectRefs: taskProjectRefs }
+                              : {}),
+                            ...(taskRefs ? { taskRefs } : {}),
                           },
                         }
                       : request,

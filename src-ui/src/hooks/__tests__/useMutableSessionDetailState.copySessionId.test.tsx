@@ -124,7 +124,9 @@ describe('useMutableSessionDetailState copySessionId (station#3347)', () => {
 
     expect(writeText).toHaveBeenCalledWith(THREAD_ID);
     await waitFor(() =>
-      expect(showToast).toHaveBeenCalledWith('Session ID copied'),
+      expect(showToast).toHaveBeenCalledWith('Session ID copied', {
+        tone: 'success',
+      }),
     );
   });
 
@@ -135,9 +137,13 @@ describe('useMutableSessionDetailState copySessionId (station#3347)', () => {
     result.current.copySessionId();
 
     await waitFor(() =>
-      expect(showToast).toHaveBeenCalledWith('Could not copy the session ID'),
+      expect(showToast).toHaveBeenCalledWith('Could not copy the session ID', {
+        tone: 'error',
+      }),
     );
-    expect(showToast).not.toHaveBeenCalledWith('Session ID copied');
+    expect(showToast).not.toHaveBeenCalledWith('Session ID copied', {
+      tone: 'success',
+    });
   });
 
   // The arm the old `.then(ok, err)` shape could not reach at all.
@@ -148,8 +154,12 @@ describe('useMutableSessionDetailState copySessionId (station#3347)', () => {
     expect(() => result.current.copySessionId()).not.toThrow();
 
     await waitFor(() =>
-      expect(showToast).toHaveBeenCalledWith('Could not copy the session ID'),
+      expect(showToast).toHaveBeenCalledWith('Could not copy the session ID', {
+        tone: 'error',
+      }),
     );
-    expect(showToast).not.toHaveBeenCalledWith('Session ID copied');
+    expect(showToast).not.toHaveBeenCalledWith('Session ID copied', {
+      tone: 'success',
+    });
   });
 });

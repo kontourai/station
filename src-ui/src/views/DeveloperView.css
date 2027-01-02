@@ -8,10 +8,6 @@
 .developer-view .developer-tab {
   padding: 0;
 }
-.developer-view__loading {
-  padding: var(--k-space-4);
-  color: var(--text-secondary);
-}
 .developer-tab {
   padding: var(--k-space-4);
 }

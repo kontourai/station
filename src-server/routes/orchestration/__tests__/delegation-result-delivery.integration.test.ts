@@ -26,12 +26,14 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { unframeAgentMessage } from '@kontourai/station-shared/agent-message-frame';
+import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderInterruptTurnResult } from '../../../providers/adapter-shape.js';
 import { handleCodexNotification } from '../../../providers/adapters/codex-adapter-notifications.js';
@@ -72,6 +74,8 @@ import {
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'human:local:owner';
+// The parent conversation's person is the Station's owner.
+testUsesOwnerIds(OWNER);
 const ROOT = 'conversation-root';
 const PARENT = 'conversation-parent';
 const CHILD = 'task:child-1';
@@ -572,14 +576,18 @@ describe('delegated task result delivery (#3158)', () => {
     });
     h.service = service;
     services.push(service);
-    await service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId: CHILD,
-        provider: 'claude',
-        metadata: { agentSlug: 'writer' },
+    // A delegated child runs for its parent's owner.
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: CHILD,
+          provider: 'claude',
+          metadata: { agentSlug: 'writer' },
+        },
       },
-    });
+      { userId: OWNER },
+    );
     service.initialize();
     const publish = (method: string, fields: Record<string, unknown> = {}) => {
       adapter.events.push({
@@ -1595,6 +1603,7 @@ describe('delegated task result delivery (#3158)', () => {
         eventId: 'turn-interrupted-abort:boundary-1',
         turnId: 'child-turn-1',
         recoveryTerminal: true,
+        reason: TURN_INTERRUPTED_MESSAGE,
       });
       emit(h, CHILD, 'session.state-changed', {
         sessionState: 'needs_input',
@@ -1607,7 +1616,7 @@ describe('delegated task result delivery (#3158)', () => {
       expect(h.starts).toHaveLength(1);
       expect(h.starts[0]!.parentConversationId).toBe(PARENT);
       expect(h.starts[0]!.text).toContain(
-        'was interrupted when Station restarted, before it finished',
+        'was interrupted. Station restarted while this was running.',
       );
       // Its text cannot be attributed to this run, so none is quoted.
       expect(h.starts[0]!.text).not.toContain('half done');
@@ -2758,10 +2767,14 @@ describe('delegated task result delivery (#3158)', () => {
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
     services.push(service);
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId: CHILD, provider: 'claude' },
-    });
+    // A delegated child runs for its parent's owner.
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: CHILD, provider: 'claude' },
+      },
+      { userId: OWNER },
+    );
     const outcomes: InterruptTurnResult['outcome'][] = [];
     const interruptTurn = async ({ turnId }: { turnId?: string }) => {
       const { result } = await service.dispatchWithReceipt({

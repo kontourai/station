@@ -26,6 +26,7 @@ import { useModelImageSupport } from '../../contexts/ModelCapabilitiesContext';
 import { useProject } from '../../contexts/ProjectsContext';
 import { useGitStatus } from '../../hooks/useGitStatus';
 import { useReadRecently } from '../../hooks/useReadRecently';
+import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import type { ChatSession } from '../../types';
 import { chatExecutionBinding } from '../../utils/engine';
 import {
@@ -43,6 +44,7 @@ import {
   modelIdentityLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
+import { connectionMayStart, waitLabel } from '../../utils/readiness-wait';
 import { conversationWorkplace } from '../../workspace-panes/conversationWorkplace';
 
 type ModelOption = { id: string; name: string };
@@ -85,7 +87,12 @@ function ensureActiveModelOption(
   return [
     {
       id: currentModelId,
-      name: modelIdentityLabel(currentModelId),
+      name: modelIdentityLabel(
+        currentModelId,
+        providerId
+          ? models.filter((model) => model.providerId === providerId)
+          : models,
+      ),
       providerId,
       providerName,
       providerType,
@@ -163,6 +170,8 @@ export function useChatDockViewModel({
         activeSession &&
         chatBelongsToStation(activeSession, connection),
     );
+  const member = useIsStationMember();
+  const readConnections = readsOwnStation && (!member || remote);
   const sessionThreadId =
     activeSessionForHook?.currentSessionId ||
     activeSessionForHook?.conversationId ||
@@ -340,7 +349,7 @@ export function useChatDockViewModel({
     isLoading: stationModelsLoading,
     isFetching: stationModelsFetching,
   } = useModelPickerCatalogQuery({
-    enabled: readsOwnStation,
+    enabled: readConnections,
     readTarget: connection,
   });
   const readRecently = useReadRecently();
@@ -474,12 +483,10 @@ export function useChatDockViewModel({
             {
               id: runtimeConnection.id,
               name: runtimeConnection.name,
-              available:
-                runtimeConnection.enabled &&
-                runtimeConnection.status === 'ready',
-              detail: connectionStatusLabel(
-                runtimeConnection.status ?? 'unknown',
-              ),
+              available: connectionMayStart(runtimeConnection),
+              detail:
+                waitLabel(runtimeConnection) ??
+                connectionStatusLabel(runtimeConnection.status ?? 'unknown'),
             },
           ]
         : [];
@@ -492,8 +499,9 @@ export function useChatDockViewModel({
       .map((connection) => ({
         id: connection.id,
         name: connection.name,
-        available: connection.enabled && connection.status === 'ready',
-        detail: connectionStatusLabel(connection.status),
+        available: connectionMayStart(connection),
+        detail:
+          waitLabel(connection) ?? connectionStatusLabel(connection.status),
       }));
   }, [
     activeSessionForHook?.executionMode,
@@ -506,9 +514,7 @@ export function useChatDockViewModel({
         ? modelConnections
             .filter(
               (connection) =>
-                connection.kind === 'model' &&
-                connection.enabled &&
-                connection.status === 'ready',
+                connection.kind === 'model' && connectionMayStart(connection),
             )
             .flatMap((connection) =>
               runtimeCatalogVisibleModels(connection).map((model) => ({
@@ -531,9 +537,7 @@ export function useChatDockViewModel({
       providerConnection?.name ?? modelProviderLabel,
       providerConnection?.type ?? activeSessionForHook?.provider,
       activeSessionForHook?.executionMode !== EXECUTION_MODE.STATION &&
-        (!providerConnection ||
-          (providerConnection.enabled &&
-            providerConnection.status === 'ready')),
+        (!providerConnection || connectionMayStart(providerConnection)),
       providerConnection
         ? connectionStatusLabel(providerConnection.status)
         : undefined,
@@ -596,7 +600,7 @@ export function useChatDockViewModel({
   // images and only learned otherwise on send. The engine inventory query is
   // the same read the send path already subscribes to.
   const { data: engineConnections } = useEngineConnectionsQuery({
-    enabled: readsOwnStation,
+    enabled: readConnections,
     readTarget: connection,
   });
   const observedImagePrompt = engineConnections?.find(
@@ -621,7 +625,7 @@ export function useChatDockViewModel({
         agentConnectionId ?? '',
       ),
       ...(typeof currentModelId === 'string'
-        ? { modelLabel: currentModelId }
+        ? { modelLabel: modelIdentityLabel(currentModelId, effectiveModels) }
         : {}),
     },
   );

@@ -34,6 +34,7 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import { TOOL_OUTCOME_UNKNOWN } from '../../services/plugins/tool-server-oauth.js';
 import { stationDenial } from '../agents/denial-message.js';
 import {
   bindDurableAgent,
@@ -143,6 +144,7 @@ export function normalizeVoltAgentToolErrors(
       const output = (chunk as { output?: unknown })?.output as
         | {
             error?: unknown;
+            toolOutcomeUnknown?: unknown;
             policyDenied?: unknown;
             stationComposedReason?: unknown;
             message?: unknown;
@@ -185,7 +187,16 @@ export function normalizeVoltAgentToolErrors(
           yield { ...outward, error: output.message, ...badge };
           continue;
         }
-        yield { ...outward, error: GENERIC_TOOL_FAILURE_MESSAGE, ...badge };
+        // VoltAgent flattens the exception into output. Only select fixed
+        // Station text here, never echo the tool's message or stack.
+        yield {
+          ...outward,
+          error:
+            output.toolOutcomeUnknown === true
+              ? TOOL_OUTCOME_UNKNOWN
+              : GENERIC_TOOL_FAILURE_MESSAGE,
+          ...badge,
+        };
         continue;
       }
       yield chunk;
@@ -1433,6 +1444,7 @@ export class VoltAgentFramework implements IAgentFramework {
 
     // Load tools
     let tools = await this.loadTools(slug, spec, opts);
+    if (opts.skillTool) tools = addAgentTools([opts.skillTool], tools);
     tools = opts.guardTools?.(tools) ?? tools;
 
     // Calculate fixed token counts
@@ -1482,17 +1494,9 @@ export class VoltAgentFramework implements IAgentFramework {
         hooks,
         ...(spec.guardrails && {
           temperature: spec.guardrails.temperature,
-          maxOutputTokens:
-            spec.guardrails.maxTokens ??
-            config.appConfig.defaultMaxOutputTokens,
+          maxOutputTokens: spec.guardrails.maxTokens,
         }),
-        maxSteps: resolveMaxSteps({
-          specMaxSteps: spec.maxSteps,
-          defaultMaxTurns: config.appConfig.defaultMaxTurns,
-        }),
-        ...(!spec.guardrails && config.appConfig.defaultMaxOutputTokens
-          ? { maxOutputTokens: config.appConfig.defaultMaxOutputTokens }
-          : {}),
+        maxSteps: resolveMaxSteps({ specMaxSteps: spec.maxSteps }),
       });
       bindDurableAgent(agent, {
         home: config.projectHomeDir,

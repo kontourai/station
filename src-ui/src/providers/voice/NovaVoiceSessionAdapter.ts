@@ -6,6 +6,7 @@ import {
   StationRawEgressUnavailableError,
   StationRequestAuthorityError,
   telemetry,
+  type VoiceSessionGrant,
 } from '@kontourai/station-sdk';
 import {
   type VoiceSessionAdapter,
@@ -76,9 +77,9 @@ export interface NovaVoiceSessionAdapterDependencies {
   readonly createAudioContext: () => AudioContext;
   readonly getUserMedia: () => Promise<MediaStream>;
   readonly fetchVoicePort: (apiBase?: string) => Promise<number>;
-  readonly createVoiceSession: (
-    apiBase?: string,
-  ) => Promise<{ sessionId?: string }>;
+  readonly createVoiceSession: (apiBase?: string) => Promise<VoiceSessionGrant>;
+  /** The connection is served credential-free and takes no ticket. */
+  readonly credentialFree?: boolean;
   readonly deriveVoiceWsUrl: (
     apiBase: string,
     pageHref: string,
@@ -98,14 +99,26 @@ export interface NovaVoiceSessionAdapterDependencies {
 }
 
 /**
- * #2377 slice D: the query flag a loopback voice client sets to present its
- * credential in the authentication frame (`VOICE_AUTHENTICATE_QUERY` on the
- * server). The credential itself never goes in the URL.
+ * The query flag a loopback voice client sets to present its ticket in the
+ * authentication frame (`VOICE_AUTHENTICATE_QUERY` on the server). The ticket
+ * itself never goes in the URL.
  */
 export function withVoiceAuthenticateFlag(url: string): string {
   const parsed = new URL(url);
   parsed.searchParams.set('authenticate', '1');
   return parsed.toString();
+}
+
+/** Who may talk to Station is its own answer: not a request to try again. */
+function voiceRefusal(error: unknown): string {
+  const refusal = error as {
+    status?: unknown;
+    details?: { accountSignOutHelps?: unknown };
+  } | null;
+  if (refusal?.status !== 403) return describeStationFailure(error).body;
+  return refusal.details?.accountSignOutHelps === true
+    ? "You're signed in to an account on this device. Sign out of it here to use voice."
+    : websocketCloseError(4403);
 }
 
 /** The voice socket the pinned local listener serves (#6019). */
@@ -131,6 +144,7 @@ export function createNovaVoiceSessionAdapterDependencies(
         credentialProvider,
         connectionId,
       ),
+      credentialFree: true,
       createSocket: pinnedSocket,
       fetchVoicePort: async () => 0,
       deriveVoiceWsUrl: (base) => {
@@ -309,15 +323,29 @@ export class NovaVoiceSessionAdapter
         this.dependencies.apiBase,
         pageHref,
       );
-      // #2377 slice D: a voice session's Station tools act for the person
-      // who signed in. A client holding a bearer credential presents it in
-      // the auth frame, loopback included (asking with a flag, never the
-      // credential, in its URL). The local UI's own credential is its
-      // HttpOnly device cookie, which the browser carries on the loopback
-      // upgrade itself; the voice server reads it there.
-      const authenticate =
-        remote ||
-        this.dependencies.credentialProvider.getCredential() !== undefined;
+      // Station decides who may talk to it on this request, like on any
+      // other; the connection, on a port of its own, only presents the
+      // ticket. Without one, a connection on this computer has speech alone.
+      let session: VoiceSessionGrant;
+      try {
+        session = await this.dependencies.createVoiceSession(
+          this.dependencies.apiBase,
+        );
+      } catch (error) {
+        return this.fail(generation, voiceRefusal(error), 'auth_failed');
+      }
+      if (!this.isCurrent(generation)) return this.unavailable('start');
+      this.publish({ controlSessionId: session.sessionId });
+      const ticket = this.dependencies.credentialFree
+        ? undefined
+        : session.ticket;
+      if (remote && !ticket && !this.dependencies.credentialFree)
+        return this.fail(
+          generation,
+          "Station didn't allow voice on this device.",
+          'auth_failed',
+        );
+      const authenticate = ticket !== undefined;
       const url = this.dependencies.deriveVoiceWsUrl(
         this.dependencies.apiBase,
         pageHref,
@@ -333,7 +361,11 @@ export class NovaVoiceSessionAdapter
       this.socket = socket;
       const authGate = this.dependencies.createAuthGate(
         authenticate,
-        this.dependencies.credentialProvider,
+        {
+          getCredential: () => ticket,
+          getProtocolVersion: () =>
+            this.dependencies.credentialProvider.getProtocolVersion(),
+        },
         () => void this.completeAuthentication(generation),
         () =>
           void this.fail(generation, 'Authentication failed', 'auth_failed'),
@@ -392,11 +424,6 @@ export class NovaVoiceSessionAdapter
     if (!this.isCurrent(generation)) return;
     try {
       this.audioContext = this.dependencies.createAudioContext();
-      const session = await this.dependencies.createVoiceSession(
-        this.dependencies.apiBase,
-      );
-      if (!this.isCurrent(generation)) return;
-      this.publish({ controlSessionId: session.sessionId });
     } catch {
       await this.fail(generation, 'Session creation failed', 'provider_failed');
     }

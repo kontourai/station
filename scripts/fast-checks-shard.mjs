@@ -22,8 +22,10 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import {
+  balanceHeavyFiles,
   describeFastChecksFiles,
   digestText,
+  FAST_CHECKS_MAX_SHARD_COUNT,
   FAST_CHECKS_PLAN_BUDGET_MS,
   FAST_CHECKS_PLAN_FILE,
   FAST_CHECKS_RECEIPT_FILE,
@@ -50,6 +52,78 @@ const LINUX_ZSH_FIXTURE_SUITES = new Set([
   'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-2.test.ts',
   'scripts/__tests__/station-dogfood-reconcile.installer-static-launchd-rollback.test.ts',
 ]);
+
+// Path conventions and source imports that indicate a Vitest suite launches
+// real Chromium via Playwright (either directly or through a local test helper).
+const CHROMIUM_TEST_PATH_PATTERN =
+  /\.(?:browser|chromium|geometry|touch-target|rendered)\.(?:test|spec)\.[cm]?[jt]sx?$/;
+const CHROMIUM_SOURCE_PATTERN =
+  /@playwright\/test|playwright-core|pinned-vitest-chromium|chromium\.launch|browser-account-scenario|PLAYWRIGHT_BROWSERS_PATH/;
+const RELATIVE_IMPORT_PATTERN =
+  /(?:from\s+|import\s*\(\s*|require\s*\(\s*)['"](\.\.?\/[^'"]+)['"]/g;
+const LOCAL_MODULE_EXTENSIONS = [
+  '',
+  '.ts',
+  '.tsx',
+  '.mts',
+  '.cts',
+  '.js',
+  '.jsx',
+  '.mjs',
+  '.cjs',
+];
+
+function resolveLocalImport(fromFile, specifier) {
+  const base = resolve(dirname(fromFile), specifier);
+  const candidates = [base];
+  const swapped = base.replace(/\.[cm]?js$/, '');
+  if (swapped !== base) candidates.push(swapped);
+  for (const candidate of candidates) {
+    for (const extension of LOCAL_MODULE_EXTENSIONS) {
+      const full = `${candidate}${extension}`;
+      if (existsSync(full)) return full;
+    }
+  }
+  return null;
+}
+
+/**
+ * Dependency-free check for whether any test in a shard slice launches
+ * Chromium. Inspects path conventions plus the test file and its bounded
+ * local relative imports (depth 2) so fixture helpers cannot hide Playwright.
+ */
+function sliceRequiresChromium(files, cwd) {
+  const memo = new Map();
+  const inspect = (absolutePath, depth) => {
+    const key = `${absolutePath}:${depth}`;
+    if (memo.has(key)) return memo.get(key);
+    memo.set(key, false);
+    let source;
+    try {
+      source = readFileSync(absolutePath, 'utf8');
+    } catch {
+      return false;
+    }
+    if (CHROMIUM_SOURCE_PATTERN.test(source)) {
+      memo.set(key, true);
+      return true;
+    }
+    if (depth <= 0) return false;
+    for (const match of source.matchAll(RELATIVE_IMPORT_PATTERN)) {
+      const target = resolveLocalImport(absolutePath, match[1]);
+      if (target && inspect(target, depth - 1)) {
+        memo.set(key, true);
+        return true;
+      }
+    }
+    return false;
+  };
+  for (const file of files) {
+    if (CHROMIUM_TEST_PATH_PATTERN.test(file)) return true;
+    if (inspect(resolve(cwd, file), 2)) return true;
+  }
+  return false;
+}
 
 const USAGE = `usage:
   npm run fast-checks:shard -- plan --out=<file>
@@ -298,13 +372,24 @@ async function planCommand({ out }, { cwd, env, report, planShards, now }) {
     shardCount: FAST_CHECKS_SHARD_COUNT,
     discoveryDeadlineAt,
   });
+  const parsedMaxShards = env.STATION_FAST_CHECKS_MAX_SHARDS
+    ? Number(env.STATION_FAST_CHECKS_MAX_SHARDS)
+    : FAST_CHECKS_MAX_SHARD_COUNT;
+  if (
+    !Number.isInteger(parsedMaxShards) ||
+    parsedMaxShards < 1 ||
+    parsedMaxShards > FAST_CHECKS_MAX_SHARD_COUNT
+  )
+    throw new FastChecksUsageError(
+      `STATION_FAST_CHECKS_MAX_SHARDS must be an integer from 1 to ${FAST_CHECKS_MAX_SHARD_COUNT}`,
+    );
   const plan = {
     ...selected,
     // pull_request_target executes the base workflow with the candidate CLI.
     // An old fixed matrix must still receive its four-way plan (#3101).
     shardCount:
       env.STATION_FAST_CHECKS_ADAPTIVE_SHARDS === 'true'
-        ? fastChecksPlanShardCount(selected)
+        ? fastChecksPlanShardCount(selected, { maxShards: parsedMaxShards })
         : FAST_CHECKS_SHARD_COUNT,
   };
   const errors = validateFastChecksPlan(plan);
@@ -312,6 +397,22 @@ async function planCommand({ out }, { cwd, env, report, planShards, now }) {
     throw new Error(
       `computed fast-checks plan is invalid: ${errors.join('; ')}`,
     );
+  const heavy = plan.groups.find(
+    (group) => group.resourceGroup === 'process-heavy',
+  );
+  if (
+    heavy &&
+    plan.shardCount > 1 &&
+    env.STATION_FAST_CHECKS_ADAPTIVE_SHARDS === 'true'
+  ) {
+    const { seconds } = JSON.parse(
+      readFileSync(
+        new URL('./lib/fast-checks-timings.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    heavy.files = balanceHeavyFiles(heavy.files, plan.shardCount, seconds);
+  }
   writeJson(resolve(cwd, out), plan);
   if (env.GITHUB_OUTPUT)
     appendFileSync(
@@ -364,6 +465,10 @@ function sliceCommand(
 ) {
   const { plan, shard } = readPlan(resolve(cwd, planPath), shardValue);
   const slice = sliceFastChecksPlan(plan, shard);
+  const requiresZsh = slice.files.some((file) =>
+    LINUX_ZSH_FIXTURE_SUITES.has(file),
+  );
+  const requiresChromium = sliceRequiresChromium(slice.files, cwd);
   report(
     `[fast-checks] shard ${shardValue}: ${slice.files.length} of ${plan.fileCount} planned test file(s)\n`,
   );
@@ -371,7 +476,8 @@ function sliceCommand(
     appendFileSync(
       env.GITHUB_OUTPUT,
       `empty=${slice.files.length === 0}\n` +
-        `requires-zsh=${slice.files.some((file) => LINUX_ZSH_FIXTURE_SUITES.has(file))}\n`,
+        `requires-zsh=${requiresZsh}\n` +
+        `requires-chromium=${requiresChromium}\n`,
     );
   return 0;
 }

@@ -29,6 +29,7 @@ import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { gitPath } from '../../../__test-utils__/git-path.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createProjectWorktreeRoutes } from '../../../routes/projects/project-worktree-routes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -640,7 +641,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       join(registration, 'gitdir'),
       `${join(replacement, '.git')}\n`,
     );
-    expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
+    expect(gitPath(git(repo, 'worktree', 'list', '--porcelain'))).toContain(
       '/replacement',
     );
     expect(await call(READ_ONLY, 'GET', `${route}/sizes`)).toMatchObject({
@@ -726,12 +727,9 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     await previews.setEnabled('kept-worktree-sizes', true);
     const route = '/api/projects/one/worktrees/sizes';
     try {
-      expect(
-        await Promise.race([
-          call(READ_ONLY, 'GET', route),
-          wait(1_500, 'waiting for disk'),
-        ]),
-      ).toMatchObject({
+      // The walk cannot finish until resume is released below. The route
+      // must answer while that gate is still closed, even on a busy host.
+      expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
         status: 200,
         json: {
           data: {
@@ -2088,9 +2086,15 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     const result = await call(OPERATE, 'GET', route);
     expect(result.status, JSON.stringify(result.json)).toBe(200);
     expect(reads).toBe(2);
-    expect(result.json.data.kept).toHaveLength(2);
+    expect(result.json.data.kept).toHaveLength(3);
     expect(result.json.data.kept).toEqual(
       expect.arrayContaining([
+        // A busy folder gave this one its own copy: its work is found here too.
+        expect.objectContaining({
+          conversationId: 'writer',
+          folderState: 'present',
+          canDiscard: true,
+        }),
         expect.objectContaining({
           conversationId: 'visible',
           folderState: 'present',
@@ -2320,7 +2324,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       json: { code: 'feature_preview_disabled' },
     });
     await previews.setEnabled('parallel-worktree', true);
-    const mutation = vi.spyOn(orchestration, 'canUserMutateSession');
+    const mutation = vi.spyOn(orchestration, 'canUserEndSession');
     mutation.mockReturnValueOnce(false);
     expect(await call(OPERATE, 'GET', checkpoints)).toMatchObject({
       status: 200,
@@ -2405,6 +2409,28 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       denyComment.mockRestore();
     }
 
+    const previewPath = `${checkpoints}/${turnId}/restore-preview`;
+    const restorePath = `${checkpoints}/${turnId}/restore`;
+    expect(
+      await call(READ_ONLY, 'POST', previewPath, { phase: 'undo' }),
+    ).toMatchObject({
+      status: 403,
+    });
+    const denied = vi
+      .spyOn(orchestration, 'canUserMutateSession')
+      .mockReturnValue(false);
+    try {
+      expect(
+        await call(OPERATE, 'POST', previewPath, { phase: 'undo' }),
+      ).toMatchObject({
+        status: 404,
+      });
+      expect(await call(OPERATE, 'POST', restorePath, {})).toMatchObject({
+        status: 404,
+      });
+    } finally {
+      denied.mockRestore();
+    }
     const preview = await call(
       OPERATE,
       'POST',

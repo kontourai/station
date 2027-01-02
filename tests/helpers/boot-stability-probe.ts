@@ -106,6 +106,8 @@ export interface BootStabilityReport {
   >;
   /** Resource timing: path only, never a query string. */
   requests: { name: string; start: number; end: number }[];
+  /** Boxes visible in the final frame, including those that never moved. */
+  visibleKeys: string[];
   events: BootPopEvent[];
   frames: { t: number; m: number; e: number; s: number }[];
 }
@@ -600,6 +602,7 @@ export async function installBootStabilityProbe(
                 end: round((entry as PerformanceResourceTiming).responseEnd),
               }))
               .slice(0, 400),
+            visibleKeys: [...new Set(Array.from(boxes.keys(), describe))],
             events: events.slice(0, 600),
             frames: frames.slice(0, 1500),
           };
@@ -699,17 +702,20 @@ export async function stageBootReads(
 export async function delayAppChunks(
   page: Page,
   { name, delayMs }: { name: RegExp; delayMs: number },
-): Promise<void> {
+): Promise<string[]> {
+  const delayed: string[] = [];
   await page.route(
     (url) => {
       const file = url.pathname.split('/').pop() ?? '';
       return /\.(js|tsx?)$/.test(file) && name.test(file);
     },
     async (route: Route) => {
+      delayed.push(route.request().url());
       await new Promise((resolve) => setTimeout(resolve, delayMs));
       await route.fallback();
     },
   );
+  return delayed;
 }
 
 /**

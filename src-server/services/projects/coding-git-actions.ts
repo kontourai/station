@@ -8,7 +8,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { guardChildStdin } from '../../utils/child-stdin.js';
 import {
   execGit,
@@ -28,7 +28,9 @@ import {
   secretLookingPathReason,
   validateGitRemoteUrl,
 } from './git-guards.js';
+import { type GitName, NAMES, textOf } from './git-names.js';
 import { checkRepositoryConfig } from './git-repository-config.js';
+import { stationsGitHubToolFor } from './stations-github-tool.js';
 import { usesJj } from './version-control.js';
 
 export type CodingGitRefusal =
@@ -91,12 +93,13 @@ async function git(
     timeout?: number;
     hardening?: GitHardeningOptions;
     env?: NodeJS.ProcessEnv;
+    encoding?: 'utf-8' | 'latin1';
   } = {},
 ): Promise<string> {
   try {
     const { stdout } = await execGit([...repositoryArgs(root), ...args], {
       cwd: root,
-      encoding: 'utf-8',
+      encoding: options.encoding ?? 'utf-8',
       timeout: options.timeout ?? 30_000,
       maxBuffer: 16 * 1024 * 1024,
       ...(options.env ? { env: options.env } : {}),
@@ -178,16 +181,30 @@ export interface CommitFile {
   concern?: string;
 }
 
+interface CommitFiles {
+  files: CommitFile[];
+  nested: string[];
+  /** How many changed files have a name that is no text. */
+  unnamed: number;
+  revision: string;
+  /** Git's own list behind it: each name, and how it changed. */
+  changes: ReadonlyMap<GitName, string>;
+}
+
 /**
  * What `commit` would record now, and a `revision` that names it. The list a
  * person sees and the commit they press for both come from here: a commit
  * whose revision is not the one shown is refused (`changes-moved`).
+ *
+ * `runGit` answers in bytes (`NAMES`). A name that is no text can't be shown or
+ * chosen, so it counts in `unnamed` and is part of the revision.
  */
 export async function readCommitFiles(
   root: string,
   runGit: (args: string[]) => Promise<string>,
-): Promise<{ files: CommitFile[]; nested: string[]; revision: string }> {
+): Promise<CommitFiles> {
   const { changes, nested } = await readChangedPaths(runGit);
+  const unnamed = new Set<GitName>();
   const files = new Map<string, CommitFile>();
   const digest = createHash('sha256');
   // The folder is part of it: two copies of one repository can hold the same
@@ -196,8 +213,12 @@ export async function readCommitFiles(
   digest.update(
     await runGit(['rev-parse', '--verify', '--quiet', 'HEAD']).catch(() => ''),
   );
-  for (const { path, status } of changes) {
+  for (const { path: name, status } of changes) {
     const [index, folder] = status;
+    const text = textOf(name);
+    if (text === null) unnamed.add(name);
+    // For the revision alone: any text that is this name and no other.
+    const path = text ?? `\0${name}`;
     const seen = files.get(path);
     // A file staged as deleted and then written again is listed twice.
     const change = seen
@@ -211,12 +232,18 @@ export async function readCommitFiles(
     digest.update(`\0${status}\0${path}`);
     // Added and removed again: the commit records nothing for it.
     const concern = change === 'new' ? secretLookingPathReason(path) : null;
-    if (status !== 'AD')
+    if (status !== 'AD' && text !== null)
       files.set(path, { path, change, staged, ...(concern && { concern }) });
     try {
       // The commit records the folder's content, so an edit that leaves the
       // status alone still has to change the revision.
-      const stat = await lstat(join(root, path), { bigint: true });
+      const stat = await lstat(
+        Buffer.concat([
+          Buffer.from(join(root, sep)),
+          Buffer.from(name, 'latin1'),
+        ]),
+        { bigint: true },
+      );
       digest.update(
         `\0${stat.mode}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`,
       );
@@ -227,8 +254,10 @@ export async function readCommitFiles(
   return {
     files: [...files.values()].sort((a, b) => (a.path < b.path ? -1 : 1)),
     // Repositories of their own inside this one; never part of the commit.
-    nested,
+    nested: nested.map(textOf).filter((path) => path !== null),
+    unnamed: unnamed.size,
     revision: digest.digest('hex'),
+    changes: new Map(changes.map(({ path, status }) => [path, status])),
   };
 }
 
@@ -512,7 +541,7 @@ export async function commitRepository(
     return { ok: false, refusal: CHANGED_WHILE_CHECKING };
   }
   const shown = async () => {
-    const now = await readCommitFiles(root, (args) => git(root, args));
+    const now = await readCommitFiles(root, (args) => git(root, args, NAMES));
     return now.revision === choice.revision ? now.files : null;
   };
   const files = await shown();
@@ -669,6 +698,7 @@ export async function pushRepository(
     };
   }
 
+  const githubTool = await stationsGitHubToolFor(url);
   if (!(await checked.location.unchanged())) {
     return { ok: false, refusal: CHANGED_WHILE_CHECKING };
   }
@@ -680,6 +710,7 @@ export async function pushRepository(
       // The operator's Push runs `pre-push` as in a terminal.
       hardening: {
         operatorHooks: true,
+        ...(githubTool ? { githubTool } : {}),
         ...(options.allowFileProtocol === true
           ? { allowFileProtocol: true }
           : {}),

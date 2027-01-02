@@ -63,7 +63,7 @@ On a phone: The source tiles collapse to three icon buttons. Autocomplete is nar
 2. **"Browse…" keeps the folder browser.** The folder browser works well today. _(layout; slice 3.1)_
 3. **A detection line reads "Git repository · branch main · 3 uncommitted changes".** It replaces the git-aware "Recommended starter" with a fact the user cares about. The change count is a new git status count from the server and needs a backend check. A folder that is not a Git repository reads "Not a Git repository" (with "· has Git repositories inside" when it holds some), and a path that does not exist reads "That folder doesn't exist on <Station>" under the field. Amended while building: the design specified only the Git line, and the server already answers the other cases. _(server work, backend check first; slice 3.1)_
 4. **The name is filled from the folder ("Taken from the folder name until you edit it").** Today's hint "Follows the working directory" shows even on the Blank path, where it means nothing. _(copy; slice 3.1)_
-5. **The foot says "Station works in this folder. Nothing is moved or copied."** It answers the first worry about pointing an app at your code. _(copy; slice 3.1)_
+5. **The foot says "Station works in this folder. No files are moved or copied."** It answers the first worry about pointing an app at your code. Amended 2026-12-24: "No files are moved or copied", because Station does copy the chats other tools have in the folder; a switch above the foot says so and turns it off. _(copy; slice 3.1)_
 
 More options for a folder holds the description and Runs on, as in `projects-01`; "How chats use the folder" is set in Project settings › Workspace (`projects-14`). Amended while building: render 02's summary named a setting New Project does not offer.
 
@@ -185,7 +185,7 @@ On a phone: A segmented lane picker with counts, one lane at a time (swipe). The
 
 On a phone: The view tabs scroll. "+" is hidden on phone, and adding views is a desktop task (no phone layout is specified).
 
-1. **"+" on the view tabs opens "Views in Acme Web": Tasks and added app views, then "Add one of your apps" and "Find apps with a project view".** Knowledge Docs and Enterprise are offered. Daily brief is greyed ("Not for projects"). The menu omits per-view scope copy. It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
+1. **"+" on the view tabs opens "Views in Acme Web": Tasks and added app views, then "Add one of your apps" and "Find apps with a project view".** Knowledge Docs and Enterprise are offered. Only eligible apps offer a Project view. The menu omits per-view scope copy. It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
 
 ### `projects-12` Task page
 
@@ -288,7 +288,7 @@ On a phone: This screen is phone only.
 | People and access | Keep | For the operator, shown only when sharing is set up. |
 | Task Work chats tab | Simplify | Merged into the Overview "Linked chats" card. Today it is an empty select. |
 | "Plugin preview" pane name | Keep | It appears only in a project that is itself a plugin being developed. "Plugin" stays the packaging and developer word. |
-| Boards (create flow, templates, Daily brief) | Remove | Superseded. Boards are now a built-in kind of app made with chat, and Daily brief is a built-in app. |
+| Boards (create flow, templates, Daily brief) | Remove | The [Personal Boards decision](../decisions/personal-boards.md) keeps private Project customization separate from changing shared tabs. |
 
 ## New work
 
@@ -324,5 +324,5 @@ On a phone: This screen is phone only.
 - "You can close this window, Station keeps going" was removed from the creating screen because creation is driven by the browser today. Keeping it going after the window closes is listed as new work.
 - The phone and emulator pane is hidden for v1. "Device" now means something that signs in to Station, and the pane needs hardware most first users will not have.
 - Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decided recovery does not offer reuse because an interrupted clone leaves nothing reusable.
-- The Boards screens were removed. Today's boards are one built-in kind of app, made with chat.
+- The Boards screens were removed. The earlier plan to rename them as apps was superseded by #7155.
 - Project settings › Views has its own screen in this record.

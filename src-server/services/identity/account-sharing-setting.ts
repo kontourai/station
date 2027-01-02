@@ -127,6 +127,9 @@ export function readAccountSharingRecord(
   let text: string;
   try {
     const path = accountSharingSettingPath(homeDirectory);
+    // Never chosen is off, whoever may read the folder: only a stored choice
+    // must stand in a private one. Station itself may have made it readable.
+    if (lstatSync(dirname(path)).isDirectory()) lstatSync(path);
     assertPrivateDirectory(dirname(path), 'Account sharing');
     const entry = lstatSync(path);
     const fd = openRegularFileSync(path);

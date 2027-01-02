@@ -1,0 +1,189 @@
+{
+  "revision": "0267b0c8aa9208f565a7e8688c3ea2de38f40fda",
+
+  "notes": [
+    {"path":".changeset/explicit-skill-packages.md","note":"Checked release scope against the optional catalog field and removal of dependency discovery. No publication claim.","inputs":[".changeset/explicit-skill-packages.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked optional pluginAuthor, installedPluginName and version on Skill listings against the Agent Plugin loader and the response from SkillService. The author is unverified manifest data.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the Task shaping and Skills topics against bootstrap, the managed plugin installer and the catalog response. Regenerated and checked the shipped MCP bundle. No external engine trial.","inputs":["docs/reference/station-docs.md","src-server/services/agents/skill-service.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Traced package metadata from the plugin manifest through both list routes, useSkillsQuery and the detail view. Verified installation, override, empty selection and withdrawal at service level. No device or external engine trial.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The new current reading route points to the inventory and user guide. Earlier package version assessments remain historical.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"Measured all 26 single-Skill prompts and bodies with the 11.5.1 dependency on the base revision. Checked source removal, activation and offline reinstall on an isolated home. No automatic recommendation or model quality conclusion.","inputs":["docs/design/skill-package-inventory.md","examples/search-before-building/plugin.json","src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts","src-server/runtime/bootstrap/runtime-service-bootstrap.ts","src-server/services/__tests__/flow-agents-skills.test.ts","src-server/services/agents/skill-service.ts","src-server/services/flow/flow-agents-skills-source.ts","src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/search-before-building/skills/search-before-building/SKILL.md","note":"Read the local search instructions and activated the Skill from the installed example. It requests a read-only investigation and declares no command or grants.","inputs":["examples/search-before-building/skills/search-before-building/SKILL.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional manifest author on Skill is additive. Catalog, SDK and API consumers can omit it. Checked that no registry, grant or trust decisions use the field.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The optional manifest author on Skill is additive. Catalog, SDK and API consumers can omit it. Checked that no registry, grant or trust decisions use the field.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional manifest author on Skill is additive. Catalog, SDK and API consumers can omit it. Checked that no registry, grant or trust decisions use the field.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional manifest author on Skill is additive. Catalog, SDK and API consumers can omit it. Checked that no registry, grant or trust decisions use the field.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The optional manifest author on Skill is additive. Catalog, SDK and API consumers can omit it. Checked that no registry, grant or trust decisions use the field.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the listing projection against local and portable roots. Only an installed Agent Plugin contributes package name and declared author. Command arbitration, mutation checks, activation and experience binding are unchanged.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/code-review/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/codebase-design/DEEPENING.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/codebase-design/DESIGN-IT-TWICE.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/codebase-design/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/domain-modeling/ADR-FORMAT.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/domain-modeling/GLOSSARY-FORMAT.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/domain-modeling/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/grill-me/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/grill-with-docs/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/grilling/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/implement/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/improve-codebase-architecture/HTML-REPORT.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/improve-codebase-architecture/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/prototype/LOGIC.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/prototype/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/prototype/UI.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/research/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/domain.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-github.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-gitlab.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/issue-tracker-local.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/setup-matt-pocock-skills/triage-labels.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/tdd/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/tdd/mocking.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/tdd/tests.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/to-spec/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/to-tickets/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/triage/AGENT-BRIEF.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/triage/OUT-OF-SCOPE.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/triage/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/wayfinder/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/matt-pocock-engineering/skills/wizard/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/product-workshop/skills/product-workshop/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/rich-skill-experience/skills/stress-test-idea/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/visual-project-inspection/skills/inspect-onboarding/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"examples/visual-skill-experience/skills/stress-test-idea/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"schemas/agent-plugins/1.0.0/UPSTREAM.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"src-server/services/plugins/__fixtures__/agent-plugins-example/skills/migrate-agent-plugin/SKILL.md","note":"Checked the portable examples, fixture assumptions and loader contract. Projecting an optional author name from a parsed manifest leaves schema checks, immediate Skill discovery, containment, resource reading, grants and experience identity unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the bootstrap change in the SkillService source callback. Only the automatic Flow dependency scan is gone. Connections, access checks, installed Plugin loading, Knowledge adapters and store policy retain their existing wiring.","inputs":["src-server/runtime/bootstrap/runtime-service-bootstrap.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the Markdown retention explanation. The staging predicate and native release, licensing and policy payloads are unchanged.","inputs":["scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the Markdown retention explanation. The staging predicate and native release, licensing and policy payloads are unchanged.","inputs":["scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the Markdown retention explanation. The staging predicate and native release, licensing and policy payloads are unchanged.","inputs":["scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"Reviewed the Markdown retention explanation. The staging predicate and native release, licensing and policy payloads are unchanged.","inputs":["scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The comment now separates retention from enrollment. The staged SKILL.md and licensing assertions still run unchanged.","inputs":["scripts/__tests__/server-build-portability.test.ts"]},
+
+    {"path":"docs/glossary.md","note":"The added explanation covers optional Skill listing attribution. It preserves catalog ownership, cross-package import guidance and glossary terms.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The added explanation covers optional Skill listing attribution. It preserves catalog ownership, cross-package import guidance and glossary terms.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The added explanation covers optional Skill listing attribution. It preserves catalog ownership, cross-package import guidance and glossary terms.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Skill detail pane now identifies a portable plugin and the impact of removing it. Checked first-run and visual Skill guidance against the unchanged entry, attachment and launch controls.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"The Skill detail pane now identifies a portable plugin and the impact of removing it. Checked first-run and visual Skill guidance against the unchanged entry, attachment and launch controls.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the package label and portable Skill attribution expectations against the mounted detail pane. The first-run and launch interactions are unchanged.","inputs":["src-ui/src/__tests__/SkillsView.test.tsx"]}
+  ]
+}

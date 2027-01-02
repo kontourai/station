@@ -20,8 +20,6 @@ const bootstrap: Plugin = {
         'export const useRecoveryConfig=()=>({data:{firstRun:{status:"completed"}}});',
       '/hooks/usePairingDeepLink': 'export const usePairingDeepLink=()=>{};',
       '/platform/PlatformProfileContext': `export {PlatformBootstrap,usePlatformProfile,useNativeProfileSelection,useNativeProfileStoreEpoch,nativeProfileBootstrapRecoveryError} from ${JSON.stringify(resolve('src-ui/src/__tests__/local-restart-notice.browser.fixture.tsx'))}; const profiles=[]; export const nativeProfileRepository=()=>({pendingLocalSelfProvisionProfileName:()=>undefined,getRelayRouteProfiles:()=>profiles,subscribeRelayRouteProfiles:()=>()=>{}});`,
-      '/components/UsageTelemetryDisclosure':
-        'export const UsageTelemetryDisclosure=()=>null;',
       '/registry/StationExtensionsAccess':
         'export const StationExtensionsAccess=()=>null;',
     };

@@ -41,6 +41,7 @@ describe('#3157 usage-limit resume', () => {
   function coordinatorFor(
     store: EventStore,
     autoResume: () => boolean | Promise<boolean>,
+    accessState?: () => 'stands' | 'waits' | 'ended',
   ) {
     let sent = 0;
     const dispatch = vi.fn<RecoveryDispatchAdapter['dispatch']>(
@@ -51,6 +52,7 @@ describe('#3157 usage-limit resume', () => {
       },
     );
     const coordinator = new SessionRecoveryCoordinator({
+      accessState,
       eventStore: store,
       adapterForProvider: () =>
         ({
@@ -235,6 +237,135 @@ describe('#3157 usage-limit resume', () => {
     });
     await coordinator.dispose();
     store.close();
+  });
+
+  test('an access that ends before the reset leaves the work stopped, and says why', async () => {
+    vi.useFakeTimers({ now: STOPPED_AT });
+    const { store } = openStore();
+    let ended = false;
+    const { coordinator, dispatch } = coordinatorFor(
+      store,
+      () => true,
+      () => (ended ? 'ended' : 'stands'),
+    );
+    stopOnUsageLimit(coordinator, store);
+    ended = true;
+    await vi.advanceTimersByTimeAsync(UNTIL_RESET_MS + 60_000);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(coordinator.latestProjection(THREAD)).toMatchObject({
+      outcome: 'canceled',
+      outcomeReason: 'access-ended',
+    });
+    // Nor does anybody's "Resume now" start it afterwards.
+    await coordinator.resumeUsageLimitNow(THREAD);
+    expect(dispatch).not.toHaveBeenCalled();
+    await coordinator.dispose();
+    store.close();
+  });
+
+  test('an access that is given back before the reset lets the work go on, once', async () => {
+    vi.useFakeTimers({ now: STOPPED_AT });
+    const { store } = openStore();
+    let state: 'ended' | 'stands' = 'stands';
+    const { coordinator, dispatch } = coordinatorFor(
+      store,
+      () => true,
+      () => state,
+    );
+    stopOnUsageLimit(coordinator, store);
+    state = 'ended';
+    await vi.advanceTimersByTimeAsync(UNTIL_RESET_MS / 2);
+    expect(coordinator.latestProjection(THREAD)).toMatchObject({
+      outcome: 'armed',
+    });
+    // A guest's sign-in is enabled again, say.
+    state = 'stands';
+    await vi.advanceTimersByTimeAsync(UNTIL_RESET_MS + 60 * 60_000);
+    expect(dispatch).toHaveBeenCalledOnce();
+    await coordinator.dispose();
+    store.close();
+  });
+
+  test('while the owner is still asked it stays stopped, also for “Resume now”, and goes on once by itself after the answer', async () => {
+    vi.useFakeTimers({ now: STOPPED_AT });
+    const { store } = openStore();
+    let state: 'waits' | 'stands' = 'waits';
+    const { coordinator, dispatch } = coordinatorFor(
+      store,
+      () => true,
+      () => state,
+    );
+    stopOnUsageLimit(coordinator, store);
+    await vi.advanceTimersByTimeAsync(UNTIL_RESET_MS + 60 * 60 * 1_000);
+    await coordinator.resumeUsageLimitNow(THREAD);
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(coordinator.latestProjection(THREAD)).toMatchObject({
+      outcome: 'armed',
+    });
+    state = 'stands';
+    await vi.advanceTimersByTimeAsync(2 * 60 * 1_000);
+    expect(dispatch).toHaveBeenCalledOnce();
+    await coordinator.dispose();
+    store.close();
+  });
+
+  test('the owner’s answer still counts when it comes days after the reset, with restarts in between', async () => {
+    const DAY = 24 * 60 * 60 * 1_000;
+    vi.useFakeTimers({ now: STOPPED_AT });
+    const first = openStore();
+    let state: 'waits' | 'stands' = 'waits';
+    const boot = (store: EventStore) =>
+      coordinatorFor(
+        store,
+        () => true,
+        () => state,
+      );
+    const before = boot(first.store);
+    stopOnUsageLimit(before.coordinator, first.store);
+    await before.coordinator.dispose();
+    first.store.close();
+
+    for (const days of [2, 5]) {
+      vi.setSystemTime(Date.parse(RESET_AT) + days * DAY);
+      const next = openStore(first.path);
+      const later = boot(next.store);
+      later.coordinator.reconcile();
+      await vi.advanceTimersByTimeAsync(10 * 60_000);
+      expect(later.dispatch).not.toHaveBeenCalled();
+      if (days === 5) {
+        state = 'stands';
+        await vi.advanceTimersByTimeAsync(10 * 60_000);
+        expect(later.dispatch).toHaveBeenCalledOnce();
+      }
+      await later.coordinator.dispose();
+      next.store.close();
+    }
+  });
+
+  test('nor after a restart in between, when the reset is long past', async () => {
+    vi.useFakeTimers({ now: STOPPED_AT });
+    const first = openStore();
+    const before = coordinatorFor(first.store, () => true);
+    stopOnUsageLimit(before.coordinator, first.store);
+    await before.coordinator.dispose();
+    first.store.close();
+
+    vi.setSystemTime(Date.parse(RESET_AT) + 60_000);
+    const second = openStore(first.path);
+    const after = coordinatorFor(
+      second.store,
+      () => true,
+      () => 'ended',
+    );
+    after.coordinator.reconcile();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(after.dispatch).not.toHaveBeenCalled();
+    expect(after.coordinator.latestProjection(THREAD)).toMatchObject({
+      outcome: 'canceled',
+      outcomeReason: 'access-ended',
+    });
+    await after.coordinator.dispose();
+    second.store.close();
   });
 
   test('turning the setting off before the reset stops a waiting resume', async () => {

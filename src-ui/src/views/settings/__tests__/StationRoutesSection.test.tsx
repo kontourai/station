@@ -74,7 +74,7 @@ const lan = endpoint('http://192.168.50.16:3774');
 const tailscale = endpoint('http://100.77.142.114:3774', {
   source: 'advertised',
 });
-const https = endpoint('https://kontour.python-smelt.ts.net', {
+const https = endpoint('https://kontour.example.ts.net', {
   source: 'advertised',
 });
 
@@ -166,11 +166,12 @@ afterEach(async () => {
 });
 
 describe('StationRoutesSection', () => {
-  it('shows the failure once and notes only what differs on each route', () => {
+  it('shows the failure once and notes only what differs on each route', async () => {
     renderPanel(station());
-    expect(screen.getByText("Can't reach Kontour.").getAttribute('role')).toBe(
-      'status',
+    await waitFor(() =>
+      expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
     );
+    expect(screen.getByRole('status').textContent).toBe("Can't reach Kontour.");
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(3);
     expect(within(rows[0]!).getByText('Local network')).toBeTruthy();
@@ -201,7 +202,10 @@ describe('StationRoutesSection', () => {
     await waitFor(() =>
       expect(screen.queryByLabelText('Reading published routes')).toBeNull(),
     );
-    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(
+      screen.getByText('No verified check on this device yet.'),
+    ).toBeTruthy();
     const inUse = screen.getByText('In use').closest('li');
     expect(within(inUse!).getByText('Tailscale HTTPS')).toBeTruthy();
   });

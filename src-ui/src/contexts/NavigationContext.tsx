@@ -36,6 +36,7 @@ export type NavigationActions = {
     projectSlug: string,
     layoutSlug: string,
     options?: {
+      newTask?: boolean;
       openFilePreviewIntent?: OpenFilePreviewIntent;
       from?: 'pane';
       preserveChatProjectDefault?: boolean;
@@ -106,6 +107,7 @@ export function NavigationProvider({ children }: { children: ReactNode }) {
       projectSlug: string,
       layoutSlug: string,
       options?: {
+        newTask?: boolean;
         openFilePreviewIntent?: OpenFilePreviewIntent;
         from?: 'pane';
         preserveChatProjectDefault?: boolean;

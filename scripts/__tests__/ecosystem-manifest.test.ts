@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { freeTestPort } from '../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { resolveReviewedRunners } from '../lib/ci-runners.mjs';
 import { createPackagedReleaseManifest } from '../lib/container-release-metadata.mjs';
@@ -985,15 +986,6 @@ describe('install.sh public manifest verification', () => {
   });
 });
 
-/** A loopback port nothing listens on at the moment it is returned. */
-async function freePort(): Promise<number> {
-  const server = createServer();
-  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  const { port } = server.address() as AddressInfo;
-  await new Promise<void>((done) => server.close(() => done()));
-  return port;
-}
-
 function nightlyPaths(fixture: InstallFixture) {
   const stationRoot = join(fixture.dir, 'home', '.station');
   return {
@@ -1296,7 +1288,7 @@ exec '${realCurl}' "$@"
       '0.7.0-nightly.5',
       buildArchive(fixture, '0.7.0-nightly.5'),
     );
-    const uiPort = await freePort();
+    const uiPort = await freeTestPort();
     const occupant = createServer((socket) => socket.destroy());
     await new Promise<void>((done) =>
       occupant.listen(0, '127.0.0.1', () => done()),

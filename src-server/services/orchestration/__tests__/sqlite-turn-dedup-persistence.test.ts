@@ -335,6 +335,7 @@ describe('turn dedup over Station tables', () => {
     expect(
       store.claimChildSteerInput(input, {
         createdAt: '2026-01-01T00:00:00.000Z',
+        narrowed: false,
       }),
     ).toBe(true);
     store.close();
@@ -363,7 +364,7 @@ describe('turn dedup over Station tables', () => {
     expect(
       reopened.claimChildSteerInput(
         { ...input, threadId: 'other-parent' },
-        { createdAt: '2026-01-01T00:00:00.000Z' },
+        { createdAt: '2026-01-01T00:00:00.000Z', narrowed: false },
       ),
     ).toBe(false);
     expect(
@@ -391,6 +392,7 @@ describe('turn dedup over Station tables', () => {
       store.claimChildSteerInput(input, {
         createdAt: '2026-01-01T00:00:00.000Z',
         principal,
+        narrowed: false,
       }),
     ).toBe(true);
     store.close();
@@ -403,6 +405,7 @@ describe('turn dedup over Station tables', () => {
     expect(
       reopened.claimChildSteerInput(input, {
         createdAt: '2026-01-02T00:00:00.000Z',
+        narrowed: false,
       }),
     ).toBe(false);
     expect(
@@ -420,6 +423,7 @@ describe('turn dedup over Station tables', () => {
     expect(
       reopened.claimChildSteerInput(next, {
         createdAt: '2026-01-02T00:00:00.000Z',
+        narrowed: false,
       }),
     ).toBe(true);
     expect(
@@ -442,7 +446,7 @@ describe('turn dedup over Station tables', () => {
     expect(
       reopened.claimChildSteerInput(
         { ...input, threadId: 'other' },
-        { createdAt: '2026-01-03T00:00:00.000Z' },
+        { createdAt: '2026-01-03T00:00:00.000Z', narrowed: false },
       ),
     ).toBe(false);
     reopened.close();
@@ -460,6 +464,7 @@ describe('turn dedup over Station tables', () => {
     expect(
       store.claimChildSteerInput(input, {
         createdAt: '2026-01-01T00:00:00.000Z',
+        narrowed: false,
       }),
     ).toBe(true);
     const db = new DatabaseSync(file);

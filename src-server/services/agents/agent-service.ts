@@ -91,6 +91,8 @@ export interface EnrichedAgent {
   maxSteps?: AgentSpec['maxSteps'];
   icon?: string;
   commands?: AgentSpec['commands'];
+  skills?: AgentSpec['skills'];
+  skillBindings?: AgentSpec['skillBindings'];
   toolsConfig?: AgentSpec['tools'];
   execution?: AgentExecutionConfig;
   updatedAt?: string;
@@ -218,7 +220,7 @@ const RUNTIME_DEFAULT_AGENT_KEY = 'default';
  *  - `resolveBuiltinAgentEngineBinding` fails safe to Station "for THIS
  *    resolution only; the persisted choice itself is untouched", so writing
  *    the resolution into `agents/station/agent.json` would let one boot with
- *    an unready engine destroy the user's choice — precisely the
+ *    the engine turned off destroy the user's choice — precisely the
  *    clobber-back that `runtime-default-agent.ts` records this in metadata to
  *    avoid;
  *  - archive#1549's payoff is that the same stored choice starts resolving
@@ -466,11 +468,19 @@ export class AgentService {
     }
   }
 
-  async listAgents(): Promise<AgentMetadata[]> {
+  async listAgents(slugFilter?: string): Promise<AgentMetadata[]> {
     agentOps.add(1, { operation: 'list' });
+    const pendingDefaults = this.registryDefaults();
+    // Any stored Agent can suppress a registry alias, including a runtime-bound
+    // Station. Decide against the same snapshot we merge below.
+    const scanAll =
+      slugFilter === undefined ||
+      (await pendingDefaults).some((agent) => agent.slug === slugFilter);
     const [rawStored, defaults] = await Promise.all([
-      this.configLoader.listAgents(),
-      this.registryDefaults(),
+      scanAll
+        ? this.configLoader.listAgents()
+        : this.configLoader.listAgents(undefined, slugFilter),
+      pendingDefaults,
     ]);
     // The listing carries `execution`, and a listing of the Station identity
     // read straight off the file is the same second-authority hole as a spec
@@ -483,7 +493,7 @@ export class AgentService {
     );
     // Persisted definitions win over aliases. A legacy Enable-created name
     // bound to a default connection suppresses that connection's phantom row.
-    return [
+    const agents = [
       ...stored,
       ...defaults.filter(
         (agent) =>
@@ -494,6 +504,9 @@ export class AgentService {
           ),
       ),
     ];
+    return slugFilter === undefined
+      ? agents
+      : agents.filter((agent) => agent.slug === slugFilter);
   }
 
   /** One request-scoped read owns both registered and store-only projections.
@@ -541,6 +554,8 @@ export class AgentService {
         maxSteps: spec.maxSteps,
         icon: spec.icon,
         commands: spec.commands,
+        skills: spec.skills,
+        skillBindings: spec.skillBindings,
         toolsConfig: spec.tools,
         execution: spec.execution,
         updatedAt: metadata.updatedAt,
@@ -583,6 +598,8 @@ export class AgentService {
             maxSteps: spec.maxSteps,
             icon: spec.icon,
             commands: spec.commands,
+            skills: spec.skills,
+            skillBindings: spec.skillBindings,
             toolsConfig: spec.tools,
             execution: spec.execution,
             updatedAt: metadata.updatedAt,

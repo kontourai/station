@@ -9,8 +9,8 @@ import {
 } from '@kontourai/station-contracts/orchestration';
 import type { TurnProvenanceEngine } from '@kontourai/station-contracts/turn-provenance';
 import type { AgentData } from '../../contexts/AgentsContext';
+import { useModelName } from '../../contexts/ModelNameContext';
 import { agentEngineDescriptor } from '../../utils/engine';
-import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { engineChipLabel } from '../badges/EngineChip';
 import { BrandIcon } from '../icons/BrandIcon';
 import { normalizedDisplayLabel } from './message-bubble/MessageAttribution';
@@ -100,6 +100,7 @@ export function ConversationHandoffBoundary({
   previousEngine?: TurnProvenanceEngine;
   startedFrom?: ConversationContextBoundaryPolicy;
 }) {
+  const modelName = useModelName();
   const agent = agents.find(
     (candidate) => candidate.slug === handoff.targetAgentId,
   );
@@ -115,7 +116,7 @@ export function ConversationHandoffBoundary({
     normalizedDisplayLabel(agentName) === normalizedDisplayLabel(engineName);
   const target = repeatsAgent ? agentName : `${agentName} · ${engineName}`;
   const model = handoff.targetModelId
-    ? ` · ${modelIdentityLabel(handoff.targetModelId)}`
+    ? ` · ${modelName(handoff.targetModelId)}`
     : '';
   const switched = `Switched to ${target}${model}`;
   const start = switchStart(handoff, startedFrom);

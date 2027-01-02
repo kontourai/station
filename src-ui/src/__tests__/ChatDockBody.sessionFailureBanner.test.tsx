@@ -256,6 +256,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -357,12 +358,10 @@ function renderDock({
         loadingEscapeDelayMs={loadingEscapeDelayMs}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={{ ...buildChatInput(), ...chatInputOverrides } as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -438,10 +437,14 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     });
 
     const banner = await screen.findByTestId('chat-dock-session-failure');
-    expect(banner.getAttribute('role')).toBe('alert');
+    // #6208: the banner is the shared ErrorState, which owns the alert role.
+    const alert = within(banner).getByRole('alert');
+    expect(alert.classList.contains('error-state')).toBe(true);
     // Same copy shape the session detail uses for the same fact.
-    expect(within(banner).getByText('Failed:')).toBeTruthy();
-    expect(banner.textContent).toContain(LONG_UNBREAKABLE_REASON);
+    expect(alert.querySelector('.empty__label')?.textContent).toBe('Failed');
+    expect(alert.querySelector('.session-failure__cause')?.textContent).toBe(
+      LONG_UNBREAKABLE_REASON,
+    );
   });
 
   test('queued Steer targets the receipted current execution Session', async () => {
@@ -598,7 +601,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       });
       fireEvent.click(
         await screen.findByRole('button', {
-          name: 'Queue · 1 pending',
+          name: 'Waiting · 1',
         }),
       );
       fireEvent.click(screen.getByRole('button', { name: 'Retry steering' }));
@@ -670,9 +673,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         openTurnId: 'original-turn',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 1' }));
     const write = vi
       .spyOn(Storage.prototype, 'setItem')
       .mockImplementation(() => {
@@ -722,9 +723,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         openTurnId: 'original-turn',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 1 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 1' }));
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Send as steer' }));
     });
@@ -853,9 +852,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         orchestrationProvider: 'claude',
       }),
     });
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'Queue · 2 pending' }),
-    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Waiting · 2' }));
     ensureOrchestrationEventStream('http://localhost:3242');
     expect(nativeRaceTransport.onMessage).not.toBeNull();
     vi.useFakeTimers();
@@ -896,7 +893,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     try {
       await act(async () => {
         const queuedSteer = within(
-          screen.getByRole('dialog', { name: 'Queue' }),
+          screen.getByRole('dialog', { name: 'Waiting messages' }),
         )
           .getByRole('button', { name: 'Edit message: confirmed B' })
           .closest('fieldset');
@@ -1110,7 +1107,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     expect(chatInputPropsMock.current?.sendBlockedReason).toBe(
       "You can read this chat but can't send to it.",
     );
-    // No "Type a message" placeholder on a composer that cannot send.
+    // No "Write a message" placeholder on a composer that cannot send.
     expect(chatInputPropsMock.current?.sendRefused).toBe(true);
     expect(
       screen.getByTestId('chat-dock-session-failure').textContent,
@@ -1171,7 +1168,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
       }),
     });
     expect(await screen.findByText('This chat is empty')).toBeTruthy();
-    expect(screen.queryByText(/Type a message below/)).toBeNull();
+    expect(screen.queryByText(/Write a message below/)).toBeNull();
   });
 
   test('an empty chat still invites typing when the caller may send', async () => {
@@ -1185,7 +1182,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
         conversationOpenState: openState({ continue: true, startChat: true }),
       }),
     });
-    expect(await screen.findByText(/Type a message below/)).toBeTruthy();
+    expect(await screen.findByText(/Write a message below/)).toBeTruthy();
   });
 
   test.each([
@@ -2105,7 +2102,7 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
     // Nothing invites a message while sending is paused, and the filler that
     // pins the composer to the bottom stays.
     expect(screen.queryByText('Start a chat')).toBeNull();
-    expect(screen.queryByText(/Type a message below/)).toBeNull();
+    expect(screen.queryByText(/Write a message below/)).toBeNull();
     expect(screen.queryByText(/to see available commands/)).toBeNull();
     expect(document.querySelector('.chat-messages--empty')).toBeTruthy();
   });
@@ -2205,12 +2202,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
           })}
           chatFontSize={14}
           dockHeight={400}
-          showStatsPanel={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput() as any}
-          setShowStatsPanel={vi.fn()}
           onRetryConversationOpen={onRetryConversationOpen}
           onNewChat={onNewChat}
         />
@@ -2356,12 +2351,10 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
             }),
             chatFontSize: 14,
             dockHeight: 400,
-            showStatsPanel: false,
             modelSupportsAttachments: false,
             fileAttachmentsSupported: false,
             availableModels: [],
             chatInput: buildChatInput(),
-            setShowStatsPanel: vi.fn(),
           } as any)}
         />
       </QueryClientProvider>,

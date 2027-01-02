@@ -41,6 +41,7 @@ import {
   pendingObservationCopy,
   pendingObservationEngineOptions,
   readyEngineOptions,
+  unreadyEngineConnections,
 } from '../utils/engineBinding';
 import { joinNames } from '../utils/joinNames';
 import { Button } from './Button';
@@ -207,6 +208,7 @@ function EngineChoices({
     explicitConnectionId,
     stationChatReady,
     readyExternalEngines,
+    unreadyExternalEngines: unreadyEngineConnections(connections),
   });
   const computedDefaultId = defaultBinding?.connectionId ?? null;
 

@@ -42,6 +42,7 @@ import type { LineageUsageAggregate } from '@kontourai/station-shared/usage-line
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import type { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
+import { isOnePlainPart } from '../../adapters/file/memory-adapter-paths.js';
 import {
   excludeChatErrorMarkers,
   latestMessageVersions,
@@ -49,6 +50,7 @@ import {
 } from '../../adapters/file/memory-adapter-prompt-view.js';
 import { ReservedAgentIdentityError } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
+import type { Conversation } from '../../domain/conversation-memory-storage.js';
 import type { ConversationRecord } from '../../domain/storage-adapter.js';
 import type { BedrockModelCatalog } from '../../providers/llm/bedrock-models.js';
 import {
@@ -58,6 +60,7 @@ import {
 import * as ConversationManager from '../../runtime/conversation/conversation-manager.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import type { RuntimeContext } from '../../runtime/types.js';
+import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device.js';
 import type { CurrentRuntimeRequestPrincipalSecurity } from '../../security/runtime-request-security.js';
 import { isPrincipalScopedAgentRequest } from '../../security/station-control-request-authority.js';
 import {
@@ -67,6 +70,14 @@ import {
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  ownerIdsFor,
+  sameOwner,
+} from '../../services/identity/operator-owner.js';
+import {
+  isRemoteStationPrincipal,
+  mayUseStoredConversation,
+} from '../../services/identity/principal-kinds.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
 import {
   type ActionOperationTrackingService,
@@ -232,21 +243,9 @@ function hasForkContextPorts(
 }
 
 function parseConversationIdSegment(value: string): string | null {
-  if (
-    value.length < 1 ||
-    value.length > CONVERSATION_ID_MAX_LENGTH ||
-    value === '.' ||
-    value === '..' ||
-    value.includes('/') ||
-    value.includes('\\') ||
-    [...value].some((character) => {
-      const code = character.codePointAt(0) ?? 0;
-      return code < 32 || code === 127;
-    })
-  ) {
-    return null;
-  }
-  return value;
+  return value.length <= CONVERSATION_ID_MAX_LENGTH && isOnePlainPart(value)
+    ? value
+    : null;
 }
 const regenerateTitleSchema = z
   .object({ replaceManualTitle: z.boolean().optional() })
@@ -313,60 +312,24 @@ function createRequestAuthorityResolver(
     );
 }
 
-async function sanitizePublicConversationUpdate(
-  body: Record<string, unknown>,
-  adapter: FileMemoryAdapter,
-  conversationId: string,
-) {
-  const sanitized = { ...body };
-  if (
-    'metadata' in sanitized &&
-    (sanitized.metadata === null ||
-      typeof sanitized.metadata !== 'object' ||
-      Array.isArray(sanitized.metadata))
-  ) {
-    delete sanitized.metadata;
-  }
+const ONLY_THE_NAME = 'Only the name of this chat can be changed.';
 
-  // archive#1566: a user-initiated rename always stamps `titleSource:
-  // 'user'` into metadata, even when the PATCH body carries no `metadata`
-  // field of its own — this is the durable signal
-  // `generateAndPersistAutoTitle` (chat-lifecycle.ts) checks before ever
-  // overwriting a title, so a human rename can never be clobbered by a
-  // later (slower, async) auto-generated one.
-  const isRename = typeof sanitized.title === 'string';
-  const hasPublicMetadataUpdate =
-    sanitized.metadata &&
-    typeof sanitized.metadata === 'object' &&
-    !Array.isArray(sanitized.metadata);
-
-  if (hasPublicMetadataUpdate || isRename) {
-    const conversation = await adapter.getConversation(conversationId);
-    const existingMetadata =
-      conversation?.metadata &&
-      typeof conversation.metadata === 'object' &&
-      !Array.isArray(conversation.metadata)
-        ? (conversation.metadata as Record<string, unknown>)
-        : {};
-    const existingAcpSessionId = existingMetadata.acpSessionId;
-    const publicMetadata = hasPublicMetadataUpdate
-      ? (sanitized.metadata as
-          | Record<string, unknown>
-          | { acpSessionId?: unknown })
-      : {};
-    const { acpSessionId: _acpSessionId, ...metadata } = publicMetadata as
-      | Record<string, unknown>
-      | { acpSessionId?: unknown };
-    sanitized.metadata = {
-      ...existingMetadata,
-      ...metadata,
-      ...(existingAcpSessionId !== undefined
-        ? { acpSessionId: existingAcpSessionId }
+/**
+ * A person's rename. It always stamps `titleSource: 'user'` (archive#1566),
+ * the durable sign `generateAndPersistAutoTitle` (chat-lifecycle.ts) checks
+ * before it writes over a title: a slower generated one never replaces it.
+ */
+function renamedByPerson(title: string, stored: { metadata?: unknown }) {
+  const { metadata } = stored;
+  return {
+    title,
+    metadata: {
+      ...(metadata && typeof metadata === 'object' && !Array.isArray(metadata)
+        ? (metadata as Record<string, unknown>)
         : {}),
-      ...(isRename ? { titleSource: 'user' } : {}),
-    };
-  }
-  return sanitized;
+      titleSource: 'user',
+    },
+  };
 }
 
 /**
@@ -384,6 +347,8 @@ interface SessionMessageReader {
   canUserRenameConversation?(
     conversationId: string,
     authority: SessionReadAuthority,
+    /** The call came from a device paired with limited access (RD-1). */
+    narrowed: boolean,
   ): boolean;
   nameUnstartedFork?(
     conversationId: string,
@@ -395,6 +360,8 @@ interface SessionMessageReader {
     conversationId: string,
     name: string | undefined,
     authority: SessionReadAuthority,
+    /** The call came from a device paired with limited access (RD-1). */
+    narrowed: boolean,
   ): { title: string } | undefined;
   readForkConversationTranscript?(
     id: string,
@@ -538,7 +505,8 @@ interface SessionMessageReader {
 }
 
 const conversationHistoryPageQuerySchema = z.object({
-  cursor: z.string().min(1).max(512).optional(),
+  // An opaque cursor wraps a timestamp and a possibly multibyte id in base64url.
+  cursor: z.string().min(1).max(4096).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(100),
 });
 
@@ -562,6 +530,109 @@ function parseFileHistoryCursor(value: string) {
   }
 }
 
+async function _fileConversationItem(
+  adapter: FileMemoryAdapter,
+  conversation: Conversation,
+  slug: string,
+): Promise<ConversationListItem> {
+  const metadata =
+    conversation.metadata &&
+    typeof conversation.metadata === 'object' &&
+    !Array.isArray(conversation.metadata)
+      ? (conversation.metadata as Record<string, unknown>)
+      : undefined;
+  const projectSlug =
+    typeof metadata?.projectSlug === 'string'
+      ? metadata.projectSlug
+      : undefined;
+  const titleSource: ConversationListItem['titleSource'] =
+    metadata?.titleSource === 'user' ||
+    metadata?.titleSource === 'generated' ||
+    metadata?.titleSource === 'provider' ||
+    metadata?.titleSource === 'prompt' ||
+    metadata?.titleSource === 'agent'
+      ? metadata.titleSource
+      : undefined;
+  const messages = await adapter.getMessages(
+    conversation.userId,
+    conversation.id,
+  );
+  return {
+    id: conversation.id,
+    source: 'store',
+    agentSlug: publicAgentIdFromRuntimeKey(conversation.resourceId || slug),
+    ...(projectSlug ? { projectSlug } : {}),
+    title: conversation.title,
+    createdAt: conversation.createdAt,
+    updatedAt: conversation.updatedAt,
+    // #6883: messages, not step records of one message.
+    messageCount: storedMessageCount(messages),
+    mutable: true,
+    ...(titleSource ? { titleSource } : {}),
+    answerability: { answerable: true as const },
+  };
+}
+
+/**
+ * One page of every file chat this person has, whichever agent it belongs to.
+ * The per-adapter list only knows the agents this process has built, so after
+ * a restart it left out the chats of every agent not used yet. Read from disk
+ * through one adapter: each of them covers the whole home.
+ */
+async function _listAllPersonalFileConversations(
+  adapter: FileMemoryAdapter,
+  userId: string,
+  limit: number,
+  after: Pick<ConversationListItem, 'id' | 'updatedAt'> | undefined,
+  lineage: Pick<SessionMessageReader, 'successorConversationId'> | undefined,
+): Promise<{ items: ConversationListItem[]; hasMore: boolean }> {
+  const rows = (
+    await adapter.queryConversations(ownedConversationQuery(userId))
+  )
+    .filter(
+      (row) =>
+        lineage?.successorConversationId?.(row.id) === undefined &&
+        (!after || compareConversationRecency(row, after) > 0),
+    )
+    .sort(compareConversationRecency);
+  return {
+    items: await Promise.all(
+      rows
+        .slice(0, limit)
+        .map((row) => _fileConversationItem(adapter, row, row.resourceId)),
+    ),
+    hasMore: rows.length > limit,
+  };
+}
+
+/** The cursor that continues a file-history page, when there is more of it. */
+function nextFileHistoryCursor(page: {
+  items: readonly ConversationListItem[];
+  hasMore: boolean;
+}): { nextCursor?: string } {
+  const last = page.items.at(-1);
+  return page.hasMore && last
+    ? {
+        nextCursor: Buffer.from(
+          JSON.stringify({
+            source: 'store',
+            id: last.id,
+            updatedAt: last.updatedAt,
+          }),
+        ).toString('base64url'),
+      }
+    : {};
+}
+
+/**
+ * The file-store query for the caller's own conversations: their id, and for
+ * the owner every id that is theirs (`ownerIdsFor`).
+ */
+function ownedConversationQuery(userId: string) {
+  const userIds = ownerIdsFor(userId);
+  return userIds.length > 1 ? { userId, userIds } : { userId };
+}
+
 async function _listPersonalFileConversationItems(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   userId: string,
@@ -582,7 +653,7 @@ async function _listPersonalFileConversationItems(
       if (page) {
         const after = page.after;
         const rows = await adapter.queryConversations({
-          userId,
+          ...ownedConversationQuery(userId),
           resourceId: slug,
         });
         const eligible = rows.filter(
@@ -595,7 +666,7 @@ async function _listPersonalFileConversationItems(
       } else {
         for (let offset = 0; conversations.length <= limit; ) {
           const batch = await adapter.queryConversations({
-            userId,
+            ...ownedConversationQuery(userId),
             resourceId: slug,
             orderBy: 'updated_at',
             orderDirection: 'DESC',
@@ -610,46 +681,11 @@ async function _listPersonalFileConversationItems(
       return {
         hasMore: conversations.length > limit,
         items: await Promise.all(
-          conversations.slice(0, limit).map(async (conversation) => {
-            const metadata =
-              conversation.metadata &&
-              typeof conversation.metadata === 'object' &&
-              !Array.isArray(conversation.metadata)
-                ? (conversation.metadata as Record<string, unknown>)
-                : undefined;
-            const projectSlug =
-              typeof metadata?.projectSlug === 'string'
-                ? metadata.projectSlug
-                : undefined;
-            const titleSource: ConversationListItem['titleSource'] =
-              metadata?.titleSource === 'user' ||
-              metadata?.titleSource === 'generated' ||
-              metadata?.titleSource === 'provider' ||
-              metadata?.titleSource === 'prompt' ||
-              metadata?.titleSource === 'agent'
-                ? metadata.titleSource
-                : undefined;
-            const messages = await adapter.getMessages(
-              conversation.userId,
-              conversation.id,
-            );
-            return {
-              id: conversation.id,
-              source: 'store' as const,
-              agentSlug: publicAgentIdFromRuntimeKey(
-                conversation.resourceId || slug,
-              ),
-              ...(projectSlug ? { projectSlug } : {}),
-              title: conversation.title,
-              createdAt: conversation.createdAt,
-              updatedAt: conversation.updatedAt,
-              // #6883: messages, not step records of one message.
-              messageCount: storedMessageCount(messages),
-              mutable: true,
-              ...(titleSource ? { titleSource } : {}),
-              answerability: { answerable: true as const },
-            };
-          }),
+          conversations
+            .slice(0, limit)
+            .map((conversation) =>
+              _fileConversationItem(adapter, conversation, slug),
+            ),
         ),
       };
     }),
@@ -801,6 +837,17 @@ export function createConversationRoutes(
    * outside its own Project. Absent, such a fork is refused.
    */
   delegationTargets?: DelegationTargetDirectory,
+  /**
+   * Removes a deleted chat's words from the Knowledge index. When it can't
+   * now, it throws and goes on by itself.
+   */
+  forgetInKnowledge?: (conversationIds: readonly string[]) => Promise<void>,
+  /**
+   * v2: whether a person may start work in a Project, asked before a fork is
+   * labelled with it. The dispatch scope asks only agents. Absent (a narrow
+   * composition), nobody but the operator reaches this route.
+   */
+  mayStartInProject?: (principalId: string, projectSlug: string) => boolean,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1383,9 +1430,20 @@ export function createConversationRoutes(
         const sourceAdapter = isHostedSessionReadAuthority(authority)
           ? null
           : getAdapter(runtimeAgentKey(sourceAgent));
-        const sourceRecord = sourceAdapter
+        const storedSource = sourceAdapter
           ? await sourceAdapter.getConversation(sourceConversationId)
           : null;
+        // v2 (E-29): forking copies the transcript, so a stored conversation
+        // needs its owner, or the operator; anyone else's reads as absent.
+        const sourceRecord =
+          storedSource &&
+          mayUseStoredConversation(
+            storedSource.userId,
+            authority.userId,
+            isPrincipalScopedAgentRequest(c.req.raw),
+          )
+            ? storedSource
+            : null;
         // An orchestration conversation's history is read the way a handoff
         // reads it: whole Sessions, authorized as one, with no page budget
         // that a long or tool-heavy conversation can outgrow. It is read
@@ -1588,6 +1646,18 @@ export function createConversationRoutes(
         }
         const targetRefused = refuseOutOfScopeTarget(targetProjectSlug);
         if (targetRefused) return targetRefused;
+        // As if the Project had no such Agent: a person without a role there
+        // learns nothing of it, nor whether it exists.
+        if (
+          targetProjectSlug &&
+          mayStartInProject?.(authority.userId, targetProjectSlug) === false
+        )
+          return forkRefusal(
+            c,
+            404,
+            CONVERSATION_FORK_REFUSAL_CODES.targetUnavailable,
+            'Target agent not available in this Project',
+          );
         // #6067: a chat's default tools copy a chat into another Project (or
         // to the reserved Station Agent) only after the person approves. The
         // question is put below, once the target Agent is known to be
@@ -2088,22 +2158,11 @@ export function createConversationRoutes(
               { after },
             )
           : { items: [], hasMore: false };
-        const last = page.items.at(-1);
-        const nextCursor =
-          page.hasMore && last
-            ? Buffer.from(
-                JSON.stringify({
-                  source: 'store',
-                  id: last.id,
-                  updatedAt: last.updatedAt,
-                }),
-              ).toString('base64url')
-            : undefined;
         return c.json({
           success: true,
           data: {
             ...page,
-            ...(nextCursor ? { nextCursor } : {}),
+            ...nextFileHistoryCursor(page),
           },
         });
       }
@@ -2162,6 +2221,7 @@ export function createConversationRoutes(
               sessionMessageReader?.canUserRenameConversation?.(
                 item.id,
                 authority,
+                isNarrowedDeviceRequest(c.req.raw),
               ) === true),
         }));
       return c.json({
@@ -2186,6 +2246,41 @@ export function createConversationRoutes(
       );
     }
   });
+
+  /**
+   * v2 (E-29): who may change a stored conversation (rename it, retitle it,
+   * delete it). Its owner, or the operator, who passes every check. An agent
+   * acts only on conversations its session's owner owns, even for the
+   * operator: it never answers for another principal. A conversation of
+   * anyone else's reads as absent. A conversation with no stored record
+   * (an unstarted fork) is left to the route's own authority checks, except
+   * for an agent, which acts only on a stored conversation its owner owns.
+   * An id with no principal kind is the host account name an older
+   * composition passes for its single owner (`getUserId`), so it is the
+   * operator too.
+   */
+  const mayChangeStoredConversation = (
+    request: Request,
+    stored: { userId: string } | null | undefined,
+    userId: string,
+  ): boolean => {
+    const agent = isPrincipalScopedAgentRequest(request);
+    if (!stored) return !agent && !isRemoteStationPrincipal(userId);
+    return mayUseStoredConversation(stored.userId, userId, agent);
+  };
+
+  /** A chat that lives outside the file store and that this caller may read. */
+  const readableWithoutRecord = async (
+    conversationId: string,
+    authority: SessionReadAuthority,
+  ): Promise<boolean> =>
+    Boolean(
+      sessionMessageReader?.readForkConversation?.(conversationId, authority) ??
+        (await sessionMessageReader?.readSessionConversation(
+          conversationId,
+          authority,
+        )),
+    );
 
   // Update conversation (e.g., title)
   app.patch(
@@ -2220,13 +2315,7 @@ export function createConversationRoutes(
         if (runtime) {
           const { title } = getBody(c) as { title?: string };
           if (title === undefined)
-            return c.json(
-              {
-                success: false,
-                error: 'Only the name of this chat can be changed.',
-              },
-              409,
-            );
+            return c.json({ success: false, error: ONLY_THE_NAME }, 409);
           const requested = requestedConversationName(title);
           if ('error' in requested)
             return c.json({ success: false, error: requested.error }, 400);
@@ -2234,6 +2323,7 @@ export function createConversationRoutes(
             runtime.id,
             requested.name,
             authority,
+            isNarrowedDeviceRequest(c.req.raw),
           );
           if (!renamed)
             return c.json(
@@ -2255,14 +2345,26 @@ export function createConversationRoutes(
           return c.json({ success: false, error: 'Agent not found' }, 404);
         }
 
-        const body = await sanitizePublicConversationUpdate(
-          getBody(c),
-          adapter,
-          conversationId,
-        );
-        const updated = await adapter.updateConversation(conversationId, body);
+        // Renaming changes a stored record: one the store doesn't hold is as
+        // absent as a hidden one, for everybody.
+        const stored = await adapter.getConversation(conversationId);
+        if (
+          !stored ||
+          !mayChangeStoredConversation(c.req.raw, stored, authority.userId)
+        )
+          return c.json(
+            { success: false, error: 'Conversation not found' },
+            404,
+          );
         const { title } = getBody(c) as { title?: string };
-        if (title?.trim())
+        if (title === undefined)
+          return c.json({ success: false, error: ONLY_THE_NAME }, 409);
+        // From the record as it is by then: a turn may just have ended in it.
+        const updated = await adapter.updateConversation(
+          conversationId,
+          (current) => renamedByPerson(title, current),
+        );
+        if (title.trim())
           sessionMessageReader?.nameUnstartedFork?.(
             conversationId,
             title.trim(),
@@ -2298,7 +2400,15 @@ export function createConversationRoutes(
         }
         const adapter = getAdapter(runtimeAgentKey(slug));
         const conversation = await adapter?.getConversation(conversationId);
-        if (!adapter || !conversation) {
+        if (
+          !adapter ||
+          !conversation ||
+          !mayChangeStoredConversation(
+            c.req.raw,
+            conversation,
+            authority.userId,
+          )
+        ) {
           chatTitleRegenerated.add(1, { outcome: 'not_found' });
           return c.json(
             { success: false, error: 'Conversation not found' },
@@ -2420,6 +2530,15 @@ export function createConversationRoutes(
     },
   );
 
+  /** Station notes it, and tries again by itself while the index is in use. */
+  const forgetWords = async (conversationId: string) => {
+    try {
+      await forgetInKnowledge?.([conversationId]);
+    } catch (error) {
+      logger.warn('Deleted words are still in the Knowledge index', { error });
+    }
+  };
+
   // Delete conversation
   const deleteConversation = async (c: Context, ownerOnly: boolean) => {
     const ownedNotFound = () =>
@@ -2442,6 +2561,7 @@ export function createConversationRoutes(
         409,
       );
     let forkRetired = false;
+    let anythingGone = ownerOnly;
     try {
       if (ownerOnly && !mayUseOwnedConversationRoute?.(c))
         return ownedNotFound();
@@ -2468,13 +2588,18 @@ export function createConversationRoutes(
       // its session's owner owns (a bound operator caller is not scoped).
       // The file store deletes by id alone, so the owner is compared here,
       // before it, and a conversation of anyone else's reads as absent.
-      if (isPrincipalScopedAgentRequest(c.req.raw)) {
-        const stored = await adapter.getConversation(conversationId);
-        if (!stored || stored.userId !== authority.userId)
-          return c.json(
-            { success: false, error: 'Conversation not found' },
-            404,
-          );
+      // v2 (E-29): anyone else deletes only their own, and the operator any.
+      const storedNow = await adapter.getConversation(conversationId);
+      if (
+        !mayChangeStoredConversation(c.req.raw, storedNow, authority.userId) ||
+        // What follows also clears everybody's inbox marks of this id, so an
+        // id of somebody else's chat must not pass for an unstarted one.
+        (!storedNow &&
+          !mayUseStoredConversation(undefined, authority.userId, false) &&
+          !(await readableWithoutRecord(conversationId, authority)))
+      ) {
+        if (ownerOnly) return ownedNotFound();
+        return c.json({ success: false, error: 'Conversation not found' }, 404);
       }
       // #5869: a held chat's Agent deletes no conversation outside its own
       // and its delegates; decided once the conversation was found.
@@ -2491,7 +2616,8 @@ export function createConversationRoutes(
       const ownsStoredConversation = (
         stored: { userId: string; resourceId: string } | null,
       ) =>
-        stored?.userId === authority.userId &&
+        !!stored &&
+        sameOwner(stored.userId, authority.userId) &&
         (stored.resourceId === agentKey || stored.resourceId === slug);
       if (
         ownerOnly &&
@@ -2511,7 +2637,8 @@ export function createConversationRoutes(
         return c.json(
           {
             success: false,
-            error: 'Runtime conversation history is read-only.',
+            error: 'Delete this chat in the Station app.',
+            code: 'delete_in_app',
           },
           409,
         );
@@ -2559,11 +2686,17 @@ export function createConversationRoutes(
             (stored) => ownsStoredConversation(stored) && current(),
           );
         }
+        const stored = await adapter.getConversation(conversationId);
         await adapter.deleteConversation(conversationId);
+        // One that stays keeps its words in the index too.
+        anythingGone =
+          !!stored && !(await adapter.getConversation(conversationId));
         return true;
       });
       if (!deleted)
         return forkRetired ? incompleteRetirement() : ownedNotFound();
+      // Right after the chat, before anything that can fail.
+      if (anythingGone) await forgetWords(conversationId);
       // Derived summaries do not outlive their source conversation. Their
       // owner-scoped coordinate prevents an ID reused later from inheriting
       // this conversation's derived text.
@@ -2667,6 +2800,17 @@ export function createConversationRoutes(
     const storedConversation = adapter
       ? await adapter.getConversation(conversationId)
       : null;
+    // v2 (E-29): a summary reads the transcript, so a stored conversation
+    // needs its owner, or the operator.
+    if (
+      storedConversation &&
+      !mayUseStoredConversation(
+        storedConversation.userId,
+        authority.userId,
+        isPrincipalScopedAgentRequest(request),
+      )
+    )
+      return undefined;
     const sessionConversation = storedConversation
       ? null
       : await sessionMessageReader?.readSessionConversation(
@@ -3187,6 +3331,29 @@ export function createConversationRoutes(
             404,
           );
         }
+        // v2 (E-29): adding context or clearing history changes the
+        // conversation, so it needs its owner, or the operator outside an
+        // agent; a remote Station never may. A conversation that is not
+        // stored yet is the operator's to start.
+        const storedConversation =
+          (await getAdapter(runtimeAgentKey(slug))?.getConversation(
+            conversationId,
+          )) ?? null;
+        const agent = isPrincipalScopedAgentRequest(c.req.raw);
+        if (
+          !(storedConversation
+            ? mayUseStoredConversation(
+                storedConversation.userId,
+                authority.userId,
+                agent,
+              )
+            : !agent &&
+              mayUseStoredConversation(undefined, authority.userId, false))
+        )
+          return c.json(
+            { success: false, error: 'Conversation not found' },
+            404,
+          );
         const { action, content } = getBody(c);
         const result = await ConversationManager.manageConversationContext(
           runtimeAgentKey(slug),
@@ -3195,6 +3362,8 @@ export function createConversationRoutes(
           content,
           memoryAdapters,
         );
+        if (action === 'clear-history' && storedConversation)
+          await forgetWords(conversationId);
         return c.json(result);
       } catch (error: unknown) {
         return conversationRouteFailure(
@@ -3213,6 +3382,27 @@ export function createConversationRoutes(
       const slug = param(c, 'slug');
       const conversationId = param(c, 'conversationId');
       const authority = authorityFor(c.req.raw);
+      // v2 (E-29): a stored conversation's stats describe its transcript, so
+      // they need its owner, or the operator; anyone else's reads as absent.
+      const storedConversation = isHostedSessionReadAuthority(authority)
+        ? null
+        : await getAdapter(runtimeAgentKey(slug))?.getConversation(
+            conversationId,
+          );
+      const mayUse = mayUseStoredConversation(
+        storedConversation?.userId,
+        authority.userId,
+        isPrincipalScopedAgentRequest(c.req.raw),
+      );
+      // Without a stored record, a chat the caller can read is the only other
+      // reason to answer: an invented id would tell an Agent's model and size.
+      if (
+        !isHostedSessionReadAuthority(authority) &&
+        !mayUse &&
+        (storedConversation ||
+          !(await readableWithoutRecord(conversationId, authority)))
+      )
+        return c.json({ success: false, error: 'Conversation not found' }, 404);
       const data = await ConversationManager.getConversationStats(
         runtimeAgentKey(slug),
         conversationId,
@@ -3279,7 +3469,12 @@ interface ConversationInventoryDeps {
   > & {
     listConversationHistoryPage(
       authority: SessionReadAuthority,
-      options: { limit: number; cursor?: string; signal?: AbortSignal },
+      options: {
+        limit: number;
+        cursor?: string;
+        signal?: AbortSignal;
+        includeExecutionFlags?: boolean;
+      },
     ): Promise<{
       items: ConversationListItem[];
       hasMore: boolean;
@@ -3310,6 +3505,7 @@ async function readConversationInventoryPage(
    * `false`: they use no fork fact, so they never look at side chats.
    */
   forkFacts?: { includeSideChats?: boolean },
+  runtimeOnly = false,
 ): Promise<{
   items: ConversationListItem[];
   hasMore: boolean;
@@ -3320,20 +3516,21 @@ async function readConversationInventoryPage(
   const historyPage =
     await sessionConversationReader.listConversationHistoryPage(
       authority,
-      query,
+      runtimeOnly ? { ...query, includeExecutionFlags: true } : query,
     );
   const sessionItems = historyPage.items.map((item) => ({
     ...item,
     agentSlug: publicAgentIdFromRuntimeKey(item.agentSlug),
   }));
-  const storePage = hosted
-    ? { items: [], hasMore: false }
-    : await _listPersonalFileConversationItems(
-        memoryAdapters,
-        authority.userId,
-        query.limit,
-        sessionConversationReader,
-      );
+  const storePage =
+    hosted || runtimeOnly
+      ? { items: [], hasMore: false }
+      : await _listPersonalFileConversationItems(
+          memoryAdapters,
+          authority.userId,
+          query.limit,
+          sessionConversationReader,
+        );
   const byId = new Map(
     [...storePage.items, ...sessionItems].map((item) => [item.id, item]),
   );
@@ -3366,7 +3563,7 @@ async function readConversationInventoryPage(
     items,
     hasMore:
       historyPage.hasMore || storePage.hasMore || byId.size > items.length,
-    ...(hosted && historyPage.nextCursor
+    ...((hosted || runtimeOnly) && historyPage.nextCursor
       ? { nextCursor: historyPage.nextCursor }
       : {}),
     historyItemCount: historyPage.items.length,
@@ -3425,7 +3622,7 @@ async function ownedFileConversationVersion(
     if (
       conversation &&
       conversation.id === conversationId &&
-      conversation.userId === authority.userId &&
+      sameOwner(conversation.userId, authority.userId) &&
       (conversation.resourceId || slug) === slug
     )
       return conversationReadVersion(conversation);
@@ -3540,7 +3737,7 @@ export function createGlobalConversationRoutes(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   storageAdapter: { getConversation(id: string): ConversationRecord | null },
   logger: Logger,
-  _createMemoryAdapter: ((slug: string) => FileMemoryAdapter) | undefined,
+  createMemoryAdapter: ((slug: string) => FileMemoryAdapter) | undefined,
   sessionConversationReader: Pick<
     SessionMessageReader,
     | 'readSessionConversation'
@@ -3550,7 +3747,12 @@ export function createGlobalConversationRoutes(
   > & {
     listConversationHistoryPage(
       authority: SessionReadAuthority,
-      options: { limit: number; cursor?: string; signal?: AbortSignal },
+      options: {
+        limit: number;
+        cursor?: string;
+        signal?: AbortSignal;
+        includeExecutionFlags?: boolean;
+      },
     ): Promise<{
       items: ConversationListItem[];
       hasMore: boolean;
@@ -3570,6 +3772,7 @@ export function createGlobalConversationRoutes(
     canUserRenameConversation?(
       conversationId: string,
       authority: SessionReadAuthority,
+      narrowed: boolean,
     ): boolean;
   },
   getUserId: () => string = () => getCachedUser().alias,
@@ -3774,11 +3977,13 @@ export function createGlobalConversationRoutes(
   const mayRenameItem = (
     item: ConversationListItem,
     authority: SessionReadAuthority,
+    narrowed: boolean,
   ) =>
     item.source === 'store' ||
     sessionConversationReader.canUserRenameConversation?.(
       item.id,
       authority,
+      narrowed,
     ) === true;
 
   // Global conversation-inventory endpoint. Hosted requests read only the
@@ -3799,7 +4004,62 @@ export function createGlobalConversationRoutes(
           400,
         );
       }
-      if (!hosted && pageQuery.data.cursor) {
+      if (c.req.query('source') === 'store') {
+        if (hosted) {
+          return c.json(
+            { success: false, error: 'File history is personal only' },
+            404,
+          );
+        }
+        const { cursor, limit } = pageQuery.data;
+        const after = cursor ? parseFileHistoryCursor(cursor) : undefined;
+        if (cursor && !after) {
+          return c.json(
+            { success: false, error: 'Invalid file history cursor' },
+            400,
+          );
+        }
+        const adapter =
+          memoryAdapters.values().next().value ??
+          createMemoryAdapter?.(runtimeAgentKey('station'));
+        // An adapter reads an absent person as everyone.
+        const page =
+          adapter && authority.userId
+            ? await _listAllPersonalFileConversations(
+                adapter,
+                authority.userId,
+                limit,
+                after,
+                sessionConversationReader,
+              )
+            : { items: [], hasMore: false };
+        // When following a runtime sweep, skip a file whose first send
+        // created a runtime chat. Continue from the unfiltered page so even
+        // a page made up entirely of such files advances the cursor.
+        const files =
+          c.req.query('excludeRuntime') === 'true'
+            ? page.items.filter(
+                ({ id }) =>
+                  !sessionConversationReader.isRuntimeConversation?.(id),
+              )
+            : page.items;
+        // A fork nobody has written in yet is a file too, and can go on.
+        const provenance = eventStore?.readConversationForkProvenanceBatch?.(
+          files.map((item) => item.id),
+        );
+        const items = files.map((item) => {
+          const forkProvenance =
+            provenance?.get(item.id) ??
+            eventStore?.readConversationForkProvenance(item.id);
+          return forkProvenance ? { ...item, forkProvenance } : item;
+        });
+        return c.json({
+          success: true,
+          data: { ...page, items, ...nextFileHistoryCursor(page) },
+        });
+      }
+      const runtimeOnly = c.req.query('source') === 'runtime';
+      if (!hosted && !runtimeOnly && pageQuery.data.cursor) {
         return c.json(
           {
             success: false,
@@ -3812,6 +4072,8 @@ export function createGlobalConversationRoutes(
         { memoryAdapters, sessionConversationReader, eventStore },
         authority,
         { ...pageQuery.data, signal: c.req.raw.signal },
+        undefined,
+        runtimeOnly,
       );
       conversationOps.add(1, {
         operation: 'history_page',
@@ -3896,7 +4158,9 @@ export function createGlobalConversationRoutes(
           ...(automation ? { automation } : {}),
           ...(acknowledgedAt ? { acknowledgedAt } : {}),
           ...(readState ? { readState } : {}),
-          canRename: mayRename && mayRenameItem(item, authority),
+          canRename:
+            mayRename &&
+            mayRenameItem(item, authority, isNarrowedDeviceRequest(c.req.raw)),
         };
       });
 
@@ -3909,6 +4173,7 @@ export function createGlobalConversationRoutes(
         success: true,
         data: {
           items: data,
+          ...(runtimeOnly ? { fileHistoryAvailable: !hosted } : {}),
           hasMore: page.hasMore,
           ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
         },
@@ -4121,6 +4386,23 @@ export function createGlobalConversationRoutes(
       const id = param(c, 'id');
       const authority = authorityFor(c.req.raw);
       const hosted = isHostedSessionReadAuthority(authority);
+      // Only enrich an authorized runtime row. Traversing lineage does not
+      // need workspace reads at every hop, so point lookups opt in.
+      const detail = (item: ConversationListItem) => {
+        if (c.req.query('includeWorkspace') !== 'true') return {};
+        const pullRequests = pullRequestsFor?.(c.req.raw, [item]).get(item.id);
+        const observedWorkspace = observeWorkspaces?.(c.req.raw, [item]).get(
+          item.id,
+        );
+        return {
+          ...(pullRequests?.length ? { pullRequests } : {}),
+          ...(observedWorkspace ? { observedWorkspace } : {}),
+          canRename:
+            !hosted &&
+            mayReachRenameRoute(c) &&
+            mayRenameItem(item, authority, isNarrowedDeviceRequest(c.req.raw)),
+        };
+      };
       const fork = await readSavedForkMetadata(id, authority);
       if (fork === null)
         return c.json({ success: false, error: 'Conversation not found' }, 404);
@@ -4149,6 +4431,9 @@ export function createGlobalConversationRoutes(
           success: true,
           data: {
             ...metadata,
+            ...(resolution && resolution.status !== 'fork-ready'
+              ? detail(resolution.conversation)
+              : {}),
             ...(eventStore
               ? {
                   forkProvenance: eventStore.readConversationForkProvenance(id),
@@ -4189,6 +4474,7 @@ export function createGlobalConversationRoutes(
           success: true,
           data: {
             ...resolved.conversation,
+            ...detail(resolved.conversation),
             agentSlug: publicAgentIdFromRuntimeKey(
               resolved.conversation.agentSlug,
             ),

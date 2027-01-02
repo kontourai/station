@@ -72,6 +72,27 @@ describe('Windows current-user path trust', () => {
     ]);
   });
 
+  test('the check of a whole service fits into one Windows command', () => {
+    const user = `C:\\Users\\${'x'.repeat(60)}\\.station`;
+    const home = `${user}\\instances\\nightly`;
+    const code = `${user}\\installs\\nightly\\versions\\0.13.0-nightly.20261227.52157518571`;
+    const args = buildWindowsTrustCommand('verify', [
+      { kind: 'directory', path: home },
+      { kind: 'directory', path: `${home}\\service` },
+      { kind: 'directory', path: `${home}\\logs` },
+      { kind: 'file', path: `${home}\\service\\station-service-nightly.cmd` },
+      ...['node\\node.exe', 'node', 'dist\\cli\\station.mjs', 'dist\\cli'].map(
+        (name, index) => ({
+          kind: index % 2 ? ('directory' as const) : ('file' as const),
+          path: `${code}\\${name}`,
+          policy: 'execution-safe' as const,
+        }),
+      ),
+    ]);
+    // 32,767 for all of it, with the program's own path and quotes.
+    expect(args.join(' ').length).toBeLessThan(32_000);
+  });
+
   // #2315: every PowerShell start is a cold start that has exceeded its
   // timeout on a loaded hosted Windows runner, so an ensure no longer spawns a
   // second process to verify. The ensure program itself must therefore read

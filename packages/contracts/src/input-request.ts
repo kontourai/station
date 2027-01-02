@@ -354,5 +354,11 @@ export interface InputRequestRecord {
   kind: InputRequestBody['kind'];
   requester: string;
   message: string;
+  /** Agent prompts in form order. Older records have only the message. */
+  questions?: string[];
   outcome: InputRequestOutcome;
+  /** Only an explicit Station form timeout, never a restart or an older expiry. */
+  formExpiredAfterHour?: true;
+  /** Who decided, where Station recorded it. */
+  decidedBy?: string;
 }

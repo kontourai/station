@@ -209,11 +209,11 @@ describe('custom appearance in Chromium', () => {
     );
   });
 
-  // docs/decisions/custom-appearance.md: over a scene the chat list takes the
-  // bar's panel share, and the details card stands on the whole panel, so
-  // text over the moon or sun stays readable in each. A decision keeps the
+  // docs/decisions/custom-appearance.md: over a scene the chat list lets more
+  // of it through than the bars do, and the details card stands on the whole
+  // panel; text over the moon or sun stays readable in each. A decision keeps the
   // landscape and draws its own surface on the opaque panel.
-  test('the dock keeps the page covered: its chat list takes the bar share, its details card the whole panel, and a decision keeps the landscape on an opaque surface', async () => {
+  test('the dock keeps the page covered: its chat list lets the scene through, its details card is the whole panel, and a decision keeps the landscape on an opaque surface', async () => {
     const base = await page.addStyleTag({
       content: `:root { --k-bg: #101820; --k-panel: #16212c;
           --st-warning-soft: rgba(200, 150, 0, 0.14) }
@@ -243,7 +243,7 @@ describe('custom appearance in Chromium', () => {
       expect(await landscape()).toBe('none');
       await harness('setVisual', { landscape: 1, panelOpacity: 0.5 });
       const tint = await colors();
-      expect(tint[0], 'the chat list').toMatch(/ \/ 0\.72\)$/);
+      expect(tint[0], 'the chat list').toMatch(/ \/ 0\.6\)$/);
       // The whole panel colour, with no alpha.
       expect(tint[1], 'the details card').toMatch(
         /^(rgb\(22, 33, 44\)|color\(srgb [0-9. ]+\))$/,

@@ -17,6 +17,7 @@ import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection
 import type { Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { connectionStatusLabel } from '../../utils/execution';
+import { connectionMayStart } from '../../utils/readiness-wait';
 import type { AgentFormData } from './types';
 
 type AgentLike = {
@@ -63,6 +64,7 @@ type AgentLike = {
   };
   icon?: string;
   skills?: string[];
+  skillBindings?: AgentSpec['skillBindings'];
   project?: string;
 };
 
@@ -83,6 +85,7 @@ type AgentLike = {
   guardrails: 'clone',
   tools: 'clone',
   skills: 'clone',
+  skillBindings: 'clone',
   project: 'exclude',
   // #3276: who may use the Agent is an exposure decision, never copied; a
   // member audience also requires the `project` a clone does not keep.
@@ -204,6 +207,11 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     },
     icon: agent.icon || '',
     skills: agent.skills || [],
+    skillBindings: agent.skillBindings,
+    ...(agent.skills === undefined &&
+      (agent.engineId ?? agent.execution?.agentConnectionId) === 'claude' && {
+        inheritConnectionSkills: true,
+      }),
     project: agent.project || '',
   };
 }
@@ -261,6 +269,26 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
     },
     icon: agent.icon || '',
     skills: [...(agent.skills || [])],
+    skillBindings: agent.skillBindings,
+  };
+}
+
+export function selectAgentSkills(
+  form: AgentFormData,
+  names: string[],
+  added?: { name: string; sourceId?: string },
+): AgentFormData {
+  const sources = { ...form.skillBindings?.sources };
+  if (added?.sourceId) sources[added.name] = added.sourceId;
+  for (const name of Object.keys(sources))
+    if (!names.includes(name)) delete sources[name];
+  return {
+    ...form,
+    skills: names,
+    skillBindings: Object.keys(sources).length
+      ? { mode: 'selected', sources }
+      : undefined,
+    inheritConnectionSkills: undefined,
   };
 }
 
@@ -441,10 +469,13 @@ export function agentSaveErrorMessage(error: unknown): string {
   ) {
     return STATION_ENGINE_SETTING_SAVE_MESSAGE;
   }
+  // A refusal before anything was stored says why in the Station's own words.
+  // Those of a field check name the schema's key, so they are put plainly below.
   if (
     error instanceof StationHttpError &&
     error.persisted === false &&
-    error.code === 'AGENT_TOOL_SETTINGS_REFUSED'
+    error.message &&
+    !error.message.startsWith('Validation failed')
   )
     return error.message;
   return error instanceof Error
@@ -480,7 +511,8 @@ export function buildAgentPayload(
     // merge to keep it.
     execution: buildExecutionPayload(form, options.isCreating),
     icon: form.icon || undefined,
-    skills: form.skills.length > 0 ? form.skills : undefined,
+    skills: form.skills,
+    skillBindings: form.skillBindings,
     ...(form.project
       ? { project: form.project }
       : options.isCreating
@@ -498,7 +530,6 @@ export function buildAgentUpdatePayload(
   const next = buildAgentPayload(form);
   const { slug: _slug, ...fields } = next;
   const clears: Record<string, unknown> = {
-    skills: [],
     tools: {},
     guardrails: null,
     maxSteps: null,
@@ -519,6 +550,16 @@ export function buildAgentUpdatePayload(
             : '',
       ]),
   );
+  if (
+    Object.hasOwn(patch, 'skills') ||
+    Object.hasOwn(patch, 'skillBindings') ||
+    (saved.inheritConnectionSkills && !form.inheritConnectionSkills) ||
+    (!form.skills.length &&
+      saved.execution.agentConnectionId !== form.execution.agentConnectionId)
+  ) {
+    patch.skills = form.skills;
+    if (!form.skillBindings) delete patch.skillBindings;
+  }
   if (
     Object.keys(form.toolSourceReview ?? {}).length > 0 ||
     Object.keys(form.toolSourceConsent ?? {}).length > 0
@@ -568,7 +609,7 @@ export function groupAgentToolsByServer(agentTools: Tool[]) {
 function isModelConnectionRunnable(
   connection: ConnectionConfig | undefined,
 ): connection is ConnectionConfig {
-  return Boolean(connection?.enabled && connection.status === 'ready');
+  return connection !== undefined && connectionMayStart(connection);
 }
 
 /**

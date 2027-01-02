@@ -8,7 +8,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { createRef, useEffect } from 'react';
+import { useEffect } from 'react';
 import { beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import {
   assertNoImportsSurvive,
@@ -28,9 +28,9 @@ import { RegionShells } from '../RegionShells';
 /**
  * The Chat chunk is held until the test releases it, so the dock is measured
  * while "Loading Chat" stands in and again once Chat has settled. The settled
- * pane is the real `ChatWorkspaceHeader`, portaled into the real
- * `RegionChromeBar`'s slot as the chunk does in production, with no body while
- * the dock is collapsed (the chat pane renders its body only while shown).
+ * pane fills the real `RegionChromeBar`'s slot as the chunk does in
+ * production: the closed dock's own words, and no body (the chat pane renders
+ * its body only while shown).
  */
 const chatChunk = vi.hoisted(() => {
   let release = () => {};
@@ -51,20 +51,13 @@ vi.mock('../builtinViewLoaders', async (importOriginal) => ({
 }));
 
 vi.mock('../../components/chat-dock/ChatDock', async () => {
-  const { ChatWorkspaceHeader } = await import(
-    '../../components/chat-dock/ChatWorkspaceHeader'
+  const { ClosedDockChats } = await import(
+    '../../components/chat-dock/ClosedDockChats'
   );
   function SettledChatPane({ chrome }: { chrome: DockShellChrome }) {
     return (
       <>
-        <ChatWorkspaceHeader
-          chrome={chrome}
-          title="Release notes"
-          isMobile={false}
-          fullscreen={false}
-          paletteAnchor={createRef()}
-          actions={[]}
-        />
+        <ClosedDockChats needsYou={2} working={1} unread={0} />
         {chrome.isDockOpen ? (
           <div className="chat-dock__body" data-testid="chat-body" />
         ) : null}
@@ -143,9 +136,6 @@ test('a collapsed Chat dock is as tall while Chat loads as once it settles, so a
       <NavigationProvider>
         <RegionModelProvider>
           <Probe />
-          {/* The settled pane below renders the Chat workspace header, which
-              App shows only with the preview on, and App marks the shell
-              with data-chat-workspace then. */}
           <div className="app app--with-sidebar" data-chat-workspace>
             <div className="app__main">
               <main className="main-content">
@@ -179,17 +169,24 @@ test('a collapsed Chat dock is as tall while Chat loads as once it settles, so a
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  await screen.findByRole('button', { name: 'Show chat' });
+  await screen.findByRole('button', {
+    name: 'Show Chats, 2 need you, 1 working',
+  });
   expect(screen.queryByRole('status', { name: 'Loading Chat' })).toBeNull();
   expect(shell?.className).toContain('is-collapsed');
   const settled = document.body.innerHTML;
 
-  // The shell's stylesheet is eager; the header's arrives with the chunk.
-  const shellCss = resolveCssImports(resolve(HERE, '../../index.css'));
+  // The shell's stylesheets are eager; the words' own arrive with the chunk.
+  const shellCss = [
+    resolveCssImports(resolve(HERE, '../../index.css')),
+    resolveCssImports(
+      resolve(HERE, '../../workspace-panes/ClosedDockButton.css'),
+    ),
+  ].join('\n');
   const settledCss = [
     shellCss,
     resolveCssImports(
-      resolve(HERE, '../../components/chat-dock/ChatWorkspaceHeader.css'),
+      resolve(HERE, '../../components/chat-dock/ChatDockHeader.css'),
     ),
   ].join('\n');
   assertNoImportsSurvive(settledCss);

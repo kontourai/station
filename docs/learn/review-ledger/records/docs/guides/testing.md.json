@@ -22,8 +22,6 @@
 
     ".github/workflows/full-regression.yml",
 
-    ".github/workflows/merge-queue-regression.yml",
-
     ".github/workflows/portable-server-archives.yml",
 
     ".github/workflows/windows-pr-verification.yml",
@@ -386,7 +384,17 @@
 
     ".github/workflows/main-guardian.yml",
 
-    "scripts/main-guardian-incident.mjs"
+    "scripts/main-guardian-incident.mjs",
+
+    ".github/workflows/room-copy-platforms.yml",
+
+    "scripts/main-health-comment-policy.mjs",
+
+    ".github/workflows/browser-journeys.yml",
+
+    "scripts/browser-journeys.mjs",
+
+    "scripts/browser-journeys-report.mjs"
   ],
 
   "checks": [

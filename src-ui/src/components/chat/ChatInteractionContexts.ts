@@ -12,6 +12,12 @@ import {
 } from 'react';
 import type { ChatMessage } from '../../types';
 
+// After Review opens Inbox, Back may find a new pane without the button.
+export const StandaloneChatPane = createContext<{
+  id: string;
+  root: RefObject<HTMLElement | null>;
+} | null>(null);
+
 // The mounted conversation owns the draft. A companion cannot send or approve.
 export interface CompanionChat {
   conversationId: string;

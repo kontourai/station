@@ -3,10 +3,18 @@
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
 import { openChatsStore } from '../contexts/open-chats-store';
+import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -67,8 +75,8 @@ vi.mock('../components/chat/LazyMarkdown', () => ({
 import {
   TaskRoomHeader,
   TaskRoomRail,
-  TaskRoomResults,
   unconfirmedPlanChat,
+  useTaskRoomResults,
 } from '../views/task-workspace/TaskRoomPage';
 
 const task: TaskRecord = {
@@ -391,23 +399,20 @@ test.each([
     fireEvent.click(screen.getByRole('menuitem', { name: 'Blocked' }));
     expect(await screen.findByText('Not saved')).toBeTruthy();
     expect(
-      screen.getByText(
-        `It said: This Task can't move from ${from} to Blocked.`,
-      ),
+      screen.getByText(`It said: ${from} can't change to Blocked.`),
     ).toBeTruthy();
     expect(
       screen.getByRole('button', {
         name: 'Status: In progress. Change status',
       }),
     ).toBeTruthy();
-    expect(
-      screen.queryByText(/This Task can't move from Done to Blocked\./),
-    ).toBeNull();
+    expect(screen.queryByText(/Done can't change to Blocked\./)).toBeNull();
   },
 );
 
-test('rail parses the description only when the document is empty, with mixed checked and unchecked markers', () => {
+test('rail parses the description only when the document is empty, with mixed checked and unchecked markers', async () => {
   mocks.brief = '';
+  mocks.plan.mockClear();
   mount(
     <TaskRoomRail
       task={{
@@ -421,11 +426,28 @@ test('rail parses the description only when the document is empty, with mixed ch
   expect(screen.getByText('Description goal.')).toBeTruthy();
   const boxes = screen.getAllByRole<HTMLInputElement>('checkbox');
   expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([
-    [true, true],
-    [false, true],
+    [true, false],
+    [false, false],
   ]);
   expect(screen.getByText('Neutral')).toBeTruthy();
   expect(screen.queryByText('Excluded step')).toBeNull();
+  // The first edit makes the whole description the plan.
+  fireEvent.click(boxes[1]!);
+  await waitFor(() =>
+    expect(mocks.plan).toHaveBeenCalledWith(
+      expect.objectContaining({
+        desiredText:
+          '## Goal\nDescription goal.\n## Done when\n1. [X] Complete\n+ [x] Pending\n* Neutral\n## Suggested first step\nExcluded step',
+      }),
+    ),
+  );
+});
+
+test('an empty Done when has no heading on the Overview', () => {
+  mocks.brief = '# Goal\nCompare the lists.\n\n## Done when\n\n  \n';
+  mount(<TaskRoomRail task={task} onBrief={vi.fn()} />);
+  expect(screen.getByText('Compare the lists.')).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: /Done when/ })).toBeNull();
 });
 
 test('a heading-only document does not substitute the description or later sections for a goal', () => {
@@ -444,6 +466,36 @@ test('a heading-only document does not substitute the description or later secti
   expect(goal.textContent).not.toContain('Not the goal');
 });
 
+function Results() {
+  return useTaskRoomResults(task, task.projectId).results;
+}
+
+test('a kept answer shows its ending and opens the full message without treating it as a check', async () => {
+  const start = 'I will investigate the missing climb.';
+  const end = 'The loop now reports 160 m. All four tests passed.';
+  mocks.answers = [
+    {
+      id: 'answer',
+      state: 'available',
+      sessionId: 'session',
+      turnId: 'turn',
+      answer: { content: [start, 'Progress. '.repeat(40), end].join('\n\n') },
+      support: { state: 'unassessed' },
+    },
+  ];
+  mocks.get.mockResolvedValueOnce(Response.json({ success: true, data: [] }));
+  mount(<Results />);
+  const preview = screen.getByRole('button', {
+    name: /loop now reports 160 m/,
+  });
+  expect(preview.textContent).toBe(`… ${end}`);
+  expect(preview.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByText('No claim linked')).toBeTruthy();
+  fireEvent.click(preview);
+  expect(preview.getAttribute('aria-expanded')).toBe('true');
+  expect(await screen.findByText(/I will investigate/)).toBeTruthy();
+});
+
 test('Results retries a failed read in place and preserves the kept content', async () => {
   mocks.get
     .mockReset()
@@ -458,9 +510,10 @@ test('Results retries a failed read in place and preserves the kept content', as
       sessionId: 'session',
       turnId: 'turn',
       answer: { content: 'Kept investigation' },
+      support: { state: 'unassessed' },
     },
   ];
-  mount(<TaskRoomResults task={task} />);
+  mount(<Results />);
   await screen.findByText(/Couldn't load some results/);
   expect(
     screen.getByRole('button', { name: 'Kept investigation' }),
@@ -473,6 +526,41 @@ test('Results retries a failed read in place and preserves the kept content', as
   expect(
     screen.getByRole('button', { name: 'Kept investigation' }),
   ).toBeTruthy();
+});
+
+// #4834: a kept GitLab merge request is named as one, `!n`.
+test('results name a kept GitLab merge request !n', async () => {
+  mocks.answers = [];
+  // Only the kept pull request read answers with a link; outputs are empty.
+  mocks.get.mockReset().mockImplementation(
+    async (url: string) =>
+      new Response(
+        JSON.stringify(
+          !String(url).includes('kept-pull-requests')
+            ? { success: true, data: [] }
+            : {
+                success: true,
+                data: [
+                  {
+                    provider: 'gitlab',
+                    host: 'gitlab.com',
+                    nativeId: '41',
+                    repository: { owner: 'team', name: 'app' },
+                    ref: '41',
+                    provenance: { sessionId: 'session' },
+                  },
+                ],
+              },
+        ),
+      ),
+  );
+  mount(<Results />);
+  const list = await screen.findByRole('list', { name: 'Kept results' });
+  expect((await within(list).findByRole('button', { name: '!41' })).title).toBe(
+    'team/app',
+  );
+  expect(within(list).getByText('Merge request')).toBeTruthy();
+  expect(list.textContent).not.toMatch(/Pull request|#41/);
 });
 
 test('a linked Task renders the imported plan without loading external images', async () => {
@@ -489,6 +577,32 @@ test('a linked Task renders the imported plan without loading external images', 
   expect(document.querySelector('img')).toBeNull();
 });
 
+test('says it is catching up until the live updates are current again', () => {
+  const longAgo = Date.now() - 60_000;
+  setStreamConnectionState('http://station', 'caught-up', longAgo);
+  mount(
+    <TaskRoomHeader
+      task={task}
+      projectId="project-1"
+      projectSlug="project"
+      onDetails={vi.fn()}
+    />,
+  );
+  expect(screen.queryByText('Catching up…')).toBeNull();
+  // A tab that was hidden for a minute is shown again.
+  act(() => {
+    setStreamConnectionState('http://station', 'interrupted', longAgo);
+    setStreamConnectionState('http://station', 'receiving');
+  });
+  expect(
+    screen.getByText('Catching up…').closest('[role="status"]'),
+  ).not.toBeNull();
+  act(() => {
+    setStreamConnectionState('http://station', 'caught-up');
+  });
+  expect(screen.queryByText('Catching up…')).toBeNull();
+});
+
 test.each([
   ['refused', { isError: true }],
   ['answered as unavailable', { data: { kind: 'unavailable' } }],
@@ -497,9 +611,7 @@ test.each([
   (_, read) => {
     mocks.briefError = read;
     mount(<TaskRoomRail task={task} onBrief={() => {}} />);
-    expect(screen.getByRole('alert').textContent).toContain(
-      "Couldn't load the plan.",
-    );
+    expect(screen.getByText("Couldn't load the plan.")).toBeTruthy();
     expect(screen.queryByText(/^Add /)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(mocks.rereadBrief).toHaveBeenCalledOnce();
@@ -528,10 +640,8 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   const { unmount } = mount(
     <TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />,
   );
-  expect(screen.getByRole('alert').textContent).toContain(
-    "The plan wasn't saved.",
-  );
-  expect(screen.queryByText('Add a checklist in the plan.')).toBeNull();
+  expect(screen.getByText(/^The plan wasn't saved\./)).toBeTruthy();
+  expect(screen.queryByText('Add a checklist')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
   expect(open).toHaveBeenCalledWith('chat-1');
   unmount();
@@ -539,7 +649,7 @@ test('a Task whose proposed plan was never saved says so, and opens its chat', a
   // Saved after all, and only the confirmation was lost.
   mocks.brief = '# Goal\nSaved.';
   mount(<TaskRoomRail task={task} onBrief={() => {}} planChatId="chat-1" />);
-  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByText(/^The plan wasn't saved\./)).toBeNull();
   open.mockRestore();
 });
 
@@ -560,7 +670,5 @@ test('a plan already on screen stays there while a later read fails', () => {
   rerender(page());
   const box = screen.getByRole('checkbox', { name: 'Answers return here' });
   expect((box as HTMLInputElement).disabled).toBe(true);
-  expect(screen.getByRole('alert').textContent).toContain(
-    "Couldn't load the plan.",
-  );
+  expect(screen.getByText("Couldn't load the plan.")).toBeTruthy();
 });

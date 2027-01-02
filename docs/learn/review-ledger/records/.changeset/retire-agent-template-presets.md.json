@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/retire-agent-template-presets.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "SDK removal of three Agent form presets and the replacement query for saved records.",
+
+  "limits": "Release intent only. Publication and external consumer compatibility are unverified.",
+
+  "sources": [],
+
+  "checks": []
+}

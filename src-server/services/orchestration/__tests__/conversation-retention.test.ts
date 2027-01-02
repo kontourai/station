@@ -1,5 +1,11 @@
 import { spawn } from 'node:child_process';
-import { existsSync, statSync, utimesSync } from 'node:fs';
+import {
+  existsSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -14,6 +20,7 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
 import { BoardStore } from '../../board/board-store.js';
 import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { createStorageReport } from '../../infra/storage-report.js';
 import { attachmentBlobRefFor } from '../attachment-blob-store.js';
 import { startConversationRetention } from '../conversation-retention-job.js';
@@ -21,7 +28,7 @@ import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 
-const owner = 'retention-owner';
+const owner = LOCAL_OPERATOR_PRINCIPAL_ID;
 const timestamp = '2025-01-01T00:00:00.000Z';
 const future = () => Date.now() + 40 * 86_400_000;
 
@@ -114,7 +121,11 @@ function node(args: string[]) {
       output += chunk;
     });
     child.once('error', reject);
-    child.once('close', (code, signal) => resolve({ code, signal, output }));
+    child.once('close', (code, signal) => {
+      if (child.killed)
+        reject(new Error(`Retention child timed out: ${output}`));
+      else resolve({ code, signal, output });
+    });
   });
 }
 
@@ -141,6 +152,12 @@ describe('conversation database retention', () => {
             .map(({ payload }) => payload),
         );
       const transcripts = ids.map(transcriptOf);
+      const usage = store.listUsageEventPayloads(ids[0]!);
+      expect(usage.map((event) => event.method)).toEqual([
+        'session.started',
+        'turn.started',
+        'turn.completed',
+      ]);
       const compact = () =>
         node([
           fileURLToPath(
@@ -156,6 +173,8 @@ describe('conversation database retention', () => {
       expect(db.prepare('PRAGMA auto_vacuum').get()?.auto_vacuum).toBe(2);
       const before = statSync(path).size;
       expect(run(store).moved).toHaveLength(ids.length);
+      expect(hotCount(db, ids[0]!)).toBe(0);
+      expect(store.listUsageEventPayloads(ids[0]!)).toEqual(usage);
       expect(
         db
           .prepare('SELECT count(*) AS count FROM orchestration_event_content')
@@ -582,6 +601,167 @@ describe('conversation database retention', () => {
     }
   });
 
+  test('an archived chat keeps the row it had in the list, also after a restart', async () => {
+    const { path, store, db } = fixture();
+    const service = (eventStore: EventStore) =>
+      new OrchestrationService({
+        eventStore,
+        eventBus: new EventBus(),
+        adapterRegistry: continuityRegistry([
+          new TerminalHandoffAdapter('acp'),
+        ]),
+        logger: createLogger({ name: 'conversation-retention-test' }),
+      });
+    const authority = sessionReadAuthorityFromRequest(
+      owner,
+      undefined,
+      undefined,
+    );
+    // Everything a row says except when it was looked at.
+    const rows = async (orchestration: OrchestrationService) =>
+      JSON.parse(
+        JSON.stringify(
+          await orchestration.listSessionReadModel(authority, {
+            purpose: 'session-list',
+          }),
+          (key, value) => (key === 'observedAt' ? undefined : value),
+        ),
+      );
+    const first = service(store);
+    try {
+      const { title } = seed(store, 'finished');
+      seed(store, 'named');
+      store.setConversationName('named', 'Invoice migration');
+      store.upsertSession({
+        threadId: 'broken',
+        provider: 'acp',
+        status: 'ready',
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      });
+      store.appendEvent({
+        ...eventBase('broken', 'started'),
+        method: 'session.started',
+        sessionId: 'broken',
+        metadata: {
+          userId: owner,
+          assignedAgentSlug: 'assistant',
+          environmentId: 'local',
+          projectSlug: 'billing-api',
+        },
+      });
+      store.appendEvent({
+        ...eventBase('broken', 'error'),
+        method: 'runtime.error',
+        severity: 'error',
+        message: 'The engine stopped',
+      });
+      // A turn in the middle that the row still knows: from another device.
+      seed(store, 'travelled');
+      for (const [turn, deviceId] of [
+        ['at-home', 'laptop'],
+        ['on-the-way', 'phone'],
+        ['back-home', 'laptop'],
+      ] as const) {
+        store.appendEvent({
+          ...eventBase('travelled', turn),
+          method: 'turn.started',
+          turnId: turn,
+          invocationId: `travelled:${turn}`,
+          clientOrigin: {
+            version: 1,
+            actor: { kind: 'device', deviceId },
+            reported: { version: 1, surface: 'web', build: null },
+          },
+        });
+        store.appendEvent({
+          ...eventBase('travelled', `${turn}-completed`),
+          method: 'turn.completed',
+          turnId: turn,
+          invocationId: `travelled:${turn}`,
+        });
+      }
+
+      const before = await rows(first);
+      expect(
+        before.find((row: { threadId: string }) => row.threadId === 'travelled')
+          .turnOrigin.hasOtherOrigins,
+      ).toBe(true);
+      const names = before.map(
+        (row: { displayTitle?: string }) => row.displayTitle,
+      );
+      expect(names).toContain(title);
+      expect(names).toContain('Invoice migration');
+
+      expect(run(store).moved).toHaveLength(4);
+      expect(hotCount(db, 'finished')).toBe(0);
+      expect(await rows(first)).toEqual(before);
+      await first.shutdown();
+
+      const reopened = new EventStore(path);
+      const second = service(reopened);
+      try {
+        expect(await rows(second)).toEqual(before);
+        const history = await second.listConversationHistoryPage(authority, {
+          includeExecutionFlags: true,
+          limit: 10,
+        });
+        expect(history.items).toContainEqual(
+          expect.objectContaining({ id: 'finished', archived: true }),
+        );
+      } finally {
+        await second.shutdown();
+        reopened.close();
+      }
+    } finally {
+      db.close();
+      store.close();
+    }
+  });
+
+  test.each([
+    ['is missing', (archive: string) => rmSync(archive)],
+    [
+      'is damaged',
+      (archive: string) => writeFileSync(archive, 'not a database'),
+    ],
+  ])(
+    'the list keeps every other chat when the archive %s',
+    async (_how, spoil) => {
+      const { path, store, db } = fixture();
+      seed(store, 'archived');
+      expect(run(store).moved).toHaveLength(1);
+      const { title } = seed(store, 'live');
+      store.close();
+      for (const end of ['-wal', '-shm'])
+        rmSync(`${path}.archive.sqlite${end}`, { force: true });
+      spoil(`${path}.archive.sqlite`);
+      const reopened = new EventStore(path);
+      const service = new OrchestrationService({
+        eventStore: reopened,
+        eventBus: new EventBus(),
+        adapterRegistry: continuityRegistry([
+          new TerminalHandoffAdapter('acp'),
+        ]),
+        logger: createLogger({ name: 'conversation-retention-test' }),
+      });
+      try {
+        const rows = await service.listSessionReadModel(
+          sessionReadAuthorityFromRequest(owner, undefined, undefined),
+          { purpose: 'session-list' },
+        );
+        // Whose the archived one is stands only in the lost file.
+        expect(
+          rows.map(({ threadId, displayTitle }) => [threadId, displayTitle]),
+        ).toEqual([['live', title]]);
+      } finally {
+        await service.shutdown();
+        reopened.close();
+        db.close();
+      }
+    },
+  );
+
   test('explicit deletion removes an archived conversation and its stored bodies', () => {
     const { path, store, db } = fixture();
     try {
@@ -618,8 +798,21 @@ describe('conversation database retention', () => {
   test('a process killed before hot commit leaves a complete hot or archived transcript per session', async () => {
     const { path, store, db } = fixture();
     try {
-      seed(store, 'a-before-crash', { large: true });
-      const { output } = seed(store, 'b-crashed', { large: true });
+      const sessions = ['a-before-crash', 'b-crashed'].map((id) => ({
+        id,
+        ...seed(store, id, { large: true }),
+      }));
+      const expectTranscripts = () => {
+        for (const { id, title, output } of sessions) {
+          expect(store.resolveEventContent(store.listEvents(id))).toMatchObject(
+            [
+              { payload: { method: 'session.started' } },
+              { payload: { method: 'turn.started', prompt: title } },
+              { payload: { method: 'turn.completed', outputText: output } },
+            ],
+          );
+        }
+      };
       const source = new URL('../event-store.ts', import.meta.url).href;
       const result = await node([
         '--input-type=module',
@@ -636,6 +829,7 @@ describe('conversation database retention', () => {
             "SELECT 1 FROM orchestration_retention WHERE thread_id = 'b-crashed' AND archived_at IS NOT NULL"
           ).get()) {
             writeSync(2, 'cold copy committed; killing before hot commit\\n');
+            process.once('exit', () => writeSync(2, 'unexpected orderly exit\\n'));
             process.kill(process.pid, 'SIGKILL');
           }
           return exec.call(this, sql);
@@ -645,27 +839,25 @@ describe('conversation database retention', () => {
         path,
         String(future()),
       ]);
-      expect(result.signal, result.output).toBe('SIGKILL');
       expect(result.output).toContain(
         'cold copy committed; killing before hot commit',
       );
+      expect(result.output).not.toContain('unexpected orderly exit');
+      // A Windows self-kill uses TerminateProcess(handle, 1). Only a kill
+      // issued by the parent sets the signal on its libuv process handle.
+      expect(result, result.output).toMatchObject(
+        process.platform === 'win32'
+          ? { code: 1, signal: null }
+          : { code: null, signal: 'SIGKILL' },
+      );
       expect(hotCount(db, 'a-before-crash')).toBe(0);
       expect(hotCount(db, 'b-crashed')).toBe(3);
-      expect(store.listEvents('a-before-crash')).toHaveLength(3);
-      expect(
-        JSON.stringify(
-          store.resolveEventContent(store.listEvents('b-crashed')),
-        ),
-      ).toContain(output);
+      expectTranscripts();
       expect(
         run(store).moved.map(({ conversationId }) => conversationId),
       ).toEqual(['b-crashed']);
       expect(hotCount(db, 'b-crashed')).toBe(0);
-      expect(
-        JSON.stringify(
-          store.resolveEventContent(store.listEvents('b-crashed')),
-        ),
-      ).toContain(output);
+      expectTranscripts();
     } finally {
       db.close();
       store.close();

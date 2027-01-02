@@ -1,0 +1,11 @@
+{
+  "revision": "e8d9bf4cd987a9e107ba19e1e6ab9caaec7b874c",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the history worker, inventory revision and delivery recheck. Each listed conversation contributes all its Sessions to the comparison because an earlier Session can affect the title, count and creation date. Two file-backed stores reproduced tenant and Environment changes during projection. The retried page matched a fresh read. A separate stream check preserved progress. These are local service checks.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts","src-server/services/orchestration/session-listing-facts.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the orchestration guide update against the event content design. The history freshness check compares Session metadata and configuration sequence. It leaves event ingress limits, reference handling and transcript hydration unchanged.","inputs":["docs/design/event-content-spill.md","docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Inspected the generated SessionQueryModule topic after updating the history freshness explanation. The manual still describes a static documentation bundle accurately. Generation and the MCP content check passed locally. Retrieval and permissions are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

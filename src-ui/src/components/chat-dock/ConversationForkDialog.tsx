@@ -3,6 +3,7 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -91,11 +92,17 @@ export function ConversationForkDialog({
     : undefined;
   const [modelId, setModelId] = useState<string | undefined>(sourceModel);
   const [modelOptions, setModelOptions] = useState<Record<string, unknown>>({});
+  const isSource = target?.slug === sourceAgentId;
+  // A list that isn't whole yet says nothing about the chat's own model.
+  const unsettled =
+    selection.modelsLoading ||
+    (target !== undefined &&
+      (isSource || models.length === 0) &&
+      selection.stillAnsweringFor(target).length > 0);
   useEffect(() => {
-    // A list still loading says nothing about the chat's own model.
-    if (!target || selection.modelsLoading) return;
+    if (!target || unsettled) return;
     setModelId((current) => settledModelId(current, models, defaultModel));
-  }, [target, models, defaultModel, selection.modelsLoading]);
+  }, [target, models, defaultModel, unsettled]);
   const pickerAnchor = useRef<HTMLButtonElement>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
@@ -103,6 +110,13 @@ export function ConversationForkDialog({
   const model: SelectableModel | undefined = models.find(
     (entry) => entry.id === modelId,
   );
+  // Its name isn't known yet, but a fork must not quietly take another model.
+  const sameModel = !model && unsettled && isSource ? modelId : undefined;
+  const modelName = model
+    ? modelOptionLabel(model)
+    : sameModel
+      ? "This chat's model"
+      : 'Choose a model';
   const targetName = target?.name ?? 'this agent';
 
   return (
@@ -130,10 +144,10 @@ export function ConversationForkDialog({
           <AgentModelChip
             buttonRef={pickerAnchor}
             agentMark={target && <AgentIcon agent={target} size="small" />}
-            model={model?.name ?? 'Choose a model'}
+            model={modelName}
             label={
               target
-                ? `Agent & model: ${target.name}, ${model?.name ?? 'Choose a model'}`
+                ? `Agent & model: ${target.name}, ${modelName}`
                 : 'Agent & model'
             }
             open={pickerOpen}
@@ -146,6 +160,7 @@ export function ConversationForkDialog({
               entries={candidates.map((candidate) => ({
                 ...candidate,
                 models: selection.modelsForAgent(candidate),
+                stillAnswering: selection.stillAnsweringFor(candidate),
               }))}
               agentSlug={targetId ?? candidates[0]!.slug}
               defaultAgentSlug={sourceAgentId}
@@ -225,7 +240,9 @@ export function ConversationForkDialog({
                         providerId: model.providerId,
                         providerType: model.providerType,
                       }
-                    : {}),
+                    : sameModel
+                      ? { modelOverride: sameModel }
+                      : {}),
                   ...(Object.keys(modelOptions).length > 0
                     ? { providerOptions: modelOptions }
                     : {}),

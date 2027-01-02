@@ -28,6 +28,8 @@ import {
   AUTH_RATE_LIMITED_ERROR_CODE,
   type ConnectionRetryClassification,
   isTerminalConnectionStatus,
+  plannedReconnectDelayMs,
+  SSE_PLANNED_RECONNECT_EVENT,
 } from '@kontourai/station-contracts/http';
 import {
   envelopeCode,
@@ -45,10 +47,16 @@ import {
   unlessDeadline,
 } from './request-deadline';
 import {
+  getSseRelease,
+  StationStreamReleasedError,
+  subscribeSseRelease,
+} from './sse-release';
+import {
   forgetStationOrigin,
   hasStationEnvelopeMarker,
   observeStationResponse,
 } from './station-envelope';
+import { createStreamTextSplitter } from './stream-text';
 
 // Defined beside the envelope rule that builds it (#2708), so the rule and
 // the error need no import cycle; every existing `./http` import still works.
@@ -77,6 +85,11 @@ export interface ClientRequestOptions {
    * by the operation rather than inferred from the verb.
    */
   readOnly?: boolean;
+  /**
+   * Lets a write already sent outlive the page, for one that must go out while
+   * the page is closing. A native or relay transport may not honour it.
+   */
+  keepalive?: boolean;
   /** Credential used only for explicit protected Station requests. */
   credential?: string;
   /** Origin the credential belongs to. Credentials are never sent elsewhere. */
@@ -1596,6 +1609,7 @@ async function sendWithResolvedCredential(
   const init: RequestInit = {
     method,
     ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+    ...(requestOptions?.keepalive ? { keepalive: true } : {}),
   };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   const assertAuthority = bindRequestAuthority(url, requestOptions, configured);
@@ -1750,6 +1764,7 @@ async function mutateBody(
   const init: RequestInit = {
     method,
     ...(requestOptions?.redirect ? { redirect: requestOptions.redirect } : {}),
+    ...(requestOptions?.keepalive ? { keepalive: true } : {}),
   };
   if (requestOptions?.signal) init.signal = requestOptions.signal;
   if (headers) {
@@ -1820,6 +1835,11 @@ export interface FetchSseMessage {
 }
 
 export interface FetchSseOptions extends ClientRequestOptions {
+  /**
+   * The stream a page keeps when its host releases secondary streams. See
+   * `setSseRelease`.
+   */
+  primary?: boolean;
   /** Opening deadline until response headers arrive; defaults to 30s. Null/0 disables it. Body lifetime is governed by stallTimeoutMs. */
   timeoutMs?: number | null;
   signal?: AbortSignal;
@@ -1890,6 +1910,8 @@ export interface FetchSseOptions extends ClientRequestOptions {
    * (`response.ok`), so an HTTP-status failure such as a 500 fires `onError`
    * but not `onOpen` either. This is that signal — "automatic retries are
    * active again", not a promise the next attempt will succeed.
+   *
+   * It also fires when a released stream resumes (see `setSseRelease`).
    */
   onRetry?: () => void;
 }
@@ -2190,7 +2212,7 @@ export async function consumeSseResponse(
   if (!response.body) throw new Error('SSE response body is unavailable');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = '';
+  const splitFrames = createStreamTextSplitter('event');
   const cancelReader = () => {
     void reader.cancel().catch(() => {});
   };
@@ -2200,10 +2222,8 @@ export async function consumeSseResponse(
     while (!signal.aborted) {
       const chunk = await reader.read();
       stopWatchdog.touch();
-      buffer += decoder.decode(chunk.value, { stream: !chunk.done });
-      const frames = buffer.split(/\r?\n\r?\n/);
-      buffer = frames.pop() ?? '';
-      for (const frame of frames) {
+      const text = decoder.decode(chunk.value, { stream: !chunk.done });
+      for (const frame of splitFrames(text)) {
         const result = dispatchSseFrame(frame.split(/\r?\n/), onMessage);
         if (result.accepted) onCheckpoint(result);
       }
@@ -2340,6 +2360,15 @@ export function fetchSSE(
   let wake: (() => void) | null = null;
   let activeAttempt: AbortController | null = null;
   let restartPending = false;
+  const released = () => {
+    const release = getSseRelease();
+    return release === 'all' || (release === 'secondary' && !opts.primary);
+  };
+  let resume: (() => void) | undefined;
+  const removeRelease = subscribeSseRelease(() => {
+    if (released()) activeAttempt?.abort(new StationStreamReleasedError());
+    else resume?.();
+  });
   const retry = () => wake?.();
   const restart = () => {
     if (controller.signal.aborted || restartPending) return;
@@ -2367,6 +2396,16 @@ export function fetchSSE(
         abort();
         break;
       }
+      if (released()) {
+        const gate = waitForWakeOrAbort(controller.signal);
+        resume = gate.wake;
+        await gate.promise;
+        resume = undefined;
+        // Coming back is not a failure: connect now, from a fresh ladder.
+        restartPending = true;
+        if (!controller.signal.aborted && !released()) opts.onRetry?.();
+        continue;
+      }
       if (restartPending) {
         restartPending = false;
         retryDelay = baseRetryDelay;
@@ -2377,6 +2416,8 @@ export function fetchSSE(
       let attemptMessages = 0;
       let attemptOpenedAt: number | undefined;
       let classification: ConnectionRetryClassification | null = null;
+      // Set when the server announced it is ending this stream on purpose.
+      let plannedReconnectMs: number | undefined;
       let accountEnded = false;
       try {
         const headers = { ...(opts.headers ?? {}) };
@@ -2439,6 +2480,12 @@ export function fetchSSE(
           response,
           attemptSignal,
           (message) => {
+            // A transport frame, not the caller's: the stream is about to end
+            // so that it can be decided afresh.
+            if (message.event === SSE_PLANNED_RECONNECT_EVENT) {
+              plannedReconnectMs = plannedReconnectDelayMs(message.data);
+              return false;
+            }
             const accepted = opts.onMessage(message) !== false;
             if (accepted) attemptMessages++;
             return accepted;
@@ -2460,17 +2507,31 @@ export function fetchSSE(
             ? undefined
             : (opts.stallTimeoutMs ?? 75_000),
         );
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && plannedReconnectMs === undefined) {
           throw new Error('SSE stream ended unexpectedly');
         }
       } catch (error) {
+        const { reason } = attemptController.signal;
+        if (
+          !controller.signal.aborted &&
+          reason instanceof StationStreamReleasedError
+        ) {
+          // Updates from here on are missed, so callers owe a catch-up.
+          opts.onError?.(reason);
+          continue;
+        }
+        // An end the server announced, then a cut connection: still planned.
+        const planned =
+          plannedReconnectMs !== undefined &&
+          !controller.signal.aborted &&
+          !restartPending;
         if (!controller.signal.aborted && restartPending) {
           restartPending = false;
           retryDelay = baseRetryDelay;
           retryCount = 0;
           continue;
         }
-        if (!controller.signal.aborted) {
+        if (!controller.signal.aborted && !planned) {
           classification = accountEnded
             ? 'transient'
             : classifySseFailure(error);
@@ -2538,6 +2599,26 @@ export function fetchSSE(
       } finally {
         if (activeAttempt === attemptController) activeAttempt = null;
       }
+      // A planned end: no failure, no backoff. Come back after the delay the
+      // server asked for, from the same `Last-Event-ID`.
+      if (
+        plannedReconnectMs !== undefined &&
+        !controller.signal.aborted &&
+        !restartPending
+      ) {
+        const pause = interruptibleDelay(
+          plannedReconnectMs,
+          controller.signal,
+          plannedReconnectMs,
+        );
+        wake = pause.wake;
+        try {
+          await pause.promise;
+        } finally {
+          wake = null;
+        }
+        continue;
+      }
       if (controller.signal.aborted) break;
       if (restartPending) {
         restartPending = false;
@@ -2603,6 +2684,7 @@ export function fetchSSE(
     try {
       removePageHide?.();
     } finally {
+      removeRelease();
       opts.signal?.removeEventListener('abort', abort);
     }
   });

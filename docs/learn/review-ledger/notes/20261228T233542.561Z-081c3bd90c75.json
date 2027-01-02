@@ -1,0 +1,23 @@
+{
+  "revision": "3a2a0fa1005be72b21b37ff6c38fb68b46a9f15d",
+
+  "notes": [
+    {"path":"docs/design/first-release-automations-inbox.md","note":"Checked the row menu against InboxUpdateRows. Available feedback actions precede Mark done and Snooze until. Both existing 390 px captures on 779540c05a show the order. Those captures used simulated data and submitted no action.","inputs":["docs/design/first-release-automations-inbox.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked getsNotificationPushes, the activity publisher and delivery policy. Android registrations and iOS alert tokens suppress a second card alert. Focus or preferences can suppress the push. A card-only iPhone can still alert. No device receipt or deployment claim.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"CommandPalette opens the legacy notifications route for Review pending approvals. The shell redirects to the Inbox. The label correction leaves shortcut capture and dispatch unchanged.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked job-interrupted classification, per-person snooze and escalation rechecks in the router. Traced a valid native notificationId through agentActivitySessionTarget and openedNotificationRead to markOpened with current authority. A missing ID cannot trigger that read. No live delivery tested.","inputs":["docs/guides/web-push-notifications.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The Web Push and keyboard guide edits concern alert routing, read state and the Inbox destination. They leave the cited subscription generation and Space normalization findings unchanged. No new device or keyboard run.","inputs":["docs/architecture/abstraction-review.md","docs/guides/keyboard-shortcuts.md","docs/guides/web-push-notifications.md"]},
+
+    {"path":"docs/decisions/first-release-ui.md","note":"The menu clarification retains the Mark done vocabulary in the Inbox decision. The optional feedback actions precede it without changing the decision about naming.","inputs":["docs/decisions/first-release-ui.md"]},
+
+    {"path":"docs/design/automations.md","note":"The notification delivery clarification covers routing after selection. The cited webhook sessions remain excluded from the visible session read model. No change to automation scheduling or repair behavior.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/first-release.md","note":"The feedback menu change keeps the Mark done action and the same screen and change index. The first-release vocabulary still describes this action.","inputs":["docs/design/first-release.md","docs/design/first-release-automations-inbox.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Checked slice 4.13 against automations-inbox-13 item 5. The menu still has Mark done and one optional snooze list after the available feedback controls. No change to the scope of the slice.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-automations-inbox.md"]}
+  ]
+}

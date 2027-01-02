@@ -1,11 +1,11 @@
+import { interruptionLine } from '@kontourai/station-contracts/session-attention';
 import { isSupportedTurnProvenanceEnvelope } from '@kontourai/station-contracts/turn-provenance';
 import { EXTENSION_TRANSCRIPT_MARKER_PART_TYPE } from '@kontourai/station-shared/extension-transcript-markers';
 import {
+  interruptedWorkOf,
   SIGNED_IN_AGAIN_CONTINUE_PROMPT,
   stoppedTurnReason,
   TURN_ENGINE_ENDED_CONTINUE_PROMPT,
-  TURN_ENGINE_ENDED_MESSAGE,
-  TURN_INTERRUPTED_MESSAGE,
   turnInterruptedContinueBoundaryId,
 } from '@kontourai/station-shared/runtime-event-projection';
 import type { ChatMessage } from '../../../types';
@@ -120,9 +120,7 @@ export function endedTurnStopDetail(
   // A sentence that a short line stands for is the tooltip, in full, unless
   // the line already says all of it.
   const reason = msg.turnEndedReason?.trim();
-  return reason?.includes(' ') &&
-    reason !== text &&
-    reason !== TURN_INTERRUPTED_MESSAGE
+  return reason?.includes(' ') && reason !== text && !interruptedWorkOf(reason)
     ? { text, title: reason }
     : { text };
 }
@@ -141,12 +139,10 @@ export function interruptionNoticeReason(
 
 /**
  * What the transcript's marker says for an interruption notice, from the
- * reason recovery stored. The two reasons Station writes each get a short
- * label for what happened: its own restart (boot recovery settles a turn
- * whose Station process ended), or the engine ending under a Station that
- * kept running. Any other stored reason is not restated as either: the
- * marker says only that the work was interrupted and keeps the stored text
- * as its folded detail.
+ * reason recovery stored: the words the Inbox, Home and the phone use
+ * (`INTERRUPTION_SENTENCES`). A reason Station does not write is not restated
+ * as one of them: the marker says only that the work was interrupted and keeps
+ * the stored text as its folded detail.
  */
 export function interruptionMarker(reason: string | undefined): {
   label: string;
@@ -154,14 +150,12 @@ export function interruptionMarker(reason: string | undefined): {
   detail?: string;
 } {
   const stored = reason?.trim();
-  if (!stored || stored === TURN_INTERRUPTED_MESSAGE)
-    return { label: 'Interrupted when Station restarted' };
-  if (stored === TURN_ENGINE_ENDED_MESSAGE)
-    return {
-      label: 'Interrupted when the agent exited',
-      note: 'Nothing is running now.',
-    };
-  return { label: 'Interrupted', detail: stored };
+  const work = stored ? interruptedWorkOf(stored) : 'working';
+  if (!work) return { label: 'Interrupted', detail: stored };
+  return {
+    label: interruptionLine(work),
+    ...(work.startsWith('agent') ? { note: 'Nothing is running now.' } : {}),
+  };
 }
 
 /**
@@ -191,7 +185,7 @@ function interruptedContinuationNote(
     // The engine-ended prompt is sent when Station kept running.
     label:
       msg.content?.trim() === TURN_ENGINE_ENDED_CONTINUE_PROMPT
-        ? 'Continued after the agent exited'
+        ? 'Continued after the agent stopped'
         : 'Continued after restart',
     // Station wrote the prompt either way. It says so, and says when it
     // also pressed Continue itself (#4512).
@@ -293,7 +287,7 @@ export function isStationMarkerRow(
 /**
  * Drops the restart notice recovery writes after a turn Station's restart
  * cut off (`[SYSTEM_EVENT] [TURN_INTERRUPTED] …`) when the row just above it
- * already says so: an empty row reads "Stopped / Station restarted mid-turn",
+ * already says so: an empty row reads "Canceled" with the same words below,
  * or a legacy row contains the notice text. Partial answers retain their
  * separate notice without appending recovery text to the answer. A dropped
  * notice's interrupted-turn boundary moves to the row that now says it, so
@@ -302,7 +296,7 @@ export function isStationMarkerRow(
  * The notice is also dropped when the recorded turn right after it is its
  * own continuation: that row's marker ("Continued after restart") states
  * both facts, so the transcript shows one marker, not two. Only a notice
- * with one of Station's two known reasons folds this way; any other stored
+ * with one of Station's own reasons folds this way; any other stored
  * reason keeps its own row.
  */
 export function withoutRepeatedRestartNotice<
@@ -337,7 +331,8 @@ export function withoutRepeatedRestartNotice<
     const repeated =
       notice !== undefined &&
       previous?.role === 'assistant' &&
-      (endedTurnStopDetail(previous)?.text === 'Station restarted mid-turn' ||
+      (endedTurnStopDetail(previous)?.text ===
+        interruptionMarker(notice).label ||
         Boolean(notice.trim() && previous.content?.includes(notice.trim())));
     if (!repeated) {
       kept.push(message);

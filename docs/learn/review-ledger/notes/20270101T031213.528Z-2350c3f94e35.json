@@ -1,0 +1,9 @@
+{
+  "revision": "c28b84b6f286ea0b4d9ac2da32e54f475b707af1",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the new Work map disabled and incompatible messages against the selection behavior and component tests. Neither branch fetches a suggestion.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Work map switch wording and the fallback to the Task list. No change to the ranking or private copy instructions.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx"]}
+  ]
+}

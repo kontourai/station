@@ -21,7 +21,9 @@ import type {
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
+import { ProjectNotFoundError } from '../domain/project-file-transactions.js';
 import { knowledgeStoreRootPathForNamespace } from '../knowledge-store/namespace-compat.js';
+import { vectorsFile } from '../providers/lancedb-provider.js';
 import {
   defaultKnowledgeStorageDir,
   knowledgeVectorNamespace,
@@ -161,10 +163,10 @@ function discoverPreIndexNamespaces(
 }
 
 function preIndexVectorsFile(dataDir: string, vectorNamespace: string): string {
-  return join(dataDir, 'vectordb', vectorNamespace, 'vectors.json');
+  return vectorsFile(join(dataDir, 'vectordb'), vectorNamespace);
 }
 
-/** Read-only parse of the pre-index `vectors.json` flat file — never via `LanceDBProvider`. */
+/** Read-only parse of the pre-index `vectors.json` flat file — never via `LanceDBProvider`'s store. */
 function readPreIndexVectorDocs(
   dataDir: string,
   vectorNamespace: string,
@@ -433,6 +435,10 @@ async function migratePreIndexKnowledgeUnguarded(
         chunksIndexed: outcome.chunksIndexed,
       });
     } catch (error) {
+      // Asked for one Project that was deleted: that is the answer, not a
+      // migration that failed.
+      if (options.projectSlug && error instanceof ProjectNotFoundError)
+        throw error;
       // Per-namespace try/catch (code-review MED-3): one namespace's failure must not
       // discard the report of namespaces that already migrated successfully earlier in
       // this same run.

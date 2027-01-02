@@ -8,6 +8,22 @@ import {
   type ScopeBaseChoice,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import {
+  answerDeviceOwner,
+  answerSignIn,
+  asksWhoseBeforeDeleting,
+  checkStationLogin,
+  DeviceOwnerCard,
+  type FailedOwnerAnswer,
+  LoginOwnerSection,
+  needsOwnerAnswer,
+  notMineQuestion,
+  RemovedDevicesSection,
+  removeSignInName,
+  shownAsQuestionOnly,
+  useStationLoginCheck,
+  waitingForOwner,
+} from '@kontourai/station-connect/device-owner-card';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
   PAIRING_SCOPE_DESCRIPTIONS,
@@ -25,8 +41,11 @@ import {
   StationHttpError,
   useAttentionQuery,
   useFeaturePreviewsQuery,
+  usePairedDeviceInventoryQuery,
+  useSchedulerJobs,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   useContext,
   useId,
@@ -35,7 +54,12 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import {
+  AccountIdentityConflict,
+  isAccountIdentityConflict,
+} from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
@@ -58,7 +82,8 @@ import { DeviceName } from './DeviceName';
 import { DeviceAdminError, useDeviceAdmin } from './device-admin';
 import { NearbyDiscovery } from './NearbyDiscovery';
 import { PendingAccessRequests } from './PendingAccessRequests';
-import { useDevicesWithAccess } from './useStationData';
+import { stationSectionPath } from './station-sections';
+import { devicesWithAccess } from './useStationData';
 import { useThisDeviceId } from './useThisDevice';
 
 /** The four choices the editor offers; the labels and meanings are the Station's. */
@@ -458,7 +483,8 @@ function DeviceEntry({
   const accessText = (
     <>
       {device.kind === 'delegation' && 'Incoming Station · '}
-      {accessLabel(device, effective ?? device.scope)}
+      {waitingForOwner(device) ??
+        accessLabel(device, effective ?? device.scope)}
       {!mobile && shareLoad && (
         <div className="station-devices__share">
           <span aria-hidden="true">Share machine load</span>
@@ -498,7 +524,8 @@ function DeviceEntry({
           Rename
         </Button>
       )}
-      {mayChange && (
+      {/* “Not mine” above removes it; what it may do is asked after the answer. */}
+      {mayChange && !needsOwnerAnswer(device) && (
         <Button
           ref={trigger}
           variant="secondary"
@@ -630,8 +657,12 @@ export function StationDevices() {
 }
 
 /** A first answer still on its way. A failed or paused read holds nothing. */
-function arriving(read: { isLoading: boolean; failureCount: number }) {
-  return read.isLoading && read.failureCount === 0;
+function arriving(read: {
+  isLoading: boolean;
+  failureCount: number;
+  isFetched: boolean;
+}) {
+  return read.isLoading && read.failureCount === 0 && !read.isFetched;
 }
 
 function DeviceInventory({
@@ -639,11 +670,13 @@ function DeviceInventory({
 }: {
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
 }) {
-  const request = useSyncExternalStore(
+  const search = useSyncExternalStore(
     navigationStore.subscribe,
-    () => new URLSearchParams(window.location.search).get('request'),
-    () => null,
+    () => window.location.search,
+    () => '',
   );
+  const params = new URLSearchParams(search);
+  const request = params.get('request');
   const isMobile = useIsMobile();
   const section = useRef<HTMLDivElement>(null);
   const [narrow, setNarrow] = useState(false);
@@ -658,8 +691,28 @@ function DeviceInventory({
     return () => observer.disconnect();
   }, []);
   const cards = isMobile || narrow;
-  const { query, devices } = useDevicesWithAccess(scope);
+  const query = usePairedDeviceInventoryQuery(scope);
+  const devices = query.data
+    ? devicesWithAccess(query.data.devices)
+    : undefined;
+  const client = useQueryClient();
+  const [failedAnswer, setFailedAnswer] = useState<FailedOwnerAnswer>();
   const people = useStationPeopleQuery();
+  // Only for the number at a removed device; the list never waits for it.
+  const { data: jobs } = useSchedulerJobs(undefined, undefined, {
+    apiBase: scope.apiBase,
+    requestScope: scope,
+  });
+  const stoppedAutomations = (device: PairedDevice) =>
+    jobs?.filter(
+      (job) =>
+        job.enabled &&
+        job.wontRun &&
+        job.createdBy?.userId === `human:device:${device.id}`,
+    ).length;
+  const [takenBack, setTakenBack] = useState<
+    ReadonlyMap<string, number | undefined>
+  >(new Map());
   // Requests sit above the devices and people add a line to each. Wait for
   // both, so neither moves a device's buttons as someone reaches for them.
   const attention = useAttentionQuery(scope.apiBase);
@@ -674,7 +727,11 @@ function DeviceInventory({
   const [renaming, setRenaming] = useState<{ id: string; name: string } | null>(
     null,
   );
-  const [confirmRemove, setConfirmRemove] = useState<PairedDevice | null>(null);
+  const [removal, setRemoval] = useState<{
+    device: PairedDevice;
+    fromOwnerCard?: boolean;
+  } | null>(null);
+  const confirmRemove = removal?.device ?? null;
   const canContinueEdit =
     !editing ||
     devices?.some(
@@ -683,7 +740,7 @@ function DeviceInventory({
   useLayoutEffect(() => {
     if (canContinueEdit) return;
     setEditing(null);
-    setConfirmRemove(null);
+    setRemoval(null);
   }, [canContinueEdit]);
   const [busy, setBusy] = useState<string | null>(null);
   const [problems, setProblems] = useState<Record<string, string>>({});
@@ -698,13 +755,47 @@ function DeviceInventory({
       return message === null ? rest : { ...rest, [id]: message };
     });
 
+  const check = useStationLoginCheck(async () => {
+    const login = await checkStationLogin(admin.request);
+    if (scope.isCurrent()) void client.invalidateQueries();
+    return login;
+  });
+
+  async function answer(
+    failure: FailedOwnerAnswer,
+    send: () => Promise<Response>,
+  ) {
+    setBusy(failure.id);
+    setFailedAnswer(undefined);
+    try {
+      const response = await send();
+      if (!response.ok) setFailedAnswer(failure);
+    } catch {
+      setFailedAnswer(failure);
+    } finally {
+      if (scope.isCurrent()) await client.invalidateQueries();
+      setBusy(null);
+    }
+  }
+
   async function act(
     device: PairedDevice,
     work: () => Promise<Response>,
     what: 'rename' | 'access' | 'remove' | 'share',
     attemptedName = '',
   ): Promise<boolean> {
-    setProblem(device.id, null);
+    function report(message: string | null) {
+      if (what === 'remove' && removal?.fromOwnerCard) {
+        setFailedAnswer(
+          message
+            ? { id: device.id, decision: 'remove', text: message }
+            : undefined,
+        );
+      } else {
+        setProblem(device.id, message);
+      }
+    }
+    report(null);
     setBusy(device.id);
     try {
       const response = await work();
@@ -720,8 +811,7 @@ function DeviceInventory({
           scope.isCurrent()
         )
           await query.refetch();
-        setProblem(
-          device.id,
+        report(
           changeFailure(
             response.status,
             typeof body?.error === 'string' ? body.error : undefined,
@@ -740,8 +830,7 @@ function DeviceInventory({
       }
       return true;
     } catch (error) {
-      setProblem(
-        device.id,
+      report(
         error instanceof DeviceAdminError
           ? error.message
           : describeStationFailure(error).body,
@@ -804,13 +893,24 @@ function DeviceInventory({
         }),
       'remove',
     ).then((done) => {
-      setConfirmRemove(null);
+      setRemoval(null);
       if (done)
         setEditing((current) => (current?.id === device.id ? null : current));
     });
 
+  // A device whose question stands above the list has no access to list yet.
+  const listed =
+    devices?.filter((device) => !shownAsQuestionOnly(device)) ?? [];
   let body: React.ReactNode;
   if (loading) body = <SkeletonList count={3} label="Loading devices" />;
+  else if (isAccountIdentityConflict(query.error))
+    body = (
+      <AccountIdentityConflict
+        apiBase={scope.apiBase}
+        cause={query.error}
+        onRecovered={() => void query.refetch()}
+      />
+    );
   else if (
     query.error instanceof StationHttpError &&
     query.error.status === 403
@@ -848,9 +948,16 @@ function DeviceInventory({
         description="Connect a phone, browser or CLI."
       />
     );
+  else if (listed.length === 0)
+    body = (
+      <Empty
+        variant="compact"
+        label="Devices appear here once you answer for them"
+      />
+    );
   else {
     const columns = showPerson ? 5 : 4;
-    const entries = devices.map((device) => (
+    const entries = listed.map((device) => (
       <DeviceEntry
         key={device.id}
         device={device}
@@ -884,7 +991,7 @@ function DeviceInventory({
         }}
         onSave={(scope, expected) => void save(device, scope, expected)}
         onRename={(name) => rename(device, name)}
-        onRemove={() => setConfirmRemove(device)}
+        onRemove={() => setRemoval({ device })}
         onShareLoad={(shared) => void shareLoad(device, shared)}
       />
     ));
@@ -919,6 +1026,25 @@ function DeviceInventory({
     hasLocalStationForProfile(platform) && !managedRemoteClientsLimit;
   const removingThisDevice =
     confirmRemove !== null && confirmRemove.id === thisDeviceId;
+  const waiting = (kind: 'automations-held' | 'access-tokens-waiting') =>
+    attention.data?.items.find((item) => item.kind === kind);
+  const heldAutomations = waiting('automations-held');
+  const heldTokens = waiting('access-tokens-waiting');
+  // Nobody has answered for it, and no sign-in can: this is "Not mine".
+  const refusing =
+    confirmRemove !== null &&
+    !removingThisDevice &&
+    needsOwnerAnswer(confirmRemove) &&
+    asksWhoseBeforeDeleting({ ...confirmRemove, revokedAt: now })
+      ? notMineQuestion(confirmRemove.name, {
+          devices: devices?.some(
+            (device) =>
+              device.id !== confirmRemove.id && needsOwnerAnswer(device),
+          ),
+          automations: heldAutomations !== undefined,
+          tokens: heldTokens !== undefined,
+        })
+      : null;
   return (
     <div ref={section} className="station-section">
       <PageCreateAction
@@ -929,7 +1055,110 @@ function DeviceInventory({
         onClick={() => openConnectionsModal({ mode: 'pair-host' })}
       />
       <PendingAccessRequests focusRequest={request} />
+      {!loading &&
+        !query.isError &&
+        devices
+          ?.filter(needsOwnerAnswer)
+          .map((device) => (
+            <DeviceOwnerCard
+              key={device.id}
+              device={device}
+              busy={busy !== null}
+              destination={
+                query.data?.loginAnswers?.length
+                  ? 'You can change this under Tailscale sign-ins below.'
+                  : undefined
+              }
+              failed={failedAnswer}
+              onDismiss={() => setFailedAnswer(undefined)}
+              onRemove={(device) => setRemoval({ device, fromOwnerCard: true })}
+              onAnswer={(decision) =>
+                void answer({ id: device.id, decision }, () =>
+                  answerDeviceOwner(admin.request, device.id, decision),
+                )
+              }
+            />
+          ))}
+      {!loading &&
+        !query.isError &&
+        devices
+          ?.filter(
+            (device) =>
+              device.ownerConfirmation !== undefined &&
+              device.revokedAt === null &&
+              !needsOwnerAnswer(device),
+          )
+          .map((device) => (
+            // Nobody may answer from here: say where it can be done.
+            <p key={`waiting-${device.id}`} className="station-devices__note">
+              {`“${device.name}” isn’t confirmed yet. If it’s the Station owner’s, they can confirm it on Station’s computer.`}
+            </p>
+          ))}
+      {!loading && !query.isError && devices && (
+        <LoginOwnerSection
+          answers={query.data?.loginAnswers}
+          stationLogin={query.data?.stationLogin}
+          check={check}
+          focus={params.get('section') === 'tailscale-sign-ins'}
+          devices={devices}
+          busy={busy !== null}
+          failed={failedAnswer}
+          onDismiss={() => setFailedAnswer(undefined)}
+          onAnswer={(login, decision) =>
+            void answer({ id: login, decision }, () =>
+              answerSignIn(admin.request, login, decision),
+            )
+          }
+          onRemoveName={(login) =>
+            void answer({ id: login, decision: 'remove' }, () =>
+              removeSignInName(admin.request, login),
+            )
+          }
+          onRemove={(device) => setRemoval({ device })}
+        />
+      )}
       {body}
+      {!loading && !query.isError && query.data && (
+        <RemovedDevicesSection
+          devices={query.data.devices}
+          busy={busy !== null}
+          failed={failedAnswer}
+          onDismiss={() => setFailedAnswer(undefined)}
+          takenBack={takenBack}
+          heldAutomations={stoppedAutomations}
+          stillHeld={
+            // Only from the read after the answer: before it, what the answer
+            // itself starts again still counts as waiting.
+            busy === null && (heldAutomations || heldTokens) ? (
+              <p className="station-connect-row__meta">
+                Still on hold:{' '}
+                {heldAutomations && (
+                  <InlineLink to={heldAutomations.openHref ?? '/automations'}>
+                    other automations
+                  </InlineLink>
+                )}
+                {heldAutomations && heldTokens && ' and '}
+                {heldTokens && (
+                  <InlineLink
+                    to={heldTokens.openHref ?? stationSectionPath('people')}
+                  >
+                    access tokens
+                  </InlineLink>
+                )}
+                .
+              </p>
+            ) : undefined
+          }
+          onMine={(device) => {
+            setTakenBack((before) =>
+              new Map(before).set(device.id, stoppedAutomations(device)),
+            );
+            void answer({ id: device.id, decision: 'mine' }, () =>
+              answerDeviceOwner(admin.request, device.id, 'mine'),
+            );
+          }}
+        />
+      )}
       {!loading && !query.isError && devices && devices.length > 0 ? (
         <p className="station-devices__footnote">
           If prompted, confirm the access change with your passkey.
@@ -948,30 +1177,33 @@ function DeviceInventory({
         title={
           confirmRemove?.kind === 'delegation'
             ? `Revoke access for ${confirmRemove.name}?`
-            : confirmRemove
-              ? `Remove ${confirmRemove.name}?`
-              : 'Remove?'
+            : (refusing?.title ??
+              (confirmRemove ? `Remove ${confirmRemove.name}?` : 'Remove?'))
         }
         message={
           confirmRemove?.kind === 'delegation'
             ? `${confirmRemove.name} loses this grant on ${stationName} immediately. Running work may continue, and the sending Station keeps its saved connection.`
-            : confirmRemove
-              ? removingThisDevice
-                ? `${currentDeviceNoun().sentenceStart} loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
-                : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
-              : ''
+            : refusing
+              ? refusing.message
+              : confirmRemove
+                ? removingThisDevice
+                  ? `${currentDeviceNoun().sentenceStart} loses access to ${stationName} immediately. To use it here again you will need a new sign-in link or code.`
+                  : `${confirmRemove.name} loses access to ${stationName} immediately. It can connect again later.`
+                : ''
         }
         confirmLabel={
           confirmRemove?.kind === 'delegation'
             ? 'Revoke access'
-            : PAIRING_LABELS.removeDevice
+            : refusing
+              ? 'Not mine'
+              : PAIRING_LABELS.removeDevice
         }
         variant="danger"
         // The same bottom sheet "Confirm it's you" uses on a phone.
         overlayClassName="responsive-sheet"
         pending={busy !== null}
         onConfirm={() => confirmRemove && void remove(confirmRemove)}
-        onCancel={() => setConfirmRemove(null)}
+        onCancel={() => setRemoval(null)}
       />
       {admin.review ? (
         <ConfirmWithPasskey

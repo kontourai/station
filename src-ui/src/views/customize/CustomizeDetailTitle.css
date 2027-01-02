@@ -1,17 +1,30 @@
 /* The page title: the mark, the name, then its state and tag on the same line. */
-.customize-detail-title {
+.customize-detail-title,
+.customize-detail-title__text {
+  --title-mark: 2.25rem;
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2) var(--k-space-3);
+}
+/* A long name takes a second line beside its mark, never one below it. The
+   mark stands at the name's first line, whatever follows on the next ones. */
+.customize-detail-title {
+  align-items: flex-start;
+}
+.customize-detail-title__text {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  padding-block-start: max(0px, (var(--title-mark) - 1lh) / 2);
 }
 
 .customize-detail-title__tile {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
-  inline-size: 2.25rem;
-  block-size: 2.25rem;
+  inline-size: var(--title-mark);
+  block-size: var(--title-mark);
+  margin-block-start: max(0px, (1lh - var(--title-mark)) / 2);
   border: var(--k-border-thin) solid var(--k-line);
   border-radius: var(--k-radius-md);
   background: var(--k-panel);

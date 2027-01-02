@@ -1,8 +1,10 @@
 /** Conversation-owned input: persist before claiming, and never replay an uncertain handoff. */
+
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
   type ConversationKeyInspection,
+  conversationKeyDecision,
   type InboxCancelResult,
   type InboxEntryRecord,
   type InboxSubmitResult,
@@ -23,17 +25,21 @@ import {
 import {
   CHAT_FILE_MIME_TYPES,
   CHAT_IMAGE_MIME_TYPES,
+  type ChatAttachmentKind,
   QUEUED_ATTACHMENT_UNAVAILABLE_CODE,
   type QueuedChatAttachmentDescriptor,
 } from '@kontourai/station-contracts/chat-attachment';
 import {
   type ClientOrigin,
   isClientOrigin,
+  storableClientOrigin,
+  UNKNOWN_CLIENT_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
 import type { ExecutionModelRequest } from '@kontourai/station-contracts/execution-target';
 import {
   AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
+  ENGINE_NO_ANSWER_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
 } from '@kontourai/station-contracts/execution-target';
@@ -41,6 +47,11 @@ import type {
   ConversationInboxEntry,
   ConversationInboxEntryState,
   TurnDeliveryOutcome,
+} from '@kontourai/station-contracts/orchestration';
+import {
+  CONTINUATION_UNCONFIRMED_CODE,
+  isBlockedContinuation,
+  unconfirmedStartMessage,
 } from '@kontourai/station-contracts/orchestration';
 import {
   isPrincipalRef,
@@ -52,25 +63,40 @@ import {
   ATTACHMENT_LIMIT_REACHED_CODE,
   CLIENT_TURN_IN_FLIGHT_CODE,
   CLIENT_TURN_INPUT_CONFLICT_CODE,
+  CLIENT_TURN_INPUT_UNSUPPORTED_CODE,
   ENGINE_SIGN_IN_REQUIRED_CODE,
   errorCodeOf,
+  INBOX_KEY_CONFLICT_CODE,
   isSteerConflictCode,
   MEMORY_CONTINUATION_CLIENT_TURN_PREFIX,
   MODEL_NOT_ADVERTISED_CODE,
   MUSE_TURN_SLOT_RELEASING_CODE,
-  PROVIDER_SESSION_START_FAILED_CODE,
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
 } from '@kontourai/station-contracts/provider';
+import {
+  FEATURE_PREVIEW_DISABLED_CODE,
+  type ProviderFailureKind,
+} from '@kontourai/station-contracts/provider-failure';
 import {
   isProviderTriggeredTurn,
   TURN_DISPATCH_ORIGINS,
   type TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
-import { ClientTurnInputConflictError } from '../../providers/adapter-shape.js';
+import {
+  ClientTurnInputConflictError,
+  SendTurnRefusedError,
+} from '../../providers/adapter-shape.js';
+import {
+  ProviderRefusalError,
+  providerFailureForCode,
+} from '../../providers/provider-failure.js';
 import { errorMessage } from '../../utils/error-message.js';
+import { sameOwner } from '../identity/operator-owner.js';
 import { WORKTREE_UNAVAILABLE_CODE } from '../projects/worktree-provisioning-service.js';
+import { whoMayGoOnRefusal } from './coding-engine-for-others.js';
+import type { UnreachableConnection } from './offered-models.js';
 import {
   type PostToolSteerInput,
   registerPostToolInbox,
@@ -79,13 +105,24 @@ import {
   activeTurnIdForEvents,
   turnIdentityAnchorForEvents,
 } from './session-lifecycle-service.js';
-import type { StartOwnerAttribution } from './session-owner-attribution.js';
+import {
+  isStartOwnerAttribution,
+  type StartOwnerAttribution,
+  UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+  VERIFIED_NARROWED_OWNER_ATTRIBUTION,
+} from './session-owner-attribution.js';
 import {
   evaluateSessionWait,
   type SessionTurnWaitPorts,
   type SessionWaitFoldEvent,
 } from './session-turn-wait.js';
+import {
+  SOMEBODY_ELSES_PART_CODE,
+  SOMEBODY_ELSES_PART_COPY,
+  SomebodyElsesPartError,
+} from './somebody-elses-part.js';
 import type { SqliteDatabase } from './sqlite-database.js';
+import { whoStartsNow } from './who-starts-now.js';
 
 /** The inbox is the only machine this kernel storage keeps. */
 const THREAD_INBOX_KERNEL_TABLES: SqliteKernelTables = {
@@ -132,11 +169,12 @@ const TRIGGER_METHODS: ReadonlySet<string> = new Set([
 
 /**
  * Refusals that say only "not now": nothing was sent, and the same send
- * succeeds once the Session is free, or once Station has read its Agents
- * again. The entry goes back to the queue.
+ * succeeds once the Session is free, once Station has read its Agents again,
+ * or once the engine answers. The entry goes back to the queue.
  */
 const BUSY_REFUSAL_CODES: ReadonlySet<string> = new Set([
   AGENTS_REFRESHING_CODE,
+  ENGINE_NO_ANSWER_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
   PROVIDER_SESSION_STARTING_CODE,
   MUSE_TURN_SLOT_RELEASING_CODE,
@@ -146,12 +184,35 @@ const BUSY_REFUSAL_CODES: ReadonlySet<string> = new Set([
 
 /** Delays of the bounded re-checks after a busy wait or a held key. */
 const RETRY_DELAYS_MS = [2_000, 10_000, 30_000, 120_000] as const;
+/** How often a queue held for a model asks whether the model is back. */
+const HELD_CHECK_MS = 120_000;
+/** The same where the list is one quick request, for the first minutes. */
+const HELD_QUICK_CHECK_MS = 15_000;
+const HELD_QUICK_CHECKS = 20;
+/** A short dropout, such as a provider starting again, is over by then. */
+const SILENT_SECOND_TRY_MS = 2_500;
+
+/**
+ * An engine's list starts its program, so that is asked seldom. A connection's
+ * own list is one request: a model somebody is just putting back is seen soon,
+ * and one that stays away is not asked for all day.
+ */
+export const heldCheckDelay = (quickList: boolean, asked: number): number =>
+  quickList && asked < HELD_QUICK_CHECKS ? HELD_QUICK_CHECK_MS : HELD_CHECK_MS;
 
 /** Who sent a queued follow-up, as the route resolved them. */
 export interface ThreadInboxActor {
   readonly userId: string;
   readonly principal?: PrincipalRef;
   readonly ownerAttribution?: StartOwnerAttribution;
+  /**
+   * Owner decision RD-1: Station sends this entry for work a paired device
+   * without owner standing queued or scheduled (a scheduled Automation's
+   * creator), so its turn runs without the operator's elevated agent powers.
+   * A person's own follow-up says it in its persisted `clientOrigin`. Written
+   * only by server code.
+   */
+  readonly standing?: 'narrowed';
 }
 
 /**
@@ -183,6 +244,192 @@ function isInboxSteerTarget(value: unknown): value is InboxSteerTarget {
   );
 }
 
+/**
+ * The client origin an entry's placement sends with: the sender's persisted
+ * origin, or Station's unknown one, narrowed (RD-1) when the entry records
+ * work a paired device without owner standing queued or scheduled. A
+ * person's own origin keeps its device standing as stamped.
+ */
+export function inboxEntryClientOrigin(
+  payload: ThreadInboxPayload,
+  /**
+   * Whether an origin may use full access now (`originMayUseFullAccess`).
+   * Given, an entry somebody edited sends as the first editor who may not:
+   * full access applies only if its sender and every editor may use it.
+   */
+  mayUseFullAccess?: (origin: ClientOrigin) => boolean,
+): ClientOrigin {
+  if (mayUseFullAccess && payload.editors?.length) {
+    const blocked = payload.editors.find((editor) => {
+      try {
+        return !mayUseFullAccess(editor);
+      } catch {
+        return true;
+      }
+    });
+    if (blocked) return blocked;
+  }
+  const origin = payload.clientOrigin ?? UNKNOWN_CLIENT_ORIGIN;
+  if (payload.actor.standing !== 'narrowed') return origin;
+  if (origin.actor.kind === 'device')
+    return { ...origin, actor: { ...origin.actor, standing: 'narrowed' } };
+  // An entry a narrowed device edited sends as that device: its words.
+  const editor = [...(payload.editors ?? [])].reverse().find(originIsNarrowed);
+  if (editor) return editor;
+  return { ...origin, actor: { kind: 'internal', standing: 'narrowed' } };
+}
+
+function originIsNarrowed(origin: ClientOrigin): boolean {
+  return (origin.actor as { standing?: unknown }).standing === 'narrowed';
+}
+
+/**
+ * A payload as it is stored: its origin in the shape every Station version
+ * reads (`storableClientOrigin`). A narrowed standing it carried moves to the
+ * entry's actor, where {@link inboxEntryClientOrigin} puts it back on send and
+ * an older Station ignores it.
+ */
+export function storableInboxPayload<T extends ThreadInboxPayload>(
+  payload: T,
+): T {
+  if (!payload.clientOrigin) return payload;
+  const stored = storableClientOrigin(payload.clientOrigin);
+  if (!stored.standing) return payload;
+  return {
+    ...payload,
+    clientOrigin: stored.origin,
+    actor:
+      stored.standing.standing === 'narrowed'
+        ? { ...payload.actor, standing: 'narrowed' as const }
+        : payload.actor,
+  };
+}
+
+/**
+ * RD-1: an entry with `editor` recorded among its editors (once each). A
+ * narrowed editor (or none known: Station cannot say who changed it) narrows
+ * the entry; nothing an editor does widens it again.
+ */
+function withEditor(
+  payload: ThreadInboxPayload,
+  editor: ClientOrigin | undefined,
+): ThreadInboxPayload {
+  const stamped = editor ?? UNKNOWN_CLIENT_ORIGIN;
+  const known = JSON.stringify(stamped);
+  // Last: whoever changed it, or passed it on, is the one who is there now.
+  const editors = [
+    ...(payload.editors ?? []).filter((one) => JSON.stringify(one) !== known),
+    stamped,
+  ];
+  const narrows = editor === undefined || originIsNarrowed(stamped);
+  return {
+    ...payload,
+    editors,
+    ...(narrows
+      ? { actor: { ...payload.actor, standing: 'narrowed' as const } }
+      : {}),
+  };
+}
+
+/** Whose device is asked only what a live message is asked. */
+type InPerson = 'nobody' | 'last-writer' | 'everybody';
+
+/** Everybody whose words a message holds: who queued it, then who changed it. */
+export function writersOf(
+  payload: Pick<ThreadInboxPayload, 'actor' | 'clientOrigin' | 'editors'>,
+): readonly ClientOrigin[] {
+  const sender = payload.clientOrigin ?? UNKNOWN_CLIENT_ORIGIN;
+  return [
+    payload.actor.standing === 'narrowed' && sender.actor.kind === 'device'
+      ? { ...sender, actor: { ...sender.actor, standing: 'narrowed' } }
+      : sender,
+    ...(payload.editors ?? []),
+  ];
+}
+
+/** Of two people's words in one message the stricter mark stays. */
+function stricterAttribution(
+  ...marks: (StartOwnerAttribution | undefined)[]
+): StartOwnerAttribution | undefined {
+  const strictest: readonly StartOwnerAttribution[] = [
+    UNATTRIBUTED_AGENT_OWNER_ATTRIBUTION,
+    VERIFIED_NARROWED_OWNER_ATTRIBUTION,
+  ];
+  return strictest.find((mark) => marks.includes(mark)) ?? marks.find(Boolean);
+}
+
+/**
+ * Where each field comes from when somebody passes a waiting message on
+ * (`passedOn`). Pressing never makes words one's own: what belongs to the words,
+ * and every limit on them, is the waiting message's. The press brings only
+ * where and how it goes on now. A new field fails here until it is placed.
+ *
+ * Full access, confinement, folder and engine aren't kept on a message: they
+ * are decided when it is sent, by asking everybody on record.
+ */
+const PASSED_ON = {
+  // The words, and what was sent with them.
+  message: 'waiting',
+  attachments: 'waiting',
+  ambientContext: 'waiting',
+  model: 'waiting',
+  offeredModel: 'waiting',
+  // Who wrote them, and whether anybody typed them.
+  clientOrigin: 'waiting',
+  authoredBy: 'waiting',
+  // What caused them: an automation's stay an automation's.
+  dispatchOrigin: 'waiting',
+  serverAutomationIntentId: 'waiting',
+  automaticBackground: 'waiting',
+  // The key, the turn and the Session it goes to now.
+  inputDigest: 'press',
+  expectedHead: 'press',
+  expectedInboxSessionId: 'press',
+  steerTarget: 'press',
+  // What held it back in the queue ends with the press: it goes to the turn
+  // that runs now, on that turn's model and connection.
+  heldModel: 'press',
+  heldConnection: 'press',
+  // The presser's person, who is the sender's (`sameOwner`), with the stricter
+  // limits of the two; and everybody who changed it, then the presser.
+  actor: 'both',
+  editors: 'both',
+} as const satisfies Record<
+  keyof ThreadInboxPayload,
+  'waiting' | 'press' | 'both'
+>;
+
+/** `waiting` as somebody passes it on who isn't its sender, or is again. */
+function passedOn(
+  waiting: ThreadInboxPayload,
+  pressed: ThreadInboxPayload,
+): ThreadInboxPayload {
+  const ownerAttribution = stricterAttribution(
+    waiting.actor.ownerAttribution,
+    pressed.actor.ownerAttribution,
+  );
+  const only = (payload: ThreadInboxPayload, source: 'waiting' | 'press') =>
+    Object.fromEntries(
+      Object.entries(payload).filter(
+        ([field]) => PASSED_ON[field as keyof typeof PASSED_ON] === source,
+      ),
+    );
+  return withEditor(
+    {
+      ...only(pressed, 'press'),
+      ...only(waiting, 'waiting'),
+      message: waiting.message,
+      actor: {
+        ...pressed.actor,
+        ...(ownerAttribution ? { ownerAttribution } : {}),
+        ...(waiting.actor.standing ? { standing: waiting.actor.standing } : {}),
+      },
+      ...(waiting.editors ? { editors: waiting.editors } : {}),
+    },
+    pressed.clientOrigin,
+  );
+}
+
 /** What a queued follow-up sends: the continuation's input, and its sender. */
 export interface ThreadInboxPayload {
   readonly message: string;
@@ -210,12 +457,40 @@ export interface ThreadInboxPayload {
   readonly actor: ThreadInboxActor;
   readonly clientOrigin?: ClientOrigin;
   /**
+   * RD-1: who changed `message` after it was queued, in the order they did,
+   * as the server stamped each. A narrowed editor narrows the entry
+   * (`actor.standing`) and its words send as that editor; full access asks
+   * every one of them as well as the sender.
+   */
+  readonly editors?: readonly ClientOrigin[];
+  /**
    * #4827: a person typed `message` into one of Station's clients, as the
    * composer route that queued it proved (`personTypedRequest`). Written
    * only by those routes, never copied from a request; placement forwards
-   * it so the turn is stamped `authoredBy: 'person'`.
+   * it so the turn is stamped `authoredBy: 'person'`. It says who wrote the
+   * words: whoever passes the message on neither gives nor takes it, and a
+   * change nobody typed ends it.
    */
   readonly authoredBy?: 'person';
+  /**
+   * The model named here was on the engine's own list after this message was
+   * queued. Only such a message can be held: a name its sender typed, or one
+   * a custom endpoint accepts without listing it, is sent whatever the list
+   * says.
+   */
+  readonly offeredModel?: string;
+  /**
+   * The model the engine clearly does not offer, so this message was not
+   * sent on it. The entry stays first and is not attempted again until its
+   * sender picks a model (`chooseQueuedModel`) or removes it. Only a message
+   * a person queued is held; any other sender's is refused.
+   */
+  readonly heldModel?: string;
+  /**
+   * The connection this message runs on, by name, that nobody answers at.
+   * Nothing was sent; it goes by itself once the connection answers.
+   */
+  readonly heldConnection?: string;
 }
 
 /**
@@ -440,18 +715,61 @@ export function decodePayload(raw: string): ThreadInboxPayload | undefined {
       ...(isPrincipalRef(actor.principal)
         ? { principal: actor.principal }
         : {}),
-      // Only the two values a start knows; anything else replays as none,
+      // Only the values a start knows; anything else replays as none,
       // which the start then reads as no stronger than unattributed.
-      ...(attribution === 'verified-bound' ||
-      attribution === 'unattributed-agent'
-        ? { ownerAttribution: attribution as StartOwnerAttribution }
+      ...(isStartOwnerAttribution(attribution)
+        ? { ownerAttribution: attribution }
+        : {}),
+      // RD-1: work a narrowed device queued keeps that standing.
+      ...(actor.standing === 'narrowed' ||
+      (Array.isArray(value.editors) && !value.editors.every(isClientOrigin))
+        ? { standing: 'narrowed' as const }
         : {}),
     },
     ...(isClientOrigin(value.clientOrigin)
       ? { clientOrigin: value.clientOrigin }
       : {}),
+    ...(Array.isArray(value.editors) && value.editors.length > 0
+      ? {
+          // One that can't be read is still somebody.
+          editors: value.editors.map((editor) =>
+            isClientOrigin(editor) ? editor : UNKNOWN_CLIENT_ORIGIN,
+          ),
+        }
+      : {}),
     ...(value.authoredBy === 'person' ? { authoredBy: 'person' as const } : {}),
+    ...(typeof value.offeredModel === 'string' && value.offeredModel
+      ? { offeredModel: value.offeredModel }
+      : {}),
+    ...(typeof value.heldModel === 'string' && value.heldModel
+      ? { heldModel: value.heldModel }
+      : {}),
+    ...(typeof value.heldConnection === 'string' && value.heldConnection
+      ? { heldConnection: value.heldConnection }
+      : {}),
   };
+}
+
+function personalFollowUp(
+  entry: InboxEntryRecord,
+  payload: ThreadInboxPayload,
+) {
+  return (
+    entry.kind === 'follow-up' &&
+    !payload.automaticBackground &&
+    !payload.serverAutomationIntentId &&
+    !payload.dispatchOrigin &&
+    payload.clientOrigin?.actor.kind !== 'internal'
+  );
+}
+
+/** What one person's conversation holds of theirs that was not sent. */
+export interface NotSentMessages {
+  conversationId: string;
+  clientTurnIds: string[];
+  /** When the first and the newest of them were given up. */
+  firstAt: string;
+  lastAt: string;
 }
 
 /** Existing FIFO acceptance, returned only after the caller's read/send checks. */
@@ -472,7 +790,32 @@ interface PlacementOutcome {
   readonly reasonCode?: string;
   /** A fixed, user-facing message; never raw error text. */
   readonly reason?: string;
+  readonly unsupportedAttachmentKinds?: ChatAttachmentKind[];
 }
+
+// Only the two public attachment kinds can cross from a refusal into the inbox.
+function unsupportedKindsOf(
+  value: unknown,
+): Pick<PlacementOutcome, 'unsupportedAttachmentKinds'> {
+  const kinds = (value as PlacementOutcome | null)?.unsupportedAttachmentKinds;
+  if (!Array.isArray(kinds)) return {};
+  const known = (['image', 'file'] as const).filter((kind) =>
+    kinds.includes(kind),
+  );
+  return known.length ? { unsupportedAttachmentKinds: known } : {};
+}
+
+const WAITING_FOR_DEVICE = {
+  reasonCode: 'device_waiting',
+  reason:
+    'Waiting for the owner to answer about the device or token that queued or changed this message.',
+};
+/** The same wait while this computer's own Tailscale login isn't known yet. */
+const WAITING_FOR_OWN_LOGIN = {
+  reasonCode: 'own_login_waiting',
+  reason:
+    'Waiting until Station knows whose device or token queued or changed this message. The owner can turn on Tailscale on Station’s computer, or answer under “Needs you”.',
+};
 
 function decodeOutcome(raw: string | null): PlacementOutcome {
   if (!raw) return {};
@@ -487,6 +830,7 @@ function decodeOutcome(raw: string | null): PlacementOutcome {
         ? { reasonCode: parsed.reasonCode }
         : {}),
       ...(typeof parsed.reason === 'string' ? { reason: parsed.reason } : {}),
+      ...unsupportedKindsOf(parsed),
     };
   } catch {
     return {};
@@ -550,6 +894,15 @@ function projectThreadInboxEntry(
     kind: entry.kind,
     ...(payload?.expectedHead ? { expectedHead: payload.expectedHead } : {}),
     state: PUBLIC_STATE[entry.state],
+    ...(MAY_STILL_SEND.has(entry.state) && payload?.model?.override
+      ? { model: payload.model.override }
+      : {}),
+    ...(entry.state === 'queued' && payload?.heldModel
+      ? { heldModel: payload.heldModel }
+      : {}),
+    ...(entry.state === 'queued' && payload?.heldConnection
+      ? { heldConnection: payload.heldConnection }
+      : {}),
     ...(position !== undefined ? { position } : {}),
     message: payload?.message ?? '',
     // Descriptors only: the blob reference stays on the Station.
@@ -571,6 +924,9 @@ function projectThreadInboxEntry(
     ...(sessionId ? { sessionId } : {}),
     ...(outcome.reasonCode ? { reasonCode: outcome.reasonCode } : {}),
     ...(outcome.reason ? { reason: outcome.reason } : {}),
+    ...(outcome.unsupportedAttachmentKinds
+      ? { unsupportedAttachmentKinds: outcome.unsupportedAttachmentKinds }
+      : {}),
   };
 }
 
@@ -583,6 +939,13 @@ const MAY_STILL_SEND: ReadonlySet<InboxEntryRecord['state']> = new Set([
   'placing',
   'unconfirmed',
 ]);
+
+/** The model the queue's first entry is held on. */
+function heldModelOf(head: InboxEntryRecord | undefined): string | undefined {
+  return head?.state === 'queued'
+    ? decodePayload(head.payload)?.heldModel
+    : undefined;
+}
 
 /** Positions (1 = next) of the follow-ups still waiting, by key. */
 function waitingPositions(
@@ -638,11 +1001,14 @@ export function createSqliteThreadInboxStore(
       onChanged?.(command.inboxId);
     return result as KernelResults[C['type']];
   };
-  const writeShared = <T>(write: () => T): T => {
+  const inTransaction = <T>(
+    write: () => T,
+    commitIf?: (result: T) => boolean,
+  ): T => {
     db.exec('BEGIN IMMEDIATE');
     try {
       const result = write();
-      db.exec('COMMIT');
+      db.exec(commitIf && !commitIf(result) ? 'ROLLBACK' : 'COMMIT');
       return result;
     } catch (error) {
       db.exec('ROLLBACK');
@@ -666,7 +1032,7 @@ export function createSqliteThreadInboxStore(
       )
         return { kind: 'conflict' };
       const payload = sharedPayload(digest);
-      return writeShared<InboxSubmitResult>(() => {
+      return inTransaction<InboxSubmitResult>(() => {
         // Generic resubmission can requeue a refused or cancelled entry.
         const prior = run({ type: 'inbox.read', inboxId, key }, true);
         if (prior.kind === 'found') {
@@ -702,7 +1068,7 @@ export function createSqliteThreadInboxStore(
         expected.payload !== sharedPayload(digest)
       )
         return { kind: 'stale' };
-      return writeShared<InboxWriteResult>(() => {
+      return inTransaction<InboxWriteResult>(() => {
         const current = run({ type: 'inbox.read', inboxId, key }, true);
         if (
           current.kind !== 'found' ||
@@ -727,6 +1093,7 @@ export function createSqliteThreadInboxStore(
       expectedHead?: string;
       readHead?: () => string;
       promoteKey?: string;
+      replaceRefused?: InboxEntryRecord;
     }): InboxSubmitResult | { kind: 'stale-head'; currentHead: string } {
       if (reservedInbox(input.conversationId) || 'sharedTask' in input.payload)
         return { kind: 'conflict' };
@@ -737,13 +1104,68 @@ export function createSqliteThreadInboxStore(
         kind: input.kind ?? 'follow-up',
         digest: threadInboxDigest(input.payload, input.expectedHead),
         payload: JSON.stringify({
-          ...input.payload,
+          ...storableInboxPayload(input.payload),
           ...(input.expectedHead !== undefined
             ? { expectedHead: input.expectedHead }
             : {}),
         }),
         now: input.now,
       } as const;
+      const source = input.replaceRefused;
+      if (source) {
+        const result = inTransaction<InboxSubmitResult>(
+          () => {
+            const read = (key: string) =>
+              run(
+                {
+                  type: 'inbox.read',
+                  inboxId: command.inboxId,
+                  key,
+                },
+                true,
+              );
+            const prior = read(source.key);
+            if (prior.kind !== 'found') return { kind: 'conflict' };
+            const replacement = read(command.key);
+            // A second window or a lost response must never requeue the
+            // replacement, even if that attempt has itself been refused.
+            if (
+              inboxInputIsRetired(prior.entry) &&
+              replacement.kind === 'found' &&
+              replacement.entry.digest === command.digest
+            )
+              return { kind: 'existing', entry: replacement.entry };
+            if (
+              replacement.kind !== 'absent' ||
+              source.state !== 'refused' ||
+              source.kind !== 'follow-up' ||
+              !isDeepStrictEqual(prior.entry, source)
+            )
+              return { kind: 'conflict' };
+            // Retire first. Submission can prune an old refusal. Roll back
+            // both writes if the queue is full or the new key is unavailable.
+            const retired = run(
+              {
+                type: 'inbox.cancel',
+                inboxId: command.inboxId,
+                key: source.key,
+                now: command.now,
+                retireKey: true,
+              },
+              true,
+            );
+            if (
+              retired.kind !== 'cancelled' ||
+              !inboxInputIsRetired(retired.entry)
+            )
+              throw new Error('The original message changed.');
+            return run(command, true);
+          },
+          (result) => result.kind === 'accepted',
+        );
+        if (result.kind === 'accepted') onChanged?.(command.inboxId);
+        return result;
+      }
       if (input.expectedHead === undefined) return run(command);
       if (!input.readHead)
         throw new Error('Expected head requires an atomic head reader.');
@@ -787,7 +1209,10 @@ export function createSqliteThreadInboxStore(
             source.entry.kind !== 'follow-up' ||
             source.entry.state !== 'queued' ||
             source.entry.placement !== null ||
-            sourcePayload?.actor.userId !== input.payload.actor.userId ||
+            !sameOwner(
+              sourcePayload?.actor.userId,
+              input.payload.actor.userId,
+            ) ||
             sourcePayload?.message !== input.payload.message
           ) {
             db.exec('ROLLBACK');
@@ -829,7 +1254,7 @@ export function createSqliteThreadInboxStore(
         inboxId: entry.inboxId,
         key: entry.key,
         previousPayload: entry.payload,
-        payload: JSON.stringify(payload),
+        payload: JSON.stringify(storableInboxPayload(payload)),
         now,
       });
     },
@@ -983,6 +1408,44 @@ export function createSqliteThreadInboxStore(
     listOpen(): readonly InboxEntryRecord[] {
       return run({ type: 'inbox.listOpen' }).entries;
     },
+    /** Conversations whose first waiting message is held, with its model. */
+    heldModels(): ReadonlyMap<string, string> {
+      const held = new Map<string, string>();
+      const seen = new Set<string>();
+      for (const entry of run({ type: 'inbox.listOpen' }).entries) {
+        if (seen.has(entry.inboxId) || reservedInbox(entry.inboxId)) continue;
+        seen.add(entry.inboxId);
+        const model = heldModelOf(
+          inboxHead(
+            run({ type: 'inbox.list', inboxId: entry.inboxId }).entries,
+          ),
+        );
+        if (model) held.set(entry.inboxId, model);
+      }
+      return held;
+    },
+    /** The model one conversation's queue is held on, if it is. */
+    heldModel(conversationId: string): string | undefined {
+      if (reservedInbox(conversationId)) return undefined;
+      return heldModelOf(
+        inboxHead(run({ type: 'inbox.list', inboxId: conversationId }).entries),
+      );
+    },
+    /** What one conversation's queue waits for: a model, or a connection. */
+    heldOn(conversationId: string): string | undefined {
+      if (reservedInbox(conversationId)) return undefined;
+      const head = inboxHead(
+        run({ type: 'inbox.list', inboxId: conversationId }).entries,
+      );
+      const payload =
+        head?.state === 'queued' ? decodePayload(head.payload) : undefined;
+      return payload?.heldModel
+        ? `model:${payload.heldModel}`
+        : payload?.heldConnection && `connection:${payload.heldConnection}`;
+    },
+    listRefused(): readonly InboxEntryRecord[] {
+      return run({ type: 'inbox.listRefused' }).entries;
+    },
     /** Forget a deleted conversation's entries, inside the caller's transaction. */
     forget(conversationId: string): void {
       if (reservedInbox(conversationId)) return;
@@ -1052,13 +1515,26 @@ export interface AutomationInboxPlacement {
   ): Promise<SessionStartResult>;
 }
 
+type EngineBlock =
+  | { kind: 'waiting'; reason: string; slowReason?: string }
+  | { kind: 'refused'; reasonCode: string; reason: string };
+
 export interface ThreadInboxDeliveryPorts {
+  /** Observe the bound connection without starting a Session or waiting for a handshake. */
+  readonly engineReadiness?: {
+    check(threadId: string): Promise<EngineBlock | undefined> | undefined;
+    subscribe(wake: () => void): () => void;
+    changed?(conversationId: string): void;
+  };
+  hasQueuedFile?(file: ThreadInboxAttachment): boolean;
   /** Shared Task work has its own admission, dispatch and recovery rules. */
   readonly sharedTask?: {
     drive(head: InboxEntryRecord): Promise<'waiting' | 'advanced' | 'held'>;
   };
   readonly automation?: AutomationInboxPlacement;
   readonly store: ThreadInboxStore;
+  /** Whether a chat was deleted: a late wake-up or result is not kept for it. */
+  isDeleted?(conversationId: string): boolean;
   /** A Session's lifecycle fold events, oldest first (`ACTIVE_TURN_FOLD_METHODS`). */
   foldEvents(threadId: string): readonly SessionWaitFoldEvent[];
   headSequence(threadId: string): number;
@@ -1066,6 +1542,11 @@ export interface ThreadInboxDeliveryPorts {
   coordinatorBusy(threadId: string): boolean;
   /** Fresh input placement only; never requested-work acknowledgement. */
   hasPossibleEffect?: SessionTurnBoundaryAuthority['hasPossibleEffect'];
+  hasUnconfirmedContinuation?(
+    conversationId: string,
+    threadId: string,
+    userId: string,
+  ): boolean;
   readInputlessTurnDisposition?: SessionTurnWaitPorts['readInputlessTurnDisposition'];
   readInvocationTerminal?: SessionTurnWaitPorts['readInvocationTerminal'];
   /** The conversation a Session belongs to (itself when it has none). */
@@ -1080,14 +1561,31 @@ export interface ThreadInboxDeliveryPorts {
    * a personal Station lets continue it).
    */
   mayContinue(conversationId: string, userId: string): boolean;
+  /** Whether `userId` may switch off what goes there; as `mayContinue`. */
+  mayEnd?(conversationId: string, userId: string): boolean;
+  /** Whether that is because a part of the chat is somebody else's. */
+  ownerWritesInSomebodyElses?(conversationId: string, userId: string): boolean;
   /**
    * Whether a paired device or personal access token is still unrevoked and
    * still holds the scope a live send needs, and (account-tied) its account
    * is enabled and not signed out everywhere at or after `since`, the time
    * the entry was queued. A device-sent entry is refused without it (fail
-   * closed).
+   * closed). A null answer waits for the owner to identify the device. While
+   * this computer's own login isn't known that holds what waits, and not
+   * whoever writes `inPerson`.
    */
-  deviceMaySend?(deviceId: string, since: number): boolean;
+  deviceMaySend?(
+    deviceId: string,
+    since: number,
+    inPerson: boolean,
+  ): boolean | null;
+  /** Whether Station still has to read this computer's own login. */
+  ownLoginWanted?(): boolean;
+  /**
+   * Whether nobody can say yet that whoever an entry of Station's own is for
+   * still has access. It waits like a message such a device queued.
+   */
+  accessWaits?(userId: string): boolean;
   /**
    * A sender's own placement policy, checked when an entry is about to be
    * placed, after the live send rule. A refusal settles the entry `refused`
@@ -1101,15 +1599,50 @@ export interface ThreadInboxDeliveryPorts {
     readonly payload: ThreadInboxPayload;
     readonly queuedAt: number;
   }): { readonly reasonCode: string; readonly reason: string } | undefined;
+  /**
+   * Whether the conversation's engine offers `model`, by its own live and
+   * complete list read moments ago. Undefined for anything less (no list, a
+   * partial or failed one): holding a message wrongly is worse than sending
+   * it. `patient`: nobody answered a moment ago, so give it longer this time.
+   */
+  modelOffered?(
+    conversationId: string,
+    model: string,
+    patient?: boolean,
+  ): Promise<boolean | UnreachableConnection | undefined>;
+  /**
+   * Whether the conversation's connection refuses every model its list lacks.
+   * Then the list alone shows that a model is gone. An engine may take a name
+   * it never listed, so there the model must have been seen on its list first.
+   */
+  onlyListedModels?(conversationId: string): boolean;
+  /**
+   * The model a message that names none runs on, where that is known. A
+   * composer leaves the name out while it does not know the chat's own model.
+   */
+  chatModel?(conversationId: string): string | undefined;
   /** The turn ledger's answer for the key across the whole conversation. */
   inspectDelivery(
     conversationId: string,
     clientTurnId: string,
     inputDigest?: string,
     userId?: string,
+    purpose?: 'replace-refused',
   ): ConversationKeyInspection;
   /** Current live-turn admission, including confinement revocation. Missing means wait. */
-  postToolMaySteer?(threadId: string, turnId: string): boolean;
+  postToolMaySteer?(
+    threadId: string,
+    turnId: string,
+    clientOrigin: ClientOrigin | undefined,
+  ): boolean;
+  /** Whether an origin may use full access now (`originMayUseFullAccess`). */
+  mayUseFullAccess?(origin: ClientOrigin): boolean;
+  /**
+   * RD-1: narrow the running turn for a queued entry about to be given to it
+   * at a tool boundary, before the engine has it (`narrowRunningTurnFor`).
+   * Required with `recordPostToolSteer`: without it no steer is given there.
+   */
+  narrowForPostToolSteer?(threadId: string, payload: ThreadInboxPayload): void;
   /** Persist the accepted model input as conversation history and a steer receipt. */
   recordPostToolSteer?(input: {
     threadId: string;
@@ -1166,6 +1699,7 @@ export interface ThreadInboxDeliveryPorts {
   };
   /** Test seams. */
   readonly retryDelaysMs?: readonly number[];
+  readonly heldCheckMs?: number;
   /** Re-checks while entries wait; the last delay repeats up to this many. */
   readonly maxRetries?: number;
   /** How long one start may take before the entry is `unconfirmed`. */
@@ -1176,7 +1710,7 @@ export interface ThreadInboxDeliveryPorts {
 export type ThreadInboxSubmission =
   | { readonly outcome: 'queued'; readonly entry: ConversationInboxEntry }
   /** The key names a different message. Nothing was written. */
-  | { readonly outcome: 'conflict' }
+  | { readonly outcome: 'conflict'; readonly replaced?: true }
   | { readonly outcome: 'capacity'; readonly limit: number }
   /**
    * Placement would refuse this sender; nothing was written, and the caller
@@ -1213,6 +1747,12 @@ const STEER_CONFLICT_OUTCOME: PlacementOutcome = {
     'That steer key names different input. Review the conversation before resending.',
 };
 
+const UNCONFIRMED_START: PlacementOutcome = {
+  reasonCode: 'may_have_been_sent',
+  reason:
+    'Station could not confirm it reached the agent; it may have been sent.',
+};
+
 const STEER_TURN_ENDED: PlacementOutcome = {
   reasonCode: 'steer_turn_ended',
   reason: 'The turn ended before Station could steer it.',
@@ -1225,22 +1765,22 @@ function errorText(error: unknown): string {
 /**
  * The refusal codes an entry may record as its `reasonCode`, a closed list:
  * the start refusals a continuation can answer with, by their contract
- * names. Anything else is `start_refused`, so a reader never sees a code
- * nobody documented. The inbox's own codes are set where they arise:
+ * names. An unknown start refusal leaves the message queued. The inbox's
+ * own codes are set where they arise:
  * `not_permitted`, `device_not_permitted`, `may_have_been_sent`,
  * `start_deadline`, `unreadable_entry` and `placement_policy_failed`; a
  * sender's `placementRefusal` policy sets its own (#3628:
  * `coordinator_retired`, `coordinator_wake_expired`,
  * `coordinator_source_unreadable`, `coordinator_preview_disabled`).
  */
-const START_REFUSAL_CODES: ReadonlySet<string> = new Set([
+const FINAL_START_REFUSAL_CODES: ReadonlySet<string> = new Set([
   SESSION_ENDED_REJECTION_CODE,
+  CLIENT_TURN_INPUT_CONFLICT_CODE,
+  CLIENT_TURN_INPUT_UNSUPPORTED_CODE,
+  INBOX_KEY_CONFLICT_CODE,
   QUEUED_ATTACHMENT_UNAVAILABLE_CODE,
-  // A queued message's files the engine it reaches cannot take.
-  ATTACHMENT_INPUT_UNSUPPORTED_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
-  PROVIDER_SESSION_START_FAILED_CODE,
   MODEL_NOT_ADVERTISED_CODE,
   // Every `ContinuationWorkspaceError` code: its type is this list's.
   ...CONTINUATION_WORKSPACE_REFUSAL_CODES,
@@ -1251,13 +1791,34 @@ const START_REFUSAL_CODES: ReadonlySet<string> = new Set([
  * What a refused start records: an allowed code and a fixed message, never
  * the error's own text (which every reader of the inbox would see).
  */
-function refusalOf(error: unknown): PlacementOutcome {
-  const code = errorCodeOf(error);
+function refusalOf(
+  error: unknown,
+  code: string | undefined,
+  kind: ProviderFailureKind,
+): PlacementOutcome | undefined {
+  if (code === SOMEBODY_ELSES_PART_CODE)
+    return { reasonCode: code, reason: SOMEBODY_ELSES_PART_COPY };
+  // Who the message is for or from: one of a few fixed sentences.
+  const who = whoMayGoOnRefusal(error);
+  if (who) return { reasonCode: who.code, reason: who.reason };
+  if (isBlockedContinuation(code))
+    return {
+      reasonCode: code,
+      reason:
+        code === CONTINUATION_UNCONFIRMED_CODE
+          ? unconfirmedStartMessage(true)
+          : "This chat hasn't finished starting. Your new message wasn't sent.",
+    };
   if (code === QUEUED_ATTACHMENT_UNAVAILABLE_CODE)
     return {
       reasonCode: code,
       reason:
         'A file in this message is no longer stored on Station. Nothing was sent.',
+    };
+  if (code === ATTACHMENT_INPUT_UNSUPPORTED_CODE)
+    return {
+      reasonCode: code,
+      reason: "This agent can't take this kind of file.",
     };
   if (code === ATTACHMENT_DISK_LOW_CODE)
     return {
@@ -1271,16 +1832,76 @@ function refusalOf(error: unknown): PlacementOutcome {
       reason:
         'A limit for files is reached, so this message with its file wasn’t sent. Start a new chat for more files, or raise this Station’s own limit.',
     };
-  return {
-    reasonCode: code && START_REFUSAL_CODES.has(code) ? code : 'start_refused',
-    reason: 'Station could not send this message. Nothing was sent.',
-  };
+  if (code && FINAL_START_REFUSAL_CODES.has(code))
+    return {
+      reasonCode: code,
+      reason: 'Station could not send this message. Nothing was sent.',
+    };
+  if (code === ENGINE_SIGN_IN_REQUIRED_CODE)
+    return {
+      reasonCode: code,
+      reason: 'Sign in again in Engines, then send this message.',
+    };
+  if (code === FEATURE_PREVIEW_DISABLED_CODE)
+    return {
+      reasonCode: 'engine_disabled',
+      reason: 'This preview is off. Turn it on in Settings.',
+    };
+  // Only the contract's classifications are authoritative. Never expose
+  // a provider's own code or infer a permanent failure from its wording.
+  switch (kind) {
+    case 'auth':
+      return {
+        reasonCode: 'start_refused',
+        reason: 'Sign in again, then send this message.',
+      };
+    case 'permission_denied':
+      return {
+        reasonCode: 'not_permitted',
+        reason: 'This message isn’t allowed. Check the chat settings.',
+      };
+    case 'cancelled':
+      return {
+        reasonCode: 'start_refused',
+        reason:
+          'The start was canceled. Send this message again when you’re ready.',
+      };
+    case 'session_gone':
+      return {
+        reasonCode: SESSION_ENDED_REJECTION_CODE,
+        reason: 'This session ended. Send the message in a new chat.',
+      };
+    case 'model_unavailable':
+      return {
+        reasonCode: 'start_refused',
+        reason:
+          'This model isn’t available. Choose another model and send again.',
+      };
+    case 'input_unsupported':
+      return {
+        reasonCode: 'start_refused',
+        reason:
+          'This engine can’t take this message. Check the message and send again.',
+      };
+  }
 }
+
+/** Sending it again in this chat would be turned down for the same reason. */
+const cannotResend = (code: string | undefined) =>
+  isBlockedContinuation(code) || code === SOMEBODY_ELSES_PART_CODE;
 
 const DEADLINE = Symbol('thread-inbox-placement-deadline');
 
 /** Fallback re-check bound: the last delay repeats this many times at most. */
 const MAX_RETRIES = 30;
+const ENGINE_HELP_AFTER_MS = 120_000;
+
+interface FailedStart {
+  attempts: number;
+  since: number;
+  failedAt: number;
+  engineRevision: number;
+}
 /** A start that has not answered by then is treated as possibly sent. */
 const PLACEMENT_DEADLINE_MS = 10 * 60 * 1000;
 
@@ -1290,19 +1911,25 @@ export class ThreadInboxDelivery {
     string,
     { run: Promise<void>; again: boolean }
   >();
-  /**
-   * The periodic re-check per conversation: `fired` counts timer firings
-   * only, and survives until a placement clears it or a newly accepted
-   * message resets it, so a re-check call past the cap never starts the
-   * count again.
-   */
+  /** One timer per conversation. Only timer firings advance the count. */
   private readonly retries = new Map<
     string,
     {
       fired: number;
+      deviceWait: 'waiting' | 'resumed' | undefined;
       redrive: boolean;
+      due?: number;
       timer: ReturnType<typeof setTimeout> | undefined;
     }
+  >();
+  /** Queues whose connection was silent once, before the second try. */
+  private readonly silentOnce = new Set<string>();
+  /** How often each held queue was asked about since it was held. */
+  private readonly heldAsked = new Map<string, number>();
+  /** One pending look per conversation held for a model. */
+  private readonly heldChecks = new Map<
+    string,
+    ReturnType<typeof setTimeout>
   >();
   /**
    * Keys this process is starting, per conversation, from before the start
@@ -1313,11 +1940,24 @@ export class ThreadInboxDelivery {
    * gone with its start, so the ledger is trusted then.
    */
   private readonly startsInProgress = new Map<string, Set<string>>();
+  private engineRevision = 0;
+  // A failed start can itself publish the events that drive the inbox.
+  // Count attempts by message, independently of the idle re-check timer.
+  private readonly failedStarts = new Map<string, Map<string, FailedStart>>();
+  private readonly waitingForStart = new Map<
+    string,
+    { key: string; reason: string; since: number; reasonCode: string }
+  >();
+  private unsubscribeEngines?: () => void;
   private unsubscribe: (() => void) | undefined;
   private stopped = false;
   private unregisterPostTool: (() => void) | undefined;
 
-  constructor(private readonly ports: ThreadInboxDeliveryPorts) {}
+  private readonly startedAt: number;
+
+  constructor(private readonly ports: ThreadInboxDeliveryPorts) {
+    this.startedAt = this.now();
+  }
 
   private now(): number {
     return this.ports.now?.() ?? Date.now();
@@ -1332,6 +1972,10 @@ export class ThreadInboxDelivery {
 
   /** Follow persisted events from now on. */
   start(): void {
+    this.unsubscribeEngines ??= this.ports.engineReadiness?.subscribe(() => {
+      this.engineRevision++;
+      for (const id of this.waitingForStart.keys()) this.drive(id, false);
+    });
     this.unregisterPostTool ??= registerPostToolInbox({
       owns: (threadId, turnId) => this.ownsPostToolTurn(threadId, turnId),
       deliver: (threadId, turnId, inject) =>
@@ -1369,6 +2013,10 @@ export class ThreadInboxDelivery {
 
   stop(): void {
     this.stopped = true;
+    this.unsubscribeEngines?.();
+    this.unsubscribeEngines = undefined;
+    this.waitingForStart.clear();
+    this.failedStarts.clear();
     this.unregisterPostTool?.();
     this.unregisterPostTool = undefined;
     this.unsubscribe?.();
@@ -1376,6 +2024,10 @@ export class ThreadInboxDelivery {
     for (const { timer } of this.retries.values())
       if (timer) clearTimeout(timer);
     this.retries.clear();
+    for (const timer of this.heldChecks.values()) clearTimeout(timer);
+    this.heldChecks.clear();
+    this.heldAsked.clear();
+    this.silentOnce.clear();
   }
 
   private ownsPostToolTurn(threadId: string, turnId: string): boolean {
@@ -1450,7 +2102,8 @@ export class ThreadInboxDelivery {
       const head = inboxHead(this.ports.store.list(conversationId));
       if (this.stopped || head?.kind !== 'steer' || head.state !== 'queued')
         return;
-      const target = decodePayload(head.payload)?.steerTarget;
+      const waiting = decodePayload(head.payload);
+      const target = waiting?.steerTarget;
       if (
         target &&
         (target.threadId !== threadId ||
@@ -1459,9 +2112,21 @@ export class ThreadInboxDelivery {
       )
         return;
       const recordPostToolSteer = this.ports.recordPostToolSteer;
+      const narrowForPostToolSteer = this.ports.narrowForPostToolSteer;
       if (
-        this.ports.postToolMaySteer?.(threadId, turnId) !== true ||
-        !recordPostToolSteer
+        this.ports.postToolMaySteer?.(
+          threadId,
+          turnId,
+          waiting
+            ? inboxEntryClientOrigin(waiting, (origin) =>
+                this.ports.mayUseFullAccess
+                  ? this.ports.mayUseFullAccess(origin)
+                  : true,
+              )
+            : undefined,
+        ) !== true ||
+        !recordPostToolSteer ||
+        !narrowForPostToolSteer
       )
         return;
       const claimed = this.ports.store.claimExpected(
@@ -1540,6 +2205,8 @@ export class ThreadInboxDelivery {
           target
             ? this.ownsSteerTurn(conversationId, target)
             : this.ownsPostToolTurn(threadId, turnId);
+        // RD-1: before the engine has the words.
+        narrowForPostToolSteer(threadId, payload);
         inject({
           key: head.key,
           onUnconfirmed,
@@ -1571,7 +2238,15 @@ export class ThreadInboxDelivery {
                 threadId,
                 turnId,
                 clientInputId: head.key,
-                payload,
+                // RD-1: recorded with the standing it was queued with, so
+                // that a restart reads the turn as narrowed too.
+                payload:
+                  payload.actor.standing === 'narrowed'
+                    ? {
+                        ...payload,
+                        clientOrigin: inboxEntryClientOrigin(payload),
+                      }
+                    : payload,
               });
               this.ports.store.settle(
                 claimed.entry,
@@ -1633,8 +2308,9 @@ export class ThreadInboxDelivery {
   /**
    * Whether a send to this conversation must wait in its inbox: its current
    * Session is running a turn, or earlier follow-ups are still waiting (a new
-   * one never overtakes them). Except after a refused sign-in: those wait
-   * until the engine answers again, and this send is the try.
+   * one never overtakes them here; `letPass` decides who goes first). Except
+   * after a refused sign-in: those wait until the engine answers again, and
+   * this send is the try.
    */
   mustQueue(conversationId: string): boolean {
     const inbox = this.personalInboxOf(conversationId);
@@ -1652,13 +2328,15 @@ export class ThreadInboxDelivery {
   }
 
   /**
-   * The engine goes on with the same conversation in a new Session after it
-   * refused its sign-in, so a message written for the refused one is for the
-   * new one, as long as Agent, engine and folder are still the ones it was
-   * accepted for. Any other change of Session still stops it, and an
-   * automation's step stays with the Session of its run.
+   * The conversation goes on in a new Session after its latest turn failed (a
+   * refused sign-in, a provider that stopped), so a message written for the
+   * failed one is for the new one, as long as Agent, engine and folder are
+   * still the ones it was accepted for. Without this, the first of several
+   * waiting messages would open the new Session and the rest be refused. Any
+   * other change of Session still stops it, and an automation's step stays with
+   * the Session of its run.
    */
-  private pastRefusedSignIn(
+  private pastFailedSession(
     payload: ThreadInboxPayload | undefined,
     current: string,
   ): ThreadInboxPayload | undefined {
@@ -1667,7 +2345,7 @@ export class ThreadInboxDelivery {
       written &&
       written !== current &&
       !payload.serverAutomationIntentId &&
-      this.awaitsSignIn(written) &&
+      this.latestTurnFailed(written) &&
       this.ports.sameSessionBinding?.(written, current)
       ? { ...payload, expectedInboxSessionId: current }
       : payload;
@@ -1679,14 +2357,35 @@ export class ThreadInboxDelivery {
    * refused message would come back after them.
    */
   private awaitsSignIn(threadId: string): boolean {
+    return (
+      this.latestTurnError(threadId)?.code === ENGINE_SIGN_IN_REQUIRED_CODE
+    );
+  }
+
+  /** Whether this Session's latest turn failed; an error it got over is none. */
+  private latestTurnFailed(threadId: string): boolean {
+    if (this.awaitsSignIn(threadId)) return true;
+    const events = this.ports.foldEvents(threadId);
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+      const { method } = events[index]!.event;
+      if (method === 'turn.started' || method === 'turn.completed')
+        return false;
+      if (method === 'runtime.error') return true;
+    }
+    return false;
+  }
+
+  /** The latest error since this Session's latest turn began. */
+  private latestTurnError(
+    threadId: string,
+  ): Readonly<{ code?: string }> | undefined {
     const events = this.ports.foldEvents(threadId);
     for (let index = events.length - 1; index >= 0; index -= 1) {
       const { event } = events[index]!;
-      if (event.method === 'turn.started') return false;
-      if (event.method === 'runtime.error')
-        return event.code === ENGINE_SIGN_IN_REQUIRED_CODE;
+      if (event.method === 'turn.started') return undefined;
+      if (event.method === 'runtime.error') return event;
     }
-    return false;
+    return undefined;
   }
 
   /**
@@ -1706,6 +2405,17 @@ export class ThreadInboxDelivery {
     return inbox !== undefined && this.ports.mayContinue(inbox, userId);
   }
 
+  /** Whether this person may switch off what is sent to the conversation. */
+  mayEnd(conversationId: string, userId: string): boolean {
+    const inbox = this.personalInboxOf(conversationId);
+    return (
+      inbox !== undefined &&
+      (this.ports.mayEnd
+        ? this.ports.mayEnd(inbox, userId)
+        : this.ports.mayContinue(inbox, userId))
+    );
+  }
+
   currentHead(conversationId: string): string {
     const inbox = this.personalInboxOf(conversationId);
     if (inbox === undefined) return '';
@@ -1717,16 +2427,30 @@ export class ThreadInboxDelivery {
     conversationId: string,
     clientTurnId: string,
     payload: ThreadInboxPayload,
+    purpose?: 'replace-refused',
   ) {
-    const inspection = this.ports.inspectDelivery(
-      conversationId,
-      clientTurnId,
-      payload.inputDigest,
-      payload.actor.userId,
-    );
-    if (inspection === null || inspection === undefined)
-      throw new Error('The requested conversation is unavailable.');
-    return inspection;
+    try {
+      const inspection = this.ports.inspectDelivery(
+        conversationId,
+        clientTurnId,
+        payload.inputDigest,
+        payload.actor.userId,
+        purpose,
+      );
+      if (inspection === null || inspection === undefined)
+        throw new Error('The requested conversation is unavailable.');
+      return inspection;
+    } catch (error) {
+      // The owner may not be able to read the part that is somebody else's.
+      if (
+        this.ports.ownerWritesInSomebodyElses?.(
+          conversationId,
+          payload.actor.userId,
+        )
+      )
+        throw new SomebodyElsesPartError();
+      throw error;
+    }
   }
 
   /**
@@ -1749,12 +2473,94 @@ export class ThreadInboxDelivery {
     return this.submitEntry(input, 'steer');
   }
 
+  resendRefused(input: ThreadInboxInput, previous: string) {
+    const { payload, clientTurnId: key } = input;
+    const inbox = this.personalInboxOf(input.conversationId);
+    if (!inbox) return { kind: 'conflict' } as const;
+    const source = this.ports.store.read(inbox, key);
+    const original = source && decodePayload(source.payload);
+    const now = this.now();
+    if (
+      !source ||
+      !original ||
+      !personalFollowUp(source, original) ||
+      isBlockedContinuation(decodeOutcome(source.outcome).reasonCode) ||
+      (source.state !== 'refused' && !inboxInputIsRetired(source)) ||
+      original.actor.userId !== payload.actor.userId ||
+      original.message !== previous ||
+      this.refusalFor(inbox, payload, now)
+    )
+      return { kind: 'conflict' } as const;
+    const clientTurnId =
+      'resend-' +
+      createHash('sha256')
+        .update(JSON.stringify([inbox, key, source.createdAt]))
+        .digest('hex');
+    const replacement: ThreadInboxPayload = {
+      actor: payload.actor,
+      clientOrigin: payload.clientOrigin,
+      authoredBy: payload.authoredBy,
+      message: payload.message,
+      ...(original.attachments ? { attachments: original.attachments } : {}),
+      ...(original.ambientContext !== undefined
+        ? { ambientContext: original.ambientContext }
+        : {}),
+      ...(original.expectedInboxSessionId
+        ? { expectedInboxSessionId: this.ports.currentSessionId(inbox) }
+        : {}),
+      // The model its sender chose, unless that is what was turned down.
+      ...(original.model &&
+      decodeOutcome(source.outcome).reasonCode !== MODEL_NOT_ADVERTISED_CODE
+        ? { model: original.model, offeredModel: original.offeredModel }
+        : {}),
+    };
+    if (source.state === 'refused') {
+      try {
+        const prior = this.inspectDelivery(
+          inbox,
+          key,
+          original,
+          'replace-refused',
+        );
+        if (
+          conversationKeyDecision(prior).kind !== 'start' ||
+          conversationKeyDecision(
+            this.inspectDelivery(inbox, clientTurnId, replacement),
+          ).kind !== 'start'
+        )
+          return { kind: 'conflict' } as const;
+      } catch {
+        // Neither an unreadable ledger nor a settled replacement is safe to send.
+        return { kind: 'conflict' } as const;
+      }
+      for (const file of original.attachments ?? [])
+        if (!this.ports.hasQueuedFile?.(file))
+          return { kind: 'missing-file', name: file.name } as const;
+    }
+    const result = this.ports.store.submit({
+      conversationId: inbox,
+      clientTurnId,
+      payload: replacement,
+      replaceRefused: source,
+      now,
+    });
+    if (result.kind === 'accepted') {
+      this.resetRetryBudget(inbox);
+      this.drive(inbox, false);
+    }
+    return result;
+  }
+
   editQueued(
     conversationId: string,
     key: string,
     previous: string,
     message: string,
     userId: string,
+    /** RD-1: the editor as the server stamped them. */
+    editor: ClientOrigin | undefined,
+    /** Whether a person typed the change (`personTypedRequest`). */
+    typed = false,
   ): boolean {
     const inbox = this.personalInboxOf(conversationId);
     if (inbox === undefined) return false;
@@ -1763,17 +2569,110 @@ export class ThreadInboxDelivery {
     if (
       !entry ||
       !payload ||
-      payload.actor.userId !== userId ||
+      !sameOwner(payload.actor.userId, userId) ||
       payload.message !== previous ||
       payload.serverAutomationIntentId ||
       payload.automaticBackground ||
-      this.refusalFor(inbox, payload, this.now())
+      this.refusalFor(inbox, payload, this.now(), 'everybody') ||
+      this.heldToItsOwn(conversationId, [key], editor)
     )
       return false;
-    return (
-      this.ports.store.edit(entry, { ...payload, message }, this.now()).kind ===
-      'applied'
+    const result = this.ports.store.edit(
+      entry,
+      {
+        ...withEditor(payload, editor),
+        message,
+        authoredBy: typed ? payload.authoredBy : undefined,
+      },
+      this.now(),
     );
+    if (result.kind !== 'applied') return false;
+    if (message !== previous && this.failedStarts.get(inbox)?.delete(key)) {
+      this.clearRetry(inbox);
+      this.drive(inbox, false);
+    }
+    return true;
+  }
+
+  /**
+   * Answer a held queue: the first message was not sent because its engine
+   * does not offer `held`. `model` replaces it on that message, or on every
+   * message this person still has waiting. The held entry changes first and
+   * by compare-and-swap, so of two answers only one releases it, and then the
+   * queue goes on in order.
+   */
+  chooseQueuedModel(
+    input: {
+      conversationId: string;
+      key: string;
+      held: string;
+      model: string;
+      all?: boolean;
+    },
+    userId: string,
+  ): boolean {
+    const inbox = this.personalInboxOf(input.conversationId);
+    if (inbox === undefined) return false;
+    const choose = (entry: InboxEntryRecord, held?: string): boolean => {
+      const payload = decodePayload(entry.payload);
+      if (
+        !payload ||
+        entry.state !== 'queued' ||
+        entry.kind !== 'follow-up' ||
+        payload.authoredBy !== 'person' ||
+        payload.actor.userId !== userId ||
+        payload.heldModel !== held ||
+        this.refusalFor(inbox, payload, this.now())
+      )
+        return false;
+      // Options belong to the model they were chosen for.
+      const {
+        heldModel: _answered,
+        offeredModel: _was,
+        model: _replaced,
+        ...rest
+      } = payload;
+      return (
+        this.ports.store.edit(
+          entry,
+          { ...rest, model: { override: input.model } },
+          this.now(),
+        ).kind === 'applied'
+      );
+    };
+    const entries = this.ports.store.list(inbox);
+    const target = entries.find((entry) => entry.key === input.key);
+    if (!target || !choose(target, input.held)) return false;
+    if (input.all)
+      for (const entry of entries) if (entry !== target) choose(entry);
+    this.resetRetryBudget(inbox);
+    this.drive(inbox, false);
+    for (const entry of entries)
+      if (entry === target || input.all)
+        void this.noteOfferedModel(inbox, entry.key);
+    return true;
+  }
+
+  /**
+   * Whether `by` is a device the owner is still asked about and one of these
+   * messages isn't its own. What others have waiting it may not change, move,
+   * remove or steer; its own it may, and they wait for the answer.
+   */
+  heldToItsOwn(
+    conversationId: string,
+    keys: readonly string[],
+    by: ClientOrigin | undefined,
+  ): boolean {
+    if (by?.actor.kind !== 'device') return false;
+    const { deviceId } = by.actor;
+    if (this.ports.deviceMaySend?.(deviceId, this.now(), false) !== null)
+      return false;
+    const inbox = this.personalInboxOf(conversationId);
+    return keys.some((key) => {
+      const entry = inbox ? this.ports.store.read(inbox, key) : undefined;
+      const sender = entry && decodePayload(entry.payload)?.clientOrigin?.actor;
+      return !(sender?.kind === 'device' && sender.deviceId === deviceId);
+    });
   }
 
   moveQueued(
@@ -1788,12 +2687,18 @@ export class ThreadInboxDelivery {
     if (!this.ports.mayContinue(inbox, userId)) return false;
     for (const id of [key, neighbor]) {
       const record = this.ports.store.read(inbox, id);
-      if (!record || decodePayload(record.payload)?.actor.userId !== userId)
+      if (
+        !record ||
+        !sameOwner(decodePayload(record.payload)?.actor.userId, userId)
+      )
         return false;
     }
-    return (
-      this.ports.store.move(inbox, key, neighbor, direction).kind === 'applied'
-    );
+    if (
+      this.ports.store.move(inbox, key, neighbor, direction).kind !== 'applied'
+    )
+      return false;
+    if (this.failedStarts.has(inbox)) this.drive(inbox, false);
+    return true;
   }
 
   async promoteQueued(
@@ -1809,14 +2714,17 @@ export class ThreadInboxDelivery {
       record.state !== 'queued' ||
       record.placement !== null ||
       !payload ||
-      payload.actor.userId !== input.payload.actor.userId ||
+      !sameOwner(payload.actor.userId, input.payload.actor.userId) ||
       payload.message !== input.payload.message ||
       payload.attachments?.length ||
       payload.automaticBackground ||
       payload.serverAutomationIntentId
     )
       return { outcome: 'conflict' };
-    if (this.refusalFor(inbox, payload, this.now()))
+    // Only whoever presses is there now. Anybody else on record who still waits
+    // for the owner's answer keeps the message where it is.
+    const steer = passedOn(payload, input.payload);
+    if (this.refusalFor(inbox, steer, this.now(), 'last-writer'))
       return { outcome: 'not-permitted' };
     if (this.currentSteerTarget(inbox) !== input.expectedTurn)
       return { outcome: 'stale-head', currentHead: this.currentHead(inbox) };
@@ -1828,7 +2736,11 @@ export class ThreadInboxDelivery {
     const expectedHead = this.currentHead(inbox);
     if (this.currentSteerTarget(inbox) !== input.expectedTurn)
       return { outcome: 'stale-head', currentHead: expectedHead };
-    return this.submitEntry({ ...input, expectedHead }, 'steer', source);
+    return this.submitEntry(
+      { ...input, payload: steer, expectedHead },
+      'steer',
+      source,
+    );
   }
 
   submitDisplay(
@@ -1859,16 +2771,24 @@ export class ThreadInboxDelivery {
       return { outcome: 'not-permitted' };
     if (input.payload.serverAutomationIntentId && !this.ports.automation)
       return { outcome: 'not-permitted' };
+    if (this.ports.isDeleted?.(input.conversationId))
+      return { outcome: 'not-permitted' };
     const inbox = this.personalInboxOf(input.conversationId);
     // A personal "not-permitted" response can fall back to a live send.
     if (inbox === undefined || 'sharedTask' in input.payload)
       return { outcome: 'conflict' };
     const now = this.now();
-    if (this.refusalFor(inbox, input.payload, now))
+    const refusal = this.refusalFor(inbox, input.payload, now, 'last-writer');
+    // What Station writes itself is taken and waits; nobody could send it again.
+    if (
+      refusal &&
+      !(refusal === WAITING_FOR_DEVICE && this.ownEntryWaits(input.payload))
+    )
       return { outcome: 'not-permitted' };
     this.inspectDelivery(inbox, input.clientTurnId, input.payload);
     const prior = this.ports.store.read(inbox, input.clientTurnId);
-    if (prior && inboxInputIsRetired(prior)) return { outcome: 'conflict' };
+    if (prior && inboxInputIsRetired(prior))
+      return { outcome: 'conflict', replaced: true };
     const priorPayload = prior ? decodePayload(prior.payload) : undefined;
     let steerTarget = priorPayload?.steerTarget;
     if (
@@ -1929,7 +2849,10 @@ export class ThreadInboxDelivery {
       return { outcome: 'capacity', limit: result.limit };
     // A newly accepted message gets the full re-check budget again, even if
     // an earlier one spent it.
-    if (result.kind === 'accepted') this.resetRetryBudget(inbox);
+    if (result.kind === 'accepted') {
+      this.resetRetryBudget(inbox);
+      void this.noteOfferedModel(inbox, result.entry.key);
+    }
     // The turn may have ended before this committed: look once now.
     this.drive(inbox, false);
     return {
@@ -1954,10 +2877,39 @@ export class ThreadInboxDelivery {
     if (inbox === undefined) return [];
     const entries = this.ports.store.list(inbox);
     const positions = waitingPositions(entries);
+    const waiting = this.waitingForStart.get(inbox);
     return entries.map((entry) => {
-      const senderId = decodePayload(entry.payload)?.actor.userId;
+      const payload = decodePayload(entry.payload);
+      const senderId = payload?.actor.userId;
       const projected = {
         ...projectThreadInboxEntry(entry, positions.get(entry.key)),
+        ...(entry.state === 'queued' && waiting?.key === entry.key
+          ? {
+              reasonCode: waiting.reasonCode,
+              reason:
+                waiting.reasonCode === 'start_waiting' &&
+                payload &&
+                senderId === viewerUserId &&
+                personalFollowUp(entry, payload) &&
+                this.now() - waiting.since >= ENGINE_HELP_AFTER_MS
+                  ? 'Station will keep trying. You can edit or remove this message.'
+                  : waiting.reason,
+            }
+          : {}),
+        ...(entry.state === 'queued' &&
+        payload &&
+        this.deviceWaiting(payload, entry.createdAt)
+          ? this.ports.ownLoginWanted?.()
+            ? WAITING_FOR_OWN_LOGIN
+            : WAITING_FOR_DEVICE
+          : {}),
+        ...(entry.state === 'refused' &&
+        payload &&
+        senderId === viewerUserId &&
+        personalFollowUp(entry, payload) &&
+        !cannotResend(decodeOutcome(entry.outcome).reasonCode)
+          ? { canResend: true }
+          : {}),
         ...(viewerUserId === undefined
           ? {}
           : { ownedByCaller: senderId === viewerUserId }),
@@ -1971,6 +2923,37 @@ export class ThreadInboxDelivery {
       const { clientTurnId: _hidden, ...withoutKey } = projected;
       return withoutKey;
     });
+  }
+
+  /**
+   * The messages this person wrote that Station could not send, by
+   * conversation: the ones whose card says so (`list`), whoever else may read
+   * the conversation. Without their text. A message sent again, edited or
+   * removed is no longer among them.
+   */
+  notSent(userId: string): NotSentMessages[] {
+    const byConversation = new Map<string, NotSentMessages>();
+    for (const entry of this.ports.store.listRefused()) {
+      if (reservedInbox(entry.inboxId)) continue;
+      const payload = decodePayload(entry.payload);
+      if (payload?.actor.userId !== userId || !personalFollowUp(entry, payload))
+        continue;
+      const at = new Date(entry.updatedAt).toISOString();
+      const known = byConversation.get(entry.inboxId);
+      if (!known)
+        byConversation.set(entry.inboxId, {
+          conversationId: entry.inboxId,
+          clientTurnIds: [entry.key],
+          firstAt: at,
+          lastAt: at,
+        });
+      else {
+        known.clientTurnIds.push(entry.key);
+        if (at < known.firstAt) known.firstAt = at;
+        if (at > known.lastAt) known.lastAt = at;
+      }
+    }
+    return [...byConversation.values()];
   }
 
   /**
@@ -1990,7 +2973,7 @@ export class ThreadInboxDelivery {
     return (
       record !== undefined &&
       (MAY_STILL_SEND.has(record.state) || inboxInputIsRetired(record)) &&
-      decodePayload(record.payload)?.actor.userId !== userId
+      !sameOwner(decodePayload(record.payload)?.actor.userId, userId)
     );
   }
 
@@ -2018,12 +3001,13 @@ export class ThreadInboxDelivery {
     const record = this.ports.store.read(inbox, clientTurnId);
     if (!record || record.state === 'placed') return false;
     const current = this.ports.currentSessionId(inbox);
-    const payload = this.pastRefusedSignIn(
+    const payload = this.pastFailedSession(
       decodePayload(record.payload),
       current,
     );
     return (
-      payload?.actor.userId === userId &&
+      payload !== undefined &&
+      sameOwner(payload.actor.userId, userId) &&
       payload.expectedInboxSessionId !== undefined &&
       payload.expectedInboxSessionId !== current
     );
@@ -2067,7 +3051,10 @@ export class ThreadInboxDelivery {
     const inbox = this.personalInboxOf(conversationId);
     if (inbox === undefined) return undefined;
     const record = this.ports.store.read(inbox, clientTurnId);
-    if (!record || decodePayload(record.payload)?.actor.userId !== userId)
+    if (
+      !record ||
+      !sameOwner(decodePayload(record.payload)?.actor.userId, userId)
+    )
       return undefined;
     switch (record.state) {
       case 'queued':
@@ -2100,7 +3087,7 @@ export class ThreadInboxDelivery {
       const record = this.ports.store.read(inbox, key);
       if (
         record?.state !== 'queued' ||
-        decodePayload(record.payload)?.actor.userId !== callerUserId
+        !sameOwner(decodePayload(record.payload)?.actor.userId, callerUserId)
       )
         continue;
       if (this.ports.store.cancel(inbox, key, this.now()).kind === 'cancelled')
@@ -2145,24 +3132,128 @@ export class ThreadInboxDelivery {
     conversationId: string,
     payload: ThreadInboxPayload,
     since: number,
+    inPerson: InPerson = this.writtenIntoTurn(payload, since),
   ): PlacementOutcome | undefined {
+    if (
+      this.ports.ownerWritesInSomebodyElses?.(
+        conversationId,
+        payload.actor.userId,
+      )
+    )
+      return {
+        reasonCode: SOMEBODY_ELSES_PART_CODE,
+        reason: SOMEBODY_ELSES_PART_COPY,
+      };
     if (!this.ports.mayContinue(conversationId, payload.actor.userId))
       return {
         reasonCode: 'not_permitted',
         reason:
           'The person who queued this may no longer send to this conversation.',
       };
-    const actor = payload.clientOrigin?.actor;
-    if (
-      actor?.kind === 'device' &&
-      this.ports.deviceMaySend?.(actor.deviceId, since) !== true
-    )
+    if (this.ownEntryWaits(payload)) return WAITING_FOR_DEVICE;
+    const may = this.writersMaySend(payload, since, inPerson);
+    if (may === null) return WAITING_FOR_DEVICE;
+    if (may !== true)
       return {
         reasonCode: 'device_not_permitted',
         reason:
-          'The device that queued this was removed, or may no longer send.',
+          'A device or token that queued or changed this was removed, or may no longer send.',
       };
     return undefined;
+  }
+
+  /**
+   * Whether every device and token whose words a message holds may still send
+   * it. One that may not decides, then one the owner is still asked about.
+   * Whoever wrote at the computer may. Who is there now (`inPerson`) is asked
+   * only what a live message is asked.
+   */
+  private writersMaySend(
+    payload: ThreadInboxPayload,
+    since: number,
+    inPerson: InPerson,
+  ): boolean | null {
+    const { ports } = this;
+    const writers = writersOf(payload);
+    const last = writers.at(-1)?.actor;
+    const answers = writers.map(({ actor }) => {
+      if (actor.kind !== 'device') return true;
+      const isHere =
+        inPerson === 'everybody' ||
+        (inPerson === 'last-writer' &&
+          last?.kind === 'device' &&
+          last.deviceId === actor.deviceId);
+      return ports.deviceMaySend
+        ? ports.deviceMaySend(actor.deviceId, since, isHere)
+        : false;
+    });
+    if (answers.includes(false)) return false;
+    return answers.includes(null) ? null : true;
+  }
+
+  private deviceWaiting(payload: ThreadInboxPayload, since: number) {
+    return (
+      this.ownEntryWaits(payload) ||
+      this.writersMaySend(
+        payload,
+        since,
+        this.writtenIntoTurn(payload, since),
+      ) === null
+    );
+  }
+
+  /**
+   * What a device or token queued and only waits for the owner's answer about
+   * it holds up nobody else: the first message that waits for none goes in
+   * front. Whoever is asked about stays in their own order. Station's own
+   * entries and automations neither step aside nor pass, and nothing passes a
+   * message that may have been sent.
+   */
+  private letPass(conversationId: string): boolean {
+    const { store } = this.ports;
+    const waiting = store
+      .list(conversationId)
+      .filter(
+        ({ kind, state }) => kind === 'follow-up' && MAY_STILL_SEND.has(state),
+      );
+    for (const [index, entry] of waiting.entries()) {
+      const message =
+        entry.state === 'queued' ? decodePayload(entry.payload) : undefined;
+      if (
+        !message ||
+        message.serverAutomationIntentId ||
+        whoStartsNow(message) === 'station'
+      )
+        return false;
+      if (this.deviceWaiting(message, entry.createdAt)) continue;
+      // In front already: a steer is what waits.
+      if (index === 0) return false;
+      return waiting
+        .slice(0, index)
+        .reverse()
+        .every(
+          ({ key }) =>
+            store.move(conversationId, entry.key, key, 'up').kind === 'applied',
+        );
+    }
+    return false;
+  }
+
+  /** Into a turn that runs, since this start: it ends with that turn. */
+  private writtenIntoTurn(
+    payload: ThreadInboxPayload,
+    since: number,
+  ): InPerson {
+    return payload.steerTarget !== undefined && since >= this.startedAt
+      ? 'last-writer'
+      : 'nobody';
+  }
+
+  private ownEntryWaits(payload: ThreadInboxPayload): boolean {
+    return (
+      payload.clientOrigin?.actor.kind !== 'device' &&
+      this.ports.accessWaits?.(payload.actor.userId) === true
+    );
   }
 
   private project(
@@ -2531,6 +3622,225 @@ export class ThreadInboxDelivery {
     }
   }
 
+  /** What the engine's list says about `model`; a failed read says nothing. */
+  private async modelOffered(
+    conversationId: string,
+    model: string,
+    patient = false,
+  ): Promise<boolean | UnreachableConnection | undefined> {
+    try {
+      return await this.ports.modelOffered?.(conversationId, model, patient);
+    } catch (error) {
+      this.ports.logger.warn('thread inbox model check failed', {
+        conversationId,
+        error: errorText(error),
+      });
+      return undefined;
+    }
+  }
+
+  /** The model a queued message runs on, whether or not it names one. */
+  private modelOf(
+    conversationId: string,
+    payload: ThreadInboxPayload | undefined,
+  ): string | undefined {
+    return payload?.model?.override ?? this.ports.chatModel?.(conversationId);
+  }
+
+  /**
+   * Whether `entry` must wait for its sender to pick another model. Only a
+   * message a person queued can: anyone else's is refused, as its sender
+   * expects.
+   */
+  private async modelIsGone(
+    conversationId: string,
+    entry: InboxEntryRecord,
+  ): Promise<boolean> {
+    return (await this.whyItWaits(conversationId, entry)) === 'gone';
+  }
+
+  /**
+   * What keeps a person's message from being sent now, by the list of where it
+   * runs: its model is gone, or nobody answers there. Undefined to send it.
+   */
+  private async whyItWaits(
+    conversationId: string,
+    entry: InboxEntryRecord,
+  ): Promise<'gone' | UnreachableConnection | undefined> {
+    const payload = decodePayload(entry.payload);
+    const model = this.modelOf(conversationId, payload);
+    if (
+      model === undefined ||
+      entry.kind !== 'follow-up' ||
+      payload?.authoredBy !== 'person' ||
+      !(
+        payload.offeredModel === model ||
+        this.ports.onlyListedModels?.(conversationId) === true
+      )
+    )
+      return undefined;
+    const offered = await this.modelOffered(
+      conversationId,
+      model,
+      payload.heldConnection !== undefined ||
+        this.silentOnce.has(conversationId),
+    );
+    if (offered === false) return 'gone';
+    return typeof offered === 'object' ? offered : undefined;
+  }
+
+  /**
+   * Record on the entry which connection it waits for, or that it no longer
+   * does. An entry that says so already is left as it is.
+   */
+  private markConnection(
+    entry: InboxEntryRecord,
+    connection: string | undefined,
+  ): InboxEntryRecord | undefined {
+    const payload = decodePayload(entry.payload);
+    if (!payload || payload.heldConnection === connection) return entry;
+    const { heldConnection: _was, ...rest } = payload;
+    const edited = this.ports.store.edit(
+      entry,
+      { ...rest, ...(connection ? { heldConnection: connection } : {}) },
+      this.now(),
+    );
+    return edited.kind === 'applied'
+      ? this.ports.store.read(entry.inboxId, entry.key)
+      : undefined;
+  }
+
+  /**
+   * Record that the engine lists the model a waiting message names. It runs
+   * after the message is accepted, so it slows nothing; a message sent or
+   * changed meanwhile is left alone.
+   */
+  private async noteOfferedModel(inbox: string, key: string): Promise<void> {
+    const model = decodePayload(
+      this.ports.store.read(inbox, key)?.payload ?? '',
+    )?.model?.override;
+    if (
+      !model ||
+      (await this.modelOffered(inbox, model)) !== true ||
+      this.stopped
+    )
+      return;
+    const entry = this.ports.store.read(inbox, key);
+    const payload = entry && decodePayload(entry.payload);
+    if (
+      entry?.state === 'queued' &&
+      entry.kind === 'follow-up' &&
+      payload?.authoredBy === 'person' &&
+      payload.model?.override === model
+    )
+      this.ports.store.edit(
+        entry,
+        { ...payload, offeredModel: model },
+        this.now(),
+      );
+  }
+
+  /** Hold a queued entry on the model it names; false when it changed. */
+  private hold(conversationId: string, entry: InboxEntryRecord): boolean {
+    const payload = decodePayload(entry.payload);
+    const heldModel = this.modelOf(conversationId, payload);
+    return (
+      payload !== undefined &&
+      heldModel !== undefined &&
+      this.ports.store.edit(entry, { ...payload, heldModel }, this.now())
+        .kind === 'applied'
+    );
+  }
+
+  /**
+   * Let a held entry go on once the engine offers its model again. Only a
+   * list that names the model says so: one that can't be read does not.
+   */
+  private async modelIsBack(
+    conversationId: string,
+    entry: InboxEntryRecord,
+  ): Promise<boolean> {
+    const payload = decodePayload(entry.payload);
+    if (
+      !payload?.heldModel ||
+      (await this.modelOffered(conversationId, payload.heldModel)) !== true ||
+      this.stopped
+    )
+      return false;
+    const { heldModel: _back, ...rest } = payload;
+    // By compare-and-swap: its sender may have picked another meanwhile.
+    return this.ports.store.edit(entry, rest, this.now()).kind === 'applied';
+  }
+
+  private scheduleHeldCheck(conversationId: string, soon?: number): void {
+    if (this.stopped || this.heldChecks.has(conversationId)) return;
+    const asked = this.heldAsked.get(conversationId) ?? 0;
+    if (soon === undefined) this.heldAsked.set(conversationId, asked + 1);
+    const timer = setTimeout(
+      () => {
+        this.heldChecks.delete(conversationId);
+        this.drive(conversationId, false);
+      },
+      this.ports.heldCheckMs ??
+        soon ??
+        heldCheckDelay(
+          this.ports.onlyListedModels?.(conversationId) === true,
+          asked,
+        ),
+    );
+    timer.unref?.();
+    this.heldChecks.set(conversationId, timer);
+  }
+
+  private waitForStartRetry(
+    conversationId: string,
+    failure: FailedStart,
+  ): boolean {
+    const delays = this.ports.retryDelaysMs ?? RETRY_DELAYS_MS;
+    const pause =
+      delays[Math.min(failure.attempts, delays.length) - 1] ?? Infinity;
+    const delay =
+      failure.engineRevision === this.engineRevision
+        ? pause
+        : Math.min(pause, failure.attempts * RETRY_DELAYS_MS[0]);
+    const due = failure.failedAt + delay;
+    if (due <= this.now()) return false;
+    if (Number.isFinite(due))
+      this.scheduleRetry(conversationId, false, false, Infinity, due);
+    return true;
+  }
+
+  private waitForEngine(
+    conversationId: string,
+    head: InboxEntryRecord,
+    engine: Extract<EngineBlock, { kind: 'waiting' }>,
+  ): void {
+    const previous = this.waitingForStart.get(conversationId);
+    const now = this.now();
+    const since = previous?.key === head.key ? previous.since : now;
+    const remaining = ENGINE_HELP_AFTER_MS - (now - since);
+    const reason =
+      remaining <= 0 ? (engine.slowReason ?? engine.reason) : engine.reason;
+    if (previous?.key !== head.key || previous.reason !== reason) {
+      this.waitingForStart.set(conversationId, {
+        key: head.key,
+        since,
+        reasonCode: 'engine_starting',
+        reason,
+      });
+      this.ports.engineReadiness?.changed?.(conversationId);
+    }
+    if (head.state === 'placing') this.ports.store.release(head, false, now);
+    // Bring the next existing check forward to show help. No extra polling
+    // once the queue has spent its budget. Engine events still wake it.
+    this.scheduleRetry(
+      conversationId,
+      false,
+      false,
+      remaining > 0 ? remaining : undefined,
+    );
+  }
+
   private async place(conversationId: string, redrive: boolean): Promise<void> {
     if (reservedInbox(conversationId)) return this.placeShared(conversationId);
     const store = this.ports.store;
@@ -2560,7 +3870,21 @@ export class ThreadInboxDelivery {
     const attemptedKeys = new Set<string>();
     for (;;) {
       if (this.stopped) return;
-      const head = inboxHead(store.list(conversationId));
+      const entries = store.list(conversationId);
+      let head = inboxHead(entries);
+      const failures = this.failedStarts.get(conversationId);
+      if (failures) {
+        for (const key of failures.keys())
+          if (
+            !entries.some(
+              (entry) => entry.key === key && MAY_STILL_SEND.has(entry.state),
+            )
+          )
+            failures.delete(key);
+        if (!failures.size) this.failedStarts.delete(conversationId);
+      }
+      if (head?.key !== this.waitingForStart.get(conversationId)?.key)
+        this.waitingForStart.delete(conversationId);
       if (!head) return;
       if (head.state === 'unconfirmed') {
         if (this.resolveAbandoned(conversationId, head)) continue;
@@ -2577,9 +3901,41 @@ export class ThreadInboxDelivery {
         return;
       }
       attemptedKeys.add(head.key);
+      // Held for its sender to pick a model; the messages behind it wait too.
+      if (heldModelOf(head)) {
+        if (await this.modelIsBack(conversationId, head)) {
+          // Its state did move: the next look may start it.
+          attemptedKeys.delete(head.key);
+          continue;
+        }
+        this.scheduleHeldCheck(conversationId);
+        return;
+      }
       const current = this.ports.currentSessionId(conversationId);
       // The next turn of this chat, whoever starts it, drives this again.
-      if (head.state === 'queued' && this.awaitsSignIn(current)) return;
+      if (head.state === 'queued') {
+        if (this.awaitsSignIn(current)) return;
+        const waiting = decodePayload(head.payload);
+        // A steer whose turn is over is refused below, whoever wrote it.
+        const over =
+          waiting?.steerTarget !== undefined &&
+          !this.ownsSteerTurn(conversationId, waiting.steerTarget);
+        if (waiting && !over && this.deviceWaiting(waiting, head.createdAt)) {
+          if (!this.isBusy(current) && this.letPass(conversationId)) {
+            attemptedKeys.delete(head.key);
+            continue;
+          }
+          this.scheduleRetry(conversationId, false, true);
+          return;
+        }
+        // Waiting for the owner can exhaust the ordinary retries. Restore
+        // them once so alternating answers cannot keep renewing the timer.
+        const retry = this.retries.get(conversationId);
+        if (retry?.deviceWait === 'waiting') {
+          retry.deviceWait = 'resumed';
+          retry.fired = 0;
+        }
+      }
       if (head.kind === 'steer') {
         if (head.state === 'placing' && head.placement?.startsWith('{')) {
           const pinned = decodeSteerPlacement(head.placement);
@@ -2687,16 +4043,121 @@ export class ThreadInboxDelivery {
           continue;
         }
       }
+      if (head.state === 'placing' && !redrive) return;
+      const failure = failures?.get(head.key);
+      if (failure && this.waitForStartRetry(conversationId, failure)) return;
+      if (head.state === 'queued' && this.isBusy(current)) {
+        // A prior start can itself be the busy boundary. Never wait for it
+        // to clear, or mistake a delivery of this key for a new refusal.
+        const pending =
+          head.kind === 'follow-up' &&
+          current !== conversationId &&
+          decodePayload(head.payload);
+        if (
+          pending &&
+          this.ports.hasUnconfirmedContinuation?.(
+            conversationId,
+            current,
+            pending.actor.userId,
+          ) &&
+          conversationKeyDecision(
+            this.inspectDelivery(conversationId, head.key, pending),
+          ).kind === 'start'
+        ) {
+          settle(
+            head,
+            'refused',
+            this.refusalFor(conversationId, pending, head.createdAt) ?? {
+              reasonCode: CONTINUATION_UNCONFIRMED_CODE,
+              reason: unconfirmedStartMessage(true),
+            },
+            this.now(),
+          );
+          continue;
+        }
+        this.scheduleRetry(conversationId);
+        return;
+      }
+      // Keep a cold engine's head editable. A recovered claim must still go
+      // through the ledger before it can be released or refused.
+      const revision = this.engineRevision;
+      const check = this.ports.engineReadiness?.check(current);
+      const engine = check && (await check);
+      if (check) {
+        if (this.stopped) return;
+        if (
+          this.ports.currentSessionId(conversationId) !== current ||
+          !isDeepStrictEqual(head, inboxHead(store.list(conversationId))) ||
+          (head.state === 'queued' && this.isBusy(current))
+        ) {
+          this.scheduleRetry(conversationId, redrive);
+          return;
+        }
+        if (engine?.kind === 'waiting') {
+          const pending = decodePayload(head.payload);
+          if (
+            pending &&
+            !this.refusalFor(conversationId, pending, head.createdAt) &&
+            conversationKeyDecision(
+              this.inspectDelivery(conversationId, head.key, pending),
+            ).kind === 'start'
+          ) {
+            this.waitForEngine(conversationId, head, engine);
+            // A readiness event can arrive during the first async read,
+            // before the conversation is in the set the event wakes.
+            if (revision !== this.engineRevision)
+              this.drive(conversationId, false);
+            return;
+          }
+        }
+      }
+      this.waitingForStart.delete(conversationId);
       let entry: InboxEntryRecord;
       if (head.state === 'placing') {
-        if (!redrive) return;
-        // Once per drive: a placing head re-driven now is this loop's own.
         redrive = false;
         entry = head;
       } else {
-        if (this.isBusy(current)) {
-          // Waits for the turn's terminal; the re-check covers a live busy
-          // flag that outlives it, or a start that ends with no terminal.
+        const waits = await this.whyItWaits(conversationId, head);
+        if (this.stopped) return;
+        // Tried once more before anybody reads that nobody answers: a short
+        // dropout is over by then, and nothing is said about it.
+        if (
+          typeof waits === 'object' &&
+          !decodePayload(head.payload)?.heldConnection &&
+          !this.silentOnce.delete(conversationId)
+        ) {
+          this.silentOnce.add(conversationId);
+          this.scheduleHeldCheck(conversationId, SILENT_SECOND_TRY_MS);
+          return;
+        }
+        if (typeof waits !== 'object') this.silentOnce.delete(conversationId);
+        const marked = this.markConnection(
+          head,
+          typeof waits === 'object' ? waits.unreachable : undefined,
+        );
+        if (!marked) {
+          // Edited or removed meanwhile: look again at what is there now.
+          this.scheduleRetry(conversationId);
+          return;
+        }
+        head = marked;
+        if (typeof waits === 'object') {
+          this.scheduleHeldCheck(conversationId);
+          return;
+        }
+        if (waits === 'gone') {
+          this.heldAsked.delete(conversationId);
+          if (this.hold(conversationId, head))
+            this.scheduleHeldCheck(conversationId);
+          else this.scheduleRetry(conversationId);
+          return;
+        }
+        // The check may have waited: only a still idle Session is started.
+        if (this.stopped) return;
+        if (
+          this.ports.currentSessionId(conversationId) !== current ||
+          this.isBusy(current)
+        ) {
           this.scheduleRetry(conversationId);
           return;
         }
@@ -2707,7 +4168,7 @@ export class ThreadInboxDelivery {
         }
         entry = claimed.entry;
       }
-      const payload = this.pastRefusedSignIn(
+      const payload = this.pastFailedSession(
         decodePayload(entry.payload),
         current,
       );
@@ -2754,6 +4215,11 @@ export class ThreadInboxDelivery {
                     'The conversation changed while this message was waiting.',
                 };
               }
+              if (!refusal && engine?.kind === 'refused')
+                refusal = {
+                  reasonCode: engine.reasonCode,
+                  reason: engine.reason,
+                };
               if (!refusal && this.ports.placementRefusal) {
                 try {
                   refusal = this.ports.placementRefusal({
@@ -2839,10 +4305,26 @@ export class ThreadInboxDelivery {
           continue;
         }
         const code = errorCodeOf(error);
+        const kind =
+          error instanceof SendTurnRefusedError ||
+          error instanceof ProviderRefusalError
+            ? error.kind
+            : providerFailureForCode(code).kind;
+        const phase = (error as { failurePhase?: unknown } | null)
+          ?.failurePhase;
+        if (
+          phase === 'failed' ||
+          phase === 'indeterminate' ||
+          kind === 'indeterminate'
+        ) {
+          settle(entry, 'unconfirmed', UNCONFIRMED_START, this.now());
+          return;
+        }
         if (
           code === CLIENT_TURN_IN_FLIGHT_CODE ||
           (code && BUSY_REFUSAL_CODES.has(code)) ||
-          this.isBusy(this.ports.currentSessionId(conversationId))
+          (!isBlockedContinuation(code) &&
+            this.isBusy(this.ports.currentSessionId(conversationId)))
         ) {
           // Nothing was sent: the Session is not free yet, or a live attempt
           // holds the key. Back to the queue; the ledger answers next time.
@@ -2850,15 +4332,83 @@ export class ThreadInboxDelivery {
           this.scheduleRetry(conversationId);
           return;
         }
-        settle(
-          entry,
-          'refused',
-          { sessionId: entry.placement ?? current, ...refusalOf(error) },
-          this.now(),
-        );
-        continue;
+        if (
+          code === MODEL_NOT_ADVERTISED_CODE &&
+          (await this.modelIsGone(conversationId, entry))
+        ) {
+          if (this.stopped) return;
+          // Nothing was sent, and only the sender can say which model to use
+          // instead: keep the message and everything behind it.
+          const released = store.release(entry, false, this.now());
+          // Edited or removed meanwhile: look again at what is there now.
+          if (
+            released.kind !== 'applied' ||
+            !this.hold(conversationId, released.entry)
+          )
+            this.scheduleRetry(conversationId);
+          return;
+        }
+        const final = refusalOf(error, code, kind);
+        if (final) {
+          settle(
+            entry,
+            'refused',
+            {
+              sessionId: entry.placement ?? current,
+              ...final,
+              ...(code === ATTACHMENT_INPUT_UNSUPPORTED_CODE
+                ? unsupportedKindsOf(error)
+                : {}),
+            },
+            this.now(),
+          );
+          continue;
+        }
+        // The start port throws only for a clean refusal. A possible
+        // effect is returned as indeterminate, and is never retried here.
+        // Every new attempt still goes through the same-key ledger.
+        const now = this.now();
+        const failed = {
+          attempts: (failure?.attempts ?? 0) + 1,
+          since: failure?.since ?? now,
+          failedAt: now,
+          engineRevision: this.engineRevision,
+        };
+        if (failed.attempts >= (this.ports.maxRetries ?? MAX_RETRIES)) {
+          settle(
+            entry,
+            'refused',
+            {
+              reasonCode: 'start_retry_limit',
+              reason:
+                'Station couldn’t start the reply. Send again when you’re ready.',
+            },
+            now,
+          );
+          this.clearRetry(conversationId);
+          continue;
+        }
+        const pending = failures ?? new Map<string, FailedStart>();
+        pending.set(entry.key, failed);
+        this.failedStarts.set(conversationId, pending);
+        this.waitingForStart.set(conversationId, {
+          key: entry.key,
+          since: failed.since,
+          reasonCode: 'start_waiting',
+          reason: 'Station couldn’t send this message yet. It will try again.',
+        });
+        store.release(entry, false, now);
+        // A durable release can itself take the remaining pause.
+        if (!this.waitForStartRetry(conversationId, failed))
+          this.drive(conversationId, false);
+        return;
       }
       if (this.stopped) return;
+      if (refusal === WAITING_FOR_DEVICE) {
+        store.release(entry, false, this.now());
+        this.scheduleRetry(conversationId, false, true);
+        return;
+      }
       if (refusal) {
         settle(entry, 'refused', refusal, this.now());
         continue;
@@ -2887,43 +4437,48 @@ export class ThreadInboxDelivery {
         // The next entry waits for this turn to end.
         continue;
       }
-      settle(
-        entry,
-        'unconfirmed',
-        {
-          reasonCode: 'may_have_been_sent',
-          reason:
-            'Station could not confirm it reached the agent; it may have been sent.',
-        },
-        this.now(),
-      );
+      settle(entry, 'unconfirmed', UNCONFIRMED_START, this.now());
       return;
     }
   }
 
   /**
    * The periodic re-check, one pending per conversation: the delays in
-   * order, then the last one again, at most `max(delays, maxRetries)` firings
-   * in all until a placement or a newly accepted message resets the count. It runs only while the inbox
-   * still holds a waiting entry. It covers a busy flag that outlives its
+   * order, then the last one again. Only a pending device decision can
+   * keep the timer running past the cap. It covers a busy flag that outlives its
    * terminal, a start that ends with no terminal event, and a drive that
    * failed mid-placement (`redrive`).
    */
-  private scheduleRetry(conversationId: string, redrive = false): void {
+  private scheduleRetry(
+    conversationId: string,
+    redrive = false,
+    waitingForDevice = false,
+    withinMs = Infinity,
+    startAt?: number,
+  ): void {
     if (this.stopped) return;
     const delays = this.ports.retryDelaysMs ?? RETRY_DELAYS_MS;
-    if (delays.length === 0) return;
+    if (!delays.length && startAt === undefined) return;
     const state = this.retries.get(conversationId) ?? {
       fired: 0,
+      deviceWait: undefined,
+      due: undefined,
       redrive: false,
       timer: undefined,
     };
     this.retries.set(conversationId, state);
     state.redrive ||= redrive;
-    if (state.timer) return;
+    if (waitingForDevice) state.deviceWait ??= 'waiting';
+    if (state.timer) {
+      if (startAt === undefined || (state.due ?? Infinity) <= startAt) return;
+      clearTimeout(state.timer);
+      state.timer = undefined;
+    }
     if (
+      startAt === undefined &&
+      !waitingForDevice &&
       state.fired >=
-      Math.max(delays.length, this.ports.maxRetries ?? MAX_RETRIES)
+        Math.max(delays.length, this.ports.maxRetries ?? MAX_RETRIES)
     )
       return;
     let waiting = false;
@@ -2942,16 +4497,18 @@ export class ThreadInboxDelivery {
       waiting = true;
     }
     if (!waiting) return;
-    const timer = setTimeout(
-      () => {
-        state.timer = undefined;
-        state.fired += 1;
-        const again = state.redrive;
-        state.redrive = false;
-        this.drive(conversationId, again);
-      },
-      delays[Math.min(state.fired, delays.length - 1)],
-    );
+    const delay =
+      startAt === undefined
+        ? Math.min(withinMs, delays[Math.min(state.fired, delays.length - 1)]!)
+        : Math.max(0, startAt - this.now());
+    state.due = this.now() + delay;
+    const timer = setTimeout(() => {
+      state.timer = undefined;
+      if (startAt === undefined) state.fired += 1;
+      const again = state.redrive;
+      state.redrive = false;
+      this.drive(conversationId, again);
+    }, delay);
     timer.unref?.();
     state.timer = timer;
   }
@@ -2959,7 +4516,10 @@ export class ThreadInboxDelivery {
   /** A new message: the re-check count starts again; a pending timer stays. */
   private resetRetryBudget(conversationId: string): void {
     const retry = this.retries.get(conversationId);
-    if (retry) retry.fired = 0;
+    if (retry) {
+      retry.fired = 0;
+      retry.deviceWait = undefined;
+    }
   }
 
   private clearRetry(conversationId: string): void {

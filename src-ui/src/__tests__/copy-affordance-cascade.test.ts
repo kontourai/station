@@ -30,11 +30,6 @@ const ADOPTERS: ReadonlyArray<{
   stylesheet: string;
 }> = [
   {
-    component: 'SessionConversationItem',
-    buttonClass: 'session-item__action-btn',
-    stylesheet: 'index.css',
-  },
-  {
     // The Connections hub page (and its stylesheet) is gone; its copy
     // affordance moved to the Computers section, which uses the SHARED
     // Button primitive — so the paired rule now lives beside `.button` in
@@ -128,10 +123,7 @@ describe('copy affordance failed-state cascade (station#3341)', () => {
       'views/connections-hub/ComputersSection.tsx',
       'views/connections-hub/SshComputerCreatorDialog.tsx',
     ];
-    const ownClassAdopters = [
-      'components/flow/FlowRunConsole.tsx',
-      'components/session/SessionConversationItem.tsx',
-    ];
+    const ownClassAdopters = ['components/flow/FlowRunConsole.tsx'];
     expect(componentsRenderingTheMarker()).toEqual(
       [...sharedButtonAdopters, ...ownClassAdopters].sort(),
     );

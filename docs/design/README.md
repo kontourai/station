@@ -86,6 +86,7 @@ category.
 - [mobile-credential-authority.md](mobile-credential-authority.md) — Mobile credential authority boundary
 - [modality-ladder.md](modality-ladder.md) — The modality ladder
 - [motion.md](motion.md) — Motion grammar
+- [multi-station-workspace.md](multi-station-workspace.md) — Unified multi-Station workspace
 - [native-capabilities.md](native-capabilities.md) — Native platform capabilities
 - [native-relay-enrollment.md](native-relay-enrollment.md) — Native relay enrollment
 - [notification-delivery.md](notification-delivery.md) — Notification delivery on native shells
@@ -122,6 +123,7 @@ category.
 - [shell-ownership-and-boards.md](shell-ownership-and-boards.md) — Shell ownership scopes and Boards
 - [shell-plugins-distributions.md](shell-plugins-distributions.md) — Shell kernel, plugin contributions and distribution manifests
 - [shell-skeletons.md](shell-skeletons.md) — Design: Shell skeletons (archive#193 shell convergence)
+- [skill-package-inventory.md](skill-package-inventory.md) — Flow Agents Skill inventory
 - [ssh-launched-environments.md](ssh-launched-environments.md) — Design: SSH-launched Environments
 - [station-connection.md](station-connection.md) — Station connections and shared conversations
 - [station-instance-reconciler.md](station-instance-reconciler.md) — Station instance reconciliation

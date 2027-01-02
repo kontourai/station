@@ -1,0 +1,7 @@
+{
+  "revision": "393303e695e903b8add3de5ed5ed778f75821bbc",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Reviewed the tied-cursor fixture against the history query and service. Hosted and personal reads still rank authorized Sessions by Environment and conversation before filtering by Agent. The new assertions compare each one-row page with the expected scoped order and totals across both ranking paths.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts"]}
+  ]
+}

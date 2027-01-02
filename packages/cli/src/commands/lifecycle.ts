@@ -40,6 +40,7 @@ import {
   relative,
   resolve,
 } from 'node:path';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import {
   MANAGED_POLICY_INVALID_MARKER,
   type ManagedPolicyUpdatesLimit,
@@ -85,6 +86,7 @@ import {
   OWNED_DEPENDENCY_INSTALL_SCRIPT,
   ownedDependencyInstallerUnavailable,
 } from '@kontourai/station-shared/owned-dependency-installer';
+import { pageReloads } from '@kontourai/station-shared/page-reload';
 import { STATION_RELEASE_RINGS } from '@kontourai/station-shared/ports';
 import {
   installerInheritedEnv,
@@ -95,11 +97,16 @@ import {
   resolveWindowsBirthHelper,
 } from '@kontourai/station-shared/process-identity';
 import {
+  agreedToEarlierLiteWording,
   liteTelemetryNoticeText,
   liteTelemetryTerminalLines,
 } from '@kontourai/station-shared/product-telemetry';
 import { spawnedStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
-import { SERVICE_LAUNCHER_ENV } from '@kontourai/station-shared/service-launcher-protocol';
+import {
+  readServiceLauncherContext,
+  SERVICE_LAUNCHER_ENV,
+  serviceUpdatePaths,
+} from '@kontourai/station-shared/service-launcher-protocol';
 import {
   type StoreIntegrityReport,
   type StoreIntegrityResult,
@@ -113,6 +120,13 @@ import {
   type StationHomeBackupResult,
   type StationHomeRestoreResult,
 } from '@kontourai/station-shared/station-home-archive';
+import {
+  admitRemoval,
+  askWhoseDataFolder,
+  createPrivateDirectorySync,
+  driveKeepsRights,
+  refuseDriveWithoutRights,
+} from '@kontourai/station-shared/station-home-folder';
 import {
   type KeptHomeData,
   listKeptHomeData,
@@ -151,10 +165,12 @@ import {
 import { homeIsLocked } from '@kontourai/station-supervisor/home-lock';
 import {
   type StartProgressMessage,
+  type StartStep,
   supervisorRunDir,
   WORKLOAD_HOST_BUNDLE_NAME,
 } from '@kontourai/station-supervisor/protocol';
 import {
+  crashesAtEveryStart,
   readStartRecord,
   START_FAILED_ADVICE,
   type StartRecord,
@@ -162,6 +178,7 @@ import {
   TELL_AFTER_FAILED_STARTS,
 } from '@kontourai/station-supervisor/start-record';
 import { isLoopbackHost, planWatchChildren } from './dev-watch.js';
+import { watchEntryFile } from './entry-file-watch.js';
 import {
   CWD,
   DEFAULT_INSTANCE_ID,
@@ -215,6 +232,10 @@ import {
   readCliHostCredential,
 } from './profile-credentials.js';
 import { readProfileStore } from './profile-store.js';
+import {
+  type ProjectOutsideHome,
+  projectsOutsideHome,
+} from './projects-outside-home.js';
 import { refuseStrandsRuntimeEnvironment } from './retired-features-option.js';
 import { describeHomeInUse, freeStationPorts } from './second-station.js';
 import type { CommandRunner } from './service.js';
@@ -299,9 +320,18 @@ interface UiServerDeps {
   backendExcludedPrefixes?: readonly string[];
   /** Backend-owned HTML paths that bypass the navigation SPA fallback. */
   backendNavigationPrefixes?: string[];
+  /** How long to wait for Station, for a test that cannot take minutes. */
+  waitLimits?: {
+    idleMs: number;
+    probeEveryMs: number;
+    silenceMs: number;
+    totalMs: number;
+  };
   readinessFile?: string;
   /** What the supervisor writes about failed starts (`start-record.ts`). */
   startRecordFile?: string;
+  /** The launcher's record, and the update in it that this version came with. */
+  updateRecord?: { file: string; id?: string };
   /**
    * The boot identity the backend must answer with. `supervised`: the backend
    * runs under the process supervisor, whose handoffs may serve a rebuilt
@@ -410,12 +440,14 @@ function createUiRequestHandler(
     backendNavigationPrefixes = [],
     readinessFile,
     startRecordFile,
+    updateRecord,
     identity,
     internalApiToken,
     trustedTailscaleServeOrigin,
     hostedTenantAuthorities,
     immutableAsset,
     documentCsp,
+    waitLimits,
   } = deps;
   const canonicalRoot = fs.realpathSync(dir);
   const containedAsset = (rawUrl: string) => {
@@ -643,7 +675,18 @@ function createUiRequestHandler(
   // `Content-Type`-based `proxyReq.setTimeout(0)` below, which disables the
   // timeout once a streaming SSE response is confirmed, while still
   // protecting non-SSE responses that hang mid-body.
-  const PROXY_UPSTREAM_TIMEOUT_MS = 30_000;
+  const PROXY_UPSTREAM_TIMEOUT_MS = waitLimits?.idleMs ?? 30_000;
+  // Silence does not mean Station failed: installing a plugin or cloning a
+  // repository takes minutes, and an answer of "unavailable" made the page say
+  // that work had failed while it went on and succeeded. So once the idle time
+  // above is up, this proxy asks Station itself, and waits on for as long as it
+  // answers. `silenceMs` bounds how long Station may stay quiet, as a busy one
+  // can for a while, and `totalMs` bounds the wait as a whole.
+  const { probeEveryMs, silenceMs, totalMs } = waitLimits ?? {
+    probeEveryMs: 10_000,
+    silenceMs: 30_000,
+    totalMs: 10 * 60_000,
+  };
   // #263: the live readiness check's budget for the sibling backend's
   // `/api/system/identity` answer. It used to be 750ms against a call measured
   // at 0.12s-29s on a healthy, loaded host (every sample a correct 200), so a
@@ -727,6 +770,40 @@ function createUiRequestHandler(
         : undefined;
     } catch {
       return undefined;
+    }
+  };
+  /**
+   * The update that this version is on trial for, or is being stopped for, for
+   * the readiness answer alone. That answer asks nobody who they are: no
+   * reason, time or path.
+   */
+  const updateUnderWay = () => {
+    if (!updateRecord) return {};
+    try {
+      const { update } = JSON.parse(fs.readFileSync(updateRecord.file, 'utf8'));
+      // Only the version that runs is ever stopped for an update, so while one
+      // is `stopping` it is this one's, whatever its id. A record left behind
+      // can't mislead: the launcher takes such an update on before it starts
+      // any version (`recover` in station-launcher.mjs).
+      if (
+        update.status !== 'pending' ||
+        (update.id !== updateRecord.id && update.phase !== 'stopping')
+      )
+        return {};
+      const { requestId, fromVersion, targetVersion, phase, attempts, at } =
+        update;
+      return {
+        update: {
+          requestId: requestId ?? null,
+          fromVersion,
+          targetVersion,
+          phase,
+          attempts,
+          ...(at ? { at } : {}),
+        },
+      };
+    } catch {
+      return {};
     }
   };
   const unavailableBody = () => {
@@ -823,6 +900,7 @@ function createUiRequestHandler(
     );
     let upstreamResponded = false;
     let timedOut = false;
+    let waitingSince: number | undefined;
     let upstreamResponse: import('node:http').IncomingMessage | undefined;
     const proxyReq = http.request(
       {
@@ -858,6 +936,16 @@ function createUiRequestHandler(
             contentType.startsWith('text/event-stream')
           ) {
             proxyReq.setTimeout(0);
+          } else if (waitingSince !== undefined) {
+            // A request tells of its idle time only once, and that was when
+            // `waitWhileStationAnswers` began. So the body has its own. While
+            // the browser still takes what it has, Station isn't the silent one.
+            const idle = setTimeout(
+              () => (res.writableNeedDrain ? idle.refresh() : giveUp()),
+              PROXY_UPSTREAM_TIMEOUT_MS,
+            );
+            proxyRes.on('data', () => idle.refresh());
+            proxyRes.once('close', () => clearTimeout(idle));
           }
           res.writeHead(proxyRes.statusCode || 502, {
             ...proxyRes.headers,
@@ -885,9 +973,40 @@ function createUiRequestHandler(
       if (mediaUpload && !upstreamResponded)
         proxyReq.setTimeout(mediaUpload.responseMs);
     });
-    proxyReq.on('timeout', () => {
+    const giveUp = () => {
       timedOut = true;
       proxyReq.destroy(new Error('Upstream request timed out'));
+    };
+    // The request itself is never sent again: whatever it asked for may be done.
+    const waitWhileStationAnswers = () => {
+      const started = Date.now();
+      waitingSince = started;
+      let lastAnswer = started;
+      let next: ReturnType<typeof setTimeout> | undefined;
+      const over = () => upstreamResponded || proxyReq.destroyed;
+      const ask = () => {
+        if (over()) return;
+        checkLiveReady(tenantId, silenceMs, res, (state) => {
+          if (over()) return;
+          const now = Date.now();
+          if (state === 'ready') lastAnswer = now;
+          if (now - lastAnswer >= silenceMs || now - started >= totalMs) {
+            giveUp();
+            return;
+          }
+          next = setTimeout(ask, probeEveryMs);
+        });
+      };
+      proxyReq.once('close', () => {
+        if (next) clearTimeout(next);
+      });
+      ask();
+    };
+    proxyReq.on('timeout', () => {
+      // An upload still arriving, and an answer that stopped halfway, keep the
+      // plain limit: there the silence is the failure.
+      if (mediaUpload || upstreamResponded || !req.complete) giveUp();
+      else waitWhileStationAnswers();
     });
     proxyReq.on('error', () => {
       if (res.writableEnded || res.destroyed) return;
@@ -1218,6 +1337,7 @@ function createUiRequestHandler(
       settled = true;
       if (state === 'ready') hostAnswered = true;
       if (deadline) clearTimeout(deadline);
+      res.off('close', abandon);
       respond(state);
     };
     deadline = setTimeout(() => {
@@ -1228,12 +1348,13 @@ function createUiRequestHandler(
     // for this check, so release the backend socket and the timer now rather
     // than holding both until the budget runs out. Same signal, for the same
     // reason, as `proxyToBackend`'s `res.on('close')` above.
-    res.once('close', () => {
+    const abandon = () => {
       if (res.writableEnded || settled) return;
       settled = true;
       if (deadline) clearTimeout(deadline);
       request?.destroy();
-    });
+    };
+    res.once('close', abandon);
     void declaredReady()
       .then((ready) => {
         if (settled) return;
@@ -1308,6 +1429,7 @@ function createUiRequestHandler(
   const unavailable = (
     res: import('node:http').ServerResponse,
     html: boolean,
+    more: object = {},
   ) => {
     if (res.headersSent || res.writableEnded || res.destroyed) return;
     res.writeHead(503, {
@@ -1323,7 +1445,7 @@ function createUiRequestHandler(
               .replace(/[&<>]/g, (char) => `&#${char.charCodeAt(0)};`)
               .replace(/^(.+)$/, '<p>$1</p>') +
             '</main>'
-        : JSON.stringify(unavailableBody()),
+        : JSON.stringify({ ...unavailableBody(), ...more }),
     );
   };
   return (
@@ -1377,8 +1499,9 @@ function createUiRequestHandler(
       if (pathname === '/api/system/readiness') {
         checkLiveReady(tenantId, readinessBudgetMs(req), res, (state) => {
           if (res.headersSent || res.writableEnded || res.destroyed) return;
+          const update = updateUnderWay();
           if (state === 'unavailable') {
-            unavailable(res, false);
+            unavailable(res, false, update);
             return;
           }
           // #263: 'degraded' keeps `ready: false` AND a 503. Identity was not
@@ -1394,8 +1517,8 @@ function createUiRequestHandler(
           res.end(
             JSON.stringify(
               state === 'ready'
-                ? { ready: true, status: 'ready' }
-                : { ready: false, status: 'degraded' },
+                ? { ready: true, status: 'ready', ...update }
+                : { ready: false, status: 'degraded', ...update },
             ),
           );
         });
@@ -1425,8 +1548,7 @@ function createUiRequestHandler(
 }
 
 /**
- * The inline bootstrap injected into every HTML response the UI shell serves,
- * or `''` when there is nothing for it to set.
+ * The inline bootstrap injected into every HTML response the UI shell serves.
  *
  * It deliberately does NOT publish the response's CSP nonce to page code
  * (station#4287). It used to — `window.__STATION_CSP_NONCE__` — so that the
@@ -1452,10 +1574,13 @@ function createUiRequestHandler(
 export function buildUiBootstrapScript(opts: {
   apiBaseOverride?: string;
 }): string {
-  if (!opts.apiBaseOverride) return '';
   const statements = [
-    `window.__API_BASE__=${JSON.stringify(opts.apiBaseOverride)}`,
+    ...(opts.apiBaseOverride
+      ? [`window.__API_BASE__=${JSON.stringify(opts.apiBaseOverride)}`]
+      : []),
     'document.currentScript.remove()',
+    // A bundler may wrap inner functions in a name helper the page lacks.
+    `(()=>{const __name=(f)=>f;(${watchEntryFile.toString()})(window,(${pageReloads.toString()})(window))})()`,
   ].join(';');
   return `<script>${statements}</script>`;
 }
@@ -1546,6 +1671,8 @@ export function buildUiServerScript(opts: {
   host?: string;
   readinessFile?: string;
   startRecordFile?: string;
+  /** The launcher's record, and the update in it that this version came with. */
+  updateRecord?: { file: string; id?: string };
   identity?: SupervisedBootIdentity;
   hostedTenantAuthorities?: Record<string, string>;
   /** Exit when the IPC channel from the launcher that started it closes. */
@@ -1569,7 +1696,7 @@ export function buildUiServerScript(opts: {
   return `
     ${nameHelperShim}
     const http=require('http'),crypto=require('crypto'),fs=require('fs'),path=require('path');
-    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,startRecordFile,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
+    const {dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,immutableAssetPattern,readinessFile,startRecordFile,updateRecord,identity,guardFallbackDirectory,stagedGuard,workerExecutable,workerArguments,workerTimeoutMs,hostedTenantAuthorities,mediaUploadPolicies,uiPort,host}=${JSON.stringify(
       {
         dir: opts.uiDir,
         mime: UI_MIME_TYPES,
@@ -1581,6 +1708,7 @@ export function buildUiServerScript(opts: {
         immutableAssetPattern: UI_IMMUTABLE_ASSET_PATTERN.source,
         readinessFile: opts.readinessFile,
         startRecordFile: opts.startRecordFile,
+        updateRecord: opts.updateRecord,
         identity: opts.identity,
         guardFallbackDirectory: import.meta.dirname,
         stagedGuard:
@@ -1607,7 +1735,7 @@ export function buildUiServerScript(opts: {
     const classifyMediaUpload=${mediaUploadPolicy.toString()};
     const uploadPolicy=(method,path)=>classifyMediaUpload(method,path,mediaUploadPolicies);
     const uiRequestHandler=(deps)=>(${createUiRequestHandler.toString()})(deps,uploadPolicy);
-    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,startRecordFile,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
+    const server=http.createServer(uiRequestHandler({http,crypto,fs,path,dir,mime,inject,upstreamPort,backendPrefixes,backendExcludedPrefixes,backendNavigationPrefixes,readinessFile,startRecordFile,updateRecord,identity,internalApiToken,trustedTailscaleServeOrigin,hostedTenantAuthorities,immutableAsset,documentCsp,readPrivateReadiness}));
     server.once('close',()=>readinessReader?.close());
     process.once('exit',()=>readinessReader?.close());
     (${configureHttpReceive.toString()})(server,uploadPolicy,mediaUploadPolicies.walkthrough.totalMs);
@@ -1722,7 +1850,13 @@ interface InstanceSelector {
 
 export interface StartOptions extends InstanceSelector {
   /** The server said that its start moved on (`service run` only). */
-  onStartProgress?: (limitMs: number | undefined) => void;
+  onStartProgress?: (limitMs: number | undefined, at?: StartStep) => void;
+  /** Aborted when whoever started it ends (`service run` only). */
+  ends?: AbortSignal;
+  /** A new version that an update tries: it may show that it doesn't start. */
+  onTrial?: boolean;
+  /** Told of each start of the server that failed (`service run` only). */
+  onFailedStart?: (failed: StartRecord) => void;
   safeMode?: boolean;
   /** Extra pairing-trust origins merged into ALLOWED_ORIGINS (#1672). */
   allowedOrigins?: string[];
@@ -1782,6 +1916,8 @@ export interface StopOptions extends InstanceSelector {
    * targets. A source checkout ignores it.
    */
   stateHome?: string;
+  /** The Station doesn't answer, not even the second time, and is ended now. */
+  onSilent?: () => void;
 }
 
 export interface CleanOptions extends InstanceSelector {
@@ -1830,6 +1966,8 @@ export interface HomeResetResult {
 
 export interface HomeBackupOptions extends HomeCommandOptions {
   outputDir?: string;
+  /** For tests: whether a drive can keep others out. */
+  keepsRights?: (path: string) => boolean;
 }
 
 export interface HomeRestoreOptions extends HomeCommandOptions {
@@ -2393,11 +2531,18 @@ function processCheckCommand(pid: number): string {
 }
 
 /**
- * The whole budget for stopping a supervisor, request and fallback signal
- * included. `station service run` force-exits 60 seconds into its own
- * shutdown (SERVICE_SHUTDOWN_DEADLINE_MS), and after this the stop still
- * spends up to about 5 seconds each on `killProcessTree` of the supervisor
- * and of the UI process, so this leaves it room.
+ * The budget for stopping a supervisor that answers: the request and the
+ * signal after it. `station service run` force-exits 60 seconds into its own
+ * shutdown (SERVICE_SHUTDOWN_DEADLINE_MS). At worst, a stop takes of that:
+ *
+ *    5 s  the first question, unanswered (SUPERVISOR_SILENCE_MS)
+ *   40 s  this budget, for one that answers the second and then hangs
+ *    5 s  `killProcessTree` of the supervisor
+ *    5 s  `killProcessTree` of the UI process
+ *    1 s  the last look whether all of it is gone
+ *
+ * 56 seconds, and a moment to read the processes' identities. So none of
+ * these can be raised without lowering another.
  */
 const SUPERVISOR_STOP_BUDGET_MS = 40_000;
 /**
@@ -2407,9 +2552,8 @@ const SUPERVISOR_STOP_BUDGET_MS = 40_000;
  */
 const SUPERVISOR_STOP_REQUEST_MS = 36_000;
 /**
- * The bound on a whole supervised `stopRecord`: the supervisor's budget,
- * about 5 seconds of `killProcessTree` fallback for it and for the UI
- * listener each, and the final liveness check, which never runs past this.
+ * When the last look at a supervised `stopRecord` ends, unless the steps
+ * before it (SUPERVISOR_STOP_BUDGET_MS) took longer: then it has a second.
  */
 const SUPERVISED_STOP_TOTAL_MS = 55_000;
 
@@ -2430,6 +2574,11 @@ function supervisorTarget(record: InstanceStateRecord) {
   };
 }
 
+/** How long it may take to say its first word when it is asked once more. */
+const SUPERVISOR_SECOND_ANSWER_MS = 10_000;
+/** What the first question may cost one that answers only the second. */
+const SUPERVISOR_SILENCE_MS = 5_000;
+
 function waitForProcessExit(pid: number, timeoutMs: number): boolean {
   const deadline = Date.now() + timeoutMs;
   while (isProcessAlive(pid)) {
@@ -2445,15 +2594,42 @@ function waitForProcessExit(pid: number, timeoutMs: number): boolean {
  * answers there, a signal. On POSIX SIGTERM is the same graceful stop. On
  * Windows a signal ends the process outright, and its core dies with it
  * (Node's job object), so the tree kill there loses only the drain.
+ *
+ * One that accepts the request and says nothing for 5 seconds may be busy, so
+ * it is asked once more and then has all the time that one asked now has.
+ * One that is silent again would not act on a signal either: it is ended,
+ * and nobody waits for a drain that doesn't happen.
  */
-function stopSupervisor(record: InstanceStateRecord, pid: number): void {
-  const deadline = Date.now() + SUPERVISOR_STOP_BUDGET_MS;
+function stopSupervisor(
+  record: InstanceStateRecord,
+  pid: number,
+  onSilent?: () => void,
+): void {
+  const began = Date.now();
+  let deadline = began + SUPERVISOR_STOP_BUDGET_MS;
   const remaining = () => Math.max(0, deadline - Date.now());
-  const asked = requestSupervisorSync(
-    supervisorTarget(record),
-    'stop',
-    SUPERVISOR_STOP_REQUEST_MS,
-  );
+  const target = supervisorTarget(record);
+  let asked = requestSupervisorSync(target, 'stop', SUPERVISOR_STOP_REQUEST_MS);
+  if (asked.status === 'silent') {
+    console.error("Station doesn't answer yet. Asking once more.");
+    // From the beginning, not from now: however long it takes a busy computer
+    // to ask, the whole stop stays inside the sum above.
+    deadline = began + SUPERVISOR_SILENCE_MS + SUPERVISOR_STOP_BUDGET_MS;
+    asked = requestSupervisorSync(
+      target,
+      'stop',
+      Math.max(1_000, Math.min(SUPERVISOR_STOP_REQUEST_MS, remaining())),
+      SUPERVISOR_SECOND_ANSWER_MS,
+    );
+    if (asked.status === 'silent') {
+      console.error(
+        `Station doesn't answer, ending it (${record.instanceId}, pid ${pid}).`,
+      );
+      onSilent?.();
+      killProcessTree(pid);
+      return;
+    }
+  }
   if (asked.status === 'ok' && waitForProcessExit(pid, remaining())) return;
   console.error(
     asked.status === 'ok'
@@ -2476,6 +2652,7 @@ function stopRecord(
   announce = true,
   intent: StopIntent = 'operator_stop',
   generationOnly = false,
+  onSilent?: () => void,
 ): void {
   const operationId = randomUUID();
   const operationStartedAt = new Date();
@@ -2680,7 +2857,7 @@ function stopRecord(
       }
     }
     if (record.supervised && pid === record.serverPid) {
-      stopSupervisor(record, pid);
+      stopSupervisor(record, pid, onSilent);
       continue;
     }
     killProcessTree(pid);
@@ -3998,8 +4175,14 @@ export interface IdentityWaitOptions {
    * on the port. It says each failed try once, and stops after a few.
    */
   failedStarts?: () => StartRecord | undefined;
-  /** A service: it waits on, and the page says why, instead of stopping. */
-  keepTrying?: boolean;
+  /**
+   * A service: it waits on, and the page says why, instead of stopping. A
+   * version `on-trial` stops when it crashes at every start, so that an update
+   * goes back at once.
+   */
+  keepTrying?: boolean | 'on-trial';
+  /** Told of each start that failed since this wait began. */
+  onFailedStart?: (failed: StartRecord) => void;
   extensionMs?: number;
   maxExtensions?: number;
   log?: (line: string) => void;
@@ -4118,9 +4301,12 @@ export async function waitForIdentity(
     const failed = options?.failedStarts?.();
     if (failed && failed.lastAt !== told) {
       told = failed.lastAt;
+      options?.onFailedStart?.(failed);
       if (
-        !options?.keepTrying &&
-        failed.failures - (before?.failures ?? 0) >= TELL_AFTER_FAILED_STARTS
+        options?.keepTrying
+          ? options.keepTrying === 'on-trial' && crashesAtEveryStart(failed)
+          : failed.failures - (before?.failures ?? 0) >=
+            TELL_AFTER_FAILED_STARTS
       )
         throw new Error(`${failed.says} ${START_FAILED_ADVICE}`);
       log(`${failed.says} Trying again.`);
@@ -4144,11 +4330,15 @@ export async function waitForIdentity(
       }
       extensionsUsed += 1;
       deadline = Date.now() + extensionMs;
-      log(
-        supervised
-          ? 'Station is still starting. Its supervisor ends a start that stands still, so this waits.'
-          : `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
-      );
+      // Somebody at a terminal was told after ten seconds (`awaitReadiness`).
+      if (!supervised)
+        log(
+          `⏳ Startup readiness deadline extended (+${Math.round(extensionMs / 1000)}s, ${extensionsUsed}/${maxExtensions}) for ${url}: child process alive, last failure "${lastFailure}" (${lastKind}) — slow boot under load, not a lost port race`,
+        );
+      else if (options?.keepTrying)
+        log(
+          'Station is still starting. Its supervisor ends a start that stands still, so this waits.',
+        );
     }
     const remainingMs = deadline - Date.now();
     const controller = new AbortController();
@@ -4635,14 +4825,76 @@ async function fetchVoiceProblem(
  */
 export async function awaitReadiness(
   waits: ReadonlyArray<(signal: AbortSignal) => Promise<unknown>>,
+  /**
+   * Somebody waits at a terminal: says so once when it takes longer, and
+   * Ctrl+C ends the wait, so the caller stops the Station it started. Its
+   * programs run detached and would otherwise go on starting unseen. A second
+   * Ctrl+C meets no listener and ends this command at once.
+   */
+  attended?: { log: (line: string) => void },
+  /** The service that started it ends: nothing waits for it any more. */
+  ends?: AbortSignal,
 ): Promise<void> {
   const readiness = new AbortController();
+  let interrupt = () => {};
+  const interrupted = new Promise<never>((_, reject) => {
+    interrupt = () => reject(new StartInterruptedError());
+  });
+  const slow = attended
+    ? setTimeout(() => attended.log(SLOW_START_NOTICE), SLOW_START_NOTICE_MS)
+    : undefined;
+  if (attended)
+    for (const signal of STOP_SIGNALS) process.once(signal, interrupt);
+  if (ends?.aborted) interrupt();
+  else ends?.addEventListener('abort', interrupt, { once: true });
   try {
     // Promise.all settles on the first rejection; the others are then told
     // to stop (their later rejections are already handled by Promise.all).
-    await Promise.all(waits.map((wait) => wait(readiness.signal)));
+    await Promise.race([
+      Promise.all(waits.map((wait) => wait(readiness.signal))),
+      interrupted,
+    ]);
   } finally {
     readiness.abort();
+    clearTimeout(slow);
+    for (const signal of STOP_SIGNALS) process.off(signal, interrupt);
+    ends?.removeEventListener('abort', interrupt);
+  }
+}
+
+/** A supervisor drains for up to 30 s; the orderly stop takes over after that. */
+const END_STARTED_MS = 35_000;
+
+/**
+ * Asks both at once and waits until they have ended, without a listener for
+ * signals: a second Ctrl+C ends this command, and they end all the same.
+ */
+async function endStartedPrograms(
+  pids: ReadonlyArray<number | undefined>,
+): Promise<void> {
+  const signal = (pid: number | undefined, what: NodeJS.Signals | 0) => {
+    try {
+      return pid !== undefined && process.kill(pid, what);
+    } catch {
+      return false;
+    }
+  };
+  for (const pid of pids) signal(pid, 'SIGTERM');
+  const until = Date.now() + END_STARTED_MS;
+  while (pids.some((pid) => signal(pid, 0)) && Date.now() < until)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+}
+
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM'] as const;
+/** An unloaded start takes about 5.5 s. */
+const SLOW_START_NOTICE_MS = 10_000;
+const SLOW_START_NOTICE =
+  '⏳ Station is still starting. On a slow computer this can take a few minutes. Ctrl+C stops it.';
+
+class StartInterruptedError extends Error {
+  constructor() {
+    super('Stopped before Station had started.');
+    this.name = 'StartInterruptedError';
   }
 }
 
@@ -4806,6 +5058,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
     opts.logFile ?? join(projectHome, 'logs', `station-${instanceId}.log`),
   );
   validateLifecyclePorts(serverPort, uiPort, consentPort);
+  askWhoseDataFolder(projectHome);
+  // Before a build, which can take minutes.
+  refuseDriveWithoutRights(projectHome);
   for (const [label, file] of [
     ['lifecycle journal', opts.lifecycleJournal],
     ['readiness file', opts.readinessFile],
@@ -4930,7 +5185,7 @@ export async function start(requested: StartOptions = {}): Promise<void> {
   // An empty home directory is gate-safe scaffolding, and the recursive
   // mkdir must come first: the gate requires the home's parent to exist, and
   // a custom --base path may have a multi-level missing ancestor chain.
-  mkdirSync(projectHome, { recursive: true, mode: 0o700 });
+  createPrivateDirectorySync(projectHome);
   // Writing logs/ into a home the server has not gated yet would make a
   // brand-new home fail the #1560 schema gate on first boot (#1570). So would
   // the instance record a prebuilt archive keeps in `<home>/state/<channel>`
@@ -5219,9 +5474,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
     // Only a launcher's own start has a channel to its supervisor.
     if (opts.onStartProgress)
       serverProc.on('message', (message) => {
-        const { type, limitMs } = (message ??
+        const { type, limitMs, at } = (message ??
           {}) as Partial<StartProgressMessage>;
-        if (type === 'start.progress') opts.onStartProgress?.(limitMs);
+        if (type === 'start.progress') opts.onStartProgress?.(limitMs, at);
       });
     // The channel exists only to close when this process exits.
     serverProc.channel?.unref();
@@ -5252,6 +5507,7 @@ export async function start(requested: StartOptions = {}): Promise<void> {
             (fsConstants.O_NOFOLLOW ?? 0),
         )
       : null;
+    const launcher = readServiceLauncherContext();
     // The production listener reads its source from stdin (`node -`), not
     // `-e`: the serialized script is ~32k characters, and Windows refuses a
     // command line over 32,767 (CreateProcess -> `spawn ENAMETOOLONG`) once
@@ -5271,6 +5527,14 @@ export async function start(requested: StartOptions = {}): Promise<void> {
                   supervisorRunDir(projectHome),
                   instanceId,
                 ),
+              }
+            : {}),
+          ...(launcher
+            ? {
+                updateRecord: {
+                  file: serviceUpdatePaths(launcher.installRoot).state,
+                  ...(launcher.updateId ? { id: launcher.updateId } : {}),
+                },
               }
             : {}),
           identity: {
@@ -5401,7 +5665,9 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         return (error as NodeJS.ErrnoException).code === 'EPERM';
       }
     };
-    await awaitReadiness([
+    // The service has its own handling of a stop, and nobody at a terminal.
+    const attended = opts.supervisorPid === undefined;
+    const waits: Parameters<typeof awaitReadiness>[0] = [
       (signal) =>
         waitForIdentity(
           hostedProbeAuthority
@@ -5417,7 +5683,12 @@ export async function start(requested: StartOptions = {}): Promise<void> {
             signal,
             ...(launch.supervised
               ? {
-                  keepTrying: opts.supervisorPid !== undefined,
+                  keepTrying:
+                    opts.supervisorPid !== undefined &&
+                    (opts.onTrial ? 'on-trial' : true),
+                  ...(opts.onFailedStart
+                    ? { onFailedStart: opts.onFailedStart }
+                    : {}),
                   failedStarts: () =>
                     readStartRecord(
                       supervisorRunDir(generation.baseDir),
@@ -5450,7 +5721,12 @@ export async function start(requested: StartOptions = {}): Promise<void> {
           hostedProbeHeaders,
           { childAlive: childAliveProbe(uiProc.pid), signal },
         ),
-    ]);
+    ];
+    await awaitReadiness(
+      waits,
+      attended ? { log: console.log } : undefined,
+      opts.ends,
+    );
     // Answering once is not staying up: a server that ended since would be
     // reported as started.
     if (!childAliveProbe(serverProc.pid)())
@@ -5479,10 +5755,35 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         const config = JSON.parse(
           readFileSync(join(projectHome, 'config', 'app.json'), 'utf8'),
         );
-        hasSavedChoices =
-          (config.telemetryTier?.kontour !== undefined &&
-            config.telemetryTier?.operator !== undefined) ||
-          typeof config.telemetryEnabled === 'boolean';
+        let daily: unknown;
+        try {
+          daily = JSON.parse(
+            readFileSync(
+              join(projectHome, 'config', 'telemetry-daily.json'),
+              'utf8',
+            ),
+          );
+        } catch {
+          // No receipts yet, so no yes from under earlier words either.
+        }
+        // A yes given under earlier words is asked about once more; the server
+        // may not have taken it back out of the settings yet.
+        const answered = (
+          publisher: 'kontour' | 'operator',
+          choice: unknown,
+        ): boolean =>
+          choice !== undefined &&
+          (choice === 'off' || !agreedToEarlierLiteWording(daily, publisher));
+        const legacy =
+          typeof config.telemetryEnabled === 'boolean'
+            ? config.telemetryEnabled
+              ? 'lite'
+              : 'off'
+            : undefined;
+        hasSavedChoices = (['kontour', 'operator'] as const).every(
+          (publisher) =>
+            answered(publisher, config.telemetryTier?.[publisher] ?? legacy),
+        );
         if (choiceUnfinished) hasSavedChoices = false;
       } catch {
         // The running server also reports outstanding choices in its log.
@@ -5586,11 +5887,17 @@ export async function start(requested: StartOptions = {}): Promise<void> {
       `\n  Stop with: ${renderStopCommand(instanceId, projectHome, homeSource)}`,
     );
   } catch (error) {
+    const interrupted = error instanceof StartInterruptedError;
+    if (interrupted) {
+      console.error('Stopping Station…');
+      await endStartedPrograms([serverProc.pid, uiProc.pid]);
+    }
     const message = [
       error instanceof Error ? error.message : String(error),
-      ...serverStartFailureContext(logFile),
+      ...(interrupted ? [] : serverStartFailureContext(logFile)),
     ].join('\n');
     try {
+      // Only what this command started, by its generation.
       stop({ generation });
     } catch (cleanupError) {
       const cleanupMessage =
@@ -5602,6 +5909,8 @@ export async function start(requested: StartOptions = {}): Promise<void> {
         { cause: new AggregateError([error, cleanupError]) },
       );
     }
+    // Said only now, when what it started has ended.
+    if (interrupted) throw error;
     throw new Error(`Failed to start instance ${instanceId}. ${message}`, {
       cause: error,
     });
@@ -5640,7 +5949,13 @@ function loadHostedTenantRegistryForLifecycle():
 export function stop(opts: StopOptions = {}): void {
   if (opts.generation !== undefined) {
     if (opts.generation)
-      stopRecord(opts.generation, true, opts.intent ?? 'operator_stop', true);
+      stopRecord(
+        opts.generation,
+        true,
+        opts.intent ?? 'operator_stop',
+        true,
+        opts.onSilent,
+      );
     return;
   }
   const normalizedSelector = normalizeSelector(opts);
@@ -5661,6 +5976,13 @@ export function stop(opts: StopOptions = {}): void {
         normalizedSelector.baseDir,
       );
       if (result.kind === 'removed' || result.kind === 'absent') return;
+      // The service's launcher looks for what a version left running. Nothing
+      // is; the record is the service's, and stays.
+      if (
+        result.kind === 'durable-service' &&
+        process.env.STATION_SERVICE_LAUNCHER_STOP === '1'
+      )
+        return;
       if (result.kind === 'live-owner') {
         throw new Error(
           `Refusing to remove '${normalizedSelector.instanceId}': its registry owner is live (pid ${result.entry.pid}). No process was signalled.`,
@@ -5840,7 +6162,7 @@ export function describeRunningTurns(
   ];
   for (const turn of report.turns.slice(0, RUNNING_TURN_TITLES_SHOWN)) {
     lines.push(
-      `  · ${terminalSafeText(turn.title ?? 'Untitled session')} (${terminalSafeText(turn.engine)})`,
+      `  · ${terminalSafeText(turn.title ?? UNTITLED_CHAT_TITLE)} (${terminalSafeText(turn.engine)})`,
     );
   }
   const unlisted = report.turns.length - RUNNING_TURN_TITLES_SHOWN;
@@ -6091,6 +6413,8 @@ export async function clean(
   }
 
   announceHome(projectHome, homeSource);
+  // Before the question below: nobody can say yes for somebody else.
+  const stillAdmitted = admitRemoval(projectHome);
 
   if (!options.force) {
     console.log(`\n⚠️  This will delete ${projectHome} which includes:`);
@@ -6116,6 +6440,7 @@ export async function clean(
     assertStationHomeInactive(projectHome, 'clean');
     assertUpdateSettledBefore(projectHome, 'clean');
     keptCopies = listKeptHomeData(projectHome);
+    stillAdmitted();
     rmSync(projectHome, { recursive: true, force: true });
     removeOwnedBuildOutputs(resolveBuildPaths(instanceId));
   } finally {
@@ -6143,6 +6468,7 @@ export async function clean(
  */
 export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
   const projectHome = resolveHomeCommandTarget(options);
+  const stillAdmitted = admitRemoval(projectHome);
 
   if (options.ifIncompatible && !stationHomeSchemaNeedsReset(projectHome)) {
     return { archived: false, projectHome };
@@ -6171,6 +6497,7 @@ export function homeReset(options: HomeResetOptions = {}): HomeResetResult {
     for (let suffix = 1; existsSync(archivePath); suffix += 1) {
       archivePath = `${projectHome}.pre-schema-reset.${stamp}-${suffix}`;
     }
+    stillAdmitted();
     renameSync(projectHome, archivePath);
     return { archived: true, archivePath, projectHome };
   } finally {
@@ -6304,24 +6631,31 @@ export function homeRecoveryPlan(projectHome: string) {
 
 export function homeBackup(
   options: HomeBackupOptions = {},
-): StationHomeBackupResult {
+): StationHomeBackupResult & { projectsOutside: ProjectOutsideHome[] } {
   const projectHome = resolveHomeCommandTarget(options);
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const outputDir = resolve(
     options.outputDir ?? `${projectHome}.backup.${stamp}`,
   );
+  askWhoseDataFolder(projectHome);
   assertStationHomeInactive(projectHome, 'backup');
-  return createStationHomeBackup({
+  if (!(options.keepsRights ?? driveKeepsRights)(outputDir))
+    console.error(
+      "This drive can't keep others out. Whoever has it can read this backup, with your keys.",
+    );
+  const backup = createStationHomeBackup({
     homeDir: projectHome,
     outputDir,
     assertInactive: () => assertStationHomeInactive(projectHome, 'backup'),
   });
+  return { ...backup, projectsOutside: projectsOutsideHome(projectHome) };
 }
 
 export function homeRestore(
   options: HomeRestoreOptions,
 ): StationHomeRestoreResult {
   const projectHome = resolveHomeCommandTarget(options);
+  askWhoseDataFolder(projectHome);
   assertStationHomeInactive(projectHome, 'restore');
   assertUpdateSettledBefore(projectHome, 'restore');
   return restoreStationHomeBackup({
@@ -6709,6 +7043,26 @@ export interface UpgradeOptions extends BuildOptions {
    * determined (`--ignore-service-state`). Never overrides a running one.
    */
   ignoreUnknownServiceState?: boolean;
+  /** Asks about the data folder that is worked in, before anything changes. */
+  askAbout?: (home: string) => void;
+  /** Named by an option: an installed Station can't be moved by an upgrade. */
+  namedHome?: string;
+}
+
+function assertSameHome(named: string, recorded: string): void {
+  const real = (path: string) => {
+    let found = resolve(path);
+    try {
+      found = realpathSync.native(path);
+    } catch {
+      // Not there: judged by its name.
+    }
+    return process.platform === 'win32' ? found.toLowerCase() : found;
+  };
+  if (real(named) !== real(recorded))
+    throw new Error(
+      `This Station's data folder is ${recorded}, not ${named}. Nothing was changed. Run station upgrade without --home or --base.`,
+    );
 }
 
 /**
@@ -6760,7 +7114,8 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
       ),
     );
   }
-  const { ignoreUnknownServiceState, ...buildOptions } = options;
+  const { ignoreUnknownServiceState, askAbout, namedHome, ...buildOptions } =
+    options;
   // A packaged install proves its provenance first; the service check runs on
   // the home that provenance names, before the installer swaps anything.
   // Under a prebuilt archive, a service that runs this install root's
@@ -6768,13 +7123,16 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
   // starts it again, rolling back if the new version does not come up with
   // its identity (#2675 slice C). A source release has no such service.
   const packagedStationHome = delegatePackagedUpgradeIfPresent(
-    (home, installRoot) =>
+    (home, installRoot) => {
+      if (namedHome) assertSameHome(namedHome, home);
+      askAbout?.(home);
       assertNoSupervisingService(home, {
         ignoreUnknownServiceState,
         ...(LIFECYCLE_CODE_ROOT.kind === 'prebuilt-archive'
           ? { archiveInstallRoot: installRoot }
           : {}),
-      }),
+      });
+    },
     managedUpdates,
   );
   if (packagedStationHome !== null) {
@@ -6789,10 +7147,14 @@ export async function upgrade(options: UpgradeOptions = {}): Promise<void> {
     );
   // Source checkout: only services installed from THIS checkout are raced by
   // its rebuild (`service install` records the checkout as `repoPath`).
-  assertNoSupervisingService(
-    resolveLifecycleHomeTarget({ baseDir: options.baseDir }).projectHome,
-    { ignoreUnknownServiceState, repoPath: CWD },
-  );
+  const sourceHome = resolveLifecycleHomeTarget({
+    baseDir: options.baseDir,
+  }).projectHome;
+  askAbout?.(sourceHome);
+  assertNoSupervisingService(sourceHome, {
+    ignoreUnknownServiceState,
+    repoPath: CWD,
+  });
   const liveInstances = listRunningInstances();
   if (liveInstances.length > 1) {
     throw new Error(

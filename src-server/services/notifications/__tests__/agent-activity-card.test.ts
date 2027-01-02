@@ -276,7 +276,7 @@ describe('buildAgentActivityCard', () => {
   test('an untitled session still renders a row the phone accepts', () => {
     expect(
       rows(plaintextFor([snapshot('s', 'running', 0, { title: '  ' })])),
-    ).toEqual(['Working\tUntitled session\tStation']);
+    ).toEqual(['Working\tNew chat\tStation']);
   });
 
   test('the content key ignores the clock but tracks what the phone renders', () => {
@@ -519,6 +519,64 @@ describe('agentActivityAlertFields', () => {
         snapshot('s0', 'completed', 0, { cutOff: true, quietFinish: true }),
       ]).alert_title,
     ).toBeUndefined();
+  });
+
+  test.each([
+    ['waiting', 'Station restarted before you answered.'],
+    ['working', 'Station restarted while this was running.'],
+    ['agentStopped', 'The agent stopped while this was running.'],
+    ['agentStoppedWaiting', 'The agent stopped before you answered.'],
+  ] as const)(
+    'one cut-off chat (%s) says what happened, several are counted',
+    (interrupted, sentence) => {
+      const chat = (id: string) =>
+        snapshot(id, 'waiting_for_input', 0, { interrupted });
+      expect(
+        agentActivityAlertFields(card([chat('s0')]).alertables),
+      ).toMatchObject({
+        alert_title: 'Work interrupted',
+        alert_body: `Title s0 · Station · ${sentence}`,
+      });
+      expect(
+        agentActivityAlertFields(card([chat('s0'), chat('s1')]).alertables),
+      ).toMatchObject({
+        alert_title: '2 chats were interrupted',
+        alert_body: 'Interrupted: Title s0\nInterrupted: Title s1',
+      });
+    },
+  );
+
+  test('a cut-off chat with a reason Station does not know claims none', () => {
+    expect(
+      agentActivityAlertFields(
+        card([
+          snapshot('s0', 'waiting_for_input', 0, { interrupted: 'unknown' }),
+        ]).alertables,
+      ),
+    ).toMatchObject({
+      alert_title: 'Work interrupted',
+      alert_body: 'Title s0 · Station',
+    });
+  });
+
+  test('a question alerts as one, whichever way the engine asked', () => {
+    expect(
+      agentActivityPhaseFor({
+        isLoaded: true,
+        lifecycleState: 'review_pending',
+        pendingReview: true,
+        asksQuestion: true,
+      }),
+    ).toBe('waiting_for_input');
+    expect(
+      agentActivityAlertFields(
+        card([snapshot('s0', 'waiting_for_input', 0, { asksQuestion: true })])
+          .alertables,
+      ),
+    ).toMatchObject({
+      alert_title: 'Question',
+      alert_body: 'Title s0 · Station',
+    });
   });
 
   test('nothing to alert is no alert fields', () => {

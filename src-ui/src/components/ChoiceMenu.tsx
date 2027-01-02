@@ -106,7 +106,7 @@ export function ChoiceMenu<T extends string>({
       triggerText={
         <>
           {selected?.icon ?? icon}
-          {showLabel && <span className="choice-menu__label">{label}</span>}
+          {showLabel && <span className="choice-menu__label">{label} </span>}
           <span className="choice-menu__value">{current}</span>
         </>
       }

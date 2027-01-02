@@ -5,14 +5,24 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  getProjectWorkFacts,
+  openProjectWorkTask,
+  setClientCredentialResolver,
+} from '@kontourai/station-sdk/client';
+import { Hono } from 'hono';
 import { afterEach, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
+import { createWorkFollowUpRoutes } from '../../routes/orchestration/work-follow-up.js';
+import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
+import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
 import { createProjectRoomAccess } from '../../runtime/routes/project-room-access.js';
 import { createProjectRoomTaskContext } from '../../runtime/routes/project-room-task-context.js';
 import { EventBus } from '../orchestration/event-bus.js';
 import { ProjectManifestStore } from './project-manifest-store.js';
 import { createProjectMembershipRuntime } from './project-membership-runtime.js';
+import { ProjectMembershipRefusal } from './project-membership-store.js';
 import {
   createProjectRoomAgentRuntime,
   type ProjectRoomAgentAuthority,
@@ -20,10 +30,14 @@ import {
   type ProjectRoomAgentExecution,
 } from './project-room-agent-module.js';
 import { createProjectRoomAgentPublication } from './project-room-agent-publication.js';
+import { ProjectRoomCoordinator } from './project-room-coordinator.js';
+import { openProjectRoomCoordinatorStore } from './project-room-coordinator-store.js';
+import { ProjectRoomService } from './project-room-service.js';
 import { createProjectRoomRuntime } from './project-room-store.js';
 import { ProjectService } from './project-service.js';
 import { ProjectSharedTaskService } from './project-shared-task-service.js';
 import { TaskGraphService } from './task-graph-service.js';
+import { WorkFollowUp } from './work-follow-up.js';
 
 const temp = trackTempDirs();
 const cleanup: Array<() => void | Promise<void>> = [];
@@ -50,6 +64,10 @@ async function fixture() {
   const shared = new ProjectSharedTaskService({
     store: membership.sharedTasks,
     readTask: (id) => graph.readTaskView(id),
+    listSources: () => ({
+      tasks: graph.listTasks(),
+      projects: projects.listProjects(),
+    }),
     projectCandidates: (identity) =>
       projects
         .listProjects()
@@ -72,6 +90,7 @@ async function fixture() {
     authority: () => memberAuthority,
     current: () => true,
     allows: (_request, _slug, action) => action !== 'view' || view,
+    runsAgents: (_request, id) => id === owner.id,
   });
   const scope = await access.withAction(
     new Request('http://isolated.invalid'),
@@ -153,6 +172,7 @@ async function fixture() {
   cleanup.push(() => runtime.close());
   return {
     home,
+    access,
     graph,
     task,
     shared,
@@ -189,6 +209,234 @@ async function fixture() {
     },
   };
 }
+
+it.each(['Release change', 'Research source'])(
+  'previews %s through the SDK and coordinator without dispatch or private counts',
+  async (title) => {
+    const f = await fixture();
+    const { scope } = f.authority;
+    const roomId = f.room.store.lookupRoom(scope)!.roomId;
+    const blocked = title === 'Research source' ? 5 : 2;
+    for (let i = 0; i < 14; i++) {
+      const task = await f.graph.createTask({
+        projectId: scope.localProjectId,
+        title:
+          title === 'Research source' && i < blocked
+            ? `Conclusion ${i} awaiting a source`
+            : `${title} ${i}`,
+        description: 'PRIVATE',
+        createdBy: 'operator',
+      });
+      await f.graph.updateTaskStatus(
+        task.id,
+        i < blocked ? 'blocked' : i === 13 ? 'canceled' : 'ready',
+      );
+      f.membership.sharedTasks.share({
+        scope,
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        sharedBy: 'operator',
+      });
+    }
+    const opened = openProjectRoomCoordinatorStore(f.home);
+    cleanup.push(() => opened.close());
+    const dispatch = vi.fn();
+    const coordinator = new ProjectRoomCoordinator(opened.store, {
+      enabled: () => true,
+      settings: () => ({
+        maxConcurrentTasks: 2,
+        startWithoutAsking: true,
+        pullRequests: 'allowed',
+      }),
+      createTask: dispatch,
+      dispatchTask: dispatch,
+      submitTurn: dispatch,
+      placement: dispatch,
+      agentLabel: dispatch,
+      currentScope: () => scope,
+      mayStart: () => false,
+      readTask: dispatch,
+      conversationForSession: dispatch,
+      turnEntry: dispatch,
+      turnTerminal: dispatch,
+      assistantText: dispatch,
+      publishForStarter: dispatch,
+    });
+    const prepare = vi.spyOn(coordinator, 'prepare');
+    const list = vi.spyOn(f.graph, 'listTasks');
+    const personal = new Hono();
+    let owner = true;
+    const work = new WorkFollowUp({
+      home: f.home,
+      enabled: () => true,
+      owner: () => owner,
+      hasTurn: () => false,
+      inputs: () => ({
+        graph: f.graph.workMapCandidates(),
+        projects: [{ id: scope.localProjectId, slug: scope.localProjectSlug }],
+        sessions: () => new Map(),
+        links: [],
+        waits: [],
+        canReadTask: () => true,
+      }),
+      claims: async () => [],
+      coordinatorSlots: () => coordinator.availableSlots(scope, roomId),
+    });
+    personal.route(
+      '/api/pull-request-feedback/work-map',
+      createWorkFollowUpRoutes(work),
+    );
+    personal.route(
+      '/api/projects',
+      createProjectRoomRoutes(new ProjectRoomService(f.room.store, f.access), {
+        module: f.module,
+        withAuthority: async (_request, _slug, action, _guard, operation) => {
+          expect(action).toBe('view');
+          return operation(f.authority);
+        },
+        coordinator: {
+          enabled: () => true,
+          service: coordinator,
+          personalWork: () => (owner ? work : undefined),
+          roomId: () => roomId,
+          post: dispatch,
+        },
+      }),
+    );
+    // A Station with membership serves explicit shares and has no room coordinator.
+    const shared = new Hono();
+    let enabled = true;
+    let limitedReader = false;
+    shared.route(
+      '/api/projects',
+      createProjectSharedTaskRoutes({
+        factsEnabled: () => enabled,
+        mayOpenPublication: (_request, _slug, id) =>
+          !limitedReader || id === f.task.id,
+        service: f.shared,
+        room: {} as never,
+        scope: async () => scope,
+        authority: async () => ({
+          current: async () => ({ principalId: 'member' }),
+          requireProjectRead: async () => {
+            await f.authority.taskContext!.capture();
+          },
+          operator: async () => {
+            throw new ProjectMembershipRefusal('forbidden');
+          },
+        }),
+      }),
+    );
+    const client = { apiBase: 'http://station.test', authorityKey: 'local' };
+    setClientCredentialResolver(() => ({
+      origin: client.apiBase,
+      requestAuthority: { ...client, isCurrent: () => true },
+    }));
+    let app = personal;
+    vi.stubGlobal(
+      'fetch',
+      (input: string | URL | Request, init?: RequestInit) =>
+        app.request(input instanceof Request ? input : String(input), init),
+    );
+    cleanup.push(() => {
+      vi.unstubAllGlobals();
+      setClientCredentialResolver(undefined);
+    });
+    const project = {
+      projectId: scope.localProjectId,
+      projectSlug: scope.localProjectSlug,
+      audience: 'room' as const,
+    };
+    const privatePage = await getProjectWorkFacts(client, {
+      ...project,
+      audience: 'private',
+    });
+    const preview = () =>
+      personal.request(
+        `/api/projects/evidence/room/coordinator?projection=work-facts&projectId=${project.projectId}`,
+      );
+    const response = await preview();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      success: true,
+      data: { ...privatePage, observedAt: expect.any(String) },
+    });
+    expect(privatePage.tasks).toHaveLength(16);
+    expect(privatePage).toMatchObject({
+      coverage: 'complete',
+      claims: [],
+      coordinatorSlots: 2,
+    });
+    expect(
+      privatePage.tasks.some((t) => t.title === 'PRIVATE TASK SENTINEL'),
+    ).toBe(true);
+    expect(
+      privatePage.tasks.find((t) => t.status === 'canceled')?.endedAt,
+    ).toBeTruthy();
+    owner = false;
+    expect((await preview()).status).toBe(404);
+    app = shared;
+    const first = await getProjectWorkFacts(client, project, { limit: 13 });
+    expect(list).toHaveBeenCalled();
+    expect(first).toMatchObject({
+      coverage: 'page',
+      claims: null,
+      coordinatorSlots: null,
+      taskDependencies: 'unknown',
+    });
+    expect(first.tasks).toHaveLength(13);
+    expect(first.nextCursor).toBeTruthy();
+    const next = await getProjectWorkFacts(client, project, {
+      cursor: first.nextCursor,
+    });
+    expect(next.revision).toBe(first.revision);
+    expect(next.tasks).toHaveLength(2);
+    expect(next.coverage).toBe('page');
+    expect(next.nextCursor).toBeUndefined();
+    expect(JSON.stringify([first, next])).not.toMatch(
+      /PRIVATE|description|sessionId|prompt|total/i,
+    );
+    const visible = [...first.tasks, ...next.tasks];
+    expect(visible.filter((t) => t.status === 'blocked')).toHaveLength(blocked);
+    expect(visible.filter((t) => t.status === 'ready')).toHaveLength(
+      13 - blocked,
+    );
+    expect(visible.filter((t) => t.status === 'canceled')).toHaveLength(1);
+    limitedReader = true;
+    const limited = await getProjectWorkFacts(client, project, { limit: 1 });
+    limitedReader = false;
+    enabled = false;
+    await expect(getProjectWorkFacts(client, project)).rejects.toMatchObject({
+      status: 404,
+    });
+    enabled = true;
+    expect(limited.coverage).toBe('complete');
+    expect(limited.nextCursor).toBeUndefined();
+    expect(limited.tasks.map((task) => task.taskId)).toEqual([f.task.id]);
+    const row = visible.find((item) => item.taskId === f.task.id)!;
+    expect(await openProjectWorkTask(client, first, row)).toMatchObject({
+      shareId: f.admission.shareId,
+    });
+    const queued = await app.request(
+      `/api/projects/evidence/shared-work?projection=work-facts&projectId=${project.projectId}`,
+    );
+    expect(queued.status).toBe(200);
+    f.revoke();
+    await expect(queued.text()).rejects.toThrow();
+    await expect(openProjectWorkTask(client, first, row)).rejects.toMatchObject(
+      { status: 404 },
+    );
+    await expect(
+      getProjectWorkFacts(client, project, { cursor: first.nextCursor }),
+    ).rejects.toMatchObject({ status: 409 });
+    f.revokeView();
+    await expect(getProjectWorkFacts(client, project)).rejects.toThrow();
+    expect(prepare).not.toHaveBeenCalled();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(f.execution.launch).not.toHaveBeenCalled();
+    expect(opened.store.proposals(scope.localProjectId, roomId, 1)).toEqual([]);
+  },
+);
 
 it('captures only explicit shared projections for an operator, alongside reviewed note/history, and replays frozen status', async () => {
   const f = await fixture();

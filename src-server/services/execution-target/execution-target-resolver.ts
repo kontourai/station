@@ -1,10 +1,13 @@
 import { resolve } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { ACPStatus } from '@kontourai/station-contracts/acp';
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
 import {
   type AgentId,
   agentId,
   type EngineConnectionId,
   engineConnectionId,
+  isStationAgentIdentity,
 } from '@kontourai/station-contracts/agent-identity';
 import type { AcpApprovalControl } from '@kontourai/station-contracts/engine-capability-matrix';
 import type {
@@ -16,6 +19,8 @@ import type {
 } from '@kontourai/station-contracts/execution-target';
 import {
   AGENTS_REFRESHING_CODE,
+  ENGINE_NO_ANSWER_CODE,
+  ENGINE_NOT_READY_CODE,
   EXECUTION_CREDENTIAL_CHANGED_CODE,
   EXECUTION_ENGINE_CHANGED_CODE,
   EXECUTION_RESOLUTION_RECEIPT_SCHEMA_VERSION,
@@ -51,12 +56,18 @@ import {
   managedEngineRefusalFor,
   managedEngineRefusalWithReason,
 } from '../../security/managed-engine-limits.js';
+import { raceWithSignal } from '../../utils/bounded-async.js';
 import {
   canonicalPath,
   isCanonicalPathWithin,
 } from '../../utils/path-containment.js';
 import { expandTilde } from '../../utils/paths.js';
 import { approvalKnobSupported } from '../orchestration/approval-posture.js';
+import {
+  EngineCannotStartError,
+  notAnsweredYet,
+} from './engine-cannot-start.js';
+import { remainingStartMs, startDeadline } from './start-deadline.js';
 
 export const CATALOG_REFRESHING_REASON =
   'Agent catalog is refreshing after a configuration change; retrying automatically.';
@@ -70,6 +81,35 @@ export class AgentCatalogRefreshingError extends Error {
 
   constructor() {
     super(CATALOG_REFRESHING_REASON);
+  }
+}
+
+const AGENTS_LOOK_MS = 200;
+
+/**
+ * Repeat only read-only Agent resolution during a catalog refresh. The
+ * caller must still be before reservation, provider start and turn delivery.
+ */
+export async function resolveOnceAgentsAreRead<T>(
+  resolve: () => Promise<T>,
+  signal: AbortSignal | undefined,
+): Promise<T> {
+  const giveUpAt = startDeadline();
+  for (;;) {
+    signal?.throwIfAborted();
+    try {
+      // The very first read can itself be waiting on shared discovery.
+      // Abandon this start without cancelling discovery for other callers.
+      const resolved = await raceWithSignal(resolve(), signal);
+      signal?.throwIfAborted();
+      return resolved;
+    } catch (error) {
+      if (!(error instanceof AgentCatalogRefreshingError)) throw error;
+      const left = remainingStartMs(giveUpAt);
+      if (!left) throw error;
+      await sleep(Math.min(AGENTS_LOOK_MS, left), undefined, { signal });
+      if (!remainingStartMs(giveUpAt)) throw error;
+    }
   }
 }
 
@@ -101,6 +141,8 @@ export interface ExecutionTargetAgentView extends Partial<AgentSpec> {
   engineDefault?: boolean;
   enable?: { engineConnectionId: string };
   available?: boolean;
+  /** Its engine has not answered yet; see `EnrichedAgentProjection`. */
+  readiness?: 'checking' | 'no-answer';
   unavailableReason?: string;
   /** The catalog's repair kind; `policy` is a managed engine refusal (#4515). */
   unavailableFix?: { kind: string; target?: string; code?: string };
@@ -248,29 +290,34 @@ export function assertConnectionReady(connection: ConnectionConfig): void {
       `Agent binding '${connection.id}' does not resolve to an engine connection`,
     );
   }
+  const engine = connection.name || connection.id;
   if (!connection.enabled || connection.status === 'disabled') {
-    throw new Error(`Engine connection '${connection.id}' is disabled`);
+    throw new EngineCannotStartError(
+      ENGINE_NOT_READY_CODE,
+      `${engine} is turned off. Turn it on in Customize → Engines.`,
+    );
   }
+  if (
+    connection.readiness ||
+    (connection.type === 'acp' &&
+      connection.config.acpProbeStatus === ACPStatus.PROBING)
+  )
+    throw new EngineCannotStartError(
+      ENGINE_NO_ANSWER_CODE,
+      notAnsweredYet(engine),
+    );
   // #355: name the failed predicate and its remedy. The status is the same
   // ConnectionConfig.status `station connections list` shows, read now.
   if (connection.status !== 'ready' && !connectionMayTryAgain(connection)) {
+    // Readiness evidence can carry remote error text, so without a recorded
+    // blocker the remedy is a fixed next step, never the connection's own.
     const blockers = describeConnectionBlockers(connection);
-    if (
-      !blockers &&
-      connection.type === 'acp' &&
-      connection.config.acpProbeStatus === 'probing'
-    ) {
-      throw new Error(
-        `Engine connection '${connection.id}' is still checking access (status: ${connection.status}). Wait for the engine check to finish, then retry.`,
-      );
-    }
-    throw new Error(
-      `Engine connection '${connection.id}' is not ready for execution (status: ${connection.status})${
+    throw new EngineCannotStartError(
+      ENGINE_NOT_READY_CODE,
+      `${engine} is not ready. ${
         blockers
-          ? `: ${blockers}`
-          : // Readiness evidence can carry remote error text, so the remedy
-            // is a fixed next step, never the connection's own free text.
-            `. Check this connection in Customize → Engines or run \`station connections test ${connection.id}\``
+          ? `${blockers}.`
+          : `Check it in Customize → Engines or run \`station connections test ${connection.id}\`.`
       }`,
     );
   }
@@ -895,6 +942,13 @@ export async function resolveExecutionTarget(
     assertConnectionReady(connection);
     provider = connectionProvider(connection);
   } else {
+    // The Assistant while no engine is found for it: Station's own engine is
+    // only its stopgap, so nothing is started there.
+    if (isStationAgentIdentity(resolvedAgentId) && executionAgent.readiness)
+      throw new EngineCannotStartError(
+        ENGINE_NO_ANSWER_CODE,
+        'Station is still looking for an engine for its Assistant, so try again in a moment.',
+      );
     engine = { kind: 'station' };
     provider = 'station-agent';
   }

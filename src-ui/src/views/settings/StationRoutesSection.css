@@ -5,12 +5,6 @@
   flex-direction: column;
 }
 
-.station-routes__failure {
-  margin: 0 0 var(--k-space-1);
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
-}
-
 .station-routes__list {
   margin: 0;
   padding: 0;

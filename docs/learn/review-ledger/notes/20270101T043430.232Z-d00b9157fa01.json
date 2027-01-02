@@ -1,0 +1,9 @@
+{
+  "revision": "75f4fd70920aa9a05db5120882c611ca841b5e03",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Reviewed the merged guide against both the Home role catalog and the Work map reader. Excluding a source revokes eligibility for a Home pane on the next installation check without clearing the grant. Restoring eligibility still requires matching live bytes and approval. The separate order-only pin grants nothing and minimal has no pin. Manual ranking and the shared choice menu still work independently of this read.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the merged shared menus and the Suggested by disclosure. The managed journey inspects the default and invokes Oldest wait first and Grouped by rank through menu items. Unit coverage also selects No ranking after an author replacement. Display changes reuse the observation.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx"]}
+  ]
+}

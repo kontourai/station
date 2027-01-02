@@ -1,5 +1,5 @@
 import { mkdirSync, realpathSync, symlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import {
   agentId,
   engineConnectionId,
@@ -188,7 +188,7 @@ describe('resolveExecutionTarget', () => {
           }),
         }),
       ),
-    ).rejects.toThrow('disabled');
+    ).rejects.toMatchObject({ code: 'engine_not_ready' });
   });
 
   test.each([
@@ -213,7 +213,7 @@ describe('resolveExecutionTarget', () => {
 
       expect(result.workspace).toMatchObject({
         kind: 'project',
-        cwd: '/work/station',
+        cwd: resolve('/work/station'),
         workspaceIsolation: { mode: expectedMode },
       });
     },
@@ -756,7 +756,34 @@ describe('resolveExecutionTarget', () => {
     expect((await refused({ signInRefused: true })).modelId).toBe(
       'codex-model',
     );
-    await expect(refused({})).rejects.toThrow('is not ready for execution');
+    await expect(refused({})).rejects.toMatchObject({
+      code: 'engine_not_ready',
+    });
+  });
+
+  test('starts nothing on the Assistant while no engine is found for it', async () => {
+    const start = (agent: Record<string, unknown>) =>
+      resolveExecutionTarget(
+        {
+          environment: { kind: 'current' },
+          agent: agentId(String(agent.slug)),
+        },
+        dependencies({ getAgent: async () => agent as never }),
+      );
+    await expect(
+      start({ slug: 'station', readiness: 'checking' }),
+    ).rejects.toMatchObject({
+      code: 'engine_no_answer',
+      message:
+        'Station is still looking for an engine for its Assistant, so try again in a moment. Nothing was sent.',
+    });
+    // An Agent of one's own on Station's engine has nothing to wait for.
+    expect(
+      (await start({ slug: 'reviewer', readiness: 'checking' })).engine,
+    ).toEqual({ kind: 'station' });
+    expect((await start({ slug: 'station', available: true })).engine).toEqual({
+      kind: 'station',
+    });
   });
 
   // #355: each refusal names its failed predicate and a remedy instead of
@@ -770,7 +797,7 @@ describe('resolveExecutionTarget', () => {
       name: 'a degraded status',
       patch: { status: 'degraded' },
       message:
-        "Engine connection 'codex' is not ready for execution (status: degraded). Check this connection in Customize → Engines or run `station connections test codex`",
+        'codex is not ready. Check it in Customize → Engines or run `station connections test codex`. Nothing was sent.',
     },
     {
       name: 'an error status, without echoing its readiness evidence',
@@ -792,7 +819,7 @@ describe('resolveExecutionTarget', () => {
         },
       },
       message:
-        "Engine connection 'codex' is not ready for execution (status: error). Check this connection in Customize → Engines or run `station connections test codex`",
+        'codex is not ready. Check it in Customize → Engines or run `station connections test codex`. Nothing was sent.',
     },
     {
       name: 'a missing prerequisite',
@@ -813,7 +840,19 @@ describe('resolveExecutionTarget', () => {
         ],
       },
       message:
-        "Engine connection 'codex' is not ready for execution (status: missing_prerequisites): Codex CLI (codex-cli) is missing: Install Codex; run `npm install -g @openai/codex`",
+        'codex is not ready. Codex CLI (codex-cli) is missing: Install Codex; run `npm install -g @openai/codex`. Nothing was sent.',
+    },
+    {
+      name: 'an engine that has not answered',
+      patch: { status: 'degraded', readiness: 'no-answer' },
+      message:
+        'codex has not answered yet. Station goes on asking, so try again in a moment. Nothing was sent.',
+    },
+    {
+      name: 'an engine that is turned off',
+      patch: { enabled: false, status: 'disabled' },
+      message:
+        'codex is turned off. Turn it on in Customize → Engines. Nothing was sent.',
     },
     {
       name: 'a missing agent-runtime capability on a ready connection',
@@ -1535,7 +1574,7 @@ describe('the model a turn launches with', () => {
     expect(resolved.workspace).toMatchObject({
       kind: 'project',
       projectSlug: 'local',
-      cwd: '/fixture/bound-repo',
+      cwd: resolve('/fixture/bound-repo'),
       workspaceIsolation: { mode: 'worktree' },
     });
   });
@@ -1556,7 +1595,7 @@ describe('the model a turn launches with', () => {
     expect(resolved.workspace).toMatchObject({
       kind: 'project',
       projectSlug: 'local',
-      cwd: '/fixture/bound-repo',
+      cwd: resolve('/fixture/bound-repo'),
       workspaceIsolation: { mode: 'shared' },
     });
   });
@@ -1576,7 +1615,7 @@ describe('the model a turn launches with', () => {
     expect(resolved.workspace).toMatchObject({
       kind: 'project',
       projectSlug: 'local',
-      cwd: '/bindings/repo-checkout',
+      cwd: resolve('/bindings/repo-checkout'),
       workspaceIsolation: { mode: 'shared' },
     });
   });

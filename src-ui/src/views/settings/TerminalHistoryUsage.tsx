@@ -10,6 +10,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { CopyValue, SettingDetails } from './SettingDetails';
 import './TerminalHistoryUsage.css';
 
 function size(bytes: number): string {
@@ -59,9 +60,16 @@ export function TerminalHistoryUsage() {
     body = (
       <>
         <p className="settings__field-hint terminal-history__summary">
-          {size(data.bytes)} for {data.terminals} terminal
-          {data.terminals === 1 ? '' : 's'} in {data.directory}
+          {data.terminals === 0
+            ? 'No terminal history yet.'
+            : `${size(data.bytes)} for ${data.terminals} terminal${data.terminals === 1 ? '' : 's'}.`}
         </p>
+        {data.terminals > 0 && (
+          <SettingDetails>
+            <p>Station keeps it in this folder:</p>
+            <CopyValue label="folder" value={data.directory} />
+          </SettingDetails>
+        )}
         {data.projects.length > 0 && (
           <table className="terminal-history__table">
             <thead>
@@ -106,13 +114,11 @@ export function TerminalHistoryUsage() {
             .
           </p>
         )}
-        <Button
-          variant="danger"
-          disabled={data.terminals === 0}
-          onClick={() => setConfirming(null)}
-        >
-          Clear all terminal history
-        </Button>
+        {data.terminals > 0 && (
+          <Button variant="danger" onClick={() => setConfirming(null)}>
+            Clear all terminal history
+          </Button>
+        )}
       </>
     );
   }

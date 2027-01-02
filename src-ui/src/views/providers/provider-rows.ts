@@ -134,7 +134,20 @@ export function providerTag(
   return null;
 }
 
-/** "1 key", "localhost · 1 key", "This computer · no key needed". */
+/** "localhost:8317": where an address answers, which tells two hubs apart. */
+export function addressLabel(
+  provider: Pick<ProviderConnection, 'config'>,
+): string | undefined {
+  const url = provider.config.baseUrl;
+  if (typeof url !== 'string' || !url.trim()) return undefined;
+  try {
+    return new URL(url).host.toLowerCase() || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** "1 key", "localhost:8317 · 1 key", "This computer · no key needed". */
 export function keyFacts(provider: ProviderConnection): string {
   const local = onThisComputer(provider);
   if (provider.type === 'ollama') {
@@ -147,6 +160,8 @@ export function keyFacts(provider: ProviderConnection): string {
       : 'AWS credentials';
   }
   const key = holdsKey(provider) ? '1 key' : 'No key saved';
+  const at = addedByAddress(provider) ? addressLabel(provider) : undefined;
+  if (at) return `${at} · ${key}`;
   return local ? `localhost · ${key}` : key;
 }
 
@@ -162,6 +177,8 @@ export function modelsText(
   const options = provider.config.modelOptions;
   const count = Array.isArray(options) ? options.length : 0;
   if (count > 0) return `${count} ${count === 1 ? 'model' : 'models'}`;
+  // Nothing moves on the row once it has answered; the pill says the state.
+  if (health.verdict === 'waiting') return 'Models not known yet';
   if (health.verdict === 'ready' || health.verdict === 'degraded')
     return 'No model list';
   return holdsKey(provider)

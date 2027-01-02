@@ -223,8 +223,9 @@ The rule now:
   the page title for a tabbed page (Guidance) wraps its tab bodies in `<PageHeaderScope>` so the
   tab's collection title cannot overwrite the page's.
 
-The current ratchet has three file exceptions: `HomeSurface.tsx` (its `<h1>`
-is a prompt), `SharedAnswerView.tsx` (outside the shell), and
+The current ratchet has four file exceptions: `HomeSurface.tsx` (its `<h1>`
+is a prompt), `InvitedHome.tsx` (the same route, with an `<h1>` that is only
+read out), `SharedAnswerView.tsx` (outside the shell), and
 `ProjectPageHeader.tsx` (the workspace's own identity row). The frame registry
 separately assigns `null` to routes that own their viewport, including Project,
 Task, Layout, and personal Board placements. These are different inventories:

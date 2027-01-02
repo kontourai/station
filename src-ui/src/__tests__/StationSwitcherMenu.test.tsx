@@ -114,6 +114,12 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
     });
   },
 }));
+// Whether this browser keeps copies, and whether the reader was asked for.
+const copies = vi.hoisted(() => ({ kept: false, open: vi.fn() }));
+vi.mock('../hooks/useSavedCopies', () => ({
+  useSavedCopies: (wanted: boolean) => wanted && copies.kept,
+}));
+vi.mock('../lib/offlineReader', () => ({ openOfflineReader: copies.open }));
 // What Copy diagnostics puts on the clipboard.
 const clipboard = vi.hoisted(() => ({ copy: vi.fn(async () => true) }));
 vi.mock('../lib/clipboard', () => ({ copyToClipboard: clipboard.copy }));
@@ -245,9 +251,13 @@ beforeEach(() => {
   clipboard.copy.mockClear();
   clipboard.copy.mockResolvedValue(true);
   bannerStore.reset();
+  copies.kept = false;
+  copies.open.mockClear();
+  onlineManager.setOnline(true);
 });
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   bannerStore.reset();
   unregister.splice(0).forEach((remove) => remove());
   for (const connection of [station, laptop, ...extras])
@@ -579,6 +589,72 @@ test('with Offline the menu leads with Retry above Switch to', () => {
   ).toBeTruthy();
   fireEvent.click(button);
   expect(retry).toHaveBeenCalledOnce();
+});
+
+describe('Offline', () => {
+  const offline = {
+    activeStatus: 'error',
+    activeStatusLabel: 'Offline',
+    onRetry: vi.fn(),
+  } satisfies Partial<MenuProps>;
+  const names = () =>
+    screen.getAllByRole('button').map((button) => button.textContent);
+
+  test('a device without a network says so, offers its copies first and no Retry', () => {
+    copies.kept = true;
+    onlineManager.setOnline(false);
+    const { close } = openMenu([station, laptop], offline);
+    expect(
+      screen.getByText('Offline · this device has no network'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    const read = screen.getByRole('button', { name: 'Read saved copies' });
+    expect(names().find((name) => name !== '')).toBe('Read saved copies');
+    fireEvent.click(read);
+    expect(close).toHaveBeenCalledOnce();
+    expect(copies.open).toHaveBeenCalledOnce();
+  });
+
+  test('another Station’s state is not claimed without a network', () => {
+    onlineManager.setOnline(false);
+    openMenu([station, laptop], offline);
+    const row = screen.getByRole('menuitem', { name: /^Laptop/ });
+    expect(row.textContent?.trim()).toBe('Laptop');
+    expect(row.getAttribute('aria-label')).toContain('without a network');
+  });
+
+  test('a Station that can’t be reached keeps Retry, after the copies', () => {
+    copies.kept = true;
+    openMenu([station, laptop], offline);
+    expect(screen.queryByText(/no network/)).toBeNull();
+    const [read, retry] = ['Read saved copies', 'Retry'].map((name) =>
+      screen.getByRole('button', { name }),
+    );
+    expect(
+      read.compareDocumentPosition(retry) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  test('without copies, or while connected, none are offered', () => {
+    openMenu([station, laptop], offline);
+    expect(
+      screen.queryByRole('button', { name: 'Read saved copies' }),
+    ).toBeNull();
+    cleanup();
+    copies.kept = true;
+    openMenu([station, laptop]);
+    expect(
+      screen.queryByRole('button', { name: 'Read saved copies' }),
+    ).toBeNull();
+  });
+
+  test('a Station on this computer that stopped is not the network’s fault', () => {
+    onlineManager.setOnline(false);
+    const local = { ...station, url: 'http://localhost:3141' };
+    openMenu([local, laptop], offline);
+    expect(screen.queryByText(/no network/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
 });
 
 test('a connected Station offers no Retry', () => {

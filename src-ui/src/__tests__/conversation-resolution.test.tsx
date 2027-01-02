@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
 import type { HomeWorkItem } from '../views/home/home-view-model';
+import { findDialogWithControl } from './fixtures/dialog-with-control';
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => null,
@@ -76,8 +77,12 @@ describe('Mark done row actions', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Details for Review inbox' }),
     );
-    expect(await screen.findByRole('dialog')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+    const { control: markDone } = await findDialogWithControl(
+      'Details for Review inbox',
+      'button',
+      'Mark done',
+    );
+    fireEvent.click(markDone);
     expect(onSelect).toHaveBeenCalledOnce();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(

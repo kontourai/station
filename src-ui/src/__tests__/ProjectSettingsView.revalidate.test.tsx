@@ -6,6 +6,7 @@ import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { accountConflict } from '../../../tests/helpers/account-replies';
 
 /**
  * CU-1: project Settings shows the saved default agent after a reload.
@@ -57,7 +58,11 @@ vi.mock('../contexts/AgentsContext', () => ({
 vi.mock('../hooks/useResolvedProjectChatDefault', () => ({
   useResolvedProjectChatDefault: () => ({
     externalEngine: false,
-    selection: { modelConnections: [], agentConnections: [] },
+    selection: {
+      modelConnections: [],
+      agentConnections: [],
+      defaultSelection: {},
+    },
   }),
 }));
 
@@ -231,4 +236,28 @@ test('reopening Settings shows the default agent saved elsewhere since the last 
 
   await waitFor(() => expect(defaultAgent()).toBe('codex'));
   expect(fixtureApi.reads).toBeGreaterThan(readsAfterFirstVisit);
+});
+
+test('a refused refresh replaces the saved Project settings with the account action', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const open = () =>
+    render(
+      <QueryClientProvider client={client}>
+        <ProjectSettingsView slug="demo" />
+      </QueryClientProvider>,
+    );
+  const initial = open();
+  await screen.findByLabelText('Agent');
+  initial.unmount();
+  const { status, body } = accountConflict;
+  vi.mocked(fetch).mockImplementation(async () =>
+    Response.json(body, { status }),
+  );
+  open();
+  expect(
+    await screen.findByRole('button', { name: 'Sign out on this device' }),
+  ).toBeTruthy();
+  expect(screen.queryByLabelText('Agent')).toBeNull();
 });

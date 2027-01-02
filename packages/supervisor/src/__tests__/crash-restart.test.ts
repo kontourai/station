@@ -3,6 +3,7 @@ import { once } from 'node:events';
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { freeTestPort } from '../../../../src-server/__test-utils__/no-running-station.js';
 import { trackTempDirs } from '../../../../src-server/__test-utils__/temp-dirs.ts';
 import { supervisorRunDir } from '../protocol.ts';
 import {
@@ -12,7 +13,6 @@ import {
 } from '../start-record.ts';
 import {
   FAKE_CORE,
-  freePort,
   SUPERVISOR_MAIN,
   startLoad,
   startSupervisor,
@@ -52,8 +52,10 @@ describe('supervisor crash restart (real processes)', () => {
         consecutiveFailures: 1,
         lastBackoffMs: 750,
       });
-      await vi.waitFor(() =>
-        expect(load.stats.bootIds.at(-1)).toBe(after.active?.bootId),
+      // The load client needs its turn too; the default is one second.
+      await vi.waitFor(
+        () => expect(load.stats.bootIds.at(-1)).toBe(after.active?.bootId),
+        { timeout: 20_000 },
       );
 
       const stats = await load.stop();
@@ -195,7 +197,7 @@ describe('supervisor crash restart (real processes)', () => {
         waitForServing,
       });
     const says = (failures: number) =>
-      `Station has not started ${failures} times in a row: the last start stood still at “tasks” (3 of 40).`;
+      `Station failed to start ${failures} times in a row: the last start stood still at “tasks” (3 of 40).`;
 
     const first = await start(stands, false);
     expect(await first.exited, first.output()).toMatchObject({ code: 1 });
@@ -218,7 +220,7 @@ describe('supervisor crash restart (real processes)', () => {
     expect(lastFailedStart(home)).toBeUndefined();
   }, 60_000);
 
-  it('tells whoever started it that the start moves on, and no more once one has failed', async () => {
+  it('tells whoever started it that the start moves on, also in one try with more time, and then no more', async () => {
     const home = makeTempDir('sup-tells-');
     const entry = writeCoreVariant(makeTempDir('sup-entry-'), 'tells', {
       FAKE_CORE_BOOT_COUNT: '40',
@@ -236,7 +238,7 @@ describe('supervisor crash restart (real processes)', () => {
         ...['--restart-backoff-ms', '20'],
       ],
       {
-        env: { ...process.env, FAKE_CORE_PORT: String(await freePort()) },
+        env: { ...process.env, FAKE_CORE_PORT: String(await freeTestPort()) },
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         windowsHide: true,
       },
@@ -255,8 +257,19 @@ describe('supervisor crash restart (real processes)', () => {
       child.kill('SIGKILL');
       await once(child, 'exit');
     }
-    // One step with its counts 1 to 3, from the first start alone.
-    expect(heard).toEqual(Array(3).fill({ type: 'start.progress' }));
+    // One step with its counts 1 to 3 from the first start. The second names
+    // its longer times, to load and to be ready, and moves as far. The third
+    // is not told, so an update that never starts goes back.
+    const moves = [1, 2, 3].map((done) => ({
+      type: 'start.progress',
+      at: { step: 'tasks', done, total: 40 },
+    }));
+    expect(heard).toEqual([
+      ...moves,
+      { type: 'start.progress', limitMs: 240_000 },
+      { type: 'start.progress', limitMs: 1_600 },
+      ...moves,
+    ]);
   }, 60_000);
 
   it('the failed starts of another version are not this one’s', async () => {

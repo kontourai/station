@@ -1,5 +1,7 @@
+import { SdkError, SdkErrorCode } from '@modelcontextprotocol/client';
 import { AgentRegistry } from '@voltagent/core';
 import { describe, expect, test, vi } from 'vitest';
+import { captureToolServerOperationFailure } from '../../../services/plugins/tool-server-oauth.js';
 import {
   loadStablePreToolPolicySpec,
   StationRuntime,
@@ -505,7 +507,10 @@ describe('StationRuntime agent configuration revision', () => {
 
     await runtime.reloadPersistedAgentFromDisk('writer');
 
-    expect(runtime.configLoader.listAgents).toHaveBeenCalledOnce();
+    expect(runtime.configLoader.listAgents).toHaveBeenCalledExactlyOnceWith(
+      undefined,
+      'writer',
+    );
     expect(runtime.configLoader.loadAgent).toHaveBeenCalledExactlyOnceWith(
       'writer',
     );
@@ -1378,47 +1383,110 @@ describe('StationRuntime agent configuration revision', () => {
     expect(order).toEqual(['tool-start', 'tool-end', 'mutation']);
   });
 
-  test('releases the generation read lease when a managed tool never settles', async () => {
+  function slowToolRuntime(execute: () => Promise<string>) {
+    const runtime = Object.create(StationRuntime.prototype) as any;
+    installStablePackageSelection(runtime);
+    runtime.agentConfigurationRevision = 0;
+    runtime.agentConfigurationMutationQueue = Promise.resolve();
+    runtime.agentConfigurationMutationsClosed = false;
+    runtime.loadedProviderLaunchabilityRevision = 0;
+    runtime.loadedAppConfigLaunchabilityRevision = 0;
+    runtime.providerService = { getLaunchabilityRevision: () => 0 };
+    runtime.configLoader = { getLaunchabilityRevision: () => 0 };
+    runtime.agentTools = new Map();
+    const guarded = runtime.guardDefaultAgentTools([
+      { name: 'station_mutation', execute },
+    ]);
+    runtime.agentTools.set('default', guarded);
+    return { runtime, tool: guarded[0] };
+  }
+
+  test('releases the configuration queue without telling chat to retry a running tool', async () => {
     vi.useFakeTimers();
     try {
-      const runtime = Object.create(StationRuntime.prototype) as any;
-      installStablePackageSelection(runtime);
-      runtime.agentConfigurationRevision = 0;
-      runtime.agentConfigurationMutationQueue = Promise.resolve();
-      runtime.agentConfigurationMutationsClosed = false;
-      runtime.loadedProviderLaunchabilityRevision = 0;
-      runtime.loadedAppConfigLaunchabilityRevision = 0;
-      runtime.providerService = { getLaunchabilityRevision: () => 0 };
-      runtime.configLoader = { getLaunchabilityRevision: () => 0 };
-      runtime.agentTools = new Map();
       const order: string[] = [];
-      const guarded = runtime.guardDefaultAgentTools([
-        {
-          name: 'station_mutation',
-          execute: async () => {
-            order.push('tool-start');
-            return new Promise<never>(() => {});
-          },
-        },
-      ]);
-      runtime.agentTools.set('default', guarded);
-
-      const execution = guarded[0].execute({});
-      const observedExecution = execution.catch((error: unknown) => error);
-      await vi.waitFor(() => expect(order).toEqual(['tool-start']));
+      const { runtime, tool } = slowToolRuntime(async () => {
+        order.push('tool-start');
+        await new Promise((resolve) => setTimeout(resolve, 45_000));
+        order.push('tool-end');
+        return 'done';
+      });
+      const settled = vi.fn();
+      const execution = tool.execute({});
+      void execution.then(settled, settled);
+      await vi.advanceTimersByTimeAsync(0);
       const mutation = runtime.mutateAgentConfiguration(async () => {
         order.push('mutation');
       });
-      await Promise.resolve();
+      await vi.advanceTimersByTimeAsync(29_999);
       expect(order).toEqual(['tool-start']);
-
-      await vi.advanceTimersByTimeAsync(30_000);
-
-      await expect(observedExecution).resolves.toMatchObject({
-        message: expect.stringContaining('configuration changed'),
-      });
+      await vi.advanceTimersByTimeAsync(1);
       await mutation;
       expect(order).toEqual(['tool-start', 'mutation']);
+      expect(settled).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(execution).resolves.toBe('done');
+      expect(settled).toHaveBeenCalledExactlyOnceWith('done');
+      expect(order).toEqual(['tool-start', 'mutation', 'tool-end']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('Stop after the lease ends ignores a late tool answer without starting again', async () => {
+    vi.useFakeTimers();
+    try {
+      const controller = new AbortController();
+      const execute = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 45_000));
+        return 'late';
+      });
+      const { tool } = slowToolRuntime(execute);
+      const answer = vi.fn();
+      const failure = vi.fn();
+      void tool
+        .execute({}, { abortController: controller })
+        .then(answer, failure);
+      await vi.advanceTimersByTimeAsync(35_000);
+      expect(failure).not.toHaveBeenCalled();
+      controller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(failure).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ name: 'AbortError' }),
+      );
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(answer).not.toHaveBeenCalled();
+      expect(failure).toHaveBeenCalledOnce();
+      expect(execute).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a tool server lost at 40 seconds leaves the action unconfirmed', async () => {
+    vi.useFakeTimers();
+    try {
+      const execute = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 40_000));
+        throw captureToolServerOperationFailure(
+          new SdkError(SdkErrorCode.ConnectionClosed, 'transport details'),
+          'tool-call',
+          'remote',
+        );
+      });
+      const { tool } = slowToolRuntime(execute);
+      const failure = vi.fn();
+      void tool.execute({}).catch(failure);
+      await vi.advanceTimersByTimeAsync(39_999);
+      expect(failure).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(failure).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          message:
+            "Station can't tell whether this ran. Check before you try again.",
+        }),
+      );
+      expect(execute).toHaveBeenCalledOnce();
     } finally {
       vi.useRealTimers();
     }

@@ -1,4 +1,7 @@
-import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
+import {
+  failureCause,
+  SESSION_STATUS_WORDS,
+} from '@kontourai/station-contracts/session-attention';
 import { formatDuration } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
@@ -36,6 +39,7 @@ const RUNG_GLYPHS: Record<
   answer: WORK_STATUS_WORDS.needsYou,
   waiting: WORK_STATUS_WORDS.needsYou,
   queued: OutboxGlyph,
+  notSent: WORK_STATUS_WORDS.notSent,
   blocked: LockGlyph,
   interrupted: WarningGlyph,
   failed: WORK_STATUS_WORDS.failed,
@@ -65,7 +69,11 @@ export function InboxRowStatusGlyph({
 }) {
   const Glyph =
     RUNG_GLYPHS[
-      compact && status.rung === 'childWork' ? 'running' : status.rung
+      status.word === SESSION_STATUS_WORDS.scheduled
+        ? 'scheduled'
+        : compact && status.rung === 'childWork'
+          ? 'running'
+          : status.rung
     ];
   if (typeof Glyph !== 'string')
     return <Glyph className="inbox-row__status-glyph" />;
@@ -89,6 +97,7 @@ export function WorkStatusLineText({ status }: { status: WorkStatus }) {
       <WorkRunDuration
         startedAt={status.turnStartedAt}
         quietSince={quietSince}
+        afterWord
       />
     ) : status.since !== undefined ? (
       <ElapsedDuration since={status.since} />
@@ -143,7 +152,7 @@ const DETAIL_TEST_IDS: Partial<Record<WorkStatusRung, string>> = {
  * archive#1783 requires the unanswerable basis to be reachable from the row,
  * and a screen reader reaches it here. The test id names what it is.
  */
-const REASON_TEST_IDS: Partial<Record<WorkStatusRung, string>> = {
+export const REASON_TEST_IDS: Partial<Record<WorkStatusRung, string>> = {
   unanswerable: 'inbox-row-answerability',
   stopped: 'inbox-row-failure-reason',
 };
@@ -181,7 +190,7 @@ export function CompactStatusExplanation({
           data-testid={DETAIL_TEST_IDS[status.rung]}
           title={status.detail}
         >
-          {status.detail}
+          {failureCause(status.detail)}
         </span>
       )}
     </>
@@ -240,7 +249,7 @@ export function InboxRowStatusLine({
             data-testid={DETAIL_TEST_IDS[status.rung]}
             title={status.detail}
           >
-            {status.detail}
+            {failureCause(status.detail)}
           </span>
         </>
       )}

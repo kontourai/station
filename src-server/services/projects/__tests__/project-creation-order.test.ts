@@ -1,5 +1,5 @@
 import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import type { ProjectPortableIdentity } from '@kontourai/station-contracts/project-identity';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -29,7 +29,7 @@ function station(options: { failOnce?: string } = {}) {
       throw new Error('The disk is full');
     },
     afterProjectCreateCommit: (path) =>
-      steps.push(`${path.split('/').at(-1)} is there`),
+      steps.push(`${basename(path)} is there`),
   });
   const manifests = new ProjectManifestStore(home, storage, {
     readRemotes: async () => ({ ok: true, remotes: [] }),

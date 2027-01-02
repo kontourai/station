@@ -496,9 +496,10 @@ core server.
 
 Implemented today: no interrupted turn is resumed on any engine. At boot,
 interrupted-turn recovery closes each dead turn, expires the requests it was
-waiting on and writes the interruption notice (`TURN_INTERRUPTED_MESSAGE`),
-which the transcript shows as the marker **Interrupted when Station
-restarted**. A turn it could not
+waiting on and writes the interruption notice (`TURN_INTERRUPTED_MESSAGE`, or
+`TURN_INTERRUPTED_WAITING_MESSAGE` for a turn that stood still until a person
+answered), which the transcript shows as the marker **Station restarted while this
+was running** or **Station restarted before you answered**. A turn it could not
 settle is retried within the boot (four attempts over about 1.75 seconds),
 then once a minute until it settles or Station stops; until it settles, its
 boundary row stays for the next boot. The conversation goes on only through a new
@@ -854,9 +855,20 @@ repeated message or a timer. A step that can't count, such as a large database
 update, names its own limit (`limitMs`, at most 30 minutes). A core that reports
 nothing keeps the single deadline.
 
+A slow computer gets through in the end: when the last start stood still too
+long or never loaded, the next may stand still twice as long for each failed
+start in a row, up to 15 minutes, both while it loads and until it is ready
+(`timeToStandStill`). A start that serves ends this, and so does a new version.
+An update's launcher has a clock of its own, so the supervisor names the longer
+time to it as it names a step's limit, for that one try. After a second failed
+start the launcher hears no more, and the update goes back. Starts that end by themselves or could
+not begin get no more time, because it would not help them.
+
 A start that fails is written to `start-<instance>.json` in the run directory:
 how it ended, its step and count, the number of failed starts in a row and the
-times. It holds no paths and none of the core's messages. A start that comes to
+times. `station service run` writes there too when a start fails before there is
+a supervisor, such as in a build (`could-not-begin`), so all of them count
+together. Waiting for another Station on the same folder is no failed start. It holds no paths and none of the core's messages. A start that comes to
 serve removes it, so the reason outlives the supervisor and its container. The
 same sentence stands in the log, on the page (from the third failure),
 in `station doctor`, in `station service status` and in the commands that wait
@@ -867,6 +879,14 @@ next try: 15 seconds, then twice as long each time, up to 15 minutes. It never
 stops trying. The wait for a start is judged only here: `station start` waits
 for as long as the supervisor lets a start go on, and stops after three
 failures of its own; under `station service run` it does not stop.
+
+A version that an update has on trial is the exception. When it ends by itself
+with an error three times in a row (`crashes`), `service run` ends too and the
+launcher goes back, after seconds rather than the whole time of the trial.
+Three ends say nothing about the version, and break the row: a start that
+stood still, one that a signal ended, and one that found its port taken. For
+the last a supervised core exits with the reserved code `75`, which is retried
+like any other end.
 
 ## Bounded setup commands (protocol 1.4)
 

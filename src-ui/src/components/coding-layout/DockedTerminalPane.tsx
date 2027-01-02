@@ -2,7 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useProject } from '../../contexts/ProjectsContext';
-import { ChatFolderUnknown } from '../../workspace-panes/ChatFolderStates';
+import {
+  ChatElsewhere,
+  ChatFolderUnknown,
+} from '../../workspace-panes/ChatFolderStates';
 import { isSeparateCopy, PanelPlace } from '../../workspace-panes/PanelPlace';
 import { usePanelFolder } from '../../workspace-panes/usePanelFolder';
 import { usePanelThread } from '../../workspace-panes/usePanelThread';
@@ -23,6 +26,7 @@ interface Props {
  */
 export function DockedTerminalPane(props: Props) {
   const chat = usePanelThread();
+  if (chat?.elsewhere) return <ChatElsewhere />;
   // Opening the Project's shell now and swapping it a moment later would
   // leave one running that nobody asked for.
   if (chat?.pending)

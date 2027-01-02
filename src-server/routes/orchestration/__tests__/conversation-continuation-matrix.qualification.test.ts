@@ -12,6 +12,7 @@ import {
   continuityRegistry,
   TerminalHandoffAdapter,
 } from '../../../__test-utils__/scripted-continuity-adapter.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import {
@@ -39,6 +40,8 @@ import { createConversationRoutes } from '../../chat/conversations.js';
  * agent stored in its own file memory rather than as runtime events.
  */
 const OWNER = 'matrix-qualification-owner';
+// The test's user stands for the Station's owner.
+testUsesOwnerIds(OWNER);
 const ENVIRONMENT = 'matrix-qualification-station';
 const authority = sessionReadAuthorityFromRequest(OWNER, undefined, undefined);
 const NATIVE_RESUME_ENGINES = ['claude', 'codex'] as const;

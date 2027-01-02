@@ -8,7 +8,6 @@ import {
   fstatSync,
   fsyncSync,
   lstatSync,
-  mkdirSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -26,6 +25,12 @@ import {
   acquireFileMutationLockAsync,
 } from './lifecycle-events.js';
 import { admitStationRuntimeHome } from './runtime-path-resolver.js';
+import {
+  closeStationHomeSync,
+  createPrivateDirectorySync,
+  refuseDriveWithoutRights,
+  type StationHomeClosing,
+} from './station-home-folder.js';
 
 export const STATION_HOME_SCHEMA_VERSION = 2;
 export const STATION_HOME_SCHEMA_FILE = '.station-home-schema.json';
@@ -435,7 +440,7 @@ function migrateStationHome(
     `.${basename(homeDir)}.station-home-migration.${process.pid}.${randomUUID()}`,
   );
   const backupDir = `${stagingDir}.previous`;
-  mkdirSync(stagingDir, { mode: 0o700 });
+  createPrivateDirectorySync(stagingDir, { forKeys: true });
   try {
     // Migrations only mutate this sibling copy. If one throws, deleting it
     // leaves the live home byte-for-byte untouched, including its old marker.
@@ -621,11 +626,34 @@ export function readStationHomeSchemaVersion(requestedHomeDir: string): number {
   return version;
 }
 
+/**
+ * Closes the folder to other accounts when it carries Station's mark, one that
+ * can be read. Any other folder is left alone: it may be somebody's own, named
+ * by mistake.
+ */
+export function closeMarkedStationHomeSync(
+  homeDir: string,
+  options?: Parameters<typeof closeStationHomeSync>[1],
+): StationHomeClosing {
+  let version: number | null = null;
+  try {
+    const home = realpathSync(homeDir);
+    version = markerVersion(home, join(home, STATION_HOME_SCHEMA_FILE), {});
+  } catch {
+    // No folder, or a mark that isn't a plain file.
+  }
+  return version === null
+    ? { state: 'unknown' }
+    : closeStationHomeSync(homeDir, options);
+}
+
 function writeSchemaMarker(
   homeDir: string,
   expectedHomeIdentity: PathIdentity | undefined,
 ): void {
-  mkdirSync(homeDir, { recursive: true, mode: 0o700 });
+  createPrivateDirectorySync(homeDir);
+  // Admitted as Station's by now, and still empty but for its scaffolding.
+  closeStationHomeSync(homeDir);
   const homeIdentity = identity(homeDir);
   if (
     expectedHomeIdentity &&
@@ -693,6 +721,7 @@ function prepareStationHomeSchemaGate(
   const migrations = hooks.migrations ?? STATION_HOME_SCHEMA_MIGRATIONS;
   const targetVersion = hooks.targetVersion ?? STATION_HOME_SCHEMA_VERSION;
   validateStationHomeMigrationRegistry(migrations, targetVersion);
+  refuseDriveWithoutRights(homeDir);
   const parentDir = dirname(homeDir);
   // The sibling lock lives in the parent, and the parent identity is pinned
   // below, so both need the parent to exist. On a first install it does not:
@@ -700,7 +729,7 @@ function prepareStationHomeSchemaGate(
   // that chain here rather than letting `identity()` raise a bare ENOENT --
   // `canonicalStationHome` has already admitted this location, and
   // `writeSchemaMarker` creates the home itself the same way (#1090).
-  mkdirSync(parentDir, { recursive: true, mode: 0o700 });
+  createPrivateDirectorySync(parentDir);
   const parentIdentity = identity(parentDir);
   const lockPath = join(
     parentDir,

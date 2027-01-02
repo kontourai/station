@@ -1,0 +1,9 @@
+{
+  "revision": "29d6a2829313a7b5fd2048f29b8e02dae98ef63c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the composer guide against the held send, same-key recovery and durable event assertions. Setup now reports HTTP status and the manual plan assigns this spec a separate Station. No change to send or retry behavior. The planner regression ran locally. Hosted execution of the new grouping is pending.","inputs":["tests/message-delivery-recovery.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Agents coverage matrix and UX campaign routes against the model fixture, provider restoration and desktop and phone creation flows. Setup reports HTTP status on refusal. The assertions, ownership, surfaces and coverage boundaries stay the same. No fresh browser pass is claimed.","inputs":["tests/agents-new-model-turn.spec.ts"]}
+  ]
+}

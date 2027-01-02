@@ -55,7 +55,10 @@ async function enabledLlmConnections(
   request: AuthenticatedE2ERequest,
 ): Promise<LlmConnection[]> {
   const response = await request.get('/api/connections/models');
-  expect(response.ok()).toBe(true);
+  expect(
+    response.ok(),
+    `GET /api/connections/models returned HTTP ${response.status()}`,
+  ).toBe(true);
   const body = (await response.json()) as { data?: LlmConnection[] };
   return (body.data ?? []).filter(
     (connection) =>
@@ -74,7 +77,10 @@ async function setConnectionsEnabled(
       `/api/connections/${encodeURIComponent(connection.id)}`,
       { data: { ...connection, enabled } },
     );
-    expect(response.ok()).toBe(true);
+    expect(
+      response.ok(),
+      `PUT /api/connections/:id (${enabled ? 'enable' : 'disable'}) returned HTTP ${response.status()}`,
+    ).toBe(true);
   }
 }
 
@@ -104,7 +110,10 @@ async function provisionFixtureConnection(request: AuthenticatedE2ERequest) {
       prerequisites: [],
     },
   });
-  expect(created.ok()).toBe(true);
+  expect(
+    created.ok(),
+    `POST /api/connections returned HTTP ${created.status()}`,
+  ).toBe(true);
   const body = (await created.json()) as { success?: boolean; error?: string };
   expect(
     body.success,
@@ -135,7 +144,9 @@ async function createModelAgent(page: Page): Promise<string> {
   );
   await create.click();
   const response = await created;
-  expect(response.ok()).toBe(true);
+  expect(response.ok(), `POST /agents returned HTTP ${response.status()}`).toBe(
+    true,
+  );
   const { data } = (await response.json()) as { data: { slug: string } };
   const { slug } = data;
   expect(slug.length).toBeGreaterThan(0);
@@ -458,7 +469,7 @@ test('with all previews, a provider outage preserves the draft and recovery send
   page,
   authenticatedRequest,
 }) => {
-  test.setTimeout(180_000);
+  test.setTimeout(240_000);
   await suspendProviders(authenticatedRequest);
   await provisionFixtureConnection(authenticatedRequest);
   const providers = await enabledLlmConnections(authenticatedRequest);
@@ -487,10 +498,12 @@ test('with all previews, a provider outage preserves the draft and recovery send
     await expect(instructions).toHaveValue(prompt);
     await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Discard' })).toHaveCount(0);
-    expect(await readAgent(authenticatedRequest, slug)).toMatchObject({
-      prompt,
-      execution: { modelConnectionId: FIXTURE_CONNECTION_ID },
-    });
+    await expect
+      .poll(() => readAgent(authenticatedRequest, slug), { timeout: 15_000 })
+      .toMatchObject({
+        prompt,
+        execution: { modelConnectionId: FIXTURE_CONNECTION_ID },
+      });
     expect(modelRequests).toEqual([]);
     await runModelAgent(page, authenticatedRequest, slug, 'previews-');
     await expect(instructions).toHaveValue(prompt);

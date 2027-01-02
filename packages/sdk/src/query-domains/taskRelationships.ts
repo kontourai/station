@@ -6,6 +6,7 @@ import type {
   TaskWorkChatMutationInput,
 } from '@kontourai/station-contracts/task-graph';
 import {
+  keepPreviousData,
   type QueryClient,
   useMutation,
   useQuery,
@@ -14,7 +15,9 @@ import {
 import {
   createTaskChild,
   fetchTaskChildren,
+  fetchTaskHistory,
   fetchTaskWorkChats,
+  removeTaskHistoryTexts,
   setTaskParent,
   setTaskWorkChat,
 } from '../client/task-relationships';
@@ -30,7 +33,7 @@ function current(scope: TaskRelationshipScope) {
 export const taskRelationshipKey = (
   scope: TaskRelationshipScope,
   task: TaskIdentity,
-  kind?: 'children' | 'work-chats',
+  kind?: 'children' | 'work-chats' | 'history',
 ) =>
   [
     'task-relationships',
@@ -161,5 +164,50 @@ export function useSetTaskWorkChatMutation(scope: TaskRelationshipScope) {
       current(scope);
       return result;
     },
+  });
+}
+
+/** Who changed the Task, newest first, `limit` entries of it. */
+export function useTaskHistoryQuery(
+  task: TaskIdentity,
+  scope: TaskRelationshipScope,
+  limit: number,
+) {
+  return useQuery({
+    queryKey: [...taskRelationshipKey(scope, task, 'history'), limit],
+    retry: false,
+    refetchOnMount: 'always',
+    // The lines stay in place while more of them are read.
+    placeholderData: keepPreviousData,
+    queryFn: async ({ signal }) => {
+      current(scope);
+      const result = await fetchTaskHistory(
+        scope.apiBase,
+        task,
+        { limit },
+        { requestScope: scope, signal },
+      );
+      current(scope);
+      return result;
+    },
+  });
+}
+
+export function useRemoveTaskHistoryTextsMutation(
+  task: TaskIdentity,
+  scope: TaskRelationshipScope,
+) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (changeId: string) => {
+      current(scope);
+      await removeTaskHistoryTexts(scope.apiBase, task, changeId, {
+        requestScope: scope,
+      });
+    },
+    onSettled: () =>
+      client.invalidateQueries({
+        queryKey: taskRelationshipKey(scope, task, 'history'),
+      }),
   });
 }

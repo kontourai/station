@@ -1,0 +1,7 @@
+{
+  "revision": "2a0ca02862de90bfc41a0ad3bbafa36c0763fe80",
+
+  "notes": [
+    {"path":"docs/learn/media/shared-task-document.png","note":"Taken again from a clean example Station and looked at in full size: the header with the state, the four tabs, the saved brief with goal, checklist, decisions and blockers, and the Task memory below. The names in it are examples.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","src-server/services/orchestration/project-task-room-runtime.ts","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

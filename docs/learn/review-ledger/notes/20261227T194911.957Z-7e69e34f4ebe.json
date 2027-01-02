@@ -1,0 +1,7 @@
+{
+  "revision": "b25bef943853466dd20a5270d727cb8f9f709f97",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the test of linked reports changed: it now covers both states of Developer tools, as this page describes the usage group. No behavior changed.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/orchestration-service.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/hooks/useSectionNavigation.ts"]}
+  ]
+}

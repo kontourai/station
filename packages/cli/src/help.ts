@@ -20,6 +20,7 @@ import {
 import { REVIEW_EVIDENCE_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/review-evidence';
 import { SCHEDULER_OPERATOR_OPERATIONS } from '@kontourai/station-contracts/scheduler';
 import { resolveStationRuntimeContext } from '@kontourai/station-shared/runtime-path-resolver';
+import { PEOPLE_USAGE } from './commands/environment-people.js';
 import { terminalApprovalDecisions } from './commands/operate/keys.js';
 import {
   bundledAvailabilityNote,
@@ -472,12 +473,13 @@ const VERBS: Record<string, VerbSpec> = {
       'station environment show',
       'station environment credential show|rotate [--force]',
       'station environment reset [--force]',
-      'station environment offer [--scope=<scope,…>] [--require-approval] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
+      'station environment offer [--scope=<scope,…>] [--require-approval|--my-device|--bind-person] [--browser-url=<web-origin>] [--tailscale] [--tailscale-serve-port=<port>]',
       ...ENVIRONMENT_ACCESS_ACTIONS.map(({ usage }) => usage),
       'station environment operator passkeys [list] [--json] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys approve <code> [--device=<id-prefix>] [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys deny <code> [--api-base=<loopback-url>|--station=<name>]',
       'station environment operator passkeys revoke <passkey-id> [--api-base=<loopback-url>|--station=<name>]',
+      ...PEOPLE_USAGE,
       'station environment hosts',
       'station environment list',
       'station environment show <id>',
@@ -504,6 +506,8 @@ const VERBS: Record<string, VerbSpec> = {
       // `station environment --help` denied the verb the Computers page tells
       // users to run. `offer` above had the same usage-but-not-actions gap.
       'peers',
+      // Who can connect and their access tokens, for an owner without the app.
+      'people',
     ],
     detail: [
       'Approving asks for the six-digit number the device shows. Scripts pass --number with --force.',
@@ -546,7 +550,7 @@ const VERBS: Record<string, VerbSpec> = {
     usage: [
       'station telemetry status',
       'station telemetry confirm [--tier lite|off]',
-      'station telemetry set <kontour|operator> <off|anonymous|lite|full>',
+      'station telemetry set <kontour|operator> <off|daily|full>',
       'station telemetry set publisher:<id> <off|lite|full>',
       'station telemetry producers create <name> [--allow-remote] [--expires-in-days=<n>] [--token-file=<path>]',
       'station telemetry producers list',
@@ -556,7 +560,7 @@ const VERBS: Record<string, VerbSpec> = {
     targets: true,
     group: 'Configuration',
     detail: [
-      'anonymous is an alias for lite only for kontour and operator; saved tiers and --json stay lite.',
+      'daily is the daily report to kontour or operator; the saved value and --json say lite.',
       'Plugin Lite contains plugin-chosen counts and can encode identifiers.',
       'DO_NOT_TRACK forces Off. Full requires the current disclosure acknowledgement.',
       'A producer token is accepted only on POST /v1/agent-events, /v1/traces and /v1/logs.',
@@ -616,6 +620,9 @@ const VERBS: Record<string, VerbSpec> = {
       'station plugin init [name]',
       'station plugin create [name] [--template=<pane|full|provider>]',
       'station plugin dev [--port=<n>] [flags]',
+      'station plugin review <plugin> [--binding=<json>] [--manifest | --check-host [--compare=private|room]]',
+      'station plugin share <plugin> --parts=all|order,... [--binding=<json>] [--name=<copy>] [--version=<version>] [--base=<plugin> --upstream=<plugin> --take=<parts>] [--out=<new-directory> --confirm=<digest>]',
+      'station plugin restore-review <plugin> [--replace=<previous-plugin>] [--confirm=<digest>]',
       'station plugin experience inspect <library> --entries=<skill,...>',
       'station plugin experience review <plugin> --library=<path> --entries=<skill,...> [--receipt=<json>]',
     ],
@@ -633,6 +640,9 @@ const VERBS: Record<string, VerbSpec> = {
       'create',
       'build',
       'dev',
+      'review',
+      'share',
+      'restore-review',
       'experience',
     ],
     detail: [
@@ -659,6 +669,15 @@ const VERBS: Record<string, VerbSpec> = {
       '',
       'The dev server binds 127.0.0.1 only; use SSH local port forwarding for',
       'remote development.',
+      '',
+      'review checks a local no-code package and previews binding changes.',
+      'Only --check-host reads the selected Station. Nothing is installed or started.',
+      '',
+      'share and restore-review require Portable setup bundles on the local Station.',
+      'Choose all or order with optional view, routine, setup, coordinator, reviewer',
+      'and skill:<name>. Check every outgoing string before repeating with --confirm.',
+      'restore-review installs inactive. To replace an installation, supply its',
+      'previous directory with --replace and keep the original source path.',
       '',
       'experience inspect emits bounded local sources, literal dependency edges,',
       'gaps and an agent authoring prompt as JSON. review without --receipt emits',
@@ -882,13 +901,6 @@ const VERBS: Record<string, VerbSpec> = {
       'Pin also reads block JSON from stdin. Data claims require source references.',
       '--after places a widget after another widget by its stable name.',
     ],
-  },
-  boards: {
-    group: 'Core Workspace',
-    summary: 'Read your saved Personal Boards',
-    targets: true,
-    usage: ['station boards list', 'station boards get <slug>'],
-    actions: ['list', 'get'],
   },
   conversation: {
     group: 'Core Workspace',
