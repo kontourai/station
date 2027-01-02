@@ -2863,10 +2863,14 @@ export class TaskGraphService {
     return createIsolatedTaskSearch({ storePath: this.storePath, stationId });
   }
 
-  readTask(taskId: string): TaskRecord | null {
+  private readStoredTask(taskId: string): PersistedTaskRecord | null {
     return this.loadStoreForRead(
       (data) => data.tasks.find((task) => task.id === taskId) ?? null,
     );
+  }
+
+  readTask(taskId: string): TaskRecord | null {
+    return this.readStoredTask(taskId);
   }
 
   /**
@@ -2904,13 +2908,11 @@ export class TaskGraphService {
 
   /** Non-persisting counterpart to `readTask` for capability intent binding. */
   readTaskView(taskId: string): TaskRecord | null {
-    return this.loadStoreForRead(
-      (data) => data.tasks.find((task) => task.id === taskId) ?? null,
-    );
+    return this.readStoredTask(taskId);
   }
 
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
-    const stored = this.readTask(taskId);
+    const stored = this.readStoredTask(taskId);
     if (!stored) return null;
     const { dispatchReservation, ...task } = stored;
     const status = dispatchReservation ? { statusLocked: true as const } : {};
