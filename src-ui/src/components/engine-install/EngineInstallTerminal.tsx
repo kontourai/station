@@ -16,6 +16,7 @@ import { PageCallout } from '../PageCallout';
 import { ErrorState, SkeletonBlock } from '../state';
 import { AttachedNotice } from '../state/AttachedNotice';
 import { LastingState } from '../state/LastingState';
+import { ConfirmInstallerEnded } from './ConfirmInstallerEnded';
 import { useInstallStepMode } from './EngineNotInstalledStep';
 import { describeInstallFailure } from './engine-install-failure';
 import {
@@ -161,7 +162,6 @@ function ScopedInstaller({
   const { navigate } = useNavigationActions();
   const hostName = hostLabel(useDevicePresentation());
   const [confirmation, setConfirmation] = useState<string | null>(null);
-  const [clearing, setClearing] = useState(false);
   /** The installation this page has seen at work, by its number. */
   const [watched, setWatched] = useState<string>();
   /** The one whose good end has been passed on. */
@@ -393,7 +393,11 @@ function ScopedInstaller({
               >
                 Check again
               </Button>
-              <Button onClick={() => setClearing(true)}>It has ended</Button>
+              <ConfirmInstallerEnded
+                number={record.number}
+                hostName={hostName}
+                onConfirm={installation.clear}
+              />
             </div>
           ) : null}
           {/* What came of the press, at its button. Its line is always there. */}
@@ -469,18 +473,6 @@ function ScopedInstaller({
           }
         />
       ) : null}
-      <ConfirmModal
-        isOpen={clearing}
-        title={`Has the installer ended on ${hostName}?`}
-        message="Station can’t see it any more. If it still runs, another installation could get in its way."
-        confirmLabel="It has ended"
-        cancelLabel="Cancel"
-        onCancel={() => setClearing(false)}
-        onConfirm={() => {
-          setClearing(false);
-          installation.clear();
-        }}
-      />
     </div>
   );
 }

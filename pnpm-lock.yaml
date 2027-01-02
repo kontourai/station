@@ -55,15 +55,15 @@ overrides:
   router>path-to-regexp: ^8.4.2
   anymatch>picomatch: ^2.3.2
   micromatch>picomatch: ^2.3.2
-  gray-matter>js-yaml: ^3.15.2
-  read-yaml-file>js-yaml: ^3.15.2
-  js-yaml@3.15.2>argparse: 2.0.1
+  gray-matter>js-yaml: ^3.15.3
+  read-yaml-file>js-yaml: ^3.15.3
+  js-yaml@3.15.3>argparse: 2.0.1
   readdirp>picomatch: ^2.3.2
   socket.io-parser: ^4.2.7
   minimatch@^10.0.0>brace-expansion: ^5.0.12
   brace-expansion@^2.0.2: ^2.1.7
-  js-yaml@^4.1.0: ^4.3.2
-  js-yaml@^4.1.1: ^4.3.2
+  js-yaml@^4.1.0: ^4.3.3
+  js-yaml@^4.1.1: ^4.3.3
   nanoid: ^3.3.18
   engine.io-client: ^6.6.9
   '@strands-agents/sdk>@anthropic-ai/sdk': ^0.122.0
@@ -73,8 +73,9 @@ overrides:
   express-rate-limit>ip-address: ^10.5.1
   socks>ip-address: ^10.5.1
   '@kontourai/bearing>csv-parse': ^7.0.2
-  cacache@20>glob: ^14.0.3
+  cacache@20>glob: ^15.0.14
   cacache@21: ^21.0.2
+  cacache@21>glob: ^15.0.14
 
 patchedDependencies:
   '@gitlab/gitlab-ai-provider@3.6.1': 8ba9becd1c6602e2fc9c47ecfb30078d46ea16b3b2a84ef0952b6dbcb231c4b1
@@ -85,7 +86,7 @@ patchedDependencies:
   '@voltagent/core@2.11.0': 2bbc39a3b803fb2c2d967f195859e109a3cad1f58a49ba5bae1469b60dca7c38
   better-auth@1.7.16: c6b06f841f9ff44b986bcddfa7b6f8b1b8355f04be5d5628db826c3d5197f4cf
   http-cache-semantics@4.3.0: 88d463d98aef02aa04f4263556dea7fe3fb8cf07121e1ea7a8e424e8bbeb7c15
-  js-yaml@3.15.2: aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992
+  js-yaml@3.15.3: aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992
   node-pty@1.2.0-beta.18: 8610a0b6c1765be945696c2b3b826d08938cf65b18890fc7b4662d07e88228b1
 
 importers:
@@ -595,8 +596,8 @@ importers:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
       ssh2:
-        specifier: ^1.17.0
-        version: 1.17.0
+        specifier: ^2.0.0
+        version: 2.0.0
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -2282,8 +2283,8 @@ packages:
     peerDependencies:
       graphql: ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
 
-  '@grpc/grpc-js@1.14.5':
-    resolution: {integrity: sha512-7VZM+SVdEcUUqSQeNI3zM8Qs/BhQKZndPo2h5VkYkAM8Iz0wJIa8mKV5ekQGqG8UUsnkQ0NMxIxwkIHYvj0qOw==}
+  '@grpc/grpc-js@1.14.7':
+    resolution: {integrity: sha512-W4W/fcBMGRVtG6dW2c7cw2mnpS3hvbBd+oQXjh2iYFTZDk1JJmcNqkM5KSaPubQpamlUUurrlb7G1s9NJeERmQ==}
     engines: {node: '>=12.10.0'}
 
   '@grpc/proto-loader@0.8.1':
@@ -2332,9 +2333,6 @@ packages:
     peerDependenciesMeta:
       '@types/node':
         optional: true
-
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
   '@isaacs/nonrecursive-glob-match@1.1.13':
     resolution: {integrity: sha512-ap2HdFYRGVOtvlEWco4U6rroKG8eFIjVCZPggbCBzctGQ/b/U6AFpfYiQazEkpo7aHxf6e7rJjjuRttbcgCylQ==}
@@ -2928,10 +2926,6 @@ packages:
 
   '@noble/curves@2.5.2':
     resolution: {integrity: sha512-3bU/EFdhd0MOqZOtnbY3LleUMT4ZFoGJxSWo8vZkmDnsxcQ3iUPHJ0F9PV6nQHo3RAaAG9VGy/OJYQUCk93meQ==}
-    engines: {node: '>= 20.19.0'}
-
-  '@noble/hashes@2.5.0':
-    resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
     engines: {node: '>= 20.19.0'}
 
   '@noble/hashes@2.5.1':
@@ -5139,10 +5133,6 @@ packages:
     resolution: {integrity: sha512-9gYgQKXx+1nP8mP7CzFyaUARhg7D3n1dF/FnErWmu9l6JvGpNUN278h0aSb+QjoiKSWG+iZ3uHrcqk0qrY9RQQ==}
     engines: {node: '>=10'}
 
-  brace-expansion@5.0.12:
-    resolution: {integrity: sha512-YovQ3rzhaLMIrDjNDMkNS01tea93qhEhG5xy8f6+R0l+dw3Ki+5sCoIoI942iuLZTHWogWktgwVDhU09iNEimQ==}
-    engines: {node: 20 || >=22}
-
   brace-expansion@5.1.6:
     resolution: {integrity: sha512-5lEFQ+l0ycwynRkc7f9Cny32Pe2tmBvE2G7qtlXR+bFo270j9N0v5pUDuJQDzbzFPwVjEEijs70FMeAnv4bsSw==}
     engines: {node: 20 || >=22}
@@ -6051,10 +6041,6 @@ packages:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
     engines: {node: '>= 6'}
 
-  glob@14.0.8:
-    resolution: {integrity: sha512-w68coPgTFGTQL94gtdcEn5pStLRCySYfa4ixIAjvGPBt5mAsLGc4idY61sWUiy8SO3EfZ10UPzAgcnSikzYh7g==}
-    engines: {node: 18 || 20 || >=22}
-
   glob@15.0.17:
     resolution: {integrity: sha512-ZClFXPgIQl/n2mIs2fLmWdbzqW73zXTxz3woo0+UkRHC+eN3HqP/y52rWgDtjjXdTJr/lG8gbExvZBAQKWvLHw==}
     engines: {node: 20 || >=22}
@@ -6388,12 +6374,12 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@3.15.2:
-    resolution: {integrity: sha512-6EuL879VkRA+1Cz578mKMiKvjPNEuk6+r1JaFzoSWejZmtf7xWbIyw1e3KkxlkzTIt9Taw6JBhEppG7utc1P+w==}
+  js-yaml@3.15.3:
+    resolution: {integrity: sha512-QsPdBRWuIiRWy9ig+QjZEKaDTc89F1q8fvfiT2ZKPEm0iZbIxsL3zeivFQY0qyGNIartbFz2UEm8RGgMU5mVBQ==}
     hasBin: true
 
-  js-yaml@4.3.2:
-    resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   js-yaml@5.4.2:
@@ -6874,10 +6860,6 @@ packages:
   minimalistic-assert@1.0.1:
     resolution: {integrity: sha512-UtJcAD4yEaGtjPezWuO9wC4nwUnVH/8/Im3yEHQP4b67cXlD/Qr9hdITCU1xDbSEXg2XKNaP8jsReV7vQd00/A==}
 
-  minimatch@11.0.13:
-    resolution: {integrity: sha512-TWcAlkmh2ownNpGJH476QHAIPg4OOf/tp1RsGS6xsvdc9xmrhRvImOZamqTrcW6z22e/DAuMnGwGPS0loIE88w==}
-    engines: {node: 20 || >=22}
-
   minimatch@11.0.28:
     resolution: {integrity: sha512-jtXG/cRrI1RoEbBqbbMYLA/+rXk52vFbsbo5wW4+YnBnUwhQHbVT0/mPgdfwTlKq2m2MGRrWKELY/UomAaL0VQ==}
     engines: {node: 20 || >=22}
@@ -6948,6 +6930,9 @@ packages:
 
   nan@2.28.0:
     resolution: {integrity: sha512-fTsDz99OTq2sVePhGdp4qQhggZFtKr64ZNVyVajRKtMOkJxYekplBh577PiJB12v/D3s2E5cGtOI45LWp6rnLQ==}
+
+  nan@2.30.0:
+    resolution: {integrity: sha512-P5mokDkSvCGBz6mZDD/2l+w9QoICRXdCyZ9ONGmTePr40oihJg3Kpn0YU3twKd6PJnwSlLBWNQeOT6yWEV2c4A==}
 
   nanoevents@7.0.1:
     resolution: {integrity: sha512-o6lpKiCxLeijK4hgsqfR6CNToPyRU3keKyyI6uwuHRvpRTbZ0wXw51WRgyldVugZqoJfkGFrjrIenYH3bfEO3Q==}
@@ -7205,10 +7190,6 @@ packages:
 
   path-parse@1.0.7:
     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
-
-  path-scurry@3.0.0:
-    resolution: {integrity: sha512-1pTbQqH1wIwMi/eleQ5leFTTCkzFsPcgXNjwOA8YGGW/W4/kHT3dssE7Z6NH+zuqNLOzOB0uaD61yl7cAcVhgg==}
-    engines: {node: 18 || 20 || >=22}
 
   path-scurry@4.1.6:
     resolution: {integrity: sha512-s/ShmLvkGuw2IJ86bTLN+/CdttmMGWtmRjpgeaWCgisossA+iAxvIGuwaQvmTjNap7GXDgoN6Dan+X9G7z8I1g==}
@@ -7774,9 +7755,9 @@ packages:
   sqlite-vec@0.1.9:
     resolution: {integrity: sha512-L7XJWRIBNvR9O5+vh1FQ+IGkh/3D2AzVksW5gdtk28m78Hy8skFD0pqReKH1Yp0/BUKRGcffgKvyO/EON5JXpA==}
 
-  ssh2@1.17.0:
-    resolution: {integrity: sha512-wPldCk3asibAjQ/kziWQQt1Wh3PgDFpC0XpwclzKcdT1vql6KeYxf5LIt4nlFkUeR8WuphYMKqUA56X4rjbfgQ==}
-    engines: {node: '>=10.16.0'}
+  ssh2@2.0.0:
+    resolution: {integrity: sha512-Ha+KaFFB3eUkue711s80yOd+7dBmnQQQnkXIpoStT/Fa74IfQlhUV4HLT8Xf8wXVhjYnzGDSLSzpjlIpLlVRiQ==}
+    engines: {node: '>=16.0.0'}
 
   ssri@13.0.1:
     resolution: {integrity: sha512-QUiRf1+u9wPTL/76GTYlKttDEBWV1ga9ZXW8BG6kfdeyyM8LGPix9gROyg9V2+P0xNyF3X2Go526xKFdMZrHSQ==}
@@ -7865,8 +7846,8 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
-  tar@8.1.8:
-    resolution: {integrity: sha512-VXHSeNtzzt82VTI7WeGKcCtH1KiYYYcGk6aghfJpVlIlqxzM6TV9oI7cgJede3gEOkUMDHXBQZ8vnvr7ztvSLw==}
+  tar@8.2.3:
+    resolution: {integrity: sha512-we+Kl9CewW7UKfWyucbG0RaTM19pAroyV7nb1+/nW39rv04rj3Re08IAdsSACxGDbQLWbwTDuToWT0nWVJHBeQ==}
     engines: {node: '>=22'}
 
   text-hex@1.0.0:
@@ -9374,7 +9355,7 @@ snapshots:
 
   '@better-auth/utils@0.5.1':
     dependencies:
-      '@noble/hashes': 2.5.0
+      '@noble/hashes': 2.5.1
 
   '@better-fetch/fetch@1.3.3': {}
 
@@ -9836,7 +9817,7 @@ snapshots:
     dependencies:
       graphql: 16.14.2
 
-  '@grpc/grpc-js@1.14.5':
+  '@grpc/grpc-js@1.14.7':
     dependencies:
       '@grpc/proto-loader': 0.8.1
       '@js-sdsl/ordered-map': 4.4.2
@@ -9887,9 +9868,6 @@ snapshots:
       iconv-lite: 0.7.3
     optionalDependencies:
       '@types/node': 26.6.12
-
-  '@isaacs/nonrecursive-glob-match@1.1.0':
-    optional: true
 
   '@isaacs/nonrecursive-glob-match@1.1.13': {}
 
@@ -10494,8 +10472,6 @@ snapshots:
     dependencies:
       '@noble/hashes': 2.5.1
 
-  '@noble/hashes@2.5.0': {}
-
   '@noble/hashes@2.5.1': {}
 
   '@node-datachannel/android-arm64@0.33.7':
@@ -10851,7 +10827,7 @@ snapshots:
 
   '@opentelemetry/otlp-grpc-exporter-base@0.223.0(@opentelemetry/api@1.9.1)':
     dependencies:
-      '@grpc/grpc-js': 1.14.5
+      '@grpc/grpc-js': 1.14.7
       '@opentelemetry/api': 1.9.1
       '@opentelemetry/core': 2.12.0(@opentelemetry/api@1.9.1)
       '@opentelemetry/otlp-exporter-base': 0.223.0(@opentelemetry/api@1.9.1)
@@ -11634,7 +11610,7 @@ snapshots:
 
   '@smithy/credential-provider-imds@4.6.0':
     dependencies:
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.8.1
 
@@ -11663,7 +11639,7 @@ snapshots:
 
   '@smithy/signature-v4@5.7.6':
     dependencies:
-      '@smithy/core': 3.42.0
+      '@smithy/core': 3.43.3
       '@smithy/types': 4.21.0
       tslib: 2.8.1
 
@@ -12831,11 +12807,6 @@ snapshots:
       widest-line: 3.1.0
       wrap-ansi: 7.0.0
 
-  brace-expansion@5.0.12:
-    dependencies:
-      balanced-match: 4.0.4
-    optional: true
-
   brace-expansion@5.1.6:
     dependencies:
       balanced-match: 4.0.4
@@ -12888,7 +12859,7 @@ snapshots:
     dependencies:
       '@npmcli/fs': 5.0.0
       fs-minipass: 3.0.3
-      glob: 14.0.8
+      glob: 15.0.17
       lru-cache: 11.6.0
       minipass: 7.1.3
       minipass-collect: 2.0.1
@@ -12902,7 +12873,7 @@ snapshots:
     dependencies:
       '@npmcli/fs': 6.0.0
       fs-minipass: 3.0.3
-      glob: 14.0.8
+      glob: 15.0.17
       lru-cache: 11.6.0
       minipass: 7.1.3
       minipass-collect: 2.0.1
@@ -13813,13 +13784,6 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@14.0.8:
-    dependencies:
-      minimatch: 11.0.13
-      minipass: 7.1.3
-      path-scurry: 3.0.0
-    optional: true
-
   glob@15.0.17:
     dependencies:
       minimatch: 11.0.28
@@ -13867,7 +13831,7 @@ snapshots:
 
   gray-matter@4.0.3:
     dependencies:
-      js-yaml: 3.15.2(patch_hash=aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992)
+      js-yaml: 3.15.3(patch_hash=aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992)
       kind-of: 6.0.3
       section-matter: 1.0.0
       strip-bom-string: 1.0.0
@@ -14191,12 +14155,12 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@3.15.2(patch_hash=aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992):
+  js-yaml@3.15.3(patch_hash=aaa638645f3fd548080d82130060918173c4ead501413be8c5a20478a13b1992):
     dependencies:
       argparse: 2.0.1
       esprima: 4.0.1
 
-  js-yaml@4.3.2:
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -14928,12 +14892,6 @@ snapshots:
 
   minimalistic-assert@1.0.1: {}
 
-  minimatch@11.0.13:
-    dependencies:
-      '@isaacs/nonrecursive-glob-match': 1.1.0
-      brace-expansion: 5.0.12
-    optional: true
-
   minimatch@11.0.28:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.1.13
@@ -15012,6 +14970,9 @@ snapshots:
     optional: true
 
   nan@2.28.0:
+    optional: true
+
+  nan@2.30.0:
     optional: true
 
   nanoevents@7.0.1: {}
@@ -15096,7 +15057,7 @@ snapshots:
       nopt: 10.0.1
       proc-log: 7.0.0
       semver: 7.8.6
-      tar: 8.1.8
+      tar: 8.2.3
       tinyglobby: 0.2.17
       undici: 8.12.2
       which: 7.0.0
@@ -15274,12 +15235,6 @@ snapshots:
   path-key@3.1.1: {}
 
   path-parse@1.0.7: {}
-
-  path-scurry@3.0.0:
-    dependencies:
-      lru-cache: 11.6.0
-      minipass: 7.1.3
-    optional: true
 
   path-scurry@4.1.6: {}
 
@@ -15973,13 +15928,13 @@ snapshots:
       sqlite-vec-linux-x64: 0.1.9
       sqlite-vec-windows-x64: 0.1.9
 
-  ssh2@1.17.0:
+  ssh2@2.0.0:
     dependencies:
       asn1: 0.2.6
       bcrypt-pbkdf: 1.0.2
     optionalDependencies:
       cpu-features: 0.0.10
-      nan: 2.28.0
+      nan: 2.30.0
 
   ssri@13.0.1:
     dependencies:
@@ -16073,7 +16028,7 @@ snapshots:
       readable-stream: 3.6.2
     optional: true
 
-  tar@8.1.8: {}
+  tar@8.2.3: {}
 
   text-hex@1.0.0: {}
 
@@ -16476,7 +16431,7 @@ snapshots:
       '@oozcitak/dom': 2.0.2
       '@oozcitak/infra': 2.0.2
       '@oozcitak/util': 10.0.0
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
 
   xmlchars@2.2.0: {}
 

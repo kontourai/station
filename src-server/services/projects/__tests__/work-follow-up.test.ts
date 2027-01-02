@@ -286,3 +286,173 @@ test('a follow-up is due from its time until it is done or moved, for its owner 
   await update(4, minutes(-60), true);
   expect(due()).toEqual([]);
 });
+
+test('private facts distinguish PR waits from Task dependencies, omit stale verdicts and invalidate changed claims', async () => {
+  const input = inputs();
+  input.sessions = (ids) =>
+    new Map(
+      ids
+        .filter((id) => id !== 'hidden')
+        .map((id) => [
+          id,
+          {
+            id,
+            sessionId: id,
+            project: id === 'outside' ? 'another' : 'app',
+            state: 'idle',
+          },
+        ]),
+    );
+  input.waits = [
+    ...input.waits,
+    { ...input.waits[0]!, chat: 'two' },
+    { ...input.waits[0]!, source: 'outside', chat: 'one' },
+  ];
+  let observedAt = new Date().toISOString();
+  const snapshots = vi.fn(
+    () =>
+      new Map([
+        [
+          pullRequestFeedbackKey(link),
+          {
+            title: 'Private title',
+            head: 'revision',
+            pullRequestState: 'OPEN',
+            checks: 'passing' as const,
+            observedAt,
+          },
+        ],
+      ]),
+  );
+  input.feedback = {
+    workLinks: () => [],
+    activeFeedback: () => [],
+    workSnapshots: snapshots,
+    linkedSnapshotsEnabled: () => true,
+  };
+  let active = true;
+  const work = new WorkFollowUp({
+    home: temp('work-facts-'),
+    enabled: () => true,
+    owner: () => true,
+    hasTurn: () => false,
+    inputs: () => input,
+    claims: async () =>
+      active
+        ? [
+            {
+              sessionId: 'one',
+              taskId: 'one',
+              claimId: 'claim',
+              renewedAt: at,
+              expiresAt: '2030-01-01T00:00:00Z',
+            },
+          ]
+        : [],
+  });
+  const request = new Request('https://station.test/');
+  const first = await work.workFacts(request, 'project', { limit: 1 });
+  expect(snapshots).toHaveBeenCalledOnce();
+  expect(first).toMatchObject({
+    taskDependencies: 'unknown',
+    coverage: 'page',
+    claims: [{ claimId: 'claim' }],
+    tasks: [
+      {
+        taskId: 'one',
+        status: 'blocked',
+        pulls: [
+          {
+            availability: 'observed',
+            checks: 'passing',
+            waits: [{ chat: 'two' }],
+          },
+        ],
+      },
+    ],
+  });
+  expect(JSON.stringify(first)).not.toMatch(/hidden|Private title/);
+  active = false;
+  await expect(
+    work.workFacts(request, 'project', { limit: 1, cursor: first.nextCursor }),
+  ).rejects.toThrow();
+  observedAt = new Date(Date.now() - 16 * 60_000).toISOString();
+  const stale = await work.workFacts(request, 'project', { limit: 2 });
+  expect(stale.tasks[0]?.pulls?.[0]?.availability).toBe('stale');
+  expect(stale.tasks[0]?.pulls?.[0]?.checks).toBeUndefined();
+  expect(stale.claims).toEqual([]);
+  input.feedback.workSnapshots = () => new Map();
+  const missing = await work.workFacts(request, 'project', { limit: 2 });
+  expect(missing.tasks[0]?.pulls?.[0]?.availability).toBe('unknown');
+  expect(missing.tasks[0]?.pulls?.[0]?.state).toBeUndefined();
+  input.feedback.linkedSnapshotsEnabled = () => false;
+  const off = await work.workFacts(request, 'project', { limit: 2 });
+  expect(off.tasks[0]?.pulls?.[0]?.waits).toBeNull();
+});
+
+test('a recorded checks blocker needs one disclosed non-derived identity across hosts', async () => {
+  const input = inputs();
+  const task = input.graph.tasks[0]!;
+  task.pullRequestWatchHold = {
+    checks: ['private-check'],
+    pullRequest: 'org/app#27',
+    at,
+  };
+  input.sessions = (ids) =>
+    new Map(
+      ids.map((id) => [
+        id,
+        { id, sessionId: id, project: 'app', state: 'idle' },
+      ]),
+    );
+  const { provider, host, repository, ref } = link;
+  const identity = { provider, host, repository, ref };
+  input.feedback = {
+    workLinks: () => [
+      {
+        conversationId: 'one',
+        taskId: task.id,
+        taskCreatedAt: task.createdAt,
+        identity,
+        derivedAt: at,
+      },
+    ],
+    activeFeedback: () => [],
+    workSnapshots: () => new Map(),
+    linkedSnapshotsEnabled: () => true,
+  };
+  const work = new WorkFollowUp({
+    home: temp('watch-evidence-'),
+    enabled: () => true,
+    owner: () => true,
+    hasTurn: () => false,
+    inputs: () => input,
+  });
+  const read = async () =>
+    (
+      await work.workFacts(new Request('https://station.test'), 'project', {
+        limit: 2,
+      })
+    ).tasks[0]!;
+  const observed = await read();
+  expect(observed.blocker).toEqual({
+    kind: 'pull-request-checks',
+    at,
+    pullRequest: identity,
+  });
+  expect(observed.pulls?.[0]?.availability).toBe('unknown');
+  expect(JSON.stringify(observed)).not.toContain('private-check');
+  const unresolved = { kind: 'pull-request-checks', at };
+  input.links = [['one', [link, { ...link, host: 'another.example' }]]];
+  expect((await read()).blocker).toEqual(unresolved);
+  input.links = [];
+  const derived = await read();
+  expect(derived.pulls).toMatchObject([{ origin: 'branch-derived' }]);
+  expect(derived.blocker).toEqual(unresolved);
+  input.feedback.workLinks = () => [];
+  expect((await read()).blocker).toEqual(unresolved);
+  const clipped = '1'.repeat(300 - 'org/app#'.length);
+  task.pullRequestWatchHold.pullRequest = `org/app#${clipped}`;
+  input.links = [['one', [{ ...link, ref: clipped }]]];
+  expect((await read()).blocker).toEqual(unresolved);
+});

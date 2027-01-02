@@ -315,7 +315,6 @@ describe('promotion full-regression workflow', () => {
     expect(callers).toEqual([
       'ci.yml',
       'main-qualification.yml',
-      'merge-queue-regression.yml',
       'publish-packages.yml',
       'publish-release.yml',
       'release.yml',

@@ -1905,6 +1905,37 @@
       "AgentCreate": {
         "type": "object",
         "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "skillBindings": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "selected"
+                ]
+              },
+              "sources": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "required": [
+              "mode",
+              "sources"
+            ],
+            "additionalProperties": false
+          },
           "name": {
             "type": "string",
             "minLength": 1,
@@ -2069,6 +2100,37 @@
       "AgentUpdate": {
         "type": "object",
         "properties": {
+          "skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "skillBindings": {
+            "type": "object",
+            "properties": {
+              "mode": {
+                "type": "string",
+                "enum": [
+                  "inherit",
+                  "selected"
+                ]
+              },
+              "sources": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                }
+              }
+            },
+            "required": [
+              "mode",
+              "sources"
+            ],
+            "additionalProperties": false
+          },
           "name": {
             "type": "string",
             "minLength": 1,

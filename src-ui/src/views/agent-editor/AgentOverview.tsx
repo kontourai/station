@@ -1,3 +1,4 @@
+import { matchesSkillSource } from '@kontourai/station-contracts/agent';
 import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import { agentAvailableInProject } from '@kontourai/station-contracts/project-reference-integrity';
@@ -156,7 +157,7 @@ export function AgentOverview({
 }: {
   agent: AgentData;
   form: AgentFormData;
-  skills: ReadonlyArray<{ id?: string; name: string }>;
+  skills: ReadonlyArray<{ id?: string; name: string; sourceId?: string }>;
   tabs: readonly AgentPageTab[];
 }) {
   const config = useConfig();
@@ -257,14 +258,18 @@ export function AgentOverview({
     {
       tab: 'skills',
       label: 'Skills',
-      body: form.skills.length
-        ? `${form.skills.length} ${form.skills.length === 1 ? 'skill' : 'skills'}`
-        : 'None yet',
+      body: form.inheritConnectionSkills
+        ? 'Engine defaults'
+        : form.skillBindings?.mode === 'inherit'
+          ? `${form.skills.length} inherited`
+          : form.skills.length
+            ? `${form.skills.length} ${form.skills.length === 1 ? 'skill' : 'skills'}`
+            : 'None yet',
       sources: form.skills.slice(0, 3).map((id) => {
         const skill = skills.find((item) => item.id === id || item.name === id);
-        return skill
+        return skill && matchesSkillSource(skill, form.skillBindings)
           ? { name: skill.name, path: skillDetailPath(skill.name) }
-          : { name: id };
+          : { name: `${id} (unavailable)` };
       }),
     },
     {

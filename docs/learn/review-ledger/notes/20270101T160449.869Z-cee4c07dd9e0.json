@@ -1,0 +1,7 @@
+{
+  "revision": "87d96df5f575b21272dace4bd498aaa931c4cfb3",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the attention contract against needsYou, isRequestOf and ChatDock row counts. The index uses only the current read's eligible entries. Task questions still match the Task alone, engine sign-ins stay outside chat and Project counts, and repeated entries keep their original positions. The public shapes, request references and permission checks are unchanged. Focused contract, UI and server tests passed. No live provider checks.","inputs":["packages/contracts/src/attention.ts"]}
+  ]
+}

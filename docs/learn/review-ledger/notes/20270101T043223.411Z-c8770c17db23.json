@@ -1,0 +1,7 @@
+{
+  "revision": "2ea681309b0a5e4d07d9cef1698bc2c9d786e9ce",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rechecked review entry, ranking, grouped presentation and app selection in the managed journey. The keyboard steps now traverse the shared menu choices and the saved display has the same visible labels.","inputs":["tests/work-follow-up.spec.ts"]}
+  ]
+}

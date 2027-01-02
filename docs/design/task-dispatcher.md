@@ -47,6 +47,12 @@ start records the same Environment and Agent binding as `/chat`, so the Session
 takes `/chat` follow-ups and conversation-inbox entries. It keeps its native
 transcript, and runs where the Project's workspace isolation says (below).
 
+If Station is still reading the Agent catalog after a configuration change,
+dispatch waits within its deadline and resolves the Agent and Project defaults
+again. This happens before worktree preparation or reservation. A refresh that
+outlasts the start window returns retryable `unavailable` unless the caller's
+own cancellation or deadline wins first. No provider start is retried.
+
 An engine start naming no Agent, an unknown or unavailable Agent, an engine
 that is not ready, a model that cannot launch, a provider other than the
 Agent's engine, a directory other than the Project's, or a Task worktree that

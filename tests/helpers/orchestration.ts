@@ -798,6 +798,23 @@ export async function emitMockOrchestrationEvent(
   );
 }
 
+export async function openAnswerDelivery(page: Page) {
+  await page
+    .getByRole('button', { name: 'Open chat details', exact: true })
+    .click();
+  const details = page.getByRole('dialog', { name: 'Details', exact: true });
+  const setup = details.getByRole('button', { name: 'Setup', exact: true });
+  // Details preserves expanded sections when returning from Settings.
+  if ((await setup.getAttribute('aria-expanded')) === 'false')
+    await setup.click();
+  await details
+    .getByRole('link', { name: 'More chat options in Settings › Chat' })
+    .click();
+  const delivery = page.getByRole('combobox', { name: 'Answer delivery' });
+  await expect(delivery).toBeVisible();
+  return delivery;
+}
+
 /**
  * Opens Settings the way the shell now offers it.
  *

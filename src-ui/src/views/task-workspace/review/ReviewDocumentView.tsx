@@ -317,39 +317,43 @@ export function ReviewDocumentView({
         'h1[id],h2[id],h3[id],h4[id],h5[id],h6[id]',
       ) ?? []),
     ];
+    let lineStarts: number[] | undefined;
+    const starts = (headings.length ? threads : [])
+      .filter(
+        (thread) =>
+          sameReviewArtifact(thread.artifact, artifact) &&
+          matchesTaskReviewFilter(thread, 'open'),
+      )
+      .map(({ anchor, threadId }) => {
+        if (anchor.kind === 'text-quote')
+          return locations.find((location) => location.id === threadId)?.start;
+        if (anchor.kind !== 'block') return undefined;
+        if (!lineStarts) {
+          lineStarts = [0];
+          for (let i = 0; i < text.length; i++)
+            if (text[i] === '\n') lineStarts.push(i + 1);
+        }
+        return lineStarts[anchor.startLine - 1] ?? text.length + 1;
+      });
+
+    const first = Number(headings[0]?.dataset.reviewBlockStart);
     setOutline({
       artifact,
-      headings: headings.map((heading, index) => ({
-        id: heading.id,
-        label: heading.textContent ?? '',
-        count: threads.filter((thread) => {
-          if (
-            !sameReviewArtifact(thread.artifact, artifact) ||
-            !matchesTaskReviewFilter(thread, 'open')
-          )
-            return false;
-          const start =
-            thread.anchor.kind === 'text-quote'
-              ? locations.find((location) => location.id === thread.threadId)
-                  ?.start
-              : thread.anchor.kind === 'block'
-                ? text
-                    .split('\n')
-                    .slice(0, thread.anchor.startLine - 1)
-                    .reduce((offset, line) => offset + line.length + 1, 0)
-                : undefined;
-          if (
-            start === undefined ||
-            start < Number(headings[0]?.dataset.reviewBlockStart)
-          )
-            return index === 0;
-          return (
-            start >= Number(heading.dataset.reviewBlockStart) &&
-            start <
-              Number(headings[index + 1]?.dataset.reviewBlockStart ?? Infinity)
-          );
-        }).length,
-      })),
+      headings: headings.map((heading, index) => {
+        const from = Number(heading.dataset.reviewBlockStart);
+        const to = Number(
+          headings[index + 1]?.dataset.reviewBlockStart ?? Infinity,
+        );
+        return {
+          id: heading.id,
+          label: heading.textContent ?? '',
+          count: starts.filter((start) =>
+            start === undefined || start < first
+              ? index === 0
+              : start >= from && start < to,
+          ).length,
+        };
+      }),
     });
     return () => setOutline(undefined);
   }, [text, threads, artifact, locations, setOutline]);

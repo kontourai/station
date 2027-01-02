@@ -13,6 +13,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { holdHeavyCheckSlotForProcess } from './lib/heavy-check-slots.mjs';
 import { ensureLivenessScale } from './lib/liveness-scale-resolve.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { PREPUSH_FINDING_EXIT } from './lib/prepush-verdict.mjs';
@@ -403,12 +404,54 @@ export async function runFocusedTests(
   }
 }
 
+/**
+ * Small focused runs (`<= 15` explicit test files) run directly without
+ * queuing behind host-wide heavy checks or macOS warning memory pressure.
+ * Larger focused runs (`> 15` explicit test files) still acquire the
+ * `test:focused` heavy-check slot.
+ */
+export const FOCUSED_HEAVY_SLOT_FILE_THRESHOLD = 15;
+
+/**
+ * Count explicit test-file arguments (ignoring wrapper options such as
+ * `--pre-push-verdict` and `--test-name=...`).
+ *
+ * @param {readonly string[]} args
+ */
+export function countFocusedTestFileArgs(args) {
+  let count = 0;
+  for (const argument of args) {
+    if (
+      !argument ||
+      argument === '--pre-push-verdict' ||
+      argument.startsWith('--test-name=') ||
+      argument.startsWith('-')
+    ) {
+      continue;
+    }
+    count += 1;
+  }
+  return count;
+}
+
+/** @param {readonly string[]} args */
+export function shouldAcquireHeavyCheckSlotForFocusedRun(args) {
+  return countFocusedTestFileArgs(args) > FOCUSED_HEAVY_SLOT_FILE_THRESHOLD;
+}
+
 async function main() {
   try {
     await ensureLivenessScale();
     const args = process.argv.slice(2);
     const prePush = args[0] === '--pre-push-verdict';
-    const status = await runFocusedTests(prePush ? args.slice(1) : args, {
+    const focusedArgs = prePush ? args.slice(1) : args;
+    if (shouldAcquireHeavyCheckSlotForFocusedRun(focusedArgs)) {
+      if (!(await holdHeavyCheckSlotForProcess('test:focused'))) {
+        process.exitCode = 1;
+        return;
+      }
+    }
+    const status = await runFocusedTests(focusedArgs, {
       requireTestResult: prePush,
     });
     process.exitCode = prePush && status === 1 ? PREPUSH_FINDING_EXIT : status;

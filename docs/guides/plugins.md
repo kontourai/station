@@ -223,8 +223,10 @@ The [installation adapter](../../src-server/services/plugins/required-slot-servi
 reads the current Home grant, installation, lifecycle state and installed
 bytes on each request. The existing `workspace-home-role.json` envelope is
 read directly, without rewriting consent or creating another selection store.
-An approved, unchanged Home still holds Home for the Station's owner; a person
-invited to a Project has the built-in page of what is shared with them. A missing, disabled, changed or
+An approved, unchanged Home remains eligible for the Station's owner while
+the [distribution profile](distribution-profiles.md#reproduce-the-minimal-host-check)
+admits its source and pane. A person invited to a Project has the built-in
+page of what is shared with them. A missing, disabled, changed or
 broken override falls back to the default, including when the descriptor offers
 an inert standard-data degradation rung. Removing the Home grant removes
 only the override. Inbox and conversations retain their shared built-in Chat

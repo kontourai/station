@@ -1,0 +1,7 @@
+{
+  "revision": "6770594c7ad6b32bf62168b2700f58e2b2327cec",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Compared the workflow matrix, suite commands, per-attempt counts and public report. The updated guide describes two duration-balanced extended groups, the three-runner cap, one worker per extended instance and the unchanged failure rules. The regression failed before the split and all 234 focused checks passed after it. Hosted timing still requires a new run.","inputs":["docs/guides/testing.md",".github/workflows/browser-journeys.yml","scripts/browser-journeys.mjs","scripts/browser-journeys-report.mjs"]}
+  ]
+}

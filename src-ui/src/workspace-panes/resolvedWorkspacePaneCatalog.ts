@@ -65,6 +65,8 @@ export interface ResolvedWorkspacePaneCatalogEntry
    */
   clientRendererPresence: ClientWorkspacePaneRendererPresence;
   pluginManifestPresent?: boolean;
+  /** Hosts that supply more context must rerun all checks for the chosen mode. */
+  availabilityInput?: WorkspacePaneAvailabilityInput;
   /** Exact declared renderer selected from host facts; absent when none qualify. */
   selectedRenderer?: Extract<
     ReturnType<typeof selectClientWorkspacePaneRenderer>,
@@ -221,15 +223,19 @@ export function resolveWorkspacePaneCatalogPresentation(
       ? (projections?.instances.get(instance.instanceId) ??
         projections?.descriptor)
       : projections?.descriptor;
-    const availability = projection?.input
-      ? resolveWorkspacePaneAvailability(
-          {
+    const availabilityInput: WorkspacePaneAvailabilityInput | undefined =
+      projection?.input
+        ? {
             ...adaptWorkspacePaneAvailabilityInput(
               projection.input,
               facts ?? {},
             ),
             renderer: clientRendererPresence,
-          },
+          }
+        : undefined;
+    const availability = availabilityInput
+      ? resolveWorkspacePaneAvailability(
+          availabilityInput,
           descriptor.modes[0].contextRequirement,
         )
       : unavailableUntilCatalogIsResolved();
@@ -246,6 +252,7 @@ export function resolveWorkspacePaneCatalogPresentation(
       ...(instance ? { instance } : {}),
       ...(layout ? { layout } : {}),
       availability,
+      availabilityInput,
       // Remote isolation can only explain a renderer absence when this
       // descriptor is POSITIVELY plugin-hosted. "Not in the builtin registry"
       // is not that claim — mcp-tool-ui and standard-data renderers are also
@@ -298,9 +305,13 @@ export function resolveWorkspacePaneCatalogPresentation(
 }
 
 /** One resolved-catalog seam for Project, add menu, palette, and direct URL. */
-export function useResolvedWorkspacePaneCatalog(projectSlug: string) {
+export function useResolvedWorkspacePaneCatalog(
+  projectSlug: string,
+  options?: { refetchOnMount: 'always' },
+) {
   const query = useProjectWorkspacePanesQuery(projectSlug, {
     enabled: Boolean(projectSlug),
+    refetchOnMount: options?.refetchOnMount,
     // Never hold the previous Project's catalog across a slug change: its
     // panes would read as this Project's.
     keepPreviousData: false,

@@ -1,0 +1,19 @@
+{
+  "revision": "853ca438b82b3c3c4c7d1d58db6e0e1c9571dd91",
+
+  "notes": [
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/architecture.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked removal of the personal-board subpath against the documented plugin, client and agent entry points. None of these consumers requires the retired schema. The personal Layout reader stays available.","inputs":["packages/sdk/package.json#/exports"]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "review-companion",
+  "displayName": "Review companion",
+  "version": "1.0.0",
+  "description": "An independent reference pane for the work review journey.",
+  "entrypoint": "./src/index.tsx",
+  "workspacePanes": [
+    {
+      "version": "1.0",
+      "id": "pane:plugin%3Areview-companion:notes",
+      "name": "Review checklist",
+      "rendererId": "renderer:plugin%3Areview-companion:plugin-component:review-checklist",
+      "renderer": { "kind": "plugin-component", "name": "review-checklist" },
+      "placement": {
+        "supportedRegions": ["primary"],
+        "preferredRegion": "primary"
+      },
+      "modes": [{ "id": "default" }],
+      "provenance": { "origin": "plugin", "pluginId": "review-companion" },
+      "lifecycle": { "stage": "preview" }
+    }
+  ]
+}

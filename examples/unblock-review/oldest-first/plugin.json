@@ -1,0 +1,24 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "oldest-first",
+  "version": "1.0.0",
+  "author": { "name": "Example research team" },
+  "extensions": {
+    "io.kontourai.station": {
+      "schemaVersion": "1.0",
+      "review": {
+        "version": "1.0",
+        "id": "waiting",
+        "question": "Which Task has waited longest?",
+        "skills": [],
+        "defaults": {
+          "order": "oldest-first",
+          "coordinator": null,
+          "reviewer": null,
+          "view": null,
+          "routine": null
+        }
+      }
+    }
+  }
+}

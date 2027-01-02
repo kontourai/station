@@ -1,0 +1,25 @@
+{
+  "revision": "e0be99f9de7aeebc938905e9edc38e10453ce4a0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Rechecked the Task graph after restoring direct expansion at each stored field. Working directory, repository root and worktree path use the original tilde expansion and resolution before deduplication. Frozen roots still depend on current validated bytes. Task scope, order, bindings, resume, dispatch and collaboration contracts are unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]}
+  ]
+}

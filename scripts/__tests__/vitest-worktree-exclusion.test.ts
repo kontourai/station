@@ -8,11 +8,16 @@ import packageJson from '../../package.json';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import config from '../../vitest.config';
 import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
+import { HEAVY_CHECK_HELD_ENV } from '../lib/heavy-check-slots.mjs';
+import { slotPath } from '../lib/typecheck-host-slots.mjs';
 import {
   buildFocusedVitestInvocation,
+  countFocusedTestFileArgs,
+  FOCUSED_HEAVY_SLOT_FILE_THRESHOLD,
   focusedVitestVerdict,
   inspectFocusedVitestOutput,
   plainFocusedVitestOutput,
+  shouldAcquireHeavyCheckSlotForFocusedRun,
 } from '../run-focused-tests.mjs';
 import { buildVitestArgs } from '../run-prepush-tier.mjs';
 
@@ -153,7 +158,7 @@ describe('Vitest worktree exclusion', () => {
   it('bounds workers in every canonical unit-test lane', () => {
     expect(packageJson.scripts.test).toBe('npm run test:prepush');
     expect(packageJson.scripts['test:focused']).toBe(
-      'node scripts/heavy-check-slot.mjs test:focused scripts/run-focused-tests.mjs',
+      'node scripts/run-focused-tests.mjs',
     );
     const repoRoot = path.resolve(import.meta.dirname, '../..');
     const focused = buildFocusedVitestInvocation(
@@ -519,5 +524,67 @@ describe('Vitest worktree exclusion', () => {
       `existing focused test files collected zero tests under ${repoRoot}`,
     );
     expect(result.stderr).toContain(EXCLUDED_WORKTREE_TEST);
+  }, 35_000);
+
+  it('bypasses heavy-check-slot for <= 15 focused files and queues for > 15 focused files', () => {
+    const fifteen = Array.from(
+      { length: FOCUSED_HEAVY_SLOT_FILE_THRESHOLD },
+      (_, index) => `scripts/__tests__/file-${index}.test.ts`,
+    );
+    expect(countFocusedTestFileArgs(fifteen)).toBe(15);
+    expect(
+      shouldAcquireHeavyCheckSlotForFocusedRun([
+        '--pre-push-verdict',
+        '--test-name=suite case',
+        ...fifteen,
+      ]),
+    ).toBe(false);
+    expect(
+      shouldAcquireHeavyCheckSlotForFocusedRun([
+        ...fifteen,
+        'scripts/__tests__/file-16.test.ts',
+      ]),
+    ).toBe(true);
+
+    // Real process boundary with a held host slot and 0ms wait budget.
+    const slotDir = path.join(makeTempDir('focused-slot-boundary-'), 'slots');
+    mkdirSync(slotDir, { recursive: true, mode: 0o700 });
+    writeFileSync(
+      slotPath(slotDir, 0),
+      JSON.stringify({
+        pid: process.pid,
+        start: null,
+        nonce: 'held-by-test',
+        acquiredAt: Date.now(),
+        label: 'docs:truth:gate',
+      }),
+    );
+    const slotEnv: NodeJS.ProcessEnv = { ...process.env };
+    delete slotEnv.CI;
+    delete slotEnv.GITHUB_ACTIONS;
+    delete slotEnv[HEAVY_CHECK_HELD_ENV];
+    slotEnv.STATION_HEAVY_CHECK_MAX_LOAD = String(Number.MAX_VALUE);
+    slotEnv.STATION_HEAVY_CHECK_SLOT_DIR = slotDir;
+    slotEnv.STATION_HEAVY_CHECK_SLOTS = '1';
+    slotEnv.STATION_HEAVY_CHECK_SLOT_WAIT_MS = '0';
+
+    // Small focused run (1 file) bypasses the held slot and runs immediately.
+    const small = runFocusedCli([ELIGIBLE_FOCUSED_TEST], slotEnv);
+    expect(small.status, small.stderr).toBe(0);
+    expect(small.stderr).not.toContain('waiting for a heavy-check slot');
+
+    // Large focused run (> 15 files) queues for the heavy-check slot and refuses
+    // immediately when the slot is held with waitMs=0.
+    const large = runFocusedCli(
+      Array.from(
+        { length: FOCUSED_HEAVY_SLOT_FILE_THRESHOLD + 1 },
+        () => ELIGIBLE_FOCUSED_TEST,
+      ),
+      slotEnv,
+    );
+    expect(large.status).toBe(1);
+    expect(large.stderr).toContain(
+      'FAIL: waited 0s for a heavy-check slot for test:focused',
+    );
   }, 35_000);
 });

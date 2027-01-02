@@ -272,6 +272,63 @@ const MCP = inputRequestFromMcpElicitation('fixture', {
   },
 })!;
 
+test('a missing date receives focus and the answer preserves private dates and time zones', async () => {
+  const form: InputRequestForm = {
+    ...HARNESS,
+    body: {
+      kind: 'form',
+      fields: [
+        {
+          kind: 'string',
+          name: 'day',
+          title: 'Report date',
+          format: 'date',
+          required: true,
+        },
+        {
+          kind: 'string',
+          name: 'privateDay',
+          title: 'Private date',
+          format: 'date',
+          secret: true,
+          required: true,
+        },
+        {
+          kind: 'string',
+          name: 'start',
+          title: 'Start',
+          format: 'date-time',
+          required: true,
+        },
+      ],
+    },
+  };
+  render(<InputRequestCard form={form} onRespond={respond} />);
+  const day = screen.getByLabelText('Report date');
+  const privateDay = screen.getByLabelText('Private date');
+  const start = screen.getByRole('textbox', { name: 'Start' });
+  const send = screen.getByRole('button', { name: 'Send' });
+  expect(day.getAttribute('type')).toBe('date');
+  expect(privateDay.getAttribute('type')).toBe('password');
+  const timestamp = '2028-02-29T23:15:00-07:00';
+  fireEvent.change(privateDay, { target: { value: '2028-02-28' } });
+  fireEvent.change(start, { target: { value: timestamp } });
+  fireEvent.click(send);
+  expect(respond).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(day);
+  expect(day.getAttribute('aria-invalid')).toBe('true');
+  fireEvent.change(day, { target: { value: '2028-02-29' } });
+  expect(day.getAttribute('aria-invalid')).toBeNull();
+  fireEvent.click(send);
+  await waitFor(() =>
+    expect(respond).toHaveBeenCalledWith('accept', {
+      day: '2028-02-29',
+      privateDay: '2028-02-28',
+      start: timestamp,
+    }),
+  );
+});
+
 test('every `default` is pre-selected and sent unchanged', async () => {
   render(<InputRequestCard form={MCP} onRespond={respond} />);
   expect(

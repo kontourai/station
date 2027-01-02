@@ -3026,7 +3026,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     requestKey?: string,
   ): Promise<SchedulerManualRunReceipt> {
     const held = this.heldRunRefusal(target);
-    if (held) throw new Error(held);
+    if (held) throw new SchedulerJobConflictError(target, held);
     const claimed = this.ledger.claimManual(
       target,
       Date.now(),

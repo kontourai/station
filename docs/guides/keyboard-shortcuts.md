@@ -74,6 +74,10 @@ background; until then the message results are marked as partial. The **Chats**,
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.
 
+Find a chat by its title, Agent or observed branch. Select **Load more chats**
+to include older recorded chats and then saved files. A Station with limited
+history can return only some matches.
+
 With Global find off, choose **Search tasks and messages** in the palette.
 With it on, the **Messages** filter also offers **Search connected Stations**.
 

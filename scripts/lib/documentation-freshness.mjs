@@ -14,6 +14,7 @@ import { releaseVersioningOutputsBetween } from './release-versioning-review.mjs
 import { bindingFile } from './review-binding.mjs';
 import {
   createReviewInputComparator,
+  isUnpinnedInternalTestInput,
   reviewDecisionChanged,
 } from './review-history.mjs';
 import {
@@ -817,6 +818,24 @@ export function resolveDocumentationFreshness({
         input === entry.path &&
         entry.kind === 'historical' &&
         release.changelogs.has(input)));
+  const docTextCache = new Map();
+  const readDocText = (docPath) => {
+    if (!docTextCache.has(docPath)) {
+      try {
+        docTextCache.set(
+          docPath,
+          reader.exists(docPath) ? reader.read(docPath).toString('utf8') : null,
+        );
+      } catch {
+        docTextCache.set(docPath, null);
+      }
+    }
+    return docTextCache.get(docPath);
+  };
+  const unpinnedTestInput = (kind, entry, input) =>
+    kind === 'review' &&
+    reader.exists(bindingFile(input)) &&
+    isUnpinnedInternalTestInput(entry, input, () => readDocText(entry.path));
   // One log of the range, not one per note and input: each spawn costs more
   // than the walk on a busy host. Unlike a path-limited log this keeps commits
   // on simplified-away side branches, which only adds candidates to recheck.
@@ -921,12 +940,20 @@ export function resolveDocumentationFreshness({
           changedPaths,
           selection.mergeBase,
           head,
-        ).filter((input) => !releaseOutput(kind, entry, input));
+        ).filter(
+          (input) =>
+            !releaseOutput(kind, entry, input) &&
+            !unpinnedTestInput(kind, entry, input),
+        );
         // Working-tree edits are included even when HEAD still holds the old value.
         if (reviewDecisionChanged(old, entry) && !touched.includes(path))
           touched.push(path);
         for (const input of dependencies)
-          if (dirty.has(bindingFile(input)) && !touched.includes(input))
+          if (
+            dirty.has(bindingFile(input)) &&
+            !touched.includes(input) &&
+            !unpinnedTestInput(kind, entry, input)
+          )
             touched.push(input);
         /** @type {DocumentationFreshnessCoverageEntry | undefined} */
         const entryExplanation = explanation

@@ -2,6 +2,3100 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2027-01-01
+
+Nightly desktop `0.2.0-nightly.20270101.1` · Nightly for Android `0.2.0-nightly.20270101.1` · Nightly npm package `0.13.0-nightly.20270101.53181173221`
+
+[`a4410f9`](https://github.com/kontourai/station/commit/a4410f987e88254adadcf407f681502483292416)
+
+### Features
+
+- [#7210](https://github.com/kontourai/station/pull/7210) feat(reviews): inspect blocked Tasks and save a private live Layout
+- [#7219](https://github.com/kontourai/station/pull/7219) feat(reviews): compare two orders on one observation and remove Orbit presets
+
+### Fixes
+
+- [#7233](https://github.com/kontourai/station/pull/7233) fix(ci): recognize completed Windows runs in Main Health
+- [#7232](https://github.com/kontourai/station/pull/7232) fix(ci): preserve the Actions checkout path for nested browser suites
+- [#7231](https://github.com/kontourai/station/pull/7231) fix(chat): restore only validated text from saved remote tabs
+- [#7230](https://github.com/kontourai/station/pull/7230) fix(desktop): patch the zbus D-Bus service deadlock
+- [#7229](https://github.com/kontourai/station/pull/7229) fix(attention): keep incomplete Task questions visible without claiming a row
+- [#7227](https://github.com/kontourai/station/pull/7227) fix(e2e): unblock extended specs, preview write budget and git identity
+- [#7226](https://github.com/kontourai/station/pull/7226) fix(ui): keep wrapped attention headers and narrow inbox rows steady
+- [#7225](https://github.com/kontourai/station/pull/7225) fix(deps): remediate js-yaml and glob advisories
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): sanitize the review conflict response
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(plugins): keep review changes from interrupting running turns
+- [#7221](https://github.com/kontourai/station/pull/7221) fix(checkpoints): defer retention when a batched Git read fails
+- [#7220](https://github.com/kontourai/station/pull/7220) fix(previews): refresh open Task apps when another client changes a preview
+- [#7223](https://github.com/kontourai/station/pull/7223) fix(cli): compare shared reviews against the original package
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): use shared choice menus and attach private view notices
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): shorten the private save explanation
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): clarify how to reopen unavailable reviews
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): allow saving another copy and verify access before showing a cached view
+- [#7210](https://github.com/kontourai/station/pull/7210) fix(reviews): recheck saved layouts in Main and docked panes
+
+## 2027-01-01
+
+Nightly desktop `0.2.0-nightly.20270101` · Nightly for Android `0.2.0-nightly.20270101` · Nightly npm package `0.13.0-nightly.20270101.53124203527`
+
+[`0b196dc`](https://github.com/kontourai/station/commit/0b196dce618d0502995e5895113fadb8debf7b64)
+
+### Features
+
+- [#7193](https://github.com/kontourai/station/pull/7193) feat(desktop): bundle the conversation MCP and pair apps from Station
+- [#7204](https://github.com/kontourai/station/pull/7204) feat(layouts): stage private Board recovery and inspect saved work
+- [#7217](https://github.com/kontourai/station/pull/7217) feat(plugins): review and restore selected local copies
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): identify a checks blocker only from a unique disclosed PR
+- [#7199](https://github.com/kontourai/station/pull/7199) feat(projects): expose scoped work facts and explain supervision waits
+- [#7198](https://github.com/kontourai/station/pull/7198) feat(plugins): inspect and remix a review without running it
+- [#7205](https://github.com/kontourai/station/pull/7205) feat(tasks): open installed Task panes from Details and retire placeholder tabs
+
+### Fixes
+
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): preserve exact branchScopedArgs call for evidence-check-execution gate
+- [#7206](https://github.com/kontourai/station/pull/7206) fix(ci): remove unused exports in local receipt and freshness helpers
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(contracts): read the latest follow-up on older TypeScript targets
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): supply the preview query and use defined heading and output colors
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): support older TypeScript targets and type skill turn fixtures
+- [#7205](https://github.com/kontourai/station/pull/7205) fix(tasks): clarify pane controls and remove remaining product-specific fallback
+- [#7196](https://github.com/kontourai/station/pull/7196) fix(ci): prevent nested gate concurrency and isolate Vitest lanes
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): publish the inventory link and group package attribution
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(apps): clarify how to refresh a changed view
+- [#7204](https://github.com/kontourai/station/pull/7204) fix(layouts): clear partial recovery files on resume and deletion
+- [#7195](https://github.com/kontourai/station/pull/7195) fix(ci): repair outer-loop qualification, label manifest, guardian closure and fresh-home GitHub check
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): observe attached chats, identify count sources and clarify update copy
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): inspect authorized attached chats without assuming agent metadata
+- [#7193](https://github.com/kontourai/station/pull/7193) fix(mcp): pin the paired profile directory and clarify Windows updates
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): bind review consent to the local source and check isolation
+- [#7217](https://github.com/kontourai/station/pull/7217) fix(plugins): prevent review updates from enabling inherited Skills
+- [#7198](https://github.com/kontourai/station/pull/7198) fix(plugins): keep review Skills out of Agent discovery
+- [#7199](https://github.com/kontourai/station/pull/7199) fix(projects): separate personal coordinator reads from shared deployments
+- [#7213](https://github.com/kontourai/station/pull/7213) fix(skills): require explicit sources for Flow Agent Skills
+- [#7203](https://github.com/kontourai/station/pull/7203) fix(plugins): respect distribution sources when resolving Home
+- [#7201](https://github.com/kontourai/station/pull/7201) fix(agents): make skill selection explicit and bind activation to reviewed sources
+- [#7200](https://github.com/kontourai/station/pull/7200) fix(tasks): keep tracker posting conventions out of Task briefs
+- [#7197](https://github.com/kontourai/station/pull/7197) fix(agents): retire generic presets and filter saved templates by type
+
+## 2026-12-31
+
+Nightly desktop `0.2.0-nightly.20261231.1` · Nightly for Android `0.2.0-nightly.20261231.1` · Nightly npm package `0.13.0-nightly.20261231.52993257523`
+
+[`6f8a08b`](https://github.com/kontourai/station/commit/6f8a08b2b6410c66c1ada6cb05eb621e05197a9e)
+
+### Features
+
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(chat): share history paging with UI and align execution capabilities
+- [#7188](https://github.com/kontourai/station/pull/7188) feat(cli): manage paired Station chats and inspect their lineage over MCP
+
+### Fixes
+
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(chat): keep open validation out of Home and exercise the picker inventory request
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): keep the handoff output schema private to its registration
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(mcp): bound advertised controls by the current paired device grant
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(cli): normalize request answerability when resolving a chat
+- [#7188](https://github.com/kontourai/station/pull/7188) fix(ui): use shared status chips for partial chat history
+
+## 2026-12-31
+
+Nightly desktop `0.2.0-nightly.20261231` · Nightly for Android `0.2.0-nightly.20261231` · Nightly npm package `0.13.0-nightly.20261231.52923057779`
+
+[`890e2ce`](https://github.com/kontourai/station/commit/890e2ce25b4a52b287eb4a29ebc13bda43637204)
+
+### Fixes
+
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(ui): keep Back steady while loading and clarify alert settings
+- [#7165](https://github.com/kontourai/station/pull/7165) fix(chat): open folded Details from the gear and select one chat on hold
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(orchestration): revert startup build of the delivery key index
+- [#7144](https://github.com/kontourai/station/pull/7144) fix(history): recheck session scope across listed conversations
+- [#7174](https://github.com/kontourai/station/pull/7174) fix(inbox): clarify alert choices and verify approval receipts
+- [#7152](https://github.com/kontourai/station/pull/7152) fix(ci): verify Nightly Mac replacements on the selected runner and require each archive
+- [#7141](https://github.com/kontourai/station/pull/7141) fix(chat): show the resolved model name from the selected connection
+- [#7143](https://github.com/kontourai/station/pull/7143) fix(desktop): update zbus and zvariant to address D-Bus denial of service
+- [#7140](https://github.com/kontourai/station/pull/7140) fix(deps): resolve patched gRPC and minimatch versions for production
+
+## 2026-12-30
+
+Nightly desktop `0.2.0-nightly.20261230.1` · Nightly for Android `0.2.0-nightly.20261230.1` · Nightly npm package `0.13.0-nightly.20261230.52808889785`
+
+[`373ba5c`](https://github.com/kontourai/station/commit/373ba5c37ec9caccbf5dbdee6d7ada8509520a72)
+
+### Fixes
+
+- [#7138](https://github.com/kontourai/station/pull/7138) fix(ui): preserve settings focus and confirm the current installer
+
+## 2026-12-30
+
+Nightly desktop `0.2.0-nightly.20261230` · Nightly for Android `0.2.0-nightly.20261230`
+
+[`0f5266d`](https://github.com/kontourai/station/commit/0f5266d9489407f389a71eacf2c6776b8068fa07)
+
+### Features
+
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): group active and finished work by recency
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): align agent details and show where delegated work runs
+- [#7117](https://github.com/kontourai/station/pull/7117) feat: a quicker opening, questions that stay in view and tools beside every chat
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(providers): keep the engine a hub is for, and tell two hubs apart
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(providers): make a hub or proxy easy to add and to attach
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(notifications): alert an iPhone also when its lock-screen card is off
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(chat): show a delivered file as Station shows files
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): let every engine hand over a finished file
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(chat): keep delivered files with their chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): send or discard an unsent message from its row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): the same words and look at every message that wasn't sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say on a closed chat that a message was not sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): trace chats and agents on a project map
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): what is typed stays, and belongs to who wrote it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): Start counts from the moment the box is there
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): one short-opening Details for every chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ssh): distinguish transport loss and discard held titles on access changes
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): show this chat’s agents and address requests through the parent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): one line and one list for messages that wait or weren't sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(channels): a channel message that wasn't sent stays, and goes by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): keep the newest message in view over the @ list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep which device a change to a Task came from
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): keep the newest message in view over the @ list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(access): leave the two elevated permissions off until somebody ticks them
+- [#7114](https://github.com/kontourai/station/pull/7114) feat: start again after a cut-off, simpler settings and commands on every engine
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show a member their own newest chats
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): always list the keys of the Chats page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(worktrees): keep a copy for the files its chat named
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(worktrees): lose no work with a separate copy
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(engines): say beside "Check again" that it sends a message
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(engines): offer the repair that fits, and show a sign-in already running
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(connections): say plainly what an engine's check found
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(connections): show engines and providers while Station still asks them
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): show an Agent as checking until its engine has answered
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): show the Agents without waiting for their engines
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): list in the bell what others sent, with a quiet dot
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(connections): keep what providers and engines last answered
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): call a question "Question" and an approval "Needs approval" everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count an entry only for whoever can act on it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): the triangle and the amber only where a person has to act
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): choose whether chats from other tools are copied
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): one amber for what needs you, whatever the colour theme
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): say what cut a turn off in the words the chat uses
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): say in one sentence everywhere what cut work off
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notifications): say on the card and the phone what a restart cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(automations): pausing or deleting one puts its cut-off work away
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): lead with the agent’s question and keep its outcome in history
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(ui): say in the message itself why something was not saved
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): find out by itself how an agent save or account switch ended
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(plugins): log why Station refused a change to an app
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(commands): say what a command still needs once, on the box
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(commands): one press makes a skill a command in every chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(commands): run a person's commands on every engine
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(contracts): say what each engine gets from Station
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): suggest one first job in the empty message box
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): know this device's unsent messages in the list and its numbers
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): keep a chat that was asked elsewhere out of the list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): one calm list of chats, the same in every place
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): show what needs you in one place with one number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): delete a chat, and what was kept of it, for good
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show an agent's question as a question, however its engine sent it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say in every start box that the engine needs a sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): let Station find out by itself how a preference was saved
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): simplify preferences, usage and Station agent defaults
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show the unsent message when its row is pressed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show the unsent message when its row is pressed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): say when a request can't be answered, and read it again before it can
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show messages this device could not send, and say one number everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): one row for each chat that needs you, and a number that counts like the bell
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one card for each chat that needs you
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count a chat once, however many things are open in it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): confirm shared CLI sign-out and offer Kiro device sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): messages stand at their control, look like notices and move nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say which engine Station is still checking
+- [#7124](https://github.com/kontourai/station/pull/7124) feat: round 3 of the backlog, 15 fixes and a test
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say in every start box that the engine needs a sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): the open chat stays in sight when a panel takes the list's height
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): link the GitHub account to the computer's tools, and drop the developers' copy of the list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): list the tools beside the engines, with their state and one button
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): say who is signed in to GitHub on the Station's computer
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): sign out of GitHub on the Station's computer
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(setup): fetch GitHub's own tool where a repository list needs it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): offer the GitHub sign-in where a private copy was refused
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): sign in to GitHub with a code, from any device
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(usage): a model's exact ID is one press away in the usage tables
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): bring Projects and figures into the first screen, and move nothing once drawn
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(connections): let a page on an allowed address read which Station answers
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): say that a name is taken where it is typed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): list a failed chat with what needs you, and put a chat off once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): keep a half-typed address when the panel moves
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): track the changes of a folder that has no history yet
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): show the one installation on every page that can start one
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): routes for the one installation, and updates that wait for it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): carry out the one installation, across a restart too
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): one record for installations, and the only ways it changes
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(setup): get Git from Changes on a computer without it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): say of each Detailed event what is sent and what is not
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one calm look for the needs-you number, red only for a failure
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): take the floating approval button off the page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): say at the end of a backup which Projects aren't in it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): make a Project's folder where people find it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): name the folder that stays when a Project is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): say where a new Project's folder goes, and let it go elsewhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(update): say when the earlier version doesn't answer while it is stopped
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): count a Project's Tasks as All work does
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): lead from Your projects to All work
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show what you can do on Home
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one name for a question, one size for a step, one edge
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one quiet button for every step that leads elsewhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): a stopped run and an agent's question have one step
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notices): stand under a chat's bar, and drop old news
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): leave waiting Tasks to Home and the Project
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notices): the same short form at every width
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): list somebody who joined under For you
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notices): one short line for the chats that finished
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): list work across Projects at /tasks and in command search
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): create a Task from a title and put the other choices under More
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): open existing desktop chat and Task menus from rows and chat titles
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(runs): tell a run nobody answered from one that ended for another reason
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): keep a snoozed chat's answer quiet inside the app too
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(runs): one way to stop a run that nobody answered
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update says how far the new version's start is
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(attention): count the chats of a narrowed list like the total
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): four hours for an update in all, and one command to go back at once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(attention): one match between a request and its chat or Task
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one snooze per person, quiet everywhere until its time
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(attention): a question an agent leaves on a Task rings the bell
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): tell an update request's id before the service can see it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(server): a last word to the pages before a drain ends their streams
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): the readiness answer names the update a version is on trial for
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update's record keeps its times and whether the data is back
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update that crashes at every start goes back at once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): keep Full screen off the page on touch screens
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): show a page at rest as fine as the screen
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): on a phone the turning ring goes around the unread number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): one line and one switch for reading chats without a connection
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): never tell Kontour's receiver where a report came from
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): show Privacy as marks with one short line each
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): name today in what was sent, and space the key row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): say things once on the Privacy pages and give an address its room
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): put Privacy first on its page, line its rows up and use the shared choice menu
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): count under "Needs you" exactly what the bell counts
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): one Privacy page, and one quiet question about usage numbers
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): bars say that chats work with the turning mark, not a number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update brings its own service launcher
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): let Station find out by itself whether the collector takes what it sends
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): say how long work runs, why a chat failed and where to sign in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): ask once more about a daily report agreed to as "anonymous"
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): keep nothing in Kontour's receiver that comes from a network address
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(agents): say once what the coding apps in the agent list do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(flow): stop checking an excepted run by itself after a day
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(flow): check a run right after its exception is accepted
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show how far a running agent is with its plan
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep the Overview to one box when several agents work
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show on a Task's Overview the one thing that is next
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): name what was linked in a Task's history, and open it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): one text for a Task, and one name for it: the Plan
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show who changed a Task's Plan, and what
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show who changed a Task, where it was and for how long
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): one icon where the list gave way
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): the chat list gives way first, and a tool asks for its Project
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): let an old text be removed from the record for good
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): every page has its panels, and they work for the open chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep a Task's state and holder in the record, and read it in pages
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): record who changes a Task
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): let the top bar show the whole way, and say it only once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): the closed bottom panel's bar is a choice
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): one row for every panel, with the same two buttons at its end
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(git): say jj where a repository uses it, and leave its commits to jj
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(start): one data folder, one running Station
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): connect an engine by itself once it is signed in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): ask for a refused sign-in once, where the person is
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): let the person choose when several engines are ready
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): the supervisor alone judges a slow start, and everybody passes on its reason
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(server): name the steps of a start to the supervisor
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(supervisor): a start that moves is not ended, and a failed one leaves its reason
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sidebar): list no chats in the left panel, and give Chats a row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): wait for a Station that is starting instead of saying "start it"
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): say that Station is starting, until it has answered once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): installing or adding an engine leads straight to signing in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(power): the machine's owner sees what keeps it awake
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep working in the chat after Create Task, and let a person say Not now
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): tell the Project owner when somebody joins
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ci): keep only what may be public of failed browser specs
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(needs): the line of finished work, with how many files its turn changed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): swipe Inbox rows with the Chat workspace preview on, as chat rows do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): say whether it is you elsewhere or somebody else in control
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show what agents did for a Task on its Overview
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show what needs the person like the chat lists do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): fit the page to the screen of whoever is in control
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): say that an asked agent is starting
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): a Browser belongs to one chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): name who works by agent or engine, and count shared chats for no Task
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): say a Task's state once, in the same words everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): count the chats' agents on the board and in the Project's overview
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): say who is working on a Task from every chat the reader may see
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show an entry of an unknown kind as a notice
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): let one part fail alone, show an unsent draft, and let the message box grow
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): share one cost rule, name open Tasks on a phone, and match button sizes
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): offer the current checkout when a new worktree is refused
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): offer Push once everything is committed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show each project's real last work, and one cost
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): commit and push in a chat's separate copy
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): let Files and Changes work in a chat's separate copy
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): try again by itself when something of a deleted Project is in use
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): delete a Project's browser profiles, logins and sessions with it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete the originals kept of a Project's imported documents
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete terminal history, reviews and every store that names the Project
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete a Project's Browser data with its website logins
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): say nothing about usage sharing where nothing can be sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(automations): say when a late run was due
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): drop the list of past pop-ups
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(storage): clear deleted words for a whole connection and in search tables
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count Tasks that wait for the person, and list them
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): name every agent first in a new chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): fold Tasks with the same name into one row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): swipe the new rows, and mark a chat as opened with its entry
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): give the bell's panel the same rows as the page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(power): show why the computer is awake, and document it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show what finished and has not been opened yet
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show the selected entry whole between the lists on a large screen
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete a Project's channels, mentions and members with it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sharing): forget who could see a Project once it is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(rooms): delete a Project's channels with everything in them
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(storage): one way to delete rows for good
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): find Inbox entries in the search, and line up what a person sees
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): share a row for finished work, and one rule for automations that need you
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): record how many files a finished turn changed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): bring unsent messages to Needs you, and mark finished work by its chat's read state
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(power): keep the computer awake while agents work
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): finish a Project deletion after a restart
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count failing automations on the bell, and give phone rows their room
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show failures on one row, group a restart, and list what is working
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): ask before Delete with two lists, and ask on the command line
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): list a follow-up that is due until it is done or moved
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): what needs you, then what is next, then how it is going
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(needs): one list and one row for what waits and what runs
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): let failed reads and unconfirmed messages settle by themselves
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count what Needs you holds, in one rule for every number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): let new entries appear unless somebody is on the list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): keep snoozed entries, mentions and app messages on the new page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): lay the page out by its own width and list finished work with its result
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): record how many files a finished turn changed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): say on the message box when Station cannot be reached
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): start a right-click menu with what the row is for
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): name the agent first in New chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(coding): choose the files a commit records
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): offer Rename on a finished chat the Station lets you name
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): open a row's ⋯ on right-click wherever a list draws one
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sidebar): open the dock's chats in place from the Chats row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): let the shell ask the phone dock for its chat list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sidebar): keep Chats in the sidebar without the Chats page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): move chats marked done out of Home's lists
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): finish the statistics Home and cover it in the browser
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): add the approved actions to agent, Task card and finished chat menus
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): put the figures and charts on the first screen (layout B)
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): open each item's own menu on right-click across the most used pages
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(delegation): deliver the child's conclusion and say what machines can do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): lead Home with figures and charts
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): put Chats above Automations in the sidebar
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): list chats on the Chats page and in the dock, not under Projects
+
+### Fixes
+
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(agents): open the chat directly from its Work row
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(agents): explain missing remote Stop in the Work inspector
+- [#7136](https://github.com/kontourai/station/pull/7136) fix(launcher): retain the deadline that triggered trial rollback
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(updates): label the active download when an app update is also available
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(ui): keep remote work and snoozed replies with the right chat
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): separate engine controls and make setup links easier to use
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(preview): separate cold Chromium attachment from policy verification
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): preserve first-run sign-in and repair settings, navigation and runtime checks
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): keep the contrast tile behind fallback initials
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(build): retry interrupted runtime and plugin downloads before verification
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): count verified first-parent landings for source availability
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: share responsive list sizing and keep task notices clear of controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: retire installer observations when the terminal service detaches
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: skip session projections for a fresh empty inventory
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(sdk): use the shared spacing token for sign-in retries
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): make room for wrapped engine labels on narrow phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): retain the pending stream lock on a cached page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let a visible tab claim its stream lock after an early announcement
+- [#7126](https://github.com/kontourai/station/pull/7126) fix(push-gateway): pin signing libraries to the versions main installs
+- [#7125](https://github.com/kontourai/station/pull/7125) fix(desktop): build a Windows MSI that passes its own check again
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): let people send a refused queued message again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: keep unpublished ACP starts out of session discovery
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: keep Inbox answers steady and fit Start within existing phone layouts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: restore chat focus after Inbox review and keep mobile controls reachable
+- [#7129](https://github.com/kontourai/station/pull/7129) fix(ci): run the push-gateway pin check when either manifest changes
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(sharing): keep the unsaved choice in a reviewed place
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): keep the start and operator scans complete
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): use the shared notice for a hub that is turned off
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): match the Home placeholder to the current start screen
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep picker recovery on the current loading boundary
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): move the live integration between Windows reads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(memory): keep the reviewed deletion preview through reconnects
+- [#7096](https://github.com/kontourai/station/pull/7096) fix(ui): keep the start and the page when the connection breaks, and bring lost files back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): preserve focus when a loading dialog gives way to a menu or picker
+- [#7119](https://github.com/kontourai/station/pull/7119) fix(tasks): keep closing questions visible and connect saved answers to evidence
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): yield immediately to merge groups only in the short browser queue
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): focus desktop drafts once the launch dialog releases the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): expire the opener when a loading window is cancelled
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(build): require the default Station entry even when absent from the graph
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): return focus to the opener after a loading dialog is replaced
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(build): pack only graphs that include Station’s start page
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): open each page at the top and restore its position on traversal
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(orchestration): resume waiting usage-limit turns once after restart
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): build iOS after changes to the Vite startup packer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep output confirmation controls still on refusal
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(config): initialize offline settings before the first start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(cli): keep a new home usable after environment commands
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): give message delivery recovery its own Station in manual browser runs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): show refused output deletions with the shared error state
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep output deletion over the current workspace
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep saved lists readable and resume the queue when Station answers
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): replace unassigned Nightly IPA and Darwin archive jobs once
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): announce the file wait through the shared loading state
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): keep the Library available when an app link goes stale
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(notifications): skip card reads for alerts-only iPhones
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(startup): wait for the first Assistant lookup before preparing a message
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): trust only browser checkouts when lab builds omit HOME
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(startup): share the wait for agents and engines across a message start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: identify the saved copy when Station cannot check the folder
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ios): keep the other push token when Apple rejects one
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(mcp): give a tool form an hour and renew the wait after an answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep chat start controls on one row and show required choices
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): flag Room copy as unchecked when GitHub assigned no runner
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(home): separate the first suggestion and project touch targets
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep Advanced in place while Knowledge status loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): fit complete Agent and model names on one line beside Start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): fit file handoffs within the existing context budget
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): return focus to the latest dialog opener across remounts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): explain why a Task with a question cannot be marked done
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): show device ownership as a question
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chats): keep offline Map bullets inside the card
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): keep phone notification buttons at least 44 pixels tall
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): scroll focused Project fields clear of phone warnings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): check for an update when a dependency never arrives
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): show reported sub-agent names before the model
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(notifications): keep iPhone alerts working through card timeouts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(inbox): announce how long ago a compact row was updated
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep Project settings actions clear of extension warnings
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): show GitLab merge request numbers on delivered outputs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): associate setup instructions and refusals with each field
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): scope the badge style to the tab count and record list visibility
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): bring a reader back to their message after the list was too short
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): reuse composer sizing for the phone picker
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let narrow start bars spend the picker gaps on the model name
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): report Room copy cancellations caused by job timeouts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): keep focused engine routes clear of the result actions
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep panel ownership local and use the shared chat time format
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): give a disabled hub one recovery action
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep log warnings readable when Details opens
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep model names readable and setup actions finger-sized on phones
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): use saved format evidence after adding a hub
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open produced files from Details across handoffs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): lead with the chosen engine and keep routing tied to the checked hub
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): key Task Room results by pull request identity
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): name the Station computer in the history warning
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the shared muted text color while checking the agent
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(diagnostics): explain when Windows cannot record a Station start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page in place while its connection breaks and returns
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep the engine visible beside longer approval states
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): bind the route question to its Station, engine and hub
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(server): leave the data folder as it is when a start is refused for an unfinished update
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): show the engine once and leave room beside Stop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): keep keyboard focus visible inside scrolling tabs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): align message context switches with the other Chat rows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give a Task's activity on a phone the size of words
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): offer "Check sign-in" only where Station can check it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let the engine capability decide whether to ask through a parent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): distinguish turning feedback off from closing a menu
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep feedback actions together on a phone
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(customize): keep the warning mark beside its sentence on phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): reload by itself only while nobody has used the page
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): say every refused sign-in at the option that was pressed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say when work only waits for another Station process
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): skip an unavailable optional tool folder and stabilize recovery tests
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): name the compact New chat button on hover
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): show agent counts once on the map and give search room
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(projects): keep "Cancel clone" on the screen on phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): address parent requests using the title in the header
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): ask for what others sent after the first view, and open Allow on time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): separate the action, title and result in each agent’s accessible name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say on the Overview that an agent waits for another engine to start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): fetch a Task again when its move is refused
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say where files can be worked with, on every device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): the box keeps saying that its Agent is gone while the list is read again
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): give a refused Task move a reason short enough for its card
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the status and Scroll to bottom on one line on a computer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): show a sign-in running elsewhere at the pressed button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep one reason for a cut-off turn, and let a pressed message go into the running one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give both Open Agents links a full touch target
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): say what the time zone switch does in plain words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): the models to choose from are named like the one that is gone
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): stop offering to add the location to messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): a Start that waits uses the shared way to read again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): ignore dismissal after a linked preview loses its place
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): say what became of a request when its chat is opened later
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): register the parent request controls and use the shared field size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep one size for a row's buttons and one narrow list rule, and three helpers private
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let the pane host close a linked file preview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the New project form still while other pages load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use shared dismissal and a fixed retry line for the chat map and Agents panel
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(discord): the channel gets its answer after a new session or a restart
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep a refused Task move inside its card, on one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give the resting box's words the size of its other line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): #6791 repairs for the third push
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(mcp): say that Station can't tell when a tool server's connection breaks off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): follow engine-reported parents within their own session
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say that alerts on an iPhone need Live Activities for now
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): let the push ring and the activity card only show
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(memory): forget deleted words in every case, and keep what can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(channels): a phone shows the whole reason why a message was not sent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): preserve the stop target and use Station status colors
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): begin every reason of an unsent message with the same words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let the reason of an unsent message wrap, and never put Discard first
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): after Start fresh the Work map still shows the chat as it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): hold a request's exact room, and keep Station's mark beside a two-line sentence
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(automations): explain timeouts and open the chat that held a run
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a long title beside its icon on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): let the button that revokes a Station's key be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): after Start fresh the chat is still its person's before the next message
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): keep the covered reader inactive and acknowledge queued requests
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(runtime): wait for Agent reloads before sending a message
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the shared touch size for the state mark and unsent notes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the same waiting and finished labels across agent menus
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(mcp): let a running tool keep its connection when the Agents are built again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): delete every chosen chat, also after one that leaves something behind
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say in the Agent's place that it can't start, so nothing on the page moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep a row marked done in its place in the bell
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let "Choose a model" come before the Agent's name on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep the setup instructions within the context budget
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the devices of changes when the list of devices was lost
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say that an alert without an agent has no mute result
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(mcp): send the form cancellation without delaying Stop
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): remove an unused scope and type a test's answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(test): trust only the Actions checkout in the isolated browser home
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask the draft whether there is a message for the sign-in line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the late dialogs of the chat list when they don't load
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(sharing): use native consent for project sharing review, and lock it where Station can't apply it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): put messages that appear on their control, not into the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(installer): claim another data folder only when the launcher tells it
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): move to the named part of the page, and end a refusal without a stray space
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use shared dismissal for file notices and previews
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(access): say an own device can do everything only where the Station confirms it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a quiet run stand still on a Task card
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: finish Windows engine shutdown when a child exits or cannot be stopped
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: notice apps updated behind a hidden window, and keep the tile behind initials
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): end three wide style rules in a class name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): name the button people see after an engine is set up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): delegate Project menu requests when the row mounts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep listing a Task's chats after their first answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Keep session groups moving on Windows when a run ticket is busy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(server): give each chat's temporary folder a new name per start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: let a member's app ask only for what is theirs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): repair what the join with train 11 changed for people
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): list every connection in time when an engine is slow with its models
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the retry for a remembered Agent in the control row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(mcp): let progress renew a running agent tool call and pass on Stop
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep the chat's model in a fork or hand-over while its engine answers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): wait for the Station before reporting a missing Agent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(runtime): keep waiting for a dispatched tool after its settings lease expires
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep the Model control while the Agent's engine is still being asked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the fields of a form apart where a field is a label
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the sentence about a damaged archive when a chat is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: repair what the join with train 11 left in the types
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(browser): keep the address and offer recovery when Chromium stops opening a page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): show a message that was not sent with the chat list's sign
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say what helps where a chat cannot be deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep Files, Changes and Terminal working beside every open chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): count held automations once, and show members what their bell counts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give a Project member one Home, the one made for them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep opening a chat when the search that found it is cleared
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show when saved Station access ends
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a Delete that fails leaves the Project off hold
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the shared model loading placeholder on one line
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(server,sdk): preserve explicit write refusals
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): believe a refusal Station marked, whatever its status
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(projects): show or add several views without one row locking the rest
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): keep the reason when Station refuses an account switch
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): take an entry off the page and the bell together with its number
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(apps): install apps side by side, and tell a lost answer from a slow one
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): name a silent engine as the person called it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): move zbus and field-offset to repaired versions
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(troubleshoot): Troubleshoot starts on Windows
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): treat a silent program the same everywhere
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep the reason in a refused save and Details in tall fonts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): say "no answer yet" at a start too
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): drop a late name from an App that was replaced meanwhile
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(account): keep room for a late answer on the new account page too
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): give the person's name the same second as the sign-in
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): offer "Try again" only to who runs the Station
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): take a silent program for silent, not for broken
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: verify Windows engine identities before stopping the process tree
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(profile): keep the name's place while an App has not answered
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): name the button people see after an engine is set up
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): delegate Project menu requests when the row mounts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep listing a Task's chats after their first answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: Keep session groups moving on Windows when a run ticket is busy
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(server): give each chat's temporary folder a new name per start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the Station menu for connected alternatives
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): say when an App's sign-in has not answered
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the question visible when a reader cannot answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(startup): do not wait for Ollama to answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(picker): say whose models may still come
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep a message whose engine does not answer, and start the Assistant on its own
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(boot): wait at most a second for an App's own look
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(boot): wait at most a second for an App's own sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the receiver in project and model guidance
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): ask only the engine a start needs, and say why it can't
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): offer a connected Station when no local engine can start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): list engines and providers without waiting for any
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show the question once and keep answer errors beside the choices
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the visible question shortcut rule with the status pill
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): write down what the bell's dot keeps on a device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep one way from the bell to the Inbox
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): never show an Agent as ready once its engine's account is gone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give an invited person's entries their own mark, and quiet the bell once Home showed them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): take the bell's dot away once the list is in view
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep the bell calm when its dot can't load, and write down what counts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): forget an engine's answer the moment its account changes
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep a row's notice clear of its neighbours
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): let an engine answer after Station has said it did not
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open a row's card only for a pointer that moves
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): limit how long an engine may take to list its models
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let a request that no chat shows be denied, and say why
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep the two sign-in refusals visible to the route error check
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep a request's room and ground on every system
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): every notification leads to its place with one press
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): name the button people see after an engine is set up
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): delegate Project menu requests when the row mounts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep listing a Task's chats after their first answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: Keep session groups moving on Windows when a run ticket is busy
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(server): give each chat's temporary folder a new name per start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(boot): open Station without waiting for AWS
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the box clear of the page, one height for an empty "Needs you", and "Nothing new" on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep model names consistent and their versions visible in New chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): put the button of the missing Git notice under its words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep painting the startup screen when the display font is unavailable
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): send no decision facts to a person who may see none
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): let the Privacy overview say what its pages say
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): export the type of a saved personal layout, as main does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): start a Task again after its answer was lost
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): draw the menu owner’s edge with an inset outline
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): give the last row of a dialog room for its answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): decide what the Task's new history keeps of a deleted chat
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(automation): answer with the reviewed sentence, and keep the preview's definition readable
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the reply refresh Load again
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(automation): say why a repair stopped, and that Docker repairs don't work on Windows yet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a pull request link in full Chats opens where the reader sees it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep Stop steady and offer a fresh read if the reply stalls
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep a refused move to two lines inside its card
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep every button of the top bar on the screen in the narrowest window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show one way back from a phone file preview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(files): give file and repository paths with / on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show linked files beside the conversation or over it on phones
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): let a row say in its own line that its action failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave a reader who moved during an earlier page load in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: keep the sign-in heading still and show the next step once
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep a proposal card's buttons in place when it fails
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep the reason readable where no line is free
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: the panel shows one state after signing in or out
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show a picture an agent names by a Windows path
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shared): choose git on a Mac by a Mac's path rules
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): never let a question to git keep Station from coming up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shared): remember who Station is, so a busy computer no longer blocks installing apps
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep an attached notice off the next control
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): read the Mac's search path in the Mac's way on every computer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(installer): start no second Station beside a service with another data folder
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): share the question progress label across phone and desktop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open a Project's settings from an old address without a focus frame
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): close the @ list with a press on the messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): give consecutive questions more space
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): separate optional from the question in accessible names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the sharing reminder for every tool server form
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the focused answer in place as a reply grows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep streamed replies still under a reader’s finger
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that Git is missing before a clone is tried, and show a failed clone in one piece
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): let people choose when to use saved relay routes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the Project row highlighted while its menu is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give the look for a sign-in made elsewhere its type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show one activity line for the board, list and Task header
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give Knowledge search's header buttons a computer's height on a computer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the scroll bar's room look like the page in a narrow window, too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a row's arrow inside the row, and a count beside its card's title
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): check lost tool, app and view replies without repeating writes
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): check lost speech and task capacity replies at their controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(update): keep work in separate copies when an update goes back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the required model choice readable on narrow phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): offer another agent when a Station has no usable models
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a button on the middle of its card's title, whatever its height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page's colour inside the page area, so its top can't be pushed away
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep Not started in the Task header until the first request
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): describe the Needs you sound separately from push alerts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(navigation): keep the chosen page across each closed dialog on Back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep loading text in place as the Station mark appears
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): build the list-lock check for phones too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): highlight the row whose menu is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name a GitLab merge request in a card's menu the way GitLab does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(usage): link hidden estimates to Under each answer in Chat settings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a card's distance above a heading that is only a text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): use words that fit a folder too when Windows doesn't allow a name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say it when Windows doesn't allow a file's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): adding a file works on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say why a sign-in, a saved key or an install was turned down
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a resting mouse no longer chooses a row in the "/" and "@" lists
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(commands): show an engine's own commands in its first chat, and only there
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(commands): find a command saved with capitals, link where to turn one on
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a page's name its room in the phone's top bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): no name for a Task that only the code knows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let a room's header hand its row height down without a broad :has()
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep menus focused when the holding finger lifts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): pause after a failed start of the app's private connection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the model prompt readable on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep cut-off work under Needs you when its chat is only opened
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): one number about what waits, one place for "Show all", and an arrow that stays with its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say on a phone how long ago somebody mentioned them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): count a Project's channel chats when ordering, and say only what is true of the lists
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every notice its kind
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): follow consecutive questions while respecting the reader’s place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open a short dock at the question and keep Stop clear
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): give a question's one step its place, and correct two types
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say when the state of work on another Station is only the last known
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): decide what is a question by the rule the chat uses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): let the app use its private connection on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep link retries in the proposal row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): document phone profile actions and use a border for initials
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the shared loading row while menu commands arrive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): one app that can't load no longer takes the others down
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a deleted Project hides nothing else from its members
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): let Windows refuse a closed preview port in its own time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): end a cancelled read at once on Windows
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): let an app that was cut off mid-change be removed or installed again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): never make a button in a message smaller than it asks to be
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): ask Tailscale once a minute for an unchanged Nearby address
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a phone's top bar still with any letters, and in reach of every button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep why an install was refused on its way to the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): place the line under the new-chat box without a rule of its own for size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): compile the shortened device name for phones too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say that an install was refused, in an install's words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say why signing out of GitHub failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): fit a row's two-line message into the gap below its control
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the line under the new-chat box readable on the landscape
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the draft clear when choosing another Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let the sign-in line find a sign-in made elsewhere, and move nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): show a new request as loading after an outage, and ask what became of one that is over
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave it to the chosen Station whether its Agent can start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say the missing sign-in in the new-chat box, and only once in every box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the engine to sign in to when it is already the default
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the agent menu open while searching during an update
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): start nothing on Home while the saved default is on its way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name no agent and no sign-in before every agent is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): never send a Help prompt to another agent than the Assistant
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the saved default selected when it can't start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say once that a handed-over Agent can't start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say when the Station default is gone in a Project's chat defaults
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a message goes to no other Agent than the one the box names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): resolve competing Project choices from the chat links
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say the missing sign-in in the new-chat box, and only once in every box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep accepted chat proposals compact while links load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: clear a left empty lock after a minute, and publish only under one's own
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): leave room for the arrow in project and folder choices
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): draw the caution chip's word in the kit caution, one warning colour for Cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): a press on the hidden bar's note only takes it away, and the list's ring leaves out the chat on screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the note about the hidden bar covers no control by half, and the list's button wears one sign
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep switch rows finger-sized at smaller text scales
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(types): keep chat UI dependencies out of conversation activity
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep profile errors in place and mark the diff search hint
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): a panel without a known origin belongs to no app
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say an outage in the room of the buttons, so no card moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): show repeated names and an empty week only once
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): keep a tool server turned off when its app is updated
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): stand the line about an unreachable Station on the edge of the cards
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): declare the rights of two addresses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the shared motion time for the words Station checks with
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(nightly): check the original queue group once a minute
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): read the saved Stations without taking their lock
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(nightly): follow the front queue ref while platform builds finish
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): follow a moving list to its end, and allow nothing while the dock's list moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): write a new Project's folder in one line with its sentence
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): take the bell's font from the page, and draw the empty answer's edge without a shadow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep a row's message off its own control
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): open the chat by its name, and allow nothing while the list moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a new Project's folder on its sentence's line, and line up its steps
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): show the chat first on every card, and only as much box as a request needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): tell somebody in the chat list, and scrolling, from the browser's own shift
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): name the Station computer at sign-out and explain terminal choices once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(nightly): let the current merge group land before recording native releases
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the shared touch target for the reply and its controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give Reload in a row's message its whole 44 px on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): count the iOS queue verdict in merge health
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): export the type of a Board's write beside its hooks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): label activity consistently on the board and list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): count only the sources a branch changes in the size ratchet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): never show an invited person the owner's Home when Station can't say who is looking
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a finger's height on the channel's name in its lower header
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): a long ID or path wraps inside the small hint
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): use one rule for who may fetch a tool, and bring the tests up to date
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): send the GitHub sign-in's requests with the function that exists
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): say how long the wait for an empty lock can take
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): answer the GitHub tool's state in one typed way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): an open panel says that its app was turned off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the page's colour reach both edges, and line up the Settings search box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): a stopped app's frame can ask for nothing more
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(windows): warm source search readers after local-grant protection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): keep an app's frame when the catalog is read again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the Create Task button label in the retry instruction
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tools): explain stale saves by code and list the isolated Undo journey
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the chosen lane on rotation and clarify card activity
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): give the sign-in code a type role and list its actions
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): register the GitHub sign-in's routes one by one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let the calm card end where the lists beside it do
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): keep an Agent and its Project when an update is cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the folder on its neighbours' line to the pixel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): name the Station of Home's work once in its type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep card titles, a room's header and its messages in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the engine to sign in to when it is already the default
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): return focus after declining an install or a recovery
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): say what a dependency's permission allows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say in one short sentence how far signing out of GitHub reaches
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep model names readable in project usage and show IDs on hover
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli,desktop): name only the way that always frees a foreign lock
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Windows checks the full picture file ID and excludes ProgramData
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): let a Mac with a long computer name sign in to its own Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(navigation): identify the dialog traversal on both WebKit and Chromium
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli,desktop): do not take a lock in config/ for a lost list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): go on after an installer's end however fast the next look is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): see an installer's end between two looks, and name what a download waits for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say that there are too many changed files, not that Git was slow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): clone only into a folder Station made itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): one app that can't be read no longer keeps the others from loading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(usage): the table names its rows as the chart above it does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): give the folder under the start box the space of the line above it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the Task retry instruction to two sentences
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): describe Task proposal failures in the shared translator
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): lead from an engine that isn't ready to its page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name what helps when a delivered file can't be opened
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep Undo for the keyboard too, and let a phone's last row scroll clear
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep Undo in the bell while the pointer or keyboard is on it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): take the clone notice's touch size from the shared one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that Git is missing before a clone is tried, and show a failed clone in one piece
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use Write a message consistently in chat hints
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): never show a Project's slug as its name in the top bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the two diff viewer style rules separate
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a name in the phone's top bar from 390px up, on no narrower one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the phone's top bar still when the Station goes offline
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): list under Needs you exactly what is counted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): find snoozed entries from the top bar's search
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli,desktop): clear an old empty lock that Windows never protected
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep a touched agent's row plain without another width rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every Retry a finger's height, and the mention list only its options
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a phone's top bar name its whole room again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep the rule for automations that need the person
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): align Canceled with the answer before the buttons
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): point refused replies back to the channel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): explain how to retry a Task save without promising a link
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): skip a model change notice when the same model is still running
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the missing newline note readable in file comparisons
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): name Station notices and repeat the warning triangle beside Review
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say when an invited person's access ran out, instead of loading forever
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep Canceled visible when the pointer leaves the reply
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show what was answered where a question's link leads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the agent menu open while searching during an update
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): start nothing on Home while the saved default is on its way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name no agent and no sign-in before every agent is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): never send a Help prompt to another agent than the Assistant
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the saved default selected when it can't start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): keep the other apps running when one app changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep the Assistant on its engine while that engine isn't ready
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Keep completed sessions when the group record needs another write
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Chat keeps pictures from Windows working folders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: renew the Windows installer's program and tidy one test's folders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the connection's word take its name's place in a narrow window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: count only an unfinished temporary as evidence
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Session groups can be created on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a wide connection its room in a narrow window's top bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: repair a cut-off first start only where that is certain
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): don't mark a second agent as chosen where a finger touched
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page's name in the top bar of a narrow window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say on the button that a mention is new, and never ask twice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let an invited person's open Home follow what is shared, in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): say in one sentence that an engine isn't ready, and where the reason is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): show Station's own download as a bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say that Station's own download ends by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give Station's own download the same place as every installation
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep a Stop through a restart, and let an update pass what nobody can tell about
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): find Git one way, and look anew for an installer that did not end cleanly
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): show an installer from its first moment and say what a press did
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep the open bell still on a phone, and hold nothing back for a failed read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(setup): import a setup on a Windows disk that was used for long
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep a row's button in place when it opens something
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say the bell is still reading, and give its names room
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the new-chat default beside its own agent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): match the phone Project and state filter text sizes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): select the phone board lane with the most visible space
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say the effort after the model in a new chat, and take it away with it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): warn once when an automatic restart cannot be counted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): put Canceled alongside the answer controls without moving the transcript
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): show every change, in a repository of any size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(navigation): keep the page chosen while a dialog closes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): do not restart for ever over a busy list of Stations
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): let each Detailed sentence speak of its own event only
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): put what every Detailed event carries below the list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): start again after a start that was cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep the last row clear of the unsaved-changes bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): meet GitHub's static checks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave the Stop result on the reply and keep room for the final line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(terminal): confirm empty Windows Jobs regardless of command status
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): an edit keeps the Project its chat starts in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give the start of an installer the time it needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(terminal): confirm empty Windows Jobs when Stop races release
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): use shared pickers and responsive controls in All work and New Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): start engine installers with the system's own PowerShell and App Installer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): keep the results of a green part for the table
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep a space between a heading and its number for every reader
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): repair a cut-off first start beside an installation too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): clear every leftover of a cut-off first start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(desktop): tell a reopened app from a server that is still working
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): repair a first start that an earlier version left cut off
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(desktop): say what helps, and wait for a reopened app too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): start again after Station was ended while saving its list
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(desktop): let the Windows installer wait for Station's server
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give every card the same icon, edge and distances
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): count a finished Task as done, not as open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let the question's text and answers use the card's width, and list what is not sent on its own
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): offer the chat first when a message's details aren't available, and write down the two button heights
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): show an app's panel every time, and say when a permission is missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): don't take "not now" for an answer about the place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start a plain error's buttons under its text, and say plainly that details aren't available
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start an inventory error's buttons where its sentence starts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say when Station doesn't answer where a Project goes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): pass on the chosen place also when Create comes before the answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): finish a clone whose Station stopped while it got its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make Station's folder for Projects for its owner alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a clone stays on its branch, whatever the branch is called
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the chosen name when the window closes during a clone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep a Station's Projects beside its own data, whatever root is named
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the name of a Project whose window was closed during its clone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): colour the reason like the field it is about
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep Create off for a name another Project has
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): stay calm while a Project is made, and readable when a clone fails
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the folders of Projects on a container's data volume
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): one space before the name in the footer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): close the folder field on the way back to ~/Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the sheet of a setup as short as it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep New Project calm and in one order
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): don't call a Project unfinished while it is being made
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make the Project after its clone, in one press
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): follow the name while it is typed, and say every refusal at the button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): name the engine again on the card of an ended sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let the page know that a review still keeps a version of the Plan
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): call the empty start a folder, which it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): give a clone that failed late its hidden name back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): leave room for slow full-history native build checkouts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make the Project after its clone, and keep the folder's line still
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): leave nothing of a failed clone where people look
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): give the deadline of a place's check its type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): tell a taken or refused folder calmly
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): scan empty-state conditions without repeated backtracking
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): follow independent gate members in evidence checks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the device a person is using, not always a browser
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep later words when the page opens before Station answers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep words typed while a message is still being sent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): finish tidying up before moving on to the account page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show the agent name and keep its picture distinct from the engine
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Your projects whole beside a fixed scrollbar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): keep the second question inside the stop's own minute
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say in the plan bar's tooltip how many steps are done
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask for an ended sign-in once, under Needs you
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): use the bell’s requests and separate waiting Tasks from active work
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): bound Nightly checkouts including the trusted release policy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(setup): import a setup and use Skills where the system has no O_NOFOLLOW
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notices): decide in the first pass whether a notice waits
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open what an agent delivered on Windows, and say why when it can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): never lose a document's only text when it is changed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show a live reply once after a reconnect without history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): look at a login again once its sign-in is done
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): say that a Project is not found when its older documents are asked for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep someone present when they close one of two tabs, and open old Tasks on their messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): notice the end of a turn within seconds when live events are cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notices): never flash up over something that is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let a press on a panel row's small buttons reach them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): limit new Task destinations to active Project metadata
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): allow the measured Windows full-history checkout to finish
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): bound required checkouts and fetch only policy inputs for status publishers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(learning): offer no lessons on a Station that runs on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): find a Project's documents by their text on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): keep the public log's own question about private specs apart
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): stay at the address a person chose
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say in the agent's place that agents could not be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): never end a download because the browser is slow to take it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(usage): two models that read alike stay apart in every usage list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): end a download that stops halfway after a long wait
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): usage, summaries, the Inbox and an engine's chip name a model like every other screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let a screen reader press the row's menu on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): check the branch out where the pnpm step looks for it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(windows): say what helps when Station can't use its log file
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): use words that fit a folder too when Windows doesn't allow a name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): take the lost message back in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): draw no rows for the Tasks that left the list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say it when Windows doesn't allow a file's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): adding a file works on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show Stopping until the reply ends and keep the text in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a waiting rule gets its turn in its own chat only
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a rule that waits in a chat goes where the chat goes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep a held follow-up's place while Station reads its agents again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): ask a silent Station twice, then end it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let a message wait while Station reads its agents again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): take the paired chats back in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(undo): an action's result shows where it was started
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tools): save only edited settings and compare conflicting changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): keep Station responsive while npm installs packages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(files): import the two functions the file preview uses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the search box readable and draw no ring around a section
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): wait for Station while it is still working
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let nothing move on a phone while a Task in review loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): put Create last and open a new Task from empty All work
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): start the browser runner directly in the hand-started run
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(windows): retry refused directory cleanup without hiding persistent locks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): read the list of browser specs without any installed package
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): two routes to one model show their route, not the name twice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): two routes to one model stay apart in every list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep Project holds, distinguish pen clicks and offer desktop row links
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the command launcher and a staged agent change use the chat's name for a model
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): preserve touch gestures and disabled reasons in item menus
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the remaining screens name a model through the one function too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show a finished Task's goal on a phone once its result was read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say when nothing was kept, and put a file's two buttons side by side
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show a kept file by its name, and a finished Task's result first
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): three small things the pictures showed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give Monitoring's buttons a finger's height on a touch screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep a coding app’s model choices on its own connection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page's name in the top bar behind a dialog
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep an automation row's second lines together when one wraps
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give the top bar's readers their first value
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a run isn't given up while its chat works or asks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a Project's run that was skipped says so in its Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(power): a failed start lets the computer sleep again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): keep when a turn was stopped inside the scheduler's reader
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a rule's run follows its chat into a new session
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the room of what waits while the bell cannot be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep Retry and the overflow beside it on one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say that a question is answered to whoever just answered it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Project names and headings whole on small screens
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): let the secret scan retry stalled history fetches
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): draw a likely answer only, don't put it into the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a schedule says "nobody answered" only when that ended the run
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let rows grow with the size of the text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(native): a connection offer you closed doesn't come back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): each question of a scheduled run counts by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a run that waits for an answer says so, and none pile up behind it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show no ring around a heading that takes the focus
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let nothing come in above what can already be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): stand a Project's cards as far apart as every other card
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): centre an error's buttons only where the error is centred
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the section picker in reach on a small phone too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say plainly that messages and the text of errors are not sent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say that a Windows launcher can't start when its files are missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): start Junie on Windows without its batch file
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): stop what still moved on a Task's page, and say each result once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the focus on the way back when a provider opens
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): check again before reporting that approvals are unavailable
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): the new form holds still while Station answers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(flow): tell a held session that its gate passed by exception
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave a waiting message to the queue that sends it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): the hour for a hanging launcher never ends a Station that serves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): call a clip ready only once its pictures are cleared away
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): put a Task's open question off with its Task or chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): a new launcher that hangs is ended after an hour
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): scope the muted choice note and name the host's title in the word list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): keep the measuring script's window hidden on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): say it when a launcher's file is damaged
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): correct the types of the Privacy page and the published settings list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): refuse a Windows service in a folder with a % in its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): make engine installers that ask, stall or need Homebrew work
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): never make a page lose a part by asking for it too early
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): a model's own name wins beside a route, and the Agents pane finds its list itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): open no console window for the spacing measurement
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): send a waiting message also when an update took the page's files
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): name a Windows folder as the reason a push is refused
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): a refused reinstall leaves the Windows service running
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): load the browser's queue only once, and say when loading is slow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): start the Windows service from a folder with an & in its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): recognize the Windows service in a home with an accent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): lose no message that is sent while Station restarts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): pass on what a new version's last start came to
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): make the way out of full screen easy to see
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): sharpen a page soon after it was fitted or made full screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): a service that ends doesn't wait for a start that comes to nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): install the Windows service without an administrator
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): the launcher is found again whatever became of the choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): take the still once the scrollbar has faded
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): recognise Chromium's echo of a still by its page width
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): the buttons say "Show the report" and "Show the list"
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): ignore the wide picture Chromium sends while a still is taken
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep recordings at one picture size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Coding's chat header keeps the height of the tool heads beside it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): space between the network address and the list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): let a new agent follow the default that arrives while one types
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): name a stopped run as the Inbox does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): one model has one name on every screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): the network address stands before the list of a report
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): the list of what a report holds opens at full length
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): follow the shared card corner and icon size, and give touch its room
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): "Clear copies" stands below the line and keeps its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the unread dot stays at the icon beside the mark's place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): a Privacy row claims nothing before it was read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say what somebody needs before choosing, without a click
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): a closed bar keeps its height while its chat loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): no "nothing is sent" mark on the row about this device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the closed bar is exactly as high as it announces
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep the full-screen button inside the page's corner
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep the page where it is when its size changes, and cut a chat's title cleanly
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the cursor's place is noted at the press, not when the code arrives
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): set the waiting count and the other Station's line on their lines
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say "Waiting for review" where nobody in particular was asked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): let the edge of a page that doesn't fill its pane be seen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the phone's unread number is grey, says what it counts, and keeps its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): offer Open browser on a phone only while it isn't open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the parts of a Task's page in place while it loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): put a chat's title in quotes, and a sign before what isn't saved
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the phone's folded bar counts the chats the list calls working
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): call a Task that is ready for review "waiting"
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show the first words from a paired Station without starting over
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name the linked chat and Task in the history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): start the Overview's chats as a link, and drop a dead case
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): remove a text only where people wrote it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): draw an engine's mark only beside a different one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): list an automation that paused itself once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): read since when an agent works from the event itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(confinement): start confined chats on Linux with a crowded home folder
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give the warning triangle its space beside a word
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(server): do not call a home broken while a newer Station swaps it in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): leave the focus alone on Home and open a Settings section without a frame or a jump
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the update launcher, too, waits for a slow answer about itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the cursor never jumps after somebody has gone on
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): accept an empty state that waits for its answer, and only that
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say which step an agent is on, and make Stop look like a button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): list a chat that failed, with its reason, and drop the old work row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): an update hears of the one try with more time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shortcuts): Escape in a side panel stays on the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the update launcher, too, waits for a slow answer about itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): settle the history only once Station knows who it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): answer a press on a missing list at its button, in the list's own window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a jump to the last message no longer pushes the chat off its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): an agent's initials keep their tile in a phone's message box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): line up the links, rows and boxes on a Task's Overview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(install): name the Nightly before the first Stable, and only then
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): read jj only from a folder that is a repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a rule that writes in a chat leaves the work there alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the chat shortcut puts the cursor in the message box, and a hidden list stays hidden
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): line up a short link in a quiet row and keep its ring clear
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): line up the message box, keep finished titles whole and even out the cards
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): only a person removes a text from a Task's history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a very busy Mac no longer keeps Station from starting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): Return keeps waiting in the slow start dialog too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the tabs have a name people know, and a touch tablet's tools are checked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a service knows exactly its own entry, also under its launcher
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the Station button as wide with a warning as without
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a link in a quiet row its whole focus ring
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Escape in a panel stays on the page, and no empty menu on a touch tablet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): say chat and checks, and name each trigger in one place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the sign-in window when its part does not arrive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): look up a Task's chats for its history, so they are named
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): Ctrl+C ends both programs at once, also when pressed twice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): give a slow computer more time, and let Ctrl+C stop the start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a brief be read without a record of changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep what an agent read in the history of a Plan
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): say plainly that Station is still starting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): take a finished chat's notice away once it is read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): follow the layout, wording and path rules in the first start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a service takes its own entry over instead of waiting for it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): an open chat keeps its place when a panel opens beside its layout
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): room around the Project choice, and the two lists name the new files
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a phone row's bars the whole width
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give the days of a Task's history room, and tests an author
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Open terminal in Chats opens in the open chat's Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give an agent the Plan alone once it has text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): even out the history of a Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name who starts a Task's work wherever a start is made
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say in two sentences what your own collector gets
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): wait with the shared placeholder, and size Home's without breakpoints
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): tie a device only to its own person, and name no private chat in a history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say a Station's address once on a guest's page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): say that a request for access has expired
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say before removing a text what it does not reach
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a history go with its Task or Project, and name no one by guess
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): invited people find their page and keep waiting after a reload
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name the device behind a change, and prove it through the real sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep a deleted Task apart from a restored backup in the record
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a Task's whole history be read, and describe it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): ask about running paired chats as soon as the page is seen again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): see an older Station that holds no lock, and a port somebody serves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): chats on a paired Station notice when the answer is finished
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a phone row's text readable and coloured notices off their edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): ask an ended program only for its exit code
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): the state stands under the name on every narrow row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): requeue after a lost Mac also while the summary check doesn't exist yet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): one step per notice, and the run list's layout on record
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): the page goes by its own width, not the window's
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): fewer files at the start, and tests that know the new setting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give 93 places the spacing they ask for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): line up a list's filters and headings with its search field
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): leave an outage to the app's own notice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Home and the message when a menu cannot load during an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name a kept answer by how it begins, not by its session and turn
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a heading's buttons on the page and tidy six pages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): draw the wide panel's icons by the same rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): put a row's control below its text where the page is narrow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): even out gaps and heights the measurement found
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give the collector row's text its room
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show kept worktrees only where there are some, under a heading of their rank
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): settle the second review of saved accounts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(codex): find a forked chat's file in whichever form it is stored
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): recover several lost files at once without a reload, and test a short cut
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show how a Task's first step begins, however long it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): end a row's arrow where its line ends
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): shared sizes, spacing and one place for the row's menu
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the top bar on one line beside a long name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start an empty or failed list where its heading starts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): the chat panel has one name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): draw every icon of the narrow panel by one rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): how many work and that one needs you are two signs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the top bar's last step right while a page loads or is renamed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): leave a Project's name out of measurements
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep no gap for a part that shows nothing, and tint an error's mark
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the button speaks only for a closed panel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open dictation setup's window at the press, also while its contents are missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say the reason once, and let a finger open the folder's path
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): keep request records to kind, outcome and duration
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the row is plain while its header loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Chat keeps the scene behind it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): show Discover with the mark of Apps in the narrow panel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shortcuts): search chats also from a page's own message box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask for an engine once beside an open New chat, and draw the engines' logos there at once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): close the gaps a review found in saved accounts (#6857, #6858)
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Tab stops once per panel row, not at every tab's close
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): line up the filters, the search's headings and the panel's marks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): send your own collector only the resource fields the guide names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): look for the repository in the home folder when the folder is saved with ~
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(claude): let Claude read a message while a command runs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every button in a page heading one height and one look
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(codex): keep Codex sessions in history after Codex compresses them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep the last words of a program that ended
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep trying to save a page's chat when a Project's deletion met a full disk
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): never open Safe mode for a file that is missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show on the Task card everything that goes into the Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a run ends when its engine does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): use the saved account a person picked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Chat's menu names a move like every tab does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): let the whole path of a missing folder be selected
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): show the end of a missing folder's path, and open Workspace
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): a hidden bar's top line keeps one colour
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the installer does not inherit that ports were derived
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): put what needs you first in the list, and call a state by one name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the open tab keeps its look, shows its whole name, and lines up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the folder once beside the workspace choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): start engines npm installed on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): ask Codex on Windows for its sign-in through the program Station found
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the message box when another pane is in front of the chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): show the whole engine tag on a phone, and one heading look
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): call the pair "The folder" and "Separate copy", and say why only at the choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): one line across, one look for the open tab, and the menu in every row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): leave no word alone on a row description's last line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say in one sentence where older copies are
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): keep an agent's own copy beside another writer in a jj repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say a state once, and ask nothing that changes nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(update): name the copies a failed update left for every kind of install
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): save the answer from the dock's draft by the same rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say before Delete when an older copy can still contain the Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): name station stop and start for a Station that was started that way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the start as small as it was
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): offer the Station that station start runs, by the same proof as a service
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): ask for each late file once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(terminal): report a Windows command's end at once, and never wait for its guard without a limit
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the still splash when its logo did not arrive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): lock a folder that isn't there yet, and leave no candidate of the security lock
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(update): a new version that moves on gets its time, and its failed starts stay its own
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): share one reload between missing start files, and test the start's waits
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): choose the ports before anything is named after them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say on every start screen that Station waits for the connection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): ports a checkout derived are no person's choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a second Station leaves reserved ports alone too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the start wait for its files instead of failing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): draw the engine beside an agent as the quiet tag it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): read an Inbox entry by its kind alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask once, in the list itself, and offer one sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the lock is one file, without a journal beside it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): save the chosen agent once the message is in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): never start beside a running Station, however that was started
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask at the Start button and keep the answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start the waits over once everything is here
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): go from a finished sign-in to a start without a stop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a missing menu's answer as a notice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a late part's wait inside its own net
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say at once that a pressed menu is loading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): name the finished chat, show one notice per chat, and keep the app when the Inbox can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep missing parts of the message boxes and the header quiet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): follow two rules of the app for the unfinished setup
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give the sign-in signals their types
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): stand every row's number in one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open every section while a search is on, and check the left panel's journeys
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): declare the added engine before it is offered
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(setup): run well on a computer without git
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give a Task's title the room on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name who wrote in a Task's memory instead of showing IDs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): use the canonical text colour for the keep-awake line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(room): stay with the reader when earlier messages load without a key press
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): start a new chat with the same agent on every device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say only what keep awake counts today
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): call the computer by the name it was given everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let missing parts come back by themselves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): sign in again right in the chat when an engine's login expires
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): state the type of a failed remote read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): list keep awake where the page shows it, first in Agent runs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(rooms): preselect somebody who can answer in the @ list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): finish an interrupted Project when its channels are opened
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the three repository choices together on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say why a Project isn't ready for a repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(supervisor): start again after a hard stop in a container
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make a whole Project of a plain folder without Git
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): word a failed read as everywhere else
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): refuse a path before copying it for a Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): never guess a Project's identity when it is finished by hand
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): fetch the pieces of a late part before importing it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): beside an old conversation kept as a file, tools use the Project's folder and say so
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a chat Station hasn't listed yet has an unknown folder, not the Project's
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say separate copy, and never take the Project's folder for an unknown one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): never leave a new Project without its identity, and finish one that has none
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): never make a deleted Project again at the next start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every select the system's arrow in high contrast
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): name a browser suite that stops before its first test
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep a read that failed apart from an answer of nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(e2e): let the first-start suites pass the sign-in check
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): move a Task to In progress when its agent starts, also without the shared history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): offer "Make this a Task" with what a person does to this chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): use plain words for adding a repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let Open Task on the card look like a button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the count on a shelf where nothing waits, and a Task's title readable in the chat list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep answering while a folder hangs during Delete
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): name the repository before Delete only when there is one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): name a lost engine session from the field that carries it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): list every chat a restart interrupted, and fold more than three
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): lead from a requested tool to where it is turned off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): get a Project ready when a repository is added
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say what a requested tool brings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): list a chat whose engine session was lost, and keep a place for Send answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): call it "Make this a Task" with the Chat workspace on as well
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): a window brought back from memory says its size again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): call a chat's copy the same thing in one pane
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep every request's room, hold the bell still, and say why Allow is locked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the canonical tokens for the folder line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(pull-requests): find a chat's own copy without the session list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): keep the errors of private areas out of the public log
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): find a copy's pull requests, and say when a chat's folder is gone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): list pull requests for the chat's own copy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): name the folder first, the chat after it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep nothing that needs you folded away under the filter
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): open no console window on Windows while a Project is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): tools beside a chat work in the folder that chat works in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): one missing Project doesn't stop the search or the move of the others
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep an approval's place while it loads, and share the chat list's signs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that a Project is gone, and lead home from its open page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): keep nothing of a document whose Project was deleted meanwhile
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give the start box's placeholder its new height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a chat in its own copy names that copy's branch and changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): put the colour code exception on its own line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): read a folder once when the window comes back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the removal of import originals with the clean-up, outside the knowledge store
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the quiet notice name an unknown engine "The agent"
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): fit an opened page once, for the first pane
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): follow the pane control is taken in, and leave a pinch to the viewer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let the Task's chat say when an agent waits for you
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the group heading size on Files
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): leave the Project's Overview to its rebuild, tidy the Files headings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): call a run that reports nothing "Quiet", and count a shelf once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): show what an agent changed without a reload
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(orchestration): count the files Claude Code and Codex change
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say how to see work on the other Stations
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): name the closable failure text by a class
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): offer a free name everywhere, and name schedules in the question
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): count schedules, rules and earlier reviews, and say what can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep search open, Stop to this Station, and a failure's reset time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show a Task's state on a phone without cutting it off, and never lose its start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): ask again before the page is fitted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): fit the pane that took control, and never act on an old position
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): let no style of a page change the height of a button in a row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep who started a chat beside the row, not in what Home shares
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): read what uses a short name once, and make one Project at a time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): tick a size in the menu only when it is the chosen one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the way a short name was chosen for a repeated request
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): a turned phone keeps the phone layout, and the driver's pill its edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): start a new Project with the name of a deleted one empty
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): wait for the safety copy itself when a witness confirms the messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): run every daily-driver check after a red one and keep what failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(e2e): refuse runner arguments it does not know
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): finish a deletion after any stop, and leave a new Project with the same name alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(contracts): read unknown Inbox kinds without a newer language level
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): fit the whole state into the phone's status button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say the state in the overview's waiting rows, and fit it on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): shared screen rules, shorter words, and the reviewed path and focus records
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that Review no longer opens for the Tasks that stay
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep the frame of the button that removes a variable
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep Add Variable as wide as its words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): one rule for small files that name a Project, and people go after their channels
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep Task recordings, name everything Delete takes, and refuse to take other folders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): let a select in a row be as tall as the buttons there
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give the buttons in rows one height and one inset
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep a channel whose last messages wait, and forget what hand-deleted schedules left
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): don't repeat the status below its own heading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): one Delete at a time, and a clean-up that survives any stop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): keep what is whole in a damaged document search, and say what is lost
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): stop calling a request starting once Station began again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): drop a damaged search file once no document needs it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): make a damaged document search anew from the documents
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): a full disk no longer breaks a Project's document search
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say what Delete does once, in its question
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): find every file of a deleted Project's channels, whoever added it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): wait at most a second for a page to wake
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep every tab in use live, and let a drag move what it holds
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): identify a Task's claim by the Station's own id
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): draw the lines between finished chats as borders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): figures that cannot be drawn leave the rest of Home standing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep a 320px heading and its cost whole, and say what an approval needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say that Station is offline where the message is kept
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say "Offline" when Station can't be reached
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): close the message box when a phone's keyboard goes, and need fewer width rules
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): hide the phone's state word in one place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the lane somebody pressed on a phone's Task board
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): list engines without checking them, and ask the Keychain once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): never call unread projects none, and keep a gone project's chats
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep every phone header button beside the Station's words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep trying to finish a deletion while something is in use
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say in plain words why a remote can't be pushed to
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): word the pull a push needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say why a push was refused, where it was asked for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): give the plugin check after a reconnect one return type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say why a new worktree was refused, and keep a hand-off immediate
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): start a chat while the dock shows another pane
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a Task's room open after a first refusal
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say "Busy" in words on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep a project's row at its height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the Station button alone say that Station is busy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): start a project's lines under its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): forget shared devices the store refuses, and test Delete with real terminals
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): use the canonical text token for the copy's line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): a lock left by a killed browser keeps no logins
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): make Commit as tall as its message field
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the canonical token for the branch menu's foot
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give file and folder names one left edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep New branch in sight under a long branch list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that chats keep the title of a deleted memory
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a refused Delete removes nothing, and the owner is not counted as losing access
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): give the model's name its element type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): count chats from channels once in the delete question
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): never open a branch another folder already has open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(files): show every file of a project, and count what is not on screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let an entry that is over leave by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): line up the Chat inventory index and the benchmark form
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep room around a two-line title on a project's Overview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): never offer a replay as the last work of a Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): stand cards one step apart and let rows bring their own height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a refused Delete says why and offers only Close
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): compare a deleted Project's name without case
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): wait on any doubt before finishing an old deletion
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): let the spacing measurement run twice on one Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a deletion never touches anything that is still alive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep a project's row as tall as the others
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): import the focus helper the attention card uses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): refresh Tasks, skills, schedules and the rest in a tab that comes back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): import the focus helper a card calls as it leaves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scheduler): a removed job's instructions leave the files too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): return the keyboard to its place after a pop-up closes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the sidebar's name fix small and guard uneven padding
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give cards, room headers and boards one edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep Catching up one line high, and never over the presence notice's button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the message box beside a folded chat, and say what did not load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): give a project's name its whole row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): give a project's name its whole row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): set the Chat and Task switch apart from the message box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): load pages ahead only in a visible tab, so the tab in use gets the connections
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): take a deleted Project's entries out of everyone's notifications
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): count again by itself when Delete's counts can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): call the presence notice's button Try now, since Station keeps trying by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): clear search indexes of Projects that no longer exist
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say what deleting a Project removes, and what stays
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep an answered card when a new entry comes in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): show a refused tool call as failed in Station's own engine
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep focus, rows and recent messages in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): keep work a restart cut off under Needs you
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show Catching up as a small notice that moves nothing, and describe the final tab rules
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say work was interrupted instead of asking for input
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): describe recent app messages in plain words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say in plain words that an engine stopped, and quote its own reason
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let presence come back by itself, and say so beside the people without moving the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): never leave a second hidden tab connected when tabs change in the same instant
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): keep what is said about a file on its row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let visible windows you are not using take turns to catch up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): play one sound per notification across tabs, and notice plugin changes a hidden tab missed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let hidden tabs go at once, so opening many tabs quickly never freezes Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): read the computer's name where every start box can
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): size the commit list from its own width, and register its test
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say one outage once and keep the box's last line to one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): take the final AttachedNotice styles
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give a chart with nothing in it one row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): take the corrected AttachedNotice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): draw the board's cards from the first paint
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): cover the patch tools whole while a notice is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give document subheadings a named text size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep every card in its place, and say what is wrong inside it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a resting pointer does not hold the commit answer open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a file left out of a commit stays left out
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep an engine's own agent unnamed when Station doesn't say who made it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): run each engine check once for everyone who asks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): never show one file's change under another file's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say Not moved, not Not saved, on a card whose move failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say when chosen files are hidden by the filter, and which computer needs a name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): the list a commit recorded waits for the new one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): ticking a risky file moves no row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): offer to leave out the files a commit was refused for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): line up every row of the commit list, and let a long path give way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the effort with the model, and keep short model names beside the agent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): draw every change that can be drawn, and name the rest
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): open a Project's menu from anywhere on its row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say how many files look like secrets, not a list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): close the commit notice with its cause
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): attach the commit box's answers to it, moving nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a failed move or Mark done as a notice that shifts nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a deleted file as a notice, once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(coding): keep the file list when a patch cannot be drawn
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say that Start must be pressed again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(coding): word the refusal an older app gets
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(coding): commit exactly the files that were shown
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a long way back clear of the phone header controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give opened documents headings larger than their text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open a pane chosen while the Project page is still loading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open Files, Changes and Terminal on a Project without a layout
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say how old held usage is, and show Continue at once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(review): open the thread's own menu when its lead note has one too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): delete from the agents list with the page's own hook
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the message whenever Station cannot be reached
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep a message that cannot start during an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep Customize and Settings through an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): keep the message in place while the queue is asked for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let one message own an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): recognise a page whose styles did not download
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let a page that could not load open once Station is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): place the failed header panel without a width rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(header): keep a failed menu's Retry above notices on phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): bring back a surface's styles when it is retried
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(header): keep Retry reachable when a header menu cannot load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): fill in parts that could not load once Station is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep quiet people out of Task history and end lost access at once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): read Home's Station address from its model
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): say a returning tab is catching up as soon as it is shown
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let hidden tabs release their live connections
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the shared row's own status colour
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep waiting chats above older work that loads later
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): use the product's words for the chat list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): read the board's lists like its charts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): lead with the figures when the dock holds the composer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep the Chats icon centred in the rail
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): load the rest of Home when the dock holds the composer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): size Show more with its rows and stack a figure's note sooner
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Continue under the figures when nothing is waiting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): name Move to for screen readers and leave Rename off finished chats
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): quote a long helper reply from its beginning
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(claude): keep a steered, stopped turn's late result off the next turn
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show a peer chat's own helpers and a finished helper's reply
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): make every gate prefilter sound by design
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(delegation): keep the end of the whole result and close oversized replies
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): keep deferred commands working in the faster CLI
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): keep faster gates catching commented and split imports
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): page Earlier from three rows, and space a figure's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say Open task, not Open chat, in a Task row's menu
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): read a delegate's last reply without an ES2023 array method
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say Offline in the figures, and space the chart rows' names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): list a chat's own delegates in This chat and roll up their results
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let Claude read a steer while a command or subagent runs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep an empty automations card to its own height
+
+## 2026-12-30
+
+Nightly npm package `0.13.0-nightly.20261230.52725378756`
+
+[`0f5266d`](https://github.com/kontourai/station/commit/0f5266d9489407f389a71eacf2c6776b8068fa07)
+
+### Features
+
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): group active and finished work by recency
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): align agent details and show where delegated work runs
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(providers): keep the engine a hub is for, and tell two hubs apart
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(providers): make a hub or proxy easy to add and to attach
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(notifications): alert an iPhone also when its lock-screen card is off
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(chat): show a delivered file as Station shows files
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): let every engine hand over a finished file
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(chat): keep delivered files with their chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): send or discard an unsent message from its row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): the same words and look at every message that wasn't sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say on a closed chat that a message was not sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): trace chats and agents on a project map
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): what is typed stays, and belongs to who wrote it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): Start counts from the moment the box is there
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): one short-opening Details for every chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ssh): distinguish transport loss and discard held titles on access changes
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): show this chat’s agents and address requests through the parent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): one line and one list for messages that wait or weren't sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(channels): a channel message that wasn't sent stays, and goes by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): keep the newest message in view over the @ list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep which device a change to a Task came from
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): keep the newest message in view over the @ list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(access): leave the two elevated permissions off until somebody ticks them
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show a member their own newest chats
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): always list the keys of the Chats page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(worktrees): keep a copy for the files its chat named
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(worktrees): lose no work with a separate copy
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(engines): say beside "Check again" that it sends a message
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(engines): offer the repair that fits, and show a sign-in already running
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(connections): say plainly what an engine's check found
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(connections): show engines and providers while Station still asks them
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): show an Agent as checking until its engine has answered
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): show the Agents without waiting for their engines
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): list in the bell what others sent, with a quiet dot
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(connections): keep what providers and engines last answered
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): call a question "Question" and an approval "Needs approval" everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count an entry only for whoever can act on it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): the triangle and the amber only where a person has to act
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): choose whether chats from other tools are copied
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): one amber for what needs you, whatever the colour theme
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): say what cut a turn off in the words the chat uses
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): say in one sentence everywhere what cut work off
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notifications): say on the card and the phone what a restart cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(automations): pausing or deleting one puts its cut-off work away
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): lead with the agent’s question and keep its outcome in history
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(ui): say in the message itself why something was not saved
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(agents): find out by itself how an agent save or account switch ended
+- [#7131](https://github.com/kontourai/station/pull/7131) feat(plugins): log why Station refused a change to an app
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(commands): say what a command still needs once, on the box
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(commands): one press makes a skill a command in every chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(commands): run a person's commands on every engine
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(contracts): say what each engine gets from Station
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): suggest one first job in the empty message box
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): know this device's unsent messages in the list and its numbers
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): keep a chat that was asked elsewhere out of the list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): one calm list of chats, the same in every place
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): show what needs you in one place with one number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): delete a chat, and what was kept of it, for good
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show an agent's question as a question, however its engine sent it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say in every start box that the engine needs a sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): let Station find out by itself how a preference was saved
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): simplify preferences, usage and Station agent defaults
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show the unsent message when its row is pressed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show the unsent message when its row is pressed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): say when a request can't be answered, and read it again before it can
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show messages this device could not send, and say one number everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): one row for each chat that needs you, and a number that counts like the bell
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one card for each chat that needs you
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count a chat once, however many things are open in it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): confirm shared CLI sign-out and offer Kiro device sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): messages stand at their control, look like notices and move nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say which engine Station is still checking
+- [#7124](https://github.com/kontourai/station/pull/7124) feat: round 3 of the backlog, 15 fixes and a test
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): say in every start box that the engine needs a sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): the open chat stays in sight when a panel takes the list's height
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): link the GitHub account to the computer's tools, and drop the developers' copy of the list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): list the tools beside the engines, with their state and one button
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): say who is signed in to GitHub on the Station's computer
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): sign out of GitHub on the Station's computer
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(setup): fetch GitHub's own tool where a repository list needs it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): offer the GitHub sign-in where a private copy was refused
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): sign in to GitHub with a code, from any device
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(usage): a model's exact ID is one press away in the usage tables
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): bring Projects and figures into the first screen, and move nothing once drawn
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(connections): let a page on an allowed address read which Station answers
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): say that a name is taken where it is typed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): list a failed chat with what needs you, and put a chat off once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): keep a half-typed address when the panel moves
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): track the changes of a folder that has no history yet
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): show the one installation on every page that can start one
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): routes for the one installation, and updates that wait for it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): carry out the one installation, across a restart too
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): one record for installations, and the only ways it changes
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(setup): get Git from Changes on a computer without it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): say of each Detailed event what is sent and what is not
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one calm look for the needs-you number, red only for a failure
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): take the floating approval button off the page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): say at the end of a backup which Projects aren't in it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): make a Project's folder where people find it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): name the folder that stays when a Project is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): say where a new Project's folder goes, and let it go elsewhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(update): say when the earlier version doesn't answer while it is stopped
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): count a Project's Tasks as All work does
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): lead from Your projects to All work
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show what you can do on Home
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one name for a question, one size for a step, one edge
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one quiet button for every step that leads elsewhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): a stopped run and an agent's question have one step
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notices): stand under a chat's bar, and drop old news
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): leave waiting Tasks to Home and the Project
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notices): the same short form at every width
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): list somebody who joined under For you
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(notices): one short line for the chats that finished
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): list work across Projects at /tasks and in command search
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): create a Task from a title and put the other choices under More
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): open existing desktop chat and Task menus from rows and chat titles
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(runs): tell a run nobody answered from one that ended for another reason
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): keep a snoozed chat's answer quiet inside the app too
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(runs): one way to stop a run that nobody answered
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update says how far the new version's start is
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(attention): count the chats of a narrowed list like the total
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): four hours for an update in all, and one command to go back at once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(attention): one match between a request and its chat or Task
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): one snooze per person, quiet everywhere until its time
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(attention): a question an agent leaves on a Task rings the bell
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): tell an update request's id before the service can see it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(server): a last word to the pages before a drain ends their streams
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): the readiness answer names the update a version is on trial for
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update's record keeps its times and whether the data is back
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update that crashes at every start goes back at once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): keep Full screen off the page on touch screens
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): show a page at rest as fine as the screen
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): on a phone the turning ring goes around the unread number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): one line and one switch for reading chats without a connection
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): never tell Kontour's receiver where a report came from
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): show Privacy as marks with one short line each
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): name today in what was sent, and space the key row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): say things once on the Privacy pages and give an address its room
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): put Privacy first on its page, line its rows up and use the shared choice menu
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): count under "Needs you" exactly what the bell counts
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(settings): one Privacy page, and one quiet question about usage numbers
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): bars say that chats work with the turning mark, not a number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(service): an update brings its own service launcher
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): let Station find out by itself whether the collector takes what it sends
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): say how long work runs, why a chat failed and where to sign in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): ask once more about a daily report agreed to as "anonymous"
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(telemetry): keep nothing in Kontour's receiver that comes from a network address
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(agents): say once what the coding apps in the agent list do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(flow): stop checking an excepted run by itself after a day
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(flow): check a run right after its exception is accepted
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show how far a running agent is with its plan
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep the Overview to one box when several agents work
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show on a Task's Overview the one thing that is next
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): name what was linked in a Task's history, and open it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): one text for a Task, and one name for it: the Plan
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show who changed a Task's Plan, and what
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show who changed a Task, where it was and for how long
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chats): one icon where the list gave way
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): the chat list gives way first, and a tool asks for its Project
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): let an old text be removed from the record for good
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): every page has its panels, and they work for the open chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep a Task's state and holder in the record, and read it in pages
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): record who changes a Task
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): let the top bar show the whole way, and say it only once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): the closed bottom panel's bar is a choice
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(panels): one row for every panel, with the same two buttons at its end
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(git): say jj where a repository uses it, and leave its commits to jj
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(start): one data folder, one running Station
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): connect an engine by itself once it is signed in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(engines): ask for a refused sign-in once, where the person is
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): let the person choose when several engines are ready
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): the supervisor alone judges a slow start, and everybody passes on its reason
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(server): name the steps of a start to the supervisor
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(supervisor): a start that moves is not ended, and a failed one leaves its reason
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sidebar): list no chats in the left panel, and give Chats a row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(cli): wait for a Station that is starting instead of saying "start it"
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): say that Station is starting, until it has answered once
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): installing or adding an engine leads straight to signing in
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(power): the machine's owner sees what keeps it awake
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): keep working in the chat after Create Task, and let a person say Not now
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): tell the Project owner when somebody joins
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ci): keep only what may be public of failed browser specs
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(needs): the line of finished work, with how many files its turn changed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): swipe Inbox rows with the Chat workspace preview on, as chat rows do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): say whether it is you elsewhere or somebody else in control
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show what agents did for a Task on its Overview
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): show what needs the person like the chat lists do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): fit the page to the screen of whoever is in control
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): say that an asked agent is starting
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): a Browser belongs to one chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): name who works by agent or engine, and count shared chats for no Task
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): say a Task's state once, in the same words everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): count the chats' agents on the board and in the Project's overview
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(tasks): say who is working on a Task from every chat the reader may see
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show an entry of an unknown kind as a notice
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): let one part fail alone, show an unsent draft, and let the message box grow
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): share one cost rule, name open Tasks on a phone, and match button sizes
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): offer the current checkout when a new worktree is refused
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): offer Push once everything is committed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show each project's real last work, and one cost
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): commit and push in a chat's separate copy
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(changes): let Files and Changes work in a chat's separate copy
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): try again by itself when something of a deleted Project is in use
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(browser): delete a Project's browser profiles, logins and sessions with it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete the originals kept of a Project's imported documents
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete terminal history, reviews and every store that names the Project
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete a Project's Browser data with its website logins
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): say nothing about usage sharing where nothing can be sent
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(automations): say when a late run was due
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): drop the list of past pop-ups
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(storage): clear deleted words for a whole connection and in search tables
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count Tasks that wait for the person, and list them
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): name every agent first in a new chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): fold Tasks with the same name into one row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): swipe the new rows, and mark a chat as opened with its entry
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): give the bell's panel the same rows as the page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(power): show why the computer is awake, and document it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): show what finished and has not been opened yet
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show the selected entry whole between the lists on a large screen
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): delete a Project's channels, mentions and members with it
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sharing): forget who could see a Project once it is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(rooms): delete a Project's channels with everything in them
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(storage): one way to delete rows for good
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): find Inbox entries in the search, and line up what a person sees
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): share a row for finished work, and one rule for automations that need you
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): record how many files a finished turn changed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): bring unsent messages to Needs you, and mark finished work by its chat's read state
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(power): keep the computer awake while agents work
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): finish a Project deletion after a restart
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count failing automations on the bell, and give phone rows their room
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): show failures on one row, group a restart, and list what is working
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(projects): ask before Delete with two lists, and ask on the command line
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): list a follow-up that is due until it is done or moved
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): what needs you, then what is next, then how it is going
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(needs): one list and one row for what waits and what runs
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): let failed reads and unconfirmed messages settle by themselves
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): count what Needs you holds, in one rule for every number
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): let new entries appear unless somebody is on the list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): keep snoozed entries, mentions and app messages on the new page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): lay the page out by its own width and list finished work with its result
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(inbox): record how many files a finished turn changed
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): say on the message box when Station cannot be reached
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): start a right-click menu with what the row is for
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): name the agent first in New chat
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(coding): choose the files a commit records
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): offer Rename on a finished chat the Station lets you name
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): open a row's ⋯ on right-click wherever a list draws one
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sidebar): open the dock's chats in place from the Chats row
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(chat): let the shell ask the phone dock for its chat list
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(sidebar): keep Chats in the sidebar without the Chats page
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): move chats marked done out of Home's lists
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): finish the statistics Home and cover it in the browser
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): add the approved actions to agent, Task card and finished chat menus
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): put the figures and charts on the first screen (layout B)
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): open each item's own menu on right-click across the most used pages
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(delegation): deliver the child's conclusion and say what machines can do
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(home): lead Home with figures and charts
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): put Chats above Automations in the sidebar
+- [#7124](https://github.com/kontourai/station/pull/7124) feat(ui): list chats on the Chats page and in the dock, not under Projects
+
+### Fixes
+
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(agents): open the chat directly from its Work row
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(agents): explain missing remote Stop in the Work inspector
+- [#7136](https://github.com/kontourai/station/pull/7136) fix(launcher): retain the deadline that triggered trial rollback
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(updates): label the active download when an app update is also available
+- [#7137](https://github.com/kontourai/station/pull/7137) fix(ui): keep remote work and snoozed replies with the right chat
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): separate engine controls and make setup links easier to use
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(preview): separate cold Chromium attachment from policy verification
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): preserve first-run sign-in and repair settings, navigation and runtime checks
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): keep the contrast tile behind fallback initials
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(build): retry interrupted runtime and plugin downloads before verification
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): count verified first-parent landings for source availability
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: share responsive list sizing and keep task notices clear of controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: retire installer observations when the terminal service detaches
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: skip session projections for a fresh empty inventory
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(sdk): use the shared spacing token for sign-in retries
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): make room for wrapped engine labels on narrow phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): retain the pending stream lock on a cached page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let a visible tab claim its stream lock after an early announcement
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): let people send a refused queued message again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: keep unpublished ACP starts out of session discovery
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: keep Inbox answers steady and fit Start within existing phone layouts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: restore chat focus after Inbox review and keep mobile controls reachable
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(sharing): keep the unsaved choice in a reviewed place
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): keep the start and operator scans complete
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): use the shared notice for a hub that is turned off
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): match the Home placeholder to the current start screen
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep picker recovery on the current loading boundary
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): move the live integration between Windows reads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(memory): keep the reviewed deletion preview through reconnects
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): preserve focus when a loading dialog gives way to a menu or picker
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): yield immediately to merge groups only in the short browser queue
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): focus desktop drafts once the launch dialog releases the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): expire the opener when a loading window is cancelled
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(build): require the default Station entry even when absent from the graph
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): return focus to the opener after a loading dialog is replaced
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(build): pack only graphs that include Station’s start page
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): open each page at the top and restore its position on traversal
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(orchestration): resume waiting usage-limit turns once after restart
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): build iOS after changes to the Vite startup packer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep output confirmation controls still on refusal
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(config): initialize offline settings before the first start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(cli): keep a new home usable after environment commands
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): give message delivery recovery its own Station in manual browser runs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): show refused output deletions with the shared error state
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep output deletion over the current workspace
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep saved lists readable and resume the queue when Station answers
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): replace unassigned Nightly IPA and Darwin archive jobs once
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): announce the file wait through the shared loading state
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): keep the Library available when an app link goes stale
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(notifications): skip card reads for alerts-only iPhones
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(startup): wait for the first Assistant lookup before preparing a message
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): trust only browser checkouts when lab builds omit HOME
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(startup): share the wait for agents and engines across a message start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: identify the saved copy when Station cannot check the folder
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ios): keep the other push token when Apple rejects one
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(mcp): give a tool form an hour and renew the wait after an answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep chat start controls on one row and show required choices
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): flag Room copy as unchecked when GitHub assigned no runner
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(home): separate the first suggestion and project touch targets
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep Advanced in place while Knowledge status loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): fit complete Agent and model names on one line beside Start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): fit file handoffs within the existing context budget
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): return focus to the latest dialog opener across remounts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): explain why a Task with a question cannot be marked done
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): show device ownership as a question
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chats): keep offline Map bullets inside the card
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): keep phone notification buttons at least 44 pixels tall
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): scroll focused Project fields clear of phone warnings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): check for an update when a dependency never arrives
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): show reported sub-agent names before the model
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(notifications): keep iPhone alerts working through card timeouts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(inbox): announce how long ago a compact row was updated
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep Project settings actions clear of extension warnings
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): show GitLab merge request numbers on delivered outputs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): associate setup instructions and refusals with each field
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): scope the badge style to the tab count and record list visibility
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): bring a reader back to their message after the list was too short
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): reuse composer sizing for the phone picker
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let narrow start bars spend the picker gaps on the model name
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ci): report Room copy cancellations caused by job timeouts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): keep focused engine routes clear of the result actions
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep panel ownership local and use the shared chat time format
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): give a disabled hub one recovery action
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep log warnings readable when Details opens
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep model names readable and setup actions finger-sized on phones
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): use saved format evidence after adding a hub
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open produced files from Details across handoffs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(providers): lead with the chosen engine and keep routing tied to the checked hub
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): key Task Room results by pull request identity
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): name the Station computer in the history warning
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the shared muted text color while checking the agent
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(diagnostics): explain when Windows cannot record a Station start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page in place while its connection breaks and returns
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep the engine visible beside longer approval states
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): bind the route question to its Station, engine and hub
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(server): leave the data folder as it is when a start is refused for an unfinished update
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): show the engine once and leave room beside Stop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): keep keyboard focus visible inside scrolling tabs
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): align message context switches with the other Chat rows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give a Task's activity on a phone the size of words
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): offer "Check sign-in" only where Station can check it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let the engine capability decide whether to ask through a parent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): distinguish turning feedback off from closing a menu
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep feedback actions together on a phone
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(customize): keep the warning mark beside its sentence on phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): reload by itself only while nobody has used the page
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): say every refused sign-in at the option that was pressed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say when work only waits for another Station process
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): skip an unavailable optional tool folder and stabilize recovery tests
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): name the compact New chat button on hover
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): show agent counts once on the map and give search room
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(projects): keep "Cancel clone" on the screen on phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): address parent requests using the title in the header
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): ask for what others sent after the first view, and open Allow on time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): separate the action, title and result in each agent’s accessible name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say on the Overview that an agent waits for another engine to start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): fetch a Task again when its move is refused
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say where files can be worked with, on every device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): the box keeps saying that its Agent is gone while the list is read again
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): give a refused Task move a reason short enough for its card
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the status and Scroll to bottom on one line on a computer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): show a sign-in running elsewhere at the pressed button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep one reason for a cut-off turn, and let a pressed message go into the running one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give both Open Agents links a full touch target
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): say what the time zone switch does in plain words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): the models to choose from are named like the one that is gone
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(settings): stop offering to add the location to messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): a Start that waits uses the shared way to read again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): ignore dismissal after a linked preview loses its place
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): say what became of a request when its chat is opened later
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): register the parent request controls and use the shared field size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep one size for a row's buttons and one narrow list rule, and three helpers private
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let the pane host close a linked file preview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the New project form still while other pages load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use shared dismissal and a fixed retry line for the chat map and Agents panel
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(discord): the channel gets its answer after a new session or a restart
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep a refused Task move inside its card, on one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give the resting box's words the size of its other line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): #6791 repairs for the third push
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(mcp): say that Station can't tell when a tool server's connection breaks off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): follow engine-reported parents within their own session
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say that alerts on an iPhone need Live Activities for now
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): let the push ring and the activity card only show
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(memory): forget deleted words in every case, and keep what can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(channels): a phone shows the whole reason why a message was not sent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): preserve the stop target and use Station status colors
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): begin every reason of an unsent message with the same words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let the reason of an unsent message wrap, and never put Discard first
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): after Start fresh the Work map still shows the chat as it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): hold a request's exact room, and keep Station's mark beside a two-line sentence
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(automations): explain timeouts and open the chat that held a run
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a long title beside its icon on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): let the button that revokes a Station's key be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): after Start fresh the chat is still its person's before the next message
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): keep the covered reader inactive and acknowledge queued requests
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(runtime): wait for Agent reloads before sending a message
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the shared touch size for the state mark and unsent notes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the same waiting and finished labels across agent menus
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(mcp): let a running tool keep its connection when the Agents are built again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): delete every chosen chat, also after one that leaves something behind
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say in the Agent's place that it can't start, so nothing on the page moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep a row marked done in its place in the bell
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let "Choose a model" come before the Agent's name on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep the setup instructions within the context budget
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the devices of changes when the list of devices was lost
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say that an alert without an agent has no mute result
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(mcp): send the form cancellation without delaying Stop
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): remove an unused scope and type a test's answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(test): trust only the Actions checkout in the isolated browser home
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask the draft whether there is a message for the sign-in line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the late dialogs of the chat list when they don't load
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(sharing): use native consent for project sharing review, and lock it where Station can't apply it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): put messages that appear on their control, not into the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(installer): claim another data folder only when the launcher tells it
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): move to the named part of the page, and end a refusal without a stray space
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use shared dismissal for file notices and previews
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(access): say an own device can do everything only where the Station confirms it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a quiet run stand still on a Task card
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: finish Windows engine shutdown when a child exits or cannot be stopped
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: notice apps updated behind a hidden window, and keep the tile behind initials
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): end three wide style rules in a class name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): name the button people see after an engine is set up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): delegate Project menu requests when the row mounts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep listing a Task's chats after their first answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Keep session groups moving on Windows when a run ticket is busy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(server): give each chat's temporary folder a new name per start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: let a member's app ask only for what is theirs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): repair what the join with train 11 changed for people
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): list every connection in time when an engine is slow with its models
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the retry for a remembered Agent in the control row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(mcp): let progress renew a running agent tool call and pass on Stop
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep the chat's model in a fork or hand-over while its engine answers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): wait for the Station before reporting a missing Agent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(runtime): keep waiting for a dispatched tool after its settings lease expires
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep the Model control while the Agent's engine is still being asked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the fields of a form apart where a field is a label
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the sentence about a damaged archive when a chat is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: repair what the join with train 11 left in the types
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(browser): keep the address and offer recovery when Chromium stops opening a page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): show a message that was not sent with the chat list's sign
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say what helps where a chat cannot be deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep Files, Changes and Terminal working beside every open chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): count held automations once, and show members what their bell counts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give a Project member one Home, the one made for them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep opening a chat when the search that found it is cleared
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show when saved Station access ends
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a Delete that fails leaves the Project off hold
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the shared model loading placeholder on one line
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(server,sdk): preserve explicit write refusals
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): believe a refusal Station marked, whatever its status
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(projects): show or add several views without one row locking the rest
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): keep the reason when Station refuses an account switch
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): take an entry off the page and the bell together with its number
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(apps): install apps side by side, and tell a lost answer from a slow one
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): name a silent engine as the person called it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): move zbus and field-offset to repaired versions
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(troubleshoot): Troubleshoot starts on Windows
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): treat a silent program the same everywhere
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep the reason in a refused save and Details in tall fonts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): say "no answer yet" at a start too
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): drop a late name from an App that was replaced meanwhile
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(account): keep room for a late answer on the new account page too
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): give the person's name the same second as the sign-in
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): offer "Try again" only to who runs the Station
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): take a silent program for silent, not for broken
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: verify Windows engine identities before stopping the process tree
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(profile): keep the name's place while an App has not answered
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): name the button people see after an engine is set up
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): delegate Project menu requests when the row mounts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep listing a Task's chats after their first answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: Keep session groups moving on Windows when a run ticket is busy
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(server): give each chat's temporary folder a new name per start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the Station menu for connected alternatives
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(auth): say when an App's sign-in has not answered
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the question visible when a reader cannot answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(startup): do not wait for Ollama to answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(picker): say whose models may still come
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep a message whose engine does not answer, and start the Assistant on its own
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(boot): wait at most a second for an App's own look
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(boot): wait at most a second for an App's own sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the receiver in project and model guidance
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): ask only the engine a start needs, and say why it can't
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): offer a connected Station when no local engine can start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): list engines and providers without waiting for any
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show the question once and keep answer errors beside the choices
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the visible question shortcut rule with the status pill
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): write down what the bell's dot keeps on a device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep one way from the bell to the Inbox
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(engines): never show an Agent as ready once its engine's account is gone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give an invited person's entries their own mark, and quiet the bell once Home showed them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): take the bell's dot away once the list is in view
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep the bell calm when its dot can't load, and write down what counts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): forget an engine's answer the moment its account changes
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep a row's notice clear of its neighbours
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): let an engine answer after Station has said it did not
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open a row's card only for a pointer that moves
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(connections): limit how long an engine may take to list its models
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let a request that no chat shows be denied, and say why
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep the two sign-in refusals visible to the route error check
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep a request's room and ground on every system
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): every notification leads to its place with one press
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(agents): name the button people see after an engine is set up
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): delegate Project menu requests when the row mounts
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep listing a Task's chats after their first answer
+- [#7131](https://github.com/kontourai/station/pull/7131) fix: Keep session groups moving on Windows when a run ticket is busy
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(server): give each chat's temporary folder a new name per start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(boot): open Station without waiting for AWS
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the box clear of the page, one height for an empty "Needs you", and "Nothing new" on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep model names consistent and their versions visible in New chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): put the button of the missing Git notice under its words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep painting the startup screen when the display font is unavailable
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): send no decision facts to a person who may see none
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): let the Privacy overview say what its pages say
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): export the type of a saved personal layout, as main does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): start a Task again after its answer was lost
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): draw the menu owner’s edge with an inset outline
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): give the last row of a dialog room for its answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): decide what the Task's new history keeps of a deleted chat
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(automation): answer with the reviewed sentence, and keep the preview's definition readable
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the reply refresh Load again
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(automation): say why a repair stopped, and that Docker repairs don't work on Windows yet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a pull request link in full Chats opens where the reader sees it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep Stop steady and offer a fresh read if the reply stalls
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(tasks): keep a refused move to two lines inside its card
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep every button of the top bar on the screen in the narrowest window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show one way back from a phone file preview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(files): give file and repository paths with / on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show linked files beside the conversation or over it on phones
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): let a row say in its own line that its action failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave a reader who moved during an earlier page load in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: keep the sign-in heading still and show the next step once
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(chat): keep a proposal card's buttons in place when it fails
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep the reason readable where no line is free
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: the panel shows one state after signing in or out
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show a picture an agent names by a Windows path
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shared): choose git on a Mac by a Mac's path rules
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): never let a question to git keep Station from coming up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shared): remember who Station is, so a busy computer no longer blocks installing apps
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): keep an attached notice off the next control
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): read the Mac's search path in the Mac's way on every computer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(installer): start no second Station beside a service with another data folder
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): share the question progress label across phone and desktop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open a Project's settings from an old address without a focus frame
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): close the @ list with a press on the messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): give consecutive questions more space
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): separate optional from the question in accessible names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the sharing reminder for every tool server form
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the focused answer in place as a reply grows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep streamed replies still under a reader’s finger
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that Git is missing before a clone is tried, and show a failed clone in one piece
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): let people choose when to use saved relay routes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the Project row highlighted while its menu is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give the look for a sign-in made elsewhere its type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show one activity line for the board, list and Task header
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give Knowledge search's header buttons a computer's height on a computer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the scroll bar's room look like the page in a narrow window, too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a row's arrow inside the row, and a count beside its card's title
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): check lost tool, app and view replies without repeating writes
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(ui): check lost speech and task capacity replies at their controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(update): keep work in separate copies when an update goes back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the required model choice readable on narrow phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): offer another agent when a Station has no usable models
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a button on the middle of its card's title, whatever its height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page's colour inside the page area, so its top can't be pushed away
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep Not started in the Task header until the first request
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): describe the Needs you sound separately from push alerts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(navigation): keep the chosen page across each closed dialog on Back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep loading text in place as the Station mark appears
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): build the list-lock check for phones too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): highlight the row whose menu is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name a GitLab merge request in a card's menu the way GitLab does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(usage): link hidden estimates to Under each answer in Chat settings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a card's distance above a heading that is only a text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): use words that fit a folder too when Windows doesn't allow a name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say it when Windows doesn't allow a file's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): adding a file works on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say why a sign-in, a saved key or an install was turned down
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a resting mouse no longer chooses a row in the "/" and "@" lists
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(commands): show an engine's own commands in its first chat, and only there
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(commands): find a command saved with capitals, link where to turn one on
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a page's name its room in the phone's top bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): no name for a Task that only the code knows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let a room's header hand its row height down without a broad :has()
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep menus focused when the holding finger lifts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): pause after a failed start of the app's private connection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the model prompt readable on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep cut-off work under Needs you when its chat is only opened
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): one number about what waits, one place for "Show all", and an arrow that stays with its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say on a phone how long ago somebody mentioned them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): count a Project's channel chats when ordering, and say only what is true of the lists
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every notice its kind
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): follow consecutive questions while respecting the reader’s place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open a short dock at the question and keep Stop clear
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): give a question's one step its place, and correct two types
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say when the state of work on another Station is only the last known
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): decide what is a question by the rule the chat uses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): let the app use its private connection on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep link retries in the proposal row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): document phone profile actions and use a border for initials
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the shared loading row while menu commands arrive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): one app that can't load no longer takes the others down
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a deleted Project hides nothing else from its members
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): let Windows refuse a closed preview port in its own time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): end a cancelled read at once on Windows
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): let an app that was cut off mid-change be removed or installed again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): never make a button in a message smaller than it asks to be
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): ask Tailscale once a minute for an unchanged Nearby address
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a phone's top bar still with any letters, and in reach of every button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep why an install was refused on its way to the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): place the line under the new-chat box without a rule of its own for size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): compile the shortened device name for phones too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say that an install was refused, in an install's words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say why signing out of GitHub failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): fit a row's two-line message into the gap below its control
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the line under the new-chat box readable on the landscape
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the draft clear when choosing another Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let the sign-in line find a sign-in made elsewhere, and move nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): show a new request as loading after an outage, and ask what became of one that is over
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave it to the chosen Station whether its Agent can start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say the missing sign-in in the new-chat box, and only once in every box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the engine to sign in to when it is already the default
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the agent menu open while searching during an update
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): start nothing on Home while the saved default is on its way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name no agent and no sign-in before every agent is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): never send a Help prompt to another agent than the Assistant
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the saved default selected when it can't start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say once that a handed-over Agent can't start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say when the Station default is gone in a Project's chat defaults
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a message goes to no other Agent than the one the box names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): resolve competing Project choices from the chat links
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say the missing sign-in in the new-chat box, and only once in every box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep accepted chat proposals compact while links load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: clear a left empty lock after a minute, and publish only under one's own
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): leave room for the arrow in project and folder choices
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): draw the caution chip's word in the kit caution, one warning colour for Cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): a press on the hidden bar's note only takes it away, and the list's ring leaves out the chat on screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the note about the hidden bar covers no control by half, and the list's button wears one sign
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep switch rows finger-sized at smaller text scales
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(types): keep chat UI dependencies out of conversation activity
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep profile errors in place and mark the diff search hint
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): a panel without a known origin belongs to no app
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say an outage in the room of the buttons, so no card moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): show repeated names and an empty week only once
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): keep a tool server turned off when its app is updated
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): stand the line about an unreachable Station on the edge of the cards
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): declare the rights of two addresses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the shared motion time for the words Station checks with
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(nightly): check the original queue group once a minute
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): read the saved Stations without taking their lock
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(nightly): follow the front queue ref while platform builds finish
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): follow a moving list to its end, and allow nothing while the dock's list moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): write a new Project's folder in one line with its sentence
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): take the bell's font from the page, and draw the empty answer's edge without a shadow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep a row's message off its own control
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): open the chat by its name, and allow nothing while the list moves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a new Project's folder on its sentence's line, and line up its steps
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): show the chat first on every card, and only as much box as a request needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): tell somebody in the chat list, and scrolling, from the browser's own shift
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): name the Station computer at sign-out and explain terminal choices once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(nightly): let the current merge group land before recording native releases
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the shared touch target for the reply and its controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give Reload in a row's message its whole 44 px on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): count the iOS queue verdict in merge health
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): export the type of a Board's write beside its hooks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): label activity consistently on the board and list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): count only the sources a branch changes in the size ratchet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): never show an invited person the owner's Home when Station can't say who is looking
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a finger's height on the channel's name in its lower header
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): a long ID or path wraps inside the small hint
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): use one rule for who may fetch a tool, and bring the tests up to date
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): send the GitHub sign-in's requests with the function that exists
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): say how long the wait for an empty lock can take
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): answer the GitHub tool's state in one typed way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): an open panel says that its app was turned off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the page's colour reach both edges, and line up the Settings search box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): a stopped app's frame can ask for nothing more
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(windows): warm source search readers after local-grant protection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): keep an app's frame when the catalog is read again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use the Create Task button label in the retry instruction
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tools): explain stale saves by code and list the isolated Undo journey
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the chosen lane on rotation and clarify card activity
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): give the sign-in code a type role and list its actions
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): register the GitHub sign-in's routes one by one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let the calm card end where the lists beside it do
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(plugins): keep an Agent and its Project when an update is cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the folder on its neighbours' line to the pixel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): name the Station of Home's work once in its type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep card titles, a room's header and its messages in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the engine to sign in to when it is already the default
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): return focus after declining an install or a recovery
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): say what a dependency's permission allows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say in one short sentence how far signing out of GitHub reaches
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep model names readable in project usage and show IDs on hover
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli,desktop): name only the way that always frees a foreign lock
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Windows checks the full picture file ID and excludes ProgramData
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): let a Mac with a long computer name sign in to its own Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(navigation): identify the dialog traversal on both WebKit and Chromium
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli,desktop): do not take a lock in config/ for a lost list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): go on after an installer's end however fast the next look is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): see an installer's end between two looks, and name what a download waits for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say that there are too many changed files, not that Git was slow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): clone only into a folder Station made itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): one app that can't be read no longer keeps the others from loading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(usage): the table names its rows as the chart above it does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): give the folder under the start box the space of the line above it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the Task retry instruction to two sentences
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): describe Task proposal failures in the shared translator
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): lead from an engine that isn't ready to its page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name what helps when a delivered file can't be opened
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep Undo for the keyboard too, and let a phone's last row scroll clear
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep Undo in the bell while the pointer or keyboard is on it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): take the clone notice's touch size from the shared one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that Git is missing before a clone is tried, and show a failed clone in one piece
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): use Write a message consistently in chat hints
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): never show a Project's slug as its name in the top bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the two diff viewer style rules separate
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a name in the phone's top bar from 390px up, on no narrower one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the phone's top bar still when the Station goes offline
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): list under Needs you exactly what is counted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): find snoozed entries from the top bar's search
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli,desktop): clear an old empty lock that Windows never protected
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep a touched agent's row plain without another width rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every Retry a finger's height, and the mention list only its options
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a phone's top bar name its whole room again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep the rule for automations that need the person
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): align Canceled with the answer before the buttons
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): point refused replies back to the channel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): explain how to retry a Task save without promising a link
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): skip a model change notice when the same model is still running
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the missing newline note readable in file comparisons
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): name Station notices and repeat the warning triangle beside Review
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say when an invited person's access ran out, instead of loading forever
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep Canceled visible when the pointer leaves the reply
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show what was answered where a question's link leads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the agent menu open while searching during an update
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): start nothing on Home while the saved default is on its way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name no agent and no sign-in before every agent is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): never send a Help prompt to another agent than the Assistant
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the saved default selected when it can't start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): keep the other apps running when one app changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): keep the Assistant on its engine while that engine isn't ready
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Keep completed sessions when the group record needs another write
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Chat keeps pictures from Windows working folders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: renew the Windows installer's program and tidy one test's folders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the connection's word take its name's place in a narrow window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: count only an unfinished temporary as evidence
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: Session groups can be created on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a wide connection its room in a narrow window's top bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix: repair a cut-off first start only where that is certain
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): don't mark a second agent as chosen where a finger touched
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page's name in the top bar of a narrow window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say on the button that a mention is new, and never ask twice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let an invited person's open Home follow what is shared, in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): say in one sentence that an engine isn't ready, and where the reason is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): show Station's own download as a bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say that Station's own download ends by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give Station's own download the same place as every installation
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep a Stop through a restart, and let an update pass what nobody can tell about
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): find Git one way, and look anew for an installer that did not end cleanly
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): show an installer from its first moment and say what a press did
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep the open bell still on a phone, and hold nothing back for a failed read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(setup): import a setup on a Windows disk that was used for long
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep a row's button in place when it opens something
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say the bell is still reading, and give its names room
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep the new-chat default beside its own agent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): match the phone Project and state filter text sizes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): select the phone board lane with the most visible space
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say the effort after the model in a new chat, and take it away with it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): warn once when an automatic restart cannot be counted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): put Canceled alongside the answer controls without moving the transcript
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): show every change, in a repository of any size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(navigation): keep the page chosen while a dialog closes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): do not restart for ever over a busy list of Stations
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): let each Detailed sentence speak of its own event only
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): put what every Detailed event carries below the list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): start again after a start that was cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep the last row clear of the unsaved-changes bar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): meet GitHub's static checks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave the Stop result on the reply and keep room for the final line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(terminal): confirm empty Windows Jobs regardless of command status
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): an edit keeps the Project its chat starts in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give the start of an installer the time it needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(terminal): confirm empty Windows Jobs when Stop races release
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): use shared pickers and responsive controls in All work and New Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): start engine installers with the system's own PowerShell and App Installer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): keep the results of a green part for the table
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep a space between a heading and its number for every reader
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): repair a cut-off first start beside an installation too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): clear every leftover of a cut-off first start
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(desktop): tell a reopened app from a server that is still working
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): repair a first start that an earlier version left cut off
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(desktop): say what helps, and wait for a reopened app too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): start again after Station was ended while saving its list
+- [#7131](https://github.com/kontourai/station/pull/7131) fix(desktop): let the Windows installer wait for Station's server
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give every card the same icon, edge and distances
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): count a finished Task as done, not as open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let the question's text and answers use the card's width, and list what is not sent on its own
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): offer the chat first when a message's details aren't available, and write down the two button heights
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): show an app's panel every time, and say when a permission is missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): don't take "not now" for an answer about the place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start a plain error's buttons under its text, and say plainly that details aren't available
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start an inventory error's buttons where its sentence starts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say when Station doesn't answer where a Project goes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): pass on the chosen place also when Create comes before the answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): finish a clone whose Station stopped while it got its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make Station's folder for Projects for its owner alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a clone stays on its branch, whatever the branch is called
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the chosen name when the window closes during a clone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep a Station's Projects beside its own data, whatever root is named
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the name of a Project whose window was closed during its clone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): colour the reason like the field it is about
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep Create off for a name another Project has
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): stay calm while a Project is made, and readable when a clone fails
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the folders of Projects on a container's data volume
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): one space before the name in the footer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): close the folder field on the way back to ~/Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the sheet of a setup as short as it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep New Project calm and in one order
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): don't call a Project unfinished while it is being made
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make the Project after its clone, in one press
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): follow the name while it is typed, and say every refusal at the button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): name the engine again on the card of an ended sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let the page know that a review still keeps a version of the Plan
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): call the empty start a folder, which it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): give a clone that failed late its hidden name back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): leave room for slow full-history native build checkouts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make the Project after its clone, and keep the folder's line still
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): leave nothing of a failed clone where people look
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): give the deadline of a place's check its type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): tell a taken or refused folder calmly
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): scan empty-state conditions without repeated backtracking
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): follow independent gate members in evidence checks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the device a person is using, not always a browser
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep later words when the page opens before Station answers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep words typed while a message is still being sent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): finish tidying up before moving on to the account page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show the agent name and keep its picture distinct from the engine
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Your projects whole beside a fixed scrollbar
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): keep the second question inside the stop's own minute
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say in the plan bar's tooltip how many steps are done
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask for an ended sign-in once, under Needs you
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): use the bell’s requests and separate waiting Tasks from active work
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): bound Nightly checkouts including the trusted release policy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(setup): import a setup and use Skills where the system has no O_NOFOLLOW
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notices): decide in the first pass whether a notice waits
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open what an agent delivered on Windows, and say why when it can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): never lose a document's only text when it is changed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show a live reply once after a reconnect without history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): look at a login again once its sign-in is done
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): say that a Project is not found when its older documents are asked for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep someone present when they close one of two tabs, and open old Tasks on their messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): notice the end of a turn within seconds when live events are cut off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notices): never flash up over something that is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let a press on a panel row's small buttons reach them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): limit new Task destinations to active Project metadata
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): allow the measured Windows full-history checkout to finish
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): bound required checkouts and fetch only policy inputs for status publishers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(learning): offer no lessons on a Station that runs on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): find a Project's documents by their text on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): keep the public log's own question about private specs apart
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connections): stay at the address a person chose
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say in the agent's place that agents could not be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): never end a download because the browser is slow to take it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(usage): two models that read alike stay apart in every usage list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): end a download that stops halfway after a long wait
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): usage, summaries, the Inbox and an engine's chip name a model like every other screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let a screen reader press the row's menu on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): check the branch out where the pnpm step looks for it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(windows): say what helps when Station can't use its log file
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): use words that fit a folder too when Windows doesn't allow a name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): take the lost message back in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): draw no rows for the Tasks that left the list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say it when Windows doesn't allow a file's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): adding a file works on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show Stopping until the reply ends and keep the text in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a waiting rule gets its turn in its own chat only
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a rule that waits in a chat goes where the chat goes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep a held follow-up's place while Station reads its agents again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): ask a silent Station twice, then end it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let a message wait while Station reads its agents again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): take the paired chats back in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(undo): an action's result shows where it was started
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tools): save only edited settings and compare conflicting changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(plugins): keep Station responsive while npm installs packages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(files): import the two functions the file preview uses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the search box readable and draw no ring around a section
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): wait for Station while it is still working
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let nothing move on a phone while a Task in review loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): put Create last and open a new Task from empty All work
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): start the browser runner directly in the hand-started run
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(windows): retry refused directory cleanup without hiding persistent locks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): read the list of browser specs without any installed package
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): two routes to one model show their route, not the name twice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): two routes to one model stay apart in every list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep Project holds, distinguish pen clicks and offer desktop row links
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the command launcher and a staged agent change use the chat's name for a model
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): preserve touch gestures and disabled reasons in item menus
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the remaining screens name a model through the one function too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show a finished Task's goal on a phone once its result was read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say when nothing was kept, and put a file's two buttons side by side
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show a kept file by its name, and a finished Task's result first
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): three small things the pictures showed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give Monitoring's buttons a finger's height on a touch screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep a coding app’s model choices on its own connection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the page's name in the top bar behind a dialog
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep an automation row's second lines together when one wraps
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give the top bar's readers their first value
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a run isn't given up while its chat works or asks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a Project's run that was skipped says so in its Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(power): a failed start lets the computer sleep again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): keep when a turn was stopped inside the scheduler's reader
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a rule's run follows its chat into a new session
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the room of what waits while the bell cannot be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep Retry and the overflow beside it on one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say that a question is answered to whoever just answered it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Project names and headings whole on small screens
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): let the secret scan retry stalled history fetches
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): draw a likely answer only, don't put it into the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a schedule says "nobody answered" only when that ended the run
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let rows grow with the size of the text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(native): a connection offer you closed doesn't come back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): each question of a scheduled run counts by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a run that waits for an answer says so, and none pile up behind it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show no ring around a heading that takes the focus
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): let nothing come in above what can already be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): stand a Project's cards as far apart as every other card
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): centre an error's buttons only where the error is centred
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the section picker in reach on a small phone too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say plainly that messages and the text of errors are not sent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say that a Windows launcher can't start when its files are missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): start Junie on Windows without its batch file
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): stop what still moved on a Task's page, and say each result once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the focus on the way back when a provider opens
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): check again before reporting that approvals are unavailable
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): the new form holds still while Station answers
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(flow): tell a held session that its gate passed by exception
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): leave a waiting message to the queue that sends it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): the hour for a hanging launcher never ends a Station that serves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): call a clip ready only once its pictures are cleared away
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): put a Task's open question off with its Task or chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): a new launcher that hangs is ended after an hour
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): scope the muted choice note and name the host's title in the word list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): keep the measuring script's window hidden on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): say it when a launcher's file is damaged
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): correct the types of the Privacy page and the published settings list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): refuse a Windows service in a folder with a % in its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): make engine installers that ask, stall or need Homebrew work
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): never make a page lose a part by asking for it too early
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): a model's own name wins beside a route, and the Agents pane finds its list itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): open no console window for the spacing measurement
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): send a waiting message also when an update took the page's files
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): name a Windows folder as the reason a push is refused
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): a refused reinstall leaves the Windows service running
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): load the browser's queue only once, and say when loading is slow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): start the Windows service from a folder with an & in its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): recognize the Windows service in a home with an accent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): lose no message that is sent while Station restarts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): pass on what a new version's last start came to
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): make the way out of full screen easy to see
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): sharpen a page soon after it was fitted or made full screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): a service that ends doesn't wait for a start that comes to nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): install the Windows service without an administrator
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(service): the launcher is found again whatever became of the choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): take the still once the scrollbar has faded
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): recognise Chromium's echo of a still by its page width
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): the buttons say "Show the report" and "Show the list"
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): ignore the wide picture Chromium sends while a still is taken
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep recordings at one picture size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Coding's chat header keeps the height of the tool heads beside it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): space between the network address and the list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): let a new agent follow the default that arrives while one types
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): name a stopped run as the Inbox does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): one model has one name on every screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): the network address stands before the list of a report
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): the list of what a report holds opens at full length
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): follow the shared card corner and icon size, and give touch its room
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): "Clear copies" stands below the line and keeps its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the unread dot stays at the icon beside the mark's place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): a Privacy row claims nothing before it was read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say what somebody needs before choosing, without a click
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): a closed bar keeps its height while its chat loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): no "nothing is sent" mark on the row about this device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the closed bar is exactly as high as it announces
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep the full-screen button inside the page's corner
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep the page where it is when its size changes, and cut a chat's title cleanly
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the cursor's place is noted at the press, not when the code arrives
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): set the waiting count and the other Station's line on their lines
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say "Waiting for review" where nobody in particular was asked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): let the edge of a page that doesn't fill its pane be seen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the phone's unread number is grey, says what it counts, and keeps its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): offer Open browser on a phone only while it isn't open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the parts of a Task's page in place while it loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): put a chat's title in quotes, and a sign before what isn't saved
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the phone's folded bar counts the chats the list calls working
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): call a Task that is ready for review "waiting"
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show the first words from a paired Station without starting over
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name the linked chat and Task in the history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): start the Overview's chats as a link, and drop a dead case
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): remove a text only where people wrote it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): draw an engine's mark only beside a different one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): list an automation that paused itself once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): read since when an agent works from the event itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(confinement): start confined chats on Linux with a crowded home folder
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give the warning triangle its space beside a word
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(server): do not call a home broken while a newer Station swaps it in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): leave the focus alone on Home and open a Settings section without a frame or a jump
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the update launcher, too, waits for a slow answer about itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the cursor never jumps after somebody has gone on
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): accept an empty state that waits for its answer, and only that
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say which step an agent is on, and make Stop look like a button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): list a chat that failed, with its reason, and drop the old work row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): an update hears of the one try with more time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shortcuts): Escape in a side panel stays on the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the update launcher, too, waits for a slow answer about itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): settle the history only once Station knows who it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): answer a press on a missing list at its button, in the list's own window
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): a jump to the last message no longer pushes the chat off its place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): an agent's initials keep their tile in a phone's message box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): line up the links, rows and boxes on a Task's Overview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(install): name the Nightly before the first Stable, and only then
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): read jj only from a folder that is a repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a rule that writes in a chat leaves the work there alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): the chat shortcut puts the cursor in the message box, and a hidden list stays hidden
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): line up a short link in a quiet row and keep its ring clear
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): line up the message box, keep finished titles whole and even out the cards
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): only a person removes a text from a Task's history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a very busy Mac no longer keeps Station from starting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): Return keeps waiting in the slow start dialog too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the tabs have a name people know, and a touch tablet's tools are checked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a service knows exactly its own entry, also under its launcher
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the Station button as wide with a warning as without
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a link in a quiet row its whole focus ring
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Escape in a panel stays on the page, and no empty menu on a touch tablet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): say chat and checks, and name each trigger in one place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the sign-in window when its part does not arrive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): look up a Task's chats for its history, so they are named
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): Ctrl+C ends both programs at once, also when pressed twice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): give a slow computer more time, and let Ctrl+C stop the start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a brief be read without a record of changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep what an agent read in the history of a Plan
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): say plainly that Station is still starting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): take a finished chat's notice away once it is read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): follow the layout, wording and path rules in the first start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a service takes its own entry over instead of waiting for it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): an open chat keeps its place when a panel opens beside its layout
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): room around the Project choice, and the two lists name the new files
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give a phone row's bars the whole width
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give the days of a Task's history room, and tests an author
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Open terminal in Chats opens in the open chat's Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give an agent the Plan alone once it has text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): even out the history of a Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name who starts a Task's work wherever a start is made
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say in two sentences what your own collector gets
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): wait with the shared placeholder, and size Home's without breakpoints
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): tie a device only to its own person, and name no private chat in a history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say a Station's address once on a guest's page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): say that a request for access has expired
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say before removing a text what it does not reach
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a history go with its Task or Project, and name no one by guess
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(connect): invited people find their page and keep waiting after a reload
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name the device behind a change, and prove it through the real sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep a deleted Task apart from a restored backup in the record
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a Task's whole history be read, and describe it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): ask about running paired chats as soon as the page is seen again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): see an older Station that holds no lock, and a port somebody serves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): chats on a paired Station notice when the answer is finished
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a phone row's text readable and coloured notices off their edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): ask an ended program only for its exit code
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): the state stands under the name on every narrow row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): requeue after a lost Mac also while the summary check doesn't exist yet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): one step per notice, and the run list's layout on record
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): the page goes by its own width, not the window's
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): fewer files at the start, and tests that know the new setting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give 93 places the spacing they ask for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): line up a list's filters and headings with its search field
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): leave an outage to the app's own notice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Home and the message when a menu cannot load during an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name a kept answer by how it begins, not by its session and turn
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a heading's buttons on the page and tidy six pages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): draw the wide panel's icons by the same rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): put a row's control below its text where the page is narrow
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): even out gaps and heights the measurement found
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give the collector row's text its room
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show kept worktrees only where there are some, under a heading of their rank
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): settle the second review of saved accounts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(codex): find a forked chat's file in whichever form it is stored
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): recover several lost files at once without a reload, and test a short cut
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show how a Task's first step begins, however long it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): end a row's arrow where its line ends
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): shared sizes, spacing and one place for the row's menu
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the top bar on one line beside a long name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start an empty or failed list where its heading starts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): the chat panel has one name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): draw every icon of the narrow panel by one rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): how many work and that one needs you are two signs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the top bar's last step right while a page loads or is renamed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): leave a Project's name out of measurements
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep no gap for a part that shows nothing, and tint an error's mark
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the button speaks only for a closed panel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open dictation setup's window at the press, also while its contents are missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say the reason once, and let a finger open the folder's path
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): keep request records to kind, outcome and duration
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the row is plain while its header loads
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Chat keeps the scene behind it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): show Discover with the mark of Apps in the narrow panel
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(shortcuts): search chats also from a page's own message box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask for an engine once beside an open New chat, and draw the engines' logos there at once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): close the gaps a review found in saved accounts (#6857, #6858)
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Tab stops once per panel row, not at every tab's close
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): line up the filters, the search's headings and the panel's marks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(telemetry): send your own collector only the resource fields the guide names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): look for the repository in the home folder when the folder is saved with ~
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(claude): let Claude read a message while a command runs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every button in a page heading one height and one look
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(codex): keep Codex sessions in history after Codex compresses them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): keep the last words of a program that ended
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep trying to save a page's chat when a Project's deletion met a full disk
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): never open Safe mode for a file that is missing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show on the Task card everything that goes into the Task
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): a run ends when its engine does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): use the saved account a person picked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): Chat's menu names a move like every tab does
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): let the whole path of a missing folder be selected
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): show the end of a missing folder's path, and open Workspace
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): a hidden bar's top line keeps one colour
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the installer does not inherit that ports were derived
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(automations): put what needs you first in the list, and call a state by one name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): the open tab keeps its look, shows its whole name, and lines up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the folder once beside the workspace choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): start engines npm installed on Windows
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): ask Codex on Windows for its sign-in through the program Station found
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the message box when another pane is in front of the chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): show the whole engine tag on a phone, and one heading look
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): call the pair "The folder" and "Separate copy", and say why only at the choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(panels): one line across, one look for the open tab, and the menu in every row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): leave no word alone on a row description's last line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say in one sentence where older copies are
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): keep an agent's own copy beside another writer in a jj repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say a state once, and ask nothing that changes nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(update): name the copies a failed update left for every kind of install
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): save the answer from the dock's draft by the same rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say before Delete when an older copy can still contain the Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): name station stop and start for a Station that was started that way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the start as small as it was
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): offer the Station that station start runs, by the same proof as a service
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): ask for each late file once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(terminal): report a Windows command's end at once, and never wait for its guard without a limit
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the still splash when its logo did not arrive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): lock a folder that isn't there yet, and leave no candidate of the security lock
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(update): a new version that moves on gets its time, and its failed starts stay its own
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): share one reload between missing start files, and test the start's waits
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): choose the ports before anything is named after them
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say on every start screen that Station waits for the connection
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): ports a checkout derived are no person's choice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): a second Station leaves reserved ports alone too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the start wait for its files instead of failing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): draw the engine beside an agent as the quiet tag it is
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sdk): read an Inbox entry by its kind alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask once, in the list itself, and offer one sign-in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(start): the lock is one file, without a journal beside it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): save the chosen agent once the message is in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(desktop): never start beside a running Station, however that was started
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): ask at the Start button and keep the answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): start the waits over once everything is here
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): go from a finished sign-in to a start without a stop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a missing menu's answer as a notice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a late part's wait inside its own net
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say at once that a pressed menu is loading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): name the finished chat, show one notice per chat, and keep the app when the Inbox can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep missing parts of the message boxes and the header quiet
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): follow two rules of the app for the unfinished setup
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): give the sign-in signals their types
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): stand every row's number in one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): open every section while a search is on, and check the left panel's journeys
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): declare the added engine before it is offered
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(setup): run well on a computer without git
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): give a Task's title the room on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): name who wrote in a Task's memory instead of showing IDs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): use the canonical text colour for the keep-awake line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(room): stay with the reader when earlier messages load without a key press
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): start a new chat with the same agent on every device
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): say only what keep awake counts today
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): call the computer by the name it was given everywhere
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let missing parts come back by themselves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): sign in again right in the chat when an engine's login expires
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): state the type of a failed remote read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): list keep awake where the page shows it, first in Agent runs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(rooms): preselect somebody who can answer in the @ list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): finish an interrupted Project when its channels are opened
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the three repository choices together on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say why a Project isn't ready for a repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(supervisor): start again after a hard stop in a container
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): make a whole Project of a plain folder without Git
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): word a failed read as everywhere else
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): refuse a path before copying it for a Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): never guess a Project's identity when it is finished by hand
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): fetch the pieces of a late part before importing it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): beside an old conversation kept as a file, tools use the Project's folder and say so
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a chat Station hasn't listed yet has an unknown folder, not the Project's
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say separate copy, and never take the Project's folder for an unknown one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): never leave a new Project without its identity, and finish one that has none
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): never make a deleted Project again at the next start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give every select the system's arrow in high contrast
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): name a browser suite that stops before its first test
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep a read that failed apart from an answer of nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(e2e): let the first-start suites pass the sign-in check
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): move a Task to In progress when its agent starts, also without the shared history
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): offer "Make this a Task" with what a person does to this chat
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): use plain words for adding a repository
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let Open Task on the card look like a button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the count on a shelf where nothing waits, and a Task's title readable in the chat list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep answering while a folder hangs during Delete
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): name the repository before Delete only when there is one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): name a lost engine session from the field that carries it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): list every chat a restart interrupted, and fold more than three
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): lead from a requested tool to where it is turned off
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): get a Project ready when a repository is added
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say what a requested tool brings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): list a chat whose engine session was lost, and keep a place for Send answer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): call it "Make this a Task" with the Chat workspace on as well
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): a window brought back from memory says its size again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): call a chat's copy the same thing in one pane
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep every request's room, hold the bell still, and say why Allow is locked
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the canonical tokens for the folder line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(pull-requests): find a chat's own copy without the session list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): keep the errors of private areas out of the public log
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): find a copy's pull requests, and say when a chat's folder is gone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): list pull requests for the chat's own copy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): name the folder first, the chat after it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep nothing that needs you folded away under the filter
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): open no console window on Windows while a Project is deleted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): tools beside a chat work in the folder that chat works in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): one missing Project doesn't stop the search or the move of the others
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep an approval's place while it loads, and share the chat list's signs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that a Project is gone, and lead home from its open page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): keep nothing of a document whose Project was deleted meanwhile
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give the start box's placeholder its new height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a chat in its own copy names that copy's branch and changes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): put the colour code exception on its own line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): read a folder once when the window comes back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep the removal of import originals with the clean-up, outside the knowledge store
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the quiet notice name an unknown engine "The agent"
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): fit an opened page once, for the first pane
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): follow the pane control is taken in, and leave a pinch to the viewer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let the Task's chat say when an agent waits for you
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the group heading size on Files
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): leave the Project's Overview to its rebuild, tidy the Files headings
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): call a run that reports nothing "Quiet", and count a shelf once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): show what an agent changed without a reload
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(orchestration): count the files Claude Code and Codex change
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say how to see work on the other Stations
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): name the closable failure text by a class
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): offer a free name everywhere, and name schedules in the question
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): count schedules, rules and earlier reviews, and say what can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep search open, Stop to this Station, and a failure's reset time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show a Task's state on a phone without cutting it off, and never lose its start
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): ask again before the page is fitted
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): fit the pane that took control, and never act on an old position
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): let no style of a page change the height of a button in a row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep who started a chat beside the row, not in what Home shares
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): read what uses a short name once, and make one Project at a time
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): tick a size in the menu only when it is the chosen one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the way a short name was chosen for a repeated request
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): a turned phone keeps the phone layout, and the driver's pill its edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): start a new Project with the name of a deleted one empty
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): wait for the safety copy itself when a witness confirms the messages
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ci): run every daily-driver check after a red one and keep what failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(e2e): refuse runner arguments it does not know
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): finish a deletion after any stop, and leave a new Project with the same name alone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(contracts): read unknown Inbox kinds without a newer language level
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): fit the whole state into the phone's status button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say the state in the overview's waiting rows, and fit it on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): shared screen rules, shorter words, and the reviewed path and focus records
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that Review no longer opens for the Tasks that stay
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep the frame of the button that removes a variable
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): keep Add Variable as wide as its words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): one rule for small files that name a Project, and people go after their channels
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep Task recordings, name everything Delete takes, and refuse to take other folders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): let a select in a row be as tall as the buttons there
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(settings): give the buttons in rows one height and one inset
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep a channel whose last messages wait, and forget what hand-deleted schedules left
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): don't repeat the status below its own heading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): one Delete at a time, and a clean-up that survives any stop
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): keep what is whole in a damaged document search, and say what is lost
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): stop calling a request starting once Station began again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): drop a damaged search file once no document needs it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): make a damaged document search anew from the documents
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): a full disk no longer breaks a Project's document search
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say what Delete does once, in its question
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): find every file of a deleted Project's channels, whoever added it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): wait at most a second for a page to wake
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): keep every tab in use live, and let a drag move what it holds
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): identify a Task's claim by the Station's own id
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): draw the lines between finished chats as borders
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): figures that cannot be drawn leave the rest of Home standing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep a 320px heading and its cost whole, and say what an approval needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say that Station is offline where the message is kept
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say "Offline" when Station can't be reached
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): close the message box when a phone's keyboard goes, and need fewer width rules
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): hide the phone's state word in one place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep the lane somebody pressed on a phone's Task board
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): list engines without checking them, and ask the Keychain once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): never call unread projects none, and keep a gone project's chats
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep every phone header button beside the Station's words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): keep trying to finish a deletion while something is in use
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say in plain words why a remote can't be pushed to
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): word the pull a push needs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say why a push was refused, where it was asked for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): give the plugin check after a reconnect one return type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): say why a new worktree was refused, and keep a hand-off immediate
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): start a chat while the dock shows another pane
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let a Task's room open after a first refusal
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say "Busy" in words on a phone
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep a project's row at its height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let the Station button alone say that Station is busy
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): start a project's lines under its name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): forget shared devices the store refuses, and test Delete with real terminals
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): use the canonical text token for the copy's line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(browser): a lock left by a killed browser keeps no logins
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): make Commit as tall as its message field
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): use the canonical token for the branch menu's foot
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give file and folder names one left edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep New branch in sight under a long branch list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say that chats keep the title of a deleted memory
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a refused Delete removes nothing, and the owner is not counted as losing access
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): give the model's name its element type
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): count chats from channels once in the delete question
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(git): never open a branch another folder already has open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(files): show every file of a project, and count what is not on screen
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): let an entry that is over leave by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): line up the Chat inventory index and the benchmark form
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep room around a two-line title on a project's Overview
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): never offer a replay as the last work of a Project
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): stand cards one step apart and let rows bring their own height
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a refused Delete says why and offers only Close
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): compare a deleted Project's name without case
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): wait on any doubt before finishing an old deletion
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): let the spacing measurement run twice on one Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): a deletion never touches anything that is still alive
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep a project's row as tall as the others
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): import the focus helper the attention card uses
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): refresh Tasks, skills, schedules and the rest in a tab that comes back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): import the focus helper a card calls as it leaves
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scheduler): a removed job's instructions leave the files too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): return the keyboard to its place after a pop-up closes
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep the sidebar's name fix small and guard uneven padding
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give cards, room headers and boards one edge
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep Catching up one line high, and never over the presence notice's button
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the message box beside a folded chat, and say what did not load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): give a project's name its whole row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): give a project's name its whole row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): set the Chat and Task switch apart from the message box
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): load pages ahead only in a visible tab, so the tab in use gets the connections
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): take a deleted Project's entries out of everyone's notifications
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): count again by itself when Delete's counts can't be read
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): call the presence notice's button Try now, since Station keeps trying by itself
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(knowledge): clear search indexes of Projects that no longer exist
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(projects): say what deleting a Project removes, and what stays
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep an answered card when a new entry comes in
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): show a refused tool call as failed in Station's own engine
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): keep focus, rows and recent messages in place
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chats): keep work a restart cut off under Needs you
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): show Catching up as a small notice that moves nothing, and describe the final tab rules
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): say work was interrupted instead of asking for input
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(inbox): describe recent app messages in plain words
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): say in plain words that an engine stopped, and quote its own reason
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): let presence come back by itself, and say so beside the people without moving the page
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): never leave a second hidden tab connected when tabs change in the same instant
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): keep what is said about a file on its row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let visible windows you are not using take turns to catch up
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): play one sound per notification across tabs, and notice plugin changes a hidden tab missed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let hidden tabs go at once, so opening many tabs quickly never freezes Station
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): read the computer's name where every start box can
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): size the commit list from its own width, and register its test
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say one outage once and keep the box's last line to one line
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): take the final AttachedNotice styles
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): give a chart with nothing in it one row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): take the corrected AttachedNotice
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): draw the board's cards from the first paint
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): cover the patch tools whole while a notice is open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give document subheadings a named text size
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep every card in its place, and say what is wrong inside it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a resting pointer does not hold the commit answer open
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): a file left out of a commit stays left out
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): keep an engine's own agent unnamed when Station doesn't say who made it
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(engines): run each engine check once for everyone who asks
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): never show one file's change under another file's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): say Not moved, not Not saved, on a card whose move failed
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): say when chosen files are hidden by the filter, and which computer needs a name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): the list a commit recorded waits for the new one
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): ticking a risky file moves no row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): offer to leave out the files a commit was refused for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): line up every row of the commit list, and let a long path give way
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): name the effort with the model, and keep short model names beside the agent
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(changes): draw every change that can be drawn, and name the rest
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): open a Project's menu from anywhere on its row
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): say how many files look like secrets, not a list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): close the commit notice with its cause
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): attach the commit box's answers to it, moving nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a failed move or Mark done as a notice that shifts nothing
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): show a deleted file as a notice, once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(coding): keep the file list when a patch cannot be drawn
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say that Start must be pressed again
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(coding): word the refusal an older app gets
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(coding): commit exactly the files that were shown
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): keep a long way back clear of the phone header controls
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): give opened documents headings larger than their text
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open a pane chosen while the Project page is still loading
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): open Files, Changes and Terminal on a Project without a layout
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say how old held usage is, and show Continue at once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(review): open the thread's own menu when its lead note has one too
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): delete from the agents list with the page's own hook
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the message whenever Station cannot be reached
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep a message that cannot start during an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep Customize and Settings through an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(notifications): keep the message in place while the queue is asked for
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let one message own an outage
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): recognise a page whose styles did not download
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): let a page that could not load open once Station is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): place the failed header panel without a width rule
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(header): keep a failed menu's Retry above notices on phones
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): bring back a surface's styles when it is retried
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(header): keep Retry reachable when a header menu cannot load
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): fill in parts that could not load once Station is back
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(tasks): keep quiet people out of Task history and end lost access at once
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): read Home's Station address from its model
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): say a returning tab is catching up as soon as it is shown
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(web): let hidden tabs release their live connections
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep the shared row's own status colour
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep waiting chats above older work that loads later
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): use the product's words for the chat list
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): read the board's lists like its charts
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): lead with the figures when the dock holds the composer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(sidebar): keep the Chats icon centred in the rail
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): load the rest of Home when the dock holds the composer
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): size Show more with its rows and stack a figure's note sooner
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep Continue under the figures when nothing is waiting
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(ui): name Move to for screen readers and leave Rename off finished chats
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): quote a long helper reply from its beginning
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(claude): keep a steered, stopped turn's late result off the next turn
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): show a peer chat's own helpers and a finished helper's reply
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): make every gate prefilter sound by design
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(delegation): keep the end of the whole result and close oversized replies
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(cli): keep deferred commands working in the faster CLI
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(scripts): keep faster gates catching commented and split imports
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): page Earlier from three rows, and space a figure's name
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say Open task, not Open chat, in a Task row's menu
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): read a delegate's last reply without an ES2023 array method
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): say Offline in the figures, and space the chart rows' names
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): list a chat's own delegates in This chat and roll up their results
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let Claude read a steer while a command or subagent runs
+- [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep an empty automations card to its own height
+
 ## 2026-12-29
 
 Nightly npm package `0.13.0-nightly.20261229.52618679060`
@@ -15,96 +3109,3 @@ Command line only. Native staging did not finish.
 - [#7126](https://github.com/kontourai/station/pull/7126) fix(push-gateway): pin signing libraries to the versions main installs
 - [#7125](https://github.com/kontourai/station/pull/7125) fix(desktop): build a Windows MSI that passes its own check again
 - [#7129](https://github.com/kontourai/station/pull/7129) fix(ci): run the push-gateway pin check when either manifest changes
-
-## 2026-12-29
-
-Nightly npm package `0.13.0-nightly.20261229.52535999069`
-
-[`4d76e11`](https://github.com/kontourai/station/commit/4d76e11d88caad0448b9b19cec50cb9f39fb31b4)
-
-Command line only. Native staging did not finish.
-
-This slice records workflow and maintenance changes. The [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md) keeps the full row.
-
-## 2026-12-29
-
-Nightly npm package `0.13.0-nightly.20261229.52452717582`
-
-[`1cd2ba3`](https://github.com/kontourai/station/commit/1cd2ba3e079b4e04a74a8ebf05215d03d614f594)
-
-Command line only; no app this time: GitHub had no Mac
-
-### Features
-
-- [#7117](https://github.com/kontourai/station/pull/7117) feat: a quicker opening, questions that stay in view and tools beside every chat
-
-### Fixes
-
-- [#7096](https://github.com/kontourai/station/pull/7096) fix(ui): keep the start and the page when the connection breaks, and bring lost files back
-- [#7119](https://github.com/kontourai/station/pull/7119) fix(tasks): keep closing questions visible and connect saved answers to evidence
-
-## 2026-12-28
-
-Nightly npm package `0.13.0-nightly.20261228.52404037016`
-
-[`f59afbc`](https://github.com/kontourai/station/commit/f59afbc6fc446f1c47627594dde829d34b292b1c)
-
-Command line only. Native staging did not finish.
-
-### Features
-
-- [#7114](https://github.com/kontourai/station/pull/7114) feat: start again after a cut-off, simpler settings and commands on every engine
-
-## 2026-12-28
-
-Nightly desktop `0.2.0-nightly.20261228.1` · Nightly for Android `0.2.0-nightly.20261228.1`
-
-[`3e8867a`](https://github.com/kontourai/station/commit/3e8867ad387ac8e6e4887a1540d21ef52998d200)
-
-### Features
-
-- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
-- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
-- [#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates
-
-### Fixes
-
-- [#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height
-- [#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches
-
-## 2026-12-28
-
-Nightly npm package `0.13.0-nightly.20261228.52295135320`
-
-[`3e8867a`](https://github.com/kontourai/station/commit/3e8867ad387ac8e6e4887a1540d21ef52998d200)
-
-### Features
-
-- [#7112](https://github.com/kontourai/station/pull/7112) feat: messages stand at their control, a steadier Stop, and fifteen backlog issues
-- [#7111](https://github.com/kontourai/station/pull/7111) feat: one Privacy page, Projects where you find them, and automations that wait for you
-
-## 2026-12-28
-
-Nightly npm package `0.13.0-nightly.20261228.52216000907`
-
-[`d99907f`](https://github.com/kontourai/station/commit/d99907f20e96a8240b461c6abb88de11595eec9f)
-
-### Features
-
-- [#7108](https://github.com/kontourai/station/pull/7108) feat: documents keep their text, readable model names in more places, and steadier starts and updates
-
-### Fixes
-
-- [#7109](https://github.com/kontourai/station/pull/7109) fix(plugins): give iPhone companions the available project pane height
-- [#7103](https://github.com/kontourai/station/pull/7103) fix(ci): let the secret scan retry stalled history fetches
-
-## 2026-12-27
-
-Nightly desktop `0.2.0-nightly.20261227.3` · Nightly for Android `0.2.0-nightly.20261227.3` · Nightly npm package `0.13.0-nightly.20261227.52157518571`
-
-[`0d9cd00`](https://github.com/kontourai/station/commit/0d9cd00210ec0e9544bea8c8506fa8acaaeff882)
-
-### Features
-
-- [#7107](https://github.com/kontourai/station/pull/7107) feat: a Station that starts by itself again, keeps your messages, and shows the Browser sharp
-- [#7105](https://github.com/kontourai/station/pull/7105) feat(plugins): open private companion apps in paired iOS panes

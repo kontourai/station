@@ -1,0 +1,7 @@
+{
+  "revision": "9fca2cff7c4f2b5d693e6512af7eb947941155b3",
+
+  "notes": [
+    {"path":"docs/guides/acp.md","note":"Reviewed mapAcpSessionUpdate and the supervisor against the guide’s tool lifecycle and the historical chat proposal. The new tail calculation preserves event methods, redaction and omission receipts. The 104 focused tests passed and 4,819 local mapper comparisons matched after excluding event IDs and timestamps. Session ownership and the proposal’s historical status are unchanged.","inputs":["src-server/providers/adapters/acp-tool-update-supervisor.ts"]}
+  ]
+}

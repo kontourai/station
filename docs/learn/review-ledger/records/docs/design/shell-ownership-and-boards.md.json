@@ -34,10 +34,6 @@
 
     "src-ui/src/components/header/Header.css",
 
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx",
-
-    "src-server/services/layouts/personal-board-authoring.ts",
-
     "docs/user/personal-boards.md",
 
     "src-ui/src/__tests__/session-follow-reader.browser.test.tsx",
@@ -56,7 +52,11 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"
+    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx",
+
+    "src-server/domain/migrations/personal-board-recovery.ts",
+
+    "src-ui/src/views/apps/SavedLayoutContent.tsx"
   ],
 
   "checks": [

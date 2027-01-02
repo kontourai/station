@@ -1,0 +1,7 @@
+{
+  "revision": "26fca19385483ed18691a83bc54f3502bb9af23f",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"The command launcher case now checks the keyboard returns to Home after the dock closes, then tabs out before invoking the shortcut. Its cancellation and confirmed-send assertions still pass. The documented Home profiling, Help recovery and Pixel 7 coverage remain in the same spec.","inputs":["docs/guides/testing.md","tests/task-first-home.spec.ts"]}
+  ]
+}

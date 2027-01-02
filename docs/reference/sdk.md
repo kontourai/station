@@ -44,6 +44,23 @@ accepts `{ requestScope }` as its fourth argument. Pass a captured
 authority checks apply through credential resolution, dispatch and reading the
 receipt. This does not make a server command reversible.
 
+## Agent skill assignment
+
+Use `fetchAgentCatalog` or `getAgent` from the React-free client to read
+`skills` and `skillBindings` together. Match each name to the `sourceId` returned
+by `fetchSystemSkills`. The contracts helper `matchesSkillSource` checks that
+identity. A missing or mismatched source is unavailable.
+
+Send `skills: []` to clear. New API agents default to that list. Omitting
+`skills` from an update preserves the assignment. When assigning names, the
+server records current sources for new names and keeps existing bindings
+for retained names. Send the reviewed `skillBindings` with
+the names to preserve source identities across a copy or edit. Its `mode` is
+`selected` for individual choices or `inherit` for a snapshot of the current
+catalog. Its `sources` maps names to opaque IDs. Both modes use only the saved
+names. See [Skill assignment](../guides/agent-configuration.md#skill-assignment)
+for the prelaunch change to older omitted values and external engines.
+
 ## Work lanes and Standing Agents
 
 `useWorkLanes(projectSlug?)` reads threads from the mounted plugin host. The
@@ -74,6 +91,36 @@ observed remote, `station` and `engine` from their host projections, and
 `diffStat` includes its own `observedAt` stamp.
 `projectWorkLanes(observation)` groups host-classified threads and preserves
 the observation state.
+
+### Work review selection
+
+For a personal Work map review, call `getWorkReviewSelection(scope, signal?)`
+from `@kontourai/station-sdk/client` on demand. It returns a
+[profile suggestion](../guides/distribution-profiles.md#offer-a-review-order)
+or `null`. Honor explicit choices first. Otherwise pass an available selection
+to `compareWorkReview(facts, selection)` from
+`@kontourai/station-contracts/work-review`. Without a selection, show the
+facts or ask for an order. Discard prior suggestions on scope changes,
+denial, a disabled preview or an incompatible response. Older hosts can
+return a Work map snapshot, which the reader rejects.
+
+### Project work facts
+
+For a Task inventory, call
+[`getProjectWorkFacts(scope, { audience, projectId, projectSlug }, { limit, cursor, signal })`](../../packages/sdk/src/client/project-work-facts.ts)
+from `@kontourai/station-sdk/client`. Choose `private` for the personal Work
+map or `room` for explicit shares under Task collaboration. See [page costs and scope](api.md#read-project-work-facts).
+Keep pages in memory only for the same Station, reader, Project, audience
+and revision. Drop them on revocation, scope change, conflict or failed
+refresh. Call `openProjectWorkTask(scope, page, row)` on drill-in to check
+current access, Task creation time and, in a room, the share ID.
+
+Project activity and digests (#3413) cover readable Session activity.
+Work lanes can combine last-known thread observations. The Task board
+can refresh PR facts from providers. These sources have different coverage.
+A Project coordinator (#3414), Houston review (#3628) or an operational
+view (#6047) can consume the same scoped observations without dispatch.
+Keep recommendations separate from evidence and Project instructions.
 
 `useStationReadScope()` supplies the mounted host's captured request scope.
 Treat an absent capture as unavailable and request a new one after a Station
@@ -721,6 +768,16 @@ policy and personal account connection remain distinct operations. See the
 
 ## Agent development entry
 
+**Template API change.** The SDK removed `useAgentTemplatesQuery` and
+`AgentTemplate` along with the Coding Assistant, Research Agent and Chat
+presets. For saved templates, use `useTemplatesQuery('agent')`. The
+[template route](../../src-server/routes/agents/templates.ts) matches
+`GET /api/templates?type=agent` against the stored type exactly. It returns
+an empty list when nothing matches. Omit `type` to list all stored templates.
+Read `name` and `config` from the [saved record](../../packages/contracts/src/layout.ts)
+instead of the former preset fields `label` and `form`. Existing Agents and
+conversations need no migration.
+
 `@kontourai/station-sdk/agent` is the React-free Agent authoring and execution
 entry. The SDK root and owning UI subpaths remain the plug-in UI surface;
 `/client` remains the broader React-free Station API entry. See
@@ -767,8 +824,28 @@ describes admission, context and retry behavior.
 
 ## Setup
 
-The React-free `/client` entry exports
-`readConversation(apiBase, conversationId, query?, options?)` for compact,
+The React-free `/client` entry supports chat discovery with
+`listConversationInventory(apiBase, {source: 'runtime', limit, cursor})`.
+Follow `nextCursor` for that source. If `fileHistoryAvailable` is true,
+start a separate `{source: 'store', excludeRuntime: true}` traversal. Keep
+paging through empty pages that carry a cursor. Older hosts can ignore the
+selector and omit the flag. Keep the default mixed view for recent history.
+
+For a single cursor across both sources, use `listChatInventory(apiBase,
+{cursor, limit})` or `useConversationInventoryQuery({source: 'history'})`.
+Use `source: 'runtime'` for recorded chats only. The hook deduplicates by
+conversation ID, keeps each Station and access scope separate, and reports
+`partial` when the host cannot establish coverage. `hasMore` means there is
+a page to request with `loadMore()`. The default query keeps the recent mix.
+
+Use `resolveChatOpen(apiBase, conversationId, options?)` to resolve the current
+execution and caller access through the same response parser as the UI. A
+Station lookup miss returns null. Check the resolution status before using
+the current Session. `renameChat(apiBase, agentSlug, conversationId, title, options?)`
+uses the paired person's title route and returns only the resulting title.
+An empty title clears a manual name.
+
+Use `readConversation(apiBase, conversationId, query?, options?)` for compact,
 paginated conversation history. `query` accepts `cursor`, `aroundMessageId`,
 `from` (`'start'` or `'end'`, the newest page first) and `limit`. Its `ConversationReadPage` contract preserves message Session/model
 attribution and optional versioned continuity provenance. Provider handoffs
@@ -1970,7 +2047,7 @@ Returns the navigation a plugin may read and drive: `pathname`,
 `isDockMaximized`, plus `navigate`, `setProject`, `setLayout`, `setLayoutTab`,
 `setConversation`, `setActiveChat` and `setDockState`.
 
-For a personal Board, `navigate('/boards/my-board', { tab: 'review' })`
+For a personal layout, `navigate('/boards/my-board', { tab: 'review' })`
 selects the matching declared tab, even if that Board is already open. A missing
 or unrecognized tab opens the first tab. Project layouts use `setLayoutTab`.
 
@@ -2915,6 +2992,14 @@ authentication.
 
 Fetches one of the caller's own Boards. Cache key:
 `['me', 'layouts', layoutSlug]`. Disabled when `layoutSlug` is undefined.
+
+For a direct request, import `getPersonalLayout(apiBase, layoutSlug, opts)`
+and `createPersonalLayout(apiBase, body, opts)` from
+`@kontourai/station-sdk/client`. Pass the current authority in
+`opts.requestScope`. To associate a private arrangement with a Project,
+include `subject: { kind: 'project', projectSlug }` in the create body.
+The signed-in principal owns the Layout. Use the list entry’s
+`personalOnly` flag to omit promotion for a private review.
 
 ### `useCreatePersonalLayoutMutation(options?)`
 
@@ -6942,7 +7027,7 @@ Every fetcher under `@kontourai/station-sdk/client` that throws a refusal now
 builds it through the same helper (#2708); the plugin command-effect client
 returns business refusals as values instead. The account, application-session,
 authority-observation, checkpoint-restore, conversation pull-request link,
-fleet-routing receipt, learning-source, personal Board and Project layout
+fleet-routing receipt, learning-source, personal and Project layout
 delete, pull-request review, quote-source, runs and setup-import fetchers
 throw a `StationHttpError` where some threw a plain `Error` before. Their
 family subclasses stay and gain the refusal's fields:
@@ -8849,47 +8934,23 @@ appearance}` with no owner or proposal metadata. Import validation never
 applies a theme. Visual settings and image bounds are documented in the
 [appearance API](api.md#custom-appearance).
 
-## Personal Board authoring
+## Personal layouts
 
-The `@kontourai/station-contracts/personal-board` contract defines a versioned,
-data-only dashboard: a name, description and at most 24 sections. Sections are
-Tasks, attention, recent work, Projects, notes or links, with bounded item counts
-and text. The `@kontourai/station-sdk/personal-board` subpath exports the runtime
-schemas used by HTTP validation, chat tools and the visual editor.
+Use `listPersonalLayouts` and `getPersonalLayout` from the client barrel,
+or `usePersonalLayoutsQuery` and `usePersonalLayoutQuery` in React. The
+[Layout routes](api.md#personal-layouts) resolve the signed-in owner and
+check any Project subject. Read the current answer before displaying saved
+work. A previous cached result cannot establish access after a refusal.
 
-The client barrel exports `getPersonalBoard`, `proposePersonalBoard`,
-`savePersonalBoard` and `dismissPersonalBoardProposal`. Their API base and optional
-`ClientRequestOptions` retain the canonical authenticated transport. Routes live
-under `/api/me/boards/:slug`; ownership comes from authenticated request identity,
-never a supplied user ID. A returned `PersonalBoardDocument` contains the Layout,
-its saved definition, optional proposal and opaque whole-record revision.
-
-`getPersonalBoard` takes `inspectSurface: true` in its request options to
-include the accepted surface and definition or proposal validation issues.
-Pass `expectedRevision` with that option to check whether a previously read
-revision is stale. Station Control's `get_personal_board` also accepts a
-`candidate` definition for dry-run validation of an edit or a new Board.
-
-A proposal uses `POST /proposal`, `{revision, definition}`. Null revision creates
-a new draft-only Board; editing an existing one requires its current revision.
-A save uses `PUT` and `{revision, definition}`; dismissal uses `DELETE /proposal`
-and `{revision}`. Both are person actions, unavailable to Station-control tool
-requests. Changes compare the whole current Layout revision under the owning
-operation lock; stale requests return 409. Publication atomically replaces the
-definition and clears the proposal. Existing config and Layout tabs survive.
-Generic Layout config updates cannot author the reserved dashboard fields.
-
-`usePersonalBoardQuery(slug, requestScope)` and
-`useSavePersonalBoardMutation(slug, requestScope)` bind reads and writes to a
-captured host authority. Query keys partition by authority and Board slug;
-missing scope disables the read and refuses writes. The Board read polls every
-five seconds so proposals from other callers become visible. The mutation
-updates that exact cache and invalidates the personal Layout inventory.
-
-`useBoardAttentionQuery` and `useBoardRecentWorkQuery` take the same captured
-scope and read the existing authorized projections. They do not persist rows in
-the Board. The dashboard uses the scoped Task and Project queries alongside
-them. See [Personal Boards](../user/personal-boards.md) for the user journey.
+The prelaunch cutover removes the `@kontourai/station-contracts/personal-board`
+and `@kontourai/station-sdk/personal-board` subpaths, the typed dashboard on
+`LayoutDefinition`, the client functions `getPersonalBoard`, `proposePersonalBoard`,
+`savePersonalBoard` and `dismissPersonalBoardProposal`, and the hooks
+`usePersonalBoardQuery`, `useSavePersonalBoardMutation`, `useBoardAttentionQuery`
+and `useBoardRecentWorkQuery`. There is no dashboard authoring or validation
+API. Treat old `config.dashboard` and `config.dashboardProposal` values as
+separate, read-only JSON for [recovery](../user/personal-boards.md).
+Tab navigation and plugin pane removal review keep their existing interfaces.
 
 ### Engine failure classification
 

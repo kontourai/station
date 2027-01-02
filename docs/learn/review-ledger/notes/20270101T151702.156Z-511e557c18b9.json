@@ -1,0 +1,35 @@
+{
+  "revision": "224be30a3449337cca3528a381059ac318bf5b16",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Compared the export map to the work review base. Removing personal-board leaves the Layout, board and Task room request entries and package boundaries intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the export map to the work review base. Removing personal-board leaves the Layout, board and Task room request entries and package boundaries intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the export map to the work review base. Removing personal-board leaves the Layout, board and Task room request entries and package boundaries intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Compared the export map to the work review base. Removing personal-board leaves the Layout, board and Task room request entries and package boundaries intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Compared the export map to the work review base. Removing personal-board leaves the Layout, board and Task room request entries and package boundaries intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified only the obsolete personal-board subpath is removed from this manifest relative to the review branch. The Layout and singular Board contracts remain public.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/reference/api.md","note":"The combined SDK client still exports createPersonalLayout, getPersonalLayout and listPersonalLayouts. Only the dashboard-specific barrel was withdrawn.","inputs":["packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rechecked both personalOnly cases after merging private reviews. Saved dashboards and drafts cannot be cloned or moved. Reviews retain their separate move refusal and ordinary eligible layouts keep promotion.","inputs":["src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/decisions/personal-boards.md","note":"Rechecked both personalOnly cases after merging private reviews. Saved dashboards and drafts cannot be cloned or moved. Reviews retain their separate move refusal and ordinary eligible layouts keep promotion.","inputs":["src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Rechecked both personalOnly cases after merging private reviews. Saved dashboards and drafts cannot be cloned or moved. Reviews retain their separate move refusal and ordinary eligible layouts keep promotion.","inputs":["src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked both personalOnly cases after merging private reviews. Saved dashboards and drafts cannot be cloned or moved. Reviews retain their separate move refusal and ordinary eligible layouts keep promotion.","inputs":["src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Rechecked both personalOnly cases after merging private reviews. Saved dashboards and drafts cannot be cloned or moved. Reviews retain their separate move refusal and ordinary eligible layouts keep promotion.","inputs":["src-server/services/layouts/personal-layout-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the empty library text against the sidebar Discover action. The preview offers discovery and existing views without a separate creation flow.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the empty library text against the sidebar Discover action. The preview offers discovery and existing views without a separate creation flow.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the empty library text against the sidebar Discover action. The preview offers discovery and existing views without a separate creation flow.","inputs":["src-ui/src/views/apps/AppsLibrary.tsx"]}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "revision": "24f4cbf4ccc7ad9f690505d1d11b3db60e9524e9",
+
+  "notes": [
+    {"path":"docs/decisions/first-release-ui.md","note":"Compared the revised Apps and Project view vocabulary with the screen index and phase 5 plan. The preview applies to the later saved-view journey. Existing sidebar and Home constraints stay in force.","inputs":["docs/decisions/first-release-ui.md","docs/design/first-release.md","docs/plans/first-release-ui.md"]},
+
+    {"path":"docs/decisions/index.md","note":"Inspected the generated Personal Boards row and link against the current decision. Corpus verified 38 decisions and the ADR freeze.","inputs":["docs/decisions/index.md"]},
+
+    {"path":"docs/decisions/personal-boards.md","note":"Checked current filters, subject policy, proposal review and plugin removal ownership against routes, storage, renderer and SDK. The focused run included recovery of the old mixed record and principal isolation. The fixture illustrates ranking. Live signed-in sharing and cutover remain unqualified.","inputs":["docs/decisions/personal-boards.md","docs/reviews/personal-views/comparison.html","packages/contracts/src/layout.ts","src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/design/first-release-apps.md","note":"Checked apps-09 and apps-10 against the revised decision. The roadmap keeps custom app creation and drops the fixed dashboard rename. Existing plugin tab launch and personal ordering remain separate.","inputs":["docs/design/first-release-apps.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Checked Project view eligibility and the Daily brief removal against Apps and the private view decision. Shared tab management and Task Board presentation remain distinct.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Compared the Apps vocabulary with the amended Apps and Projects screens. Numbered criteria still match the area totals in the passing first-release design test.","inputs":["docs/design/first-release.md","docs/design/first-release-apps.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked D1, principal storage, subject extension and the existing Plugin apps order against the Layout contract, routes and current user guide. The amendment distinguishes the planned retirement from today's behavior.","inputs":["docs/design/shell-ownership-and-boards.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Compared slice c with the owner and subject rules, promotion and clone behavior, and the retained Console Board migration in i2. Read-only membership proof remains with the existing owner.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Traced slice 5.12 to the three revised apps-10 criteria and the separate owners for saved views and cutover. The first-release design suite checked every numbered assignment.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-apps.md","docs/design/first-release-projects.md"]}
+  ]
+}

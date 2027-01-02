@@ -200,8 +200,9 @@ test.describe('Fieldwork Review plugin', () => {
     });
     await launchFieldworkRun(page);
     await expect(
-      page.getByText('Reviewed output has not been checked.'),
+      page.getByText('Review created. Open it when ready.'),
     ).toBeVisible();
+    expect(outputRequests).toEqual([]);
 
     await page.getByRole('button', { name: 'Open review' }).click();
     const frame = page.getByTestId('fieldwork-review-frame');

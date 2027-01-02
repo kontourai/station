@@ -1,0 +1,9 @@
+{
+  "revision": "0f5b11341db57af819b56d4e6bd0fc4ddf0a85bd",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Rechecked the live example and saved preview after merging the review reader and copy fix. The draft opens WorkReview with the two local choices and no Project. Its reader waits for a Project and its own private copy does not write back to the draft.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"The merged actions add a private live review and draft on separate answer and message menus. Neither creates or changes a public answer link. The reader still uses the provenance path.","inputs":["docs/user/sharing-answers.md"]}
+  ]
+}

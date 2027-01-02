@@ -53,16 +53,6 @@ const GUIDE_TARGET = {
 const MINIMAL_ARGS: Record<string, Record<string, unknown>> = {
   read_pull_request_guide: { target: GUIDE_TARGET },
   write_pull_request_guides: { targets: [GUIDE_TARGET] },
-  propose_personal_board: {
-    slug: 'daily',
-    revision: null,
-    definition: {
-      version: 1,
-      name: 'Daily',
-      description: '',
-      sections: [],
-    },
-  },
   propose_appearance: { revision: 'r', name: 'Quiet', css: '' },
   continue_task: { taskId: 'task:1', message: 'One more thing' },
   propose_plugin_install: { source: '/tmp/plugin', rationale: 'Needed.' },

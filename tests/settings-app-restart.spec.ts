@@ -1,12 +1,12 @@
 /**
  * In the app, Settings says Project sharing cannot restart Station yet.
  *
- * The sentence is public Settings copy. The runtime marker is set before the
- * page loads so the row takes the app path; the rest of Settings is not
- * asserted. Stand-in data keeps the row off, with no person and no address.
+ * The sentence is public Settings copy. The browser connects first. The marker
+ * is then set before opening Settings so the row takes the app path. Stand-in data keeps the row off, with no person and no address.
  */
 import { expect, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { openHeaderSettings } from './helpers/orchestration';
 
 const APP_SENTENCE =
   'Not possible in the app yet. A Station installed as a service can do it.';
@@ -21,26 +21,12 @@ const VIEWPORTS = [
 const THEMES = ['light', 'dark'] as const;
 
 async function installAppMarker(page: Page) {
-  await page.addInitScript(() => {
-    const callbacks = new Map<number, (data: unknown) => void>();
-    let nextCallback = 0;
+  // Keep the paired browser transport. Only the Settings consent surface
+  // sees the app marker. This check never starts a native connection.
+  await page.evaluate(() => {
     Object.defineProperty(window, '__TAURI_INTERNALS__', {
       configurable: true,
-      value: {
-        invoke: async () => ({}),
-        transformCallback(callback: (data: unknown) => void) {
-          nextCallback += 1;
-          callbacks.set(nextCallback, callback);
-          return nextCallback;
-        },
-        unregisterCallback(id: number) {
-          callbacks.delete(id);
-        },
-        metadata: {
-          currentWindow: { label: 'main' },
-          currentWebview: { windowLabel: 'main', label: 'main' },
-        },
-      },
+      value: {},
     });
   });
 }
@@ -96,7 +82,6 @@ async function standInSettings(page: Page) {
 test('the app restart sentence stays on the Settings row', async ({
   page,
 }, testInfo) => {
-  await installAppMarker(page);
   await standInSettings(page);
 
   for (const viewport of VIEWPORTS) {
@@ -106,7 +91,16 @@ test('the app restart sentence stays on the Settings row', async ({
         height: viewport.height,
       });
       await page.emulateMedia({ colorScheme: theme });
-      await page.goto('/settings?view=system&highlight=project-sharing');
+      await page.goto('/');
+      await expect(page.getByRole('main')).toBeVisible();
+      await installAppMarker(page);
+      await openHeaderSettings(page);
+      if (viewport.name === 'phone')
+        await page
+          .getByRole('combobox', { name: 'Settings section' })
+          .selectOption({ label: 'Advanced' });
+      else
+        await page.getByRole('link', { name: 'Advanced', exact: true }).click();
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 
       const row = page.getByRole('switch', { name: new RegExp(`^${ROW}`) });

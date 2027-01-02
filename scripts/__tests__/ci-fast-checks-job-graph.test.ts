@@ -66,6 +66,7 @@ type Context = {
   prState?: 'open' | 'closed';
   /** Repository variables; unset ones read as ''. */
   vars?: Record<string, string>;
+  labels?: string[];
   retarget?: boolean;
   repository: string;
   headRepository: string;
@@ -245,6 +246,7 @@ function simulate(
       'event.changes.base',
       context.retarget ? { ref: { from: 'release' } } : undefined,
     ],
+    ['event.pull_request.labels.*.name', isPr ? (context.labels ?? []) : []],
     ['repository', context.repository],
   ]);
   const pending = new Set(Object.keys(jobs));
@@ -265,6 +267,10 @@ function simulate(
       always: () => true,
       failure: () => upstream.some((result) => result === 'failure'),
       cancelled: () => cancelled,
+      contains: (haystack: unknown, needle: unknown) =>
+        Array.isArray(haystack)
+          ? haystack.includes(needle)
+          : String(haystack ?? '').includes(String(needle ?? '')),
     };
     const lookup = (path: string[]) => {
       const [head, ...rest] = path;
@@ -368,7 +374,11 @@ const EVENTS: Array<[string, Context, Record<string, Record<string, string>>]> =
 const PARTS = ['fast-checks-plan', 'fast-checks-shard', 'fast-checks-statics'];
 
 /** The aggregator's base-controlled shell, run against the simulated needs. */
-function aggregatorPartResults(jobs: Record<string, Job>, state: State) {
+function aggregatorPartResults(
+  jobs: Record<string, Job>,
+  state: State,
+  event = 'pull_request_target',
+) {
   const step = (
     jobs['fast-checks'] as Job & {
       steps: Array<{ name?: string; run?: string }>;
@@ -388,7 +398,11 @@ function aggregatorPartResults(jobs: Record<string, Job>, state: State) {
     ['--noprofile', '--norc', '-eo', 'pipefail', '-c', String(step?.run)],
     {
       encoding: 'utf8',
-      env: { PATH: process.env.PATH ?? '', NEEDS: JSON.stringify(needs) },
+      env: {
+        PATH: process.env.PATH ?? '',
+        EVENT: event,
+        NEEDS: JSON.stringify(needs),
+      },
       timeout: 30_000,
       windowsHide: true,
     },
@@ -397,7 +411,7 @@ function aggregatorPartResults(jobs: Record<string, Job>, state: State) {
 }
 
 const COMPLETE = {
-  'fast-checks-plan': { legacy: 'false', 'integration-ready': 'true' },
+  'fast-checks-plan': { 'integration-ready': 'true' },
   'ui-bundle-delta': { 'first-paint': 'pass' },
 };
 
@@ -473,10 +487,13 @@ describe('the landing proof of one run', () => {
   );
 
   test.each(['skipped', 'cancelled', 'failure', 'success'] as const)(
-    'a pull request without a measured start is incomplete when its admission is %s',
+    'a full-checks pull request without a measured start is incomplete when its admission is %s',
     (admission) => {
       const state = simulate(jobs, sameRepositoryPr, {
-        outputs: { 'fast-checks-plan': COMPLETE['fast-checks-plan'] },
+        outputs: {
+          'pr-admission': { 'full-checks': 'true' },
+          'fast-checks-plan': COMPLETE['fast-checks-plan'],
+        },
       });
       state.results.set('pr-admission', admission);
       state.results.set('ui-bundle-delta', 'skipped');
@@ -486,6 +503,16 @@ describe('the landing proof of one run', () => {
     },
   );
 
+  test('a slim PR inner loop passes landing proof when journeys, scans and bundle delta are skipped', () => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: { 'fast-checks-plan': COMPLETE['fast-checks-plan'] },
+    });
+    expect(state.results.get('fast-checks-journeys')).toBe('skipped');
+    expect(state.results.get('repo-scans')).toBe('skipped');
+    expect(state.results.get('ui-bundle-delta')).toBe('skipped');
+    expect(judgeLanding(jobs, state)).toBe('complete');
+  });
+
   test.each<
     [
       string,
@@ -494,33 +521,56 @@ describe('the landing proof of one run', () => {
       string,
     ]
   >([
-    ['an unmeasured start', { 'ui-bundle-delta': {} }, {}, 'cold Home'],
-    ['a failed measurement', {}, { 'ui-bundle-delta': 'failure' }, 'cold Home'],
     [
-      'growth without approval',
-      { 'ui-bundle-delta': { 'first-paint': 'regression' } },
+      'an unmeasured start on full-checks',
+      { 'pr-admission': { 'full-checks': 'true' }, 'ui-bundle-delta': {} },
       {},
       'cold Home',
     ],
-    ['red scans', {}, { 'repo-scans': 'failure' }, 'source scans'],
-    ['cancelled scans', {}, { 'repo-scans': 'cancelled' }, 'source scans'],
+    [
+      'a failed measurement on full-checks',
+      { 'pr-admission': { 'full-checks': 'true' } },
+      { 'ui-bundle-delta': 'failure' },
+      'cold Home',
+    ],
+    [
+      'growth without approval on full-checks',
+      {
+        'pr-admission': { 'full-checks': 'true' },
+        'ui-bundle-delta': { 'first-paint': 'regression' },
+      },
+      {},
+      'cold Home',
+    ],
+    [
+      'red scans on full-checks',
+      { 'pr-admission': { 'full-checks': 'true' } },
+      { 'repo-scans': 'failure' },
+      'source scans',
+    ],
+    [
+      'cancelled scans on full-checks',
+      { 'pr-admission': { 'full-checks': 'true' } },
+      { 'repo-scans': 'cancelled' },
+      'source scans',
+    ],
+    [
+      'red journeys on full-checks',
+      { 'pr-admission': { 'full-checks': 'true' } },
+      { 'fast-checks-journeys': 'failure' },
+      'browser journeys',
+    ],
     [
       'a plan that is not valid for this commit',
-      { 'fast-checks-plan': { legacy: 'false', 'integration-ready': 'false' } },
+      { 'fast-checks-plan': { 'integration-ready': 'false' } },
       {},
       'integration plan',
     ],
     [
       'a plan without a decision',
-      { 'fast-checks-plan': { legacy: 'false' } },
+      { 'fast-checks-plan': {} },
       {},
       'integration plan',
-    ],
-    [
-      'a candidate without the sharded lane',
-      { 'fast-checks-plan': { legacy: 'true', 'integration-ready': 'true' } },
-      {},
-      'sharded test plan',
     ],
   ])('%s proves nothing', (_name, outputs, outcomes, reason) => {
     const state = simulate(jobs, sameRepositoryPr, {
@@ -542,7 +592,10 @@ describe('the landing proof of one run', () => {
       outputs: {
         ...COMPLETE,
         'ui-bundle-delta': delta as Record<string, string>,
-        'pr-admission': admission as Record<string, string>,
+        'pr-admission': {
+          'full-checks': 'true',
+          ...(admission as Record<string, string>),
+        },
       },
     });
     expect(judgeLanding(jobs, state)).toBe('complete');
@@ -682,16 +735,19 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
   });
 
   test.each(EVENTS)(
-    '%s: a planned (legacy=false) run executes the shards and the aggregator passes',
+    '%s: a planned run executes the shards and the aggregator passes',
     (_name, context, outputs) => {
       const state = simulate(jobs, context, {
-        outputs: { ...outputs, 'fast-checks-plan': { legacy: 'false' } },
+        outputs: { ...outputs, 'fast-checks-plan': {} },
       });
       for (const part of PARTS)
         expect(state.results.get(part), part).toBe('success');
+      expect(state.results.get('fast-checks-journeys')).toBe(
+        context.event === 'pull_request_target' ? 'skipped' : 'success',
+      );
       expect(state.results.get('fast-checks')).toBe('success');
       expect(state.shards.get('fast-checks-shard')).toEqual([1, 2, 3, 4]);
-      expect(aggregatorPartResults(jobs, state)).toBe(0);
+      expect(aggregatorPartResults(jobs, state, context.event)).toBe(0);
     },
   );
 
@@ -704,11 +760,11 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       { ...sameRepositoryPr, event: 'merge_group' },
       {
         outputs: {
-          'fast-checks-plan': { legacy: 'false', 'integration-ready': 'true' },
+          'fast-checks-plan': { 'integration-ready': 'true' },
         },
         resolve: (id, current) =>
           id === 'fast-checks'
-            ? aggregatorPartResults(jobs, current) === 0
+            ? aggregatorPartResults(jobs, current, 'merge_group') === 0
               ? 'success'
               : 'failure'
             : undefined,
@@ -718,6 +774,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     for (const id of [
       'actionlint-artifact',
       ...PARTS,
+      'fast-checks-journeys',
       'fast-checks',
       'diff',
       'merge-queue-regression',
@@ -740,8 +797,11 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     (regression, approval, status) => {
       const state = simulate(jobs, sameRepositoryPr, {
         outputs: {
-          'fast-checks-plan': { legacy: 'false' },
-          'pr-admission': { 'paint-approved': approval },
+          'fast-checks-plan': {},
+          'pr-admission': {
+            'full-checks': 'true',
+            'paint-approved': approval,
+          },
           'ui-bundle-delta': { regression },
         },
       });
@@ -863,33 +923,14 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
   test.each(EVENTS)(
     '%s: a failed plan runs no shard and the aggregator still fails',
     (_name, context, outputs) => {
-      // The detection step writes legacy=false before planning fails, so a
-      // failed plan still carries that output: only its result can stop the
-      // shards.
       const state = simulate(jobs, context, {
-        outputs: { ...outputs, 'fast-checks-plan': { legacy: 'false' } },
+        outputs: { ...outputs, 'fast-checks-plan': {} },
         outcomes: { 'fast-checks-plan': 'failure' },
       });
       expect(state.results.get('fast-checks-shard')).toBe('skipped');
       // The required check still runs (it is not skipped) and fails.
       expect(state.results.get('fast-checks')).not.toBe('skipped');
-      expect(aggregatorPartResults(jobs, state)).toBe(1);
-    },
-  );
-
-  test.each(EVENTS)(
-    '%s: a legacy candidate skips the shards and passes on the plan and statics',
-    (_name, context, outputs) => {
-      const state = simulate(jobs, context, {
-        outputs: { ...outputs, 'fast-checks-plan': { legacy: 'true' } },
-      });
-      expect(state.results.get('fast-checks-shard')).toBe('skipped');
-      expect(aggregatorPartResults(jobs, state)).toBe(0);
-      const failedLegacy = simulate(jobs, context, {
-        outputs: { ...outputs, 'fast-checks-plan': { legacy: 'true' } },
-        outcomes: { 'fast-checks-plan': 'failure' },
-      });
-      expect(aggregatorPartResults(jobs, failedLegacy)).toBe(1);
+      expect(aggregatorPartResults(jobs, state, context.event)).toBe(1);
     },
   );
 
@@ -1002,22 +1043,43 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       ).toBe('skipped');
   });
 
-  test('base retarget keeps the complete source graph', () => {
-    const state = simulate(
+  test('base retarget keeps the slim source graph and runs outer-loop jobs with full-checks', () => {
+    const slim = simulate(
       readJobs(),
       { ...sameRepositoryPr, action: 'edited', retarget: true },
       {
-        outputs: { 'fast-checks-plan': { legacy: 'false', shards: '[1]' } },
+        outputs: { 'fast-checks-plan': { shards: '[1]' } },
+      },
+    );
+    for (const id of [...PARTS, 'fast-checks', 'pr-title'])
+      expect(slim.results.get(id), id).toBe('success');
+    for (const id of ['fast-checks-journeys', 'repo-scans', 'ui-bundle-delta'])
+      expect(slim.results.get(id), id).toBe('skipped');
+
+    const full = simulate(
+      readJobs(),
+      {
+        ...sameRepositoryPr,
+        action: 'edited',
+        retarget: true,
+        labels: ['full-checks'],
+      },
+      {
+        outputs: {
+          'pr-admission': { 'full-checks': 'true' },
+          'fast-checks-plan': { shards: '[1]' },
+        },
       },
     );
     for (const id of [
       ...PARTS,
+      'fast-checks-journeys',
       'fast-checks',
       'pr-title',
       'repo-scans',
       'ui-bundle-delta',
     ])
-      expect(state.results.get(id), id).toBe('success');
+      expect(full.results.get(id), id).toBe('success');
   });
 
   test('a fork pull request runs fork-smoke and none of the fast-checks graph', () => {
@@ -1026,18 +1088,26 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
       headRepository: 'someone/station',
     });
     expect(state.results.get('fork-smoke')).toBe('success');
-    for (const id of [...PARTS, 'fast-checks'])
+    for (const id of [...PARTS, 'fast-checks-journeys', 'fast-checks'])
       expect(state.results.get(id), id).toBe('skipped');
   });
 
-  // The repo-scans comments (ci.yml, REPO_SCAN_SUITES) say a red there does
-  // not fail the source policy, and that the merge queue, main and the landing
-  // proof require it. A fork pull request never runs it.
-  test('repo-scans is feedback for the source policy and required for landing', () => {
-    const red = simulate(jobs, sameRepositoryPr, {
-      outcomes: { 'repo-scans': 'failure' },
-      outputs: { 'fast-checks-plan': { legacy: 'false', shards: '[1]' } },
+  test('repo-scans runs on merge_group, main push, dispatch and full-checks PRs, and skips on slim PRs', () => {
+    const slim = simulate(jobs, sameRepositoryPr, {
+      outputs: { 'fast-checks-plan': { shards: '[1]' } },
     });
+    expect(slim.results.get('repo-scans')).toBe('skipped');
+    const red = simulate(
+      jobs,
+      { ...sameRepositoryPr, labels: ['full-checks'] },
+      {
+        outcomes: { 'repo-scans': 'failure' },
+        outputs: {
+          'pr-admission': { 'full-checks': 'true' },
+          'fast-checks-plan': { shards: '[1]' },
+        },
+      },
+    );
     expect(red.results.get('repo-scans')).toBe('failure');
     for (const id of ['fast-checks', 'source-policy'])
       expect(red.results.get(id), id).toBe('success');
@@ -1049,7 +1119,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
     const queue = simulate(
       jobs,
       { ...sameRepositoryPr, event: 'merge_group' },
-      { outputs: { 'fast-checks-plan': { legacy: 'false' } } },
+      { outputs: { 'fast-checks-plan': {} } },
     );
     expect(queue.results.get('repo-scans')).toBe('success');
     const fork = simulate(jobs, {
@@ -1094,6 +1164,7 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
   const EARLY = [
     'classify',
     'actionlint-artifact',
+    'fast-checks-journeys',
     'fork-smoke',
     'repo-scans',
     'ui-bundle-delta',
@@ -1161,11 +1232,11 @@ describe('fast-checks under GitHub job-status semantics (#2709 re-land)', () => 
           cancel,
           outputs: {
             classify: { heavy: 'false' },
-            'fast-checks-plan': { legacy: 'false' },
+            'fast-checks-plan': {},
           },
           resolve: (id, current) =>
             id === 'fast-checks'
-              ? aggregatorPartResults(jobs, current) === 0
+              ? aggregatorPartResults(jobs, current, 'workflow_dispatch') === 0
                 ? 'success'
                 : 'failure'
               : undefined,
@@ -1442,13 +1513,24 @@ describe("classify's heavy output under the merge-group verdict", () => {
   );
 });
 
-describe('delivery work waits for required PR feedback', () => {
+describe('delivery work waits for required PR feedback and full-checks opt-in', () => {
   const jobs = readJobs();
-  const outputs = { 'delivery-plan': { install: 'true' } };
+  const fullChecksPr = { ...sameRepositoryPr, labels: ['full-checks'] };
+  const outputs = {
+    'pr-admission': { 'full-checks': 'true' },
+    'delivery-plan': { install: 'true' },
+  };
+  test('ordinary PRs without full-checks skip delivery planning and validation', () => {
+    const state = simulate(jobs, sameRepositoryPr, {
+      outputs: { 'delivery-plan': { install: 'true' } },
+    });
+    expect(state.results.get('delivery-plan')).toBe('skipped');
+    expect(state.results.get('delivery-validation')).toBe('skipped');
+  });
   test.each(['success', 'failure', 'cancelled', 'skipped'] as const)(
-    'same-repository fast-checks %s controls expensive delivery work',
+    'same-repository full-checks fast-checks %s controls expensive delivery work',
     (result) => {
-      const state = simulate(jobs, sameRepositoryPr, {
+      const state = simulate(jobs, fullChecksPr, {
         outcomes: { 'fast-checks': result },
         outputs,
       });
@@ -1462,19 +1544,17 @@ describe('delivery work waits for required PR feedback', () => {
       expect(needsOf(jobs['delivery-plan'])).toContain(id);
       expect(ancestors(jobs, 'delivery-plan').has(id)).toBe(true);
     }
-    // Scoped skips still reach the eligibility gate; adding dependencies
-    // must not inherit success() over the intentionally skipped classifier.
     const state = simulate(
       jobs,
-      { ...sameRepositoryPr, headRepository: 'external/fork' },
+      { ...fullChecksPr, headRepository: 'external/fork' },
       { outputs },
     );
     expect(state.results.get('delivery-plan')).toBe('success');
   });
-  test('a successful fork smoke still admits affected delivery proof', () => {
+  test('a successful fork smoke with full-checks still admits affected delivery proof', () => {
     const state = simulate(
       jobs,
-      { ...sameRepositoryPr, headRepository: 'external/fork' },
+      { ...fullChecksPr, headRepository: 'external/fork' },
       { outputs },
     );
     expect(state.results.get('fast-checks')).toBe('skipped');
@@ -1484,16 +1564,18 @@ describe('delivery work waits for required PR feedback', () => {
     expect(
       simulate(
         jobs,
-        { ...sameRepositoryPr, action: 'edited' },
+        { ...fullChecksPr, action: 'edited' },
         { outputs },
       ).results.get('delivery-validation'),
     ).toBe('skipped');
     expect(
-      simulate(jobs, sameRepositoryPr).results.get('delivery-validation'),
+      simulate(jobs, fullChecksPr, {
+        outputs: { 'pr-admission': { 'full-checks': 'true' } },
+      }).results.get('delivery-validation'),
     ).toBe('skipped');
   });
   test('failed delivery planning does not become an empty successful result', () => {
-    const state = simulate(jobs, sameRepositoryPr, {
+    const state = simulate(jobs, fullChecksPr, {
       outcomes: { 'delivery-plan': 'failure' },
       outputs,
     });
@@ -1699,11 +1781,14 @@ describe('repository-wide PR source runner ceilings', () => {
           `${digit}/${shard}`,
         ).toBe(`ci-pr-shards-${TODAY[digit % 5][shard - 1]}`);
   });
-  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings, with ten legs in flight per run', () => {
+  test('the shard job queues extra legs as pending behind a shared slot (GitHub caps pending at 100 per group) without cancelling the running job or its siblings', () => {
     const job = jobs['fast-checks-shard'];
     expect(job.concurrency?.queue).toBe('max');
     expect(job.concurrency?.['cancel-in-progress']).toBe(false);
-    expect(job.strategy?.['max-parallel']).toBe(10);
+    expect(job.strategy?.['max-parallel']).toBe(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: literal GitHub expression.
+      "${{ github.event_name == 'pull_request_target' && 4 || 10 }}",
+    );
   });
   test('one-shard PRs rotate through the first five slots and four-way plans keep every shard', () => {
     const firstShards = [3700, 3701, 3702, 3703, 3704].map((pr) =>
@@ -1748,7 +1833,7 @@ describe('repository-wide PR source runner ceilings', () => {
         identity,
       );
 
-    test('trains share the bounded pool and keep the two statics legs independent', () => {
+    test('trains share the bounded pool and keep the statics and journeys legs independent', () => {
       expect(legs(7076, TRAIN)).toEqual(legs(7076, {}));
       expect(new Set([...legs(7076, TRAIN), ...legs(7077, TRAIN)]).size).toBe(
         10,
@@ -1763,13 +1848,12 @@ describe('repository-wide PR source runner ceilings', () => {
       ]) {
         expect(
           sourceGroups(
-            jobs['fast-checks-statics'],
+            jobs['fast-checks-journeys'],
             7076,
             1,
             event,
             undefined,
             TRAIN,
-            'journeys',
           ),
         ).not.toBe(statics(7076, TRAIN, event));
       }
@@ -2706,26 +2790,35 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
   };
   const HEAVY_JOBS = [
     'actionlint-artifact',
+    'fast-checks-plan',
     'fast-checks-statics',
     'fast-checks-shard',
+    'fast-checks-journeys',
+    'repo-scans',
+    'ui-bundle-delta',
+    'delivery-plan',
+  ];
+  const PR_INNER_LOOP_JOBS = [
+    'actionlint-artifact',
+    'fast-checks-plan',
+    'fast-checks-statics',
+    'fast-checks-shard',
+  ];
+  const OUTER_LOOP_JOBS = [
+    'fast-checks-journeys',
+    'repo-scans',
     'ui-bundle-delta',
     'delivery-plan',
   ];
 
-  test('when-armed: an unarmed push runs the cheap jobs only, the aggregate passes and records the deferral', () => {
+  test('when-armed: an unarmed push runs zero heavy jobs, the aggregate passes and records the deferral', () => {
     const context = {
       ...sameRepositoryPr,
       vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
     };
     const state = run(context);
     expect(state.outputs.get('pr-admission')?.heavy).toBe('false');
-    for (const id of [
-      'fast-checks-plan',
-      'fast-checks',
-      'source-policy',
-      // Nothing before landing runs the source scans except a push run.
-      'repo-scans',
-    ])
+    for (const id of ['pr-admission', 'fast-checks', 'source-policy'])
       expect(state.results.get(id), id).toBe('success');
     for (const id of HEAVY_JOBS)
       expect(state.results.get(id), id).toBe('skipped');
@@ -2743,26 +2836,51 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
       true,
     ],
   ] as const)(
-    'when-armed: %s runs every heavy job and records that they ran',
+    'when-armed: %s runs the slim PR inner loop and skips outer-loop jobs without full-checks',
     (_name, context, armedAtEvent) => {
       const state = run(context, armedAtEvent);
       for (const id of [
         'pr-admission',
-        'fast-checks-plan',
         'fast-checks',
         'source-policy',
-        ...HEAVY_JOBS,
+        ...PR_INNER_LOOP_JOBS,
       ])
         expect(state.results.get(id), id).toBe('success');
+      for (const id of OUTER_LOOP_JOBS)
+        expect(state.results.get(id), id).toBe('skipped');
       expect(state.shards.get('fast-checks-shard')).toEqual([1, 2]);
       expect(aggregatorPartResults(jobs, state)).toBe(0);
       expect(aggregateSteps(state)).toEqual(['Record heavy checks ran']);
-      // One run holds the whole landing proof, so arming scans again.
-      expect(state.results.get('repo-scans')).toBe('success');
     },
   );
 
-  test('when-armed: a merge group runs the shards and records that they ran', () => {
+  test('when-armed: a pull request with full-checks runs both inner-loop and outer-loop jobs', () => {
+    const context: Context = {
+      ...sameRepositoryPr,
+      vars: { STATION_PR_HEAVY_CHECKS: 'when-armed' },
+      labels: ['full-checks'],
+    };
+    const state = simulate(jobs, context, {
+      outputs: {
+        'pr-admission': {
+          admitted: 'true',
+          heavy: 'true',
+          'full-checks': 'true',
+        },
+        'fast-checks-plan': { shards: '[1,2]' },
+      },
+    });
+    for (const id of [
+      'pr-admission',
+      'fast-checks',
+      'source-policy',
+      ...HEAVY_JOBS,
+    ])
+      expect(state.results.get(id), id).toBe('success');
+    expect(aggregatorPartResults(jobs, state)).toBe(0);
+  });
+
+  test('when-armed: a merge group runs the shards, journeys and scans and records that they ran', () => {
     const state = run({
       ...sameRepositoryPr,
       event: 'merge_group',
@@ -2770,6 +2888,8 @@ describe('heavy pull-request checks switch under GitHub job-status semantics', (
     });
     expect(state.results.get('pr-admission')).toBe('skipped');
     expect(state.results.get('fast-checks-shard')).toBe('success');
+    expect(state.results.get('fast-checks-journeys')).toBe('success');
+    expect(state.results.get('repo-scans')).toBe('success');
     expect(state.results.get('merge-queue-regression')).toBe('success');
     expect(aggregateSteps(state)).toEqual(['Record heavy checks ran']);
   });

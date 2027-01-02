@@ -55,7 +55,7 @@ import {
 import { MANAGED_INSTALL_DEFINITIONS } from '../../services/engines/managed-install-pins.js';
 import { registerManagedRuntimeInstalls } from '../../services/engines/managed-runtime-installs.js';
 import { FeedbackService } from '../../services/feedback/feedback-service.js';
-import { resolveCanonicalSkillSources } from '../../services/flow/flow-agents-skills-source.js';
+import { operatorSkillSources } from '../../services/flow/flow-agents-skills-source.js';
 import { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
@@ -247,9 +247,6 @@ export function createRuntimeServiceBundle(
   const skillService =
     factories.createSkillService?.(context.configLoader, context.logger) ??
     new SkillService(context.configLoader, context.logger, {
-      // Canonical Flow Agents skills (deliver, plan-work, verify-work, …)
-      // from the installed package become browsable/assignable Station
-      // skills — a read-only source adapter, no copied content (S3 item 3).
       ...(agentPluginLoader
         ? {
             experienceSource: (identity, effect, permission) =>
@@ -264,7 +261,7 @@ export function createRuntimeServiceBundle(
         agentPluginLoader?.listSkillExperiences() ??
         Promise.resolve({ experiences: [], diagnostics: [] }),
       canonicalSources: (composition) => [
-        ...resolveCanonicalSkillSources(),
+        ...operatorSkillSources(),
         ...(agentPluginLoader?.skillSources(composition) ?? []),
       ],
       pluginCommandSource: (projectHomeDir, takenNames) =>

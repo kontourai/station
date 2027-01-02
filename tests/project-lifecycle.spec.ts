@@ -1,4 +1,5 @@
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import { openProjectForFirstTime } from './helpers/open-project';
 import {
   enableChatWorkspacePreview,
@@ -408,6 +409,10 @@ async function seedProjectRoutes(page: Page) {
       await route.fulfill(json({ success: true, data: [] }));
       return;
     }
+
+    // Home reads a rollup with rows and coverage before opening New Project.
+    if (path === '/api/analytics/usage-rollup')
+      return rejectUnexpectedFixtureRequest(route);
 
     // Without the list of extensions Station warns for nine seconds, over the
     // buttons of the page's heading.

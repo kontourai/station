@@ -1,0 +1,7 @@
+{
+  "revision": "be3a494fa99b1eb261872dc94b8175bc93930197",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Compared recovery on a Windows main push with windows-pr-verification.yml and Main Health. The updated workflow test fails before the fix and passes with the expected PR classifier skip. Missing jobs, skipped checks, another run or attempt and an unexpected skip keep the tracker open. The last-day failure hold still applies.","inputs":["docs/guides/testing.md","scripts/__tests__/scheduled-failure-reporting.test.ts"]}
+  ]
+}

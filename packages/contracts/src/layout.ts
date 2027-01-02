@@ -1,5 +1,4 @@
 import type { AgentId } from './agent-identity.js';
-import type { PersonalBoardDefinition } from './personal-board.js';
 import { isPrincipalRef, type PrincipalRef } from './principal.js';
 
 /**
@@ -59,7 +58,7 @@ export type LayoutOwner =
   | { kind: 'principal'; principal: PrincipalRef }
   | { kind: 'instance' };
 
-/** The Project a layout looks at. Absence on a personal record remains a Board/template. */
+/** The Project a layout looks at. Personal Layouts can also stand alone. */
 export interface LayoutSubject {
   kind: 'project';
   projectSlug: string;
@@ -607,6 +606,8 @@ export interface LayoutPresentationReadFields {
 }
 
 export interface LayoutMetadata {
+  /** Personal list response only. Moving this Layout to a Project is refused. */
+  personalOnly?: true;
   origin?: LayoutConfig['origin'];
   subject?: LayoutSubject;
   id: string;
@@ -845,7 +846,6 @@ export interface LayoutDefinition {
   primary?: LayoutPrimary;
   presentation?: LayoutPresentation;
   drillIns?: readonly string[];
-  dashboard?: PersonalBoardDefinition;
   name: string;
   slug: string;
   icon?: string;

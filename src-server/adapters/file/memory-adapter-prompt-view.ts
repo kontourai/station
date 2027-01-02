@@ -147,21 +147,24 @@ function carriesEveryPart(later: unknown, earlier: unknown): boolean {
   return earlierParts.every((value) => {
     // An unreadable part has no fields to compare, only its own bytes.
     const part = (value ?? {}) as StoredPart;
-    const serialized = JSON.stringify(value);
+    // Repeated text and pending calls usually match without serializing either part.
+    let serialized: string | undefined;
     for (let index = from; index < laterParts.length; index++) {
       const candidate = (laterParts[index] ?? {}) as StoredPart;
-      const carried =
+      const carriesUpdate =
         (isPendingToolPart(part) && candidate.toolCallId === part.toolCallId) ||
         ((part.type === 'text' || part.type === 'reasoning') &&
           candidate.type === part.type &&
           typeof part.text === 'string' &&
           typeof candidate.text === 'string' &&
-          candidate.text.startsWith(part.text)) ||
-        JSON.stringify(laterParts[index]) === serialized;
-      if (carried) {
-        from = index + 1;
-        return true;
+          (candidate.text === part.text ||
+            candidate.text.startsWith(part.text)));
+      if (!carriesUpdate) {
+        serialized ??= JSON.stringify(value);
+        if (JSON.stringify(laterParts[index]) !== serialized) continue;
       }
+      from = index + 1;
+      return true;
     }
     return false;
   });

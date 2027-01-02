@@ -1,0 +1,7 @@
+{
+  "revision": "bcfce5486ca627d505d2aadf3615a34c1554b80c",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified the documented hidden-window fixture on both launches of the packaged macOS shell. Home, route state, metadata, key identity and removal are still checked on the real WebView and Keychain.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}
