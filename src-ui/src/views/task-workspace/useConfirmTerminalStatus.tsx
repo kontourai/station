@@ -4,8 +4,9 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 const copy = {
   done: {
     title: 'Mark this Task done?',
-    message:
-      "A done Task can't be moved back. Its chats, files and pull requests are kept.",
+    // A done Task can be resumed for a while on a personal Station (Resume
+    // on its page), so this says only what is certain everywhere.
+    message: 'Its chats, files and pull requests are kept.',
     confirmLabel: 'Mark done',
     cancelLabel: 'Not now',
   },

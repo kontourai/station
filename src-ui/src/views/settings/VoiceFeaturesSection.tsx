@@ -1,6 +1,5 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
-import { InlineLink } from '../../components/InlineLink';
 import { MicGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageRow } from '../../components/PageRow';
@@ -49,7 +48,7 @@ function VoiceToggle({
   );
 }
 
-function ReadAloud({ stationVoice }: { stationVoice: boolean }) {
+function ReadAloud() {
   const voice = useVoiceProviderContext();
   const row = settingsRow('text-to-speech');
   const { activeTTS, playbackChoice, stationName } = voice;
@@ -76,7 +75,7 @@ function ReadAloud({ stationVoice }: { stationVoice: boolean }) {
         </p>
       </div>
       <div className="content-stack">
-        {stationVoice && <VoicePreferences />}
+        <VoicePreferences />
         <VoiceToggle
           catalogId="tts-readback"
           feature="ttsReadbackEnabled"
@@ -87,11 +86,9 @@ function ReadAloud({ stationVoice }: { stationVoice: boolean }) {
   );
 }
 
-export function VoiceFeaturesSection({
-  stationVoice = false,
-}: {
-  stationVoice?: boolean;
-} = {}) {
+// Station Voice graduated on 2026-12-21: its preferences and Talk are always
+// offered.
+export function VoiceFeaturesSection() {
   const voice = useVoiceProviderContext();
   return (
     <SettingsSection icon={<MicGlyph />} title="Voice" id="section-voice">
@@ -105,42 +102,22 @@ export function VoiceFeaturesSection({
           <div className="voice-provider-section__hint">
             Using a dictation app? Focus the chat input and use its shortcut.
           </div>
-          {!stationVoice && voice.localSpeech === 'on' && (
-            <InlineLink
-              to="/customize/providers"
-              className="button button--secondary"
-            >
-              Manage speech services
-            </InlineLink>
-          )}
         </div>
         <div {...settingsRow('voice-tests')} tabIndex={-1}>
           <VoiceDiagnostics />
         </div>
       </PageSectionGroup>
 
-      <ReadAloud stationVoice={stationVoice} />
+      <ReadAloud />
 
       <PageSectionGroup title={settingsRow('talk').title}>
         <div {...settingsRow('talk')} tabIndex={-1}>
           <PageRow
             label="Talk with an agent in a chat"
             description={
-              !stationVoice
-                ? 'Talk is part of the Station Voice preview, which is off.'
-                : voice.activeSTT && voice.activeTTS
-                  ? 'You review your words before sending, unless you allow automatic sending for one call.'
-                  : 'Choose a service for both Dictation and Read aloud first.'
-            }
-            control={
-              stationVoice ? undefined : (
-                <InlineLink
-                  to="/settings?view=feature-previews&highlight=feature-previews"
-                  className="button button--secondary"
-                >
-                  Feature previews
-                </InlineLink>
-              )
+              voice.activeSTT && voice.activeTTS
+                ? 'You review your words before sending, unless you allow automatic sending for one call.'
+                : 'Choose a service for both Dictation and Read aloud first.'
             }
           />
         </div>

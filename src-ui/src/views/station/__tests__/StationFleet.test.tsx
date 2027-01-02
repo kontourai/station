@@ -20,7 +20,6 @@ import {
   chromiumRequired,
   resolveCssImports,
 } from '../../../../../tests/helpers/css-cascade-fixture';
-import { APP_DESTINATION_REGISTRY } from '../../../app-shell/destination-registry';
 import { resolveViewFromPath } from '../../../app-shell/routing';
 import { openUpdates } from '../../../components/updates/updatesEvents';
 import { setStreamConnectionState } from '../../../hooks/orchestration/streamConnectionState';
@@ -39,8 +38,6 @@ const remoteVps = {
 const state = vi.hoisted(() => ({
   extraProfiles: 0,
   duplicateName: false,
-  enabled: false,
-  catalogPending: false,
   operator: true,
   reobserve: vi.fn(),
   unverified: false,
@@ -123,11 +120,7 @@ vi.mock('@kontourai/station-sdk', async (original) => {
   const sessions = [{ hasActiveTurn: true, status: 'running' }];
   return {
     ...sdk,
-    useFeaturePreviewsQuery: () => ({
-      data: state.catalogPending
-        ? undefined
-        : [{ id: 'station-fleet-dashboard', enabled: state.enabled }],
-    }),
+    useFeaturePreviewsQuery: () => ({ data: [] }),
     useSystemStatusForApiBaseQuery: state.status,
     usePairedDevicesQuery: () =>
       result([
@@ -287,8 +280,6 @@ beforeEach(() => {
   consumePendingConnectionsModal();
   state.extraProfiles = 0;
   state.duplicateName = false;
-  state.enabled = false;
-  state.catalogPending = false;
   state.operator = true;
   state.canReview = false;
   state.unverified = false;
@@ -505,7 +496,6 @@ function activateHostDevice() {
 }
 
 test('Station and Fleet skip ineligible reads and recover when the credential changes', async () => {
-  state.enabled = true;
   const view = renderRoute('/station');
   await screen.findByText('Check connections, task access and activity.');
   expect(state.offer).not.toHaveBeenCalled();
@@ -536,7 +526,6 @@ test('Station and Fleet skip ineligible reads and recover when the credential ch
 
 test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
   activateHostDevice();
-  state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
   expect(screen.getByText('1 of 3 active')).toBeTruthy();
@@ -558,7 +547,6 @@ test('Fleet displays busy slots and saves a reversible pause with the reviewed r
 
 test('only clearing a capacity limit can remove it, even after an incomplete number', async () => {
   activateHostDevice();
-  state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
   const input = screen.getByLabelText('Simultaneous tasks');
@@ -584,7 +572,6 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
 
 test('a quick capacity save keeps the hint visible without flashing Saving', async () => {
   activateHostDevice();
-  state.enabled = true;
   let finish = () => {};
   const pending = new Promise<void>((resolve) => {
     finish = resolve;
@@ -626,7 +613,6 @@ test.each([true, false])(
   'a lost capacity answer across restart changes the limit once (saved before restart: %s)',
   async (landed) => {
     activateHostDevice();
-    state.enabled = true;
     const { apiBase } = state.scope;
     setStreamConnectionState(apiBase, 'caught-up');
     const readBootId = vi.fn(async () => 'after');
@@ -678,7 +664,6 @@ test.each([true, false])(
 
 test('a stale read after restart resends the original revision and changes capacity only once', async () => {
   activateHostDevice();
-  state.enabled = true;
   const { apiBase } = state.scope;
   setStreamConnectionState(apiBase, 'caught-up');
   const readBootId = vi.fn(async () => 'after');
@@ -729,7 +714,6 @@ test('a stale read after restart resends the original revision and changes capac
 
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
   activateHostDevice();
-  state.enabled = true;
   let current = capacity();
   state.capacity.mockImplementation(async (init: RequestInit) => {
     if (init.method === 'PUT') {
@@ -776,55 +760,9 @@ function expectHiddenReadings(
   for (const term of terms) expect(card.queryByText(term)).toBeNull();
 }
 
-test('a direct Fleet URL waits for the preview catalog and replaces the route when disabled', () => {
-  state.catalogPending = true;
-  const view = renderRoute('/station/fleet');
-  expect(
-    screen.getByRole('status', { name: 'Loading Station Fleet' }),
-  ).toBeTruthy();
-  expect(screen.queryByText('Connect a device')).toBeNull();
-  expect(state.navigate).not.toHaveBeenCalled();
-  expect(state.posture).not.toHaveBeenCalled();
-  expect(
-    screen.getByRole('link', { name: 'Overview' }).hasAttribute('aria-current'),
-  ).toBe(false);
-
-  state.catalogPending = false;
-  view.go('/station/fleet');
-  expect(state.navigate).toHaveBeenCalledWith('/station', undefined, {
-    replace: true,
-  });
-  view.go('/station');
-  expect(
-    screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
-  ).toBe('page');
-  expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
-  expect(screen.queryByRole('region', { name: 'Execution hosts' })).toBeNull();
-  expect(
-    within(screen.getByRole('navigation', { name: 'Station' })).getByRole(
-      'link',
-      { name: /Devices with access/ },
-    ),
-  ).toBeTruthy();
-  expect(state.posture).not.toHaveBeenCalled();
-  expect(
-    APP_DESTINATION_REGISTRY.getPalette().some(
-      ({ id }) => id === 'station-fleet',
-    ),
-  ).toBe(false);
-
-  state.phone = true;
-  view.go('/station');
-  expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
-  expect(
-    screen.getByRole('link', { name: /Devices with access/ }),
-  ).toBeTruthy();
-});
-
 test.each(['/station/other-stations', '/station/fleet'])(
   '%s opens task setup for the current Station without asking for device access',
   async (path) => {
-    state.enabled = path === '/station/fleet';
     state.phone = true;
     state.peerFetch.mockImplementation(async () =>
       Response.json({ success: true, data: [] }),
@@ -900,7 +838,6 @@ test('Other Stations explains a changed identity and never assumes an older host
       ],
     }),
   );
-  state.enabled = true;
   const view = renderRoute('/station/other-stations');
   await screen.findByText(/a different Station answers/);
   expect(screen.getByText('Not checked')).toBeTruthy();
@@ -915,7 +852,6 @@ test('Other Stations explains a changed identity and never assumes an older host
 });
 
 test('a fresh direct check updates the shared inventory while task access stays independent', async () => {
-  state.enabled = true;
   let release!: () => void;
   const hold = new Promise<void>((resolve) => {
     release = resolve;
@@ -979,7 +915,6 @@ test.each([
 ] as const)(
   'Fleet keeps the saved status on a %s check refusal with %s',
   async (status, message, code) => {
-    state.enabled = true;
     state.checkPeer.mockResolvedValueOnce(
       code
         ? Response.json({ success: false, code, error: 'disabled' }, { status })
@@ -1031,7 +966,6 @@ test('Other Stations retries a failed inventory read and stops offering setup wh
 });
 
 test('a local sign-in can request review from Fleet and Other Stations without gaining the terminal controls', async () => {
-  state.enabled = true;
   state.operator = false;
   state.scopes = ['access:manage'];
   state.canReview = true;
@@ -1067,11 +1001,11 @@ test('Other Stations hides cached setup and peers after losing owner access', as
 });
 
 test('Fleet separates model access from reported activity and drops stale readings for offline hosts', async () => {
-  state.enabled = true;
   const view = renderRoute('/station');
-  const fleetLink = within(
+  // Fleet is listed once the paired Stations have been read.
+  const fleetLink = await within(
     screen.getByRole('navigation', { name: 'Station' }),
-  ).getByRole('link', { name: 'Fleet' });
+  ).findByRole('link', { name: 'Fleet' });
   fireEvent.click(fleetLink);
   expect(state.navigate).toHaveBeenCalledWith('/station/fleet');
   view.go(fleetLink.getAttribute('href')!);
@@ -1226,7 +1160,6 @@ const machineLoad = {
 };
 
 test('This Station leads with how it is coping, in place of the older readings', async () => {
-  state.enabled = true;
   state.posture.mockReturnValue(
     result({
       kind: 'critical',
@@ -1252,7 +1185,6 @@ test('This Station leads with how it is coping, in place of the older readings',
 });
 
 test('a paired machine shows the load its owner shares, asked only of a reachable peer', async () => {
-  state.enabled = true;
   state.peerLoad.mockImplementation(async () =>
     Response.json({
       success: true,
@@ -1279,7 +1211,6 @@ test('a paired machine shows the load its owner shares, asked only of a reachabl
 });
 
 test('a paired machine that shares nothing says how to change that, only in its details', async () => {
-  state.enabled = true;
   renderRoute('/station/fleet');
   const card = within(
     await screen.findByRole('article', { name: 'Linux Studio' }),
@@ -1292,7 +1223,6 @@ test('a paired machine that shares nothing says how to change that, only in its 
 });
 
 test('an older Station answers the load read with 404, and the card stays as it was', async () => {
-  state.enabled = true;
   state.peerLoad.mockImplementation(
     async () => new Response('', { status: 404 }),
   );
@@ -1307,7 +1237,6 @@ test('an older Station answers the load read with 404, and the card stays as it 
 });
 
 test('the receiver distinguishes incoming grants from return routes, with effective permissions only', async () => {
-  state.enabled = true;
   const view = renderRoute('/station/fleet');
   const incoming = within(
     await screen.findByRole('region', { name: 'Incoming connections' }),
@@ -1331,7 +1260,6 @@ test('the receiver distinguishes incoming grants from return routes, with effect
 });
 
 test('graph actions follow the selected direction without granting access or changing Stations', async () => {
-  state.enabled = true;
   state.checkPeer.mockImplementationOnce(async () => {
     state.offlinePeer = 'online';
     return Response.json({
@@ -1417,7 +1345,6 @@ test('graph actions follow the selected direction without granting access or cha
 });
 
 test('the map folds verified device routes into one host and starts separate task approval on the sender', async () => {
-  state.enabled = true;
   renderRoute('/station/fleet');
   const graph = within(
     await screen.findByRole('region', { name: 'Station connections' }),
@@ -1468,7 +1395,6 @@ test('the map folds verified device routes into one host and starts separate tas
 });
 
 test('the sender offers verified destinations beyond the visible machines even while searching', async () => {
-  state.enabled = true;
   state.extraProfiles = 9;
   renderRoute('/station/fleet');
   const graph = within(
@@ -1493,7 +1419,6 @@ test('the sender offers verified destinations beyond the visible machines even w
 });
 
 test('same-name Stations stay distinct in the chooser and in task setup', async () => {
-  state.enabled = true;
   state.duplicateName = true;
   renderRoute('/station/fleet');
   const graph = within(
@@ -1522,7 +1447,6 @@ test('same-name Stations stay distinct in the chooser and in task setup', async 
 });
 
 test('an offline sender cannot start setup through a saved device route', async () => {
-  state.enabled = true;
   state.health = 'disconnected';
   renderRoute('/station/fleet');
   const graph = within(
@@ -1539,7 +1463,6 @@ test('an offline sender cannot start setup through a saved device route', async 
 });
 
 test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
-  state.enabled = true;
   renderRoute('/station/fleet');
   const map = within(
     await screen.findByRole('region', { name: 'Station connections' }),
@@ -1581,7 +1504,6 @@ test('the connection map moves focus to a host without switching Stations or tre
 });
 
 test('This Station stops showing cached activity when the connection drops', async () => {
-  state.enabled = true;
   const view = renderRoute('/station/fleet');
   const card = await findThisStation();
   await card.findByRole('button', { name: 'Project preview' });
@@ -1607,7 +1529,6 @@ test('This Station stops showing cached activity when the connection drops', asy
 test.each([0, -1, 2048, 0.5])(
   'Fleet distinguishes a full drive from invalid free space (%s)',
   async (availableBytes) => {
-    state.enabled = true;
     state.posture.mockReturnValue(
       result({
         kind: 'unavailable',
@@ -1622,7 +1543,6 @@ test.each([0, -1, 2048, 0.5])(
 );
 
 test('This Station hides unavailable readings and empty engine sections, keeping activity and device refresh', async () => {
-  state.enabled = true;
   state.posture.mockReturnValue(result({ kind: 'unavailable' }));
   const refetch = vi.fn();
   state.mobile.mockReturnValue({
@@ -1662,7 +1582,6 @@ test('This Station hides unavailable readings and empty engine sections, keeping
 test.each(['query timestamp', 'server sample age'] as const)(
   'This Station stops showing readings past the freshness limit by %s',
   async (source) => {
-    state.enabled = true;
     const view = renderRoute('/station/fleet');
     const card = await findThisStation();
     expect(card.getByRole('meter', { name: 'CPU' })).toBeTruthy();
@@ -1704,7 +1623,6 @@ test('switching people on one Station hides the previous inventory before the ne
 });
 
 test('a phone with inventory access can reach device setup without gaining task enrollment rights', async () => {
-  state.enabled = true;
   state.phone = true;
   state.operator = false;
   state.scopes = ['access:manage'];
@@ -1735,7 +1653,6 @@ test('a phone with inventory access can reach device setup without gaining task 
 });
 
 test('a non-owner sees the owner-only note without making a peer credentials request', async () => {
-  state.enabled = true;
   state.operator = false;
   state.posture.mockReturnValue(result({ kind: 'healthy', resources: {} }));
   renderRoute('/station/fleet');
@@ -1749,7 +1666,6 @@ test('a non-owner sees the owner-only note without making a peer credentials req
 });
 
 test('a forbidden peer inventory shows the owner-only note without a retry', async () => {
-  state.enabled = true;
   state.peerFetch.mockImplementation(async () => peerForbidden());
   renderRoute('/station/fleet');
 
@@ -1759,7 +1675,6 @@ test('a forbidden peer inventory shows the owner-only note without a retry', asy
 });
 
 test('browser and device launch failures update the mounted status messages', async () => {
-  state.enabled = true;
   state.openBrowser.mockReturnValue({ ok: false });
   state.openDevice.mockReturnValue({ ok: false });
   renderRoute('/station/fleet');
@@ -1786,13 +1701,11 @@ if (chromiumRequired() && !browserAvailable)
 test.skipIf(!browserAvailable)(
   'Fleet stacks cards on a phone and lays them out side by side on a wide screen',
   async () => {
-    state.enabled = true;
     state.phone = true;
     activateHostDevice();
     const view = renderRoute('/station');
-    const fleetLink = screen.getByRole('link', {
-      name: 'Fleet',
-    });
+    // Fleet is listed once the paired Stations have been read.
+    const fleetLink = await screen.findByRole('link', { name: 'Fleet' });
     expect(
       screen.getByRole('link', { name: /Devices with access/ }),
     ).toBeTruthy();

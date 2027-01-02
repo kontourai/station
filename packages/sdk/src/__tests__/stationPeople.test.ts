@@ -10,6 +10,7 @@ vi.mock('../client/http', async (importOriginal) => ({
 
 import { StationRequestTimeoutError } from '../client/request-deadline';
 import {
+  fetchStationPeople,
   isOperatorCredentialRequired,
   isStationAccessUnavailable,
   mintOwnAccessToken,
@@ -27,6 +28,21 @@ import {
  */
 describe('Station people and token refusals (#3557)', () => {
   beforeEach(() => authenticatedFetchMock.mockReset());
+
+  it('reads the person and role from the selected Station and account', async () => {
+    const requestScope = {
+      apiBase: 'https://station.test',
+      authorityKey: 'second',
+    };
+    authenticatedFetchMock.mockResolvedValue(Response.json({ people: [] }));
+    await expect(fetchStationPeople(undefined, requestScope)).resolves.toEqual(
+      [],
+    );
+    expect(authenticatedFetchMock).toHaveBeenCalledWith(
+      'https://station.test/api/pairing/people',
+      { requestScope },
+    );
+  });
 
   it.each([
     [

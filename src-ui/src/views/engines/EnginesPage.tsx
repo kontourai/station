@@ -210,6 +210,7 @@ function engineFacts(row: EngineRowModel): string {
       .filter(Boolean)
       .join(' · ');
   return [
+    row.reason,
     row.models ? countWords(row.models, 'model') : null,
     row.features
       ? `${row.features.have} of ${row.features.total} features`

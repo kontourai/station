@@ -1,0 +1,9 @@
+{
+  "revision": "3ca8482ff2b2e9750458b725e41ddde9e5b1005c",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked conversation acknowledgements for recent and older clients. The route validates an object before reading the timestamp and optional read version. Invalid timestamps and malformed versions still return 400 before a marker is written. The chat and getting-started workflow is unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked conversation acknowledgements for recent and older clients. The route validates an object before reading the timestamp and optional read version. Invalid timestamps and malformed versions still return 400 before a marker is written. The chat and getting-started workflow is unchanged.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

@@ -10,17 +10,13 @@ import {
   parseProjectRoomNoteInput,
   parseProjectRoomReactionInput,
 } from '@kontourai/station-contracts/project-room';
-import {
-  PROJECT_ROOM_COORDINATOR_LIMITS,
-  PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
-} from '@kontourai/station-contracts/project-room-coordinator';
+import { PROJECT_ROOM_COORDINATOR_LIMITS } from '@kontourai/station-contracts/project-room-coordinator';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
   ProjectIdentityNotPreparedError,
   ProjectNotFoundError,
 } from '../../domain/project-file-transactions.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   isProjectAccessUnanswered,
   recheckProjectAccess,
@@ -95,8 +91,6 @@ export interface ProjectRoomAgentRoutes {
 }
 /** What the `#general` coordinator routes need from the runtime. */
 export interface ProjectRoomCoordinatorRoutes {
-  /** The `project-room-coordinator` preview, read per request. */
-  enabled(): boolean;
   service: Pick<
     ProjectRoomCoordinator,
     'view' | 'start' | 'sweep' | 'proposeAnswer' | 'workFacts'
@@ -111,7 +105,6 @@ export interface ProjectRoomCoordinatorRoutes {
   /** Post as the coordinator under the request's current authority. */
   post(authority: ProjectRoomAgentAuthority, text: string): string;
 }
-const COORDINATOR_PREVIEW_LABEL = 'Coordinator in #general';
 /**
  * Room routes are registered twice, with literal paths the pairing-scope leaf
  * scan can read: under `/:slug/room` for the Project's default channel
@@ -164,8 +157,6 @@ export function createProjectRoomRoutes(
         !isProjectAccessUnanswered(error)
       )
         return c.json({ error: { code: 'project_room_access_changed' } }, 403);
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
       if (
         error instanceof WorkFactsChanged ||
         (error instanceof CoordinatorRefusal && error.code === 'conflict')
@@ -326,11 +317,6 @@ export function createProjectRoomRoutes(
     const coordinator = agents.coordinator;
     if (coordinator) {
       const general = (authority: ProjectRoomAgentAuthority) => {
-        if (!coordinator.enabled())
-          throw new FeaturePreviewDisabledError(
-            PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
-            COORDINATOR_PREVIEW_LABEL,
-          );
         const roomId = coordinator.roomId(authority.scope);
         if (!roomId) throw new ProjectRoomRefusal('not_found');
         return roomId;

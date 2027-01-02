@@ -2,14 +2,13 @@
  * The tracker against a scripted service: it polls only while a client is
  * reading the task, on the interval after success, with doubling backoff to
  * the ceiling after vendor failures and the vendor's wait after a rate
- * limit, holds a task while the preview or policy is off, and stops for
+ * limit, holds a task while the policy is off, and stops for
  * everything else: a refusal only a person can fix, a store failure, and an
  * unexpected error.
  */
 import type { RemoteTaskPolling } from '@kontourai/station-contracts/remote-task-engine';
 import { describe, expect, test } from 'vitest';
 import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewDisabledError } from '../../feature-previews/feature-preview-refusal.js';
 import { RemoteTaskError } from '../remote-task-error.js';
 import type { RemoteTaskSyncResult } from '../service.js';
 import { RemoteTaskTracker } from '../tracker.js';
@@ -140,18 +139,12 @@ describe('RemoteTaskTracker', () => {
     expect(t.pending()).toEqual([60_000]);
   });
 
-  test('a preview or policy refusal holds the task and retries; turning it on resumes', async () => {
+  test('a policy refusal holds the task and retries; allowing it resumes', async () => {
     const t = setup([
-      new FeaturePreviewDisabledError(
-        'remote-task-engines',
-        'Remote task engines',
-      ),
       new RemoteTaskError('remote-task-policy-refused', 'managed', 403),
       'ok',
     ]);
     t.tracker.noteInterest('c', 'task');
-    await t.fire();
-    expect(t.pending()).toEqual([60_000]);
     await t.fire();
     expect(t.pending()).toEqual([60_000]);
     await t.fire();

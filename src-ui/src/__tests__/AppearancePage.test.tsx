@@ -11,6 +11,8 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
+import { LocaleProvider } from '../i18n/LocaleContext';
+import { messageFormatter, UiMessages } from '../i18n/UiMessages';
 import {
   bindColorThemeToSettings,
   COLOR_THEME_ACCENT_ATTRIBUTE,
@@ -33,7 +35,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 vi.mock('../hooks/useAppearanceStudioEnabled', () => ({
   useAppearancePreviews: () => ({
     studioEnabled: false,
-    notificationInboxEnabled: true,
   }),
 }));
 
@@ -119,6 +120,38 @@ afterEach(() => {
 });
 
 describe('Appearance page', () => {
+  test('changes the language on this device without enabling Developer tools', async () => {
+    const view = render(
+      <LocaleProvider>
+        <KeyboardShortcutsProvider>
+          <AppearancePage />
+        </KeyboardShortcutsProvider>
+      </LocaleProvider>,
+    );
+    const picker = screen.getByRole('button', { name: 'Language, English' });
+    expect(deviceSettingsStore.get('developerToolsEnabled')).toBe(false);
+    fireEvent.keyDown(picker, { key: 'ArrowDown' });
+    const option = await screen.findByRole('menuitemradio', {
+      name: 'العربية',
+    });
+    expect(option.lang).toBe('ar');
+    fireEvent.click(option);
+    expect(deviceSettingsStore.get('experimentalLanguage')).toBe('ar');
+    const arabic = await screen.findByRole('button', {
+      name: 'اللغة, العربية',
+    });
+    expect(document.documentElement.dir).toBe('rtl');
+    fireEvent.click(arabic);
+    fireEvent.click(
+      await screen.findByRole('menuitemradio', { name: 'English' }),
+    );
+    expect(document.documentElement.dir).toBe('ltr');
+    expect(
+      screen.getByRole('button', { name: 'Language, English' }),
+    ).toBeTruthy();
+    view.unmount();
+  });
+
   test.each(['accent', 'text', 'motion'])(
     'Settings opens the %s control with keyboard focus',
     (section) => {
@@ -136,6 +169,29 @@ describe('Appearance page', () => {
       }
     },
   );
+
+  test('translated option labels keep their settings values', () => {
+    const words = messageFormatter((source) => `[${source}]`, false);
+    render(
+      <UiMessages.Provider value={words}>
+        <KeyboardShortcutsProvider>
+          <AppearancePage />
+        </KeyboardShortcutsProvider>
+      </UiMessages.Provider>,
+    );
+    for (const [label, value] of [
+      ['Light', 'light'],
+      ['Compact', 'compact'],
+      ['Reduced', 'reduce'],
+      ['Wide', 'wide'],
+    ]) {
+      const button = screen.getByRole('radio', { name: `[${label}]` });
+      expect(button.getAttribute('value')).toBe(value);
+      fireEvent.click(button);
+      expect((button as HTMLInputElement).checked).toBe(true);
+    }
+    expect(deviceSettingsStore.getSnapshot().theme).toBe('light');
+  });
 
   test('lists every catalog theme as one radio group, Station selected by default', () => {
     renderPage();

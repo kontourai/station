@@ -1,0 +1,7 @@
+{
+  "revision": "f300282edc855ec8f6c889add65bbc5b83d95e6e",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Read the opening and These docs, and what they cannot do sections: they describe how the bundle is built, checked and served, not any single topic's wording. The bundle file changed only because it was regenerated after this branch's doc edits; npm run docs:mcp:check validates 142 topics against their sources.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

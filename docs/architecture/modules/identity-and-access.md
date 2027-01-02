@@ -77,7 +77,10 @@ invitation records its access decision privately at creation and permits one
 redemption before expiry or cancellation. A signed-in account or a Tailscale
 sign-in that Station hasn't confirmed as the operator's still requires a
 matching number and approval. The native consent broker still
-requires its distinct `local-grant` mint proof.
+requires the desktop approval authority: a `local-grant` credential, or,
+with the `pinnedLocalHost` setting on, a `desktop-host` credential on a
+request with a device proof. A `desktop-host` bearer alone does not hold it
+([device proofs](../../reference/api.md#device-proofs-and-local-host-administration-preview)).
 
 Explicit device administration is independent of operator identity.
 `EnvironmentSecurityService.authorizeCredential` admits `access:devices` only
@@ -98,7 +101,7 @@ same authenticated principal. See the [CLI reference](../../reference/cli.md#env
 and [threat model](../../security/remote-access-threat-model.md).
 
 [RoutePublications](../../../src-server/services/connections/route-publications.ts)
-owns the default-off `dynamic-route-publications` preview's live app/approval
+owns the default-off `dynamicRoutePublications` setting's live app/approval
 origin split and persisted operator override/legacy environment precedence.
 It reads existing host Serve mappings, not browser-provisioned infrastructure.
 LAN TXT `appOrigin` is an untrusted connection hint, not approval or saved-route
@@ -293,7 +296,7 @@ do not undo an external effect already invoked.
 
 `local-account-runtime.ts` composes the built-in username/password provider, private
 persistent signing authority and real Project enrollment eligibility. With the
-Member passkeys Feature Preview on, `local-account-passkeys.ts` adds member
+`memberPasskeys` setting on, `local-account-passkeys.ts` adds member
 passkeys through Better Auth's passkey plugin, with Station deciding the account
 for each ceremony; while it is off, `DeploymentAuthenticationService.describe()`
 withholds the passkey operations and the provider refuses them.
@@ -313,8 +316,7 @@ commits it after initialization, and rolls back
 an attempted change that never committed; a stored choice that fails to load starts the
 Station with sharing off. `account-sharing-origins.ts` derives the offered sign-in
 origins from UI ingress and UI-targeted Serve evidence, filtered by browser admission. `account-sharing-routes.ts`
-(`/api/operator/account-sharing`, operator only, `project-sharing-setting` Feature
-Preview) creates an action-bound consent transaction. Browsers review it on the
+(`/api/operator/account-sharing`, operator only) creates an action-bound consent transaction. Browsers review it on the
 separate consent origin; native apps use a host-held requester session and OS
 dialog over the main API connection. Approval validates and stages a change and
 asks the process supervisor for a handoff.

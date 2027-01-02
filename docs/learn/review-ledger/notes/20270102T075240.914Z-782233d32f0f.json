@@ -1,0 +1,7 @@
+{
+  "revision": "8b92f6b3c77e9ebfcb8a37af0b2098a7fcc4e8c5",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked FeaturePreviewsSection and the LocalAccountsSection caller. Offered previews still use searchable switches with saved-state feedback. Account setup uses Project sharing with local accounts under System. The former Show setup button had no remaining caller. Both Settings test suites passed.","inputs":["docs/user/settings.md","src-ui/src/views/settings/FeaturePreviewsSection.tsx"]}
+  ]
+}

@@ -139,11 +139,6 @@ const PROJECT_1_SESSIONS = [
 
 const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
-/** Whether the `session-cli-reads` Feature Preview is on (read per request). */
-let personReadsPreviewOn = true;
-/** Whether the `milestone-feed` Feature Preview is on (read per request). */
-let milestoneFeedPreviewOn = true;
-
 describe('station-control Project activity, digest and read anchor (#3413)', () => {
   const closers: Array<() => Promise<void> | void> = [];
 
@@ -151,8 +146,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     vi.restoreAllMocks();
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
-    personReadsPreviewOn = true;
-    milestoneFeedPreviewOn = true;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -590,15 +583,11 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
-        bind: (definition: { id: string }) => ({
+        // Graduated previews keep a catalog entry for older clients.
+        keepGraduated: () => {},
+        bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            (
-              definition.id === 'milestone-feed'
-                ? milestoneFeedPreviewOn
-                : personReadsPreviewOn
-            )
-              ? branches.enabled()
-              : branches.disabled(),
+            branches.enabled(),
         }),
       },
       orchestrationEventStore: store,
@@ -622,7 +611,10 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         identifyDevice: () => undefined,
         canSharePersonalConversation: () => false,
         personalConversationOwnerIds: (id: string) => [id],
-        devicePairing: deepStub({ listDevices: () => [] }),
+        devicePairing: deepStub({
+          listDevices: () => [],
+          environmentId: () => 'here',
+        }),
       }),
     });
     Reflect.set(context as object, 'buildRuntimeContext', () => context);
@@ -2554,6 +2546,171 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(text(listed.body)).not.toContain('CAROL-SECRET');
     });
 
+    test('the current Station stamp admits local chats, never a peer, in discovery and personal review', async () => {
+      const { startSession, appendTurn, personRequest, p1 } = await world();
+      for (const environmentId of ['here', 'away']) {
+        const id = `stamped-${environmentId}`;
+        startSession(id, A, p1, { metadata: { environmentId } });
+        appendTurn(id, 1, { end: 'completed', prompt: 'Check the inbox' });
+      }
+      const engine = await connect(delegated('a-caller'));
+      const { body } = await engine.call('list_conversations', { limit: 50 });
+      expect(body.data.map((row: { id: string }) => row.id)).toContain(
+        'stamped-here',
+      );
+      expect(text(body)).not.toContain('stamped-away');
+      const page = await personRequest(
+        '/api/conversations?view=review&limit=50',
+      );
+      expect(page.body.data.items.map((row: { id: string }) => row.id)).toEqual(
+        expect.arrayContaining(['stamped-here', 'a-caller']),
+      );
+      expect(text(page.body)).not.toContain('stamped-away');
+      const share = await personRequest(
+        '/api/conversations/work-state?share=stamped-away&destination=stamped-here',
+      );
+      expect(share.body).toMatchObject({ data: { allowed: false } });
+    });
+
+    test('personal review scans past a block of peer chats without a query per small page', async () => {
+      const { startSession, appendTurn, personRequest, p1, orchestration } =
+        await world();
+      for (let n = 0; n < 30; n++) {
+        const id = `away-${n}`;
+        startSession(id, A, p1, { metadata: { environmentId: 'away' } });
+        appendTurn(id, 1, { end: 'completed', prompt: 'Remote' });
+      }
+      const reads = vi.spyOn(orchestration, 'listConversationHistoryPage');
+      const path = '/api/conversations?view=review&limit=2';
+      const first = await personRequest(path);
+      expect(first.body.data.items).toHaveLength(2);
+      expect(text(first.body)).not.toContain('away-');
+      expect(reads).toHaveBeenCalledTimes(2);
+      const second = await personRequest(
+        `${path}&cursor=${encodeURIComponent(first.body.data.nextCursor)}`,
+      );
+      expect(second.body.data.items).toHaveLength(2);
+      const items = [...first.body.data.items, ...second.body.data.items];
+      expect(new Set(items.map((row) => row.id)).size).toBe(4);
+      expect(text(second.body)).not.toContain('away-');
+    });
+
+    test('personal review returns only open private chat titles and refuses Station Control callers', async () => {
+      const { personRequest, asTool, tool } = await world();
+      const path = '/api/conversations?view=review&limit=2';
+      const read = async () => {
+        const names: string[] = [];
+        let cursor = '';
+        for (let i = 0; i < 30; i++) {
+          const page = await personRequest(path + cursor);
+          expect(page.status, text(page.body)).toBe(200);
+          expect(page.body.data.view).toBe('review');
+          for (const row of page.body.data.items) {
+            expect(
+              Object.keys(row).filter(
+                (key) =>
+                  !['id', 'title', 'updatedAt', 'projectSlug'].includes(key),
+              ),
+            ).toEqual([]);
+            names.push(row.id);
+          }
+          if (!page.body.data.hasMore) return names;
+          expect(page.body.data.items).toHaveLength(2);
+          expect(page.body.data.nextCursor).toBeTruthy();
+          cursor = `&cursor=${encodeURIComponent(page.body.data.nextCursor)}`;
+        }
+        throw new Error('Review pagination did not end');
+      };
+      const invalid = Buffer.from(JSON.stringify({ runtime: 'bad' })).toString(
+        'base64url',
+      );
+      expect((await personRequest(`${path}&cursor=${invalid}`)).status).toBe(
+        400,
+      );
+      const before = await read();
+      expect(before).toEqual(
+        expect.arrayContaining(['a-peer', 'a-other-project', 'a-caller']),
+      );
+      expect(new Set(before).size).toBe(before.length);
+      expect(before).not.toContain('a-store-chat');
+      expect(before).not.toContain('carol-p1');
+      expect(await asTool(bound('a-caller'), path)).toMatchObject({
+        success: false,
+      });
+      expect(
+        (
+          await tool(bound('a-caller'), 'settle_conversation', {
+            conversationId: 'a-other-project',
+            settled: true,
+          })
+        ).body,
+      ).toMatchObject({ success: true });
+      expect(await read()).toEqual(
+        before.filter((id) => id !== 'a-other-project'),
+      );
+    });
+
+    test('chat discovery pages only the owner’s summaries and separates transcript and Inbox access', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const first = await engine.call('list_conversations', {});
+      expect(first.body, text(first)).toMatchObject({
+        success: true,
+        currentChat: { id: 'a-caller', projectSlug: 'project-1' },
+        sources: ['runtime', 'store'],
+      });
+      const seen = new Set<string>();
+      let query: Record<string, unknown> = { limit: 2 };
+      for (let page = 0; page < 50; page++) {
+        const { body } = await engine.call('list_conversations', query);
+        expect(text(body)).not.toMatch(
+          /CAROL-SECRET|carol-p1|carol-store-chat|messageCount|forkProvenance|workingDirectory|provider/,
+        );
+        for (const row of body.data) {
+          expect(seen.has(row.id)).toBe(false);
+          seen.add(row.id);
+          if (row.id === 'a-peer') expect(row.canRead).toBe(true);
+          if (row.id === 'a-other-project') expect(row.canRead).toBe(false);
+        }
+        if (!body.hasMore) {
+          expect(body.coverage).toBe('complete');
+          break;
+        }
+        expect(body.data).toHaveLength(2);
+        expect(body.coverage).toBe('partial');
+        expect(body.next).toEqual({ limit: 2, cursor: body.nextCursor });
+        query = body.next;
+      }
+      expect([...seen]).toEqual(
+        expect.arrayContaining([
+          'a-peer',
+          'a-caller',
+          'a-other-project',
+          'a-store-chat',
+        ]),
+      );
+      expect(
+        (
+          await engine.call('settle_conversation', {
+            conversationId: 'a-other-project',
+            settled: true,
+          })
+        ).body,
+      ).toMatchObject({ success: true });
+      expect(
+        (
+          await engine.call('list_conversations', {
+            inboxState: 'settled',
+            limit: 1,
+          })
+        ).body,
+      ).toMatchObject({
+        data: [{ id: 'a-other-project', canRead: false, canSettle: true }],
+        hasMore: false,
+        coverage: 'complete',
+      });
+    });
+
     test('read_conversation: its own Project’s conversation, not another Project’s or another person’s', async () => {
       await world();
       const engine = await connect(delegated('a-caller'));
@@ -2822,20 +2979,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       // The control: the scope really is unreadable, not merely global.
       expect(ids(agent.body)).toContain('a-global');
       expect(ids(agent.body)).not.toContain('a-gone');
-    });
-
-    test('off, the preview refuses both leaves with its typed answer', async () => {
-      const { personRequest } = await setup();
-      personReadsPreviewOn = false;
-      for (const path of [`${PERSON}/activity`, `${PERSON}/a-peer/digest`]) {
-        const refused = await personRequest(path);
-        expect([path, refused.status, refused.body.code]).toEqual([
-          path,
-          404,
-          'feature_preview_disabled',
-        ]);
-        expect(refused.body.previewId).toBe('session-cli-reads');
-      }
     });
   });
   describe('the milestone feed (#5868)', () => {
@@ -3404,54 +3547,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         process.exitCode = undefined;
         output.mockRestore();
       }
-    });
-
-    test('with the preview off the route answers as any unknown path under its prefix does, the CLI says so in one line, and turning it on again reads on from the old cursor', async () => {
-      const world = await setup({ closeRooms: true });
-      const { base, personRequest } = world;
-      const before = (await personRequest(`${FEED}/project-1`)).body.data
-        .cursor as string;
-      milestoneFeedPreviewOn = false;
-      happen(world);
-      const ask = async (path: string) => {
-        const response = await fetch(`${base}${path}`, {
-          headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
-        });
-        const { date: _date, ...headers } = Object.fromEntries(
-          response.headers.entries(),
-        );
-        return {
-          status: response.status,
-          text: await response.text(),
-          headers,
-        };
-      };
-      const unknown = await ask(`${FEED}/project-1/no-such-leaf`);
-      expect(unknown.status).toBe(404);
-      expect(unknown.headers['cache-control']).toBeUndefined();
-      for (const path of [
-        `${FEED}/project-1`,
-        `${FEED}/no-such-project?after=garbage&limit=0`,
-      ])
-        expect(await ask(path)).toEqual(unknown);
-      // The other preview's leaves are untouched by this one.
-      expect(
-        (await personRequest('/api/orchestration/session-reads/activity'))
-          .status,
-      ).toBe(200);
-      const error = await runCli([
-        'milestones',
-        '--project=project-1',
-        `--api-base=${base}`,
-        `--credential=${OPERATOR_CREDENTIAL}`,
-      ]).catch((caught: unknown) => caught);
-      expect(String((error as Error).message)).toMatch(
-        /does not serve the milestone feed/,
-      );
-      // On again: the record kept everything, so nothing was lost.
-      milestoneFeedPreviewOn = true;
-      const after = await personRequest(`${FEED}/project-1?after=${before}`);
-      expect(kindsOf(after)).toHaveLength(5);
     });
   });
 });

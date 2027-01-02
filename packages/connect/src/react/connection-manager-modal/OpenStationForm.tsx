@@ -1,5 +1,6 @@
 import { useId } from 'react';
 import { currentDeviceNoun } from '../../core/currentDevice';
+import { accessRequestNeedsOwnAddress } from '../../core/devicePairing';
 import { normalizeHostInput } from '../../core/hostInput';
 import {
   HttpConnectionConsent,
@@ -19,6 +20,7 @@ export interface OpenStationChoices {
 interface OpenStationFormProps {
   name: string;
   url: string;
+  packagedApp: boolean;
   onNameChange: (value: string) => void;
   onUrlChange: (value: string) => void;
   /** True while the host's compatibility is being checked before it is saved. */
@@ -64,15 +66,14 @@ function addressIsValid(address: string): boolean {
 
 /**
  * The page's form to open another Station: its address and the name this
- * device gives it, then what to allow. "Use it from this device" saves the
- * Station here and asks it for access; "let this Station send work to it" is a
- * separate consent that the Connect a Station dialog owns, so choosing it
- * hands over there with the address and both choices. Nothing here widens
- * access by itself.
+ * device gives it, then what to allow. A browser asks at the destination’s
+ * own address. The app can save it here and ask directly. The Connect a
+ * Station dialog handles peer setup, with the address and both choices.
  */
 export function OpenStationForm({
   name,
   url,
+  packagedApp,
   onNameChange,
   onUrlChange,
   checking,
@@ -95,8 +96,15 @@ export function OpenStationForm({
   const chosen = deviceSelected || (peerSetup !== undefined && peerSelected);
   const valid = addressIsValid(url);
   const disabled = !valid || !chosen || checking || !httpConsent.allowed;
+  // Use the same destination as the direct request panel, before saving
+  // or switching Stations. Peer setup has its own consent and handoff.
+  const askThere =
+    valid &&
+    deviceSelected &&
+    !(peerSetup && peerSelected) &&
+    accessRequestNeedsOwnAddress(httpConsent.origin, packagedApp);
   const submit = () => {
-    if (disabled) return;
+    if (disabled || askThere) return;
     if (peerSetup !== undefined && peerSelected)
       onSetUp({
         address: url.trim(),
@@ -155,8 +163,14 @@ export function OpenStationForm({
               Use {called} from this device
             </span>
             <span className="station-connect-choice__detail">
-              Saves it here. {calledAtStart} approves {currentDeviceNoun().noun}{' '}
-              first.
+              {askThere ? (
+                'Ask for access in a new tab at the Station’s own address. Use a code to add it here.'
+              ) : (
+                <>
+                  Saves it here. {calledAtStart} approves{' '}
+                  {currentDeviceNoun().noun} first.
+                </>
+              )}
             </span>
           </span>
         </label>
@@ -180,14 +194,29 @@ export function OpenStationForm({
         ) : null}
       </fieldset>
       <div className="station-connect-btn-row">
-        <button
-          type="button"
-          onClick={submit}
-          disabled={disabled}
-          className="station-connect-btn station-connect-btn--primary"
-        >
-          {checking ? 'Checking…' : 'Request access'}
-        </button>
+        {askThere && !disabled ? (
+          <a
+            href={httpConsent.origin}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            Open that address
+          </a>
+        ) : (
+          <button
+            type="button"
+            onClick={submit}
+            disabled={disabled}
+            className="station-connect-btn station-connect-btn--primary"
+          >
+            {checking
+              ? 'Checking…'
+              : askThere
+                ? 'Open that address'
+                : 'Request access'}
+          </button>
+        )}
       </div>
       <p className="station-connect-open__steps">
         Or connect with a code:{' '}

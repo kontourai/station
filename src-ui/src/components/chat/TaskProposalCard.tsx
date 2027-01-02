@@ -10,7 +10,7 @@ import {
   useQueryClient,
   useSessionRelationsQuery,
 } from '@kontourai/station-sdk';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
@@ -127,6 +127,7 @@ export function TaskProposalCard({
   conversationId?: string;
 }) {
   const create = useCreateTaskMutation();
+  // The host lists this graduated entry only where it serves issue import.
   const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
   const {
     relations,
@@ -157,14 +158,16 @@ export function TaskProposalCard({
   );
   // Its own buttons go when the card is answered, so focus follows the answer.
   const next = useRef<HTMLButtonElement>(null);
-  const answered = useRef(false);
-  useEffect(() => {
-    if (!answered.current) return;
-    answered.current = false;
-    next.current?.focus({ preventScroll: true });
+  const focusAfter = useRef<'created' | 'declined' | 'proposal' | null>(null);
+  const answer = taskId ? 'created' : declined ? 'declined' : 'proposal';
+  useLayoutEffect(() => {
+    const button = next.current;
+    if (focusAfter.current !== answer || !button || button.disabled) return;
+    focusAfter.current = null;
+    button.focus({ preventScroll: true });
   });
   function decline(value: boolean) {
-    answered.current = true;
+    focusAfter.current = value ? 'declined' : 'proposal';
     setTaskProposalDeclined(sessionId, turnId, value);
     setDeclined(value);
   }
@@ -192,7 +195,7 @@ export function TaskProposalCard({
           ? { githubIssueImport: true as const, workItemRef: issueRef }
           : {}),
       });
-      answered.current = true;
+      focusAfter.current = 'created';
       accepted(task.id);
       for (const [key, chat] of Object.entries(
         activeChatsStore.getSnapshot(),

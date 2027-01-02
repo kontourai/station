@@ -57,14 +57,9 @@ describe('peer credential routes (station#1123 slice 2)', () => {
       credential: 'original-opaque-credential',
     };
     const initial = await peers.upsert(input);
-    let enabled = true;
     let operator = true;
     let current = true;
     const review = new PeerEnrollmentReview(
-      {
-        select: (branches) =>
-          enabled ? branches.enabled() : branches.disabled(),
-      },
       new ConsentChannelService(),
       {
         credentialMintKind: () => undefined,
@@ -110,10 +105,6 @@ describe('peer credential routes (station#1123 slice 2)', () => {
     expect(await read()).toEqual(initial);
     expect((await remove(revision)).status).toBe(403);
     operator = true;
-    enabled = false;
-    expect(await read()).toEqual(initial);
-    expect((await remove(revision)).status).toBe(404);
-    enabled = true;
     current = false;
     expect((await remove(revision)).status).toBe(403);
     current = true;

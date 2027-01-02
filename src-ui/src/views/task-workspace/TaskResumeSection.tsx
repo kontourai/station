@@ -21,7 +21,6 @@ import { Dialog } from '../../components/Dialog';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { toastStore } from '../../contexts/ToastContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { dispatchTarget } from '../project-page/taskDispatch';
 import './TaskResumeSection.css';
@@ -43,17 +42,11 @@ function formatTime(value: string | undefined) {
 /**
  * #4554: an ended Task's header (when it ended, until when it can be
  * resumed, how many GitHub follow-ups were recorded since) and, for the
- * Station operator in person, **Resume**. Shown only with the `task-resume`
- * preview on; the host refuses everyone else.
+ * Station operator in person, **Resume**. The host refuses everyone else.
  */
 export function TaskResumeSection({ task }: { task: TaskRecord }) {
-  const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
-  if (
-    !flags.has('task-resume') ||
-    !scope ||
-    (task.status !== 'done' && task.status !== 'canceled')
-  )
+  if (!scope || (task.status !== 'done' && task.status !== 'canceled'))
     return null;
   return (
     <TaskResumeForScope
@@ -90,10 +83,14 @@ function TaskResumeForScope({
           signal,
         });
       } catch (error) {
-        // A refusal is an answer the header shows, not a failed read.
+        // A refusal is an answer, not a failed read: the header says who
+        // may resume, and a host that cannot resume (hosted, or an older
+        // one with its preview off) shows nothing.
         if (
           error instanceof TaskResumeError &&
           (error.code === 'task_resume_not_permitted' ||
+            (error.code === 'task_resume_unavailable' &&
+              error.status === 404) ||
             error.code === 'unsupported')
         )
           return { refused: error } as const;
@@ -104,6 +101,8 @@ function TaskResumeForScope({
   const data = view.data && 'refused' in view.data ? undefined : view.data;
   const refusedRead =
     view.data && 'refused' in view.data ? view.data.refused : undefined;
+  if (refusedRead && refusedRead.code !== 'task_resume_not_permitted')
+    return null;
   return (
     <section className="task-resume" aria-label="Task ended">
       <div className="task-resume__header">
@@ -147,9 +146,7 @@ function TaskResumeForScope({
         />
       ) : refusedRead ? (
         <p className="task-resume__note">
-          {refusedRead.code === 'unsupported'
-            ? 'This Station cannot resume Tasks. Updating Station is one way to get it.'
-            : taskResumeRefusalText('task_resume_not_permitted')}
+          {taskResumeRefusalText('task_resume_not_permitted')}
         </p>
       ) : data?.refusal ? (
         <div className="task-resume__actions">

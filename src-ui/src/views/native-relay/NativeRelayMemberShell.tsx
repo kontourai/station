@@ -24,7 +24,6 @@ import {
   useNavigation,
 } from '../../contexts/NavigationContext';
 import { ToastProvider } from '../../contexts/ToastContext';
-import { LocaleProvider } from '../../i18n/LocaleContext';
 import { RelayOperatorPanel } from '../connections-hub/RelayOperatorPanel';
 import { RelayRouteProfiles } from '../connections-hub/RelayRouteProfiles';
 import { MemberProjectPage } from '../project-page/MemberProjectPage';
@@ -420,16 +419,14 @@ export function NativeRelayMemberShell({
   onOtherOptions,
 }: NativeRelayMemberShellProps) {
   return (
-    <LocaleProvider>
-      <NavigationProvider>
-        <ToastProvider>
-          <KeyboardShortcutsProvider>
-            <div className="native-relay-member-shell native-relay-setup">
-              <NativeRelayMemberContent onOtherOptions={onOtherOptions} />
-            </div>
-          </KeyboardShortcutsProvider>
-        </ToastProvider>
-      </NavigationProvider>
-    </LocaleProvider>
+    <NavigationProvider>
+      <ToastProvider>
+        <KeyboardShortcutsProvider>
+          <div className="native-relay-member-shell native-relay-setup">
+            <NativeRelayMemberContent onOtherOptions={onOtherOptions} />
+          </div>
+        </KeyboardShortcutsProvider>
+      </ToastProvider>
+    </NavigationProvider>
   );
 }

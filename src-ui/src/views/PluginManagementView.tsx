@@ -61,6 +61,7 @@ export function PluginManagementView() {
     items,
     apps,
     projectViews,
+    placement,
     personalApps = [],
     retrySettings,
     layoutAssignment,
@@ -235,6 +236,7 @@ export function PluginManagementView() {
             selected={selected}
             apps={apps}
             projectViews={projectViews}
+            placement={placement}
             retrySettings={retrySettings}
             updates={updates}
             message={message}

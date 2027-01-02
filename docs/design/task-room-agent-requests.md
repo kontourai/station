@@ -1,8 +1,8 @@
 # Task room agent requests
 
-The personal [shared channel](shared-task-channels.md) and the **Shared Task
-agents** Feature Preview have separate request paths. The preview lets an
-eligible person ask a Project Agent about a published Brief. Another eligible
+The personal [shared channel](shared-task-channels.md) and **Shared Task
+agents** have separate request paths. On a personal Station, an
+eligible person can ask a Project Agent about a published Brief. Another eligible
 person can open that answer and refine it in the same thread. Ordinary replies
 stay in discussion. See the [pilot](../plans/multiplayer-validation.md)
 for the evidence required before wider release.
@@ -17,7 +17,7 @@ choice. **Plan** starts in preview; editing remains an explicit action.
 ## Shared work negotiation
 
 The [personal host](../../src-server/services/projects/task-room-shared-host.ts)
-binds the preview to the [shared routes](../reference/api.md#shared-task-agent-requests).
+serves the [shared routes](../reference/api.md#shared-task-agent-requests).
 The guest composer offers **Ask agent** only after a successful capability
 check for this publication. With no eligible model, a current reader who has
 published answers available can open **Past answers**. That view omits
@@ -38,7 +38,7 @@ the same publication ID on every call.
 | Dispatch | The [inbox](../../src-server/services/projects/task-room-shared-inbox.ts) claims the expected row. The [local adapter](../../src-server/runtime/frameworks/shared-ollama.ts) checks authority again after SDK preparation, before a single provider request. It sends the authored instructions and bounded text without tools, hooks, private memory, redirects, credentials or automatic retries. |
 | Publish | Station rechecks the original authority and records the final answer in the room. The reader needs current access to the same publication. The result reference binds Session, turn, sequence, proposal and content digests. Only published text enters later history. |
 
-With **Task review** also enabled, the person accepting an answer needs
+The person accepting an answer needs
 Project approve access. Station verifies the exact published Markdown and
 holds the journal lock while it checks for successors and records the
 [decision](../../src-server/services/orchestration/task-review-store.ts).
@@ -55,9 +55,9 @@ A replacement sign-in cannot resume the old work.
 ### Review a published answer
 
 **Task review** adds [comments](../guides/agent-configuration.md#comment-on-a-shared-answer)
-to **Shared Task agents**. Turning off **Task review** leaves discussion and
-ordinary Agent requests available. Reading, posting or selecting comments
-requires both previews and Project execute permission on a participating browser.
+to **Shared Task agents**. Reading, posting or selecting comments requires
+a host that serves review and Project execute permission on a participating
+browser. Discussion and ordinary Agent requests have their own access checks.
 
 | Action | Scope |
 | --- | --- |
@@ -99,8 +99,8 @@ unselected replies stay out of that field.
 
 Station checks open threads and exact events until the provider call starts.
 A resolution that prevents dispatch releases the request without an answer.
-A later resolution leaves the request in progress. Original access and both
-previews must remain valid through publication. A lost grant can leave the
+A later resolution leaves the request in progress. Original access and review
+access must remain valid through publication. A lost grant can leave the
 outcome unconfirmed.
 
 The [restart test](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
@@ -171,9 +171,9 @@ released. A lost acknowledgement leaves dispatch unconfirmed and blocks
 another attempt. An authoritative settlement can release the next turn.
 The [placement tests](../../src-server/services/projects/__tests__/task-room-shared-placement.test.ts)
 exercise these transitions with controlled server checks. The bridge resumes
-queued work on startup and when the preview is enabled.
+queued work on startup on personal Stations.
 An uncertain dispatch holds later work in that thread and blocks transfer
-until settlement. Turning off the preview cannot recall an effect already sent.
+until settlement. Stopping the host cannot recall an effect already sent.
 
 ## Owners and transport
 

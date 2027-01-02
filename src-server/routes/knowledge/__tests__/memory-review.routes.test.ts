@@ -509,10 +509,24 @@ test('a body cannot name the reviewer or its kind', async () => {
 test('keeping the existing memory rejects the new claim, withholds it from recall, and settles the old one', async () => {
   const h = await contradiction();
   const [item] = (await h.json(await h.get('/memory/queue'))).items;
-  await h.post(`/memory/queue/${item.itemId}/decision`, {
+  const decision = await h.post(`/memory/queue/${item.itemId}/decision`, {
     outcome: 'reject',
     rationale: 'Still on Postgres.',
   });
+  expect(await h.json(decision)).toMatchObject({
+    outcome: 'reject',
+    promoted: true,
+  });
+  const [kept] = (await h.json(await h.get('/memory/queue'))).items;
+  expect(kept).toMatchObject({
+    status: 'decided',
+    decision: { outcome: 'reject' },
+    proposed: { value: 'MySQL', proposalId: item.proposed.proposalId },
+  });
+  const preview = await h.get(
+    `/memory/proposals/${kept.proposed.proposalId}/deletion`,
+  );
+  expect(await h.json(preview)).toMatchObject({ revision: expect.any(String) });
   const recall = await h.json(await h.get('/memory/recall'));
   expect(recall.entries.map((e: any) => e.value).sort()).toEqual([
     'Postgres',
@@ -538,7 +552,7 @@ test('a correction is recalled with the reviewer’s value and keeps what was ex
   });
 });
 
-test('every new route refuses a missing identity, another person and a disabled preview, and runs the delivery guard', async () => {
+test('every new route refuses a missing identity, another person and the Private memory setting off, and runs the delivery guard', async () => {
   const h = await contradiction();
   const [item] = (await h.json(await h.get('/memory/queue'))).items;
   const routes: [string, string, unknown?][] = [
@@ -577,9 +591,10 @@ test('every new route refuses a missing identity, another person and a disabled 
     h.state.allowRead = true;
     h.state.enabled = false;
     const off = await call(method, path, h.as('human'), body);
-    expect(off.status, `${method} ${path} preview off`).toBe(404);
+    expect(off.status, `${method} ${path} setting off`).toBe(404);
     expect(await off.json()).toMatchObject({
-      code: 'feature_preview_disabled',
+      code: 'setting_disabled',
+      setting: 'privateMemory',
     });
     h.state.enabled = true;
   }

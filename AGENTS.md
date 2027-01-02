@@ -19,7 +19,7 @@ Lead with outcomes, hierarchy, icons and charts. Review full screens against a p
 
 ## Landing a pull request
 
-Check overlap/conflicts; batch edits in draft; measure Cold Home for startup changes; mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`, no method flag) and confirm once—never merge by hand or arm another lane's PR. Only `MERGED` is done; watch via host tools or report armed with link and blockers (never busy-poll). After dequeue, check the first composed failure against base; avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) and the ruleset.
+Check overlap/conflicts, batch in draft, measure Cold Home for startup changes and mark ready once. Arm only your PR with `gh pr merge <n> --repo kontourai/station --auto --merge`. Confirm once via `gh pr view <n> --repo kontourai/station --json state,autoMergeRequest`. Open needs a non-null request. Only `MERGED` is done. Watch or report link and blockers. Never merge by hand or poll. Compare first failure with base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request).
 
 ## Review the change
 

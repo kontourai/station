@@ -394,7 +394,6 @@ test('the pull requests panel lists a GitLab checkout as “Merge requests” wi
     [],
     {},
     async (page) => {
-      await page.route('**/api/feature-previews', (route) => json(route, []));
       await page.route('**/api/pull-requests/context?*', (route) =>
         json(route, {
           available: true,
@@ -460,7 +459,7 @@ test('the pull requests panel lists a GitLab checkout as “Merge requests” wi
     const panel = page.locator('section.pull-requests-panel');
     const mountAt = async () => {
       await page.evaluate(() => Reflect.get(window, 'mount')());
-      await panel.getByText('Linked to this chat').waitFor();
+      await panel.getByRole('heading', { name: 'This chat' }).waitFor();
     };
     await eachLayout(
       page,

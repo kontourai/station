@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
 const fixtures = vi.hoisted(() => ({
-  enabled: true,
   authority: 'owner',
   mutate: vi.fn(),
   refetch: vi.fn(),
@@ -29,10 +28,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
-    new Set([
-      ...(fixtures.enabled ? ['session-goals'] : []),
-      ...(fixtures.chatDetails ? ['chat-workspace'] : []),
-    ]),
+    new Set([...(fixtures.chatDetails ? ['chat-workspace'] : [])]),
 }));
 vi.mock('@kontourai/station-sdk/session-goals', () => ({
   useSessionGoalQuery: () => ({ ...fixtures.query, refetch: fixtures.refetch }),
@@ -64,7 +60,6 @@ const available: SessionGoalRead = {
 };
 
 beforeEach(() => {
-  fixtures.enabled = true;
   fixtures.chatDetails = false;
   fixtures.authority = 'owner';
   fixtures.mutationPending = false;
@@ -78,13 +73,6 @@ beforeEach(() => {
   fixtures.refetch.mockReset();
 });
 afterEach(() => vi.clearAllMocks());
-
-test('the preview gate removes all goal controls', () => {
-  fixtures.enabled = false;
-  render(<SessionGoalControl sessionId="session" />);
-  expect(screen.queryByRole('region', { name: 'Session goal' })).toBeNull();
-  expect(fixtures.mutate).not.toHaveBeenCalled();
-});
 
 test('editing uses the shared typed operation and saves paused without a resume action', async () => {
   fixtures.mutate.mockResolvedValue({ state: 'applied', goal: available.goal });

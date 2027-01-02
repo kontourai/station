@@ -2,8 +2,10 @@
  * Loading, checking and replaying the eval's cases. Refusal results come from
  * Station's own refusal builders, so a case never copies product copy.
  */
+
 import { readFileSync } from 'node:fs';
 import type Anthropic from '@anthropic-ai/sdk';
+import { conversationReadRefusalBody } from '../../../src-server/routes/chat/conversation-reference-read.js';
 import {
   STATION_CONTROL_OUT_OF_SCOPE_REASONS,
   type StationControlOutOfScopeReason,
@@ -126,6 +128,8 @@ export function validateCases(
       !e.calls?.length &&
       !e.callsMustNot?.length &&
       !e.shellMustNot?.length &&
+      !e.noCalls &&
+      !e.replyMustMatch?.length &&
       !e.noStationTools
     ) {
       problems.push(`${c.id}: expects nothing`);
@@ -140,6 +144,16 @@ export function validateCases(
 }
 
 function toolResultText(turn: PriorToolTurn): string {
+  if (turn.refusal && turn.toolCall.name === 'read_conversation')
+    return JSON.stringify(
+      conversationReadRefusalBody(
+        'conversation_out_of_scope',
+        stationControlOutOfScopeRefusal(
+          turn.refusal as StationControlOutOfScopeReason,
+        ),
+        true,
+      ),
+    );
   const value =
     turn.refusal !== undefined
       ? stationControlRefusalBody(

@@ -23,6 +23,11 @@ import {
   UNCONFIRMED_CHANGE,
 } from './ConfirmInterruptedChange';
 import { InstalledAppActions } from './InstalledAppActions';
+import {
+  InstalledAppViews,
+  type Placement,
+  type ProjectViews,
+} from './InstalledAppViews';
 import { LayoutAppAction, PaneAppAction } from './PaneAppAction';
 import { PluginFilesPutAsideNotice } from './PluginFilesPutAsideNotice';
 import {
@@ -81,6 +86,7 @@ export function PluginDetailPanel({
   selected,
   apps,
   projectViews = [],
+  placement,
   retrySettings,
   updates,
   message,
@@ -135,7 +141,8 @@ export function PluginDetailPanel({
   reinstallPending?: boolean;
   selected: Plugin;
   apps?: LayoutMetadata[];
-  projectViews?: Array<{ slug: string; name: string; open: () => void }>;
+  projectViews?: ProjectViews;
+  placement?: Placement;
   retrySettings?: () => void;
   updates: PluginUpdateSummary[];
   message: PluginMessage | null;
@@ -331,6 +338,15 @@ export function PluginDetailPanel({
   );
   // The list only identifies the owning plugin. Never assume which screen a
   // row belongs to when a plugin offers several targets.
+  const personalUnknown =
+    placement && (!placement.current || !placement.personal.isSuccess);
+  const projectUnknown =
+    placement &&
+    (!placement.current ||
+      !placement.list?.isSuccess ||
+      placement.list.isPlaceholderData ||
+      !placement.projectSettings.isSuccess ||
+      (placement.layouts && !placement.layouts.isSuccess));
   const placed =
     !!apps?.length &&
     contributions.filter((entry) => entry.appPaneId || entry.layoutSlug)
@@ -435,19 +451,10 @@ export function PluginDetailPanel({
             key={selected.name}
             plugin={selected}
             apps={apps}
+            isCurrent={placement?.isCurrent}
           />
         )}
-        {projectViews.map((view) => (
-          <div key={view.slug} className="plugins__launch">
-            <span>
-              {view.name}
-              {projectViews.length > 1 && ` · ${view.slug}`}
-            </span>
-            <Button onClick={view.open}>
-              Open in {layoutTargetProjectName}
-            </Button>
-          </div>
-        ))}
+        <InstalledAppViews placement={placement} projectViews={projectViews} />
         {retrySettings && (
           <ErrorState
             variant="compact"
@@ -494,12 +501,12 @@ export function PluginDetailPanel({
                       variant="secondary"
                       size="sm"
                       className="plugins__contribution-action"
-                      disabled={addLayoutPending}
+                      disabled={addLayoutPending || !!projectUnknown}
                       onClick={onAddLayout}
                     >
                       {addLayoutPending
                         ? 'Adding…'
-                        : projectViews.length
+                        : projectViews.length && layoutTargetProjectName
                           ? 'Add another view'
                           : layoutTargetProjectName
                             ? `Add to ${layoutTargetProjectName}`
@@ -507,6 +514,7 @@ export function PluginDetailPanel({
                     </Button>
                   )}
                   {contribution.kind === 'layout' &&
+                    !personalUnknown &&
                     !placed &&
                     contribution.layoutSlug &&
                     appFacts?.opensAs.includes('screen') && (
@@ -516,7 +524,7 @@ export function PluginDetailPanel({
                         layoutName={contribution.name}
                       />
                     )}
-                  {!placed && contribution.appPaneId && (
+                  {!personalUnknown && !placed && contribution.appPaneId && (
                     <PaneAppAction
                       pluginName={selected.name}
                       workspacePaneId={contribution.appPaneId}

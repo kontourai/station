@@ -1,5 +1,6 @@
 import { createContext, type ReactNode } from 'react';
 import { PageSection } from '../../components/PageSection';
+import { useUiLabels } from '../../i18n/UiMessages';
 import {
   SETTINGS_SECTIONS,
   type SettingsCatalogEntry,
@@ -27,6 +28,7 @@ export function SettingsSection({
   matches?: RowMatches;
   children: ReactNode;
 }) {
+  const text = useUiLabels();
   const catalogTitle = SETTINGS_SECTIONS.find(
     (section) => `section-${section.id}` === id,
   )?.title;
@@ -39,7 +41,7 @@ export function SettingsSection({
           <span className="settings__section-icon" aria-hidden="true">
             {icon}
           </span>{' '}
-          {catalogTitle ?? title}
+          {catalogTitle ? text(catalogTitle) : title}
         </>
       }
       bodyClassName="settings__section-body"

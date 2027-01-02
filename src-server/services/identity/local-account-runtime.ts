@@ -2,7 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
-import type { FeaturePreviewSelector } from '../feature-previews/feature-preview-registry.js';
 import type { ProjectMembershipService } from '../projects/project-membership-service.js';
 import {
   type AccountDirectory,
@@ -108,8 +107,8 @@ export async function loadLocalAccounts(
   host: { stationId: string; homeDirectory: string },
   membership: Pick<ProjectMembershipService, 'mayRegister'>,
   signOutBrowserOrigins: readonly string[] = [],
-  /** #4303: absent, member passkeys are never offered. */
-  previews: { memberPasskeys?: FeaturePreviewSelector } = {},
+  /** #4303: the `memberPasskeys` setting; absent, member passkeys are never offered. */
+  features: { memberPasskeys?: () => boolean } = {},
 ): Promise<LoadedLocalAccounts> {
   const input = structuredClone(configuration);
   const signOutOrigins = Object.freeze([...new Set(signOutBrowserOrigins)]);
@@ -118,13 +117,9 @@ export async function loadLocalAccounts(
     host,
     input.allowedBrowserOrigins,
   );
-  const preview = previews.memberPasskeys;
-  // Read on each request and each descriptor: a choice changed after
+  // Read on each request and each descriptor: a setting changed after
   // composition applies to the next sign-in page and the next ceremony.
-  const memberPasskeysOffered = () =>
-    preview
-      ? preview.select({ enabled: () => true, disabled: () => false })
-      : false;
+  const memberPasskeysOffered = () => features.memberPasskeys?.() ?? false;
   let provider: LocalAccountProvider | undefined;
   try {
     provider = await createLocalAccountProvider(

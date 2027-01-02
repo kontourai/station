@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,11 @@ import type {
 } from '@kontourai/station-contracts';
 import type { CredentialRecoveryGroupProjection } from '@kontourai/station-contracts/connection-recovery';
 import type { DevicePairingCodeRequestResponse } from '@kontourai/station-contracts/environment-security';
+import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
+import {
+  HOST_DEVICE_PROOF_HEADER,
+  signHostDeviceProof,
+} from '@kontourai/station-shared/host-device-proof';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -24,9 +29,9 @@ import {
 } from '../../routes/connections/app-home.js';
 import { createAttentionRoutes } from '../../routes/orchestration/attention.js';
 import {
-  pairingScopeSatisfiesHttpRoute,
-  requiredPairingScope,
-} from '../../security/pairing-route-scopes.js';
+  HostDeviceProofNonces,
+  hostDeviceProofVerifier,
+} from '../../security/host-device-proof.js';
 import {
   markPinnedHostRequest,
   runInPinnedHostScope,
@@ -50,7 +55,10 @@ import {
   configureRuntimeHttp,
   LOOPBACK_DEVICE_SESSION_COOKIE,
 } from '../bootstrap/runtime-http.js';
-import { runtimePairingDecisionFor } from '../routes/runtime-attention-route-options.js';
+import {
+  runtimeAttentionRouteOptions,
+  runtimePairingDecisionFor,
+} from '../routes/runtime-attention-route-options.js';
 import {
   configureDevicePairingHostRoutes,
   configureDevicePairingPublicRoutes,
@@ -118,6 +126,7 @@ async function createHarness(
   const security = new EnvironmentSecurityService({ homeDir });
   const { credential: operatorCredential } = await security.initialize();
 
+  const nonces = new HostDeviceProofNonces();
   const app = new Hono<{ Bindings: TestBindings }>();
   configureDevicePairingPublicRoutes(app as never, security.devicePairing, {
     allowedOrigins: [ORIGIN],
@@ -132,6 +141,11 @@ async function createHarness(
     // resolution through the same service. A synthetic `verifyCredential`
     // here is exactly how the pairing family's tier rule escapes coverage.
     security: {
+      verifyHostDeviceProof: hostDeviceProofVerifier({
+        binding: (credential) =>
+          security.devicePairing.hostEnrollmentFor(credential),
+        nonces: () => nonces,
+      }),
       verifyCredential: (credential, request) =>
         request
           ? security.authorizeCredential(credential, request)
@@ -208,36 +222,21 @@ async function createHarness(
     '/api/access/tokens',
     createPersonalTokenRoutes(security.devicePairing),
   );
+  const { viewerPairingDecisionFor, viewerMayDecidePairingRequests } =
+    runtimeAttentionRouteOptions({
+      security,
+      readableProjectSlugs: async () => new Set(),
+      isProjectMemberCaller: async () => false,
+      readAuthorityForRequest: () =>
+        sessionReadAuthorityFromRequest('default', undefined, undefined),
+      resolvePrincipal: () => ({ id: 'human:local:operator' }),
+      stationControlDispatchScope: undefined,
+    });
   app.route(
     '/api/attention',
     createAttentionRoutes(attention, {
-      // Mirrors `configureRuntimeRoutes` exactly: boundary predicate first,
-      // then the scope table's tier for the approval leaves.
-      viewerPairingDecisionFor: (request, pending) =>
-        runtimePairingDecisionFor(request, pending, security),
-      viewerMayDecidePairingRequests: (request) => {
-        const principal = getRuntimeAuthenticatedRequestPrincipal(request);
-        if (!principal) return false;
-        if (principal.kind === 'internal') return true;
-        if (
-          !security.credentialMayDecidePairingRequests(principal.credential)
-        ) {
-          return false;
-        }
-        const requiredScope = requiredPairingScope(
-          'POST',
-          '/api/pairing/requests/:requestId/confirm',
-        );
-        if (requiredScope === undefined) return false;
-        const grantedScope = security.resolveGrantedScope(principal.credential);
-        return (
-          grantedScope !== undefined &&
-          pairingScopeSatisfiesHttpRoute(grantedScope, requiredScope, {
-            method: 'POST',
-            path: '/api/pairing/requests/request/confirm',
-          })
-        );
-      },
+      viewerPairingDecisionFor,
+      viewerMayDecidePairingRequests,
     }),
   );
 
@@ -367,6 +366,7 @@ async function createHarness(
   return {
     app,
     audits,
+    nonces,
     deviceAccessRequest,
     homeDir,
     security,
@@ -390,13 +390,22 @@ describe('approval over the pinned listener', () => {
       const h = await createHarness();
       const pairing = h.security.devicePairing;
       const pin = 'p'.repeat(43);
+      const { privateKey, publicKey } = generateKeyPairSync('ec', {
+        namedCurve: 'prime256v1',
+      });
+      const point = publicKey.export({ format: 'jwk' });
+      const deviceKey = Buffer.concat([
+        Buffer.from([4]),
+        Buffer.from(point.x!, 'base64url'),
+        Buffer.from(point.y!, 'base64url'),
+      ]).toString('base64url');
       const app = pairing.mintDeviceSession({
         endpoint: ORIGIN,
         deviceName: surface,
         clientInstanceId: randomUUID(),
         locality: 'home-possession',
         mintKind: surface === 'cli-host' ? surface : 'desktop-host',
-        hostEnrollment: { pin, deviceKey: 'k'.repeat(87) },
+        hostEnrollment: { pin, deviceKey },
       });
       const offer = pairing.createOffer({
         endpoint: ORIGIN,
@@ -420,6 +429,24 @@ describe('approval over the pinned listener', () => {
         expect(plain.status).toBe(401);
       }
       const incoming = new Request(ORIGIN + path, init);
+      if (surface !== 'cli-host') {
+        const deviceId = app.device.id;
+        const { nonce } = h.nonces.issue(deviceId)!;
+        incoming.headers.set(
+          HOST_DEVICE_PROOF_HEADER,
+          signHostDeviceProof(
+            {
+              pin,
+              deviceId,
+              method: incoming.method,
+              target: path,
+              nonce,
+              body: new Uint8Array(await incoming.clone().arrayBuffer()),
+            },
+            privateKey,
+          ),
+        );
+      }
       markPinnedHostRequest(incoming, pin);
       const getBody = Object.getOwnPropertyDescriptor(
         Request.prototype,

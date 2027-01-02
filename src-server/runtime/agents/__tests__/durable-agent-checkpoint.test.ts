@@ -17,7 +17,7 @@ it('the production owner checkpoints active-turn WAL through a responsive worker
   const home = temp('durable-checkpoint-owner-');
   const owner = stationAgentRuntimeOwner(home);
   owner.configure({
-    preview: { select: (branches) => branches.enabled() },
+    enabled: () => true,
     failed: (error) => {
       throw error;
     },
@@ -108,7 +108,7 @@ it('a reentrant final-checkpoint failure closes SQLite and releases the owner wi
   const home = temp('durable-checkpoint-close-failure-');
   const owner = stationAgentRuntimeOwner(home);
   owner.configure({
-    preview: { select: (branches) => branches.enabled() },
+    enabled: () => true,
     failed: (error) => {
       throw error;
     },

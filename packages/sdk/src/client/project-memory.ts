@@ -1,7 +1,7 @@
 /**
- * #5065: Project memory notes (`/api/projects/:slug/memory`), behind the
- * `project-coordination` Feature Preview. The host answers a typed 404 while
- * the preview is off; callers read the preview before calling.
+ * #5065: Project memory notes (`/api/projects/:slug/memory`). An older host
+ * answers a typed 404 while its `project-coordination` preview is off;
+ * callers read the catalog entry (graduated on current hosts) first.
  */
 import type {
   ProjectMemoryList,

@@ -43,7 +43,6 @@ const {
 let showPullRequestRollup = false;
 const enabledPreviews = { ids: [] as string[] };
 let showIssueImport = false;
-let showFleet = false;
 const updateAssignment = vi.fn();
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () =>
@@ -51,7 +50,6 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
       ...(showPullRequestRollup ? ['pull-request-agent-feedback'] : []),
       ...enabledPreviews.ids,
       ...(showIssueImport ? ['github-issue-import'] : []),
-      ...(showFleet ? ['station-fleet-dashboard'] : []),
     ]),
 }));
 const invalidateQueries = vi.fn();
@@ -369,7 +367,6 @@ describe('ProjectTasksSection', () => {
     refetchTasks.mockReset();
     tasksError = undefined;
     showIssueImport = false;
-    showFleet = false;
     updateAssignment.mockReset();
     showPullRequestRollup = false;
     useTasksQuery.mockReset();
@@ -1427,7 +1424,6 @@ describe('ProjectTasksSection', () => {
       expect(navigate).not.toHaveBeenCalled();
     });
     test('importing a ready Flow issue adds it to the backlog and removes it from Fleet without dispatch', async () => {
-      showFleet = true;
       workItemsData.providers.push(
         readyFlowProvider({
           repository: 'acme/widgets',

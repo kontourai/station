@@ -1,7 +1,7 @@
 /**
  * #6048 slice 3: the reachability routes through the real pairing host
  * routes and HTTP boundary — who may make this Station reachable on the
- * tailnet, the Feature Preview gate, the managed-policy refusal, and that a
+ * tailnet, the managed-policy refusal, and that a
  * refused request never runs Tailscale.
  */
 import { mkdirSync } from 'node:fs';
@@ -33,7 +33,7 @@ import type {
   StationEndpointProbe,
   TailscaleRunResult,
 } from '../../services/connections/tailscale-serve-exposure.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { invitationRoutes } from '../../services/identity/account-sharing-origins.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
@@ -52,6 +52,7 @@ import {
 } from '../routes/runtime-routes.js';
 
 const MASTER_CREDENTIAL = 'master-credential';
+
 const ENVIRONMENT_ID = '22222222-2222-4222-8222-222222222222';
 const REMOTE_PEER = '198.51.100.42';
 const API_PORT = 3481;
@@ -86,12 +87,6 @@ type TestBindings = HttpBindings & {
 };
 
 const makeTempDir = trackTempDirs();
-
-function preview(enabled: () => boolean): FeaturePreviewSelector {
-  return {
-    select: ({ enabled: on, disabled: off }) => (enabled() ? on() : off()),
-  } as FeaturePreviewSelector;
-}
 
 function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
   let serveJson = SERVE_JSON;
@@ -130,7 +125,6 @@ function fakeTailscale(options: { offFails?: boolean; status?: string } = {}) {
 
 function createHarness(
   options: {
-    previewEnabled?: () => boolean;
     localClientsOnly?: boolean;
     offFails?: boolean;
     probe?: (
@@ -139,6 +133,8 @@ function createHarness(
     ) => Promise<'same-station' | 'different-station' | 'unreachable'>;
     /** The typed-address check's probe; omitted, the check is not mounted. */
     checkProbe?: StationEndpointProbe;
+    invitationProbe?: StationEndpointProbe;
+    invitationAllowed?: (origin: string) => Promise<boolean>;
     status?: string;
   } = {},
 ) {
@@ -222,7 +218,6 @@ function createHarness(
         : isRuntimeRequestPrincipalCurrent(request, security);
     },
     reachability: {
-      preview: preview(options.previewEnabled ?? (() => true)),
       localClientsOnly: () => options.localClientsOnly === true,
       apiPort: API_PORT,
       routes: async () => [],
@@ -240,6 +235,9 @@ function createHarness(
             environmentId: async () => ENVIRONMENT_ID,
             runner: tailscale.runner,
             probe: options.checkProbe,
+            mayCheckInvitation: async (_request: Request, origin: string) =>
+              (await options.invitationAllowed?.(origin)) === true,
+            invitationProbe: options.invitationProbe,
           },
         }
       : {}),
@@ -504,38 +502,12 @@ describe('reachability routes', () => {
     expect(h.tailscale.calls).toEqual([]);
   });
 
-  test('with the preview off, reading and publishing answer the typed refusal and run nothing', async () => {
-    let enabled = false;
-    const h = createHarness({ previewEnabled: () => enabled });
-    for (const reply of [
-      await h.request(STATION_REACHABILITY_PATH, {
-        headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` },
-      }),
-      await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL),
-    ]) {
-      expect(reply.status).toBe(404);
-      expect(await reply.json()).toMatchObject({
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'host-reachability',
-      });
-    }
-    expect(h.tailscale.calls).toEqual([]);
-    // A choice change after composition applies to the next request.
-    enabled = true;
-    expect(
-      (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
-    ).toBe(201);
-  });
-
-  test('turning the preview off still lets the operator undo a mapping, and no one else', async () => {
-    let enabled = true;
-    const h = createHarness({ previewEnabled: () => enabled });
+  test('only the operator can undo a mapping', async () => {
+    const h = createHarness();
     const phone = await pairRemoteManager(h);
     expect(
       (await h.post(STATION_TAILNET_PUBLISH_PATH, MASTER_CREDENTIAL)).status,
     ).toBe(201);
-    enabled = false;
     const origin = `https://${HOST}:8444`;
 
     h.tailscale.calls.length = 0;
@@ -601,6 +573,60 @@ describe('the typed-address check (#6048)', () => {
   const answering = (
     answer: 'same-station' | 'different-station' | 'unreachable',
   ) => vi.fn<StationEndpointProbe>(async () => answer);
+
+  test('invitation checks require explicit admission and never fall back to the pairing probe', async () => {
+    const checkProbe = answering('same-station');
+    const invitationProbe = answering('unreachable');
+    const endpoint = 'https://design.team.example';
+    let enabled = false;
+    const h = createHarness({
+      checkProbe,
+      invitationProbe,
+      invitationAllowed: async (origin) =>
+        (
+          await invitationRoutes(
+            {
+              publicOrigin: 'https://station.example',
+              allowedBrowserOrigins: [endpoint],
+            },
+            { admits: async () => true },
+            5443,
+            () => enabled,
+          )
+        )?.passwordOrigins.includes(origin) === true,
+    });
+    const check = () =>
+      h.post(STATION_ENDPOINT_CHECK_PATH, MASTER_CREDENTIAL, {
+        endpoint,
+        purpose: 'invitation',
+      });
+    expect((await check()).status).toBe(403);
+    enabled = true;
+    const result = await h.post(
+      STATION_ENDPOINT_CHECK_PATH,
+      MASTER_CREDENTIAL,
+      { endpoint: 'https://other.example', purpose: 'invitation' },
+    );
+    expect(result.status).toBe(403);
+    expect(invitationProbe).not.toHaveBeenCalled();
+    const approved = await h.post(
+      STATION_ENDPOINT_CHECK_PATH,
+      MASTER_CREDENTIAL,
+      { endpoint, purpose: 'invitation' },
+    );
+    expect(await approved.json()).toEqual({
+      endpoint,
+      purpose: 'invitation',
+      result: 'unreachable',
+    });
+    expect(invitationProbe).toHaveBeenCalledWith(endpoint, ENVIRONMENT_ID, []);
+    invitationProbe.mockImplementationOnce(async () => {
+      enabled = false;
+      return 'same-station';
+    });
+    expect((await check()).status).toBe(403);
+    expect(checkProbe).not.toHaveBeenCalled();
+  });
 
   test.each(['same-station', 'different-station', 'unreachable'] as const)(
     'reports %s for the origin the operator typed',

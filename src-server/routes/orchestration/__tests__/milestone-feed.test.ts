@@ -1,7 +1,7 @@
 /**
  * #5868: the milestone feed's route, at its own seam: who is admitted, what
- * is refused and in what order, the headers of every answer, the preview and
- * hosted refusals, and the SDK over real HTTP.
+ * is refused and in what order, the headers of every answer, the hosted
+ * refusal, and the SDK over real HTTP.
  *
  * The route is the real one. The principal is resolved by the real canonical
  * resolver (`createOrchestrationRequestPrincipalResolver`) and the owner
@@ -94,7 +94,6 @@ function harness(options: { host?: Host } = {}) {
   let tick = 0;
   const at = () => new Date(Date.UTC(2027, 0, 15, 8, 0, tick++)).toISOString();
   const world = {
-    preview: true,
     /** Whether the pairing owner says, now, that the device is the owner's. */
     ownerStanding: true,
     asked: { project: 0, principal: 0 },
@@ -235,10 +234,6 @@ function harness(options: { host?: Host } = {}) {
     root.route(
       FEED,
       createMilestoneFeedPersonRoutes({
-        preview: {
-          select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            world.preview ? branches.enabled() : branches.disabled(),
-        },
         operatorId: OPERATOR,
         resolvePrincipal: (c) => {
           world.asked.principal += 1;
@@ -440,42 +435,13 @@ describe('the answer, and the headers of every response the handler produces', (
   });
 });
 
-describe('with the preview off, or on a hosted Station, the route does not exist', () => {
+describe('on a hosted Station, the route does not exist', () => {
   /** What Station answers for a path nothing handles under the prefix. */
   const unknownPaths = [
     `${FEED}/alpha/no-such-leaf`,
     `${FEED}-nope/alpha`,
     '/api/orchestration/no-such-route',
   ];
-
-  test('with the preview off it answers exactly as for an unknown path: status, body and headers, with no no-store and nothing read', async () => {
-    const h = harness();
-    h.world.preview = false;
-    h.world.asked.principal = 0;
-    const neighbours = [];
-    for (const path of unknownPaths) neighbours.push(await h.get(path));
-    const compared = [];
-    for (const path of [
-      `${FEED}/alpha`,
-      `${FEED}/alpha?after=garbage&limit=0`,
-      `${FEED}/no-such-project`,
-    ])
-      for (const who of ['operator-device', 'paired-device', 'nobody'] as const)
-        compared.push(await h.get(path, who));
-    expect(neighbours[0]!.status).toBe(404);
-    expect(neighbours[0]!.cache).toBeNull();
-    for (const answer of compared)
-      expect([answer.status, answer.text, answer.headers]).toEqual([
-        neighbours[0]!.status,
-        neighbours[0]!.text,
-        neighbours[0]!.headers,
-      ]);
-    // Nothing about the caller or the Project was read.
-    expect(h.world.asked).toEqual({ project: 0, principal: 0 });
-    // And the same route answers properly once the preview is on again.
-    h.world.preview = true;
-    expect((await h.get(`${FEED}/alpha`)).status).toBe(200);
-  });
 
   test('the decision to mount is one function: a personal host mounts the route, a host with a tenant registry or one that requires hosted tenant execution does not, however the other is set', () => {
     const registry = { tenants: [] };
@@ -587,20 +553,15 @@ describe('the SDK over the real route', () => {
     await expect(
       listMilestones(origin, { projectSlug: 'alpha', after: 'garbage' }),
     ).rejects.toMatchObject({ status: 400, code: 'invalid_cursor' });
-    // Preview off: no such route, said in one plain sentence.
-    h.world.preview = false;
+  });
+
+  test('a host with no such route is reported as having no feed, not as an empty feed, in one plain sentence', async () => {
+    const origin = await listen(new Hono());
     const error = await listMilestones(origin, {
       projectSlug: 'alpha',
     }).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(MilestoneFeedUnsupportedError);
     expect((error as Error).message).not.toContain(String.fromCharCode(10));
-  });
-
-  test('a host with no such route is reported as having no feed, not as an empty feed', async () => {
-    const origin = await listen(new Hono());
-    await expect(
-      listMilestones(origin, { projectSlug: 'alpha' }),
-    ).rejects.toBeInstanceOf(MilestoneFeedUnsupportedError);
   });
 
   test('followMilestones yields what happened after its cursor, once each, and the read after a page with more is at once', async () => {

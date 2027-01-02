@@ -8,7 +8,6 @@ import {
 } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ENGINE_MEMORY_EXHAUSTED_CODE,
-  ENGINE_SIGN_IN_REQUIRED_CODE,
   isAcpFamilyEngine,
   isSteerConflictCode,
 } from '@kontourai/station-contracts/provider';
@@ -47,6 +46,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { isTurnInFlight } from '../../contexts/active-chats-state';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { conversationOpenPhase } from '../../contexts/conversation-open-policy';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
 import { useModelName } from '../../contexts/ModelNameContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
@@ -75,6 +75,7 @@ import { useSTT } from '../../hooks/useSTT';
 import { useIsStationMember } from '../../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useTTS } from '../../hooks/useTTS';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { isWorkspaceRefusedTurn } from '../../lib/workspaceRefusal';
@@ -87,6 +88,7 @@ import {
 } from '../../utils/approvalMode';
 import { ambientContextForSend } from '../../utils/chatAmbientContext';
 import {
+  chatErrorHintFor,
   formatChatErrorDisplay,
   MEMORY_EXHAUSTION_CONTINUE_TEXT,
   MEMORY_EXHAUSTION_CONTINUING_DISPLAY,
@@ -118,6 +120,7 @@ import type {
   ModelProviderOption,
   SelectableModel,
 } from '../../utils/modelCapabilities';
+import { modelRouteFailureLabel } from '../../utils/modelRouteFailure';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { accountableHumanFromUser } from '../../utils/ownerAttribution';
 import {
@@ -149,6 +152,7 @@ import {
 } from '../chat/citation-editor-store';
 import { durableMentionAuthority } from '../chat/composer-mention-authority';
 import { EphemeralMessage } from '../chat/EphemeralMessage';
+import { FolderWriterNotice } from '../chat/FolderWriterNotice';
 import type {
   ForkTurnSource,
   MessageResendRequest,
@@ -316,8 +320,6 @@ const loadConversationTimeline = () =>
     default: ConversationTimeline,
   }));
 
-const CITATIONS_PREVIEW = 'citations';
-const ANSWER_CITATION_SOURCES: readonly CitationSource[] = ['answer'];
 const ALL_CITATION_SOURCES: readonly CitationSource[] = [
   'answer',
   'message',
@@ -714,11 +716,12 @@ function LiveConversationBody({
     record: connectionRecord,
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
+  const { developerToolsEnabled } = useDeviceSettings();
   const showContextCache = canShowContextCache(
-    visibilityFlags.has('context-cache-inspector'),
     activeSession,
     activeOrchestrationSession,
     station,
+    developerToolsEnabled,
   );
   const { transport, transcript, streamStatus, turnInFlight } =
     useConversationController(activeSession, readerPositionProject);
@@ -913,14 +916,12 @@ function LiveConversationBody({
   // means unknown, and unknown shows. The answer is as of the last open read:
   // a scope changed mid-session shows on the next one, and until then the
   // server's own refusal still stands.
+  const text = useUiLabels();
   const callerAccess = conversationAccessFor(activeSession, station);
   const callerMayContinue = callerAccess?.continue !== false;
-  // The composer's `#` menu: this host's own chat in a Project, while the
-  // Pull request references preview is on. Absent, `#` stays text.
-  // The composer's `#` menu: this host's own chat, while the Pull request
-  // references preview is on. The composer builds its target.
+  // The composer's `#` menu: this host's own chat in a Project. Absent, `#`
+  // stays text. The composer builds its target.
   const pullRequestConversationId =
-    visibilityFlags.has('pull-request-references') &&
     callerMayContinue &&
     !activeSession.replay &&
     (!station || station.routeKind === 'host')
@@ -1203,12 +1204,15 @@ function LiveConversationBody({
         : activeSession,
     [activeSession, transcript.enabled, displayedTranscriptMessages],
   );
-  // Its card offers the sign-in, so the notice at the box would repeat it.
-  const lastTurnRefusedSignIn = Boolean(
-    renderedSession.messages
-      .at(-1)
-      ?.content?.includes(`[CHAT_ERROR:${ENGINE_SIGN_IN_REQUIRED_CODE}]`),
-  );
+  const lastMessage = renderedSession.messages.at(-1);
+  const latestMarker =
+    lastMessage?.role === 'user'
+      ? lastMessage.content?.match(
+          /^\[SYSTEM_EVENT\]\s*\[CHAT_ERROR(?::([\w-]+))?\]\s*([\s\S]*)$/,
+        )
+      : undefined;
+
+  const [dismissedIncident, setDismissedIncident] = useState<string>();
   const latestFork = useMemo(
     () => (onLatestForkSource ? latestSideChatSource(renderedSession) : null),
     [onLatestForkSource, renderedSession],
@@ -1286,12 +1290,13 @@ function LiveConversationBody({
   // The inventory can omit an unloaded child. An authorized point-read of
   // this exact child is stronger evidence than absence from that list.
   const openResolution = activeSession.conversationOpenState;
+  const currentSessionId =
+    activeSession.currentSessionId ??
+    activeSession.conversationId ??
+    activeSession.id;
   const currentChildKnown =
     openResolution?.status === 'resolved' &&
-    openResolution.currentSessionId ===
-      (activeSession.currentSessionId ??
-        activeSession.conversationId ??
-        activeSession.id);
+    openResolution.currentSessionId === currentSessionId;
   const sessionRecordMissing =
     claimsServerSession &&
     activeOrchestrationSessionRead === 'absent' &&
@@ -1320,16 +1325,62 @@ function LiveConversationBody({
    * the marker/projection embed the former and the ephemeral notice (and
    * the banner itself) print the latter.
    */
+  const cause = latestMarker?.[2] ?? failureText;
+  const failedEngine =
+    activeOrchestrationSession?.provider ??
+    activeSession.orchestrationProvider ??
+    activeSession.provider;
+  const latestFailure = cause
+    ? translateChatError({
+        message: cause,
+        code: latestMarker
+          ? latestMarker[1]
+          : activeOrchestrationSession?.failureCode,
+        engineId: failedEngine,
+      })
+    : undefined;
+  const incidentKey = JSON.stringify([
+    station?.runtimeKey ?? mentionRequestScope?.authorityKey ?? apiBase,
+    activeSession.id,
+    activeSession.currentSessionId,
+    lastMessage?.turnId ??
+      activeOrchestrationSession?.lastTurnTerminalTurnId ??
+      lastMessage?.timestamp ??
+      activeOrchestrationSession?.lifecycleChangedAt ??
+      activeOrchestrationSession?.updatedAt,
+    activeOrchestrationSession?.lastTurnTerminalInvocationId,
+    latestFailure?.title,
+  ]);
+  const showIncident =
+    !activeSession.replay &&
+    !turnInFlight &&
+    !recoveryOpen &&
+    !resolvingOpen &&
+    dismissedIncident !== incidentKey;
+  // The stored transcript recreates a marker only for the newest failed turn.
+  // An agent-wide warning, or a failed turn in a different chat, cannot speak here.
+  const incident =
+    latestFailure?.incident &&
+    (failureText !== null || (!activeOrchestrationSession && latestMarker)) &&
+    !activeSession.usageLimitStopped &&
+    !activeOrchestrationSession?.lastRuntimeErrorUsageLimit
+      ? latestFailure
+      : undefined;
+  const incidentHint =
+    incident && !latestMarker
+      ? chatErrorHintFor(incident, callerAccess)
+      : undefined;
   const refusedSignIn =
-    failureText !== null &&
-    !lastTurnRefusedSignIn &&
-    translateChatError({
-      message: failureText,
-      code: activeOrchestrationSession?.failureCode,
-    }).signIn === true;
+    failureText !== null && !latestMarker && latestFailure?.signIn === true;
+  const failedRoute =
+    activeOrchestrationSession?.modelRoute?.label ??
+    lastMessage?.model ??
+    activeOrchestrationSession?.model ??
+    activeSession.model;
   const bannerFailureText =
     failureText !== null &&
     (refusedSignIn ||
+      (incident && !activeSession.replay) ||
       transcriptCarriesFailureText(renderedSession.messages, [
         failureText,
         translateChatError({ message: failureText }).body,
@@ -1797,23 +1848,19 @@ function LiveConversationBody({
     [activeSession.id, addEphemeralMessage],
   );
 
-  const citationsPreview = visibilityFlags.has(CITATIONS_PREVIEW);
-  const citationSources = citationsPreview
-    ? ALL_CITATION_SOURCES
-    : ANSWER_CITATION_SOURCES;
   const insertCitation = chatInput.insertCitation;
   const openCitationId = useOpenCitationEditor(activeSession.id);
   const updateCitation = chatInput.updateCitation;
   const citationEditor = useMemo(
     () => ({
       openId: openCitationId,
-      comments: citationsPreview,
+      comments: true,
       onOpen: (citationId: string) =>
         citationEditorStore.open(activeSession.id, citationId),
       onClose: () => citationEditorStore.close(),
       onSave: updateCitation,
     }),
-    [activeSession.id, citationsPreview, openCitationId, updateCitation],
+    [activeSession.id, openCitationId, updateCitation],
   );
   const citeMessage = useCallback(
     (citation: SavedCitation, via: CiteVia) => {
@@ -1821,17 +1868,12 @@ function LiveConversationBody({
       // on a phone that raises the keyboard.
       Promise.resolve(insertCitation(citation, { focus: true }))
         .then(() => {
-          if (citationsPreview && via === 'pointer')
+          if (via === 'pointer')
             citationEditorStore.open(activeSession.id, citation.id);
         })
         .catch(surfaceRecoveryFailure);
     },
-    [
-      activeSession.id,
-      citationsPreview,
-      insertCitation,
-      surfaceRecoveryFailure,
-    ],
+    [activeSession.id, insertCitation, surfaceRecoveryFailure],
   );
   const newChatFromMessage = useCallback(
     (text: string) => {
@@ -2041,9 +2083,7 @@ function LiveConversationBody({
       !busyWaitBlocksSend,
     conversationId: conversationKey,
     sessionId: executionThreadId,
-    draftReferences:
-      visibilityFlags.has('draft-references') &&
-      (!station || station.routeKind === 'host'),
+    draftReferences: !station || station.routeKind === 'host',
     station,
     scope: mentionRequestScope,
     inputRef,
@@ -2104,11 +2144,23 @@ function LiveConversationBody({
             }
           : model,
     );
+  const executionBinding = chatExecutionBinding(activeSession, agents);
+  const routeWarnings =
+    executionBinding?.execution?.agentConnectionId === engineId &&
+    executionBinding?.routeFailures
+      ? new Map(
+          executionBinding.routeFailures.map(({ model, reason }) => [
+            model,
+            text(modelRouteFailureLabel(reason)),
+          ]),
+        )
+      : undefined;
   const scopedPickerModels =
     activeSession.agentSlug && availableModels.length > 0
       ? [
           ...availableModels.map((model) => ({
             ...model,
+            routeWarning: routeWarnings?.get(model.id) ?? model.routeWarning,
             executionAgentId: activeSession.executionAgentId,
             available: chatInput.canModelSelect && model.available !== false,
             unavailableReason: chatInput.canModelSelect
@@ -2124,7 +2176,6 @@ function LiveConversationBody({
   // `chatExecutionBinding` and `chatEngineIdentity` (utils/engine.ts) own
   // which Agent runs this chat and which engine it names; the dock header
   // reads the same two rules.
-  const executionBinding = chatExecutionBinding(activeSession, agents);
   const engineIdentity = chatEngineIdentity({
     orchestrationProvider: activeSession.orchestrationProvider,
     currentSessionId:
@@ -2147,7 +2198,7 @@ function LiveConversationBody({
     engineIdentity.relation === 'no-session' ? undefined : executionEngineLabel;
   const mayNotSignIn = useMayNotSignIn(
     engineId,
-    refusedSignIn || lastTurnRefusedSignIn || Boolean(agent?.signInExpired),
+    latestFailure?.signIn === true,
   );
   const refusingEngineLabel =
     sessionEngineLabel ?? engineDisplayLabel(engineId ?? '') ?? undefined;
@@ -2293,6 +2344,7 @@ function LiveConversationBody({
                 message: chatErrorText,
                 code: chatErrorCode,
                 engineName: refusingEngineLabel,
+                engineId: failedEngine,
                 providerName: silentProvider.current,
               })
             : undefined;
@@ -2489,6 +2541,7 @@ function LiveConversationBody({
       activeSession.id,
       activeSession.replay,
       engineId,
+      failedEngine,
       refusingEngineLabel,
       signedInAt,
       mayNotSignIn,
@@ -2708,8 +2761,7 @@ function LiveConversationBody({
       )}
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
-          enabled={visibilityFlags.has('inline-browser-activity')}
-          experienceEnabled={visibilityFlags.has('browser-experience')}
+          experienceEnabled
           apiBase={apiBase}
           requestScope={mentionRequestScope}
           routeKind={station?.routeKind}
@@ -2777,8 +2829,8 @@ function LiveConversationBody({
               accountableHuman,
               owner,
               onCite: citeMessage,
-              citationSources,
-              citationPhoneOffers: citationsPreview,
+              citationSources: ALL_CITATION_SOURCES,
+              citationPhoneOffers: true,
               onForkFromTurn: forkFromTurn,
               onNewChatFromMessage: onNewChat ? newChatFromMessage : undefined,
               onResendFromMessage: resendFromMessage,
@@ -3331,20 +3383,26 @@ function LiveConversationBody({
         unproven the banner does not render at all, so it cannot contradict
         the recovery notice's "Sending is paused".
       */}
-      {!refusedSignIn &&
-        !lastTurnRefusedSignIn &&
-        agent?.signInExpired &&
-        engineId && (
-          <ChatSignInNotice
-            refusedHere={false}
-            engineName={refusingEngineLabel}
-            signedInAgain={false}
-            mayNotSignIn={mayNotSignIn}
-            onSignIn={() => signInTo(engineId)}
-          />
-        )}
-      {refusedSignIn && !recoveryOpen && !resolvingOpen && !turnInFlight && (
+      {incident && showIncident && (
+        <AttachedNotice
+          className="chat-dock__session-failure"
+          notice={{
+            tone: 'warning',
+            text:
+              (incident.incident === 'tool'
+                ? text('Tool sign-in required')
+                : text(incident.title)) +
+              (incident.incident === 'provider' && failedRoute
+                ? ` · ${failedRoute}`
+                : ''),
+            detail: incidentHint && text(incidentHint),
+            onDismiss: () => setDismissedIncident(incidentKey),
+          }}
+        />
+      )}
+      {refusedSignIn && showIncident && (
         <ChatSignInNotice
+          onDismiss={() => setDismissedIncident(incidentKey)}
           engineName={refusingEngineLabel}
           signedInAgain={
             Date.parse(activeOrchestrationSession?.updatedAt ?? '') <
@@ -3838,7 +3896,7 @@ function LiveConversationBody({
               unavailable={() => null}
             />
           ) : null}
-          {citationsPreview && <CitationPill />}
+          <CitationPill />
           {chatInput.quotes.some(isAttachedQuote) && (
             <LazyBoundary
               load={loadSourceQuoteDrafts}
@@ -3944,6 +4002,21 @@ function LiveConversationBody({
                       ),
                   }
                 : undefined
+            }
+            folderNotice={
+              !activeSession.replay &&
+              (!station || station.routeKind === 'host') &&
+              activeOrchestrationSessionRead === 'present' &&
+              activeOrchestrationSession?.threadId === currentSessionId &&
+              activeOrchestrationSession.workspaceWriters?.length ? (
+                <FolderWriterNotice
+                  key={JSON.stringify([
+                    activeOrchestrationSession.threadId,
+                    activeOrchestrationSession.workspaceWriters.length > 1,
+                  ])}
+                  writers={activeOrchestrationSession.workspaceWriters}
+                />
+              ) : undefined
             }
             composerNotice={
               unavailableWorktreeNotice ??
@@ -4346,7 +4419,6 @@ function LiveConversationBody({
             updateFromInput={chatInput.updateFromInput}
             closeAll={chatInput.closeAll}
             voiceCall={
-              visibilityFlags.has('station-voice') &&
               !connectionRecord?.readOnly &&
               !activeSession.replay &&
               activeSession.conversationId &&

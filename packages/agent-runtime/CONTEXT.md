@@ -2,7 +2,7 @@
 
 This experimental package owns pinned framework entry/request bytes,
 one-shot dispatch grants, completed normalized tapes, aborted partial audit,
-and output projection readiness. Station consumes the agent-turn protocol behind an off-by-default preview. It imports
+and output projection readiness. Station consumes the agent-turn protocol behind the off-by-default `durableStationAgent` setting. It imports
 only public Monument contracts and pinned optional framework APIs.
 
 `types.ts` owns the model protocol. `decisions.ts` owns transitions, revision
@@ -122,7 +122,7 @@ these checks establish no active-set cost or physical table-page I/O proof.
 
 The agent-turn writer is `agent-steps/10`. It adds cancellation requests,
 terminal timestamps and journaled transport frames without replacing the older
-model journal. Station's off-by-default durable preview consumes the root contract and explicit `/internal` integration entry
+model journal. Station's off-by-default `durableStationAgent` setting consumes the root contract and explicit `/internal` integration entry
 at its real framework/model/tool/approval boundaries. Its native adapter suite
 is `src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts`;
 `chat-primary-stream.durable-disconnect.test.ts` owns the route handoff control.

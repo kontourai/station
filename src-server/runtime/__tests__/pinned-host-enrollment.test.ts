@@ -16,7 +16,10 @@ import {
 } from 'node:net';
 import { dirname, join } from 'node:path';
 import { connect as tlsConnect } from 'node:tls';
-import { PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH } from '@kontourai/station-contracts/environment-security';
+import {
+  PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
+  PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
+} from '@kontourai/station-contracts/environment-security';
 import {
   hostEnrollmentRequestsDirectory,
   hostTlsEndpointPath,
@@ -26,6 +29,7 @@ import {
   type PinnedHost,
   PinnedHostError,
   pinnedHostRequest,
+  requestPinnedBrowserSignIn,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
 import {
@@ -65,13 +69,15 @@ afterEach(async () => {
 async function startStation(
   options: {
     homeDir?: string;
-    preview?: boolean;
+    privateConnection?: boolean;
     onProbe?: (request: Request) => void | Promise<void>;
   } = {},
 ) {
   const station = await startPinnedHostStation({
     homeDir: options.homeDir ?? makeTempDir('station-pinned-host-'),
-    ...(options.preview === undefined ? {} : { preview: options.preview }),
+    ...(options.privateConnection === undefined
+      ? {}
+      : { privateConnection: options.privateConnection }),
     ...(options.onProbe ? { onProbe: options.onProbe } : {}),
   });
   cleanups.push(() => station.stop());
@@ -103,6 +109,19 @@ async function probe(host: PinnedHost, credential: string) {
     status: response.status,
     body: response.status === 200 ? JSON.parse(response.body.toString()) : null,
   };
+}
+
+/** A browser on the Station's own origin redeeming a sign-in link. */
+function redeem(station: Station, token: string) {
+  return fetch(`${station.plain}${PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH}`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      origin: station.plain,
+      'sec-fetch-site': 'same-origin',
+    },
+    body: JSON.stringify({ token }),
+  });
 }
 
 async function failure(run: () => Promise<unknown>): Promise<string> {
@@ -148,7 +167,9 @@ describe('#6019 pinned local listener', () => {
         mintKind: 'desktop-host',
         locality: 'home-possession',
         localOperator: true,
-        mayApprove: true,
+        // Deciding for the person takes a device proof as well
+        // (pinned-host-device-proof.test.ts).
+        mayApprove: false,
       },
     });
     // The same bearer, replayed to the genuine Station's plain listener.
@@ -374,6 +395,45 @@ describe('#6019 pinned local listener', () => {
     expect((await probe(host, again.credential)).status).toBe(200);
   });
 
+  test('the API docs link has a slot of its own: neither browser link spends the other, and neither issues a credential (#1259)', async () => {
+    const station = await startStation();
+    const launcher = await requestPinnedBrowserSignIn({
+      home: station.homeDir,
+      deviceName: 'Station app',
+    });
+    const apiDocs = await requestPinnedBrowserSignIn({
+      home: station.homeDir,
+      deviceName: 'Station app',
+      purpose: 'api-docs',
+    });
+
+    expect(apiDocs.token).not.toBe(launcher.token);
+    expect(station.uiBootstrap.get('launcher')).toBe(launcher.token);
+    expect(station.uiBootstrap.get('api-docs')).toBe(apiDocs.token);
+    // Minting enrolled nothing: no device, no host credential.
+    expect(station.security.devicePairing.listDevices()).toEqual([]);
+    expect(station.issued).toEqual([]);
+    expect(station.audit.map((record) => record.purpose)).toEqual([
+      'browser',
+      'api-docs',
+    ]);
+    // Each is redeemed once on the ordinary sign-in route, for an ordinary
+    // HttpOnly browser session.
+    for (const token of [launcher.token, apiDocs.token]) {
+      const redeemed = await redeem(station, token);
+      expect(redeemed.status).toBe(200);
+      expect(await redeemed.json()).not.toHaveProperty('credential');
+      const cookie = redeemed.headers.get('set-cookie') ?? '';
+      expect(cookie).toMatch(/;\s*HttpOnly/i);
+      const session = /=([^;]+)/.exec(cookie)?.[1];
+      expect(station.security.credentialMintKind(session!)).toBe(
+        'ui-bootstrap',
+      );
+      expect((await redeem(station, token)).status).toBe(403);
+    }
+    expect(station.issued).toEqual([]);
+  });
+
   // The app checks both before it believes the port, and refuses otherwise.
   test.runIf(process.platform === 'win32')(
     'the published port and its folder belong to this user alone on Windows',
@@ -406,7 +466,7 @@ describe('#6019 pinned local listener', () => {
       now: () => state.time,
     });
     cleanups.push(() => pinned.detach());
-    pinned.setPreview(() => state.preview);
+    pinned.setSwitch(() => state.preview);
     await pinned.attach({
       fetch: () => new Response(null),
       configure: () => {},
@@ -425,7 +485,7 @@ describe('#6019 pinned local listener', () => {
     await pinned.reconcile();
     expect(listen).toHaveBeenCalledTimes(1);
 
-    // Choosing the preview anew does not wait.
+    // Choosing the private connection anew does not wait.
     state.preview = false;
     await pinned.reconcile();
     state.preview = true;
@@ -442,12 +502,12 @@ describe('#6019 pinned local listener', () => {
     expect(pinned.lastFailure()).toBeUndefined();
   });
 
-  test('turning the preview off closes the listener and refuses enrollment; turning it on brings both back', async () => {
+  test('turning the private connection off closes the listener and refuses enrollment; turning it on brings both back', async () => {
     const station = await startStation();
     const host = resolvePinnedHost(station.homeDir);
     const enrolled = await enroll(station);
 
-    await station.setPreview(false);
+    await station.setPrivateConnection(false);
 
     expect(existsSync(hostTlsEndpointPath(station.homeDir))).toBe(false);
     expect(await failure(() => probe(host, enrolled.credential))).toBe(
@@ -457,14 +517,14 @@ describe('#6019 pinned local listener', () => {
       PinnedHostError,
     );
 
-    await station.setPreview(true);
+    await station.setPrivateConnection(true);
 
     const reopened = resolvePinnedHost(station.homeDir, enrolled.pin);
     expect((await probe(reopened, enrolled.credential)).status).toBe(200);
   });
 
-  test('a Station that never had the preview on creates no key and binds no listener', async () => {
-    const station = await startStation({ preview: false });
+  test('a Station that never had the private connection on creates no key and binds no listener', async () => {
+    const station = await startStation({ privateConnection: false });
 
     expect(station.pinned.port()).toBeUndefined();
     expect(existsSync(hostIdentityPaths(station.homeDir).keyPath)).toBe(false);

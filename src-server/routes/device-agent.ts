@@ -17,7 +17,6 @@ import {
   isDeviceAppId,
   parseDeviceAppAction,
 } from '../services/devices/device-tools.js';
-import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
 import { isValidMobileDeviceId } from '../services/mobile-device/mobile-device-host.js';
 import type { ProjectTaskRoomRuntime } from '../services/orchestration/project-task-room-runtime.js';
 import {
@@ -38,7 +37,6 @@ export interface DeviceAgentRoutesDeps
   resolveCaller(request: Request): StationControlCaller | null;
   automation: DeviceAutomation;
   accessProposals?: DeviceAccessProposals;
-  accessProposalsEnabled?: () => boolean;
   /**
    * #4769: whether the calling session's start ran with a restricted
    * network. A device drives a simulator, emulator or phone that has its own
@@ -56,14 +54,6 @@ export interface DeviceAgentRoutesDeps
       }
     | undefined;
 }
-
-const accessPreviewRefusal = {
-  ok: false,
-  ...new FeaturePreviewDisabledError(
-    'device-access-chat-approval',
-    'Device access requests in chat',
-  ).refusal,
-};
 
 export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
   const app = new Hono();
@@ -87,10 +77,8 @@ export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
     }),
   );
   app.post('/request-access', async (c) => {
-    if (!deps.accessProposals || !deps.accessProposalsEnabled)
+    if (!deps.accessProposals)
       return c.json({ ok: false, code: 'unavailable' }, 404);
-    if (!deps.accessProposalsEnabled())
-      return c.json(accessPreviewRefusal, 404);
     const body = await readBoundedRequestBody(c.req.raw, 1024);
     if (body.status !== 'ok')
       return c.json({ ok: false, code: 'invalid-request' });
@@ -108,8 +96,6 @@ export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
       'request-access',
     );
     if (!caller.ok) return c.json(caller);
-    if (!deps.accessProposalsEnabled())
-      return c.json(accessPreviewRefusal, 404);
     const owner = caller.authority;
     if (proposalId === undefined)
       return c.json(deps.accessProposals.propose(owner));
@@ -186,8 +172,7 @@ export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
       if (!deps.deviceLoopEnabled?.())
         return c.json({
           ok: false,
-          code: 'feature_preview_disabled',
-          previewId: 'device-developer-loop',
+          code: 'unavailable',
         });
       if (
         Object.keys(body).some(
@@ -228,8 +213,7 @@ export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
       if (!deps.deviceLoopEnabled?.())
         return c.json({
           ok: false,
-          code: 'feature_preview_disabled',
-          previewId: 'device-developer-loop',
+          code: 'unavailable',
         });
       const allowed =
         operation === 'open-url'
@@ -263,10 +247,7 @@ export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
       if (!deps.deviceLoopEnabled?.())
         return c.json({
           ok: false,
-          code: 'feature_preview_disabled',
-          previewId: 'device-developer-loop',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+          code: 'unavailable',
         });
       if (
         Object.keys(body).some(
@@ -348,10 +329,7 @@ export function createDeviceAgentRoutes(deps: DeviceAgentRoutesDeps) {
       if (!deps.deviceLoopEnabled?.())
         return c.json({
           ok: false,
-          code: 'feature_preview_disabled',
-          previewId: 'device-developer-loop',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+          code: 'unavailable',
         });
       if (
         Object.keys(body).some(

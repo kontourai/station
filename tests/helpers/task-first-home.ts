@@ -38,6 +38,7 @@ import {
 import { foregroundMessageReceiptEnvelope } from './execution-receipt';
 import { rejectUnexpectedFixtureRequest } from './fixture-audit';
 import { modelPicker } from './model-picker';
+import { mockConversationEvents } from './orchestration';
 import { runSetupControl } from './run-setup';
 import { fulfillStationShellRead } from './station-shell-fixtures';
 import { installVisualViewportFixture } from './visual-viewport';
@@ -107,6 +108,11 @@ export async function mockTaskFirstHome(
     assistant?: boolean;
   } = {},
 ) {
+  // A catch-up read after live delivery must replay the same turn.
+  const sessionEvents = () => [
+    ...(options.sessionEvents ?? []),
+    ...mockConversationEvents(page, 'task-first-home', ['task-first-home']),
+  ];
   const taskSession = {
     threadId: 'task-first-home',
     provider: options.nativeExecution ? 'station-agent' : 'codex',
@@ -119,7 +125,9 @@ export async function mockTaskFirstHome(
     updatedAt: '2026-07-13T00:00:00Z',
     isLoaded: true,
     isPersisted: true,
-    eventCount: options.sessionEvents?.length ?? 8,
+    get eventCount() {
+      return sessionEvents().length;
+    },
     ...(options.delegatedConversation
       ? {
           conversationId: 'task-first-home',
@@ -425,25 +433,16 @@ export async function mockTaskFirstHome(
     }
     // The delegation launcher asks whether this person may review a Station
     // enrollment (useTaskConnectionAccess, #6324). This fixture's person is
-    // not the operator and has the Local task connections preview off, which
-    // the real route answers with its preview-disabled refusal
-    // (peer-credential-routes.ts, feature-preview-refusal.ts).
+    // not the operator, which the real route answers as forbidden
+    // (peer-credential-routes.ts).
     if (
       path === '/api/environments/peers/enrollments' &&
       route.request().method() === 'GET'
     ) {
       await route.fulfill({
-        status: 404,
+        status: 403,
         contentType: 'application/json',
-        body: JSON.stringify({
-          success: false,
-          error:
-            'Enable Local task connections in Settings → Advanced → Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'owner-task-connections',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-        }),
+        body: JSON.stringify({ success: false, error: 'Forbidden' }),
       });
       return;
     }
@@ -625,6 +624,16 @@ export async function mockTaskFirstHome(
     // terminal runs, and a turn directory derived from the fixture's events.
     if (route.request().method() === 'GET') {
       const url = new URL(route.request().url());
+      if (
+        path ===
+        '/api/orchestration/sessions/task-first-home/turns/task-first-home-start/basis'
+      ) {
+        await route.fulfill({
+          status: 404,
+          json: { success: false, error: 'Answer Basis unavailable' },
+        });
+        return;
+      }
       if (path === '/api/me/notifications') {
         await route.fulfill(json([]));
         return;
@@ -669,7 +678,7 @@ export async function mockTaskFirstHome(
           '/api/orchestration/session-reads/task-first-home/turn-directory' &&
         !url.searchParams.has('cursor')
       ) {
-        const events = (options.sessionEvents ?? []) as Array<{
+        const events = sessionEvents() as Array<{
           method?: string;
           turnId?: unknown;
           createdAt?: string;
@@ -774,7 +783,7 @@ export async function mockTaskFirstHome(
     }
     if (path === '/api/orchestration/sessions/task-first-home') {
       await route.fulfill(
-        json({ session: taskSession, events: options.sessionEvents ?? [] }),
+        json({ session: taskSession, events: sessionEvents() }),
       );
       return;
     }
@@ -782,6 +791,7 @@ export async function mockTaskFirstHome(
       path === '/api/orchestration/sessions/task-first-home/event-window' ||
       path === '/api/orchestration/conversations/task-first-home/event-window'
     ) {
+      const events = sessionEvents();
       await route.fulfill(
         json({
           protocolVersion: 1,
@@ -792,12 +802,12 @@ export async function mockTaskFirstHome(
                 handoffs: [],
               }
             : { session: taskSession }),
-          events: (options.sessionEvents ?? []).map((event, index) => ({
+          events: events.map((event, index) => ({
             sequence: index + 1,
             event,
           })),
           hasMore: false,
-          watermark: options.sessionEvents?.length ?? 0,
+          watermark: events.length,
         }),
       );
       return;

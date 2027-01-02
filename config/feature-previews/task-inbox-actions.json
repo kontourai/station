@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-14",
-  "reviewBy": "2027-01-28",
-  "promotionCriteria": "Verify desktop and phone question, review, recurring check failure and snooze actions across Stations, with accurate counts and no change to Task history. Compare the existing question shortcut while off.",
-  "extensions": []
-}

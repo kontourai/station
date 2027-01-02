@@ -8,6 +8,7 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import { lt, valid } from 'semver';
 import { z } from 'zod';
+import { settleRetiredPreviewChoice } from '../feature-previews/retired-preview-choices.js';
 import type { PackageMcpAdmissionJournal } from './package-mcp-admission.js';
 import type { PluginInstallTransactionDeps } from './plugin-install-transaction.js';
 import { readContainedPluginManifestSyncWithFormat } from './plugin-manifest-bounded-read.js';
@@ -74,7 +75,6 @@ interface Host
       'pluginsDir' | 'projectHomeDir' | 'logger'
     > {
   journal: PackageMcpAdmissionJournal;
-  enabled(): boolean;
   disabled(name: string): boolean;
   install(
     change: PackageChange,
@@ -87,19 +87,61 @@ const noSource = 'Check the publisher’s release list and try again.';
 export class PluginRollouts {
   private preferences: UpdatePreferences;
   private running = false;
+  /** Whether the retired preview's saved choice is settled (see below). */
+  private retiredPreview: Promise<boolean>;
   constructor(private host: Host) {
     this.preferences = new UpdatePreferences(host.projectHomeDir);
+    this.retiredPreview = this.settleRetiredPreview();
+  }
+  /**
+   * Plugin updates graduated on 2026-12-21. Its preview being off kept every
+   * followed app from being checked and updated, so a home whose saved
+   * choice was off pins each followed app once, before any check or change:
+   * graduating never starts scheduled installs the owner had held back. A
+   * failure is logged and retried before the next check.
+   */
+  private async settleRetiredPreview(): Promise<boolean> {
+    try {
+      await settleRetiredPreviewChoice(
+        this.host.projectHomeDir,
+        'plugin-updates',
+        'graduated',
+        async (saved) => {
+          if (saved !== false) return;
+          const { revision, entries } = this.preferences.read();
+          if (
+            Object.values(entries).every((row) => row.policy.mode === 'pinned')
+          )
+            return;
+          await this.preferences.change(revision, (state) => {
+            for (const row of Object.values(state.entries))
+              row.policy = { ...row.policy, mode: 'pinned' };
+          });
+        },
+      );
+      return true;
+    } catch (error) {
+      this.host.logger.warn(
+        'Plugin updates wait: the retired preview choice could not be settled.',
+        { error },
+      );
+      return false;
+    }
+  }
+  private async retiredPreviewSettled(): Promise<boolean> {
+    if (await this.retiredPreview) return true;
+    this.retiredPreview = this.settleRetiredPreview();
+    return this.retiredPreview;
   }
   private capture(name: string) {
     return captureSelection(this.host.projectHomeDir, this.host.journal, name);
   }
   manages(name: string) {
-    if (!this.host.enabled()) return false;
     const row = this.preferences.entry(name);
     return !!row && this.capture(name).revision.generation === row.generation;
   }
   private guard(name: string, revision: string) {
-    if (!this.host.enabled() || this.preferences.read().revision !== revision)
+    if (this.preferences.read().revision !== revision)
       throw new ReleaseRefusal(stale);
     if (this.host.disabled(name))
       throw new ReleaseRefusal(
@@ -107,8 +149,6 @@ export class PluginRollouts {
       );
   }
   async run(name: string, command: Command, scheduled = false) {
-    if (!this.host.enabled())
-      throw new ReleaseRefusal('Enable Plugin updates in Feature previews.');
     const view = () => {
       const selection = this.capture(name);
       return this.preferences.view(
@@ -118,6 +158,10 @@ export class PluginRollouts {
       );
     };
     if (command.action === 'read') return view();
+    if (!(await this.retiredPreviewSettled()))
+      throw new ReleaseRefusal(
+        'Update settings are unavailable. Try again shortly.',
+      );
     if (this.running)
       throw new ReleaseRefusal(
         'Another update is in progress. Try again shortly.',
@@ -201,8 +245,7 @@ export class PluginRollouts {
       await verifyOrigin(home, selection, policy.source);
       await verifyAccess(home, selection);
     }
-    if (!selection.current() || !this.host.enabled())
-      throw new ReleaseRefusal(stale);
+    if (!selection.current()) throw new ReleaseRefusal(stale);
     await this.preferences.change(revision, (state) => {
       state.defaultMode = defaultMode;
       state.entries[name] = {
@@ -462,9 +505,8 @@ export class PluginRollouts {
     });
   }
   async tick() {
-    if (this.running || !this.host.enabled()) return;
+    if (this.running || !(await this.retiredPreviewSettled())) return;
     for (const name of Object.keys(this.preferences.read().entries)) {
-      if (!this.host.enabled()) break;
       const { revision, entries } = this.preferences.read();
       const row = entries[name];
       if (

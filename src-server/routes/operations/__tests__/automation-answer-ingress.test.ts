@@ -97,7 +97,7 @@ function surface(
         preview: { select: (branches) => branches.enabled() },
         listDeliveries: () => [],
         listPolls: () => [],
-        stepsPreview: { select: (branches) => branches.enabled() },
+        stepsSetting: { select: (branches) => branches.enabled() },
         answerStep: async (input) => {
           answers.push(input);
           return {

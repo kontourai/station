@@ -8,7 +8,7 @@
  * `GET /api/orchestration/milestones/:projectSlug?after=&limit=`
  *
  * **Admission** is first and synchronous, before the query is read and before
- * the Project is looked up: the Feature Preview is on, the request is a
+ * the Project is looked up: the request is a
  * person's own (no Station Control caller), the person it resolves to is the
  * Station's operator, and the request has the owner's standing as the pairing
  * records stand now. Anyone else is `403` `insufficient_scope`, the same body
@@ -19,10 +19,7 @@
  * `Cache-Control: no-store`. A refusal made before the handler (the
  * Station's own sign-in answer, the Station Control guard) is the Station's.
  *
- * With the preview off the handler passes the request on without reading the
- * caller, the Project or the query, so Station answers it as it answers any
- * unknown path under the prefix: same status, body and headers, no
- * `no-store`. A hosted Station does not mount the route at all.
+ * A hosted Station does not mount the route at all.
  */
 import {
   MILESTONE_PAGE_DEFAULT_LIMIT,
@@ -37,9 +34,6 @@ import {
 } from '../../services/orchestration/milestone-feed.js';
 
 interface MilestoneFeedRouteDeps {
-  preview: {
-    select<T>(branches: { enabled: () => T; disabled: () => T }): T;
-  };
   /** The Station operator's principal id: the only person the feed admits. */
   operatorId: string;
   /** The person the request resolves to, resolved once, as every route does. */
@@ -117,68 +111,62 @@ export function createMilestoneFeedPersonRoutes(deps: MilestoneFeedRouteDeps) {
     }
   };
 
-  app.get('/:projectSlug', (c, next) =>
-    deps.preview.select<Response | Promise<void>>({
-      // Off: not this handler's. Station answers as for an unknown path.
-      disabled: () => next(),
-      enabled: () => {
-        if (!admitted(c)) return refused(c);
+  app.get('/:projectSlug', (c) => {
+    if (!admitted(c)) return refused(c);
 
-        const slug = c.req.param('projectSlug');
-        let projectId: string | undefined;
-        try {
-          if (slug.length > 0 && slug.length <= 256)
-            projectId = deps.projectIdForSlug(slug);
-        } catch {
-          // A slug Station cannot read names no Project.
-        }
-        if (!projectId)
-          return c.json(
+    const slug = c.req.param('projectSlug');
+    let projectId: string | undefined;
+    try {
+      if (slug.length > 0 && slug.length <= 256)
+        projectId = deps.projectIdForSlug(slug);
+    } catch {
+      // A slug Station cannot read names no Project.
+    }
+    if (!projectId)
+      return c.json(
+        {
+          success: false,
+          code: 'project_not_found',
+          error: 'Project not found',
+        },
+        404,
+        NO_STORE,
+      );
+
+    const known = new Set(['after', 'limit']);
+    for (const key of new URL(c.req.url).searchParams.keys())
+      if (!known.has(key))
+        return invalid(
+          c,
+          'milestone_query_unknown',
+          'The milestone feed takes only after and limit. It answers at once and holds nothing open.',
+        );
+    const limit = limitOf(c.req.query('limit'));
+    if (limit === undefined)
+      return invalid(
+        c,
+        'milestone_limit_out_of_range',
+        `limit must be a whole number from 1 to ${MILESTONE_PAGE_MAX_LIMIT}.`,
+      );
+    const afters = c.req.queries('after') ?? [];
+    const page =
+      afters.length > 1
+        ? undefined
+        : readMilestonePage(
+            { ...deps.reads, operatorId: deps.operatorId },
             {
-              success: false,
-              code: 'project_not_found',
-              error: 'Project not found',
+              projectId,
+              limit,
+              ...(afters.length === 1 ? { after: afters[0]! } : {}),
             },
-            404,
-            NO_STORE,
           );
-
-        const known = new Set(['after', 'limit']);
-        for (const key of new URL(c.req.url).searchParams.keys())
-          if (!known.has(key))
-            return invalid(
-              c,
-              'milestone_query_unknown',
-              'The milestone feed takes only after and limit. It answers at once and holds nothing open.',
-            );
-        const limit = limitOf(c.req.query('limit'));
-        if (limit === undefined)
-          return invalid(
-            c,
-            'milestone_limit_out_of_range',
-            `limit must be a whole number from 1 to ${MILESTONE_PAGE_MAX_LIMIT}.`,
-          );
-        const afters = c.req.queries('after') ?? [];
-        const page =
-          afters.length > 1
-            ? undefined
-            : readMilestonePage(
-                { ...deps.reads, operatorId: deps.operatorId },
-                {
-                  projectId,
-                  limit,
-                  ...(afters.length === 1 ? { after: afters[0]! } : {}),
-                },
-              );
-        if (!page)
-          return invalid(
-            c,
-            'invalid_cursor',
-            'after is not a cursor this Station gave. Read without after to start from now.',
-          );
-        return c.json({ success: true, data: page }, 200, NO_STORE);
-      },
-    }),
-  );
+    if (!page)
+      return invalid(
+        c,
+        'invalid_cursor',
+        'after is not a cursor this Station gave. Read without after to start from now.',
+      );
+    return c.json({ success: true, data: page }, 200, NO_STORE);
+  });
   return app;
 }

@@ -61,8 +61,8 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
   confirmed rule starts in `observe` mode, which records decisions but never
   acts. The person can tick "Turn it on now" in the same confirmation to
   create an enabled source or a `live` rule. Even then, polling waits for
-  the GitHub automation observations preview, and Tasks wait for the GitHub
-  automation Tasks preview.
+  the default-off GitHub automation observations setting, and Tasks wait for
+  the GitHub automation Tasks setting (both previews until 2026-12-21).
 
 ## Rules
 

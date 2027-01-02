@@ -10,6 +10,21 @@ swatches. Search Settings for “text size” to change it right there. From
 the command palette, choose **Settings: Text size** to focus the current
 size. Use the arrow keys to change it or **Reset** to return to 100%.
 
+## Language
+
+Choose **Settings → Appearance → Language** or open **Appearance → Text**.
+Pick **English**, **Español**, **日本語** or **العربية**. Arabic switches
+the interface to right-to-left. You can change back at any time.
+
+Station starts in English. **Use device languages** follows the first language
+on your device’s list that Station supports. If none match, Station uses
+English. Your choice stays on this device.
+
+Station translates its controls and instructions. Your chats, file contents
+and project names stay as written. Some labels and messages may still appear
+in English. If Station can’t load a language, it shows English and tells you
+in the language setting.
+
 ## Background
 
 Open **Settings → Appearance → Open Appearance** and go to **Background**.
@@ -71,8 +86,7 @@ are saved on this device.
   - Dialogs, sheets and menus fade in and out, and pop-up notifications slide
     in. Closing never makes you wait: the dialog is gone at once, and you can
     keep working while its fading image disappears.
-  - With the **Notification inbox** preview enabled, arriving alerts get a
-    spring and a success checkmark gets a fading ring.
+  - Arriving alerts get a spring and a success checkmark gets a fading ring.
 - **Answer width**: **Narrow**, **Wide** (the default) or **Full** sets how
   wide replies are in chat.
 
@@ -110,8 +124,8 @@ Terminal views keep their own font.
 
 An agent can propose a custom appearance, for example "make the sidebar
 quieter and round the buttons". It cannot apply one. The proposal appears
-under **Proposed** on the Appearance page. With the **Appearance studio**
-Feature Preview enabled, the proposing tool also shows a card in the chat.
+under **Proposed** on the Appearance page. The proposing tool also shows a
+card in the chat.
 Choose **Preview** there to try it without leaving the conversation. The card
 is tied to that exact proposal and Session; replaced or settled proposals
 lose their actions. Relayed and other-Station conversations require switching
@@ -167,10 +181,8 @@ then off in that tab until you turn it back on from the Appearance page.
 
 ## Appearance studio
 
-Turn on **Appearance studio** in **Settings → This Station → Feature previews**
-for panel opacity, corner rounding, text size, saved themes and portable
-theme files. It starts off. Your accepted look stays in place if you turn
-the preview off. You can still change the background.
+Appearance studio offers panel opacity, corner rounding, text size, saved
+themes and portable theme files. You can still change only the background.
 
 In **Appearance → Custom**, choose **New theme** or **Edit current theme**.
 Choose a background and adjust **Landscape strength** or the image controls.

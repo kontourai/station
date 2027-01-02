@@ -118,7 +118,6 @@ describe('where a side chat starts', () => {
 
 describe('whether the composer menu offers Open a side chat', () => {
   const ready = {
-    previewOn: true,
     canFork: true,
     relation: 'none' as 'none' | 'unknown' | 'side-chat',
     conversationId: 'conversation-1' as string | undefined,
@@ -127,12 +126,6 @@ describe('whether the composer menu offers Open a side chat', () => {
 
   test('it is offered, and runs, for a chat a person can fork with a finished reply', () => {
     expect(sideChatMenuRow(ready)).toEqual({ offered: true });
-  });
-
-  test('it is not offered with the preview off', () => {
-    expect(sideChatMenuRow({ ...ready, previewOn: false })).toEqual({
-      offered: false,
-    });
   });
 
   test('it is not offered for a chat the person cannot fork, as the menu offers no conversation action for it', () => {

@@ -10,9 +10,10 @@
  * counts as absent: GET shows none, and PUT replaces it. Replacing or removing
  * a designation withdraws the wakes still queued for the old conversation.
  *
- * Every route but DELETE needs the `coordinator-session` Feature Preview; the
- * stored designation is kept while it is off. DELETE stays open so a person
- * can withdraw their own coordinator before someone turns the preview back on.
+ * Every route but DELETE needs the default-off `coordinatorChat` setting
+ * (which replaced the `coordinator-session` Feature Preview); the stored
+ * designation is kept while it is off. DELETE stays open so a person can
+ * withdraw their own coordinator before someone turns the setting back on.
  *
  * The coordinator's notes (the working picture) are part of Coordinator chat:
  * no separate switch since the `coordinator-picture` preview graduated on
@@ -29,8 +30,8 @@ import { type Context, Hono } from 'hono';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import { settingDisabledRefusal } from '../../services/feature-previews/retired-preview-choices.js';
 import type {
   CoordinatorDesignationRecord,
   CoordinatorStore,
@@ -47,8 +48,8 @@ const CONVERSATION_ID_MAX_CHARS = 512;
 export interface CoordinatorRoutesDeps {
   /** Absent (hosted, or no durable store): every route answers unavailable. */
   readonly store: CoordinatorStore | undefined;
-  /** The `coordinator-session` preview; absent reads as off. */
-  readonly preview: FeaturePreviewSelector | undefined;
+  /** The default-off `coordinatorChat` setting; absent reads as off. */
+  readonly setting: FeaturePreviewSelector | undefined;
   person(c: Context): AgentSchedulePerson | undefined;
   /** Who a dispatch from this request would act as (`resolveDispatchActor`). */
   dispatchActor(c: Context): AgentScheduleActor;
@@ -90,12 +91,15 @@ export function createCoordinatorRoutes(deps: CoordinatorRoutesDeps): Hono {
   const unavailable = (c: Context) =>
     c.json({ success: false, code: 'coordinator_unavailable' }, 503, NO_STORE);
   const enabled = () =>
-    deps.preview?.select({ enabled: () => true, disabled: () => false }) ===
+    deps.setting?.select({ enabled: () => true, disabled: () => false }) ===
     true;
   const disabled = (c: Context) =>
     c.json(
-      new FeaturePreviewDisabledError('coordinator-session', 'Coordinator chat')
-        .refusal,
+      settingDisabledRefusal('coordinatorChat', 'Coordinator chat', {
+        section: 'Agent runs',
+        view: 'agent-runs',
+        highlight: 'coordinator-chat',
+      }),
       404,
       NO_STORE,
     );

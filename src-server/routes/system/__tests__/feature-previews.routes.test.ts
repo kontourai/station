@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -57,29 +57,32 @@ afterEach(() => {
 
 describe('feature preview routes', () => {
   test('a preview that cannot work on this computer says why, refuses to be turned on, and can still be turned off', async () => {
-    const registry = registryWithConsumer();
-    await registry.setEnabled('real-consumer', true);
-    const reason = 'It does not work here yet.';
-    registry.bind({
+    const supported = registryWithConsumer();
+    await supported.setEnabled('real-consumer', true);
+    const preview = {
       id: 'elsewhere',
       label: 'Elsewhere',
       description: 'A branch for another computer.',
-      unavailable: reason,
-    });
+    };
+    supported.bind(preview);
+    const home = directories.at(-1)!;
+    const reason = 'It does not work here yet.';
+    const registry = new FeaturePreviewRegistry(home, logger);
+    registry.bind({ ...preview, unavailable: reason });
     const app = createFeaturePreviewRoutes(registry, logger);
     const put = (enabled: boolean) =>
-      app.request('/elsewhere', {
+      app.request(`/${preview.id}`, {
         method: 'PUT',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ enabled }),
       });
-    const listed = (await (await app.request('/')).json()) as {
-      data: { id: string }[];
+    const read = async () => {
+      const listed = (await (await app.request('/')).json()) as {
+        data: { id: string }[];
+      };
+      return listed.data.find(({ id }) => id === preview.id);
     };
-    expect(listed.data.find(({ id }) => id === 'elsewhere')).toMatchObject({
-      enabled: false,
-      unavailable: reason,
-    });
+    expect(await read()).toMatchObject({ enabled: false, unavailable: reason });
     const refused = await put(true);
     expect(refused.status).toBe(409);
     expect(await refused.json()).toEqual({
@@ -87,35 +90,63 @@ describe('feature preview routes', () => {
       error: reason,
       persisted: false,
     });
-    expect(registry.savedChoice('elsewhere')).toBeUndefined();
+    expect(registry.savedChoice(preview.id)).toBeUndefined();
+
+    await supported.setEnabled(preview.id, true);
+    expect(await read()).toMatchObject({ enabled: true, unavailable: reason });
+    expect((await put(true)).status).toBe(409);
+    expect(registry.savedChoice(preview.id)).toBe(true);
     expect((await put(false)).status).toBe(200);
+    expect(registry.generation(preview.id)).toBe(1);
+    expect(registry.savedChoice('real-consumer')).toBe(true);
+    expect(
+      new FeaturePreviewRegistry(home, logger).savedChoice(preview.id),
+    ).toBe(false);
   });
 
-  test('admits desktop browsing only for the live enabled preview and refuses unreadable state', async () => {
+  test('admits desktop browsing only while the live setting is on, and refuses it unset or unreadable', async () => {
     const registry = registryWithConsumer();
-    const app = createFeaturePreviewRoutes(registry, logger);
-    const admission = () => app.request('/desktop-nearby/admission');
-    const disabled = await admission();
-    expect(disabled.status).toBe(404);
-    expect(await disabled.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'desktop-nearby',
+    let setting: boolean | undefined | Error;
+    const app = createFeaturePreviewRoutes(registry, logger, {
+      desktopNearbyDiscovery: async () => {
+        if (setting instanceof Error) throw setting;
+        return setting === true;
+      },
     });
-    await registry.setEnabled('desktop-nearby', true);
+    const admission = () => app.request('/desktop-nearby/admission');
+    const refused = {
+      success: false,
+      code: 'desktop_nearby_off',
+      error:
+        'Turn on Desktop nearby discovery in Settings → Host options on this Station.',
+    };
+    // Default off: a new install never admits browsing.
+    const unset = await admission();
+    expect(unset.status).toBe(404);
+    expect(await unset.json()).toEqual(refused);
+    setting = true;
     const enabled = await admission();
     expect(enabled.status).toBe(200);
     expect(await enabled.json()).toEqual({
       success: true,
       data: { enabled: true },
     });
-    await registry.setEnabled('desktop-nearby', false);
+    setting = false;
     expect((await admission()).status).toBe(404);
-    await registry.setEnabled('desktop-nearby', true);
-    writeFileSync(
-      join(directories.at(-1)!, 'config', 'feature-previews.json'),
-      '{broken',
+    setting = new Error('unreadable app.json');
+    expect((await admission()).status).toBe(404);
+    // A composition that reads no setting refuses too.
+    expect(
+      (
+        await createFeaturePreviewRoutes(registry, logger).request(
+          '/desktop-nearby/admission',
+        )
+      ).status,
+    ).toBe(404);
+    // The retired preview is no longer a switch.
+    await expect(registry.setEnabled('desktop-nearby', true)).rejects.toThrow(
+      'is not currently offered',
     );
-    expect((await admission()).status).toBe(404);
   });
 
   test('a client from before Guided engine setup graduated still finds its preview on, and cannot change it', async () => {
@@ -291,6 +322,82 @@ describe('feature preview routes', () => {
     ]);
   });
 
+  test('a retired preview that was on everywhere has no catalog entry; Browser and Device entries appear only on a personal host and cannot be changed', async () => {
+    const registry = registryWithConsumer();
+    const read = async (personalHost: boolean) =>
+      (
+        (await (
+          await createFeaturePreviewRoutes(registry, logger, {
+            personalHost,
+          }).request('/')
+        ).json()) as {
+          data: { id: string; enabled: boolean; graduated?: boolean }[];
+        }
+      ).data;
+    // Owner rule 15 (2026-12-24): their reads became plain code.
+    const everywhere = [
+      'draft-references',
+      'global-find',
+      'conversation-mcp',
+      'attention-snooze',
+      'conversation-resolution',
+      'appearance-studio',
+      'station-fleet-dashboard',
+      'side-chats',
+    ];
+    const personal = [
+      'browser-experience',
+      'browser-artifacts',
+      'device-developer-loop',
+      'device-lab',
+      'context-cache-inspector',
+    ];
+    const hosted = await read(false);
+    const own = await read(true);
+    for (const id of everywhere) {
+      expect(hosted.some((entry) => entry.id === id)).toBe(false);
+      expect(own.some((entry) => entry.id === id)).toBe(false);
+    }
+    for (const id of personal) {
+      expect(hosted.some((entry) => entry.id === id)).toBe(false);
+      expect(own).toContainEqual(
+        expect.objectContaining({ id, enabled: true, graduated: true }),
+      );
+      await expect(registry.setEnabled(id, false)).rejects.toThrow(
+        'is not currently offered',
+      );
+    }
+    const offered = registry.list().map((preview) => preview.id);
+    for (const id of [...everywhere, ...personal])
+      expect(offered).not.toContain(id);
+  });
+
+  test('Paired Station chats reads as on, and cannot be changed, only where its routes are served', async () => {
+    const registry = registryWithConsumer();
+    const read = async (pairedStationChats: boolean) => {
+      const app = createFeaturePreviewRoutes(registry, logger, {
+        pairedStationChats,
+      });
+      const catalog = (
+        (await (await app.request('/')).json()) as {
+          data: { id: string; enabled: boolean; graduated?: boolean }[];
+        }
+      ).data;
+      const toggled = await app.request('/paired-station-chats', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: false }),
+      });
+      expect(toggled.status).toBe(404);
+      return catalog.filter((entry) => entry.id === 'paired-station-chats');
+    };
+    expect(await read(true)).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    // A hosted Station serves no paired chats, so older clients keep hiding them.
+    expect(await read(false)).toEqual([]);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -299,11 +406,13 @@ describe('feature preview routes', () => {
 
     const before = await app.request('/');
     const catalog = (await before.json()) as {
-      data: { transitional?: boolean; id: string }[];
+      data: {
+        transitional?: boolean;
+        graduated?: boolean;
+        enabled: boolean;
+        id: string;
+      }[];
     };
-    expect(catalog.data).toContainEqual(
-      expect.objectContaining({ id: 'permissions-preview', enabled: false }),
-    );
     expect(catalog.data).toContainEqual({
       id: 'chat-workspace',
       label: 'Chat workspace',
@@ -313,9 +422,13 @@ describe('feature preview routes', () => {
     });
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
-    expect(
-      catalog.data.filter((p: { transitional?: boolean }) => !p.transitional),
-    ).toEqual(expectedCatalog);
+    expect(catalog.data.filter((p) => !p.transitional && !p.graduated)).toEqual(
+      expectedCatalog,
+    );
+    // A non-personal Station lists no graduated entry: the retired previews
+    // that were on everywhere have none (owner rule 15), and the Browser and
+    // Device entries are only for a personal host.
+    expect(catalog.data.filter((p) => p.graduated)).toEqual([]);
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
@@ -331,7 +444,6 @@ describe('feature preview routes', () => {
       success: true,
       data: expect.arrayContaining([
         expect.objectContaining({ id: 'real-consumer', enabled: false }),
-        expect.objectContaining({ id: 'hidden-warnings', enabled: false }),
       ]),
     });
     expect(catalog).not.toMatchObject({

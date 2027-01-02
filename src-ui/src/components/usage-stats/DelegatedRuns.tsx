@@ -1,14 +1,10 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
-import {
-  useFeaturePreviewsQuery,
-  useOrchestrationSessionsQuery,
-} from '@kontourai/station-sdk';
+import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
 import { ChoiceMenu } from '../ChoiceMenu';
 import { pairedStationName } from '../StationRunLabel';
 import {
@@ -24,13 +20,6 @@ import type { usagePeriods } from './usage-view-model';
 
 type Days = (typeof usagePeriods)[number];
 type Scope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-
-export function useDelegatedRunsEnabled() {
-  const previews = useFeaturePreviewsQuery();
-  return previews.data?.some(
-    (preview) => preview.id === STATION_FLEET_PREVIEW && preview.enabled,
-  );
-}
 
 interface Run {
   station: string;

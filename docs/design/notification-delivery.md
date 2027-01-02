@@ -77,7 +77,7 @@ module, including its styles. **Reload Station** restarts the entire page and
 asks first, as text you haven't sent may be lost. Where only a reload brings the
 module back, it is offered in place of **Retry**.
 
-With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
+[The toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
 specific updates grouped together. Closing the summary or letting a routine
 group settle ends those pop-ups; no list of past pop-ups is kept. News of an
@@ -1288,12 +1288,12 @@ wake-from-cold can be verified without a sender — see
 
 ## Native status indicators
 
-The [native status previews](../../src-ui/src/platform/native/NativeShellPreviews.tsx)
+The [native status indicators](../../src-ui/src/platform/native/NativeShellStatus.tsx)
 run only in the main shell. On iOS, the app icon mirrors the bell's Needs you
 count. It clears when the Station scope expires or the feed is unavailable.
 It needs existing badge permission and a running client. It adds no background delivery or permission prompt. On Linux,
 tray activation opens Station and the tooltip shows the local access request
-count. Neither preview sends notification content to the tray or icon.
+count. Neither sends notification content to the tray or icon.
 
 ## Desktop local access review
 

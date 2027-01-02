@@ -19,7 +19,10 @@ import {
   readSequencedLiveTruncation,
 } from './sequencedLiveEvents';
 import { useSessionEventWindow } from './useSessionEventWindow';
-import { useTranscriptLiveEvents } from './useTranscriptLiveEvents';
+import {
+  useTranscriptLiveEvents,
+  useVisibleTranscriptEvents,
+} from './useTranscriptLiveEvents';
 
 /**
  * The event source for a session detail's read-only conversation — the chat
@@ -146,14 +149,21 @@ export function useSessionTranscriptEvents(
     previousStitchedEvents.current = next;
     return next;
   }, [window.events, window.watermark, liveEvents, threadIds]);
+  const visibleEvents = useVisibleTranscriptEvents(
+    stitchedEvents,
+    subscribeLive,
+    apiBase,
+    window.currentSessionId ?? session.threadId,
+    target?.station,
+  );
   const events = useMemo(
     () =>
-      stitchedEvents
+      visibleEvents
         .map((item) => item.event)
         .filter((event): event is CanonicalRuntimeEvent =>
           Boolean(event.eventId),
         ),
-    [stitchedEvents],
+    [visibleEvents],
   );
 
   return {

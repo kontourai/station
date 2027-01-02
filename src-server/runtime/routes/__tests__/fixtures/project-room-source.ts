@@ -56,7 +56,6 @@ const source = startRoomHost(
   },
   fetcher,
   Date.now,
-  () => true,
 );
 try {
   if (phase === 'first') await source.open();

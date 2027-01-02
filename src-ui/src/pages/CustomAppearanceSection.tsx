@@ -31,6 +31,7 @@ import { PageSection } from '../components/PageSection';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { useUiLabels } from '../i18n/UiMessages';
 import { SCENE_NAMES } from '../lib/appearance-scenes';
 import {
   getCustomAppearanceSnapshot,
@@ -540,6 +541,7 @@ function ScopedCustomAppearanceSection({
 }: {
   studioEnabled: boolean;
 }) {
+  const text = useUiLabels();
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
   const query = useCustomAppearanceQuery(scope ?? undefined, {
@@ -627,7 +629,7 @@ function ScopedCustomAppearanceSection({
               const active = document.active;
               const custom = hasCustomStyle(active);
               const name = visual.landscape
-                ? SCENE_NAMES[visual.scene ?? 'valley']
+                ? text(SCENE_NAMES[visual.scene ?? 'valley'])
                 : visual.background
                   ? 'My image'
                   : 'Plain';

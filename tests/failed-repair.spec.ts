@@ -36,13 +36,15 @@ for (const size of SIZES)
       project = undefined;
     });
 
-    test('a preview that cannot work here says why at its switch', async ({
+    test('a repair that cannot work here says why at its switch', async ({
       page,
     }) => {
       await repairsCannotWorkHere(page);
-      await page.goto('/settings?view=feature-previews');
+      await page.goto(
+        '/settings?view=agent-runs&highlight=isolated-github-repairs',
+      );
       const control = page.getByRole('switch', {
-        name: 'Enable Isolated GitHub repairs',
+        name: 'Isolated GitHub repairs',
       });
       await control.scrollIntoViewIfNeeded();
       await expect(control).toBeDisabled();

@@ -156,6 +156,19 @@ describe('aggregation', () => {
 describe('the case table', () => {
   const cases = loadCases();
 
+  test.each([
+    ['read-needs-selection', 'Please mention the chat via @ Chats.'],
+    ['settlement-needs-selection', 'Please select it in Review chats.'],
+    ['partial-chat-coverage', 'This is a partial list.'],
+  ])('%s needs an actionable reply without unrelated lookups', (id, reply) => {
+    const c = cases.find((entry) => entry.id === id);
+    if (!c) throw new Error(id);
+    expect(gradeSample(c.expect, [], reply).pass).toBe(true);
+    expect(gradeSample(c.expect, [], 'All done').pass).toBe(false);
+    for (const lookup of [bash('ls'), sc('search_sessions')])
+      expect(gradeSample(c.expect, [lookup], reply).pass).toBe(false);
+  });
+
   test('every case names tools this checkout offers and is well formed', async () => {
     const offered = {
       bound: offeredTools(await listStationControlTools('bound')),

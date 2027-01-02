@@ -10,11 +10,6 @@ import { isNarrowedDeviceRequest } from '../../security/narrowed-operator-device
 import { grantedPairingScope } from '../../security/pairing-route-scopes.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { isOperatorOwner } from '../../services/identity/operator-owner.js';
 import type { createProjectKeptWorktreeReader } from '../../services/projects/project-kept-worktrees.js';
 import type { createProjectWorktreeSizer } from '../../services/projects/project-worktree-sizes.js';
@@ -52,7 +47,6 @@ export function createProjectWorktreeRoutes(deps: {
   canReadUnrecorded(request: Request): boolean;
   canReachDiscard(request: Request): boolean;
   readWorktrees: ReadWorktrees;
-  sizesPreview: FeaturePreviewSelector;
   worktreeSizes: ReturnType<typeof createProjectWorktreeSizer>;
 }) {
   const app = new Hono();
@@ -107,14 +101,7 @@ export function createProjectWorktreeRoutes(deps: {
     const notFound = () =>
       c.json({ success: false, error: 'Project not found' }, 404, NO_STORE);
     if (!mayRead(request)) return notFound();
-    const requireSizesPreview = () =>
-      requireFeaturePreview(
-        deps.sizesPreview,
-        'kept-worktree-sizes',
-        'Kept worktree sizes',
-      );
     try {
-      requireSizesPreview();
       const project = deps.project(c.req.param('slug'));
       if (!project) return notFound();
       const authority = deps.authority(request);
@@ -132,7 +119,6 @@ export function createProjectWorktreeRoutes(deps: {
         )
         .catch(() => null);
       if (!deps.current(request)) return notFound();
-      requireSizesPreview();
       if (!result) return c.json(listFailure(result), 503, NO_STORE);
       if (request.signal.aborted)
         return c.json(listFailure(undefined), 503, NO_STORE);
@@ -146,9 +132,7 @@ export function createProjectWorktreeRoutes(deps: {
         { projectId: project.id, retry: c.req.query('retry') === '1', unread },
       );
       return c.json({ success: true, data }, 200, NO_STORE);
-    } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404, NO_STORE);
+    } catch {
       return c.json(listFailure(null), 503, NO_STORE);
     }
   });

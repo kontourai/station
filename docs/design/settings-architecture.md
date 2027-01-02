@@ -61,6 +61,11 @@ state owner. The record is bounded to 32 layouts and 32 sessions per layout;
 unknown pairs start closed. Updates read the fresh persisted record so a local
 interaction preserves another tab's latest layout choices.
 
+The **Language** control writes `experimentalLanguage` only on this device.
+The stored `off` value means English, and `auto` follows the device language
+list. The explicit choices are `es`, `ja` and `ar`. The key retains its original
+name for compatibility. It does not require Developer tools.
+
 The v3 device envelope removes the pre-release `codingPanels` preference.
 The owner chose to reset those old open-panel/size choices on 2026-10-21;
 there is no compatibility bucket or deferred Coding migration. Other preferences
@@ -145,8 +150,8 @@ value and participates in account preferences.
 **Display** offers Mode. Under **Layout and motion**, Density defaults to
 Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
 to System and also offers Reduced and Expressive, to everyone. Expressive adds
-page and component transitions, and with the Notification inbox preview the
-alert celebration, all only while the device allows motion.
+page and component transitions and the alert celebration, all only while the
+device allows motion.
 The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
@@ -434,7 +439,7 @@ line wrapping live in the diff toolbar and menu. Settings search points to
 
 The Settings rail now contains ten topics: General, Appearance, Chat, Voice,
 Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
-Your knowledge, and Advanced. General is the default. The topic inventory in
+Your knowledge, and Advanced, after Overview, which is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.
 Settings, Project Settings and Developer share [SectionNavigation](../../src-ui/src/components/SectionNavigation.tsx),
@@ -442,10 +447,8 @@ including the desktop rail and narrow-screen selector. Search keeps its selected
 topic while suppressing the active-link highlight. Longer registry explanations
 remain in expandable Details beneath a concise consequence sentence; the full
 definition is retained by [SettingDescription](../../src-ui/src/views/settings/SettingDescription.tsx).
-Existing leaf-section URLs still work. With the Settings overview preview off,
-`?view=overview` shows all sections available to the caller. With it on, the
-link opens the overview cards. Search spans all topics. Clearing it returns
-to the selected topic.
+Existing leaf-section URLs still work, and `?view=overview` opens the
+Overview. Search spans all topics; clearing it returns to the selected topic.
 The project selector appears only alongside model/workspace defaults and
 permissions. Device settings still save immediately; Station and Project drafts
 keep their existing Save and discard guard.
@@ -469,7 +472,7 @@ color theme, its flavor and its accent, and the signed-in person's own
 stored per person on the Station, which agents may only propose). The
 [background picker](../user/appearance.md#background) works with standard
 and custom themes. [Appearance studio](../user/appearance.md#appearance-studio)
-adds advanced styling, saved themes and portable files behind a preview. Settings'
+adds advanced styling, saved themes and portable theme files. Settings'
 Appearance topic keeps the mode
 toggle, the phone-only haptics row, the terminal screen reader mode row, and
 Theme and Accent color rows that link to the page. The footer replaces its
@@ -549,7 +552,7 @@ The Project brief and model fields (`goal`, `instructions`,
 `coordinatorEffort`, `taskProviderId`, `taskModel`, `taskEffort`; #5062, #5068)
 are Project fields. Edit the brief in Project settings → General →
 Instructions for agents. Saved coordinator and Task model and effort fields
-apply while the `project-coordination` preview is on. Clear those values from
+apply to new coordinator Sessions and dispatched Tasks. Clear those values from
 Project settings → Chat defaults.
 
 A Project's new-chat selections (`defaultModelSelection`,

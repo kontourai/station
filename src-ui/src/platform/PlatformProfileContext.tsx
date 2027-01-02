@@ -408,7 +408,8 @@ export function PlatformBootstrap({ children }: { children: ReactNode }) {
   }, [profile]);
 
   // Native Nearby: mobile shells, plus Windows and macOS desktop. Desktop is
-  // offered only while the selected Station admits `desktop-nearby` (asked
+  // offered only while the selected Station admits it (its
+  // `desktopNearbyDiscovery` setting, asked
   // when a hosting surface opens), and its browser asks again before every
   // scan. Linux desktop keeps QR and address entry only.
   useEffect(() => {

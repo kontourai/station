@@ -183,20 +183,24 @@ fn prepare(host: &InstalledHost, candidate: Option<Report>) -> Result<Report> {
     } else {
         serde_json::from_slice(&host.invoke(false, &["check".as_ref()])?).map_err(|_| ERROR)?
     };
+    mark(&mut report, last.as_ref(), &host.root)?;
+    Ok(report)
+}
+
+// A rolled-back or interrupted offer never restarts on its own again,
+// including one that an Update all continuation selected.
+fn mark(report: &mut Report, last: Option<&Report>, root: &Path) -> Result<()> {
     if matches!(report.state.as_str(), "available" | "staged") {
         let offer = report.offer.as_deref().ok_or(ERROR)?;
-        if last
-            .as_ref()
-            .is_some_and(|r| r.state == "rolled-back" && r.offer == report.offer)
-        {
+        if last.is_some_and(|r| r.state == "rolled-back" && r.offer == report.offer) {
             report.state = "rolled-back".into();
         } else if report.state == "staged"
-            && read_private(&host.root, "attempted-offer")?.as_deref() == Some(offer.as_bytes())
+            && read_private(root, "attempted-offer")?.as_deref() == Some(offer.as_bytes())
         {
             report.state = "retry".into();
         }
     }
-    Ok(report)
+    Ok(())
 }
 
 // Only a successful app install can request this one-shot continuation.
@@ -480,6 +484,48 @@ impl Model {
         Ok(())
     }
 
+    // Returns whether a check should start. Only Idle may reserve here, so
+    // turning the preview on straight to Ask me never requests a restart.
+    fn set_policy(
+        &mut self,
+        policy: Policy,
+        online: bool,
+        pipe: &mut impl Write,
+        root: &Path,
+    ) -> Result<bool> {
+        if self.drain_sent {
+            return Err(BUSY);
+        }
+        if !self.view.supported && policy != Policy::Disabled {
+            return Err(PROTOCOL);
+        }
+        if !online && policy != Policy::Disabled {
+            return Err(POLICY);
+        }
+        if policy != Policy::Idle {
+            self.cancel(pipe)?;
+        }
+        persist(
+            root,
+            "update-policy.json",
+            &serde_json::to_vec(&policy).map_err(|_| SETTINGS)?,
+        )?;
+        self.follow_up = None;
+        self.view.continuing = false;
+        self.view.policy = policy;
+        self.view.error = None;
+        if policy == Policy::Disabled {
+            self.view.state = "idle";
+            self.offer = None;
+            return Ok(false);
+        }
+        if self.offer.is_some() {
+            self.reserve(false, pipe)?;
+            return Ok(false);
+        }
+        Ok(!self.preparing)
+    }
+
     fn exited(&mut self, code: Option<i32>) -> Option<String> {
         let drained = self.acknowledged && self.drain_sent && code == Some(0);
         let attempted = self.drain_sent;
@@ -658,36 +704,8 @@ impl Updates {
             }
             Event::Command(_, Action::Cancel) => model.cancel(pipe),
             Event::Command(_, Action::Policy(policy)) => {
-                if model.drain_sent {
-                    return Err(BUSY);
-                }
-                if !model.view.supported && policy != Policy::Disabled {
-                    return Err(PROTOCOL);
-                }
-                if !self.online && policy != Policy::Disabled {
-                    return Err(POLICY);
-                }
-                if policy != Policy::Idle {
-                    model.cancel(pipe)?;
-                }
-                persist(
-                    &app.state::<InstalledHost>().root,
-                    "update-policy.json",
-                    &serde_json::to_vec(&policy).map_err(|_| SETTINGS)?,
-                )?;
-                model.follow_up = None;
-                model.view.continuing = false;
-                model.view.policy = policy;
-                model.view.error = None;
-                if policy == Policy::Disabled {
-                    model.view.state = "idle";
-                    model.offer = None;
-                    return Ok(());
-                }
-                if model.offer.is_some() {
-                    return model.reserve(false, pipe);
-                }
-                if !model.preparing {
+                let root = &app.state::<InstalledHost>().root;
+                if model.set_policy(policy, self.online, pipe, root)? {
                     self.start_check(app, supervisor, model)?;
                 }
                 Ok(())
@@ -803,6 +821,31 @@ fn commit(app: &AppHandle, home: &Path, trial: &Trial) -> Result<()> {
         .change(app, |model| model.accept(report))
 }
 
+// The first-use prompt names the exact policy the person selected.
+fn enable_message(policy: Policy) -> &'static str {
+    if policy == Policy::Ask {
+        "Station will download signed server updates in the background and wait for you to restart the local server."
+    } else {
+        "Station will download signed server updates in the background and restart the local server when your agent turns finish."
+    }
+}
+
+// Turning the preview on selects idle restarts, the default for a
+// desktop-managed Station (L7). Ask me is the explicit alternative.
+fn requested(action: &str, state: &str) -> Option<Action> {
+    Some(match action {
+        "enable" => Action::Policy(Policy::Idle),
+        "ask" => Action::Policy(Policy::Ask),
+        "disable" => Action::Policy(Policy::Disabled),
+        "check" => Action::Check,
+        "apply" => Action::Apply,
+        "review" => Action::Review,
+        "cancel" => Action::Cancel,
+        "confirm" if state == "reviewing" => Action::Confirm,
+        _ => return None,
+    })
+}
+
 #[tauri::command]
 pub(super) async fn managed_host_update(
     window: tauri::WebviewWindow,
@@ -821,33 +864,32 @@ pub(super) async fn managed_host_update(
         .lock()
         .unwrap_or_else(|p| p.into_inner())
         .snapshot();
-    let mut request = match action.as_str() {
-        "status" => return Ok(Some(view)),
-        "enable" => Action::Policy(Policy::Idle),
-        "ask" => Action::Policy(Policy::Ask),
-        "disable" => Action::Policy(Policy::Disabled),
-        "check" => Action::Check,
-        "apply" => Action::Apply,
-        "review" => Action::Review,
-        "cancel" => Action::Cancel,
-        "confirm" if view.state == "reviewing" => Action::Confirm,
-        _ => return Err(ERROR),
-    };
+    if action == "status" {
+        return Ok(Some(view));
+    }
+    let mut request = requested(&action, view.state).ok_or(ERROR)?;
     if sequence != Some(view.sequence) {
         return Err(PROTOCOL);
     }
-    if matches!(request, Action::Policy(Policy::Idle | Policy::Ask))
-        && view.policy == Policy::Disabled
+    if let (Action::Policy(chosen @ (Policy::Idle | Policy::Ask)), Policy::Disabled) =
+        (&request, view.policy)
     {
         use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
+        let message = enable_message(*chosen);
         let handle = app.clone();
         let approved = tauri::async_runtime::spawn_blocking(move || {
-            handle.dialog()
-                .message("Station will download signed server updates in the background. With automatic restarts on, Station restarts when your agent turns finish.")
-                .title("Enable local server updates?")
-                .buttons(MessageDialogButtons::OkCancelCustom("Enable".into(), "Cancel".into()))
+            handle
+                .dialog()
+                .message(message)
+                .title("Turn on local server updates?")
+                .buttons(MessageDialogButtons::OkCancelCustom(
+                    "Turn on".into(),
+                    "Cancel".into(),
+                ))
                 .blocking_show()
-        }).await.map_err(|_| ERROR)?;
+        })
+        .await
+        .map_err(|_| ERROR)?;
         if !approved {
             return Ok(Some(view));
         }
@@ -1035,6 +1077,165 @@ mod tests {
         });
         assert_eq!(result, Ok(Err("installation failed")));
         assert!(!root.path().join(FOLLOW_UP).exists());
+    }
+
+    #[test]
+    fn turning_the_preview_on_restarts_when_idle_unless_the_person_chooses_ask_me() {
+        for (action, policy, reserves) in
+            [("enable", Policy::Idle, true), ("ask", Policy::Ask, false)]
+        {
+            let Some(Action::Policy(chosen)) = requested(action, "idle") else {
+                panic!("{action} must change the policy");
+            };
+            assert_eq!(chosen, policy);
+            assert_eq!(enable_message(chosen).contains("wait for you"), !reserves);
+            let root = tempfile::tempdir().unwrap();
+            // Off, then turned on directly with the selected policy: first
+            // with nothing downloaded, then with an offer already staged.
+            let mut fresh = Model::default();
+            fresh.view.supported = true;
+            fresh.view.state = "idle";
+            let mut pipe = Vec::new();
+            assert!(fresh
+                .set_policy(chosen, true, &mut pipe, root.path())
+                .unwrap());
+            assert_eq!(
+                read_private(root.path(), "update-policy.json").unwrap(),
+                Some(serde_json::to_vec(&policy).unwrap())
+            );
+            fresh
+                .finish_check(
+                    Report {
+                        state: "staged".into(),
+                        current: "1".into(),
+                        version: Some("2".into()),
+                        offer: Some("a".repeat(64)),
+                        reason: None,
+                    },
+                    &mut pipe,
+                )
+                .unwrap();
+            let mut ready = staged(Policy::Disabled);
+            assert!(!ready
+                .set_policy(chosen, true, &mut pipe, root.path())
+                .unwrap());
+            let expected: &[u8] = if reserves {
+                b"reserve 1\nreserve 1\n"
+            } else {
+                b""
+            };
+            assert_eq!(pipe, expected, "{action}");
+            assert_eq!(fresh.view.state, if reserves { "waiting" } else { "ready" });
+            assert_eq!(ready.view.policy, policy);
+        }
+        let mut offline = Model::default();
+        offline.view.supported = true;
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(
+            offline
+                .set_policy(Policy::Ask, false, &mut Vec::new(), root.path())
+                .err(),
+            Some(POLICY)
+        );
+        assert_eq!(offline.view.policy, Policy::Disabled);
+        assert!(requested("confirm", "ready").is_none());
+        assert!(matches!(
+            requested("confirm", "reviewing"),
+            Some(Action::Confirm)
+        ));
+        assert!(requested("status", "idle").is_none());
+    }
+
+    #[test]
+    fn update_all_never_restarts_into_a_rolled_back_or_interrupted_release() {
+        for (marker, expected) in [
+            ("last-update.json", "rolled-back"),
+            ("attempted-offer", "retry"),
+        ] {
+            let root = tempfile::tempdir().unwrap();
+            let offer = "a".repeat(64);
+            let last = if marker == "last-update.json" {
+                let bytes = format!(
+                    r#"{{"state":"rolled-back","current":"1","version":"2","offer":"{offer}"}}"#
+                );
+                persist(root.path(), marker, bytes.as_bytes()).unwrap();
+                previous(root.path()).unwrap()
+            } else {
+                persist(root.path(), marker, offer.as_bytes()).unwrap();
+                None
+            };
+            for policy in [Policy::Idle, Policy::Ask] {
+                let mut model = staged(policy);
+                model
+                    .accept(Report {
+                        state: "held".into(),
+                        current: "1".into(),
+                        version: Some("2".into()),
+                        offer: Some(offer.clone()),
+                        reason: Some("app-first".into()),
+                    })
+                    .unwrap();
+                let approval = model.follow_up(0, "new".into()).unwrap();
+                model.follow_up = Some(approval);
+                model.view.continuing = true;
+                let mut report = Report {
+                    state: "staged".into(),
+                    current: "1".into(),
+                    version: Some("2".into()),
+                    offer: Some(offer.clone()),
+                    reason: None,
+                };
+                mark(&mut report, last.as_ref(), root.path()).unwrap();
+                let mut pipe = Vec::new();
+                model.finish_check(report, &mut pipe).unwrap();
+                assert!(pipe.is_empty(), "{marker} {policy:?}");
+                assert_eq!(model.view.state, expected);
+                assert!(model.follow_up.is_none() && !model.view.continuing);
+                assert!(!model.snapshot().can_update_all);
+                model.reserve(false, &mut pipe).unwrap();
+                assert!(pipe.is_empty());
+            }
+        }
+    }
+
+    // Lines exactly as `desktop-restart.ts` writes them with JSON.stringify:
+    // `review` only on `connected`, and `turns` omitted when unknown.
+    #[test]
+    fn server_frames_drive_an_idle_restart_only_after_the_turn_finishes() {
+        let root = tempfile::tempdir().unwrap();
+        let boot = "11111111-1111-4111-8111-111111111111";
+        let line = |id: u64, state: &str, extra: &str| {
+            serde_json::from_str::<Frame>(&format!(
+                r#"{{"event":"desktop-restart","boot":"{boot}","id":{id},"state":"{state}"{extra}}}"#
+            ))
+            .unwrap()
+        };
+        let connected = line(0, "connected", r#","review":true"#);
+        assert!(connected.review && connected.turns.is_none());
+        assert_eq!(connected.boot, boot);
+        let mut model = staged(Policy::Idle);
+        model.view.can_review = connected.review;
+        let mut pipe = Vec::new();
+        model.reserve(false, &mut pipe).unwrap();
+        model
+            .reply(&line(1, "waiting", r#","turns":1"#), &mut pipe, root.path())
+            .unwrap();
+        assert_eq!((model.view.state, model.view.turns), ("waiting", Some(1)));
+        assert_eq!(pipe, b"reserve 1\n");
+        // The turn ends: the server reserves without a person's click.
+        model
+            .reply(&line(1, "reserved", ""), &mut pipe, root.path())
+            .unwrap();
+        assert_eq!(pipe, b"reserve 1\ndrain 1\n");
+        model
+            .reply(&line(1, "draining", ""), &mut pipe, root.path())
+            .unwrap();
+        assert_eq!(model.exited(Some(0)), Some("a".repeat(64)));
+        // A late or foreign frame after the exit authorizes nothing.
+        model
+            .reply(&line(1, "reserved", ""), &mut pipe, root.path())
+            .unwrap();
+        assert_eq!(model.exited(Some(0)), None);
     }
 
     fn frame(id: u64, state: &str) -> Frame {

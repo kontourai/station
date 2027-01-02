@@ -58,6 +58,8 @@ export function ChoiceMenu<T extends string>({
   options: readonly {
     id: T;
     label: string;
+    /** A name written in its own language, independent of the interface. */
+    lang?: string;
     icon?: ReactNode;
     /** Rows that name the same group stand together under it. */
     group?: string;
@@ -102,13 +104,16 @@ export function ChoiceMenu<T extends string>({
         <>
           {selected?.icon ?? icon}
           {showLabel && <span className="choice-menu__label">{label} </span>}
-          <span className="choice-menu__value">{current}</span>
+          <span className="choice-menu__value" lang={selected?.lang}>
+            {current}
+          </span>
         </>
       }
       triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
       actions={options.map((option, index) => ({
         key: option.id,
         label: option.label,
+        lang: option.lang,
         ...(option.group && option.group !== options[index - 1]?.group
           ? { heading: option.group, separatorBefore: true }
           : {}),

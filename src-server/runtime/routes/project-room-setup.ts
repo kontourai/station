@@ -49,7 +49,6 @@ type Dependencies = Omit<
   'path' | 'peers'
 > & {
   peers: Pick<PeerCredentialStore, 'list' | 'get'>;
-  generation: () => number;
 };
 const id = z.string().min(1).max(256);
 const action = z.discriminatedUnion('kind', [
@@ -87,16 +86,13 @@ export function createRoomStandbySetup(deps: Dependencies) {
   let closed = false;
   let mirror: Mirror | undefined;
   let config: Deployment | undefined;
-  let moveReview:
-    | { ticket: string; generation: number; expiresAt: number }
-    | undefined;
+  let moveReview: { ticket: string; expiresAt: number } | undefined;
   let permit:
     | {
         scope: Scope;
         deviceId: string;
         token: string;
         expiresAt: number;
-        generation: number;
       }
     | undefined;
   let review:
@@ -105,7 +101,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
         config: Deployment;
         ticket: string;
         expiresAt: number;
-        generation: number;
         permit: string;
         channel: ReturnType<typeof setupChannel>;
       }
@@ -114,8 +109,7 @@ export function createRoomStandbySetup(deps: Dependencies) {
     return (
       !closed &&
       !isHostedTenantExecutionRequired() &&
-      security.devicePairing.environmentId() === stationId &&
-      deps.preview.select({ enabled: () => true, disabled: () => false })
+      security.devicePairing.environmentId() === stationId
     );
   }
   function operator(request: Request) {
@@ -151,7 +145,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
       enabled,
       operator,
       personal,
-      generation: deps.generation,
       currentDevice: () => devices().some((d) => d.id === stored.deviceId),
     });
     config = stored;
@@ -212,7 +205,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
     if (
       permit &&
       (permit.expiresAt <= now() ||
-        permit.generation !== deps.generation() ||
         !devices().some((d) => d.id === permit?.deviceId))
     )
       permit = undefined;
@@ -242,15 +234,9 @@ export function createRoomStandbySetup(deps: Dependencies) {
           ? 'waiting'
           : status.phase;
       const canMove = source && (phase === 'ready' || phase === 'behind');
-      if (
-        canMove &&
-        (!moveReview ||
-          moveReview.generation !== deps.generation() ||
-          moveReview.expiresAt <= now())
-      ) {
+      if (canMove && (!moveReview || moveReview.expiresAt <= now())) {
         moveReview = {
           ticket: randomUUID(),
-          generation: deps.generation(),
           expiresAt: now() + lifetime,
         };
       }
@@ -291,9 +277,8 @@ export function createRoomStandbySetup(deps: Dependencies) {
     c.header('Cache-Control', 'private, no-store');
     if (!operator(req)) return c.body(null, 404);
     if (unavailableSetup) return c.body(null, 503);
-    const generation = deps.generation();
     function current() {
-      if (!operator(req) || generation !== deps.generation()) unavailable();
+      if (!operator(req)) unavailable();
     }
     try {
       const input =
@@ -314,7 +299,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
             active !== mirror ||
             moveReview !== approved ||
             input.ticket !== approved.ticket ||
-            approved.generation !== generation ||
             approved.expiresAt <= now() ||
             !config ||
             config.transfer.sourceStationId !== scope.stationId ||
@@ -393,7 +377,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
               // Bound review by the actual receiving window without relying
               // on wall clocks on different hosts agreeing with each other.
               expiresAt: requestedAt + target.remainingMs,
-              generation,
             };
             return {
               phase: 'review',
@@ -418,7 +401,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
             review !== selected ||
             mirror ||
             permit ||
-            generation !== selected.generation ||
             selected.expiresAt <= now()
           )
             unavailable();
@@ -470,7 +452,6 @@ export function createRoomStandbySetup(deps: Dependencies) {
           deviceId: input.deviceId,
           token: randomUUID(),
           expiresAt: now() + lifetime,
-          generation,
         };
         return { data: view(scope) };
       });
@@ -504,12 +485,10 @@ export function createRoomStandbySetup(deps: Dependencies) {
     const request = c.req.raw;
     c.header('Cache-Control', 'no-store');
     const device = currentHomeTransferDevice(request, security);
-    const generation = deps.generation();
     const current = () => {
       if (
         !enabled() ||
         !device ||
-        generation !== deps.generation() ||
         request.signal.aborted ||
         !personal(request) ||
         currentHomeTransferDevice(request, security)?.id !== device.id

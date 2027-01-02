@@ -1140,17 +1140,6 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       });
     const operator = LOCAL_OPERATOR_PRINCIPAL_ID;
 
-    // Off by default: nothing new starts, and reads show no maintainer.
-    expect(
-      (
-        await post(asOperator, agent, operator, {
-          action: 'claim',
-          expectedRevision: 0,
-        })
-      ).status,
-    ).toBe(403);
-    await h.featurePreviews.setEnabled('task-collaboration', true);
-
     // B sees only the Agent the audience admits, and can change nothing.
     const seen = await asAccount(h.base, `${root}/stewardship`);
     expect(seen.status).toBe(200);
@@ -1261,7 +1250,6 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
 
   test('#6397: a saved team names only Agents the reader may see, and only an admin changes it', async () => {
     const h = await setup();
-    await h.featurePreviews.setEnabled('task-collaboration', true);
     const path = '/api/tool-library/projects/b-project/teams';
     const body = (actor: string, members: string[]) => ({
       method: 'POST',
@@ -1316,7 +1304,6 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     'a Project %s, signed in on a phone, saves a team: %s',
     async (role, status) => {
       const h = await setup(role);
-      await h.featurePreviews.setEnabled('task-collaboration', true);
       const saved = await asAccount(
         h.base,
         '/api/tool-library/projects/b-project/teams',

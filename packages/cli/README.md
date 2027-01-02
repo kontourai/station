@@ -105,8 +105,8 @@ then selects the conventional `kontour` Station:
 
 ## Connect another app over MCP
 
-With the **Station in other apps** preview enabled, open **Station → Devices
-with access → Use Station in another app (MCP)** on each Station.
+Open **Station → Devices with access → Use Station in another app (MCP)** on
+each Station.
 Choose a separate name for each app. On desktop, choose **Pair this app**
 when available. The bundled server updates with Station on the next MCP
 reconnect. For CLI setup, run the generated read-only pairing command on the

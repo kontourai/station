@@ -1,0 +1,19 @@
+{
+  "revision": "104749126d4d675b0c72f982f275c4d6ecbf44b7",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Added to Return to a decision that an Inbox snooze applies only to the device sign-in that made it and that a chat snooze on Home or in Chats is separate and leaves the bell count unchanged, as agreed with the Inbox thread until single-snooze lands. The chat snooze section above already says a chat's snooze follows the Station chat across devices, which conversation-work-state.json provides; no line claims an Inbox snooze reaches every device.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/reference/sdk.md","note":"The work-lane summary no longer conditions synced chat snoozes on the Open and Settled inbox preview (conversation-resolution graduated), and says a chat snooze is separate from an Inbox snooze and does not lower the bell count.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"The attention snooze notes describe the preview-off refusal as a Station released before December 21, 2026 with the preview off, since attention-snooze graduated; storage stays attention-snoozes.json scoped by user and item, unchanged and not migrated. Added that this record is separate from a chat's snooze in conversation-work-state.json.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"ADR 0010 and event-content-spill.md cite the managed-chat routing and content spill sections, which did not change; only the attention snooze notes did.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"ADR 0010 and event-content-spill.md cite the managed-chat routing and content spill sections, which did not change; only the attention snooze notes did.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"integrating-station.md and packages/sdk/AGENTS.md cite the SDK reference as a whole; only the work-lane snooze sentence changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"integrating-station.md and packages/sdk/AGENTS.md cite the SDK reference as a whole; only the work-lane snooze sentence changed.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

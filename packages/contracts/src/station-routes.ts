@@ -157,8 +157,8 @@ export function parseStationRoutesResponse(
  * Whether a phone can reach this Station, and the one thing that would fix it
  * when it cannot (#6048). Read by the host's Connect a device panel when
  * `GET /api/system/routes` yields no HTTPS address a pairing code can carry.
- * Served only while the `host-reachability` Feature Preview is on; a host
- * that answers 404 has no diagnosis to give, and the panel keeps its manual
+ * Served by personal Stations; a host that answers 404 (hosted, or an older
+ * one with the `host-reachability` preview off) has no diagnosis to give, and the panel keeps its manual
  * address form.
  */
 export const STATION_REACHABILITY_PATH = '/api/pairing/reachability' as const;
@@ -392,6 +392,18 @@ export function parseStationTailnetPublication(
  */
 export const STATION_ENDPOINT_CHECK_PATH =
   '/api/pairing/endpoint-check' as const;
+
+/** A canonical HTTPS origin for a link another device can open.
+ * This checks the address syntax only. LAN and VPN routes are eligible. */
+export function isSharingOrigin(value: string | undefined): value is string {
+  if (!value || !routeOrigin(value)) return false;
+  const url = new URL(value);
+  return (
+    url.protocol === 'https:' &&
+    url.port !== '0' &&
+    !isLoopbackOrUnspecifiedHost(url.hostname)
+  );
+}
 
 /** An IPv4 dotted quad that is loopback (127/8) or unspecified (0.0.0.0). */
 function isSelfIPv4(value: string): boolean {

@@ -36,7 +36,6 @@ import '../../components/InlineLink.css';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { copyToClipboard } from '../../lib/clipboard';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -94,7 +93,6 @@ function ProjectTaskSharingControlInner({
 }) {
   useDecisionSurface('task-sharing');
   const client = useQueryClient();
-  const reviewAudience = useSurfaceVisibilityFlags().has('task-collaboration');
   const sharingTrigger = useRef<HTMLButtonElement>(null);
   const [reviewing, setReviewing] = useState(false);
   const [invitingShare, setInvitingShare] = useState<string>();
@@ -397,7 +395,7 @@ function ProjectTaskSharingControlInner({
           Revoking hides this Task. Project membership stays the same.
         </p>
       )}
-      {!shared && reviewAudience ? (
+      {!shared ? (
         <ReviewTaskAudience
           key={JSON.stringify([expected.project, task.title])}
           authority={authority}

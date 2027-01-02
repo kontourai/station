@@ -62,9 +62,11 @@ function effectiveDefaultPlaceholder(
 }
 
 export function renderSettingRow({
+  text = (source) => source,
   definition,
   value,
   readOnly,
+  unavailable,
   provenance,
   onChange,
   runtimeDefault,
@@ -75,7 +77,9 @@ export function renderSettingRow({
   pending,
   onResetToInherited,
   now,
-}: RegistryRowComponentProps): ReactNode {
+}: RegistryRowComponentProps & {
+  text?: (source: string) => string;
+}): ReactNode {
   if (definition.userFacing === false) return null;
 
   const key = definition.key as string;
@@ -162,14 +166,14 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={catalogEntry?.title ?? text(definition.label)}
           description={now ?? <SettingDescription definition={definition} />}
           status={badge}
           control={
             <input
               type="text"
               className="editor-input"
-              aria-label={definition.label}
+              aria-label={text(definition.label)}
               value={(value as string) ?? ''}
               disabled={locked}
               placeholder={effectiveDefaultPlaceholder(
@@ -190,22 +194,26 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={catalogEntry?.title ?? text(definition.label)}
           description={
             <>
               <SettingDescription definition={definition} />
               {now}
+              {unavailable && (
+                <span id={`${key}-unavailable`}>{unavailable}</span>
+              )}
             </>
           }
           status={badge}
           control={
             <Toggle
+              describedBy={unavailable ? `${key}-unavailable` : undefined}
               checked={(value ?? definition.defaultValue) === true}
               disabled={locked}
               onChange={(checked) => {
                 onChange(checked);
               }}
-              label={definition.label}
+              label={text(definition.label)}
             />
           }
         />
@@ -216,14 +224,14 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={catalogEntry?.title ?? text(definition.label)}
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
             <input
               type="number"
               className="editor-input"
-              aria-label={definition.label}
+              aria-label={text(definition.label)}
               value={value === undefined || value === null ? '' : String(value)}
               disabled={locked}
               placeholder={effectiveDefaultPlaceholder(definition)}
@@ -244,13 +252,13 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={catalogEntry?.title ?? text(definition.label)}
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
             <Select
               className="editor-select"
-              aria-label={definition.label}
+              aria-label={text(definition.label)}
               value={String(value ?? definition.defaultValue ?? '')}
               disabled={locked}
               onChange={(event) => {

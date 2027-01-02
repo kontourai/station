@@ -13,7 +13,7 @@ export interface WorkFactsQuery {
 }
 
 export function workFactsQuery(
-  query: Record<string, string>,
+  query: Record<string, string | undefined>,
 ): WorkFactsQuery | undefined {
   if (query.limit !== undefined && !/^(?:[1-9]|[1-4]\d|50)$/.test(query.limit))
     return;

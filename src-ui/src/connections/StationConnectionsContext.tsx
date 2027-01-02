@@ -29,6 +29,8 @@ import {
 interface StationConnections {
   readonly ready: boolean;
   readonly remoteEnabled: boolean;
+  /** How many Stations this app has saved, this one included. */
+  readonly savedStationCount: number;
   /** The authority of requests to the Station in use; none without one. */
   readonly scope: ReturnType<typeof useHostRequestAuthorityScope>;
   /**
@@ -119,6 +121,7 @@ export function StationConnectionsProvider({
           !previews.isPending,
       ),
       remoteEnabled,
+      savedStationCount: profilesRef.current.connections.length,
       scope,
       otherStations: () => {
         const { activeConnection, connections } = profilesRef.current;

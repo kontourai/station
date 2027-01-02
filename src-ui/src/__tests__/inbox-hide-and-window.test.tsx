@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import { InboxDismissUndo } from '../components/chat-dock/inbox-dismissals';
 import { ConversationWorkStateProvider } from '../components/chat-dock/useConversationWorkState';
@@ -18,12 +19,11 @@ import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 
 /**
- * The inbox's Open and Settled preview against a fake host that keeps the
+ * The inbox's Open and Settled shelves against a fake host that keeps the
  * per-person state the way the work-state routes do: settled conversations
  * and hidden third-party Sessions, read back on every fetch.
  */
 const host = vi.hoisted(() => ({
-  preview: true,
   supportsHidden: true,
   settled: {} as Record<string, string>,
   hidden: {} as Record<string, string>,
@@ -37,14 +37,10 @@ const host = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
-  getConversationWorkState: vi.fn(async () =>
-    host.preview
-      ? {
-          settled: { ...host.settled },
-          ...(host.supportsHidden ? { hidden: { ...host.hidden } } : {}),
-        }
-      : null,
-  ),
+  getConversationWorkState: vi.fn(async () => ({
+    settled: { ...host.settled },
+    ...(host.supportsHidden ? { hidden: { ...host.hidden } } : {}),
+  })),
   setConversationWorkState: vi.fn(
     async (_api: string, id: string, settled: boolean) => {
       if (settled) host.settled[id] = new Date().toISOString();
@@ -62,8 +58,7 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(host.preview ? ['conversation-resolution'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://localhost' }),
@@ -148,12 +143,9 @@ const row = (title: string, container: HTMLElement = document.body) =>
   within(container).queryByRole('button', {
     name: new RegExp(`^${title}(?:\\s|$)`),
   });
-/**
- * The host's read is in: with the preview on, rows file under its shelves.
- * Mark done chooses settle or hide from that read, so the tests wait for it.
- */
-const hostRead = (shelf: RegExp) =>
-  screen.findByRole('region', { name: shelf });
+// Third-party rows can appear before the work-state read. Open only appears
+// once this Station has answered with its settlement and hiding capabilities.
+const hostRead = () => screen.findByRole('region', { name: /^Open/ });
 /** Mark done (or Reopen) from a row's ⋯ menu. */
 const choose = async (title: string, item: 'Mark done' | 'Reopen') => {
   fireEvent.click(
@@ -167,7 +159,7 @@ const search = (value: string) =>
   });
 
 beforeEach(() => {
-  host.preview = true;
+  markHomeStartPainted();
   host.supportsHidden = true;
   host.settled = {};
   host.hidden = {};
@@ -181,7 +173,7 @@ beforeEach(() => {
 describe('Open and Settled inbox: Mark done settles owned work and hides third-party Sessions', () => {
   it('Mark done settles an owned conversation on the host, and its Undo reopens it', async () => {
     mount([owned]);
-    await hostRead(/^Open/);
+    await hostRead();
     await choose('Owned chat', 'Mark done');
     await waitFor(() => expect(host.settled).toHaveProperty('owned'));
     // Nothing went to this browser's own dismissals.
@@ -191,8 +183,8 @@ describe('Open and Settled inbox: Mark done settles owned work and hides third-p
   });
 
   it('Mark done on a third-party Session hides it on the host, not in this browser', async () => {
-    mount([external]);
-    await hostRead(/^Third-party/);
+    mount([owned, external]);
+    await hostRead();
     await choose('Outside session', 'Mark done');
     await waitFor(() =>
       expect(host.hideCalls).toEqual([
@@ -202,9 +194,21 @@ describe('Open and Settled inbox: Mark done settles owned work and hides third-p
     expect(localStorage.getItem('station.inbox.dismissed.v1')).toBeNull();
   });
 
+  it('keeps a dismissal local when an older Station cannot hide Sessions', async () => {
+    host.supportsHidden = false;
+    mount([owned, external]);
+    await hostRead();
+    await choose('Outside session', 'Mark done');
+    expect(row('Outside session')).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
+    ).toHaveProperty('external-thread.thirdParty', true);
+    expect(host.hideCalls).toEqual([]);
+  });
+
   it('keeps a hidden third-party Session hidden through status changes and on another device, until adopted', async () => {
-    const view = mount([external]);
-    await hostRead(/^Third-party/);
+    const view = mount([owned, external]);
+    await hostRead();
     await choose('Outside session', 'Mark done');
     await waitFor(() => expect(row('Outside session')).toBeNull());
     expect(host.hideCalls).toEqual([
@@ -219,7 +223,8 @@ describe('Open and Settled inbox: Mark done settles owned work and hides third-p
     view.unmount();
 
     // A fresh client: once the host's read arrives the row is hidden here too.
-    const device = mount([external]);
+    const device = mount([owned, external]);
+    await hostRead();
     await waitFor(() => expect(row('Outside session')).toBeNull());
     device.rerenderWith([{ ...external, controlMode: 'station-owned' }]);
     await waitFor(() => expect(row('Outside session')).toBeTruthy());
@@ -234,8 +239,8 @@ describe('Open and Settled inbox: Mark done settles owned work and hides third-p
 
   it('finds a hidden Session through search and restores it on the host', async () => {
     host.hidden = { 'external-thread': new Date(NOW).toISOString() };
-    mount([external]);
-    await screen.findByRole('searchbox', { name: 'Search chats' });
+    mount([owned, external]);
+    await hostRead();
     await waitFor(() => expect(row('Outside session')).toBeNull());
     search('Outside');
     const section = await screen.findByRole('region', {
@@ -296,7 +301,9 @@ describe('Open and Settled inbox: Mark done settles owned work and hides third-p
     );
     expect(row('Outside session')).toBeNull();
     view.unmount();
-    mount([external]);
+    // The saved local dismissal for 'owned' must survive the migration.
+    mount([{ ...owned, id: 'other', conversationId: 'other' }, external]);
+    await hostRead();
     // Hidden by the host's read now, not by this browser.
     await waitFor(() => expect(row('Outside session')).toBeNull());
     // Once: nothing is left to move on the next mount.
@@ -376,49 +383,5 @@ describe('Settled and Third-party shelves reach back seven days', () => {
     expect(
       screen.queryByRole('button', { name: /^Show \d+ older/ }),
     ).toBeNull();
-  });
-});
-
-describe('with the preview off, the inbox keeps today’s behaviour', () => {
-  it('dismisses owned and third-party rows locally, with no window and no host writes', async () => {
-    host.preview = false;
-    host.settled = {};
-    mount([
-      owned,
-      external,
-      {
-        ...external,
-        id: 'stale-ext',
-        title: 'Stale outside',
-        updatedAt: NOW - 30 * DAY,
-      },
-    ]);
-    expect(row('Stale outside')).toBeTruthy();
-    expect(
-      screen.queryByRole('button', { name: /^Show \d+ older/ }),
-    ).toBeNull();
-    await choose('Owned chat', 'Mark done');
-    expect(row('Owned chat')).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
-    ).toHaveProperty('owned');
-    await choose('Outside session', 'Mark done');
-    expect(row('Outside session')).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
-    ).toHaveProperty('external-thread.thirdParty', true);
-    expect(host.hideCalls).toEqual([]);
-  });
-
-  it('marks a third-party row done in this browser when the host cannot hide Sessions', async () => {
-    host.supportsHidden = false;
-    mount([owned, external]);
-    await hostRead(/^Open/);
-    await choose('Outside session', 'Mark done');
-    expect(row('Outside session')).toBeNull();
-    expect(
-      JSON.parse(localStorage.getItem('station.inbox.dismissed.v1')!),
-    ).toHaveProperty('external-thread');
-    expect(host.hideCalls).toEqual([]);
   });
 });

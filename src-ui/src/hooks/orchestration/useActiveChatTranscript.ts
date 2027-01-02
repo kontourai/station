@@ -50,7 +50,10 @@ import {
 } from './streamConnectionState';
 import { parseTurnStartedAt } from './turnHandlers';
 import { useSessionEventWindow } from './useSessionEventWindow';
-import { useTranscriptLiveEvents } from './useTranscriptLiveEvents';
+import {
+  useTranscriptLiveEvents,
+  useVisibleTranscriptEvents,
+} from './useTranscriptLiveEvents';
 
 /**
  * How long after each failed read the next one is made when Station could not
@@ -754,6 +757,13 @@ export function useActiveChatTranscript(
     session.conversationActivity?.openTurn?.threadId ??
     session.currentSessionId ??
     session.id;
+  const visibleEvents = useVisibleTranscriptEvents(
+    stitchedEvents,
+    subscribeLive,
+    apiBase,
+    projectedOpenThread,
+    target?.station,
+  );
   const projectedOpenTurn = useMemo(
     () => openTurnInWindow(stitchedEvents, projectedOpenThread),
     [stitchedEvents, projectedOpenThread],
@@ -961,7 +971,7 @@ export function useActiveChatTranscript(
     }
     const projectionEvents: CanonicalRuntimeEvent[] = [];
     const rawErrorsByTurn = new Map<string, RuntimeErrorEvent>();
-    for (const { event } of stitchedEvents) {
+    for (const { event } of visibleEvents) {
       if (event.eventId) projectionEvents.push(event);
       // Match lastRuntimeError in stitched order, including retries and
       // errors without an event ID that the projection skips.
@@ -1078,7 +1088,7 @@ export function useActiveChatTranscript(
     // that row IS its canonical copy. (`openTurnId` is not the key: across a
     // gap it still names the last turn this connection saw start.)
     const windowOpenTurnId = active
-      ? openTurnInWindow(stitchedEvents, executionSessionId)?.turnId
+      ? openTurnInWindow(visibleEvents, executionSessionId)?.turnId
       : undefined;
     const unclaimedUser = (candidate: ChatMessage, index: number) =>
       !claimedProjectedUsers.has(index) && candidate.role === 'user';
@@ -1343,7 +1353,7 @@ export function useActiveChatTranscript(
     window.hasMore,
     window.settled,
     serverWindow.memoryContinuation,
-    stitchedEvents,
+    visibleEvents,
     partialTurnStartEventIds,
     window.sessionLineage,
     window.handoffs,

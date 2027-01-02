@@ -104,7 +104,7 @@ describe('station conversation settle and reopen over HTTP', () => {
     });
   });
 
-  test('a Station with the preview off refuses it: reported, exit 3', async () => {
+  test('an older Station with the preview off refuses it: reported, exit 3', async () => {
     reply = {
       status: 404,
       body: {

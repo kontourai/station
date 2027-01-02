@@ -11,8 +11,6 @@ import { createPersonalRuntimeRequestGuard } from '../../runtime/bootstrap/runti
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   REPLICA_BYTES,
   REPLICA_HTTP_BYTES,
@@ -81,7 +79,6 @@ export function createHomeTransferRoomRoutes(options: {
     | 'verifyOperatorCredential'
     | 'devicePairing'
   >;
-  preview?: FeaturePreviewSelector;
   roomRuntime?: Pick<ProjectTaskRoomRuntime, 'inspectTransferRoom'> &
     Partial<
       Pick<
@@ -208,9 +205,6 @@ export function createHomeTransferRoomRoutes(options: {
   // Deliberately process-local. Restart, revocation, replacement or expiry
   // requires a fresh operator decision, even for a previously sealed room.
   const approvals = new Map<string, { binding: string; expires: number }>();
-  const enabled = () =>
-    options.preview?.select({ enabled: () => true, disabled: () => false }) ===
-    true;
   const fields = ['channelId', 'operationId', 'sourceHomeRef', 'targetHomeRef'];
   const binding = (
     input: Record<string, string>,
@@ -219,7 +213,6 @@ export function createHomeTransferRoomRoutes(options: {
   ) => JSON.stringify([role, deviceId, ...fields.map((key) => input[key])]);
   app.post('/:taskId/replica-approval', async (c) => {
     c.header('Cache-Control', 'no-store');
-    if (!enabled()) return c.json({ kind: 'not-found' }, 404);
     const request = c.req.raw;
     const principal = getRuntimeAuthenticatedRequestPrincipal(request);
     const operator = () =>
@@ -236,7 +229,7 @@ export function createHomeTransferRoomRoutes(options: {
       input.sourceHomeRef === input.targetHomeRef
     )
       return c.json({ kind: 'invalid-request' }, 400);
-    if (!operator() || !enabled()) return c.json({ kind: 'denied' }, 403);
+    if (!operator()) return c.json({ kind: 'denied' }, 403);
     const taskId = c.req.param('taskId');
     if (input.role === 'revoke') {
       approvals.delete(taskId);
@@ -269,14 +262,6 @@ export function createHomeTransferRoomRoutes(options: {
     (action: ReplicaAction['action']): Handler =>
     async (c) => {
       c.header('Cache-Control', 'no-store');
-      if (!enabled())
-        return c.json(
-          new FeaturePreviewDisabledError(
-            'station-fleet-dashboard',
-            'Station Fleet',
-          ).refusal,
-          404,
-        );
       const request = c.req.raw;
       const taskId = c.req.param('taskId')!;
       const device = currentHomeTransferDevice(request, security);
@@ -313,7 +298,6 @@ export function createHomeTransferRoomRoutes(options: {
       );
       const approved = () =>
         current(request, device.id) &&
-        enabled() &&
         approvals.get(taskId) === approval &&
         approval.binding === expected &&
         approval.expires > performance.now();

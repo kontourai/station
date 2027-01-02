@@ -1,0 +1,7 @@
+{
+  "revision": "681d52a60e39b117457ee17862fbc6da64fc92d3",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Merged main's #6793 delegation grant wording into the graduated text: the operator opens Settings → Permissions and safety → Delegation (DelegationGrantSettings.tsx, inside PermissionsSettings' Guard rails and safety) and chooses Add a grant; hosted Stations serve no grant routes. Main's at-least-one Agent, model and Project rule merged unchanged.","inputs":["docs/reference/config.md"]}
+  ]
+}

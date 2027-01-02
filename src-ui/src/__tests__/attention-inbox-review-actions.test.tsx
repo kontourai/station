@@ -184,7 +184,10 @@ function renderPage() {
   );
 }
 
+/** The Inbox shows one request's card at a time: select its row first. */
 function attentionRow(title: string): HTMLElement {
+  const listed = screen.queryByRole('button', { name: title });
+  if (listed) fireEvent.click(listed);
   const row = screen
     .getAllByTestId('attention-item')
     .find((candidate) => within(candidate).queryByText(title) !== null);

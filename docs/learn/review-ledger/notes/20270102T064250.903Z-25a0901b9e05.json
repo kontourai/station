@@ -1,0 +1,9 @@
+{
+  "revision": "ac46cdadd5ee9d4b73cc1cf93f1d5533636a6a9e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"The protected-only row now introduces the reasons each chat stays. Verified that the operator can still confirm deletion only when eligible copies exist. The saved switch, retention rules and progress described in both guides are unchanged.","inputs":["src-ui/src/views/project-settings/CopiedChatsRow.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The protected-only row now introduces the reasons each chat stays. Verified that the operator can still confirm deletion only when eligible copies exist. The saved switch, retention rules and progress described in both guides are unchanged.","inputs":["src-ui/src/views/project-settings/CopiedChatsRow.tsx"]}
+  ]
+}

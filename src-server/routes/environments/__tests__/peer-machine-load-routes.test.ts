@@ -8,11 +8,9 @@ import {
   requiredPairingScope,
 } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { PeerCredentialStore } from '../../../services/peers/peer-credential-store.js';
 import { PeerMachineLoadService } from '../../../services/peers/peer-machine-load-service.js';
 import { PeerReadinessService } from '../../../services/peers/peer-readiness-service.js';
-import { createLogger } from '../../../utils/logger.js';
 import { createPeerMachineLoadRoutes } from '../peer-machine-load-routes.js';
 
 const temp = trackTempDirs();
@@ -26,13 +24,6 @@ const load: MachineLoad = {
 async function setup() {
   const home = temp('station-peer-load-');
   const store = new PeerCredentialStore(home);
-  const previews = new FeaturePreviewRegistry(
-    home,
-    createLogger({ name: 'peer-load-test', level: 'error' }),
-  );
-  const enable = (on = true) =>
-    previews.setEnabled('station-fleet-dashboard', on);
-  await enable();
   const peer = await store.upsert({
     apiBase: 'https://studio.test',
     environmentId: 'studio',
@@ -67,7 +58,6 @@ async function setup() {
     store,
     load: new PeerMachineLoadService({ readiness, fetch, now: () => now }),
     current: () => state.current,
-    preview: previews.stationFleet,
   });
   const query = new URLSearchParams({
     environmentId: peer.environmentId,
@@ -97,7 +87,6 @@ async function setup() {
     fetch,
     answer,
     state,
-    enable,
     query,
     read,
     data,
@@ -179,7 +168,6 @@ test('a caller names a saved connection, never an address', async () => {
 
 test.each([
   ['removed', 409],
-  ['disabled', 404],
   ['revoked', 403],
 ] as const)(
   'an answer is withheld after the connection or access is %s',
@@ -188,7 +176,6 @@ test.each([
     f.answer.mockImplementationOnce(async () => {
       if (change === 'removed') await f.store.remove(f.peer.environmentId);
       if (change === 'revoked') f.state.current = false;
-      if (change === 'disabled') await f.enable(false);
       return Response.json({ success: true, data: load });
     });
     const response = await f.read();

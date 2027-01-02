@@ -21,6 +21,11 @@
  *   hard pre-tool security denies.
  */
 
+/**
+ * The retired Autopilot mode preview's catalog id. Autopilot graduated on
+ * 2026-12-21; a host that serves the grant routes keeps a graduated catalog
+ * entry under this id, so clients read it as "this host offers Autopilot".
+ */
 export const AUTOPILOT_PREVIEW_ID = 'autopilot-mode' as const;
 
 export const AUTOPILOT_MIN_DURATION_SECONDS = 60;

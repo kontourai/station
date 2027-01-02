@@ -55,7 +55,7 @@ export function SessionGoalControl({
 }) {
   const flags = useSurfaceVisibilityFlags();
   const scope = useHostRequestAuthorityScope();
-  if (!scope || !flags.has('session-goals') || !sessionId) return null;
+  if (!scope || !sessionId) return null;
   return (
     <GoalSurface
       key={`${scope.apiBase}:${scope.authorityKey}:${sessionId}`}

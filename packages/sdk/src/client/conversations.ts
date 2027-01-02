@@ -117,6 +117,8 @@ export async function searchConversationMessages(
   return result.data ?? [];
 }
 
+export * from './conversation-inventory';
+
 export interface ConversationInventoryPage<T = unknown> {
   /** On a global runtime page, whether a separate file history can be paged. */
   fileHistoryAvailable?: boolean;
@@ -152,8 +154,9 @@ export interface ForkConversationOptions extends ClientRequestOptions {
   targetProjectSlug?: string;
   idempotencyKey?: string;
   /**
-   * `side-chat` records the fork as a side chat of its source. A host offers
-   * it only while its Side chats preview is on, and refuses it otherwise.
+   * `side-chat` records the fork as a side chat of its source, on a person's
+   * own request. A host from before side chats graduated on 2026-12-21 also
+   * refuses it while its Side chats preview is off.
    */
   relation?: ConversationForkRelation;
 }
@@ -422,6 +425,8 @@ export async function acknowledgeConversation(
  * while the value equals the chat's `settled` time.
  */
 export interface ConversationWorkState {
+  /** A personal Inbox that supports conditional review and Undo. */
+  canReview?: true;
   settled: Record<string, string>;
   hidden?: Record<string, string>;
   autoSettled?: Record<string, string>;

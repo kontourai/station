@@ -57,7 +57,7 @@ delegated work cards and Automation runs. A still ring with a dot reads as a
 stalled spinner, so no surface draws Working at rest. Lists keep the Done mark
 still: its one-shot settle plays only in the chat pill.
 
-The Notification inbox preview uses the **Motion** choice in Appearance.
+Alerts use the **Motion** choice in Appearance.
 System gives alerts a short entrance, a gentle count change and a checkmark
 on success. Expressive adds a spring on arrival and a single fading ring
 around the checkmark. Neither mode overrides reduced motion on the device.
@@ -89,7 +89,7 @@ Every rule in it requires `data-motion="expressive"` inside
 always wins, and Reduced, being a different Motion value, never matches.
 [`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts) answers
 script the same way. Expressive also keeps the alert spring and ring described
-above, which still need the Notification inbox preview.
+above.
 
 With Expressive motion:
 

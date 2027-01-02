@@ -153,6 +153,26 @@
     "station-overview-light-mobile": [
       "src-ui/src/views/station/StationOverview.tsx"
     ],
+    "update-journey-restart-dark-desktop": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
+    "update-journey-restart-light-desktop": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
+    "update-journey-compact-dark-mobile": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
+    "update-journey-compact-light-mobile": [
+      "src-ui/src/components/updates/UpdateJourney.tsx",
+      "src-ui/src/components/updates/UpdateJourney.css",
+      "src-ui/src/views/settings/CoreUpdateCheck.tsx"
+    ],
     "connect-request-waiting-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx"
     ],
@@ -840,6 +860,46 @@
       "src-ui/src/components/chat-dock/SessionContextCard.tsx",
       "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
       "src-ui/src/components/coding-layout/ChatInspectorDetails.tsx"
+    ],
+    "chat-folder-writers-anonymous-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-dark-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-anonymous-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-light-desktop": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-anonymous-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-dark-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-anonymous-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
+    ],
+    "chat-folder-writers-shared-light-mobile": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/chat-dock/ChatDock.tsx",
+      "src-ui/src/components/chat/FolderWriterNotice.tsx"
     ],
     "chat-waiting-messages-unsent-dark-desktop": [
       "src-ui/src/views/HomeView.tsx",
@@ -1580,6 +1640,7 @@
     "child-chat-dark-1440": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1592,6 +1653,7 @@
     "child-chat-light-1440": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1604,6 +1666,7 @@
     "child-chat-dark-412": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1613,6 +1676,7 @@
     "child-chat-light-412": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1622,6 +1686,7 @@
     "child-chat-dark-390": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -1634,6 +1699,7 @@
     "child-chat-light-390": [
       "src-ui/src/components/chat-dock/ChatDock.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+      "src-ui/src/components/chat-dock/LiveChildReader.tsx",
       "src-ui/src/components/chat-dock/ChildChatNavigation.css",
       "src-ui/src/components/chat-dock/ChatDockHeader.tsx",
       "src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx",
@@ -2346,26 +2412,6 @@
       "src-ui/src/views/ProjectSettingsView.css"
     ],
     "project-rules-offer-dark-mobile": [
-      "src-ui/src/views/project-settings/InstructionsCard.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx",
-      "src-ui/src/views/ProjectSettingsView.css"
-    ],
-    "project-unavailable-light-desktop": [
-      "src-ui/src/views/project-settings/InstructionsCard.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx",
-      "src-ui/src/views/ProjectSettingsView.css"
-    ],
-    "project-unavailable-light-mobile": [
-      "src-ui/src/views/project-settings/InstructionsCard.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx",
-      "src-ui/src/views/ProjectSettingsView.css"
-    ],
-    "project-unavailable-dark-desktop": [
-      "src-ui/src/views/project-settings/InstructionsCard.tsx",
-      "src-ui/src/views/ProjectSettingsView.tsx",
-      "src-ui/src/views/ProjectSettingsView.css"
-    ],
-    "project-unavailable-dark-mobile": [
       "src-ui/src/views/project-settings/InstructionsCard.tsx",
       "src-ui/src/views/ProjectSettingsView.tsx",
       "src-ui/src/views/ProjectSettingsView.css"

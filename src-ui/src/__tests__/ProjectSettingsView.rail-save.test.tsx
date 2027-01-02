@@ -38,6 +38,7 @@ const fixture = vi.hoisted(() => {
     repositoryError: false,
     sharing: 'unavailable',
     mobile: false,
+    secondStation: false,
     apps: [] as { name: string; displayName: string }[],
     appsError: false,
     refetchApps: vi.fn(),
@@ -55,6 +56,7 @@ const fixture = vi.hoisted(() => {
     }[],
     update: vi.fn(),
     read: vi.fn(),
+    copies: vi.fn(),
     navigate: vi.fn(),
   };
 });
@@ -96,8 +98,12 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: fixture.navigate }),
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
-  useScopedProjectQuery: () => ({ data: fixture.project, refetch: vi.fn() }),
-  useScopedProjectsQuery: () => ({ data: [fixture.project] }),
+  useScopedProjectQuery: () => ({
+    data: fixture.project,
+    isSuccess: true,
+    refetch: vi.fn(),
+  }),
+  useScopedProjectsQuery: () => ({ data: [fixture.project], isSuccess: true }),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibility: () => ({
@@ -107,6 +113,9 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => fixture.previews,
 }));
 vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.mobile }));
+vi.mock('../hooks/useSecondStation', () => ({
+  useSecondStation: () => fixture.secondStation,
+}));
 vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
   useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
   usePrepareTaskProject: () => ({}),
@@ -141,6 +150,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
           : 'Reference data',
       },
     }),
+  readCopiedProjectChats: (...args: unknown[]) => fixture.copies(...args),
   getProject: (...args: unknown[]) => fixture.read(...args),
   listProjectLayouts: (...args: unknown[]) => fixture.listViews(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
@@ -194,6 +204,7 @@ afterEach(() => {
 beforeEach(() => {
   fixture.project = { ...fixture.initial };
   fixture.previews.clear();
+  fixture.secondStation = false;
   fixture.repository = { available: false, cause: 'no-remote' };
   fixture.repositoryError = false;
   fixture.sharing = 'unavailable';
@@ -204,6 +215,9 @@ beforeEach(() => {
   fixture.appsError = false;
   fixture.catalog = [];
   fixture.refetchApps.mockReset();
+  fixture.copies
+    .mockReset()
+    .mockResolvedValue({ deletable: 2, continued: 0, needed: 0, shared: 0 });
   fixture.applyView.mockReset();
   fixture.listViews.mockReset();
   fixture.capabilities
@@ -256,16 +270,36 @@ async function expectSectionFocus(key: string, name: string) {
   });
 }
 
-test('previews off: exactly General, Workspace, Chat defaults, Tools and Views', async () => {
+test('previews off: exactly General, Workspace, Chat defaults, Tools, Views, Memory and Usage', async () => {
   settings('general');
+  // Memory and Usage are ordinary sections since Project coordination's
+  // preview retired.
   expect(
     rail()
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['General', 'Workspace', 'Chat defaults', 'Tools', 'Views']);
+  ).toEqual([
+    'General',
+    'Workspace',
+    'Chat defaults',
+    'Tools',
+    'Views',
+    'Memory',
+    'Usage',
+  ]);
   expect(
     await screen.findByRole('heading', { name: 'Instructions for agents' }),
   ).toBeTruthy();
+});
+
+test('with one Station, Task connections is not listed and its address says why', async () => {
+  settings('task-connections');
+  expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
+  expect(
+    await screen.findByText('Task connections need another Station'),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add a Station' })).toBeTruthy();
+  expect(screen.queryByText('Owner access required')).toBeNull();
 });
 
 test('Task connections and Factory retain their own gated controls in project settings', async () => {
@@ -274,8 +308,9 @@ test('Task connections and Factory retain their own gated controls in project se
   expect(screen.queryByText('Owner access required')).toBeNull();
   off.unmount();
 
-  fixture.previews.add('station-fleet-dashboard');
   fixture.previews.add('open-factory-inspection');
+  // A second Station brings it.
+  fixture.secondStation = true;
   settings('task-connections');
   expect(await screen.findByText('Owner access required')).toBeTruthy();
   await expectSectionFocus('task-connections', 'Task connections');
@@ -363,18 +398,17 @@ test.each(['direct', 'operator-passkey', 'operator-sign-in', 'shared'])(
   },
 );
 
-test('the old Brief link opens General and a disabled Memory link explains how to enable it', async () => {
+test('the old Brief link opens General, and Memory opens with no preview to turn on', async () => {
   const mounted = settings('brief');
   expect(await screen.findByLabelText('Goal')).toBeTruthy();
   expect(window.location.search).toBe('?section=general');
   mounted.unmount();
   settings('memory');
+  expect(await screen.findByRole('group', { name: 'Memory' })).toBeTruthy();
+  expect(screen.queryByText(/is off/)).toBeNull();
   expect(
-    screen.getByText('Project memory, models and usage is off'),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Enable it in Feature previews' }),
-  ).toBeTruthy();
+    screen.queryByRole('button', { name: 'Enable it in Feature previews' }),
+  ).toBeNull();
 });
 
 test('the project icon button names its visible initials, like the New Project form', async () => {
@@ -658,6 +692,7 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/copies the full text/)).toBeNull();
+  expect(fixture.copies).not.toHaveBeenCalled();
   expect(screen.getByText('Unsaved changes')).toBeTruthy();
   fixture.read.mockResolvedValue({
     ...fixture.project,
@@ -668,6 +703,14 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
   expect(fixture.update).toHaveBeenCalledWith(
     expect.objectContaining({ copyEngineChats: false }),
   );
+  expect(await screen.findByText('2 copied chats')).toBeTruthy();
+  expect(fixture.copies).toHaveBeenCalledWith(
+    fixture.scope.apiBase,
+    'dispatch',
+    expect.objectContaining({ requestScope: fixture.scope }),
+  );
+  fireEvent.click(copyChats);
+  expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
 });
 
 test('copying turned on again is confirmed, though Station stores only the no', async () => {
@@ -740,15 +783,9 @@ test('Chat defaults offers Full access and keeps the selected draft when Station
   );
 });
 
-test('Chat defaults offers to clear stored Task effort only with the preview on', async () => {
+test('Chat defaults offers to clear stored Task effort', async () => {
   fixture.project.taskEffort = 'low';
   const notice = 'This project has older Task model and effort settings.';
-  const previewOff = settings('chat-defaults');
-  await screen.findByRole('combobox', { name: 'Agent' });
-  expect(screen.queryByText(notice)).toBeNull();
-  previewOff.unmount();
-
-  fixture.previews.add('project-coordination');
   settings('chat-defaults');
   expect(await screen.findByText(notice)).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: /effort/i })).toBeNull();
@@ -919,7 +956,8 @@ test('the picker can retry a failed apps read', async () => {
   expect(fixture.refetchApps).toHaveBeenCalledOnce();
 });
 
-test('the reverse picker shows Added for a project that already has this view', async () => {
+test('the reverse picker opens the chosen existing view without adding or showing it', async () => {
+  const open = vi.fn();
   fixture.layouts = [
     {
       id: 'notes',
@@ -932,18 +970,30 @@ test('the reverse picker shows Added for a project that already has this view', 
   fixture.catalog = [
     { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
   ];
+  fixture.project.views = { hidden: ['docs'] };
+  fixture.listViews.mockResolvedValue([
+    ...fixture.layouts,
+    { ...fixture.layouts[0], slug: 'copy' },
+  ]);
   renderWithQuery(
     <AddAppToProjectMenu
       app={{ name: 'notes', displayName: 'Notes' }}
       presentation="sheet"
-      onAdded={vi.fn()}
+      onAdded={open}
       onClose={vi.fn()}
     />,
   );
   const dialog = await screen.findByRole('dialog', {
     name: 'Add Notes to a project',
   });
-  expect(await within(dialog).findByText('Added')).toBeTruthy();
+  const choices = await within(dialog).findAllByRole('button', {
+    name: 'Open',
+  });
+  expect(choices).toHaveLength(2);
+  expect(within(dialog).getByRole('button', { name: 'Show' })).toBeTruthy();
+  fireEvent.click(choices[1]);
+  expect(open).toHaveBeenCalledExactlyOnceWith('dispatch', 'copy');
+  expect(fixture.update).not.toHaveBeenCalled();
   expect(within(dialog).queryByRole('button', { name: 'Add' })).toBeNull();
   expect(fixture.applyView).not.toHaveBeenCalled();
 });
@@ -954,6 +1004,7 @@ test('a lost Add view reply opens the chosen app from the project without adding
   ];
   fixture.applyView.mockRejectedValue(new TypeError('Lost reply'));
   fixture.listViews
+    .mockResolvedValueOnce([])
     .mockResolvedValueOnce([{ plugin: 'other', slug: 'wrong' }])
     .mockResolvedValue([{ plugin: 'notes', slug: 'docs' }]);
   const onAdded = vi.fn();

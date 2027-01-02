@@ -2,6 +2,68 @@
 
 Nightly publications record what changed since the previous ship on that channel. This page is generated from the [deploy ledger](https://github.com/kontourai/station/blob/main/docs/reference/deploy-ledger.md). It lists up to 8 of the newest slices that carry a changelog. One slice covers every channel that shipped the same commit with the same feature and fix lines. The ledger keeps the gate result, the workflow run, and every older row.
 
+## 2027-01-02
+
+Nightly desktop `0.2.0-nightly.20270102` · Nightly for Android `0.2.0-nightly.20270102` · Nightly npm package `0.13.0-nightly.20270102.53264468465`
+
+[`49b4170`](https://github.com/kontourai/station/commit/49b41709ea2271442e11ba80191821a3ca051ca4)
+
+### Features
+
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): open live work only from an explicit saved draft choice
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): use the selected review on demand in chat and All Tasks
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): draft private inactive reviews from chat and Follow-ups
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): offer a removable, pinned order through Work map
+- [#7175](https://github.com/kontourai/station/pull/7175) feat(updates): show progress while the server restarts
+
+### Fixes
+
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): explain why Allow waits for the full request
+- [#7275](https://github.com/kontourai/station/pull/7275) fix(ui): preserve the native clock string for invalid dates
+- [#7270](https://github.com/kontourai/station/pull/7270) fix(tasks): retain the stored task type when opening a task
+- [#7272](https://github.com/kontourai/station/pull/7272) fix(test): keep the isolated Node path in the WebDriver shell
+- [#7271](https://github.com/kontourai/station/pull/7271) fix: retain shared files after a successful lazy import
+- [#7269](https://github.com/kontourai/station/pull/7269) fix(home): keep project times still when a chat draft appears
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): reject carried-over Daily Driver successes on partial reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) fix(providers): focus the return link when the desktop breadcrumb mounts
+- [#7264](https://github.com/kontourai/station/pull/7264) fix(scheduling): wait for Agent refresh before Task dispatch and report held runs as conflicts
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): recognize complete Daily Driver runs in Main Health
+- [#7262](https://github.com/kontourai/station/pull/7262) fix(chat): keep Flow status in docked panels and repair browser journeys
+- [#7261](https://github.com/kontourai/station/pull/7261) fix(ci): make browser checkout paths visible to isolated Git children
+- [#7260](https://github.com/kontourai/station/pull/7260) fix(ci): verify the packaged Mac listener and exercise the Files pane
+- [#7259](https://github.com/kontourai/station/pull/7259) fix(server): retry identity reads that outlast an atomic replacement
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: leave pending Work Review drafts out of development copies
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: classify the Work Review draft as Station home state
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: acknowledge paused and deleted automation chats for the requesting person
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: resume interrupted handoffs and align extended browser journeys with current behavior
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): keep Scroll to bottom tappable while it moves past reply actions
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): reopen at the latest message after leaving mid-scroll
+- [#7250](https://github.com/kontourai/station/pull/7250) fix(ci): create the test Keychain in the packaged app’s isolated home
+- [#7249](https://github.com/kontourai/station/pull/7249) fix(ui): show GitLab merge request references in blocked Task reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) fix(ui): keep chat and Settings rows in place as they load
+- [#7245](https://github.com/kontourai/station/pull/7245) fix(ci): isolate hosted Mac Keychain recovery and report failed stages
+- [#7244](https://github.com/kontourai/station/pull/7244) fix(chat): restore focus after dictation setup and repair chat journeys
+- [#7242](https://github.com/kontourai/station/pull/7242) fix(ci): preserve packaged Mac build and upgrade inputs and check the saved route
+- [#7240](https://github.com/kontourai/station/pull/7240) fix(ui): keep row controls beside long notices when space permits
+- [#7238](https://github.com/kontourai/station/pull/7238) fix(chat): preserve touch targets for waiting message actions
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce native string limits before stream dispatch
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(providers): enforce the relay string limit before dispatching each read
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce the engine string limit on incomplete chat lines
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(cli): preserve the string length limit across SSE reads
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep suggestion retry available on narrow screens
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): attach unavailable ranking feedback to its control
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): preserve private review refusal handling and drop unused dashboard grouping
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): copy only an offered ranking into a private draft
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(apps): guide an empty library to Discover
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): omit the chat fallback for tabless saved dashboards
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): show the first change on phones and group secondary actions
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): use shared choice menus and keep draft feedback beside save
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): replace a failed suggestion in place and link the published instructions
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep local copies with Station configuration
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): retain opened families alongside the visible selection before paint
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): drop hidden chats from phone actions when groups fold
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): show whole lines in the preview and hold every grant until it is read
+
 ## 2027-01-01
 
 Nightly desktop `0.2.0-nightly.20270101.1` · Nightly for Android `0.2.0-nightly.20270101.1` · Nightly npm package `0.13.0-nightly.20270101.53181173221`
@@ -3095,17 +3157,3 @@ Nightly npm package `0.13.0-nightly.20261230.52725378756`
 - [#7124](https://github.com/kontourai/station/pull/7124) fix(agents): list a chat's own delegates in This chat and roll up their results
 - [#7124](https://github.com/kontourai/station/pull/7124) fix(chat): let Claude read a steer while a command or subagent runs
 - [#7124](https://github.com/kontourai/station/pull/7124) fix(home): keep an empty automations card to its own height
-
-## 2026-12-29
-
-Nightly npm package `0.13.0-nightly.20261229.52618679060`
-
-[`2207ab9`](https://github.com/kontourai/station/commit/2207ab99460c89d890f8cf8a7a1b650a9b91b79d)
-
-Command line only. Native staging did not finish.
-
-### Fixes
-
-- [#7126](https://github.com/kontourai/station/pull/7126) fix(push-gateway): pin signing libraries to the versions main installs
-- [#7125](https://github.com/kontourai/station/pull/7125) fix(desktop): build a Windows MSI that passes its own check again
-- [#7129](https://github.com/kontourai/station/pull/7129) fix(ci): run the push-gateway pin check when either manifest changes

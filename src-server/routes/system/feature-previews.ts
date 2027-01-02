@@ -1,10 +1,6 @@
 import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
   FeaturePreviewUnavailableHereError,
@@ -72,19 +68,81 @@ const TRANSITIONAL_PREVIEWS = [
   },
 ] as const;
 
+/**
+ * Previews retired on 2026-12-21 that today's client still reads as "this
+ * Station serves it", listed only where a personal Station serves the
+ * feature (`personalHost`). Each is `graduated`: the SDK keeps it, Settings
+ * offers no switch and counts none, and the registry refuses to change it,
+ * since none has a bind. A retired preview that was on everywhere has no
+ * entry (owner rule 15): its reads were collapsed to plain code, and
+ * `scripts/feature-preview-docs-check.mjs` fails on one listed here. Entries
+ * whose routes only some compositions serve, or whose value follows a
+ * setting, are kept by runtime composition with the registry's
+ * `keepGraduated` instead.
+ */
+const GRADUATED_PREVIEWS: readonly {
+  id: string;
+  label: string;
+  description: string;
+  personalHost?: true;
+}[] = [
+  {
+    personalHost: true,
+    id: 'browser-experience',
+    label: 'Browser experience',
+    description:
+      'Now part of Station, so it stays on. Browser zoom, appearance, shortcuts and visible agent actions.',
+  },
+  {
+    personalHost: true,
+    id: 'browser-artifacts',
+    label: 'Browser artifacts',
+    description:
+      'Now part of Station, so it stays on. Browser annotation, recording and network diagnostics.',
+  },
+  {
+    personalHost: true,
+    id: 'device-developer-loop',
+    label: 'Device developer loop',
+    description:
+      'Now part of Station, so it stays on. App logs, Device clips and agent-open auto-float.',
+  },
+  {
+    personalHost: true,
+    id: 'device-lab',
+    label: 'Device lab',
+    description:
+      'Now part of Station, so it stays on. Reserve disposable devices from the Device pane.',
+  },
+  {
+    personalHost: true,
+    id: 'context-cache-inspector',
+    label: 'Context and cache inspector',
+    description:
+      'Now part of Station, so it stays on. See Station Agent context and cache measurements in Usage.',
+  },
+];
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
   {
     hostSettings = false,
+    personalHost = false,
     coordinatorNotes = false,
+    pairedStationChats = false,
     externalSessionHistory,
     chatLogRequests,
+    desktopNearbyDiscovery,
   }: {
     hostSettings?: boolean;
+    /** Not a shared tenant: this Station serves the Browser and Device panes. */
+    personalHost?: boolean;
     /** This Station keeps coordinator notes (not hosted, durable store). */
     coordinatorNotes?: boolean;
+    /** This Station serves chats on paired Stations (not hosted). */
+    pairedStationChats?: boolean;
     /**
      * Third-party history graduated to a setting on 2026-12-18. Older
      * clients open History's third-party browser only while this preview
@@ -101,6 +159,8 @@ export function createFeaturePreviewRoutes(
      * never offer; Settings shows the setting only beside this entry.
      */
     chatLogRequests?: () => Promise<boolean>;
+    /** Reads the saved `desktopNearbyDiscovery` setting (default off). */
+    desktopNearbyDiscovery?: () => Promise<boolean>;
   } = {},
 ) {
   const app = new Hono();
@@ -143,6 +203,28 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...GRADUATED_PREVIEWS.filter(
+      (entry) => personalHost || !entry.personalHost,
+    ).map(({ personalHost: _served, ...entry }) => ({
+      ...entry,
+      enabled: true,
+      graduated: true as const,
+    })),
+    // Clients, including today's, offer chats on paired Stations only while
+    // this entry reads as on, so it is listed only where the routes serve
+    // them.
+    ...(pairedStationChats
+      ? [
+          {
+            id: 'paired-station-chats',
+            label: 'Paired Station chats',
+            description:
+              'Now part of Station, so it stays on. Start and continue chats on paired Stations from New chat.',
+            enabled: true,
+            graduated: true,
+          },
+        ]
+      : []),
     ...(hostSettings
       ? [
           {
@@ -170,37 +252,30 @@ export function createFeaturePreviewRoutes(
         ]
       : []),
   ];
-  previews.bind({
-    id: 'hidden-warnings',
-    label: 'Hide warnings until they change',
-    description:
-      'Hide allowance warnings on this device until their condition changes. Show them again from Notifications settings.',
-  });
-  const desktopNearby = previews.bind({
-    id: 'desktop-nearby',
-    label: 'Desktop Nearby discovery',
-    description:
-      'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
-  });
-  previews.bind({
-    id: 'permissions-preview',
-    label: 'Preview approval modes',
-    description: 'See which saved approval mode a new chat would start with.',
-  });
 
-  app.get('/desktop-nearby/admission', (c) => {
+  // The desktop app's admission check, at the path desktop apps released
+  // while this was the `desktop-nearby` preview still call. It now reads the
+  // `desktopNearbyDiscovery` setting; off, unset or unreadable refuses.
+  app.get('/desktop-nearby/admission', async (c) => {
+    let enabled = false;
     try {
-      requireFeaturePreview(
-        desktopNearby,
-        'desktop-nearby',
-        'Desktop Nearby discovery',
-      );
-      return c.json({ success: true, data: { enabled: true } });
+      enabled = (await desktopNearbyDiscovery?.()) === true;
     } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
-      throw error;
+      logger.warn('Failed to read the Desktop nearby discovery setting', {
+        error,
+      });
     }
+    return enabled
+      ? c.json({ success: true, data: { enabled: true } })
+      : c.json(
+          {
+            success: false,
+            code: 'desktop_nearby_off',
+            error:
+              'Turn on Desktop nearby discovery in Settings → Host options on this Station.',
+          },
+          404,
+        );
   });
 
   app.get('/', async (c) => {

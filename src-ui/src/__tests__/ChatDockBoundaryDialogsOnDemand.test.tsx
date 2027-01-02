@@ -136,12 +136,17 @@ vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [] }),
   useScopedProjectsQuery: () => ({ data: [], isSuccess: true }),
   useScopedProjectQuery: () => ({ data: undefined, isSuccess: true }),
+  useScopedProjectRunLocationsQuery: () => ({ data: undefined }),
   useScopedProjectChatDefaultsQuery: () => ({
     data: undefined,
     isFetching: false,
     isPending: false,
   }),
   useProject: () => undefined,
+}));
+
+vi.mock('../components/modals/NewChatModal', () => ({
+  NewChatModal: () => <div data-testid="new-chat-draft" />,
 }));
 
 vi.mock('../contexts/ToastContext', () => ({
@@ -372,6 +377,7 @@ async function settleChunk() {
 }
 
 async function expectWrapperAbsent() {
+  await screen.findByTestId('new-chat-draft');
   await settleChunk();
   await expect(
     screen.findByTestId(BOUNDARY_MARKER, undefined, {

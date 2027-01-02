@@ -435,7 +435,7 @@ beforeAll(async () => {
     });
   });
   peerApp.post('/api/orchestration/*', async (c) => {
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, unknown>>();
     peerReceived.push({
       path: c.req.path,
       authorization: c.req.header('authorization') ?? null,

@@ -37,14 +37,13 @@ export interface ProjectSessionContextSource {
 export function createProjectSessionContextSource(deps: {
   getProject(slug: string): ProjectConfig | undefined;
   memory: Pick<ProjectMemoryStore, 'listSummaries'>;
-  memoryEnabled?(): boolean;
 }): ProjectSessionContextSource {
   return {
     async resolve(projectSlug, options = {}) {
       const project = deps.getProject(projectSlug);
       if (!project) return undefined;
       const notes =
-        options.includeMemory !== true || deps.memoryEnabled?.() === false
+        options.includeMemory !== true
           ? []
           : await deps.memory.listSummaries(projectSlug);
       return composeProjectSessionContext({

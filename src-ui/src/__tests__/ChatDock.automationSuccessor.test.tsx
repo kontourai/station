@@ -30,6 +30,7 @@ import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext'
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import type { ChatSession } from '../types';
+import { VerifiedChatHost } from './helpers/verified-chat-host';
 
 type AreaProps = {
   onExecutionModelSelect?: unknown;
@@ -91,6 +92,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://test.local',
     authorityKey: 'host-authority',
+    draftRecoveryKey: 'host-draft-key',
     isCurrent: () => true,
   }),
 }));
@@ -308,6 +310,7 @@ async function renderPane(): Promise<AreaProps> {
         </NavigationProvider>
       </KeyboardShortcutsProvider>
     </QueryClientProvider>,
+    { wrapper: VerifiedChatHost },
   );
   await screen.findByTestId('content-area');
   const props = (contentArea as { props: null | AreaProps }).props;
@@ -328,7 +331,7 @@ async function moreMenuLabels(): Promise<string[]> {
 }
 
 beforeEach(() => {
-  previews.ids = ['github-automation-new-items', 'continue-in-project'];
+  previews.ids = ['github-automation-new-items'];
   hold.current = { held: false };
   hold.reads = [];
   sessionId.current = 'task-auto-1';
@@ -355,11 +358,8 @@ async function renderAfterHoldRead(): Promise<AreaProps> {
 }
 
 const PREVIEW_STATES = [
-  [
-    'on',
-    ['github-automation-new-items', 'continue-in-project', 'standing-agents'],
-  ],
-  ['off', ['continue-in-project', 'standing-agents']],
+  ['on', ['github-automation-new-items', 'standing-agents']],
+  ['off', ['standing-agents']],
 ] as const;
 
 describe('a chat of a Task an automation started', () => {

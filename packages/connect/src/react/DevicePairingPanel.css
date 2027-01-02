@@ -304,6 +304,11 @@
   gap: 8px;
   justify-content: center;
 }
+.pairing-quick__requests {
+  min-block-size: 44px;
+  align-content: center;
+  cursor: pointer;
+}
 .pairing-quick__more > summary {
   cursor: pointer;
   font-size: 0.85rem;

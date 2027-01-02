@@ -1333,7 +1333,7 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
   test('3: OpenCode says Station cannot route it', () => {
     renderPage(proxy(formats({})));
     expect(row('OpenCode').textContent).toContain(
-      "OpenCode keeps its own provider setup. Station can't route it.",
+      'OpenCode manages its providers. Ask its administrator to make changes there.',
     );
     expect(within(row('OpenCode')).getByText('Not offered')).toBeTruthy();
   });

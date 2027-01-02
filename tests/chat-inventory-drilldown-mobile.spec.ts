@@ -13,6 +13,7 @@ import {
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import {
+  expectPhoneScopeTarget,
   openChatDetailsInputs,
   phoneChatDetailsControls,
 } from './helpers/chat-inventory';
@@ -284,20 +285,16 @@ test.describe('Chat inventory item drill-down on a phone', () => {
             actionBoxes[index - 1].x + actionBoxes[index - 1].width - 0.5,
           );
         }
-        // Nothing else in the bar sits where the wrapped pill did.
-        for (const button of await header.getByRole('button').all()) {
-          const control = await box(button);
-          expect(control.y + control.height).toBeLessThanOrEqual(
-            headerBox.y + headerBox.height + 0.5,
-          );
-          expect(
-            Math.abs(
-              control.y +
-                control.height / 2 -
-                (titleBox.y + titleBox.height / 2),
-            ),
-          ).toBeLessThan(1);
-        }
+        // Only Chat scope shares the title. Its label is on the second line,
+        // but the full 44px target must work across both lines.
+        await expect(header.getByRole('button')).toHaveCount(
+          actionBoxes.length + 1,
+        );
+        const scope = await expectPhoneScopeTarget(header, 'No project');
+        const label = await box(scope);
+        expect(label.y + label.height).toBeLessThanOrEqual(
+          headerBox.y + headerBox.height + 0.5,
+        );
       }).toPass({ timeout: 5_000 });
     }
 

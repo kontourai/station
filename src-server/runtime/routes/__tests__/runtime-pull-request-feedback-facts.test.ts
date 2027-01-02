@@ -131,14 +131,8 @@ async function setup({
   runtime = composePullRequestFeedbackRuntime({
     homeDir,
     hosted: false,
-    featurePreviews: {
-      bind: () => ({
-        select: (branches: {
-          enabled: () => unknown;
-          disabled: () => unknown;
-        }) => (state.enabled ? branches.enabled() : branches.disabled()),
-      }),
-    } as never,
+    agentFeedbackEnabled: () => state.enabled,
+    featurePreviews: { keepGraduated: () => {} },
     eventStore: h.store,
     inbox: h.inbox,
     orchestration: h.service,

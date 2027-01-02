@@ -128,11 +128,11 @@ describe('pull request feedback reaches Needs you through the production composi
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
-        bind: (definition: { id: string }) => ({
+        // Graduated previews keep a catalog entry for older clients.
+        keepGraduated: () => {},
+        bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            definition.id === 'pull-request-agent-feedback'
-              ? branches.enabled()
-              : branches.disabled(),
+            branches.disabled(),
         }),
       },
       projectSharedTasks: undefined,
@@ -146,6 +146,8 @@ describe('pull request feedback reaches Needs you through the production composi
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        // Pull request agent feedback is a setting, read synchronously.
+        readAppConfigSync: () => ({ pullRequestAgentFeedback: true }),
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),

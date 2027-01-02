@@ -104,7 +104,6 @@ describe('Project worktrees through the chat route', () => {
   function chatStation(
     project: ReturnType<typeof projectFixture>,
     turnOrdinalOffset = 0,
-    preview = { enabled: false },
     defaultWorkspaceIsolation: WorkspaceIsolationMode = 'worktree',
     caller: 'operator' | 'station' = 'operator',
   ) {
@@ -226,10 +225,6 @@ describe('Project worktrees through the chat route', () => {
         resolveInboundDeviceKind: () =>
           caller === 'station' ? 'delegation' : undefined,
         initializeChatMemory,
-        startWorkspaceChoice: {
-          select: ({ enabled, disabled }) =>
-            preview.enabled ? enabled() : disabled(),
-        },
         executeForegroundMessage: (input) =>
           runAsStationServer(() =>
             executeExecutionTargetMessage(
@@ -273,7 +268,6 @@ describe('Project worktrees through the chat route', () => {
           sessionReadAuthorityFromRequest(owner, undefined, undefined),
         canReadUnrecorded: () => true,
         canReachDiscard: () => true,
-        sizesPreview: { select: ({ disabled }) => disabled() },
         worktreeSizes: createProjectWorktreeSizer(
           filesystemBudget,
           () => false,
@@ -406,13 +400,7 @@ describe('Project worktrees through the chat route', () => {
 
   test('another Station starts a chat in a Project, and chooses neither its checkout, its folder nor full access', async () => {
     const project = projectFixture();
-    const station = chatStation(
-      project,
-      0,
-      { enabled: true },
-      'shared',
-      'station',
-    );
+    const station = chatStation(project, 0, 'shared', 'station');
     const refused = async (
       mode: WorkspaceIsolationMode | undefined,
       more: { cwd?: string; [field: string]: unknown },
@@ -450,12 +438,7 @@ describe('Project worktrees through the chat route', () => {
   });
 
   test('refuses a forced new worktree under a managed current-checkout lock', async () => {
-    const station = chatStation(
-      projectFixture(),
-      0,
-      { enabled: true },
-      'shared',
-    );
+    const station = chatStation(projectFixture(), 0, 'shared');
     lockWorkspaceToCurrentCheckout();
 
     const response = await station.send('managed-chat', 'start', 'worktree');
@@ -520,11 +503,6 @@ describe('Project worktrees through the chat route', () => {
         return response.json();
       }
 
-      expect(await readDefaults()).not.toHaveProperty('data.workspaceChoice');
-      await runtime['featurePreviews'].setEnabled(
-        'start-workspace-choice',
-        true,
-      );
       expect(await readDefaults()).toHaveProperty('data.workspaceChoice', {
         defaultMode: 'shared',
         locked,
@@ -533,35 +511,25 @@ describe('Project worktrees through the chat route', () => {
     },
   );
 
-  test('refuses a workspace override while off and starts in the current checkout when enabled', async () => {
+  test('starts in the current checkout when the person chooses it', async () => {
     const project = projectFixture();
-    const preview = { enabled: false };
-    const station = chatStation(project, 0, preview);
+    const station = chatStation(project, 0);
 
-    const refused = await station.send('shared-chat', 'start', 'shared');
-    expect(refused.status, await refused.clone().text()).toBe(404);
-    expect(station.adapter.starts).toHaveLength(0);
-
-    preview.enabled = true;
     const started = await station.send('shared-chat', 'start', 'shared');
     expect(started.status, await started.clone().text()).toBe(200);
     expect(station.adapter.starts).toHaveLength(1);
     expect(station.adapter.starts[0]?.cwd).toBe(project.repo);
   });
 
-  test('a Temporary Project chat honors the workspace preview and starts in its chosen worktree', async () => {
+  test('a Temporary Project chat starts in its chosen worktree', async () => {
     const project = projectFixture();
-    const preview = { enabled: false };
-    const station = chatStation(project, 0, preview, 'shared');
-    const start = () =>
-      station.send('temporary-chat', 'start', 'worktree', 'temporary');
-    const refused = await start();
-    expect(refused.status, await refused.clone().text()).toBe(404);
-    expect(station.initializeChatMemory).not.toHaveBeenCalled();
-    expect(station.adapter.starts).toHaveLength(0);
-
-    preview.enabled = true;
-    const started = await start();
+    const station = chatStation(project, 0, 'shared');
+    const started = await station.send(
+      'temporary-chat',
+      'start',
+      'worktree',
+      'temporary',
+    );
     expect(started.status, await started.clone().text()).toBe(200);
     expect(station.initializeChatMemory).toHaveBeenCalledExactlyOnceWith(
       expect.anything(),
@@ -580,7 +548,7 @@ describe('Project worktrees through the chat route', () => {
 
   test('provisions an explicit worktree on a shared-default Project', async () => {
     const project = projectFixture();
-    const station = chatStation(project, 0, { enabled: true }, 'shared');
+    const station = chatStation(project, 0, 'shared');
     const started = await station.send('worktree-chat', 'start', 'worktree');
     expect(started.status, await started.clone().text()).toBe(200);
     expect(station.adapter.starts).toHaveLength(1);

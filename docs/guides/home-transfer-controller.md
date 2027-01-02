@@ -1,7 +1,7 @@
 # Preparing a personal home-transfer controller
 
 For a personal Project's discussion channels, see [Mirror a Project room](#mirror-a-project-room).
-That preview can switch writers with a standby alone or with a third Station as a witness. Task rooms use the separate
+A personal mirror can switch writers with a standby alone or with a third Station as a witness. Task rooms use the separate
 controller below.
 
 This integration preview binds explicitly paired Stations to real Task-room
@@ -233,8 +233,7 @@ another endpoint or start execution.
 > Only the target can become writable. Keep all three Stations and their
 > credentials intact until you have confirmed the result.
 
-1. Enable **Station Fleet** on all three personal Stations. Register HTTPS peer
-   addresses. HTTP replication is restricted to loopback. Use a trusted controller
+1. Register HTTPS peer addresses on all three personal Stations. HTTP replication is restricted to loopback. Use a trusted controller
    because it relays the room contents in memory.
 2. Prepare the transfer above. Both Stations need the same Project ID, Project
    slug and Task ID. Match title, description, priority and status (`todo` or
@@ -271,7 +270,7 @@ another endpoint or start execution.
 | HTTP 200 `decision-committed` | Read the sealed target. Both execution flags remain false. |
 | HTTP 202 `pending` | Resolve outstanding execution, publication, admission or connectivity and retry the same operation. |
 | HTTP 409 `conflict` | Check the enrolled identities, target contents and seal. The importer refuses to overwrite an existing room. |
-| Lost response or HTTP 503 | Inspect the stored operation, check preview settings, pairings, approval expiry and peer connectivity. Retry with the original ID. A lost response can follow a durable seal or import. |
+| Lost response or HTTP 503 | Inspect the stored operation and check pairings, approval expiry and peer connectivity. Retry with the original ID. A lost response can follow a durable seal or import. |
 
 The [room archive](../../src-server/services/orchestration/project-task-room-replica.ts)
 holds up to 2 MiB including encoded files. Use the same build on all three Stations.
@@ -534,8 +533,8 @@ hosts or live Agent continuation.
 For a phone and laptop, sign in to **one Station** from both. It owns the
 room, orders messages and keeps history. No second server is needed.
 
-For a planned change of computer, use **Keep a copy** on a disposable personal
-Project with the **Station Fleet** preview. Sends complete on the current
+For a planned change of computer, open the room in a disposable personal
+Project and select **Keep a copy**. Sends complete on the current
 Station. The other Station can sleep. Only **Move room** changes where people
 write. The destination never opens the copy just because the source disappears.
 
@@ -571,9 +570,11 @@ on each computer or [the operator API](../reference/api.md).
 | | Check the arrow points to Studio. Select **Start copying**. |
 | **Copy ready** | Send a message. Check the copy time after Studio reconnects. |
 
-**Cancel approval** releases the empty room. If approval expires before the
-first copy starts, allow the same source again. Station checks for changes
-every ten seconds. Linked files, unfinished Agent requests or a snapshot over
+On an unopened room, **Open room** waits for the copy check. It stays
+hidden while the destination is reserved. **Cancel approval** releases the
+empty room. If approval expires before the first copy starts, allow the same
+source again. Station checks for changes every ten seconds.
+Linked files, unfinished Agent requests or a snapshot over
 1 MiB can block the copy. Local messages still save. The version and time
 show the last confirmed copy, which may be behind.
 
@@ -592,14 +593,13 @@ the copy up. Choose a Project on Studio that needs no channels of its own.
 The servers generate the key and install one private configuration per home.
 Keep the hidden sibling directory `.station-project-room-<hash>` beside each
 home on persistent local storage. The server user needs permission to create
-it. Never share or move it with a copied home. Disabling the preview pauses
-copying and cannot undo a completed move.
+it. Never share or move it with a copied home. A completed move cannot be undone.
 
 ### Set up the pair
 
 1. Use two personal Stations on the same build with distinct homes,
    Station identities and local disks. Keep hosted tenancy, accounts and
-   Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   Project sharing off.
    Either side can use Windows, macOS or Linux. WSL is optional.
    This path uses no third controller or external authority database.
 2. Use the same portable Project on both Stations. Check the portable `id`
@@ -691,8 +691,7 @@ sequenceDiagram
 
 ### Optional independent witness
 
-Use a third personal Station on a separate failure domain. Enable
-Station Fleet there. Give the source and standby separate `home:transfer`
+Use a third personal Station on a separate failure domain. Give the source and standby separate `home:transfer`
 grants on the witness, then register its HTTPS origin and the corresponding
 credential on each peer. Keep the original direct pairing for content.
 
@@ -729,16 +728,16 @@ database.
 
 | Status | Action |
 | --- | --- |
-| `waiting` or `arming` | Confirm pairing, preview, matching identities and empty target. The standby cannot take over yet. |
+| `waiting` or `arming` | Confirm pairing, matching identities and an empty target. The standby cannot take over yet. |
 | `ready` | The source contacts the standby every 10 seconds. To exercise takeover, stop the source after both copies agree. |
 | `granted` or `settling` | The write may have committed. Restore the original source and link so Station can republish the actual stored history. Retry an uncertain send with the same intent on the original Station. |
 | `promoting` | The decision is durable. Restore the same standby if interrupted. |
 | `active` | Open the target Station and its Project. Check the last message and send the next one there. The source can still show stale history and cannot write. |
 
 After 90 seconds without contact the standby can promote on its next check
-only with a verified snapshot and no open grant. A network partition, sleep,
-preview change or clock jump can trigger a switch. Preview disablement or
-revocation on the standby stops automatic promotion. A failed check sets
+only with a verified snapshot and no open grant. A network partition, sleep
+or a clock jump can trigger a switch. Revoking the pairing on the standby
+stops automatic promotion. A failed check sets
 `lastAttemptFailed` on that server. Inspect both statuses before retrying.
 A version counts completed write attempts, including duplicate sends.
 
@@ -755,8 +754,7 @@ Sessions and credentials stay local. Accounts and actors retain their original i
 
 ### Follow a room on this device
 
-Save a direct sign-in to the standby and enable **Paired Station chats** on
-the source. Setup records the destination slug. For manual enrollment with
+Save a direct sign-in to the standby from a personal source Station. Setup records the destination slug. For manual enrollment with
 different slugs, set `targetSlug` in the source file. Open the full room and
 select **Follow move** (**Follow takeover** for automatic failover). While
 that room stays open, Station checks the saved destination every 15 seconds. It

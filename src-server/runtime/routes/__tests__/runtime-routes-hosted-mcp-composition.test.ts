@@ -184,7 +184,13 @@ function runtimeContext(
       ),
       taskGraphService: routeTaskGraphStub(),
       environmentSecurityService: {
-        devicePairing: { environmentId: () => 'test-environment' },
+        devicePairing: {
+          environmentId: () => 'test-environment',
+          // A home that has not cut over (#6019): legacy access stands and
+          // the cutover never fires during these tests.
+          legacyAccessRetired: () => false,
+          onLegacyAccessRetired: () => () => {},
+        },
       },
       ...overrides,
     },
@@ -256,9 +262,10 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     }
   });
 
-  // #5105: a hosted Station settles nothing on a merge, so the preview is
-  // not registered there: it is not listed and cannot be switched on.
-  test('hosted runtimes do not offer Settle when merged; a personal runtime offers it', async () => {
+  // #5105: a hosted Station settles nothing on a merge, so it lists no
+  // Settle when merged entry. A personal one lists the graduated entry
+  // (2026-12-21), which cannot be switched.
+  test('hosted runtimes list no Settle when merged; a personal runtime lists it graduated', async () => {
     const offered = async (hosted: boolean) => {
       const home = makeTempDir('station-lifecycle-previews-');
       if (hosted) {
@@ -289,14 +296,20 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       return previews;
     };
     const ids = (previews: FeaturePreviewRegistry) =>
-      previews
-        .list()
+      [...previews.list(), ...previews.graduated()]
         .map((preview) => preview.id)
         .filter((id) => id === 'settle-when-done');
     const hosted = await offered(true);
     expect(ids(hosted)).toEqual([]);
     await expect(hosted.setEnabled('settle-when-done', true)).rejects.toThrow();
-    expect(ids(await offered(false))).toEqual(['settle-when-done']);
+    const personal = await offered(false);
+    expect(ids(personal)).toEqual(['settle-when-done']);
+    expect(
+      personal.graduated().find((entry) => entry.id === 'settle-when-done'),
+    ).toMatchObject({ enabled: false, graduated: true });
+    await expect(
+      personal.setEnabled('settle-when-done', true),
+    ).rejects.toThrow();
   });
 
   // Settings shows Log requests in chat only beside this catalog entry, and
@@ -352,6 +365,89 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
     );
   });
 
+  // Local speech graduated on 2026-12-21; Walkthroughs stays a preview
+  // (owner decision 2026-12-23). Clients read both entries as "this Station
+  // serves it", so a hosted Station, which mounts no media routes, must not
+  // list either.
+  test('only a personal runtime lists Walkthroughs (a switch) and Local speech (read-only and on)', async () => {
+    const catalog = async (hosted: boolean) => {
+      const home = makeTempDir('station-local-media-catalog-');
+      if (hosted) {
+        const registryPath = join(home, 'tenants.json');
+        writeFileSync(
+          registryPath,
+          JSON.stringify({
+            schemaVersion: 1,
+            tenants: [{ id: 'alpha', authority: 'alpha.example.test' }],
+          }),
+        );
+        process.env[registryFileEnv] = registryPath;
+      } else delete process.env[registryFileEnv];
+      const persistence = new FileStorageAdapter(home);
+      const app = new Hono();
+      bindOperatorPrincipal(app);
+      await configureRuntimeRoutes(
+        runtimeContext(app, home, {
+          featurePreviews: new FeaturePreviewRegistry(
+            home,
+            createLogger({ name: 'local-media-catalog-test', level: 'error' }),
+          ),
+          storageAdapter: persistence,
+          knowledgeStoreProvider: new KnowledgeStoreProvider(persistence),
+        }),
+      );
+      const read = async () => {
+        const response = await app.request(
+          '/api/feature-previews',
+          { headers: hosted ? hostedHeaders('alpha') : {} },
+          loopbackEnv(),
+        );
+        expect(response.status).toBe(200);
+        const { data } = (await response.json()) as {
+          data: Array<{ id: string; enabled: boolean; graduated?: boolean }>;
+        };
+        expect(data.length).toBeGreaterThan(0);
+        return data.filter(({ id }) =>
+          ['walkthroughs', 'local-speech'].includes(id),
+        );
+      };
+      const before = await read();
+      if (hosted) return before;
+      // Local speech is not a switch any more: the update is refused and
+      // nothing changes.
+      const toggled = await app.request(
+        '/api/feature-previews/local-speech',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: false }),
+        },
+        loopbackEnv(),
+      );
+      expect(toggled.status).toBe(404);
+      expect(await read()).toEqual(before);
+      return before;
+    };
+    expect(await catalog(true)).toEqual([]);
+    const personal = await catalog(false);
+    expect(personal).toHaveLength(2);
+    expect(personal).toContainEqual(
+      expect.objectContaining({ id: 'walkthroughs', enabled: false }),
+    );
+    expect(
+      personal.find(({ id }) => id === 'walkthroughs')?.graduated,
+    ).not.toBe(true);
+    expect(personal).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: 'local-speech',
+          enabled: true,
+          graduated: true,
+        }),
+      ]),
+    );
+  });
+
   // #5869: the real runtime composition binds the GitHub new item triggers
   // preview on a personal Station only.
   test('hosted runtimes do not offer GitHub new item triggers; a personal runtime offers it', async () => {
@@ -384,17 +480,26 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       );
       return previews;
     };
-    const ids = (previews: FeaturePreviewRegistry) =>
-      previews
+    // No switch is offered; a personal Station lists a graduated entry
+    // carrying the GitHub automation observations setting.
+    const ids = (previews: FeaturePreviewRegistry) => [
+      ...previews
         .list()
         .map((preview) => preview.id)
-        .filter((id) => id === 'github-automation-new-items');
+        .filter((id) => id === 'github-automation-new-items'),
+      ...previews
+        .graduated()
+        .map((preview) => `graduated:${preview.id}`)
+        .filter((id) => id === 'graduated:github-automation-new-items'),
+    ];
     const hosted = await offered(true);
     expect(ids(hosted)).toEqual([]);
     await expect(
       hosted.setEnabled('github-automation-new-items', true),
     ).rejects.toThrow();
-    expect(ids(await offered(false))).toEqual(['github-automation-new-items']);
+    expect(ids(await offered(false))).toEqual([
+      'graduated:github-automation-new-items',
+    ]);
   });
 
   test.each([false, true])(
@@ -416,13 +521,8 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
         home,
         createLogger({ name: 'gateway-composition-test' }),
       );
-      const localV1GatewayPreview = previews.bind({
-        id: 'local-v1-gateway',
-        label: 'Local API gateway',
-        description: 'Fixture',
-      });
-      // Supply an enabled selector in both modes to exercise the route mount's own host guard.
-      await previews.setEnabled('local-v1-gateway', true);
+      // Supply the setting on in both modes to exercise the route mount's own host guard.
+      const localV1GatewayEnabled = () => true;
       const persistence = new FileStorageAdapter(home);
       const app = new Hono();
       app.use('/v1/*', async (c, next) => {
@@ -437,13 +537,17 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       await configureRuntimeRoutes(
         runtimeContext(app, home, {
           featurePreviews: previews,
-          localV1GatewayPreview,
+          localV1GatewayEnabled,
           providerService: Object.assign(new LaunchabilityRevision(), {
             listProviderConnections: () => [],
           }),
           connectionService: { endWith: onTestFinished },
           environmentSecurityService: {
-            devicePairing: { environmentId: () => 'test-environment' },
+            devicePairing: {
+              environmentId: () => 'test-environment',
+              legacyAccessRetired: () => false,
+              onLegacyAccessRetired: () => () => {},
+            },
             // A device of the owner's: one that is not known has ended.
             identifyDevice: (credential: string) =>
               credential === 'inference-credential'
@@ -542,7 +646,11 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       displayName: 'Hosted private',
     });
     const security = {
-      devicePairing: { environmentId: () => 'test-environment' },
+      devicePairing: {
+        environmentId: () => 'test-environment',
+        legacyAccessRetired: () => false,
+        onLegacyAccessRetired: () => () => {},
+      },
       authorizeCredential: () => true,
       resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
       verifyOperatorCredential: () => true,
@@ -1654,7 +1762,11 @@ test('personal Walkthrough imports bind canonical request authority before creat
           slug === 'alpha' ? { id: 'project-alpha', slug } : undefined,
       },
       environmentSecurityService: {
-        devicePairing: { environmentId: () => 'test-environment' },
+        devicePairing: {
+          environmentId: () => 'test-environment',
+          legacyAccessRetired: () => false,
+          onLegacyAccessRetired: () => () => {},
+        },
         authorizeCredential: () => true,
         resolveGrantedScope: () => DEFAULT_GRANT_PAIRING_SCOPE,
         verifyOperatorCredential: () => true,

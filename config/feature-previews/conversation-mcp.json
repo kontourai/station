@@ -1,7 +1,0 @@
-{
-  "owner": "@briananderson1222",
-  "introducedAt": "2026-12-12",
-  "reviewBy": "2027-01-26",
-  "promotionCriteria": "Verify local setup in two stdio clients, read-only refusal, live withdrawal and device revocation, and provider turn controls with a disposable conversation.",
-  "extensions": []
-}

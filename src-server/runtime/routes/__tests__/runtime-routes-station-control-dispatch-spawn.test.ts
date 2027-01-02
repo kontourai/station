@@ -128,6 +128,9 @@ import type { IAgent } from '../../types.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
+/** The `privateMemory` setting (it replaced the private-memory preview). */
+let privateMemorySetting = false;
+
 const CURRENT_API = 'http://station-dispatch-spawn.test';
 const OPERATOR_CREDENTIAL = 'test-only-operator-credential-dispatch-spawn';
 /** The owner's tablet, paired to read and operate only: without the owner's standing. */
@@ -689,6 +692,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => ({ privateMemory: privateMemorySetting }),
         getLaunchabilityRevision: () => 0,
         // As `ConfigLoader.loadAgent` does: an unknown Agent throws.
         loadAgent: async (slug: string) => {
@@ -838,8 +842,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
     );
     closers.push(() => result.projectRoomRuntime.close());
     await result.kitLifecycleReady;
-    if (options.privateMemories && !options.hosted)
-      await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = Boolean(options.privateMemories && !options.hosted);
     let resolvePort!: (port: number) => void;
     const listening = new Promise<number>((resolve) => {
       resolvePort = resolve;
@@ -1434,7 +1437,7 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
         };
       },
     };
-    const { base, eventStore, featurePreviews } = await setup({
+    const { base, eventStore } = await setup({
       runtimeAgent,
       privateMemories: [
         claim({
@@ -1549,9 +1552,9 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       expect(result.status, body).toBe(200);
       expect(observed.has(label), body).toBe(true);
     };
-    await featurePreviews.setEnabled('private-memory', false);
+    privateMemorySetting = false;
     await chat('pitfall-owner', 'preview-off');
-    await featurePreviews.setEnabled('private-memory', true);
+    privateMemorySetting = true;
     await chat('pitfall-owner', 'first-match');
     await chat('pitfall-owner', 'repeat');
     await chat('pitfall-stranger', 'other-owner');
@@ -1655,24 +1658,12 @@ describe('configureRuntimeRoutes: a station-control dispatch folder is decided a
       layout();
       const [dir] = support.projectDirs;
       const home = makeTempDir('delegated-session-memory-');
-      const previews = new FeaturePreviewRegistry(home, {
-        debug() {},
-        info() {},
-        warn() {},
-        error() {},
-      } as never);
       const { memory, sessionContext } = composeProjectCoordinationRuntime({
         knowledge: deepStub({}) as never,
-        preview: previews.bind({
-          id: 'project-coordination',
-          label: 'Project memory',
-          description: 'Project memory notes',
-        }),
         projectHomeDir: home,
         getProject: () =>
           ({ ...dir, name: 'Project A', instructions: BRIEF }) as never,
       });
-      await previews.setEnabled('project-coordination', true);
       await memory.createNote(
         dir!.slug,
         { title: NOTE, body: '' },

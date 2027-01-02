@@ -5,12 +5,12 @@ import {
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { type Context, Hono } from 'hono';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { NotSentMessages } from '../../services/orchestration/thread-inbox.js';
-import type {
-  AttentionProjectionService,
-  OpenTaskQuestion,
-  StoppedAutomation,
+import {
+  type AttentionProjectionService,
+  AttentionSnoozeUnavailableError,
+  type OpenTaskQuestion,
+  type StoppedAutomation,
 } from '../../services/projects/attention-projection.js';
 import type { DueFollowUp } from '../../services/projects/work-follow-up.js';
 import { param } from '../schemas/schemas.js';
@@ -289,8 +289,11 @@ export function createAttentionRoutes(
     } catch (error) {
       if (error instanceof AttentionSnoozeUntilError)
         return c.json({ success: false, error: error.publicMessage }, 400);
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
+      if (error instanceof AttentionSnoozeUnavailableError)
+        return c.json(
+          { success: false, error: 'Snooze is not available on this Station.' },
+          404,
+        );
       throw error;
     }
   });
@@ -303,8 +306,11 @@ export function createAttentionRoutes(
       );
       return c.json({ success: true });
     } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
+      if (error instanceof AttentionSnoozeUnavailableError)
+        return c.json(
+          { success: false, error: 'Snooze is not available on this Station.' },
+          404,
+        );
       throw error;
     }
   });

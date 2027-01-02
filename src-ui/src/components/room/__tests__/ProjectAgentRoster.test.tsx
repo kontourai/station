@@ -1,15 +1,10 @@
 /** @vitest-environment jsdom */
 import type { ProjectAgentStewardship } from '@kontourai/station-contracts/agent-stewardship';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
-  preview: false,
   steward: {} as Record<string, unknown>,
-}));
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(mocks.preview ? ['task-collaboration'] : []),
 }));
 vi.mock('../useAgentStewardship', () => ({
   useAgentStewardship: () => mocks.steward,
@@ -60,13 +55,9 @@ const show = (requested = false) =>
     />,
   );
 
-beforeEach(() => {
-  mocks.preview = false;
-});
 afterEach(cleanup);
 
 test('names the maintainer and marks what needs someone', () => {
-  mocks.preview = true;
   answer([
     agent('Reviewer', { maintainer: ada, revision: 1 }),
     agent('Builder'),
@@ -85,16 +76,12 @@ test('names the maintainer and marks what needs someone', () => {
   expect(rows[4]).toContain('Needs your answer');
 });
 
-test('with the preview off, only an Agent someone already changed is listed', () => {
-  answer([
-    agent('Builder'),
-    agent('Writer', { suspended: { by: ada, at }, revision: 1 }),
-  ]);
-  show();
-  expect(screen.getAllByRole('listitem')).toHaveLength(1);
-  screen.getByRole('button', { name: 'View profile for Writer' });
-  cleanup();
+test('an unassigned Agent has a profile and an empty roster stays hidden', () => {
   answer([agent('Builder')]);
+  show();
+  screen.getByRole('button', { name: 'View profile for Builder' });
+  cleanup();
+  answer([]);
   expect(show().container.textContent).toBe('');
 });
 

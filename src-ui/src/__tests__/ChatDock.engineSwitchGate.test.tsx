@@ -24,12 +24,15 @@ import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext'
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import type { ChatSession } from '../types';
+import { VerifiedChatHost } from './helpers/verified-chat-host';
 
 const contentArea = vi.hoisted(() => ({
   props: null as null | { onExecutionModelSelect?: unknown },
 }));
 const viewSession = vi.hoisted(() => ({ current: null as unknown }));
-const preview = vi.hoisted(() => ({ settled: true }));
+const host = vi.hoisted(() => ({
+  recoveryKey: 'host-draft-key' as string | undefined,
+}));
 
 vi.mock('../components/chat-dock/ChatDockContentArea', () => ({
   ChatDockContentArea: (props: { onExecutionModelSelect?: unknown }) => {
@@ -55,6 +58,7 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'http://test.local',
     authorityKey: 'host-authority',
+    draftRecoveryKey: host.recoveryKey,
     isCurrent: () => true,
   }),
 }));
@@ -212,7 +216,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
     telemetry: { track: () => {} },
     useAcknowledgeConversationMutation: () => ({ mutate: () => {} }),
     useEngineConnectionsQuery: () => ({ data: [] }),
-    useFeaturePreviewsQuery: () => ({ data: preview.settled ? [] : undefined }),
+    useFeaturePreviewsQuery: () => ({ data: undefined }),
     useConversationInventoryQuery: () => ({ data: [] }),
     useGenerateSessionSummaryMutation: () => ({ mutate: () => {} }),
     useInvalidateQuery: () => () => {},
@@ -256,15 +260,17 @@ async function renderPane(active: ChatSession, waitForContent = true) {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <KeyboardShortcutsProvider>
-        <NavigationProvider>
-          <DockShell>
-            {(shellChrome) => (
-              <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
-            )}
-          </DockShell>
-        </NavigationProvider>
-      </KeyboardShortcutsProvider>
+      <VerifiedChatHost>
+        <KeyboardShortcutsProvider>
+          <NavigationProvider>
+            <DockShell>
+              {(shellChrome) => (
+                <ChatWorkspacePane placement="dock" shellChrome={shellChrome} />
+              )}
+            </DockShell>
+          </NavigationProvider>
+        </KeyboardShortcutsProvider>
+      </VerifiedChatHost>
     </QueryClientProvider>,
   );
   await screen.findByTestId(
@@ -277,7 +283,7 @@ async function renderPane(active: ChatSession, waitForContent = true) {
 }
 
 beforeEach(() => {
-  preview.settled = true;
+  host.recoveryKey = 'host-draft-key';
   window.localStorage.clear();
   window.history.replaceState({}, '', '/?dock=open');
   navigationStore.navigate('/', { dock: 'open', maximize: null });
@@ -336,13 +342,13 @@ describe('ChatWorkspacePane engine-switch gate', () => {
     expect(screen.getByTestId('content-area')).toBeTruthy();
   });
 
-  test('a conversation this caller may change is offered the engine switch', async () => {
+  test('a writable conversation offers the engine switch before the preview catalog answers', async () => {
     const props = await renderPane(session());
     expect(typeof props?.onExecutionModelSelect).toBe('function');
   });
 
-  test('a writable conversation cannot switch engines before preview disposition is known', async () => {
-    preview.settled = false;
+  test('a writable conversation cannot switch engines without a recovery key', async () => {
+    host.recoveryKey = undefined;
     const props = await renderPane(session());
     expect(props).not.toBeNull();
     expect(props?.onExecutionModelSelect).toBeUndefined();

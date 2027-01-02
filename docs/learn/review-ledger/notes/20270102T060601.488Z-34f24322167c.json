@@ -1,0 +1,19 @@
+{
+  "revision": "75be30e1c26229a77695c5232e934d7248f04b73",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"Checked OnboardingConnections and the Station details recovery action. The desktop passes its active connection to the native reconnect handler. A saved host enrollment requires a click, while other local connections retain self-provisioning. Phone setup and notice placement stay as described.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/OnboardingConnections.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Settings change against the Coordinator in #general section. The linked section and its personal Station scope are intact. The local host and update controls do not change channel participation.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Feature previews link and the new local connection and app lifetime guidance in Settings. Neither setting enables Agent tools or changes which permissions they require.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Compared the runtime HTTP admission change with the distribution profile rules. Verification of an enrolled device proof precedes credential admission on a pinned listener. Layout selection, catalog filtering and installed plugin checks are unchanged.","inputs":["docs/guides/distribution-profiles.md","src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Settings inventory and private connection guidance. The existing pinned-local-host preview stays off by default and the local lifetime control stays app-only. The update switch and its restart policy remain distinct.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked StationDevices and OldSignInRetirement. Only a pinned connection renders retirement and the native confirmation is separate from the existing passkey approval. The inventory, browser reconnect and passkey routes are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the pinned connection entry and older CLI recovery with the cutover refusal, native dialog and reconnect handlers. Verified the lifetime setting against the disabled background qualification and the update controls against ManagedHostUpdate, including selecting Ask me before enabling the switch.","inputs":["docs/user/settings.md"]}
+  ]
+}

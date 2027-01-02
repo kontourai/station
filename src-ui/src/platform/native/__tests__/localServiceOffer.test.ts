@@ -83,6 +83,18 @@ describe('the running-Station offer adapter', () => {
       says: 'Station couldn’t confirm the Station on this computer. If its last update failed, open the full Station app and choose which data to use. Otherwise, run “station service stop”, then “station service start”. This stops anything running on that Station.',
     },
     {
+      // A Station in another folder: the browser way names it with --home.
+      reason: 'unreachable',
+      subject: { folder, services: ['nightly'] },
+      says: `The Station on this computer isn’t accepting the app yet. Run “station open --home=${folder}” in a terminal to use it in a browser, or turn on Settings → Host options → Private connection there for this app.`,
+    },
+    {
+      // The usual folder: no folder reaches the command.
+      reason: 'preview-disabled',
+      subject: undefined,
+      says: 'The Station on this computer has app connections off. Run “station open” in a terminal to use it in a browser, or turn on Settings → Host options → Private connection there for this app.',
+    },
+    {
       // An older shell names nothing.
       reason: 'ambiguous-service',
       subject: undefined,

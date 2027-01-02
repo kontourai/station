@@ -17,7 +17,7 @@ server's own API origin and credentials.
    **people and sharing**. Expand an operation to see its access requirements.
    **Try it out** sends a real request to that Station. A write can affect
    everyone who uses the server.
-4. To check a direct connection with **Station Fleet** enabled, open **fleet
+4. To check a direct connection, open **fleet
    and remote work** and run `GET /api/environments/peers`. Copy one entry’s
    `environmentId` and `updatedAt` into `GET /api/environments/peers/readiness`.
    Read `data.readiness.status` to see whether that Station answered. A 200

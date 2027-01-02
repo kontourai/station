@@ -62,8 +62,8 @@ function httpsAppOrigin(value: unknown): string | undefined {
 
 /**
  * Desktop admission (`desktopAdmission: true`, Windows and macOS) makes the
- * provider visible only while the selected Station admits its `desktop-nearby`
- * Feature Preview. The visibility check asks native `prepare`, which reads that
+ * provider visible only while the selected Station admits it through its
+ * `desktopNearbyDiscovery` setting (formerly the `desktop-nearby` preview). The visibility check asks native `prepare`, which reads that
  * admission without opening sockets; `discover` still asks again before any
  * scan. Mobile never sets it: Android's `prepare` can show a permission prompt.
  */

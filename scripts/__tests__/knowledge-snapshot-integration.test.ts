@@ -31,13 +31,6 @@ test('an authenticated point copy becomes searchable only after connection and s
   const fixture = createServer((req, res) => {
     res.setHeader('Content-Type', 'application/json');
     calls.push(`${req.method} ${req.url}`);
-    if (req.url === '/api/feature-previews' && !req.headers['api-key'])
-      return res.end(
-        JSON.stringify({
-          success: true,
-          data: [{ id: 'scoped-recall', enabled: true }],
-        }),
-      );
     if (
       req.url === '/collections/manual/points/23' &&
       req.headers['api-key'] === 'test-point' &&
@@ -95,10 +88,7 @@ test('an authenticated point copy becomes searchable only after connection and s
     await provider.removeRoot(root.id, root);
     expect((await search()).data).toHaveLength(0);
     expect(await readFile(join(folder, 'qdrant.txt'), 'utf8')).toBe(file);
-    expect(calls).toEqual([
-      'GET /api/feature-previews',
-      'GET /collections/manual/points/23',
-    ]);
+    expect(calls).toEqual(['GET /collections/manual/points/23']);
   } finally {
     await new Promise<void>((resolve) => fixture.close(() => resolve()));
   }

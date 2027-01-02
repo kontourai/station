@@ -6939,9 +6939,11 @@ export class AcpAdapter implements ProviderAdapterShape {
         // What this prompt consumed belongs to its turn even when the turn
         // was interrupted or steered past it, so it is published before the
         // ownership checks below (a stopped session publishes nothing).
-        const usage = acpReportsPerTurnPromptUsage(record.process.initResult)
-          ? mapAcpPromptUsage(response.usage)
-          : undefined;
+        const usage =
+          acpReportsPerTurnPromptUsage(record.process.initResult) &&
+          'usage' in response
+            ? mapAcpPromptUsage(response.usage)
+            : undefined;
         if (usage && !record.stopping && this.sessions.get(threadId) === record)
           this.publish({
             eventId: crypto.randomUUID(),

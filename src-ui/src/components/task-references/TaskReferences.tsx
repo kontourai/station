@@ -14,7 +14,6 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openNewChatDraft } from '../../lib/newChatIntent';
 import { errorText } from '../../utils/errorText';
 import { formatDateTime, relativeTimeFromIso } from '../../utils/relativeTime';
@@ -63,7 +62,6 @@ export default function TaskReferences({
   onAdd(request: string): void;
 }) {
   const scope = useHostRequestAuthorityScope();
-  const flags = useSurfaceVisibilityFlags();
   const pickingContext = kind === 'context';
   const memory = useTaskMemoryQuery(taskId, {
     enabled: pickingContext,
@@ -232,28 +230,28 @@ export default function TaskReferences({
     else onClose();
   }
 
-  const secondary = pickingContext
-    ? flags.has('start-workspace-choice') && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={blocked || !references.length}
-          onClick={() => void openAttempt()}
-        >
-          New worktree draft
-        </Button>
-      )
-    : record &&
-      record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={blocked || saved === record}
-          onClick={() => void remember()}
-        >
-          {selection ? 'Save selection' : 'Save review reference'}
-        </Button>
-      );
+  const secondary = pickingContext ? (
+    <Button
+      size="sm"
+      variant="ghost"
+      disabled={blocked || !references.length}
+      onClick={() => void openAttempt()}
+    >
+      New worktree draft
+    </Button>
+  ) : (
+    record &&
+    record.length <= TASK_MEMORY_LIMITS.recordTextChars && (
+      <Button
+        size="sm"
+        variant="ghost"
+        disabled={blocked || saved === record}
+        onClick={() => void remember()}
+      >
+        {selection ? 'Save selection' : 'Save review reference'}
+      </Button>
+    )
+  );
   return (
     <Dialog
       title={title}

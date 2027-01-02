@@ -32,20 +32,21 @@ const ACCENTED: Record<string, string> = {
   z: 'ž',
 };
 
-function pseudoText(text: string): string {
-  const expanded = text.replace(/[a-z]/gi, (letter) => {
-    const lower = ACCENTED[letter.toLowerCase()] ?? letter;
-    return letter === letter.toUpperCase() ? lower.toUpperCase() : lower;
-  });
-  const padding = '~'.repeat(Math.max(1, Math.ceil(text.length * 0.35)));
-  return `［${expanded}${padding}］`;
-}
-
 export function pseudoLocalize(message: string): string {
-  return message
-    .split(/(\{[a-zA-Z][a-zA-Z0-9_]*\})/g)
-    .map((part) =>
-      /^\{[a-zA-Z][a-zA-Z0-9_]*\}$/.test(part) ? part : pseudoText(part),
-    )
-    .join('');
+  // Expand the sentence as a whole. Wrapping the pieces separately creates
+  // empty runs around placeholders and conceals fragmented messages.
+  let length = 0;
+  const expanded = message.replace(
+    /\{(?:[a-zA-Z][a-zA-Z0-9_]*|[0-9]+)\}|[^{}]+|[{}]/g,
+    (part) => {
+      if (part.startsWith('{') && part.endsWith('}')) return part;
+      length += part.length;
+      return part.replace(/[a-z]/gi, (letter) => {
+        const lower = ACCENTED[letter.toLowerCase()] ?? letter;
+        return letter === letter.toUpperCase() ? lower.toUpperCase() : lower;
+      });
+    },
+  );
+  const padding = '~'.repeat(Math.max(1, Math.ceil(length * 0.35)));
+  return `［${expanded}${padding}］`;
 }

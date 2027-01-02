@@ -3,7 +3,6 @@ import type { DataFolderDisclosure } from '@kontourai/station-contracts/system-s
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 import { DataFolderBannerSource } from '../components/notifications/DataFolderBannerSource';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { bannerStore } from '../contexts/banner-store';
 
@@ -125,17 +124,15 @@ test('a question without an answer takes nothing back; another Station does', ()
 test('comes back after it was hidden when closing the folder changed a right', () => {
   localStorage.clear();
   const source = () => (
-    <HiddenWarningsPreviewContext.Provider value>
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: 'data-folder-test',
-          observation: null,
-        }}
-      >
-        <DataFolderBannerSource />
-      </AuthorityPersistenceContext.Provider>
-    </HiddenWarningsPreviewContext.Provider>
+    <AuthorityPersistenceContext.Provider
+      value={{
+        status: 'verified',
+        namespace: 'data-folder-test',
+        observation: null,
+      }}
+    >
+      <DataFolderBannerSource />
+    </AuthorityPersistenceContext.Provider>
   );
   state.folder = { reason: 'others', path: 'C:\\Station', ...inside };
   const view = render(source());

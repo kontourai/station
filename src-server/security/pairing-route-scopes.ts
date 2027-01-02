@@ -5072,6 +5072,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // admits only GET/HEAD on this path, so no other verb rides this
     // audit.)
     { method: 'GET', path: '/api/auth/authority' },
+    // #6019: a single-use nonce for the device proof of the Station app's
+    // next privileged request. The handler issues one only to a live
+    // `desktop-host` credential on the pinned listener; a nonce alone
+    // authorizes nothing.
+    { method: 'POST', path: '/api/auth/device-proof/nonce' },
     { method: 'GET', path: '/api/auth/history-link' },
     { method: 'POST', path: '/api/auth/history-link' },
     { method: 'GET', path: '/api/auth/history-link/conversations' },
@@ -5769,8 +5774,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // and the model and approval mode the caller's own last chat here
     // started with, plus whether the Project has a commit to start from.
     { method: 'GET', path: '/api/projects/:slug/chat-defaults' },
-    // #5065: the Project's memory notes, behind the `project-coordination`
-    // preview. Project-scoped notes in this Station's own Project data; every
+    // #5065: the Project's memory notes. Project-scoped notes in this Station's own Project data; every
     // leaf separately requires the current operator. No peer or other-Station
     // data, no model call, and no execution grant.
     { method: 'GET', path: '/api/projects/:slug/memory' },
@@ -5812,7 +5816,7 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // How far the Project's checkout is behind its upstream, from local git
     // refs: its branch, upstream name, commit counts and an update command
     // naming the working directory `GET /:slug` already returns. A read that
-    // never fetches or writes, behind the `stale-project-checkout` preview.
+    // never fetches or writes.
     { method: 'GET', path: '/api/projects/:slug/checkout-freshness' },
     // #6582: what the Project's factory.yaml declares, read on request from
     // its verified checkout root through the Flow Agents inspector: names,

@@ -69,7 +69,7 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
       bundle: true,
       write: false,
       outdir: 'out',
-      format: 'iife',
+      format: 'esm',
       platform: 'browser',
       jsx: 'automatic',
       loader: { '.svg': 'dataurl', '.png': 'dataurl' },
@@ -154,6 +154,11 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route(`${ORIGIN}/**`, (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (path === '/fonts.css')
+        return route.fulfill({
+          contentType: 'text/css',
+          path: resolve(REPO_ROOT, 'src-ui/src/i18n/fonts.css'),
+        });
       if (path === '/harness.js')
         return route.fulfill({ contentType: 'text/javascript', body: script });
       const font = /^\/fonts\/([a-z0-9-]+\.woff2)$/.exec(path)?.[1];
@@ -187,7 +192,7 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
       }
       return route.fulfill({
         contentType: 'text/html',
-        body: `<!doctype html><html data-theme="dark"><head><style>${styles}</style></head><body><div id="root"></div><script src="/harness.js"></script></body></html>`,
+        body: `<!doctype html><html data-theme="dark"><head><style>${styles}</style></head><body><div id="root"></div><script type="module" src="/harness.js"></script></body></html>`,
       });
     });
     await page.goto(`${ORIGIN}/`);
@@ -311,7 +316,7 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
         (link) => new URL((link as HTMLLinkElement).href).pathname,
       ),
     );
-    expect(sheets).toEqual(['/color-themes/nord.css']);
+    expect(sheets.sort()).toEqual(['/color-themes/nord.css', '/fonts.css']);
     // The sheet's rules really apply: Nord's canvas, not Station's.
     expect(
       await page.evaluate(() =>

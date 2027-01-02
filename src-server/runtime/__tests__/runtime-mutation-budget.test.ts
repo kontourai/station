@@ -1172,7 +1172,6 @@ async function uploadHarness(enabled = true) {
   app.route(
     '/api/transcription',
     createTranscriptionRoutes({
-      preview,
       transcriber: { transcribeFile: vi.fn() },
       isRequestPrincipalCurrent: () => true,
     }),
@@ -1208,7 +1207,6 @@ function uploadInit(body: ReadableStream<Uint8Array>): RequestInit {
 }
 it.each([
   [false, '/api/projects/alpha/walkthroughs/import?filename=a.mp4', 404],
-  [false, '/api/transcription', 404],
   [true, '/api/projects/missing/walkthroughs/import?filename=a.mp4', 404],
 ])(
   'composed upload refuses before reading: enabled=%s %s',

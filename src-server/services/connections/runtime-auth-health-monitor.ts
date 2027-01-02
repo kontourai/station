@@ -1,3 +1,7 @@
+import {
+  connectionFailureKind,
+  type ModelRouteFailure,
+} from '@kontourai/station-contracts/connection-recovery';
 import type { EngineId } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { usageCredentialAccountKey } from '../../providers/app-home/app-home-profiles.js';
@@ -41,6 +45,7 @@ interface RuntimeAuthenticationFailureEntry {
 interface RuntimeAuthHealthDocument {
   /** When a refused sign-in last worked again, by account. */
   workingSince?: Record<string, string>;
+  routes?: Array<ModelRouteFailure & { connectionId: string }>;
   providers: Record<string, { observedAt: string; signedInAgainAt?: string }>;
 }
 
@@ -56,6 +61,11 @@ interface RuntimeAuthHealthMonitorOptions {
    * in-memory recheck window; only a proven successful turn clears it.
    */
   persistPath?: string;
+  /** Provider-qualified model used by this session on its saved connection. */
+  routeOf?: (
+    threadId: string,
+    eventId: string,
+  ) => { connectionId: string; model: string } | undefined;
   /** The account key a chat recorded when it started (`usageAccountKey`). */
   accountKeyOf?: (threadId: string) => string | undefined;
   /**
@@ -115,27 +125,6 @@ function requireProviderCapacity(value: number): number {
   return value;
 }
 
-const AUTH_CODE_PATTERN =
-  /(?:^|_)(?:401|invalid_grant|unauthenticated|unauthorized|authentication_(?:error|failed|required)|sign_in_required|invalid_(?:api_key|token|credentials?))(?:$|_)/;
-const RATE_LIMIT_CODE_PATTERN =
-  /(?:^|_)(?:429|rate_limit(?:ed|_error)?|too_many_requests)(?:$|_)/;
-const RATE_LIMIT_MESSAGE_PATTERN =
-  /\b(?:429|rate[\s_-]*limit(?:ed|s|ing|_error)?|too[\s_-]+many[\s_-]+requests)\b/i;
-const AUTH_MESSAGE_PATTERNS = [
-  /\b(?:unauthenticated|unauthorized)\b/i,
-  /\bplease\s+(?:log\s*in|login|sign\s*in)\b/i,
-  /\bnot\s+(?:logged|signed)\s+in\b/i,
-  /\b(?:authentication|credentials?)\b.{0,80}\b(?:failed|invalid|expired|required|missing|rejected|revoked)\b/i,
-  /\b(?:failed|invalid|expired|required|missing|rejected|revoked)\b.{0,80}\b(?:authentication|credentials?)\b/i,
-  /\b(?:invalid|expired|revoked|missing)\b.{0,40}\b(?:(?:x-)?api[\s-]*key|(?:oauth|access|refresh)\s+token)\b/i,
-  // Claude Code and Codex say a lapsed login this way.
-  /\b(?:oauth\s+session|login|sign-?in)\b.{0,60}\b(?:expired|has\s+ended|reached\s+its\s+time\s+limit|cannot\s+be\s+renewed|could\s+not\s+be\s+refreshed)\b/i,
-  /\b(?:oauth|refresh|access)\s+token\b.{0,100}\b(?:already\s+used|expired|invalid|revoked|could\s+not\s+be\s+refreshed|failed)\b/i,
-];
-const INTERRUPTION_CODE_PATTERN =
-  /(?:^|_)(?:abort(?:_?(?:err|error))?|aborted|cancelled|canceled|interrupted)(?:$|_)/;
-const INTERRUPTION_MESSAGE_PATTERN =
-  /\b(?:aborted|cancelled|canceled|interrupted)\b/i;
 const CANONICAL_UTC_TIMESTAMP =
   /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d{1,9})?Z$/;
 const MAX_PROVIDER_ID_LENGTH = 256;
@@ -229,6 +218,8 @@ interface CanonicalRuntimeEventBase {
 interface AuthenticationRuntimeError extends CanonicalRuntimeEventBase {
   method: 'runtime.error';
   severity: 'error';
+  kind?: string;
+  details?: Record<string, unknown>;
   message: string;
   code?: string;
 }
@@ -248,24 +239,10 @@ type MonitoredRuntimeEvent = AuthenticationRuntimeError | TerminalRuntimeEvent;
 export function isRuntimeAuthenticationFailure(error: {
   message: string;
   code?: string;
+  kind?: string;
+  details?: Record<string, unknown>;
 }): boolean {
-  const normalizedCode = error.code
-    ?.trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '_');
-  if (normalizedCode && INTERRUPTION_CODE_PATTERN.test(normalizedCode)) {
-    return false;
-  }
-  if (INTERRUPTION_MESSAGE_PATTERN.test(error.message)) return false;
-  if (normalizedCode && AUTH_CODE_PATTERN.test(normalizedCode)) return true;
-  // Proxy cooldowns can say "Request rejected ... All credentials ...".
-  // Capacity rejection must not become a durable sign-in failure merely
-  // because those words also match the legacy authentication text fallback.
-  if (normalizedCode && RATE_LIMIT_CODE_PATTERN.test(normalizedCode)) {
-    return false;
-  }
-  if (RATE_LIMIT_MESSAGE_PATTERN.test(error.message)) return false;
-  return AUTH_MESSAGE_PATTERNS.some((pattern) => pattern.test(error.message));
+  return connectionFailureKind(error) === 'authentication';
 }
 
 function monitoredRuntimeEventFrom(serverEvent: ServerEvent): {
@@ -303,6 +280,13 @@ function monitoredRuntimeEventFrom(serverEvent: ServerEvent): {
         method: 'runtime.error',
         severity: 'error',
         message: candidate.message,
+        ...(candidate.kind === 'auth' || candidate.kind === 'rate_limited'
+          ? { kind: candidate.kind }
+          : {}),
+        ...(isPlainRecord(candidate.details) &&
+        candidate.details.usageLimit === true
+          ? { details: { usageLimit: true } }
+          : {}),
         ...(candidate.code === undefined ? {} : { code: candidate.code }),
       },
       malformedRelevant: false,
@@ -387,6 +371,12 @@ function isCanonicalProviderId(value: unknown): value is EngineId {
   );
 }
 
+// Accept only a provider/model selector recorded by the session, never
+// provider names or key-shaped fragments extracted from error prose.
+function validModelSelector(value: unknown): value is string {
+  return isCanonicalProviderId(value) && /^[\w.-]+\/[\w.:/+@-]+$/.test(value);
+}
+
 function hasControlCharacter(value: string): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
@@ -432,6 +422,10 @@ export class RuntimeAuthHealthMonitor {
     EngineId,
     RuntimeAuthenticationFailure
   >();
+  private readonly routes = new Map<
+    string,
+    ModelRouteFailure & { connectionId: string }
+  >();
   private readonly workingSince = new Map<AccountKey, string>();
   private readonly nextOutsideLook = new Map<AccountKey, number>();
   /** Persisted across an expired window; only proven recovery resets it. */
@@ -474,7 +468,7 @@ export class RuntimeAuthHealthMonitor {
             onCorruption: 'default-value',
             durableAtomicWrite: true,
             atomicWriteDurability: 'tear-safe',
-            maxReadBytes: 64 * 1024,
+            maxReadBytes: 128 * 1024,
           },
         )
       : null;
@@ -586,16 +580,65 @@ export class RuntimeAuthHealthMonitor {
     this.expiryTimers.clear();
     this.failures.clear();
     this.durableFailures.clear();
+    this.routes.clear();
     this.failureStreaks.clear();
+  }
+
+  routeFailures(connectionId: string): ModelRouteFailure[] {
+    return [...this.routes.values()]
+      .filter((route) => route.connectionId === connectionId)
+      .map(({ model, reason }) => ({ model, reason }));
+  }
+
+  private observeRoute(event: MonitoredRuntimeEvent): void {
+    const kind =
+      event.method === 'runtime.error'
+        ? connectionFailureKind(event)
+        : undefined;
+    if (
+      event.method === 'turn.completed' &&
+      !clearsRuntimeAuthHealth(event.finishReason)
+    )
+      return;
+    if (kind === 'unknown' || kind === 'capacity' || kind === 'transport')
+      return;
+    if (!kind && this.routes.size === 0) return;
+    const route = this.options.routeOf?.(event.threadId, event.eventId);
+    if (
+      !route ||
+      !isCanonicalProviderId(route.connectionId) ||
+      !validModelSelector(route.model)
+    )
+      return;
+    const { connectionId, model } = route;
+    const key = JSON.stringify([connectionId, model]);
+    if (kind) {
+      this.routes.delete(key);
+      if (this.routes.size >= this.maxProviders)
+        this.routes.delete(this.routes.keys().next().value!);
+      this.routes.set(key, {
+        connectionId,
+        model,
+        reason: kind === 'authentication' ? 'authentication' : 'limit',
+      });
+    } else if (!this.routes.delete(key)) return;
+    this.persistDurableFailures();
+    this.eventBus.emit(SERVER_EVENTS.RUNTIME_HEALTH_CHANGED, {
+      provider: event.provider,
+      status: 'recheck_due',
+    });
   }
 
   private onServerEvent(serverEvent: ServerEvent): void {
     const { event, malformedRelevant } = monitoredRuntimeEventFrom(serverEvent);
-    // The ACP exclusion below only skips a WELL-FORMED acp event's tracking
-    // side effects — it sits after this throw, not before it, so a malformed
-    // acp event still reaches the diagnostic.
     if (malformedRelevant) throw new RuntimeAuthHealthEventDiagnostic();
-    if (!event || event.provider === 'acp') return;
+    if (!event) return;
+    // Neither ACP nor OpenCode has a single Station-managed account. Even
+    // an explicit provider 401 only describes the model used on this connection.
+    if (event.provider === 'opencode' || event.provider === 'acp') {
+      this.observeRoute(event);
+      return;
+    }
 
     if (event.method === 'turn.completed') {
       // archive#3509 fix round FIX 3 (archive#3587: now also covers
@@ -795,10 +838,31 @@ export class RuntimeAuthHealthMonitor {
       logger.warn('Failed to read persisted runtime auth health', { error });
       return;
     }
+    if (Array.isArray(document.routes)) {
+      for (const route of document.routes) {
+        if (this.routes.size >= this.maxProviders) break;
+        if (
+          !isPlainRecord(route) ||
+          !isCanonicalProviderId(route.connectionId) ||
+          !validModelSelector(route.model) ||
+          (route.reason !== 'authentication' && route.reason !== 'limit')
+        )
+          continue;
+        const { connectionId, model, reason } = route;
+        this.routes.set(JSON.stringify([connectionId, model]), {
+          connectionId,
+          model,
+          reason,
+        });
+      }
+    }
+    // Old OpenCode records contain no evidence of which connection or
+    // provider failed. Don't revive them as engine-wide sign-in failures.
     if (isPlainRecord(document.workingSince))
       for (const [account, since] of Object.entries(document.workingSince))
         if (
           this.workingSince.size < this.maxProviders &&
+          account.split('#')[0] !== 'opencode' &&
           isCanonicalProviderId(account) &&
           isCanonicalUtcTimestamp(since)
         )
@@ -809,6 +873,7 @@ export class RuntimeAuthHealthMonitor {
     for (const [provider, value] of Object.entries(providers)) {
       if (
         this.durableFailures.size >= this.maxProviders ||
+        provider.split('#')[0] === 'opencode' ||
         !isCanonicalProviderId(provider) ||
         !isPlainRecord(value) ||
         !isCanonicalUtcTimestamp(value.observedAt)
@@ -839,6 +904,7 @@ export class RuntimeAuthHealthMonitor {
     try {
       this.persistStore.write({
         providers,
+        ...(this.routes.size ? { routes: [...this.routes.values()] } : {}),
         ...(this.workingSince.size > 0
           ? { workingSince: Object.fromEntries(this.workingSince) }
           : {}),

@@ -1,8 +1,10 @@
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { MOBILE_NAVIGATION_RETURN_KEY } from '../../hooks/sectionFocusIntent';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
@@ -19,19 +21,27 @@ import './Header.css';
 const loadNavigationHistoryControls = () =>
   import('./NavigationHistoryControls');
 
+/** Back and Forward's place before they load: two toolbar buttons wide. */
+function HistoryPlace() {
+  return (
+    <span
+      aria-hidden="true"
+      style={{ display: 'flex', gap: 'var(--k-space-1)', visibility: 'hidden' }}
+    >
+      <span className="app-toolbar__icon-btn" />
+      <span className="app-toolbar__icon-btn" />
+    </span>
+  );
+}
+
 const loadHeaderBreadcrumb = () => import('./HeaderBreadcrumb');
 
 interface HeaderProps {
   currentView?: NavigationView;
   onNavigate: (view: NavigationView) => void;
-  showNavigationHistory?: boolean;
 }
 
-export function Header({
-  currentView,
-  onNavigate,
-  showNavigationHistory,
-}: HeaderProps) {
+export function Header({ currentView, onNavigate }: HeaderProps) {
   const isMobile = useIsMobile();
   const { projectSidebarCollapsed } = useDeviceSettings();
   const { foldSidebar } = useChatWorkspacePreview();
@@ -74,7 +84,9 @@ export function Header({
   useShowsTrail(showsTrail);
 
   const trailName = projectName ?? (awaitingName ? projectSlug : undefined);
-  const breadcrumbName = trailName ?? breadcrumb?.section;
+  const text = useUiLabels();
+  const section = breadcrumb?.section && text(breadcrumb.section);
+  const breadcrumbName = trailName ?? section;
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -137,16 +149,19 @@ export function Header({
           aria-hidden="true"
           onClick={goHome}
         >
-          {isMobile && breadcrumb?.namesPage ? breadcrumb.section : productName}
+          {isMobile && breadcrumb?.namesPage ? section : productName}
         </span>
       </div>
 
-      {showNavigationHistory && !isMobile && !isMobileShell && (
-        <LazyBoundary
-          load={loadNavigationHistoryControls}
-          quiet
-          componentProps={{}}
-        />
+      {!isMobile && !isMobileShell && (
+        <AfterFirstView before={<HistoryPlace />}>
+          <LazyBoundary
+            load={loadNavigationHistoryControls}
+            pending={<HistoryPlace />}
+            quiet
+            componentProps={{}}
+          />
+        </AfterFirstView>
       )}
 
       {/* Breadcrumb — always show where you are: project/layout for project

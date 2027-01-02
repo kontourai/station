@@ -1,0 +1,9 @@
+{
+  "revision": "5c562c864cf0e69972069fb2bb72b351b53d437e",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Correcting the earlier note: the Plugins link in the Settings that replaced Feature previews section now uses its public GitHub URL, as docs:public:hygiene requires for pages admitted to Pages; the content is otherwise as recorded.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked against the regenerated station-docs-content.ts: only shipped topic bodies changed, dropping preview wording for this lane's retired previews; the page's description of the tool and its topics is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

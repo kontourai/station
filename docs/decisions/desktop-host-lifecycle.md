@@ -198,7 +198,9 @@ turns. An idle shutdown request cannot confirm a review. Canceling or
 letting the 30 seconds expire reopens admission without a restart.
 
 The protocol alone does not turn on automatic updates. The app owns the
-preview and restart preference. Service launcher requests and remote
+preview and restart preference. Turning the preview on selects idle
+restarts. A person can choose **Ask me** before turning it on, so that
+path never requests an idle restart. Service launcher requests and remote
 update permissions are unchanged.
 
 **App-first ordering.** When a new host needs a newer client protocol than the
@@ -268,15 +270,19 @@ verifies its backend: the app talks only to a TLS listener whose certificate
 chains to an identity key in the owner-only Station home, which answers the
 prior failed designs that #212 recorded under
 [#566](https://github.com/kontourai/station/issues/566). The owner had it built
-behind the `pinned-local-host` Feature Preview, which is off by default: the
-host side in #6683, L10's connection in #6689, its sockets, uploads and
+behind the `pinned-local-host` Feature Preview, which is off by default (since
+2026-12-21 the default-off `pinnedLocalHost` setting): the host side in #6683, L10's connection in #6689, its sockets, uploads and
 connection check in #6698, and the CLI in #6711.
 
 **Still open.** The design is not approved as the default. That waits on the
 evidence items S3, S4 and S7 of its plan and on independent security
 confirmation. Background mode keeps waiting on #6021 and #6022. Retiring
-`local-grant.secret` waits on the owner's compatibility window, and the app's
-own sidecar does not use the pinned listener yet.
+`local-grant.secret` has no compatibility window _(owner decision,
+2026-12-20)_: an older client updates at cutover, an explicit
+step that is never the default. It requires a running private listener
+([migration](../design/local-host-trust.md#migration-local-grantsecret-station-open-and-the-sidecar)).
+Host-enrolled records keep their 90-day idle expiry _(owner decision,
+2026-12-20)_. The app's own sidecar does not use the pinned listener yet.
 
 ### L10. No manual pairing for a Station already on this computer
 
@@ -357,8 +363,9 @@ opting in through Settings or the tray.
 
 - [#6019](https://github.com/kontourai/station/issues/6019): credential
   provisioning security design (L9), including the single-use mint for a
-  service already running (L10). Its design is built behind the
-  `pinned-local-host` preview, which unblocks L10. It still blocks the
+  service already running (L10). Its design is built behind the default-off
+  `pinnedLocalHost` setting (formerly the `pinned-local-host` preview), which
+  unblocks L10. It still blocks the
   background option in #6020 and the app's connection in #6021 and #6022.
 - [#6020](https://github.com/kontourai/station/issues/6020): first-run
   connect flow and **Add Station → On this computer** (L1, L2, L10's UX).
@@ -370,6 +377,29 @@ opting in through Settings or the tray.
 - [#6022](https://github.com/kontourai/station/issues/6022): lifecycle-mode
   setting, tray persistence and the switch (L3, L4, L6), app-only on macOS 12
   and earlier.
+
+The engineering for #6021 and #6022 exists but is not offered _(engineering
+addition)_. `station service install --os-backend=smappservice` keeps the
+claim, manifest and rollback in the CLI and hands only the registration to
+the app's own executable, which it runs only from the caller's flag after
+checking the file and the manifest's record. The bundled LaunchAgent runs
+the app executable as a launcher that verifies the managed host offline and
+accepts only the exact `service run` command the app recorded. The lifetime
+setting journals each hand-over step, and recovery finishes or undoes it.
+Recovery and registration check every gate again, and so does the
+launcher before it starts the host.
+
+Two separate desktop-shell switches apply. **Local setup preview on this
+device** gates the first-run screen and app-only setup (L2), and Nightly
+turns it on by default. **Background Station preview on this device**
+gates the lifetime choice (L3), and it is off on every channel. Settings
+and Updates read the lifetime setting through the native
+`desktop_lifecycle` command, and the tray reads the same native state
+directly. First-run local setup stays app-only and does not read it. While
+the background preview is off, nothing new appears. With it on, background
+mode is still never offered, because the app treats the #6019
+qualification above as not given. The background service
+has not run on a signed build. The NOT_VERIFIED items below still stand.
 - [#6023](https://github.com/kontourai/station/issues/6023): idle-point host
   updates by default with **Ask me**, the pending-restart turn hold,
   rollback, and app-first ordering (L7), with #3851 and

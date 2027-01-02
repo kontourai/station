@@ -16,6 +16,7 @@
     "DM Sans Fallback",
     "DM Sans Roboto Fallback",
     system-ui,
+    "Station Script Fallback",
     sans-serif
   );
   --font-mono: var(
@@ -25,6 +26,7 @@
     "SF Mono",
     "Fira Code",
     "Cascadia Code",
+    "Station Script Fallback",
     monospace
   );
 }
@@ -37,10 +39,10 @@
 html:root {
   --k-font-ui:
     "Hanken Grotesk", "Hanken Grotesk Fallback", ui-sans-serif, system-ui,
-    -apple-system, "Segoe UI", sans-serif;
+    -apple-system, "Segoe UI", "Station Script Fallback", sans-serif;
   --k-font-mono:
     "IBM Plex Mono", "IBM Plex Mono Fallback", ui-monospace, SFMono-Regular,
-    Menlo, monospace;
+    Menlo, "Station Script Fallback", monospace;
 }
 
 :root {

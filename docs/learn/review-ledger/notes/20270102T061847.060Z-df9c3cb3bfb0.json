@@ -1,0 +1,11 @@
+{
+  "revision": "3b89be6669e192f4ab7e5004c481e17e38606d68",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Global find still combines shell commands and local results with an explicit connected search. Activating an unavailable row now announces its explanation through AttachedNotice and does not invoke the command or the message inspector.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The command notice is local to Global find and resets when the query or selection changes. Composer input, chat references and message search eligibility retain their existing behavior.","inputs":["docs/design/chat-composer.md","src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked Global find keyboard handling. Enter on a disabled command announces the reason without navigating. A new query or arrow-key move clears it. Opening, filters, Project scope and key bindings do not change.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx"]}
+  ]
+}

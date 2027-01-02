@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { File as NodeFile } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import {
@@ -74,6 +75,7 @@ import { MessageContextContext } from '../contexts/MessageContextContext';
 import * as modelsContext from '../contexts/ModelsContext';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
+import { PreviewProvider } from '../contexts/PreviewContext';
 import {
   RegionModelProvider,
   type RegionModelValue,
@@ -107,9 +109,6 @@ import { flushHistoryTraversals } from './fixtures/history-traversals';
 const fixture = vi.hoisted(() => ({
   projectError: null as Error | null,
   refreshTasks: vi.fn(),
-  preview: true,
-  workspacePreview: false,
-  sendAnother: false,
   mobile: false,
   effort: false,
   autopilot: false,
@@ -329,9 +328,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useConversationInventoryQuery: () => ({ data: [] }),
   useFeaturePreviewsQuery: () => ({
     data: [
-      { id: 'several-model-start', enabled: fixture.preview },
-      { id: 'start-workspace-choice', enabled: fixture.workspacePreview },
-      { id: 'send-and-start-another', enabled: fixture.sendAnother },
       { id: 'autopilot-mode', enabled: fixture.autopilot },
       { id: 'paired-station-chats', enabled: fixture.paired },
       { id: 'visual-skills', enabled: fixture.visualSkills },
@@ -517,9 +513,6 @@ beforeEach(() => {
   }));
   fixture.projectError = null;
   fixture.refreshTasks.mockClear();
-  fixture.preview = true;
-  fixture.workspacePreview = false;
-  fixture.sendAnother = false;
   fixture.mobile = false;
   fixture.effort = false;
   fixture.autopilot = false;
@@ -709,7 +702,7 @@ function mountDock({
       </AccountPreferencesContext.Provider>
     </QueryClientProvider>
   );
-  const mounted = render(tree());
+  const mounted = render(tree(), { wrapper: PreviewProvider });
   return () => mounted.rerender(tree());
 }
 
@@ -985,7 +978,6 @@ async function sendAndStartAnother() {
 test.each(['worktree', 'refused'] as const)(
   'a dismissed starting draft reports a %s answer and only restores unsent text',
   async (outcome) => {
-    fixture.sendAnother = true;
     await openDraft({ runSetup: false });
     await sendAndStartAnother();
     fireEvent.keyDown(draftField(), { key: 'Escape' });
@@ -1037,8 +1029,6 @@ test.each(['worktree', 'refused'] as const)(
 );
 
 test('focuses a fresh draft only after the sent chat is accepted', async () => {
-  fixture.sendAnother = true;
-  fixture.preview = false;
   await openDraft();
   await sendAndStartAnother();
   expect(draftField().value).toBe(message);
@@ -1061,7 +1051,6 @@ test('focuses a fresh draft only after the sent chat is accepted', async () => {
 });
 
 test('keeps the draft files read-only while Station answers', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   await sendAndStartAnother();
   const form = screen.getByRole('form', { name: 'Start work' });
@@ -1087,7 +1076,6 @@ test('keeps the draft files read-only while Station answers', async () => {
 });
 
 test('starting stops the draft microphone before Station answers', async () => {
-  fixture.sendAnother = true;
   const listeners = new Set<() => void>();
   let state: STTProvider['state'] = 'idle';
   const setState = (next: typeof state) => {
@@ -1126,7 +1114,6 @@ test('starting stops the draft microphone before Station answers', async () => {
 });
 
 test('a thrown start unlocks the described setup and Project controls', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   const field = draftField();
   const setup = screen.getByRole<HTMLFieldSetElement>('group', {
@@ -1167,7 +1154,6 @@ test('a thrown start unlocks the described setup and Project controls', async ()
 });
 
 test('a collapsed dock reports a thrown several-model start once', async () => {
-  fixture.sendAnother = true;
   await selectSeveral();
   const throwingOpen = vi
     .spyOn(activeChatsStore, 'initChat')
@@ -1191,8 +1177,6 @@ test('a collapsed dock reports a thrown several-model start once', async () => {
 });
 
 async function holdFileStart(background: boolean) {
-  fixture.sendAnother = background;
-  fixture.preview = background;
   setClientCredentialResolver(() => ({
     origin: fixture.scope.apiBase,
     requestAuthority: fixture.scope,
@@ -1233,7 +1217,6 @@ async function openReceivingChat(chatId: string) {
 }
 
 test('Enter cannot send before the receiving chat has read its attachment', async () => {
-  fixture.sendAnother = true;
   setClientCredentialResolver(() => ({
     origin: fixture.scope.apiBase,
     requestAuthority: fixture.scope,
@@ -1408,7 +1391,6 @@ test('ordinary Start waits through a connection change during upload and sends t
 });
 
 test('keeps one notice for a dismissed several-model start', async () => {
-  fixture.sendAnother = true;
   await openDraft();
   await chooseModels(['B']);
   await sendAndStartAnother();
@@ -1426,8 +1408,6 @@ test('keeps one notice for a dismissed several-model start', async () => {
 test.each([false, true])(
   'a start explains a thrown file read without sending (background %s)',
   async (background) => {
-    fixture.preview = false;
-    fixture.sendAnother = background;
     const file = new File(['broken attachment'], 'notes.txt', {
       type: 'text/plain',
     });
@@ -1457,7 +1437,6 @@ test.each([false, true])(
 );
 
 test('unmounting the pane releases its background sender', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   await sendAndStartAnother();
   cleanup();
@@ -1467,7 +1446,6 @@ test('unmounting the pane releases its background sender', async () => {
 });
 
 test('names the accepted chat when the dock was collapsed during the send', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   await sendAndStartAnother();
   act(() => navigationStore.setDockState(false, false));
@@ -1489,7 +1467,6 @@ test('names the accepted chat when the dock was collapsed during the send', asyn
 test.each(['ask', 'auto'] as const)(
   'a fresh draft carries Auto only if the added engine also inherits Auto (%s)',
   async (secondDefault) => {
-    fixture.sendAnother = true;
     fixture.approvalDefault = 'auto';
     fixture.secondApprovalDefault = secondDefault;
     await openDraft();
@@ -1555,7 +1532,6 @@ test.each([
 ] as const)(
   'keeps only non-elevated permissions after an accepted start ($label, default $approvalDefault)',
   async ({ label, pick, carried, approvalDefault }) => {
-    fixture.sendAnother = true;
     const refresh = await openDraft();
     const announcement = screen.getByRole('status', { name: 'Start result' });
     fireEvent.click(screen.getByRole('button', { name: /^Permissions:/ }));
@@ -1598,7 +1574,6 @@ test.each([
 test.each(['refused', 'unconfirmed'] as const)(
   'send and start another keeps the draft when the send is %s',
   async (outcome) => {
-    fixture.sendAnother = true;
     await openDraft();
     await sendAndStartAnother();
     await act(async () =>
@@ -1630,7 +1605,6 @@ test.each(['refused', 'unconfirmed'] as const)(
 test.each([true, false])(
   'a 503 is definitive only with a Station answer (%s)',
   async (stationAnswer) => {
-    fixture.sendAnother = true;
     await openDraft();
     await sendAndStartAnother();
     await act(async () =>
@@ -1663,7 +1637,6 @@ test.each([true, false])(
 );
 
 test('a late acceptance clears the unconfirmed draft and announces the chat once', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
@@ -1686,7 +1659,6 @@ test('a late acceptance clears the unconfirmed draft and announces the chat once
 });
 
 test('a pending reservation reports the same message and releases it on late refusal', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
@@ -1724,7 +1696,6 @@ test('a pending reservation reports the same message and releases it on late ref
 test.each(['remove chat', 'change Station'] as const)(
   'a checked start releases its reservation when you %s',
   async (ending) => {
-    fixture.sendAnother = true;
     const refresh = await openDraft({ runSetup: false });
     const scope = fixture.scope;
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
@@ -1766,7 +1737,6 @@ test.each(['remove chat', 'change Station'] as const)(
 );
 
 test('discarding a checked outbox message lets a new draft send the same words', async () => {
-  fixture.sendAnother = true;
   const station = {
     apiBase: fixture.scope.apiBase,
     authorityNamespace: 'sample-operator',
@@ -1813,7 +1783,6 @@ test('discarding a checked outbox message lets a new draft send the same words',
 });
 
 test('shows the worktree recovery reason on a refused start', async () => {
-  fixture.sendAnother = true;
   await openDraft();
   await sendAndStartAnother();
   await act(async () => answer(0, 'refused'));
@@ -1824,7 +1793,6 @@ test('shows the worktree recovery reason on a refused start', async () => {
 });
 
 test('keeps the draft and shows Full access recovery on refusal', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   await sendAndStartAnother();
   await act(async () =>
@@ -1847,7 +1815,6 @@ test('keeps the draft and shows Full access recovery on refusal', async () => {
 });
 
 test('leaving for another chat works while a start sends in the background', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   act(() =>
     activeChatsStore.initChat('existing-chat', {
@@ -1878,8 +1845,6 @@ describe('a start handed over by a page the person has left', () => {
   const agent = () =>
     ({ slug: 'sample-agent', name: 'Sample Agent' }) as unknown as AgentData;
   const handOver = async (onOpened: () => void) => {
-    // The preview for starting another chat is off: this is no part of it.
-    fixture.sendAnother = false;
     await openDraft({ runSetup: false });
     fireEvent.change(draftField(), { target: { value: 'Something else' } });
     act(() => navigationStore.setDockState(false, false));
@@ -1984,7 +1949,6 @@ describe('a start handed over by a page the person has left', () => {
 });
 
 test('the phone menu starts a chat by keyboard and waits for a tap to focus the fresh prompt', async () => {
-  fixture.sendAnother = true;
   fixture.mobile = true;
   const keyboard = userEvent.setup();
   await openDraft({ runSetup: false });
@@ -2010,7 +1974,6 @@ test('the phone menu starts a chat by keyboard and waits for a tap to focus the 
 });
 
 test('opens a fresh several-model draft after the first receipt while the second sends', async () => {
-  fixture.sendAnother = true;
   await selectSeveral();
   await sendAndStartAnother();
   expect(draftField().value).toBe(message);
@@ -2028,7 +1991,6 @@ test('opens a fresh several-model draft after the first receipt while the second
 });
 
 test('overlapping sequences wait for their own receipts', async () => {
-  fixture.sendAnother = true;
   await selectSeveral(['B', 'C']);
   await sendAndStartAnother();
   await act(async () => answer(0, 'worktree'));
@@ -2063,7 +2025,6 @@ test('overlapping sequences wait for their own receipts', async () => {
 });
 
 test('the start-another shortcut sends and focuses the next draft', async () => {
-  fixture.sendAnother = true;
   await openDraft({ runSetup: false });
   const field = draftField();
   const mac = navigator.platform.toUpperCase().includes('MAC');
@@ -2301,30 +2262,18 @@ test('stops when delivery confirms the first chat without its worktree receipt',
   expect(starts).toHaveLength(1);
 });
 
-test.each(['preview', 'authority'] as const)(
-  'stops after the in-flight start when the %s changes',
-  async (change) => {
-    const refresh = await startSeveral();
-    if (change === 'preview') fixture.preview = false;
-    else fixture.authorityCurrent = false;
-    refresh();
-    await act(async () => answer(0, 'worktree'));
-    if (change === 'preview') {
-      expect(
-        await screen.findByText(
-          /Model B.*preview or Station connection changed/i,
-        ),
-      ).toBeTruthy();
-    } else {
-      await waitFor(() =>
-        expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
-          /Station connection changed/i,
-        ),
-      );
-    }
-    expect(starts).toHaveLength(1);
-  },
-);
+test('stops after the in-flight start when the authority changes', async () => {
+  const refresh = await startSeveral();
+  fixture.authorityCurrent = false;
+  refresh();
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() =>
+    expect(toastStore.getSnapshot().at(-1)?.message).toMatch(
+      /Station connection changed/i,
+    ),
+  );
+  expect(starts).toHaveLength(1);
+});
 
 test('continues past a definite middle refusal', async () => {
   await startSeveral(['B', 'C']);
@@ -2671,9 +2620,8 @@ test('the compact draft shows a full model name and opens Add model from Run set
 });
 
 test.each([false, true])(
-  'sends the chosen workspace from New chat only with the workspace preview %s',
+  'sends the chosen workspace from New chat only where the host offers a choice (%s)',
   async (enabled) => {
-    fixture.workspacePreview = enabled;
     if (enabled)
       fixture.workspaceChoice = {
         defaultMode: 'worktree',
@@ -2713,7 +2661,6 @@ test.each([false, true])(
 );
 
 test('starts a new worktree from a shared-default Project and offers Add model after choosing it', async () => {
-  fixture.workspacePreview = true;
   fixture.worktreeBase = undefined;
   fixture.workspaceChoice = {
     defaultMode: 'shared',
@@ -2756,7 +2703,6 @@ test.each([
 ] as const)(
   'keeps the shared checkout when the worktree choice is %s (managed %s)',
   async (worktreeBase, locked, reason) => {
-    fixture.workspacePreview = true;
     fixture.worktreeBase = undefined;
     fixture.workspaceChoice = { defaultMode: 'shared', locked, worktreeBase };
     await openDraft({ runSetup: false });
@@ -2802,7 +2748,6 @@ test.each([
 );
 
 test('allows a single start and hides Add model when the worktree base is unchecked', async () => {
-  fixture.workspacePreview = true;
   fixture.worktreeBase = 'unchecked';
   fixture.workspaceChoice = {
     defaultMode: 'worktree',
@@ -2821,7 +2766,6 @@ test('allows a single start and hides Add model when the worktree base is unchec
 });
 
 test('blocks Start for a worktree-default Project in a non-Git folder', async () => {
-  fixture.workspacePreview = true;
   fixture.worktreeBase = 'unchecked';
   fixture.workspaceChoice = {
     defaultMode: 'worktree',
@@ -2846,8 +2790,6 @@ test('blocks Start for a worktree-default Project in a non-Git folder', async ()
 });
 
 test('describes why the workspace choice is disabled during a pending start', async () => {
-  fixture.sendAnother = true;
-  fixture.workspacePreview = true;
   fixture.workspaceChoice = {
     defaultMode: 'worktree',
     locked: false,
@@ -3118,74 +3060,43 @@ test('an over-long first draft is kept and nothing is sent', async () => {
   );
 });
 
-test.each([true, false])(
-  'keeps Autopilot in the reply composer with the several-model preview %s',
-  async (preview) => {
-    fixture.preview = preview;
-    fixture.autopilot = true;
-    setClientCredentialResolver(() => ({
-      origin: fixture.scope.apiBase,
-      requestAuthority: fixture.scope,
-    }));
-    onTestFinished(() => setClientCredentialResolver(undefined));
-    await openDraft();
-    expect(screen.queryByRole('button', { name: 'Autopilot off' })).toBeNull();
-    if (preview) {
-      await chooseModels(['B']);
-      expect(
-        screen.getByRole('button', { name: /^Remove model Model B/ }),
-      ).toBeTruthy();
-      if (!screen.queryByRole('button', { name: 'Add model' }))
-        openRunSettings();
-      expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
-    } else {
-      expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
-    }
-
-    fireEvent.click(
-      screen.getByRole('button', { name: preview ? 'Start 2 chats' : 'Start' }),
-    );
-    await waitFor(() => expect(starts).toHaveLength(1));
-    await act(async () => answer(0, 'worktree'));
-    if (preview) {
-      await waitFor(() => expect(starts).toHaveLength(2));
-      await act(async () => answer(1, 'worktree'));
-    }
-
-    const chip = await screen.findByRole('button', { name: 'Autopilot off' });
-    expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
-    expect(
-      screen.queryByRole('button', { name: /^Remove model Model B/ }),
-    ).toBeNull();
-    fireEvent.click(chip);
-    expect(screen.getByRole('dialog', { name: 'Autopilot' })).toBeTruthy();
-  },
-);
-
-test('preview off sends the ordinary first message and its retry', async () => {
-  fixture.preview = false;
+test('keeps Autopilot in the reply composer after starting several models', async () => {
+  fixture.autopilot = true;
+  setClientCredentialResolver(() => ({
+    origin: fixture.scope.apiBase,
+    requestAuthority: fixture.scope,
+  }));
+  onTestFinished(() => setClientCredentialResolver(undefined));
   await openDraft();
+  expect(screen.queryByRole('button', { name: 'Autopilot off' })).toBeNull();
+  await chooseModels(['B']);
+  expect(
+    screen.getByRole('button', { name: /^Remove model Model B/ }),
+  ).toBeTruthy();
+  if (!screen.queryByRole('button', { name: 'Add model' })) openRunSettings();
+  expect(screen.getByRole('button', { name: 'Add model' })).toBeTruthy();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
+  await waitFor(() => expect(starts).toHaveLength(1));
+  await act(async () => answer(0, 'worktree'));
+  await waitFor(() => expect(starts).toHaveLength(2));
+  await act(async () => answer(1, 'worktree'));
+
+  const chip = await screen.findByRole('button', { name: 'Autopilot off' });
   expect(screen.queryByRole('button', { name: 'Add model' })).toBeNull();
   expect(
-    screen.queryByRole('button', { name: 'Send and start another' }),
+    screen.queryByRole('button', { name: /^Remove model Model B/ }),
   ).toBeNull();
-  openRunSettings();
-  const field = draftField();
-  const mac = navigator.platform.toUpperCase().includes('MAC');
-  const unsent = 'The preview-off shortcut must not send this.';
-  fireEvent.change(field, { target: { value: unsent } });
-  field.focus();
-  await act(async () => {
-    expect(
-      fireEvent.keyDown(field, {
-        key: 'Enter',
-        ctrlKey: !mac,
-        metaKey: mac,
-        shiftKey: true,
-      }),
-    ).toBe(true);
-  });
-  fireEvent.change(field, { target: { value: message } });
+  fireEvent.click(chip);
+  expect(screen.getByRole('dialog', { name: 'Autopilot' })).toBeTruthy();
+});
+
+test('one model sends the ordinary first message and its retry', async () => {
+  await openDraft({ runSetup: false });
+  expect(draftField().value).toBe(message);
+  expect(
+    screen.getByRole('button', { name: 'Send and start another' }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: /^Start$/ }));
   await waitFor(() => expect(starts).toHaveLength(1));
   expect(starts[0]).toEqual({
@@ -3208,9 +3119,8 @@ test('preview off sends the ordinary first message and its retry', async () => {
 });
 
 test.each([false, true])(
-  'preview off waits for sign-in and refuses a held start if its file is unreadable (%s)',
+  'one model waits for sign-in and refuses a held start if its file is unreadable (%s)',
   async (fileFails) => {
-    fixture.preview = false;
     const verdict = vi.fn();
     const file = new File(['broken attachment'], 'notes.txt', {
       type: 'text/plain',
@@ -3335,11 +3245,12 @@ async function writeInStartBox() {
   });
   fireEvent.paste(draftField(), {
     clipboardData: {
-      files: [new File(['image'], 'tide-table.png', { type: 'image/png' })],
+      // The thumbnail uses Node's URL.createObjectURL under jsdom.
+      files: [new NodeFile(['image'], 'tide-table.png', { type: 'image/png' })],
       items: [],
     },
   });
-  await screen.findByText('tide-table.png');
+  await screen.findByRole('button', { name: 'Preview tide-table.png' });
   return draftField();
 }
 

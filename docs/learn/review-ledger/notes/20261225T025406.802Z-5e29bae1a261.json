@@ -1,0 +1,7 @@
+{
+  "revision": "d6c0f1c5df63c4f42c2c32f7ede5b77c9e20e31f",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated from the merged guides; the pages citing it describe the generator, unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

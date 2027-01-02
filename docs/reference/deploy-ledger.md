@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2027-01-02T08:32:07Z | nightly-desktop | 0.2.0-nightly.20270102 | `49b4170` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53264468465) |
+| 2027-01-02T08:32:07Z | nightly-android | 0.2.0-nightly.20270102 | `49b4170` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53264468465) |
+| 2027-01-02T07:33:19Z | nightly-npm | 0.13.0-nightly.20270102.53264468465 | `49b4170` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/53264468465) |
 | 2027-01-01T19:58:36Z | nightly-desktop | 0.2.0-nightly.20270101.1 | `a4410f9` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53181173221) |
 | 2027-01-01T19:58:36Z | nightly-android | 0.2.0-nightly.20270101.1 | `a4410f9` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/53181173221) |
 | 2027-01-01T19:02:40Z | nightly-npm | 0.13.0-nightly.20270101.53181173221 | `a4410f9` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/53181173221) |
@@ -756,6 +759,786 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2027-01-02T08:32:07Z · nightly-desktop · 0.2.0-nightly.20270102
+
+- Ship SHA: `49b41709ea2271442e11ba80191821a3ca051ca4`
+- Artifact built at: `2027-01-02T07:28:51.685Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 53264468465)
+
+### Changelog
+
+Commits since `a4410f9` ([full sha](https://github.com/kontourai/station/commit/a4410f987e88254adadcf407f681502483292416)):
+
+**Features**
+
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): open live work only from an explicit saved draft choice
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): use the selected review on demand in chat and All Tasks
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): draft private inactive reviews from chat and Follow-ups
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): offer a removable, pinned order through Work map
+- [#7175](https://github.com/kontourai/station/pull/7175) feat(updates): show progress while the server restarts
+
+**Fixes**
+
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): explain why Allow waits for the full request
+- [#7275](https://github.com/kontourai/station/pull/7275) fix(ui): preserve the native clock string for invalid dates
+- [#7270](https://github.com/kontourai/station/pull/7270) fix(tasks): retain the stored task type when opening a task
+- [#7272](https://github.com/kontourai/station/pull/7272) fix(test): keep the isolated Node path in the WebDriver shell
+- [#7271](https://github.com/kontourai/station/pull/7271) fix: retain shared files after a successful lazy import
+- [#7269](https://github.com/kontourai/station/pull/7269) fix(home): keep project times still when a chat draft appears
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): reject carried-over Daily Driver successes on partial reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) fix(providers): focus the return link when the desktop breadcrumb mounts
+- [#7264](https://github.com/kontourai/station/pull/7264) fix(scheduling): wait for Agent refresh before Task dispatch and report held runs as conflicts
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): recognize complete Daily Driver runs in Main Health
+- [#7262](https://github.com/kontourai/station/pull/7262) fix(chat): keep Flow status in docked panels and repair browser journeys
+- [#7261](https://github.com/kontourai/station/pull/7261) fix(ci): make browser checkout paths visible to isolated Git children
+- [#7260](https://github.com/kontourai/station/pull/7260) fix(ci): verify the packaged Mac listener and exercise the Files pane
+- [#7259](https://github.com/kontourai/station/pull/7259) fix(server): retry identity reads that outlast an atomic replacement
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: leave pending Work Review drafts out of development copies
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: classify the Work Review draft as Station home state
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: acknowledge paused and deleted automation chats for the requesting person
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: resume interrupted handoffs and align extended browser journeys with current behavior
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): keep Scroll to bottom tappable while it moves past reply actions
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): reopen at the latest message after leaving mid-scroll
+- [#7250](https://github.com/kontourai/station/pull/7250) fix(ci): create the test Keychain in the packaged app’s isolated home
+- [#7249](https://github.com/kontourai/station/pull/7249) fix(ui): show GitLab merge request references in blocked Task reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) fix(ui): keep chat and Settings rows in place as they load
+- [#7245](https://github.com/kontourai/station/pull/7245) fix(ci): isolate hosted Mac Keychain recovery and report failed stages
+- [#7244](https://github.com/kontourai/station/pull/7244) fix(chat): restore focus after dictation setup and repair chat journeys
+- [#7242](https://github.com/kontourai/station/pull/7242) fix(ci): preserve packaged Mac build and upgrade inputs and check the saved route
+- [#7240](https://github.com/kontourai/station/pull/7240) fix(ui): keep row controls beside long notices when space permits
+- [#7238](https://github.com/kontourai/station/pull/7238) fix(chat): preserve touch targets for waiting message actions
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce native string limits before stream dispatch
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(providers): enforce the relay string limit before dispatching each read
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce the engine string limit on incomplete chat lines
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(cli): preserve the string length limit across SSE reads
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep suggestion retry available on narrow screens
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): attach unavailable ranking feedback to its control
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): preserve private review refusal handling and drop unused dashboard grouping
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): copy only an offered ranking into a private draft
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(apps): guide an empty library to Discover
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): omit the chat fallback for tabless saved dashboards
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): show the first change on phones and group secondary actions
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): use shared choice menus and keep draft feedback beside save
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): replace a failed suggestion in place and link the published instructions
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep local copies with Station configuration
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): retain opened families alongside the visible selection before paint
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): drop hidden chats from phone actions when groups fold
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): show whole lines in the preview and hold every grant until it is read
+
+**CI / workflow**
+
+- [#7279](https://github.com/kontourai/station/pull/7279) ci: record failed browser case positions without publishing titles
+- [#7276](https://github.com/kontourai/station/pull/7276) ci: split extended browser journeys by measured duration
+- [#7274](https://github.com/kontourai/station/pull/7274) ci: run the Plan autosave check in focused Linux browser runs
+- [#7253](https://github.com/kontourai/station/pull/7253) ci: run public browser journeys on hosts with the required fonts and browser
+
+**Docs**
+
+- [#7279](https://github.com/kontourai/station/pull/7279) docs: record the browser diagnostics review
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): verify the pending request and chat recovery instructions
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: record review of the shorter landing instructions
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: fit the landing instructions within the agent context budget
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: record review of direct auto-merge guidance
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record pairing and request recovery reviews
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: show how to arm and confirm auto-merge without a queue
+- [#7276](https://github.com/kontourai/station/pull/7276) docs: link browser journey scheduling to its workflow and report
+- [#7275](https://github.com/kontourai/station/pull/7275) docs: record scheduling, event paging and terminal review
+- [#7273](https://github.com/kontourai/station/pull/7273) docs: record the reconnect scheduling review
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify task lock projection on detail and graph reads
+- [#7272](https://github.com/kontourai/station/pull/7272) docs: record WebDriver startup review
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: confirm task workspace root expansion and scope
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify test worker classification guidance
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify task read and language server contracts
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: record Basis label and replay review
+- [#7268](https://github.com/kontourai/station/pull/7268) docs: record the Home launcher shortcut review
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: record review of Daily Driver tracker tests
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: verify recovery on partial and complete reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) docs: verify provider focus and navigation guidance
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: record scheduler admission and Task dispatch review
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: publish Task start behavior in the Station reference
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: distinguish a catalog refresh from an unavailable Task Agent
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: record Daily Driver recovery policy review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record usage read and task review checks
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(inbox): record review of focus and unread behavior
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(chat): record multiline command label review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record child work preview contract review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(chat): record review of reasoning disclosure and answer actions
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record review of chat palette selection rendering
+- [#7262](https://github.com/kontourai/station/pull/7262) docs: record composer and browser journey review
+- [#7258](https://github.com/kontourai/station/pull/7258) docs: record the Timeline capture review
+- [#7258](https://github.com/kontourai/station/pull/7258) docs: review walkthrough playback evidence
+- [#7256](https://github.com/kontourai/station/pull/7256) docs: record review of Work Review draft backup behavior
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record verification of distribution package copies
+- [#7255](https://github.com/kontourai/station/pull/7255) docs: record the scheduler request identity review
+- [#7253](https://github.com/kontourai/station/pull/7253) docs: record the verified Mac font checks
+- [#7253](https://github.com/kontourai/station/pull/7253) docs: verify browser host guidance and dependent references
+- [#7252](https://github.com/kontourai/station/pull/7252) docs: record review of the relay launch fixture
+- [#7251](https://github.com/kontourai/station/pull/7251) docs: review chat position recovery on navigation
+- [#7251](https://github.com/kontourai/station/pull/7251) docs: record review of Task Screen loading evidence
+- [#7250](https://github.com/kontourai/station/pull/7250) docs: verify downstream native guide references
+- [#7250](https://github.com/kontourai/station/pull/7250) docs: record temporary Keychain and workflow reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) docs: record review of Inbox layout and shortcut discovery
+- [#7245](https://github.com/kontourai/station/pull/7245) docs: record hosted Keychain workflow review
+- [#7244](https://github.com/kontourai/station/pull/7244) docs: record voice and runtime fixture reviews
+- [#7243](https://github.com/kontourai/station/pull/7243) docs: record chat setup and saved prompt coverage review
+- [#7242](https://github.com/kontourai/station/pull/7242) docs: record packaged shell runner review
+- [#7239](https://github.com/kontourai/station/pull/7239) docs: record connection journey coverage review
+- [#7238](https://github.com/kontourai/station/pull/7238) docs: record waiting message hit area review
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record combined review of event timestamps and search backfill
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record kept answer picker review
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record review of document outline counts
+- [#7248](https://github.com/kontourai/station/pull/7248) docs(peers): record review of handoff message bounds
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record relay string limit and failure contract review
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(sdk): record review of stream read limits
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of CLI stream length handling
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of inventory tie ordering and mixed inputs
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(review): check EventStore claims against inventory paging
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of CLI event stream readers
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record Station agent relay framing review
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(sdk): record review of chat stream line assembly
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of Inbox shelf order and search
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify suggestion retry guidance
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): confirm manual choice after unavailable ranking
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): record review of cached admission and refusal
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record SDK and contract checks against the draft branch
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify private copy and profile selection guidance
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): verify the combined SDK and private view behavior
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): check tabless Project and dock recovery
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): record the retirement and recovery review
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify the integrated draft and optional distribution guidance
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify the All Tasks menu and phone preview
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): check the minimal profile and shared ranking menus together
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check merged choice menu journeys
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify menu and save guidance
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify repository links and suggestion recovery
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): check copy location and author disclosure
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): record restore and inactive save test coverage
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): confirm entry guidance after copy changes
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): confirm preview and unavailable review messages
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify draft and live reader integration
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify private copies after the view integration
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check live review handoff and preview entries
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): trace the scoped offer and private ranking choices
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): distinguish manifest identity from installation consent
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check related message actions and contract consumers
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): record private draft behavior and access review
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record distribution and owner read evidence
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record the review of automatic family expansion
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record the review of phone selection and retained chats
+- [#7175](https://github.com/kontourai/station/pull/7175) docs: record review of server restart progress and Gallery coverage
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(approvals): record reviews for the approval preview and Inbox wording
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(user): say grants wait for the full request and Work map opens from the Inbox
+
+**Other**
+
+- [#6895](https://github.com/kontourai/station/pull/6895) test(chat): distinguish one-hour form expiry from other live resolutions
+- [#7275](https://github.com/kontourai/station/pull/7275) test(ui): wait for the remote reader's lazy composer
+- [#7175](https://github.com/kontourai/station/pull/7175) test(updates): treat the update progress takeover as a full-screen page
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(contracts): bound code-point work for long display text
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): reuse the locale formatter while parsing and listing clock times
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(cli): escape only matching Unicode controls in terminal text
+- [#7275](https://github.com/kontourai/station/pull/7275) perf: merge indexed event pages for Console and recovery
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(terminal): fast-path plain output and skip memory-only journal encoding
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): compute automation creation labels once per visible list
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): reuse run time formatters during synchronous renders
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): defer time field options until the menu opens
+- [#7273](https://github.com/kontourai/station/pull/7273) test(connections): isolate reconnect journeys that change shared settings
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(tasks): expand stored workspace paths where each field is read
+- [#7270](https://github.com/kontourai/station/pull/7270) test(lsp): classify in-memory child process fixtures for bounded workers
+- [#7270](https://github.com/kontourai/station/pull/7270) test(lsp): isolate frame boundary tests from preview registration
+- [#7270](https://github.com/kontourai/station/pull/7270) test(chat): keep mixed currencies distinct in reply signatures
+- [#7268](https://github.com/kontourai/station/pull/7268) test(chat): wait for send readiness and keyboard focus in browser journeys
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(chat): bound Basis label scans with the turn text prefix
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): reuse the last reply currency formatter within a render
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(projects): avoid per-byte callbacks and character arrays in file previews
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(projects): scope Task graph copies for opens, lists and workspace roots
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(search): format task titles and snippets only for ranked results
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): skip repeated blank-line scans in streaming Markdown
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(lsp): grow fragmented response buffers as bytes arrive
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): reuse local date formatters for monitoring and history rows
+- [#7263](https://github.com/kontourai/station/pull/7263) test(ci): verify Daily Driver tracker titles through the workflow
+- [#7267](https://github.com/kontourai/station/pull/7267) test(agents): wait for the list to scroll before checking dock clearance
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): stop probing siblings at the first matching icon
+- [#7265](https://github.com/kontourai/station/pull/7265) test: verify archived usage and isolate stream cleanup
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): cap speculative checks and reuse public directory stamps
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(memory): defer exact part comparisons for cumulative prompt steps
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(tasks): size review messages without rebuilding each trimmed thread
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(inbox): limit focus updates to rows for the visible chat
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(chat): reuse visible lines when labeling multiline tool calls
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(contracts): bound code point conversion for child work previews
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): defer monorepo icon scans and skip absent public directories
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(chat): reuse unchanged reasoning across answer updates and menu renders
+- [#7265](https://github.com/kontourai/station/pull/7265) perf: seek usage events by method before fetching conversation facts
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(mcp): avoid rescanning fragmented event stream lines
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(ui): keep unchanged chat palette rows stable during selection
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(providers): skip repeated tail sizing for tool output that fits
+- [#7224](https://github.com/kontourai/station/pull/7224) test: lower agent context budgets after retiring Personal Boards tools
+- [#7253](https://github.com/kontourai/station/pull/7253) test: follow both matrix and fixed browser journey assignments
+- [#7258](https://github.com/kontourai/station/pull/7258) test: confirm each Screen save before opening the Timeline
+- [#7257](https://github.com/kontourai/station/pull/7257) perf(chat): count only buffered reply updates toward slower batching
+- [#7258](https://github.com/kontourai/station/pull/7258) test: wait for the selected Plan before checking the walkthrough player
+- [#7222](https://github.com/kontourai/station/pull/7222) test(reviews): check the installed manifest copies in the isolated home
+- [#7254](https://github.com/kontourai/station/pull/7254) test: distinguish local server and WebView startup failures during relay proof
+- [#7255](https://github.com/kontourai/station/pull/7255) test: wait for scheduled runs before navigating away
+- [#7253](https://github.com/kontourai/station/pull/7253) test: assert the visible Codex model label across font swaps
+- [#7252](https://github.com/kontourai/station/pull/7252) test(desktop): wake hidden relay WebViews before waiting for Home
+- [#7251](https://github.com/kontourai/station/pull/7251) test(tasks): check the reloaded Task and Screen before inspecting their controls
+- [#7251](https://github.com/kontourai/station/pull/7251) perf(chat): show the first reply text as soon as the row appears
+- [#7246](https://github.com/kontourai/station/pull/7246) test(e2e): align agent, approval and recovery journeys with the workspace
+- [#7243](https://github.com/kontourai/station/pull/7243) test(chat): expand Setup and distinguish saved prompts from Delete
+- [#7241](https://github.com/kontourai/station/pull/7241) test(agents): verify active and finished counts in the grouped pane
+- [#7239](https://github.com/kontourai/station/pull/7239) test(connections): check offline recovery and saved connection failures
+- [#7238](https://github.com/kontourai/station/pull/7238) test(chat): verify the Waiting count before and after cancellation
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): open the folded Chat panel through its tab
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): wait for the Skills list response before testing phone actions
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(search): skip unrelated event payloads during message backfill
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(sessions): seek the latest attached event timestamp by method
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(ui): stop reading answer previews once the label is complete
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(station-control): stop scanning oversized text at its JSON byte limit
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(ui): index block lines once per review outline
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(peers): clip large handoff messages without serializing each character
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(home): merge late arrivals into stable live lanes in one pass
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): open the chat dock without selecting another Station
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): type the private draft response with its public contract
+- [#7235](https://github.com/kontourai/station/pull/7235) test(providers): isolate cumulative overflow on unterminated relay reads
+- [#7235](https://github.com/kontourai/station/pull/7235) test(chat): interleave unrelated events across tied inventory pages
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(chat): seek session inventory pages from the signed cursor
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(cli): scan only new SSE text in session and monitoring streams
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(opencode): scan each event fragment once while waiting for a frame
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(opencode): scan each event fragment once while waiting for a frame
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(checkpoints): reuse the changed-file path collator
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(providers): scan only new text in the Station agent chat relay
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(chat): skip the full offset map when capturing citations
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(sdk): decode fragmented chat lines without rescanning prior reads
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(inbox): index prior row positions while holding chats in place
+- [#7224](https://github.com/kontourai/station/pull/7224) refactor(layouts): retire Personal Board authoring and preserve saved content
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): use the Project menu to open a saved draft
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): verify inactive saves and restore on a temporary Station
+- [#7175](https://github.com/kontourai/station/pull/7175) test(updates): check Escape before capturing the visible trial card
+- [#6895](https://github.com/kontourai/station/pull/6895) test(approvals): match the content digest format in the unavailable-content case
+- [#6895](https://github.com/kontourai/station/pull/6895) test(approvals): use a valid digest for the unavailable-content case
+
+## 2027-01-02T08:32:07Z · nightly-android · 0.2.0-nightly.20270102
+
+- Ship SHA: `49b41709ea2271442e11ba80191821a3ca051ca4`
+- Artifact built at: `2027-01-02T07:28:07.992Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 53264468465)
+
+### Changelog
+
+Commits since `a4410f9` ([full sha](https://github.com/kontourai/station/commit/a4410f987e88254adadcf407f681502483292416)):
+
+**Features**
+
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): open live work only from an explicit saved draft choice
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): use the selected review on demand in chat and All Tasks
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): draft private inactive reviews from chat and Follow-ups
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): offer a removable, pinned order through Work map
+- [#7175](https://github.com/kontourai/station/pull/7175) feat(updates): show progress while the server restarts
+
+**Fixes**
+
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): explain why Allow waits for the full request
+- [#7275](https://github.com/kontourai/station/pull/7275) fix(ui): preserve the native clock string for invalid dates
+- [#7270](https://github.com/kontourai/station/pull/7270) fix(tasks): retain the stored task type when opening a task
+- [#7272](https://github.com/kontourai/station/pull/7272) fix(test): keep the isolated Node path in the WebDriver shell
+- [#7271](https://github.com/kontourai/station/pull/7271) fix: retain shared files after a successful lazy import
+- [#7269](https://github.com/kontourai/station/pull/7269) fix(home): keep project times still when a chat draft appears
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): reject carried-over Daily Driver successes on partial reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) fix(providers): focus the return link when the desktop breadcrumb mounts
+- [#7264](https://github.com/kontourai/station/pull/7264) fix(scheduling): wait for Agent refresh before Task dispatch and report held runs as conflicts
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): recognize complete Daily Driver runs in Main Health
+- [#7262](https://github.com/kontourai/station/pull/7262) fix(chat): keep Flow status in docked panels and repair browser journeys
+- [#7261](https://github.com/kontourai/station/pull/7261) fix(ci): make browser checkout paths visible to isolated Git children
+- [#7260](https://github.com/kontourai/station/pull/7260) fix(ci): verify the packaged Mac listener and exercise the Files pane
+- [#7259](https://github.com/kontourai/station/pull/7259) fix(server): retry identity reads that outlast an atomic replacement
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: leave pending Work Review drafts out of development copies
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: classify the Work Review draft as Station home state
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: acknowledge paused and deleted automation chats for the requesting person
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: resume interrupted handoffs and align extended browser journeys with current behavior
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): keep Scroll to bottom tappable while it moves past reply actions
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): reopen at the latest message after leaving mid-scroll
+- [#7250](https://github.com/kontourai/station/pull/7250) fix(ci): create the test Keychain in the packaged app’s isolated home
+- [#7249](https://github.com/kontourai/station/pull/7249) fix(ui): show GitLab merge request references in blocked Task reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) fix(ui): keep chat and Settings rows in place as they load
+- [#7245](https://github.com/kontourai/station/pull/7245) fix(ci): isolate hosted Mac Keychain recovery and report failed stages
+- [#7244](https://github.com/kontourai/station/pull/7244) fix(chat): restore focus after dictation setup and repair chat journeys
+- [#7242](https://github.com/kontourai/station/pull/7242) fix(ci): preserve packaged Mac build and upgrade inputs and check the saved route
+- [#7240](https://github.com/kontourai/station/pull/7240) fix(ui): keep row controls beside long notices when space permits
+- [#7238](https://github.com/kontourai/station/pull/7238) fix(chat): preserve touch targets for waiting message actions
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce native string limits before stream dispatch
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(providers): enforce the relay string limit before dispatching each read
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce the engine string limit on incomplete chat lines
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(cli): preserve the string length limit across SSE reads
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep suggestion retry available on narrow screens
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): attach unavailable ranking feedback to its control
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): preserve private review refusal handling and drop unused dashboard grouping
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): copy only an offered ranking into a private draft
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(apps): guide an empty library to Discover
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): omit the chat fallback for tabless saved dashboards
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): show the first change on phones and group secondary actions
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): use shared choice menus and keep draft feedback beside save
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): replace a failed suggestion in place and link the published instructions
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep local copies with Station configuration
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): retain opened families alongside the visible selection before paint
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): drop hidden chats from phone actions when groups fold
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): show whole lines in the preview and hold every grant until it is read
+
+**CI / workflow**
+
+- [#7279](https://github.com/kontourai/station/pull/7279) ci: record failed browser case positions without publishing titles
+- [#7276](https://github.com/kontourai/station/pull/7276) ci: split extended browser journeys by measured duration
+- [#7274](https://github.com/kontourai/station/pull/7274) ci: run the Plan autosave check in focused Linux browser runs
+- [#7253](https://github.com/kontourai/station/pull/7253) ci: run public browser journeys on hosts with the required fonts and browser
+
+**Docs**
+
+- [#7279](https://github.com/kontourai/station/pull/7279) docs: record the browser diagnostics review
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): verify the pending request and chat recovery instructions
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: record review of the shorter landing instructions
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: fit the landing instructions within the agent context budget
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: record review of direct auto-merge guidance
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record pairing and request recovery reviews
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: show how to arm and confirm auto-merge without a queue
+- [#7276](https://github.com/kontourai/station/pull/7276) docs: link browser journey scheduling to its workflow and report
+- [#7275](https://github.com/kontourai/station/pull/7275) docs: record scheduling, event paging and terminal review
+- [#7273](https://github.com/kontourai/station/pull/7273) docs: record the reconnect scheduling review
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify task lock projection on detail and graph reads
+- [#7272](https://github.com/kontourai/station/pull/7272) docs: record WebDriver startup review
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: confirm task workspace root expansion and scope
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify test worker classification guidance
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify task read and language server contracts
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: record Basis label and replay review
+- [#7268](https://github.com/kontourai/station/pull/7268) docs: record the Home launcher shortcut review
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: record review of Daily Driver tracker tests
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: verify recovery on partial and complete reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) docs: verify provider focus and navigation guidance
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: record scheduler admission and Task dispatch review
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: publish Task start behavior in the Station reference
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: distinguish a catalog refresh from an unavailable Task Agent
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: record Daily Driver recovery policy review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record usage read and task review checks
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(inbox): record review of focus and unread behavior
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(chat): record multiline command label review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record child work preview contract review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(chat): record review of reasoning disclosure and answer actions
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record review of chat palette selection rendering
+- [#7262](https://github.com/kontourai/station/pull/7262) docs: record composer and browser journey review
+- [#7258](https://github.com/kontourai/station/pull/7258) docs: record the Timeline capture review
+- [#7258](https://github.com/kontourai/station/pull/7258) docs: review walkthrough playback evidence
+- [#7256](https://github.com/kontourai/station/pull/7256) docs: record review of Work Review draft backup behavior
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record verification of distribution package copies
+- [#7255](https://github.com/kontourai/station/pull/7255) docs: record the scheduler request identity review
+- [#7253](https://github.com/kontourai/station/pull/7253) docs: record the verified Mac font checks
+- [#7253](https://github.com/kontourai/station/pull/7253) docs: verify browser host guidance and dependent references
+- [#7252](https://github.com/kontourai/station/pull/7252) docs: record review of the relay launch fixture
+- [#7251](https://github.com/kontourai/station/pull/7251) docs: review chat position recovery on navigation
+- [#7251](https://github.com/kontourai/station/pull/7251) docs: record review of Task Screen loading evidence
+- [#7250](https://github.com/kontourai/station/pull/7250) docs: verify downstream native guide references
+- [#7250](https://github.com/kontourai/station/pull/7250) docs: record temporary Keychain and workflow reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) docs: record review of Inbox layout and shortcut discovery
+- [#7245](https://github.com/kontourai/station/pull/7245) docs: record hosted Keychain workflow review
+- [#7244](https://github.com/kontourai/station/pull/7244) docs: record voice and runtime fixture reviews
+- [#7243](https://github.com/kontourai/station/pull/7243) docs: record chat setup and saved prompt coverage review
+- [#7242](https://github.com/kontourai/station/pull/7242) docs: record packaged shell runner review
+- [#7239](https://github.com/kontourai/station/pull/7239) docs: record connection journey coverage review
+- [#7238](https://github.com/kontourai/station/pull/7238) docs: record waiting message hit area review
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record combined review of event timestamps and search backfill
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record kept answer picker review
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record review of document outline counts
+- [#7248](https://github.com/kontourai/station/pull/7248) docs(peers): record review of handoff message bounds
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record relay string limit and failure contract review
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(sdk): record review of stream read limits
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of CLI stream length handling
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of inventory tie ordering and mixed inputs
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(review): check EventStore claims against inventory paging
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of CLI event stream readers
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record Station agent relay framing review
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(sdk): record review of chat stream line assembly
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of Inbox shelf order and search
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify suggestion retry guidance
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): confirm manual choice after unavailable ranking
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): record review of cached admission and refusal
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record SDK and contract checks against the draft branch
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify private copy and profile selection guidance
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): verify the combined SDK and private view behavior
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): check tabless Project and dock recovery
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): record the retirement and recovery review
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify the integrated draft and optional distribution guidance
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify the All Tasks menu and phone preview
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): check the minimal profile and shared ranking menus together
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check merged choice menu journeys
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify menu and save guidance
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify repository links and suggestion recovery
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): check copy location and author disclosure
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): record restore and inactive save test coverage
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): confirm entry guidance after copy changes
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): confirm preview and unavailable review messages
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify draft and live reader integration
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify private copies after the view integration
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check live review handoff and preview entries
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): trace the scoped offer and private ranking choices
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): distinguish manifest identity from installation consent
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check related message actions and contract consumers
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): record private draft behavior and access review
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record distribution and owner read evidence
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record the review of automatic family expansion
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record the review of phone selection and retained chats
+- [#7175](https://github.com/kontourai/station/pull/7175) docs: record review of server restart progress and Gallery coverage
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(approvals): record reviews for the approval preview and Inbox wording
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(user): say grants wait for the full request and Work map opens from the Inbox
+
+**Other**
+
+- [#6895](https://github.com/kontourai/station/pull/6895) test(chat): distinguish one-hour form expiry from other live resolutions
+- [#7275](https://github.com/kontourai/station/pull/7275) test(ui): wait for the remote reader's lazy composer
+- [#7175](https://github.com/kontourai/station/pull/7175) test(updates): treat the update progress takeover as a full-screen page
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(contracts): bound code-point work for long display text
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): reuse the locale formatter while parsing and listing clock times
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(cli): escape only matching Unicode controls in terminal text
+- [#7275](https://github.com/kontourai/station/pull/7275) perf: merge indexed event pages for Console and recovery
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(terminal): fast-path plain output and skip memory-only journal encoding
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): compute automation creation labels once per visible list
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): reuse run time formatters during synchronous renders
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): defer time field options until the menu opens
+- [#7273](https://github.com/kontourai/station/pull/7273) test(connections): isolate reconnect journeys that change shared settings
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(tasks): expand stored workspace paths where each field is read
+- [#7270](https://github.com/kontourai/station/pull/7270) test(lsp): classify in-memory child process fixtures for bounded workers
+- [#7270](https://github.com/kontourai/station/pull/7270) test(lsp): isolate frame boundary tests from preview registration
+- [#7270](https://github.com/kontourai/station/pull/7270) test(chat): keep mixed currencies distinct in reply signatures
+- [#7268](https://github.com/kontourai/station/pull/7268) test(chat): wait for send readiness and keyboard focus in browser journeys
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(chat): bound Basis label scans with the turn text prefix
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): reuse the last reply currency formatter within a render
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(projects): avoid per-byte callbacks and character arrays in file previews
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(projects): scope Task graph copies for opens, lists and workspace roots
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(search): format task titles and snippets only for ranked results
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): skip repeated blank-line scans in streaming Markdown
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(lsp): grow fragmented response buffers as bytes arrive
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): reuse local date formatters for monitoring and history rows
+- [#7263](https://github.com/kontourai/station/pull/7263) test(ci): verify Daily Driver tracker titles through the workflow
+- [#7267](https://github.com/kontourai/station/pull/7267) test(agents): wait for the list to scroll before checking dock clearance
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): stop probing siblings at the first matching icon
+- [#7265](https://github.com/kontourai/station/pull/7265) test: verify archived usage and isolate stream cleanup
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): cap speculative checks and reuse public directory stamps
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(memory): defer exact part comparisons for cumulative prompt steps
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(tasks): size review messages without rebuilding each trimmed thread
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(inbox): limit focus updates to rows for the visible chat
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(chat): reuse visible lines when labeling multiline tool calls
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(contracts): bound code point conversion for child work previews
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): defer monorepo icon scans and skip absent public directories
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(chat): reuse unchanged reasoning across answer updates and menu renders
+- [#7265](https://github.com/kontourai/station/pull/7265) perf: seek usage events by method before fetching conversation facts
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(mcp): avoid rescanning fragmented event stream lines
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(ui): keep unchanged chat palette rows stable during selection
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(providers): skip repeated tail sizing for tool output that fits
+- [#7224](https://github.com/kontourai/station/pull/7224) test: lower agent context budgets after retiring Personal Boards tools
+- [#7253](https://github.com/kontourai/station/pull/7253) test: follow both matrix and fixed browser journey assignments
+- [#7258](https://github.com/kontourai/station/pull/7258) test: confirm each Screen save before opening the Timeline
+- [#7257](https://github.com/kontourai/station/pull/7257) perf(chat): count only buffered reply updates toward slower batching
+- [#7258](https://github.com/kontourai/station/pull/7258) test: wait for the selected Plan before checking the walkthrough player
+- [#7222](https://github.com/kontourai/station/pull/7222) test(reviews): check the installed manifest copies in the isolated home
+- [#7254](https://github.com/kontourai/station/pull/7254) test: distinguish local server and WebView startup failures during relay proof
+- [#7255](https://github.com/kontourai/station/pull/7255) test: wait for scheduled runs before navigating away
+- [#7253](https://github.com/kontourai/station/pull/7253) test: assert the visible Codex model label across font swaps
+- [#7252](https://github.com/kontourai/station/pull/7252) test(desktop): wake hidden relay WebViews before waiting for Home
+- [#7251](https://github.com/kontourai/station/pull/7251) test(tasks): check the reloaded Task and Screen before inspecting their controls
+- [#7251](https://github.com/kontourai/station/pull/7251) perf(chat): show the first reply text as soon as the row appears
+- [#7246](https://github.com/kontourai/station/pull/7246) test(e2e): align agent, approval and recovery journeys with the workspace
+- [#7243](https://github.com/kontourai/station/pull/7243) test(chat): expand Setup and distinguish saved prompts from Delete
+- [#7241](https://github.com/kontourai/station/pull/7241) test(agents): verify active and finished counts in the grouped pane
+- [#7239](https://github.com/kontourai/station/pull/7239) test(connections): check offline recovery and saved connection failures
+- [#7238](https://github.com/kontourai/station/pull/7238) test(chat): verify the Waiting count before and after cancellation
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): open the folded Chat panel through its tab
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): wait for the Skills list response before testing phone actions
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(search): skip unrelated event payloads during message backfill
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(sessions): seek the latest attached event timestamp by method
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(ui): stop reading answer previews once the label is complete
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(station-control): stop scanning oversized text at its JSON byte limit
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(ui): index block lines once per review outline
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(peers): clip large handoff messages without serializing each character
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(home): merge late arrivals into stable live lanes in one pass
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): open the chat dock without selecting another Station
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): type the private draft response with its public contract
+- [#7235](https://github.com/kontourai/station/pull/7235) test(providers): isolate cumulative overflow on unterminated relay reads
+- [#7235](https://github.com/kontourai/station/pull/7235) test(chat): interleave unrelated events across tied inventory pages
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(chat): seek session inventory pages from the signed cursor
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(cli): scan only new SSE text in session and monitoring streams
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(opencode): scan each event fragment once while waiting for a frame
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(opencode): scan each event fragment once while waiting for a frame
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(checkpoints): reuse the changed-file path collator
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(providers): scan only new text in the Station agent chat relay
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(chat): skip the full offset map when capturing citations
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(sdk): decode fragmented chat lines without rescanning prior reads
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(inbox): index prior row positions while holding chats in place
+- [#7224](https://github.com/kontourai/station/pull/7224) refactor(layouts): retire Personal Board authoring and preserve saved content
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): use the Project menu to open a saved draft
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): verify inactive saves and restore on a temporary Station
+- [#7175](https://github.com/kontourai/station/pull/7175) test(updates): check Escape before capturing the visible trial card
+- [#6895](https://github.com/kontourai/station/pull/6895) test(approvals): match the content digest format in the unavailable-content case
+- [#6895](https://github.com/kontourai/station/pull/6895) test(approvals): use a valid digest for the unavailable-content case
+
+## 2027-01-02T07:33:19Z · nightly-npm · 0.13.0-nightly.20270102.53264468465
+
+- Ship SHA: `49b41709ea2271442e11ba80191821a3ca051ca4`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20270102.53264468465 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `a4410f9` ([full sha](https://github.com/kontourai/station/commit/a4410f987e88254adadcf407f681502483292416)):
+
+**Features**
+
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): open live work only from an explicit saved draft choice
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): use the selected review on demand in chat and All Tasks
+- [#7211](https://github.com/kontourai/station/pull/7211) feat(reviews): draft private inactive reviews from chat and Follow-ups
+- [#7222](https://github.com/kontourai/station/pull/7222) feat(reviews): offer a removable, pinned order through Work map
+- [#7175](https://github.com/kontourai/station/pull/7175) feat(updates): show progress while the server restarts
+
+**Fixes**
+
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): explain why Allow waits for the full request
+- [#7275](https://github.com/kontourai/station/pull/7275) fix(ui): preserve the native clock string for invalid dates
+- [#7270](https://github.com/kontourai/station/pull/7270) fix(tasks): retain the stored task type when opening a task
+- [#7272](https://github.com/kontourai/station/pull/7272) fix(test): keep the isolated Node path in the WebDriver shell
+- [#7271](https://github.com/kontourai/station/pull/7271) fix: retain shared files after a successful lazy import
+- [#7269](https://github.com/kontourai/station/pull/7269) fix(home): keep project times still when a chat draft appears
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): reject carried-over Daily Driver successes on partial reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) fix(providers): focus the return link when the desktop breadcrumb mounts
+- [#7264](https://github.com/kontourai/station/pull/7264) fix(scheduling): wait for Agent refresh before Task dispatch and report held runs as conflicts
+- [#7263](https://github.com/kontourai/station/pull/7263) fix(ci): recognize complete Daily Driver runs in Main Health
+- [#7262](https://github.com/kontourai/station/pull/7262) fix(chat): keep Flow status in docked panels and repair browser journeys
+- [#7261](https://github.com/kontourai/station/pull/7261) fix(ci): make browser checkout paths visible to isolated Git children
+- [#7260](https://github.com/kontourai/station/pull/7260) fix(ci): verify the packaged Mac listener and exercise the Files pane
+- [#7259](https://github.com/kontourai/station/pull/7259) fix(server): retry identity reads that outlast an atomic replacement
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: leave pending Work Review drafts out of development copies
+- [#7256](https://github.com/kontourai/station/pull/7256) fix: classify the Work Review draft as Station home state
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: acknowledge paused and deleted automation chats for the requesting person
+- [#7255](https://github.com/kontourai/station/pull/7255) fix: resume interrupted handoffs and align extended browser journeys with current behavior
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): keep Scroll to bottom tappable while it moves past reply actions
+- [#7251](https://github.com/kontourai/station/pull/7251) fix(chat): reopen at the latest message after leaving mid-scroll
+- [#7250](https://github.com/kontourai/station/pull/7250) fix(ci): create the test Keychain in the packaged app’s isolated home
+- [#7249](https://github.com/kontourai/station/pull/7249) fix(ui): show GitLab merge request references in blocked Task reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) fix(ui): keep chat and Settings rows in place as they load
+- [#7245](https://github.com/kontourai/station/pull/7245) fix(ci): isolate hosted Mac Keychain recovery and report failed stages
+- [#7244](https://github.com/kontourai/station/pull/7244) fix(chat): restore focus after dictation setup and repair chat journeys
+- [#7242](https://github.com/kontourai/station/pull/7242) fix(ci): preserve packaged Mac build and upgrade inputs and check the saved route
+- [#7240](https://github.com/kontourai/station/pull/7240) fix(ui): keep row controls beside long notices when space permits
+- [#7238](https://github.com/kontourai/station/pull/7238) fix(chat): preserve touch targets for waiting message actions
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce native string limits before stream dispatch
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(providers): enforce the relay string limit before dispatching each read
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(sdk): enforce the engine string limit on incomplete chat lines
+- [#7235](https://github.com/kontourai/station/pull/7235) fix(cli): preserve the string length limit across SSE reads
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep suggestion retry available on narrow screens
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): attach unavailable ranking feedback to its control
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): preserve private review refusal handling and drop unused dashboard grouping
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): copy only an offered ranking into a private draft
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(apps): guide an empty library to Discover
+- [#7224](https://github.com/kontourai/station/pull/7224) fix(layouts): omit the chat fallback for tabless saved dashboards
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): show the first change on phones and group secondary actions
+- [#7211](https://github.com/kontourai/station/pull/7211) fix(reviews): use shared choice menus and keep draft feedback beside save
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): replace a failed suggestion in place and link the published instructions
+- [#7222](https://github.com/kontourai/station/pull/7222) fix(reviews): keep local copies with Station configuration
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): retain opened families alongside the visible selection before paint
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(inbox): drop hidden chats from phone actions when groups fold
+- [#6895](https://github.com/kontourai/station/pull/6895) fix(approvals): show whole lines in the preview and hold every grant until it is read
+
+**CI / workflow**
+
+- [#7279](https://github.com/kontourai/station/pull/7279) ci: record failed browser case positions without publishing titles
+- [#7276](https://github.com/kontourai/station/pull/7276) ci: split extended browser journeys by measured duration
+- [#7274](https://github.com/kontourai/station/pull/7274) ci: run the Plan autosave check in focused Linux browser runs
+- [#7253](https://github.com/kontourai/station/pull/7253) ci: run public browser journeys on hosts with the required fonts and browser
+
+**Docs**
+
+- [#7279](https://github.com/kontourai/station/pull/7279) docs: record the browser diagnostics review
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): verify the pending request and chat recovery instructions
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: record review of the shorter landing instructions
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: fit the landing instructions within the agent context budget
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: record review of direct auto-merge guidance
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record pairing and request recovery reviews
+- [#7277](https://github.com/kontourai/station/pull/7277) docs: show how to arm and confirm auto-merge without a queue
+- [#7276](https://github.com/kontourai/station/pull/7276) docs: link browser journey scheduling to its workflow and report
+- [#7275](https://github.com/kontourai/station/pull/7275) docs: record scheduling, event paging and terminal review
+- [#7273](https://github.com/kontourai/station/pull/7273) docs: record the reconnect scheduling review
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify task lock projection on detail and graph reads
+- [#7272](https://github.com/kontourai/station/pull/7272) docs: record WebDriver startup review
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: confirm task workspace root expansion and scope
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify test worker classification guidance
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: verify task read and language server contracts
+- [#7270](https://github.com/kontourai/station/pull/7270) docs: record Basis label and replay review
+- [#7268](https://github.com/kontourai/station/pull/7268) docs: record the Home launcher shortcut review
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: record review of Daily Driver tracker tests
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: verify recovery on partial and complete reruns
+- [#7266](https://github.com/kontourai/station/pull/7266) docs: verify provider focus and navigation guidance
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: record scheduler admission and Task dispatch review
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: publish Task start behavior in the Station reference
+- [#7264](https://github.com/kontourai/station/pull/7264) docs: distinguish a catalog refresh from an unavailable Task Agent
+- [#7263](https://github.com/kontourai/station/pull/7263) docs: record Daily Driver recovery policy review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record usage read and task review checks
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(inbox): record review of focus and unread behavior
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(chat): record multiline command label review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record child work preview contract review
+- [#7265](https://github.com/kontourai/station/pull/7265) docs(chat): record review of reasoning disclosure and answer actions
+- [#7265](https://github.com/kontourai/station/pull/7265) docs: record review of chat palette selection rendering
+- [#7262](https://github.com/kontourai/station/pull/7262) docs: record composer and browser journey review
+- [#7258](https://github.com/kontourai/station/pull/7258) docs: record the Timeline capture review
+- [#7258](https://github.com/kontourai/station/pull/7258) docs: review walkthrough playback evidence
+- [#7256](https://github.com/kontourai/station/pull/7256) docs: record review of Work Review draft backup behavior
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record verification of distribution package copies
+- [#7255](https://github.com/kontourai/station/pull/7255) docs: record the scheduler request identity review
+- [#7253](https://github.com/kontourai/station/pull/7253) docs: record the verified Mac font checks
+- [#7253](https://github.com/kontourai/station/pull/7253) docs: verify browser host guidance and dependent references
+- [#7252](https://github.com/kontourai/station/pull/7252) docs: record review of the relay launch fixture
+- [#7251](https://github.com/kontourai/station/pull/7251) docs: review chat position recovery on navigation
+- [#7251](https://github.com/kontourai/station/pull/7251) docs: record review of Task Screen loading evidence
+- [#7250](https://github.com/kontourai/station/pull/7250) docs: verify downstream native guide references
+- [#7250](https://github.com/kontourai/station/pull/7250) docs: record temporary Keychain and workflow reviews
+- [#7247](https://github.com/kontourai/station/pull/7247) docs: record review of Inbox layout and shortcut discovery
+- [#7245](https://github.com/kontourai/station/pull/7245) docs: record hosted Keychain workflow review
+- [#7244](https://github.com/kontourai/station/pull/7244) docs: record voice and runtime fixture reviews
+- [#7243](https://github.com/kontourai/station/pull/7243) docs: record chat setup and saved prompt coverage review
+- [#7242](https://github.com/kontourai/station/pull/7242) docs: record packaged shell runner review
+- [#7239](https://github.com/kontourai/station/pull/7239) docs: record connection journey coverage review
+- [#7238](https://github.com/kontourai/station/pull/7238) docs: record waiting message hit area review
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record combined review of event timestamps and search backfill
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record kept answer picker review
+- [#7248](https://github.com/kontourai/station/pull/7248) docs: record review of document outline counts
+- [#7248](https://github.com/kontourai/station/pull/7248) docs(peers): record review of handoff message bounds
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record relay string limit and failure contract review
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(sdk): record review of stream read limits
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of CLI stream length handling
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of inventory tie ordering and mixed inputs
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(review): check EventStore claims against inventory paging
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of CLI event stream readers
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record Station agent relay framing review
+- [#7235](https://github.com/kontourai/station/pull/7235) docs(sdk): record review of chat stream line assembly
+- [#7235](https://github.com/kontourai/station/pull/7235) docs: record review of Inbox shelf order and search
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify suggestion retry guidance
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): confirm manual choice after unavailable ranking
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): record review of cached admission and refusal
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record SDK and contract checks against the draft branch
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify private copy and profile selection guidance
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): verify the combined SDK and private view behavior
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): check tabless Project and dock recovery
+- [#7224](https://github.com/kontourai/station/pull/7224) docs(layouts): record the retirement and recovery review
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify the integrated draft and optional distribution guidance
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify the All Tasks menu and phone preview
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): check the minimal profile and shared ranking menus together
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check merged choice menu journeys
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify menu and save guidance
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify repository links and suggestion recovery
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): check copy location and author disclosure
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): record restore and inactive save test coverage
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): confirm entry guidance after copy changes
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): confirm preview and unavailable review messages
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): verify draft and live reader integration
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): verify private copies after the view integration
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check live review handoff and preview entries
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): trace the scoped offer and private ranking choices
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): distinguish manifest identity from installation consent
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): check related message actions and contract consumers
+- [#7211](https://github.com/kontourai/station/pull/7211) docs(reviews): record private draft behavior and access review
+- [#7222](https://github.com/kontourai/station/pull/7222) docs(reviews): record distribution and owner read evidence
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record the review of automatic family expansion
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(inbox): record the review of phone selection and retained chats
+- [#7175](https://github.com/kontourai/station/pull/7175) docs: record review of server restart progress and Gallery coverage
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(approvals): record reviews for the approval preview and Inbox wording
+- [#6895](https://github.com/kontourai/station/pull/6895) docs(user): say grants wait for the full request and Work map opens from the Inbox
+
+**Other**
+
+- [#6895](https://github.com/kontourai/station/pull/6895) test(chat): distinguish one-hour form expiry from other live resolutions
+- [#7275](https://github.com/kontourai/station/pull/7275) test(ui): wait for the remote reader's lazy composer
+- [#7175](https://github.com/kontourai/station/pull/7175) test(updates): treat the update progress takeover as a full-screen page
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(contracts): bound code-point work for long display text
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): reuse the locale formatter while parsing and listing clock times
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(cli): escape only matching Unicode controls in terminal text
+- [#7275](https://github.com/kontourai/station/pull/7275) perf: merge indexed event pages for Console and recovery
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(terminal): fast-path plain output and skip memory-only journal encoding
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): compute automation creation labels once per visible list
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): reuse run time formatters during synchronous renders
+- [#7275](https://github.com/kontourai/station/pull/7275) perf(ui): defer time field options until the menu opens
+- [#7273](https://github.com/kontourai/station/pull/7273) test(connections): isolate reconnect journeys that change shared settings
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(tasks): expand stored workspace paths where each field is read
+- [#7270](https://github.com/kontourai/station/pull/7270) test(lsp): classify in-memory child process fixtures for bounded workers
+- [#7270](https://github.com/kontourai/station/pull/7270) test(lsp): isolate frame boundary tests from preview registration
+- [#7270](https://github.com/kontourai/station/pull/7270) test(chat): keep mixed currencies distinct in reply signatures
+- [#7268](https://github.com/kontourai/station/pull/7268) test(chat): wait for send readiness and keyboard focus in browser journeys
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(chat): bound Basis label scans with the turn text prefix
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): reuse the last reply currency formatter within a render
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(projects): avoid per-byte callbacks and character arrays in file previews
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(projects): scope Task graph copies for opens, lists and workspace roots
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(search): format task titles and snippets only for ranked results
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): skip repeated blank-line scans in streaming Markdown
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(lsp): grow fragmented response buffers as bytes arrive
+- [#7270](https://github.com/kontourai/station/pull/7270) perf(ui): reuse local date formatters for monitoring and history rows
+- [#7263](https://github.com/kontourai/station/pull/7263) test(ci): verify Daily Driver tracker titles through the workflow
+- [#7267](https://github.com/kontourai/station/pull/7267) test(agents): wait for the list to scroll before checking dock clearance
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): stop probing siblings at the first matching icon
+- [#7265](https://github.com/kontourai/station/pull/7265) test: verify archived usage and isolate stream cleanup
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): cap speculative checks and reuse public directory stamps
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(memory): defer exact part comparisons for cumulative prompt steps
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(tasks): size review messages without rebuilding each trimmed thread
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(inbox): limit focus updates to rows for the visible chat
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(chat): reuse visible lines when labeling multiline tool calls
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(contracts): bound code point conversion for child work previews
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(projects): defer monorepo icon scans and skip absent public directories
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(chat): reuse unchanged reasoning across answer updates and menu renders
+- [#7265](https://github.com/kontourai/station/pull/7265) perf: seek usage events by method before fetching conversation facts
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(mcp): avoid rescanning fragmented event stream lines
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(ui): keep unchanged chat palette rows stable during selection
+- [#7265](https://github.com/kontourai/station/pull/7265) perf(providers): skip repeated tail sizing for tool output that fits
+- [#7224](https://github.com/kontourai/station/pull/7224) test: lower agent context budgets after retiring Personal Boards tools
+- [#7253](https://github.com/kontourai/station/pull/7253) test: follow both matrix and fixed browser journey assignments
+- [#7258](https://github.com/kontourai/station/pull/7258) test: confirm each Screen save before opening the Timeline
+- [#7257](https://github.com/kontourai/station/pull/7257) perf(chat): count only buffered reply updates toward slower batching
+- [#7258](https://github.com/kontourai/station/pull/7258) test: wait for the selected Plan before checking the walkthrough player
+- [#7222](https://github.com/kontourai/station/pull/7222) test(reviews): check the installed manifest copies in the isolated home
+- [#7254](https://github.com/kontourai/station/pull/7254) test: distinguish local server and WebView startup failures during relay proof
+- [#7255](https://github.com/kontourai/station/pull/7255) test: wait for scheduled runs before navigating away
+- [#7253](https://github.com/kontourai/station/pull/7253) test: assert the visible Codex model label across font swaps
+- [#7252](https://github.com/kontourai/station/pull/7252) test(desktop): wake hidden relay WebViews before waiting for Home
+- [#7251](https://github.com/kontourai/station/pull/7251) test(tasks): check the reloaded Task and Screen before inspecting their controls
+- [#7251](https://github.com/kontourai/station/pull/7251) perf(chat): show the first reply text as soon as the row appears
+- [#7246](https://github.com/kontourai/station/pull/7246) test(e2e): align agent, approval and recovery journeys with the workspace
+- [#7243](https://github.com/kontourai/station/pull/7243) test(chat): expand Setup and distinguish saved prompts from Delete
+- [#7241](https://github.com/kontourai/station/pull/7241) test(agents): verify active and finished counts in the grouped pane
+- [#7239](https://github.com/kontourai/station/pull/7239) test(connections): check offline recovery and saved connection failures
+- [#7238](https://github.com/kontourai/station/pull/7238) test(chat): verify the Waiting count before and after cancellation
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): open the folded Chat panel through its tab
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): wait for the Skills list response before testing phone actions
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(search): skip unrelated event payloads during message backfill
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(sessions): seek the latest attached event timestamp by method
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(ui): stop reading answer previews once the label is complete
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(station-control): stop scanning oversized text at its JSON byte limit
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(ui): index block lines once per review outline
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(peers): clip large handoff messages without serializing each character
+- [#7248](https://github.com/kontourai/station/pull/7248) perf(home): merge late arrivals into stable live lanes in one pass
+- [#7237](https://github.com/kontourai/station/pull/7237) test(e2e): open the chat dock without selecting another Station
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): type the private draft response with its public contract
+- [#7235](https://github.com/kontourai/station/pull/7235) test(providers): isolate cumulative overflow on unterminated relay reads
+- [#7235](https://github.com/kontourai/station/pull/7235) test(chat): interleave unrelated events across tied inventory pages
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(chat): seek session inventory pages from the signed cursor
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(cli): scan only new SSE text in session and monitoring streams
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(opencode): scan each event fragment once while waiting for a frame
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(opencode): scan each event fragment once while waiting for a frame
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(checkpoints): reuse the changed-file path collator
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(providers): scan only new text in the Station agent chat relay
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(chat): skip the full offset map when capturing citations
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(sdk): decode fragmented chat lines without rescanning prior reads
+- [#7235](https://github.com/kontourai/station/pull/7235) perf(inbox): index prior row positions while holding chats in place
+- [#7224](https://github.com/kontourai/station/pull/7224) refactor(layouts): retire Personal Board authoring and preserve saved content
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): use the Project menu to open a saved draft
+- [#7211](https://github.com/kontourai/station/pull/7211) test(reviews): verify inactive saves and restore on a temporary Station
+- [#7175](https://github.com/kontourai/station/pull/7175) test(updates): check Escape before capturing the visible trial card
+- [#6895](https://github.com/kontourai/station/pull/6895) test(approvals): match the content digest format in the unavailable-content case
+- [#6895](https://github.com/kontourai/station/pull/6895) test(approvals): use a valid digest for the unavailable-content case
 
 ## 2027-01-01T19:58:36Z · nightly-desktop · 0.2.0-nightly.20270101.1
 

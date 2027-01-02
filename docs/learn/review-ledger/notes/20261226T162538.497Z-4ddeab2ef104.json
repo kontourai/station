@@ -1,0 +1,15 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked every citing page: only the help and description of the two GitHub automation settings changed (plain words, the watch limit, a rule's message waits for the chat). Keys, defaults, scope and deep links are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked every citing page: only the help and description of the two GitHub automation settings changed (plain words, the watch limit, a rule's message waits for the chat). Keys, defaults, scope and deep links are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked every citing page: only the help and description of the two GitHub automation settings changed (plain words, the watch limit, a rule's message waits for the chat). Keys, defaults, scope and deep links are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked every citing page: only the help and description of the two GitHub automation settings changed (plain words, the watch limit, a rule's message waits for the chat). Keys, defaults, scope and deep links are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every citing page: only the help and description of the two GitHub automation settings changed (plain words, the watch limit, a rule's message waits for the chat). Keys, defaults, scope and deep links are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]}
+  ]
+}

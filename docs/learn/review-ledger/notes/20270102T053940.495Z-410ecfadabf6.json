@@ -1,0 +1,39 @@
+{
+  "revision": "237e2fc4a24bd4ea8519fbfc9895a8e22bb73ab1",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The ACP SDK moves to 2.16.1. Station still handles requestPermission through its existing consent callback. The SDK upgrade grants no new permission and changes no configured tool policy.","inputs":["package.json#/dependencies/@agentclientprotocol~1sdk"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the ACP and Anthropic provider integrations. The existing framework factory still uses createAnthropic and the same Conduit, agent selection and model routing contracts. This update does not enable another engine.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the ACP and Anthropic provider integrations. The existing framework factory still uses createAnthropic and the same Conduit, agent selection and model routing contracts. This update does not enable another engine.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Checked the ACP and Anthropic provider integrations. The existing framework factory still uses createAnthropic and the same Conduit, agent selection and model routing contracts. This update does not enable another engine.","inputs":["package.json"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The Station SDK and root select console-core 0.5.0 together. The operating-state query still imports OperatingState from that package. The SDK entry points, plugin permissions and public exports are unchanged.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Station SDK and root select console-core 0.5.0 together. The operating-state query still imports OperatingState from that package. The SDK entry points, plugin permissions and public exports are unchanged.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"PGlite 0.6.4 stays a broker test dependency. The broker remains an optional workspace package with the same production database and installation boundary.","inputs":["pnpm-lock.yaml#/importers/packages~1telemetry-broker/devDependencies/@electric-sql~1pglite"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Veritas 1.13.0 still owns the engine, lint plugin and readiness entry points. No authority, protected standards, onboarding or historical integration claim changes.","inputs":["package.json#/dependencies/@kontourai~1veritas"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Veritas 1.13.0 still owns the engine, lint plugin and readiness entry points. No authority, protected standards, onboarding or historical integration claim changes.","inputs":["package.json#/dependencies/@kontourai~1veritas"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the renderer and runtime package resolutions against the two reviewed dependency updates. The es-toolkit override is retained without an installed package. The current js-yaml, glob, node-forge, gRPC and minimatch fixes remain in the lock.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the renderer and runtime package resolutions against the two reviewed dependency updates. The es-toolkit override is retained without an installed package. The current js-yaml, glob, node-forge, gRPC and minimatch fixes remain in the lock.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the renderer and runtime package resolutions against the two reviewed dependency updates. The es-toolkit override is retained without an installed package. The current js-yaml, glob, node-forge, gRPC and minimatch fixes remain in the lock.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed provider, console, schema validation and test dependencies. No receiver, permission, request destination or telemetry category changes. The guide still bundles its renderer locally and the broker uses PGlite only for tests.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed provider, console, schema validation and test dependencies. No receiver, permission, request destination or telemetry category changes. The guide still bundles its renderer locally and the broker uses PGlite only for tests.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed provider, console, schema validation and test dependencies. No receiver, permission, request destination or telemetry category changes. The guide still bundles its renderer locally and the broker uses PGlite only for tests.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"The example and Station use Ajv 8.21.0. The example keeps its existing schema, public entry points and delivery behavior.","inputs":["examples/builder-delivery-viewer/package.json"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Only the in-memory PGlite test dependency moves to 0.6.4. Broker routes, data retention and PostgreSQL deployment stay unchanged.","inputs":["packages/telemetry-broker/package.json"]}
+  ]
+}

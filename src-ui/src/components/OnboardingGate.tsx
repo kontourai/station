@@ -45,6 +45,7 @@ import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import type { DesktopSetupState } from '../platform/native/desktopSetup';
 import { triggerHaptic } from '../platform/native/haptics';
 import { primeNativeNotifications } from '../platform/native/notify';
+import { isPinnedConnection } from '../platform/native/pinnedConnection';
 import {
   nativeProfileBootstrapRecoveryError,
   usePlatformProfile,
@@ -104,6 +105,7 @@ export function pairingAppChannel(
  * app shell from here (archive#2773).
  */
 const loadPendingPairingReconciler = () => import('./PendingPairingReconciler');
+const loadPinnedReconnectBanner = () => import('./PinnedReconnectBanner');
 const loadBundledServiceBanner = () => import('./BundledServiceBanner');
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
@@ -576,7 +578,16 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const showCredentialChrome =
     credentialRequired && !pendingApproval && !pairingFailure;
 
+  // A host-enrolled Station needs a native reconnect, never another pairing.
+  const pinnedConnectionId =
+    showCredentialChrome &&
+    profile.isDesktop &&
+    isPinnedConnection(activeConnection)
+      ? activeConnection?.id
+      : undefined;
+
   useEffect(() => {
+    if (pinnedConnectionId) return;
     if (showCredentialChrome) {
       bannerStore.present({
         id: BANNER_IDS.credential,
@@ -604,6 +615,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     };
   }, [
     showCredentialChrome,
+    pinnedConnectionId,
     credentialMessage,
     credentialDetail,
     connectionEvidence,
@@ -653,6 +665,17 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // local, cached, settings, or connection-management affordances.
   return (
     <>
+      {pinnedConnectionId && (
+        <LazyBoundary
+          load={loadPinnedReconnectBanner}
+          quiet
+          componentProps={{
+            connectionId: pinnedConnectionId,
+            serverLabel,
+            connectionEvidence,
+          }}
+        />
+      )}
       {profile.isDesktop && (
         <LazyBoundary
           load={loadDesktopConnectionStartup}

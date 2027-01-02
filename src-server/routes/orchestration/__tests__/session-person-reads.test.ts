@@ -80,7 +80,6 @@ function app(
   principalId: string = DANA,
   mount = '/r',
   root = new Hono(),
-  previewEnabled = true,
   directoryStore?: Pick<EventStore, 'readTurnDirectoryFacts'>,
 ) {
   root.use(`${mount}/*`, async (c, next) => {
@@ -138,10 +137,6 @@ function app(
         ({ viewable: 'p-viewable', hidden: 'p-hidden' })[slug],
       personMayView,
       personViewsEveryProject,
-      preview: {
-        select: (branches) =>
-          previewEnabled ? branches.enabled() : branches.disabled(),
-      },
     }),
   );
   const scope = personSessionScope({
@@ -162,10 +157,6 @@ function app(
         subscribe: () => () => {},
       }),
       personSeesSession: scope.seesSession,
-      preview: {
-        select: (branches) =>
-          previewEnabled ? branches.enabled() : branches.disabled(),
-      },
     }),
   );
   return root;
@@ -296,7 +287,7 @@ test('the turn directory pages an entire long conversation with one total count 
         finishReason: 'stop',
       });
     }
-    const routes = app(undefined, DANA, '/r', new Hono(), false, store);
+    const routes = app(undefined, DANA, '/r', new Hono(), store);
     const prepared = vi.spyOn(DatabaseSync.prototype, 'prepare');
     try {
       const turns: string[] = [];
@@ -336,8 +327,8 @@ test('the turn directory pages an entire long conversation with one total count 
   }
 });
 
-test('turn navigation remains available without the CLI preview and preserves person and Project authorization', async () => {
-  const routes = app(undefined, DANA, '/r', new Hono(), false);
+test('turn navigation preserves person and Project authorization', async () => {
+  const routes = app(undefined, DANA, '/r', new Hono());
   const allowed = await routes.request('/r/in-viewable/turn-directory');
   expect(allowed.status).toBe(200);
   expect(await allowed.json()).toHaveProperty('data', {
@@ -345,7 +336,6 @@ test('turn navigation remains available without the CLI preview and preserves pe
     turns: [],
     nextCursor: null,
   });
-  expect((await routes.request('/r/in-viewable/digest')).status).toBe(404);
   expect((await routes.request('/r/in-hidden/turn-directory')).status).toBe(
     404,
   );

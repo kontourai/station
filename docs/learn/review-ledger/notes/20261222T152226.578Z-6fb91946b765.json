@@ -1,0 +1,7 @@
+{
+  "revision": "33b9a3f64ab86a529de9d7408a0793a4cb3ccc3b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Renamed new setting titles for the copy gates: Desktop nearby discovery (sentence case), Resume agent turns after a crash, and 'other compatible engines' instead of bare ACP. Checked against settings-registry.ts and settings-catalog.ts.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

@@ -222,16 +222,10 @@ async function openChat(page: Page, viewport: { width: number }) {
 }
 
 /** Details' redesigned sheet is part of the Chat workspace preview. */
-async function enableChatWorkspace(page: Page, parallelWorktree = false) {
+async function enableChatWorkspace(page: Page) {
   const data = [
     { id: 'chat-workspace', label: 'Chat workspace', enabled: true },
   ];
-  if (parallelWorktree)
-    data.push({
-      id: 'parallel-worktree',
-      label: 'Parallel worktree',
-      enabled: true,
-    });
   await page.route('**/api/feature-previews', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({ json: { success: true, data } })
@@ -1444,7 +1438,7 @@ test.describe('Escape while phone Details is loading', () => {
       } else {
         await seedChat(page);
       }
-      if (name !== 'Chat actions') await enableChatWorkspace(page, patch);
+      if (name !== 'Chat actions') await enableChatWorkspace(page);
 
       const chat = encodeURIComponent(CONVERSATION_ID);
       await page.goto(

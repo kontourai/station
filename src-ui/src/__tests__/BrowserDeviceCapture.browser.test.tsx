@@ -1028,8 +1028,21 @@ test('Capture and Retry: widths and themes', async () => {
           return json(response, [project]);
         if (method === 'GET' && path === '/api/projects/alpha' && !url.search)
           return json(response, projectConfig);
+        // A personal Station's catalog: it lists the Browser and Device
+        // entries it serves.
         if (method === 'GET' && path === '/api/feature-previews' && !url.search)
-          return json(response, []);
+          return json(
+            response,
+            ['browser-experience', 'device-developer-loop', 'device-lab'].map(
+              (id) => ({
+                id,
+                label: id,
+                description: 'Now part of Station.',
+                enabled: true,
+                graduated: true,
+              }),
+            ),
+          );
         if (
           method === 'GET' &&
           path === '/api/browser/projects/alpha/access' &&

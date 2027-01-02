@@ -7,8 +7,8 @@
  * client loop over it: it asks, pauses when it has reached the end of the
  * record, and asks again. Station holds nothing between the reads.
  *
- * The feed sits behind the `milestone-feed` Feature Preview. While it is off,
- * and on a hosted Station, there is no such route: the answer is Station's
+ * A hosted Station, and an older one whose `milestone-feed` Feature Preview
+ * is off, has no such route: the answer is Station's
  * own unknown-path 404 with no code, reported as
  * `MilestoneFeedUnsupportedError`.
  */
@@ -29,11 +29,11 @@ import {
 
 const MILESTONES_API = '/api/orchestration/milestones';
 
-/** This Station has no milestone feed route: the preview is off, it is hosted, or it predates the feed. */
+/** This Station has no milestone feed route: it is hosted, an older one with the preview off, or it predates the feed. */
 export class MilestoneFeedUnsupportedError extends Error {
   constructor() {
     super(
-      'This Station does not serve the milestone feed. Turn on the Milestone feed preview in Settings → Advanced → Feature previews, or update Station.',
+      'This Station does not serve the milestone feed. Update Station, or turn on its Milestone feed preview in Settings → Advanced → Feature previews.',
     );
     this.name = 'MilestoneFeedUnsupportedError';
   }

@@ -1,5 +1,6 @@
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
+import { useUiLabels } from '../../i18n/UiMessages';
 /**
  * The registry-driven rows of the Station document, rendered under whichever
  * settings section owns each one.
@@ -52,11 +53,19 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'terminalShell',
     'terminalHistoryEnabled',
     'mcpUiHost',
+    'pinnedLocalHost',
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
+    'conversationRetention',
+    'desktopNearbyDiscovery',
     'mobileDeviceHubUrl',
     'androidSdkPath',
     'javaHomePath',
+    // Retired Feature Previews that became settings (2026-12-21).
+    'dynamicRoutePublications',
+    'localV1Gateway',
+    'memberPasskeys',
+    'storageSizeSamples',
   ],
   // Where this Station gets agents, skills, plugins and layouts.
   sources: [
@@ -77,6 +86,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'defaultApprovalMode',
     'approvalGuardian',
     'chatServerLogApproval',
+    'stationDefaultTools',
   ],
   // What a run starts with and what bounds it.
   'agent-runs': [
@@ -88,13 +98,31 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'usageLimitAutoResume',
     'claudeArtifactsEnabled',
     'chatHostImages',
+    // Work Station starts with nobody present; each off by default.
+    'continueUnattendedAfterRestart',
+    'coordinatorChat',
+    'projectSchedules',
+    'githubAutomationObservations',
+    'githubAutomationTasks',
+    // Served on personal Stations only: `servedStationSettingKeys` drops each
+    // one the host does not list as a graduated preview entry.
+    'isolatedGitHubRepairs',
+    'pullRequestAgentFeedback',
+    'taskTrackerFollowUps',
     'reviewGuidesEnabled',
     'reviewGuideModel',
     'reviewGuideInstructions',
+    // Retired Feature Previews that became settings (2026-12-21).
+    'codexBoundTools',
+    'durableStationAgent',
+    'peerDelegationRecovery',
+    'fleetConsumerProbes',
+    'pluginToolGateway',
   ],
   chat: ['defaultChatFontSize', 'titleModel', 'promptSuggestions'],
   // Embedded in the Your knowledge card, after the personal store row.
-  knowledge: ['knowledgeStores'],
+  // Private memory replaced its preview (2026-12-24); off by default.
+  knowledge: ['knowledgeStores', 'privateMemory'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 
 /** Agent runs opens with this one; the rest follow the card's own editors. */
@@ -107,6 +135,44 @@ export const AGENT_RUNS_KEYS = {
 
 export type StationSettingsSectionId =
   keyof typeof STATION_SETTING_KEYS_BY_SECTION;
+
+/**
+ * Settings that replaced a Feature Preview on 2026-12-21, by the retired
+ * preview's id. A host that serves one lists that id in its preview catalog
+ * as `graduated`; a hosted Station, which ignores the setting, and an older
+ * host, which still offers the preview, do not.
+ */
+export const RETIRED_PREVIEW_SETTINGS = {
+  codexBoundTools: 'codex-bound-browser-device-tools',
+  durableStationAgent: 'durable-station-agent',
+  peerDelegationRecovery: 'peer-delegation-recovery',
+  fleetConsumerProbes: 'fleet-consumer-probes',
+  dynamicRoutePublications: 'dynamic-route-publications',
+  localV1Gateway: 'local-v1-gateway',
+  memberPasskeys: 'member-passkeys',
+  pluginToolGateway: 'plugin-tool-gateway',
+  storageSizeSamples: 'storage-report',
+  isolatedGitHubRepairs: 'isolated-github-repairs',
+  pullRequestAgentFeedback: 'pull-request-agent-feedback',
+  taskTrackerFollowUps: 'task-tracker-follow-ups',
+  privateMemory: 'private-memory',
+} as const satisfies Partial<Record<keyof AppConfig, string>>;
+
+/** A section's keys, without a retired-preview setting this host does not serve. */
+export function servedStationSettingKeys(
+  section: StationSettingsSectionId,
+  previews: readonly { id: string; graduated?: boolean }[] | undefined,
+): readonly string[] {
+  const served = new Set(
+    (previews ?? [])
+      .filter((preview) => preview.graduated === true)
+      .map((preview) => preview.id),
+  );
+  return STATION_SETTING_KEYS_BY_SECTION[section].filter((key) => {
+    const previewId = (RETIRED_PREVIEW_SETTINGS as Record<string, string>)[key];
+    return previewId === undefined || served.has(previewId);
+  });
+}
 
 /**
  * #1582 D9: settings whose default is a property of THIS HOST, paired with the
@@ -212,6 +278,7 @@ export function StationConfigSection({
   operatorAddresses?: Partial<Record<keyof AppConfig, string>>;
   projectOverride?: StationConfigProjectOverride;
 }) {
+  const text = useUiLabels();
   const developerFeatures = useDeveloperFeatures();
   const { developerToolsEnabled: developerTools } = useDeviceSettings();
   const rows = (settingKeys as readonly (keyof AppConfig)[]).map((key) => {
@@ -237,8 +304,14 @@ export function StationConfigSection({
     const overrideValue = overridable
       ? projectOverride.values[overrideKey]
       : undefined;
+    const unavailable =
+      key === 'isolatedGitHubRepairs'
+        ? config.isolatedGitHubRepairsUnavailable
+        : undefined;
     return renderSettingRow({
-      readOnly,
+      text,
+      readOnly: readOnly || (!!unavailable && config[key] !== true),
+      unavailable,
       definition: operatorAddress
         ? { ...definition, placeholder: operatorAddress }
         : definition,

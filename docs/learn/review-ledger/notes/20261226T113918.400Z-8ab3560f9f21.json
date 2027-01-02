@@ -1,0 +1,15 @@
+{
+  "revision": "de7461a77d67d54c3fa3b832125c2cb45b4411d8",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked every citing page: the only change replaces the deleted notificationHistoryFilters.ts with PreviewFilters.tsx and previewHistoryFilters.ts in the notifications-inbox journey's watched files; no page names those paths or depends on them.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked every citing page: the only change replaces the deleted notificationHistoryFilters.ts with PreviewFilters.tsx and previewHistoryFilters.ts in the notifications-inbox journey's watched files; no page names those paths or depends on them.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked every citing page: the only change replaces the deleted notificationHistoryFilters.ts with PreviewFilters.tsx and previewHistoryFilters.ts in the notifications-inbox journey's watched files; no page names those paths or depends on them.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Checked every citing page: the only change replaces the deleted notificationHistoryFilters.ts with PreviewFilters.tsx and previewHistoryFilters.ts in the notifications-inbox journey's watched files; no page names those paths or depends on them.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Checked every citing page: the only change replaces the deleted notificationHistoryFilters.ts with PreviewFilters.tsx and previewHistoryFilters.ts in the notifications-inbox journey's watched files; no page names those paths or depends on them.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

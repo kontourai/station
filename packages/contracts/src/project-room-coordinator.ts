@@ -1,8 +1,8 @@
 /**
  * The coordinator in a Project Room's `#general` channel (#5063).
  *
- * A person asks an Agent in `#general`. While the `project-room-coordinator`
- * preview is on, the Agent answers as the Project's coordinator: it answers
+ * A person asks an Agent in `#general`, and the Agent answers as the
+ * Project's coordinator: it answers
  * in place, proposes new Tasks, or sends the message to a Task already
  * working on it, and its reply always says which. Proposed Tasks wait on a
  * card with Start per row and Start all, unless the Project starts them
@@ -16,7 +16,10 @@
  * (`src-server/services/projects/project-room-coordinator*.ts`).
  */
 
-/** The Station-wide Feature Preview that turns the coordinator on. */
+/**
+ * The retired preview's catalog entry: listed as graduated where a host
+ * serves the coordinator, and an older host's own choice otherwise.
+ */
 export const PROJECT_ROOM_COORDINATOR_PREVIEW_ID = 'project-room-coordinator';
 
 /** Coordinator Tasks working at once when the Project names no limit. */

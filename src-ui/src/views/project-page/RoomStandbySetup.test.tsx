@@ -19,11 +19,6 @@ vi.mock('../../connections/StationConnectionsContext', () => ({
 }));
 const open = vi.hoisted(() => vi.fn());
 vi.mock('../../platform/openExternalLink', () => ({ openExternalLink: open }));
-const flags = vi.hoisted(() => new Set<string>());
-vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => flags,
-}));
-
 const scope = { apiBase: 'https://first.example', authorityKey: 'first-key' };
 const choose: RoomStandbySetupView = {
   phase: 'choose',
@@ -34,7 +29,6 @@ const ticket = '11111111-1111-4111-8111-111111111111';
 const review = { phase: 'review', name: 'Studio', ticket } as const;
 
 beforeEach(() => {
-  flags.add('station-fleet-dashboard');
   setClientCredentialResolver(() => ({
     origin: scope.apiBase,
     requestAuthority: { ...scope, isCurrent: () => true },
@@ -73,7 +67,7 @@ function openRoom(
     return Response.json({ success: true, data: next });
   });
   vi.stubGlobal('fetch', fetch);
-  const panel = () => (
+  const mounted = render(
     <QueryClientProvider client={client}>
       {empty ? (
         <ProjectRoom requestScope={scope} slug="kites" projectId="project" />
@@ -85,13 +79,11 @@ function openRoom(
           empty={false}
         />
       )}
-    </QueryClientProvider>
+    </QueryClientProvider>,
   );
-  const mounted = render(panel());
   return {
     requests,
     fetch,
-    rerender: () => mounted.rerender(panel()),
     container: mounted.container,
   };
 }
@@ -143,12 +135,12 @@ test('a source checks the selected peer and starts only on confirmation of its l
   ]);
 });
 
-test('an unopened room offers Open room without a copy status request when Fleet is off', async () => {
-  flags.clear();
-  const { requests } = openRoom(true);
+test('an unopened room still offers Open room when the Station has no copy endpoint', async () => {
+  const { requests } = openRoom(true, 404);
   await button('Open room');
   expect(screen.queryByRole('button', { name: 'Receive a copy' })).toBeNull();
-  expect(requests).toEqual([]);
+  expect(requests).toEqual([[endpoint, 'read']]);
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 test('an unopened room shows the next day for an overnight approval and allows cancellation', async () => {
@@ -211,12 +203,8 @@ test('a failed start rechecks durable status without repeating the write', async
   ]);
 });
 
-test('Fleet gates the first read and unsupported Stations leave no controls', async () => {
-  flags.clear();
-  const { requests, rerender, container } = openRoom(false, 403);
-  expect(requests).toHaveLength(0);
-  flags.add('station-fleet-dashboard');
-  rerender();
+test('a Station that refuses the copy read leaves no controls', async () => {
+  const { requests, container } = openRoom(false, 403);
   await waitFor(() => expect(requests).toEqual([[endpoint, 'read']]));
   await waitFor(() => expect(container.childElementCount).toBe(0));
 });

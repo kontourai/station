@@ -28,6 +28,7 @@ import { openStationDetails } from '../components/notifications/stationDetailsEv
 import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { BundledServerStatus } from '../platform/native';
 import type { LocalServiceOffer } from '../platform/native/localServiceOffer';
 import { invokeTauri } from '../platform/native/tauriInvoke';
@@ -52,6 +53,7 @@ let lastError:
   | undefined;
 let activeConnectionUrl = 'http://localhost:3242';
 let activeConnectionId = 'tailnet-station';
+let activeCredentialRef: { kind: string; id: string } | undefined;
 let connections: unknown[] = [];
 let reconnectLocal: (() => Promise<boolean>) | undefined;
 let renderHostConnectionDetails:
@@ -242,6 +244,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
         id: activeConnectionId,
         name: 'Tailnet Station',
         credentialState,
+        credentialRef: activeCredentialRef,
         lastSuccessAt,
         lastError,
         url: activeConnectionUrl,
@@ -291,6 +294,9 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
           </output>
           <output data-testid="connection-manager-pairing-channel">
             {pairingClientChannel ?? ''}
+          </output>
+          <output data-testid="connection-manager-developer-tools">
+            {String(props.developerTools ?? false)}
           </output>
           {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
           {props.onConnectStation && (
@@ -576,6 +582,7 @@ describe('OnboardingGate', () => {
     lastError = undefined;
     activeConnectionUrl = 'http://localhost:3242';
     activeConnectionId = 'tailnet-station';
+    activeCredentialRef = undefined;
     connections = [];
     // archive#1194: resolved, no explicit choice yet — the
     // representative "config has loaded" default for every existing test
@@ -1139,6 +1146,37 @@ describe('OnboardingGate', () => {
     },
   );
 
+  // Make reachable on my tailnet is one of the Developer tools (2026-12-24):
+  // Connect a device offers it only when this app says they are on.
+  test.each([
+    [false, 'false'],
+    [true, 'true'],
+  ] as const)(
+    'Connect a device is told Developer tools is %s on this device',
+    async (on, expected) => {
+      deviceSettingsStore.importEnvelope({
+        version: 1,
+        values: { developerToolsEnabled: on },
+      });
+      try {
+        currentStatus = chatReadyStatus();
+        openConnectionsModal({ mode: 'pair-host' });
+        render(
+          <OnboardingGate>
+            <div>App</div>
+          </OnboardingGate>,
+        );
+        // Connect's modal loads lazily (OnboardingConnections).
+        expect(
+          (await screen.findByTestId('connection-manager-developer-tools'))
+            .textContent,
+        ).toBe(expected);
+      } finally {
+        deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+      }
+    },
+  );
+
   test('consumes a connection request emitted before the deferred owner mounts', async () => {
     currentStatus = chatReadyStatus();
     openConnectionsModal({ mode: 'pair-device' });
@@ -1625,6 +1663,156 @@ describe('OnboardingGate', () => {
     expect(
       await screen.findByText('Connection manager: request-access'),
     ).toBeTruthy();
+  });
+
+  describe('a Station on this computer reached over the pinned listener (#6019)', () => {
+    const pinnedDesktop = () => {
+      platformProfile = {
+        ...platformProfile,
+        isTauri: true,
+        target: 'macos',
+        isDesktop: true,
+      };
+      currentStatus = chatReadyStatus();
+      credentialState = 'required';
+      activeConnectionId = 'station-profile:this-computer';
+      activeCredentialRef = {
+        kind: 'station-bearer',
+        id: 'host-enrolled:4b1c',
+      };
+      nativeProfileRefreshMock.mockClear();
+      toastMocks.showToast.mockClear();
+    };
+    const reconnectCalls = () =>
+      vi
+        .mocked(invokeTauri)
+        .mock.calls.filter(
+          ([command]) => command === 'station_local_service_reconnect',
+        );
+    const renderGate = () =>
+      render(
+        <OnboardingGate>
+          <div>App</div>
+          <StationDetailsSurface />
+        </OnboardingGate>,
+      );
+
+    test('offers Reconnect instead of re-pairing, and reconnects only on the click', async () => {
+      pinnedDesktop();
+      vi.mocked(invokeTauri).mockImplementation(async (command: string) =>
+        command === 'station_local_service_reconnect'
+          ? 'this-computer'
+          : undefined,
+      );
+      renderGate();
+      const details = await screen.findByRole('dialog', {
+        name: 'Station details',
+      });
+      await within(details).findByText(
+        /This app’s access to Tailnet Station was removed/,
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Request access' }),
+      ).toBeNull();
+      // Nothing reconnects on its own.
+      expect(reconnectCalls()).toHaveLength(0);
+
+      fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+      await waitFor(() => expect(reconnectCalls()).toHaveLength(1));
+      // The renderer names only the saved Station; the shell confirms any
+      // identity change itself.
+      expect(reconnectCalls()[0]).toEqual([
+        'station_local_service_reconnect',
+        { profileName: 'this-computer' },
+      ]);
+      await waitFor(() => expect(nativeProfileRefreshMock).toHaveBeenCalled());
+      expect(toastMocks.showToast).not.toHaveBeenCalled();
+    });
+
+    test('a cancelled native confirmation changes nothing and says nothing', async () => {
+      pinnedDesktop();
+      vi.mocked(invokeTauri).mockImplementation(async (command: string) => {
+        if (command === 'station_local_service_reconnect')
+          throw {
+            code: 'local_service_reconnect_refused',
+            message: 'reconnect:declined',
+          };
+        return undefined;
+      });
+      renderGate();
+      await screen.findByRole('dialog', { name: 'Station details' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+      await waitFor(() => expect(reconnectCalls()).toHaveLength(1));
+      // Let the refused call settle before checking what followed it.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(nativeProfileRefreshMock).not.toHaveBeenCalled();
+      expect(toastMocks.showToast).not.toHaveBeenCalled();
+    });
+
+    test('a refusal names its remedy, including a connection Station could not remove', async () => {
+      pinnedDesktop();
+      vi.mocked(invokeTauri).mockImplementation(async (command: string) => {
+        if (command === 'station_local_service_reconnect')
+          throw {
+            code: 'local_service_reconnect_unrevoked',
+            message: 'reconnect:unrevoked',
+          };
+        return undefined;
+      });
+      renderGate();
+      await screen.findByRole('dialog', { name: 'Station details' });
+      fireEvent.click(await screen.findByRole('button', { name: 'Reconnect' }));
+      await waitFor(() =>
+        expect(toastMocks.showToast).toHaveBeenCalledWith(
+          expect.stringMatching(
+            /Remove the newest Station app entry from Devices/,
+          ),
+        ),
+      );
+      expect(nativeProfileRefreshMock).not.toHaveBeenCalled();
+    });
+
+    test('the connections dialog reconnects through the shell, not by self-provisioning', async () => {
+      pinnedDesktop();
+      pendingLocalSelfProvisionProfileNameMock.mockReturnValue('local');
+      vi.mocked(invokeTauri).mockImplementation(async (command: string) =>
+        command === 'station_local_service_reconnect'
+          ? 'this-computer'
+          : undefined,
+      );
+      renderGate();
+      act(() => openConnectionsModal({ mode: 'pair-host' }));
+      expect(await screen.findByTestId('connection-manager')).toBeTruthy();
+      expect(reconnectCalls()).toHaveLength(0);
+
+      await act(async () => {
+        expect(await reconnectLocal?.()).toBe(true);
+      });
+      expect(reconnectCalls()).toEqual([
+        ['station_local_service_reconnect', { profileName: 'this-computer' }],
+      ]);
+      expect(
+        vi
+          .mocked(invokeTauri)
+          .mock.calls.some(
+            ([command]) => command === 'station_local_self_provision',
+          ),
+      ).toBe(false);
+      expect(nativeProfileRefreshMock).toHaveBeenCalledOnce();
+    });
+
+    test('an ordinary saved Station keeps the request-access path', async () => {
+      pinnedDesktop();
+      activeCredentialRef = { kind: 'station-bearer', id: 'paired:4b1c' };
+      renderGate();
+      expect(
+        (await screen.findByRole('dialog', { name: 'Station details' }))
+          .textContent,
+      ).toMatch(/Request access to reconnect to Tailnet Station/);
+      expect(screen.queryByRole('button', { name: 'Reconnect' })).toBeNull();
+    });
   });
 
   test('keeps the connected shell mounted while a newly selected connection needs credentials', async () => {

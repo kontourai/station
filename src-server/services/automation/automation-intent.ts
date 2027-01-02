@@ -261,7 +261,7 @@ export function automationRevocationMessage(
     case 'team-access-changed':
       return `Stopped: the owner or reviewer of ${rule} no longer has the assigned Project access. Check both memberships before starting new work.`;
     case 'steps-preview-disabled':
-      return `Stopped: Automation steps were turned off, so ${rule} may not continue.`;
+      return `Stopped: GitHub automation Tasks were turned off, so ${rule} may not continue.`;
   }
 }
 

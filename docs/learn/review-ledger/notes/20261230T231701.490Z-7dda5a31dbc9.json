@@ -1,0 +1,19 @@
+{
+  "revision": "42001e788f0ceeecd915ec79cdcb67b8e65494b8",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"The config updates cover Wi-Fi listener confirmation and Windows repair availability. The cited engine limits, quick prompt and date format behavior remain unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The listener setting and Windows refusal do not change landing page admission, VoltAgent and Strands limits, sampling options or tool filtering. Checked both references.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the remote access discussion of ingress. The Wi-Fi listener closes when disabled or when the computer leaves the confirmed network. The local setting adds no public ingress or Funnel permission.","inputs":["docs/design/automations.md","docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the runtime studioEnabled binding and the separate device developer switches. Appearance studio is available without a preview. The host still owns listener status and Windows repair availability.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked Fleet navigation with one and two Stations and paired chat catalog availability. Capacity survives restart, relay still needs a serving host and reconnection, and the operator controls dynamic route publication.","inputs":["docs/guides/machine-relationships.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the network confirmation and config handlers. Operator and managed policy checks remain. Listener status is always returned on authorized reads. Verified the Windows 409, saved true echo, disable and server-owned explanation against the simulated-platform ConfigLoader route results.","inputs":["docs/reference/config.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared listener configuration, confirmed network checks and connection teardown with the current config route. Removed the obsolete second switch. Local operator, managed policy, HTTP exposure and distinct approval origin constraints remain.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/config.ts"]}
+  ]
+}

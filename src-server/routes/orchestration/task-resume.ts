@@ -3,8 +3,7 @@
  *
  * `POST /api/tasks/:taskId/resume` moves a tracker-backed `done` Task back to
  * `ready` for the Station operator in person; `GET` answers what the
- * confirmation shows. Both answer `task_resume_unavailable` (404) unless the
- * `task-resume` Feature Preview is on, and neither is mounted in hosted mode.
+ * confirmation shows. Neither route is mounted in hosted mode.
  *
  * Authority is the composition's, read per request:
  * - `inPersonPrincipal` is the operator in person and not a request that may
@@ -15,8 +14,6 @@
  * - `authorizeTask` is the current Task read and execution authority,
  *   evaluated by the service under its store lock immediately before the
  *   write or any replay disclosure.
- * - The preview is read again there too, so turning it off while a write
- *   waits for the lock refuses that write and any replay.
  *
  * Retained GitHub follow-ups are returned as quoted data with their recorded
  * author class; nothing from GitHub fills the reason or any instruction, and
@@ -49,8 +46,6 @@ const PASSING_CONCLUSIONS = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 
 export interface TaskResumeRouteDeps {
   service: AuthoredTaskGraph;
-  /** The `task-resume` preview's live choice. */
-  enabled(): boolean;
   /**
    * The authenticated principal id when the request is the operator in
    * person, not an agent, with a current principal; otherwise undefined.
@@ -123,7 +118,6 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
   const app = new Hono();
 
   app.get('/:taskId/resume', (c) => {
-    if (!deps.enabled()) return refuse(c, 'task_resume_unavailable');
     const principalId = deps.inPersonPrincipal(c.req.raw);
     let task: TaskRecord | null;
     try {
@@ -198,7 +192,6 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
   });
 
   app.post('/:taskId/resume', async (c) => {
-    if (!deps.enabled()) return refuse(c, 'task_resume_unavailable');
     const principalId = deps.inPersonPrincipal(c.req.raw);
     if (!principalId) return refuse(c, 'task_resume_not_permitted');
     let body: unknown;
@@ -231,7 +224,6 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
           request,
           principalId,
           ...(clientOrigin ? { clientOrigin } : {}),
-          available: () => deps.enabled(),
           authorize: (task) => deps.authorizeTask(c.req.raw, principalId, task),
           isTaskSessionTurnActive: (ids) => deps.isTaskSessionTurnActive(ids),
           leadOwnerOf: (sessionId) => deps.leadOwnerOf(sessionId),

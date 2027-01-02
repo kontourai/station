@@ -70,8 +70,6 @@ export async function exerciseGuestAgentHandoff(input: {
     expect(value.success).toBe(true);
     return value.data;
   }
-  const choice = (enabled: boolean) =>
-    configure('/api/feature-previews/shared-task-agents', 'PUT', { enabled });
   const read = (page: Page, path: string) =>
     page.evaluate(async (path) => {
       const reply = await fetch(path);
@@ -103,10 +101,7 @@ export async function exerciseGuestAgentHandoff(input: {
     );
     return principalId;
   };
-  expect(await read(guest, capability)).toMatchObject({
-    status: 404,
-    body: { code: 'feature_preview_disabled' },
-  });
+  expect((await read(guest, capability)).status).toBe(404);
   const provider = await configure('/api/providers', 'POST', {
     name: 'Local pilot',
     type: 'ollama',
@@ -115,7 +110,6 @@ export async function exerciseGuestAgentHandoff(input: {
     config: {},
   });
   expect(provider.id).toBeTruthy();
-  await choice(true);
   await viewer.evaluate(() => {
     localStorage.setItem(
       'station-device-settings-v1',
@@ -188,10 +182,6 @@ export async function exerciseGuestAgentHandoff(input: {
   const first = await role(guest, 'contributor');
   const second = await role(viewer, 'admin');
   const decisions = `${room}/agent-decisions/shared${publication}`;
-  expect((await read(viewer, decisions)).status).toBe(404);
-  await configure('/api/feature-previews/task-review', 'PUT', {
-    enabled: true,
-  });
   expect(await read(viewer, decisions)).toMatchObject({
     status: 200,
     body: { data: { canApprove: true, accepted: [] } },
@@ -614,7 +604,7 @@ export async function exerciseGuestAgentHandoff(input: {
     .click();
   await expect(viewer).toHaveURL(taskBookmark);
   // Only the operator can stop offering this Agent. Check a still-authorized
-  // Contributor before any preview, account or role is changed.
+  // Contributor before any account or role is changed.
   const settings = await operator.context().newPage();
   try {
     await settings.goto(
@@ -716,10 +706,6 @@ export async function exerciseGuestAgentHandoff(input: {
   }
   expect(throttled).toEqual([]);
   await role(guest, 'commenter');
-  await configure('/api/feature-previews/task-review', 'PUT', {
-    enabled: false,
-  });
-  await choice(false);
   const metrics = {
     setupMs: setupComplete - input.startedAt,
     firstRevisionRequestMs: requested - away,

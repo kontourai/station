@@ -46,7 +46,6 @@ import type {
   TurnCompletedEvent,
 } from '@kontourai/station-contracts/runtime-events';
 import type { Prerequisite } from '@kontourai/station-contracts/tool';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { RemoteTaskError } from '../../services/remote-task-engines/remote-task-error.js';
 import type { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
 import type {
@@ -88,7 +87,6 @@ const REMOTE_TASK_TURN_BOUNDS: RemoteTaskTurnBounds = Object.freeze({
 type RemoteTaskChatService = Pick<
   RemoteTaskEngineService,
   | 'readyConnections'
-  | 'previewEnabled'
   | 'createTask'
   | 'sendMessage'
   | 'cancelTask'
@@ -171,8 +169,6 @@ interface OpenTurn {
  * nothing. Anything else may have reached the vendor and stays a plain error.
  */
 function refusal(error: unknown): unknown {
-  if (error instanceof FeaturePreviewDisabledError)
-    return new SendTurnRefusedError(error.message, 'unavailable');
   if (!(error instanceof RemoteTaskError)) return error;
   switch (error.code) {
     case 'remote-task-policy-refused':
@@ -336,18 +332,8 @@ export class RemoteTaskAdapter implements ProviderAdapterShape {
   }
 
   async getPrerequisites(): Promise<Prerequisite[]> {
-    const preview = this.#options.service.previewEnabled();
-    const ready =
-      preview && this.#options.service.readyConnections().length > 0;
+    const ready = this.#options.service.readyConnections().length > 0;
     return [
-      {
-        id: 'remote-task-preview',
-        name: 'Remote task engines preview',
-        description:
-          'Turn on Remote task engines in Settings → Advanced → Feature previews.',
-        status: preview ? 'installed' : 'missing',
-        category: 'required',
-      },
       {
         id: 'remote-task-connection',
         name: 'A ready remote task connection',
@@ -397,7 +383,7 @@ export class RemoteTaskAdapter implements ProviderAdapterShape {
     if (!connection)
       throw new SessionStartRefusedError(
         wanted
-          ? 'That remote task connection is not ready: check the preview, the policy, its acknowledgement and its token.'
+          ? 'That remote task connection is not ready: check the policy, its acknowledgement and its token.'
           : 'Choose a remote task connection for this chat.',
         MODEL_NOT_ADVERTISED_CODE,
       );
@@ -673,8 +659,7 @@ export class RemoteTaskAdapter implements ProviderAdapterShape {
       this.#endTurn(threadId, turn, {
         kind: 'aborted',
         reason:
-          error instanceof RemoteTaskError ||
-          error instanceof FeaturePreviewDisabledError
+          error instanceof RemoteTaskError
             ? error.message
             : 'Station stopped following the remote task.',
       });

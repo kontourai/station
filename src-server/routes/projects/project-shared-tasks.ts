@@ -36,7 +36,6 @@ import {
 
 export function createProjectSharedTaskRoutes(deps: {
   service: ProjectSharedTaskService;
-  factsEnabled?(): boolean;
   mayOpenPublication?(request: Request, slug: string, taskId: string): boolean;
   presence?: Parameters<typeof presenceFor>[0];
   room: Pick<
@@ -200,12 +199,7 @@ export function createProjectSharedTaskRoutes(deps: {
             400,
           );
         const mayOpen = deps.mayOpenPublication;
-        if (
-          !deps.factsEnabled?.() ||
-          !mayOpen ||
-          scope.localProjectId !== projectId
-        )
-          return missing();
+        if (!mayOpen || scope.localProjectId !== projectId) return missing();
         const read = async () => {
           const observedAt = new Date().toISOString();
           const shared = await deps.service.list(scope, authority);
@@ -240,8 +234,7 @@ export function createProjectSharedTaskRoutes(deps: {
             try {
               return (
                 (await read()).revision === data.revision &&
-                (await authority.current()).principalId === actor &&
-                !!deps.factsEnabled?.()
+                (await authority.current()).principalId === actor
               );
             } catch {
               return false;

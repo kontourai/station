@@ -1,0 +1,723 @@
+{
+  "revision": "8ebd1687504915c913aa1764d9ff3e3abfcdb655",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the Private memory and Scoped recall paragraphs against runtime-routes.ts and knowledge-index-routes.ts: private memory registers on personal Stations only, scoped recall is always on, and the indexed-result exclusion of retired and expired records no longer depends on a preview.","inputs":["docs/architecture/modules/knowledge.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the Session goals ownership paragraph against session-goals.ts and runtime-routes.ts: the route is composed on every Station with its Session read and mutation checks, and no preview selector remains.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the plugin tool gateway sentence against station-runtime.ts pluginGatewayEnabled: the catalog filter now follows the default-off pluginToolGateway setting that replaced the preview.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/decisions/remote-task-engines.md","note":"Checked the trust-boundary list, adoption, retry and test bullets against service.ts, adoption.ts, tracker.ts and runtime-routes.ts: the preview gate is gone (graduated 2026-12-21) and the managed policy, acknowledgement, credential and person checks remain in order.","inputs":["docs/decisions/remote-task-engines.md","packages/contracts/src/remote-task-engine.ts","src-server/routes/remote-task-engines/__tests__/remote-task-engine-routes.test.ts","src-server/services/remote-task-engines/service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Station chooser, global History and private memory API rows against StartStationControl, StationHistoryChooser and runtime-routes.ts: Station Fleet and Private memory graduated, and clients still read their graduated catalog entries as served.","inputs":["docs/design/chat-composer.md"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the plugin tool gateway bullet against station-runtime.ts: HTTP MCP exposure of approved plugin tools now needs the pluginToolGateway setting.","inputs":["docs/design/connections-onboarding.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the operational contribution row against plugin-operational-contributions.ts: catalog and transports are gated by each plugin's digest-bound grant, with no preview.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md","packages/contracts/src/plugin.ts","src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts","src-server/routes/plugins/plugin-operational-contribution-routes.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/plugins/plugin-operational-contributions.ts"]},
+
+    {"path":"docs/design/first-release-settings.md","note":"Updated the seven rows for previews retired in this lane to their graduated outcome by owner decision on 2026-12-21.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Checked the Scoped recall link sentence against knowledge-index-routes.ts: direct reads are always available; the anchor in the knowledge guide is kept.","inputs":["docs/design/knowledge-foundation.md","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/knowledge/knowledge-record-routes.ts","src-server/routes/knowledge/knowledge-store-routes.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the Task connections paragraph against TaskConnectionsSection.tsx and project-contribution-routes.ts: the owner flow no longer needs the Station Fleet preview.","inputs":["docs/design/portable-project-identity.md","src-server/routes/projects/project-contribution-routes.ts","src-ui/src/views/project-settings/TaskConnectionsSection.tsx"]},
+
+    {"path":"docs/design/station-topology.md","note":"Checked the Station Fleet sentence against fleet-placement routes in runtime-routes.ts: placement and receiver limits are served on personal Stations without a preview.","inputs":["docs/design/station-topology.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Knowledge entry against KnowledgeSourceSearch and knowledge-store-routes.ts: searching a source and adding a personal note are always offered now that Scoped recall graduated.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the plugin engine choice paragraph against plugin-install-routes.ts installAgentEngineChoice: installs always record the engine choice now that the preview graduated.","inputs":["docs/guides/agent-configuration.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Provider failover section against config.ts, station-runtime.ts and retired-preview-choices.ts: the operator's fallback order is the opt-in, hosted Stations refuse it, and a home whose preview was not on cleared its saved order once at upgrade. The old anchor is kept.","inputs":["docs/guides/connections.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the Keep a copy sentence against project-room-setup.ts: the standby setup no longer depends on the Station Fleet preview.","inputs":["docs/guides/home-transfer-controller.md","packages/contracts/src/environment-security.ts","src-server/routes/environments/__tests__/remote-home-transfer-decision.test.ts","src-server/routes/environments/home-authority-routes.ts","src-server/routes/environments/home-transfer-room-routes.ts","src-server/runtime/routes/__tests__/fixtures/project-room-continuity.ts","src-server/runtime/routes/__tests__/fixtures/project-room-host.ts","src-server/runtime/routes/__tests__/fixtures/project-room-source.ts","src-server/runtime/routes/__tests__/project-room-continuity.test.ts","src-server/runtime/routes/__tests__/project-room-setup.test.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-copy-runtime.ts","src-server/runtime/routes/project-room-setup.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Buzz experiment step against plugin-operational-contributions.ts: no preview needs enabling; the grant and host adapter are still required.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/api.md","docs/reference/cli.md","docs/reference/sdk.md","scripts/probe-buzz-reviewed-task.mjs","src-server/services/chat-apps/__tests__/buzz-outbound.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked every Scoped recall and Private memory passage against runtime-routes.ts, knowledge-index-routes.ts, knowledge-record-routes.ts, knowledge-store-routes.ts and memory-routes.ts: both graduated; preview-off behavior was removed and the old anchors are kept.","inputs":["docs/guides/knowledge.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts","src-server/routes/knowledge/__tests__/knowledge-record.routes.test.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/knowledge/knowledge-record-routes.ts","src-server/routes/knowledge/knowledge-store-routes.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Manage fleet paragraph against StationSwitcherMenu and the graduated station-fleet-dashboard entry: no preview needs enabling.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-server/routes/environments/__tests__/peer-readiness-routes.test.ts","src-server/routes/environments/peer-readiness-routes.ts","src-server/routes/system/config.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/managed-policy.md","note":"Checked the remoteTasks row against service.ts: without a policy each connection's acknowledgement decides; the preview no longer exists.","inputs":["docs/guides/managed-policy.md","src-server/services/remote-task-engines/service.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the Usage views, Usage by agent, header allowance and Delegated runs passages against UsageViews.tsx, MonitoringView.tsx, HeaderUsageStatus.tsx and analytics.ts: all graduated; groupBy=agent always answers.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts","src-ui/src/components/usage-stats/UsageViews.tsx","src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the engine choice, recovery inventory, operational contribution and gateway passages against plugin-install-routes.ts, plugin-operational-contributions.ts and station-runtime.ts: three graduated and the gateway is the default-off pluginToolGateway setting under Agent runs.","inputs":["docs/guides/plugins.md","config/feature-previews/plugin-tool-gateway.json","schemas/app.schema.json","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/plugins/plugin-operational-contributions.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Regenerated with npm run gen:privacy-artifacts from privacy-inventory.ts after the private-memory row dropped its preview wording; the destinations and pending-proposal exclusion are unchanged.","inputs":["docs/privacy-policy.md","src-server/services/__tests__/privacy-inventory.test.ts","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Session goals, usage-rollup groupBy=agent, scoped recall, private memory, setup bundles, operational contributions, engine choice, storage report, remote task refusal, session reads, Station Fleet and readiness passages against their routes: each graduated; storage samples follow storageSizeSamples, and older-host refusals are described as such.","inputs":["docs/reference/api.md","packages/contracts/src/config.ts","packages/contracts/src/environment-security.ts","src-server/capabilities/__tests__/consumed-capability-flags.test.ts","src-server/routes/environments/peer-readiness-routes.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/knowledge/knowledge-record-routes.ts","src-server/routes/operations/analytics.ts","src-server/routes/orchestration/session-goals.ts","src-server/routes/plugins/plugin-install-routes.ts","src-server/routes/plugins/plugins.ts","src-server/routes/projects/project-contribution-routes.ts","src-server/routes/system/config.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/__tests__/project-room-setup.test.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts","src-server/runtime/routes/project-room-continuity.ts","src-server/runtime/routes/project-room-copy-runtime.ts","src-server/runtime/routes/project-room-setup.ts","src-server/runtime/routes/runtime-routes.ts","src-server/runtime/routes/setup-bundle-routes.ts","src-server/services/infra/station-storage.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the sessions wait and digest, activity, security, setup-bundle and knowledge snapshot passages against help.ts and the routes: no preview is needed on a current Station; older-host refusals are still described.","inputs":["docs/reference/cli.md","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the modelConnectionFallbacks row against config.ts: only the operator in person can change it and hosted Stations refuse it.","inputs":["docs/reference/config.md","packages/contracts/src/config.ts","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/routes/system/config.ts","src-server/routes/system/diagnostics.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/endpoints.md","note":"Checked the readiness step against peer-readiness-routes.ts: the route no longer needs the Station Fleet preview.","inputs":["docs/reference/endpoints.md","src-server/openapi/spec.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Regenerated with npm run gen:privacy-artifacts from privacy-inventory.ts; only the private-memory collection text changed.","inputs":["docs/reference/play-data-safety.md","src-server/services/__tests__/privacy-inventory.test.ts","src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Session goals and turn directory passages against session-goals.ts and session-project-activity.ts: neither depends on a preview.","inputs":["docs/reference/sdk.md","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/plugins/plugin-install-routes.ts","src-server/routes/schemas/schema-definitions/system.ts","src-server/runtime/routes/runtime-route-support.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the Session goals paragraph against session-goals.ts: inspection and paused-objective editing are always offered in Chat settings.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/session-goals.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the private memory and remote task paragraphs against runtime-routes.ts and service.ts: private memory is personal-Station only and remote task routes are gated by the policy and acknowledgement.","inputs":["docs/security/remote-access-threat-model.md","packages/contracts/src/environment-security.ts","src-server/routes/system/config.ts","src-server/runtime/routes/__tests__/project-room-setup.test.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts","src-server/runtime/routes/project-room-setup.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Delegated runs and Updates passages against UsageViews and turn-completion-notifications.ts: no Station Fleet preview is needed.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/settings.md","note":"Removed this lane's nineteen Feature preview rows, added the Settings that replaced Feature previews section for pluginToolGateway and storageSizeSamples, and rewrote the Permissions preview and storage report passages against PermissionsSettings.tsx, storage-report.ts and settings-registry.ts.","inputs":["docs/user/settings.md","src-server/routes/orchestration/session-goals.ts","src-server/routes/system/feature-previews.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-server/services/plugins/plugin-operational-contributions.ts","src-server/services/setup-bundle/setup-bundle-service.ts","src-ui/src/components/chat/SessionGoalControl.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/integration-completion-program.md","note":"Checked the Session goals reference: the session-goals preview graduated on 2026-12-21 and its lifecycle record was deleted, so the record no longer cites it; the plan text itself is historical and unchanged.","inputs":["docs/plans/integration-completion-program.md","config/feature-previews/session-goals.json","src-server/routes/orchestration/__tests__/session-goals.test.ts","src-server/routes/orchestration/session-goals.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Retired nineteen previews in composition: their binds and selectors are gone, usage-by-agent, session goals and reads, security posture, setup bundles, remote tasks, plugin engine choice and recovery inventory are always composed, private memory follows isPersonalHost, scoped recall is always on, Station Fleet routes have no selector, and the storage sampler reads storageSizeSamples. Citing pages describe ordinary routes and checks that are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Removed the usage-status-capsule, provider-failover, reviewed-usage-tariffs and plugin-operational-contributions binds, made plugin-tool-gateway the pluginToolGateway setting with a graduated entry, kept a storage-report graduated entry on non-hosted Stations, and added the startup lift and failover settlement. Citing pages' runtime claims are otherwise unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/design/station-peer-pairing.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the sessionPersonReads doc comment changed, to say older hosts may still refuse with the retired preview; the capability shape is unchanged.","inputs":["packages/contracts/src/environment-security.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"The scopedRecallEnabled option is gone and search always takes the scoped path: local text search without a model, Project scope and hybrid ranking. Citing pages that describe scoped recall remain accurate; preview-off wording was removed from the pages I edited.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"The Station Fleet selector and its 404 refusal for replicate and activate are gone; operator and binding checks are unchanged.","inputs":["src-server/routes/environments/home-authority-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Peer task notifications no longer receive the Station Fleet selector; everything else in support composition is unchanged.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Preview toggles went; member Knowledge tests run from a Session recorded in b-project, and unscoped agents expect only personal stores, matching graduated Scoped recall.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"pluginToolGateway joins STATION_SAFETY_KEYS, and a modelConnectionFallbacks write on a Station that does not serve failover answers a plain 404 instead of a preview refusal.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Added pluginToolGateway and storageSizeSamples and reworded the modelConnectionFallbacks description; no other schema change.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Host options and Agent runs pass servedStationSettingKeys so a retired-preview setting appears only where its graduated entry does.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Host options and Agent runs pass servedStationSettingKeys so a retired-preview setting appears only where its graduated entry does.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Host options and Agent runs pass servedStationSettingKeys so a retired-preview setting appears only where its graduated entry does.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Host options and Agent runs pass servedStationSettingKeys so a retired-preview setting appears only where its graduated entry does.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Host options and Agent runs pass servedStationSettingKeys so a retired-preview setting appears only where its graduated entry does.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Host options and Agent runs pass servedStationSettingKeys so a retired-preview setting appears only where its graduated entry does.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Removed the station-fleet-dashboard bind and stationFleet selector and the usage-views UI consumer; the registry API is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Removed the station-fleet-dashboard bind and stationFleet selector and the usage-views UI consumer; the registry API is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Removed the station-fleet-dashboard bind and stationFleet selector and the usage-views UI consumer; the registry API is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Removed the station-fleet-dashboard bind and stationFleet selector and the usage-views UI consumer; the registry API is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Removed the station-fleet-dashboard bind and stationFleet selector and the usage-views UI consumer; the registry API is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Removed the station-fleet-dashboard bind and stationFleet selector and the usage-views UI consumer; the registry API is unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"Only a doc comment changed: the engine offer applies on current hosts and, on older hosts, only with their preview on.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Only a doc comment changed: the engine offer applies on current hosts and, on older hosts, only with their preview on.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Only a doc comment changed: the engine offer applies on current hosts and, on older hosts, only with their preview on.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only a doc comment changed: the engine offer applies on current hosts and, on older hosts, only with their preview on.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only a doc comment changed: the engine offer applies on current hosts and, on older hosts, only with their preview on.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only a doc comment changed: the engine offer applies on current hosts and, on older hosts, only with their preview on.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"README.md","note":"Removed the Feature Preview requirements for sessions wait and digest, activity, security, setup-bundle and knowledge snapshot; citing pages are unaffected.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Removed the Feature Preview requirements for sessions wait and digest, activity, security, setup-bundle and knowledge snapshot; citing pages are unaffected.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Removed the Feature Preview requirements for sessions wait and digest, activity, security, setup-bundle and knowledge snapshot; citing pages are unaffected.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Removed the Feature Preview requirements for sessions wait and digest, activity, security, setup-bundle and knowledge snapshot; citing pages are unaffected.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Removed the Feature Preview requirements for sessions wait and digest, activity, security, setup-bundle and knowledge snapshot; citing pages are unaffected.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The preview option and its refusal are gone; Session read and mutation checks are unchanged.","inputs":["src-server/routes/orchestration/session-goals.ts"]},
+
+    {"path":"docs/plans/integration-completion-program.md","note":"The preview option and its refusal are gone; Session read and mutation checks are unchanged.","inputs":["src-server/routes/orchestration/session-goals.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview option and its refusal are gone; Session read and mutation checks are unchanged.","inputs":["src-server/routes/orchestration/session-goals.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The preview option and its refusal are gone; Session read and mutation checks are unchanged.","inputs":["src-server/routes/orchestration/session-goals.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The preview option and its refusal are gone; Session read and mutation checks are unchanged.","inputs":["src-server/routes/orchestration/session-goals.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The scopedRecallEnabled option is gone; graph reads are always offered for direct-readable roots with the same pin and access checks.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The scopedRecallEnabled option is gone; graph reads are always offered for direct-readable roots with the same pin and access checks.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The scopedRecallEnabled option is gone; graph reads are always offered for direct-readable roots with the same pin and access checks.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The scopedRecallEnabled option is gone; graph reads are always offered for direct-readable roots with the same pin and access checks.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"The scopedRecallEnabled option is gone; graph reads are always offered for direct-readable roots with the same pin and access checks.","inputs":["src-server/routes/knowledge/knowledge-record-routes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Added the pluginToolGateway and storageSizeSamples rows and reworded the modelConnectionFallbacks description.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Added the pluginToolGateway and storageSizeSamples rows and reworded the modelConnectionFallbacks description.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Added the pluginToolGateway and storageSizeSamples rows and reworded the modelConnectionFallbacks description.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Added the pluginToolGateway and storageSizeSamples rows and reworded the modelConnectionFallbacks description.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added the pluginToolGateway and storageSizeSamples rows and reworded the modelConnectionFallbacks description.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Help no longer tells people to enable a Feature Preview for session reads, security or setup bundles.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Help no longer tells people to enable a Feature Preview for session reads, security or setup bundles.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Help no longer tells people to enable a Feature Preview for session reads, security or setup bundles.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Help no longer tells people to enable a Feature Preview for session reads, security or setup bundles.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Help no longer tells people to enable a Feature Preview for session reads, security or setup bundles.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"README.md","note":"Plugin engine choice, recovery inventory and operational contributions graduated; the gateway is the pluginToolGateway setting. Citing pages remain accurate.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Plugin engine choice, recovery inventory and operational contributions graduated; the gateway is the pluginToolGateway setting. Citing pages remain accurate.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Plugin engine choice, recovery inventory and operational contributions graduated; the gateway is the pluginToolGateway setting. Citing pages remain accurate.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Plugin engine choice, recovery inventory and operational contributions graduated; the gateway is the pluginToolGateway setting. Citing pages remain accurate.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The Knowledge entry no longer conditions source search on Scoped recall; citing context maps are unaffected.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"The Knowledge entry no longer conditions source search on Scoped recall; citing context maps are unaffected.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The Knowledge entry no longer conditions source search on Scoped recall; citing context maps are unaffected.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"The Knowledge entry no longer conditions source search on Scoped recall; citing context maps are unaffected.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Added catalog rows for storage-size-samples and plugin-tool-gateway.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Added catalog rows for storage-size-samples and plugin-tool-gateway.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Added catalog rows for storage-size-samples and plugin-tool-gateway.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Added catalog rows for storage-size-samples and plugin-tool-gateway.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"The Station Fleet selector is gone from room continuity; the remaining enabled check is the personal-host and Station identity check.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The Station Fleet selector is gone from room continuity; the remaining enabled check is the personal-host and Station identity check.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Station Fleet selector is gone from room continuity; the remaining enabled check is the personal-host and Station identity check.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The Station Fleet selector is gone from room continuity; the remaining enabled check is the personal-host and Station identity check.","inputs":["src-server/runtime/routes/project-room-continuity.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The person wait preview-off case went; other session control tests are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The person wait preview-off case went; other session control tests are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"The person wait preview-off case went; other session control tests are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The person wait preview-off case went; other session control tests are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Added graduated catalog entries for this lane's retired previews that clients still read, including private-memory on personal Stations.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Added graduated catalog entries for this lane's retired previews that clients still read, including private-memory on personal Stations.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Added graduated catalog entries for this lane's retired previews that clients still read, including private-memory on personal Stations.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Added graduated catalog entries for this lane's retired previews that clients still read, including private-memory on personal Stations.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Only comments changed for sessionPersonReads and pluginAgentEngines; flag values are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/remote-execution-preparation.md","note":"Only comments changed for sessionPersonReads and pluginAgentEngines; flag values are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only comments changed for sessionPersonReads and pluginAgentEngines; flag values are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only comments changed for sessionPersonReads and pluginAgentEngines; flag values are unchanged.","inputs":["src-server/capabilities/station-capability-flags.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Added the pluginToolGateway and storageSizeSamples AppConfig keys.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Added the pluginToolGateway and storageSizeSamples AppConfig keys.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Added the pluginToolGateway and storageSizeSamples AppConfig keys.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Added the pluginToolGateway and storageSizeSamples AppConfig keys.","inputs":["packages/contracts/src/config.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Removed this lane's preview rows and added the settings section; pages citing it are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Removed this lane's preview rows and added the settings section; pages citing it are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Removed this lane's preview rows and added the settings section; pages citing it are unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The modelConnectionFallbacks row now names operator-only and hosted refusal instead of the preview.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The modelConnectionFallbacks row now names operator-only and hosted refusal instead of the preview.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The modelConnectionFallbacks row now names operator-only and hosted refusal instead of the preview.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retired-preview wording removed from many sections; pages citing it remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Retired-preview wording removed from many sections; pages citing it remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retired-preview wording removed from many sections; pages citing it remain accurate.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The preview selector and every assertEnabled call are gone; operator, conflict and disabled-schedule behavior is unchanged.","inputs":["src-server/services/setup-bundle/setup-bundle-service.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The preview selector and every assertEnabled call are gone; operator, conflict and disabled-schedule behavior is unchanged.","inputs":["src-server/services/setup-bundle/setup-bundle-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The preview selector and every assertEnabled call are gone; operator, conflict and disabled-schedule behavior is unchanged.","inputs":["src-server/services/setup-bundle/setup-bundle-service.ts"]},
+
+    {"path":"README.md","note":"Only the private-memory collection text changed, dropping preview wording.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Only the private-memory collection text changed, dropping preview wording.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Only the private-memory collection text changed, dropping preview wording.","inputs":["src-server/services/privacy-inventory.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The preview option and previewEnabled are gone; grant, recovery and safe-mode checks are unchanged.","inputs":["src-server/services/plugins/plugin-operational-contributions.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The preview option and previewEnabled are gone; grant, recovery and safe-mode checks are unchanged.","inputs":["src-server/services/plugins/plugin-operational-contributions.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The preview option and previewEnabled are gone; grant, recovery and safe-mode checks are unchanged.","inputs":["src-server/services/plugins/plugin-operational-contributions.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The preview-generation fence is gone from standby setup; operator, device and expiry checks are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview-generation fence is gone from standby setup; operator, device and expiry checks are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The preview-generation fence is gone from standby setup; operator, device and expiry checks are unchanged.","inputs":["src-server/runtime/routes/project-room-setup.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The preview toggle steps went; the remaining operator, approval and expiry assertions are unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview toggle steps went; the remaining operator, approval and expiry assertions are unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The preview toggle steps went; the remaining operator, approval and expiry assertions are unchanged.","inputs":["src-server/runtime/routes/__tests__/project-room-setup.test.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The storage report no longer requires a preview; operator and Station Control caller checks are unchanged.","inputs":["src-server/routes/system/diagnostics.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The storage report no longer requires a preview; operator and Station Control caller checks are unchanged.","inputs":["src-server/routes/system/diagnostics.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"The storage report no longer requires a preview; operator and Station Control caller checks are unchanged.","inputs":["src-server/routes/system/diagnostics.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The recovery inventory preview option is gone.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The recovery inventory preview option is gone.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The recovery inventory preview option is gone.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The engine choice preview and the recovery inventory preview refusal are gone; operator checks are unchanged.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The engine choice preview and the recovery inventory preview refusal are gone; operator checks are unchanged.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The engine choice preview and the recovery inventory preview refusal are gone; operator checks are unchanged.","inputs":["src-server/routes/plugins/plugin-install-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The person wait no longer takes a preview selector; person and Project checks are unchanged.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"The person wait no longer takes a preview selector; person and Project checks are unchanged.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The person wait no longer takes a preview selector; person and Project checks are unchanged.","inputs":["src-server/routes/orchestration/session-agent-control.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Markdown folders are always offered; folder identity checks are unchanged.","inputs":["src-server/routes/knowledge/knowledge-store-routes.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Markdown folders are always offered; folder identity checks are unchanged.","inputs":["src-server/routes/knowledge/knowledge-store-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Markdown folders are always offered; folder identity checks are unchanged.","inputs":["src-server/routes/knowledge/knowledge-store-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Preview toggles went, and a search with no model now expects local results, matching graduated Scoped recall.","inputs":["src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Preview toggles went, and a search with no model now expects local results, matching graduated Scoped recall.","inputs":["src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Preview toggles went, and a search with no model now expects local results, matching graduated Scoped recall.","inputs":["src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Station Fleet refusal is gone; the current-caller check is unchanged.","inputs":["src-server/routes/environments/peer-readiness-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The Station Fleet refusal is gone; the current-caller check is unchanged.","inputs":["src-server/routes/environments/peer-readiness-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Station Fleet refusal is gone; the current-caller check is unchanged.","inputs":["src-server/routes/environments/peer-readiness-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Session goals no longer described as a preview.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Session goals no longer described as a preview.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Session goals and turn directory no longer described as preview-gated.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Session goals and turn directory no longer described as preview-gated.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"README.md","note":"Regenerated private-memory row without preview wording.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/user/concepts.md","note":"Regenerated private-memory row without preview wording.","inputs":["docs/privacy-policy.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Scoped recall and Private memory graduated; anchors kept, so citing links still resolve.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/plans/memory-and-sources.md","note":"Scoped recall and Private memory graduated; anchors kept, so citing links still resolve.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Provider failover graduated; the old anchor is kept for incoming links.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Provider failover graduated; the old anchor is kept for incoming links.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Seven rows now record their graduated outcome.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Seven rows now record their graduated outcome.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Monitoring → Usage always shows the views board.","inputs":["src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Monitoring → Usage always shows the views board.","inputs":["src-ui/src/views/MonitoringView.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Session goal control no longer checks the preview.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The fixture no longer lists a session-goals catalog entry.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"The fixture no longer lists a session-goals catalog entry.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/decisions/remote-task-engines.md","note":"The preview gate is gone; policy, acknowledgement, credential and capability checks are unchanged.","inputs":["src-server/services/remote-task-engines/service.ts"]},
+
+    {"path":"docs/guides/managed-policy.md","note":"The preview gate is gone; policy, acknowledgement, credential and capability checks are unchanged.","inputs":["src-server/services/remote-task-engines/service.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"Only a test name changed.","inputs":["src-server/services/__tests__/privacy-inventory.test.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Only a test name changed.","inputs":["src-server/services/__tests__/privacy-inventory.test.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The preview checks are gone; operator and byte-limit checks are unchanged.","inputs":["src-server/runtime/routes/setup-bundle-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview checks are gone; operator and byte-limit checks are unchanged.","inputs":["src-server/runtime/routes/setup-bundle-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The preview-generation fence is gone from the copy runtime guard.","inputs":["src-server/runtime/routes/project-room-copy-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview-generation fence is gone from the copy runtime guard.","inputs":["src-server/runtime/routes/project-room-copy-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The preview-off case went; operator and content tests are unchanged.","inputs":["src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview-off case went; operator and content tests are unchanged.","inputs":["src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The person reads preview-off case went.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"The person reads preview-off case went.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Asserts this lane's graduated entries and the personal-only private-memory entry.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Asserts this lane's graduated entries and the personal-only private-memory entry.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"The failover test expects the plain not-served refusal.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The failover test expects the plain not-served refusal.","inputs":["src-server/routes/system/__tests__/config.routes.test.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"The not-served refusal no longer names a preview.","inputs":["src-server/routes/projects/project-contribution-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The not-served refusal no longer names a preview.","inputs":["src-server/routes/projects/project-contribution-routes.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"The Station Fleet checks are gone; operator and approval checks are unchanged.","inputs":["src-server/routes/environments/home-transfer-room-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The Station Fleet checks are gone; operator and approval checks are unchanged.","inputs":["src-server/routes/environments/home-transfer-room-routes.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Private memory and remote task routes no longer described as preview-gated.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Usage previews graduated.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/decisions/managed-policy.md","note":"remoteTasks row no longer mentions the preview.","inputs":["docs/guides/managed-policy.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The Buzz step no longer enables a preview.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Engine choice no longer described as a preview.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The gateway now named as a setting.","inputs":["docs/conformance/tool-policy-delivery.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Session goals route no longer described as preview-gated.","inputs":["docs/architecture/modules/orchestration.md"]}
+  ]
+}

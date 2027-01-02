@@ -35,11 +35,10 @@ Cargo/config checks establish feature selection; verify actual inspector
 absence on installed Stable RC/final release artifacts and availability on an
 installed Nightly or debug artifact before claiming packaged-platform proof.
 
-## Verify native Feature Previews
+## Verify native shell features
 
-Start with all three switches off. Confirm that the shared Browser works,
-the tray menu opens and the app requests no extra notification permissions.
-Enable one preview at a time in Settings → Advanced → Feature Previews.
+Confirm that the shared Browser works, the tray menu opens and the app requests
+no extra notification permissions.
 
 - **Native Project browser** — Open the same HTTPS site twice from your own
   live session. Confirm that the separate site starts at its origin and the
@@ -49,11 +48,11 @@ Enable one preview at a time in Settings → Advanced → Feature Previews.
   Verify that popups, downloads, cross-origin navigation and Station commands
   are blocked. Change Stations during confirmation and while the site is open.
 - **Native attention badge** — On iOS with badge permission, compare the icon
-  and the bell while marking an item done, undoing, changing Stations and
-  disabling the preview. Verify a zero count clears the icon.
+  and the bell while marking an item done, undoing and changing Stations.
+  Verify a zero count clears the icon.
 - **Linux tray actions** — Verify that left activation opens Station and that
   the tooltip tracks pending local access requests. Right-click should retain
-  the service menu. Disable the preview and repeat.
+  the service menu.
 
 To check desktop storage, set `STATION_TAURI_E2E_SITE_ORIGIN` to a disposable
 HTTPS origin that serves a page at `/` without redirecting or clearing storage.
@@ -534,7 +533,8 @@ npm run test:tauri-shell -- --build --lane=native-local-service
 ```
 
 The lane starts the production server in an isolated home with the
-`pinned-local-host` preview on, registers it as a service and launches the
+`pinned-local-host` preview saved as on (startup carries it into the
+`pinnedLocalHost` setting), registers it as a service and launches the
 real shell. It checks that the app offers the Station before anything is
 sent, that one click enrolls over TLS pinned to the home's identity key and
 records one device, that the app's own connection probe then settles, that a
@@ -550,6 +550,27 @@ the window visible, as it is for a person using the app. A WebView on a
 locked screen also runs no animation frames, so do not read its screenshots
 as visual evidence unless the screen was unlocked. Terminals, voice and
 uploads are not driven through the running app by this lane.
+
+### The app's own sidecar after the local-host cutover
+
+To watch the app start and keep its own sidecar on a home that took the
+local-host cutover ([design](../design/local-host-trust.md)), run:
+
+```sh
+npm run test:tauri-shell -- --build --lane=native-sidecar-cutover
+```
+
+The lane writes the `pinned-local-host` preview and the server's cutover
+record into an isolated home before the shell starts, so the home has no
+per-boot secret and refuses the local-grant exchanges. It checks that the
+app reaches Home, that the channel's own saved local Station now holds a
+host-enrolled credential under the same name with no second entry, that the
+home records one host-enrolled device and no secret, and that after a
+sidecar restart the saved Station keeps its credential and client id and
+nothing new is enrolled. It writes `sidecar-cutover-first-boot.png`,
+`sidecar-cutover-after-restart.png` and the matching page text under
+`.kontourai/tauri-shell-e2e/`. The same mock credential store and hidden
+window limits as the lane above apply.
 
 ### Relay-management source integration
 
@@ -1150,13 +1171,14 @@ frames, microphone capture, and persistence still require runtime acceptance.
 Windows and macOS register the same `station-discovery` IPC provider and shared candidate
 panel. Their shared Rust browser uses `mdns-sd` 0.22.0, with private/link-local IPv4
 interfaces, a five-second foreground scan, exact scan-ID cancellation, bounded
-results and confirmed daemon shutdown. The native host obtains `desktop-nearby`
-preview admission only from the selected host-authorized Station's exact origin;
+results and confirmed daemon shutdown. The native host obtains Desktop Nearby
+discovery admission (the `desktopNearbyDiscovery` setting, formerly the
+`desktop-nearby` preview) only from the selected host-authorized Station's exact origin;
 redirects are disabled and its credential never goes to an advertisement.
-Both `prepare` and `discover` fail closed while the default-off preview is
-disabled or unavailable. The UI asks `prepare` only to decide visibility, each
+Both `prepare` and `discover` fail closed while the default-off setting is
+off or unavailable. The UI asks `prepare` only to decide visibility, each
 time Connect a Station or the Stations dialog opens; the journey checks that
-Nearby Stations is absent before the preview is enabled and appears after the
+Nearby Stations is absent before the setting is turned on and appears after the
 dialog is reopened. Each operation rechecks it; turning it off does not
 retroactively extend or authorize another scan. HTTPS TXT publication remains a
 different preview and untrusted hints never authorize pairing or selection.

@@ -528,7 +528,7 @@ test('walkthroughs gates every route including import with no off-state side eff
   await expect(
     readdir(join(home, 'projects', 'alpha', 'walkthroughs')),
   ).rejects.toThrow();
-  await previews.setEnabled('local-speech', true);
+  // Local speech, always on since it graduated, opens nothing here.
   await refused();
   await previews.setEnabled('walkthroughs', true);
   const imported = await start();
@@ -542,8 +542,8 @@ test('walkthroughs gates every route including import with no off-state side eff
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
 });
 
-test('each preview drives only its own path through the shared recognizer and neither grants download consent', async () => {
-  // Mirrors the personal-host composition: one registry, one recognizer.
+test('imports and dictation share one recognizer and neither grants download consent', async () => {
+  // Mirrors the personal-host composition: one recognizer for both paths.
   const tools = {
     status: vi.fn(async () => ({ components: [] })),
     startDownload: vi.fn(async () => ({
@@ -555,7 +555,6 @@ test('each preview drives only its own path through the shared recognizer and ne
     '/api/media-tools',
     createMediaToolsRoutes({
       tools,
-      preview: localMediaPreviews.mediaToolsPreview,
       authorizeOperator: async () => true,
       isRequestPrincipalCurrent: () => true,
     }),
@@ -564,7 +563,6 @@ test('each preview drives only its own path through the shared recognizer and ne
     '/api/transcription',
     createTranscriptionRoutes({
       transcriber,
-      preview: localMediaPreviews.localSpeechPreview,
       isRequestPrincipalCurrent: () => true,
     }),
   );
@@ -575,22 +573,11 @@ test('each preview drives only its own path through the shared recognizer and ne
       method: 'POST',
       body: JSON.stringify({ consent }),
     });
-  const isOn = (id: string) =>
-    previews.list().find((preview) => preview.id === id)?.enabled;
   const transcribedPaths = () =>
     vi
       .mocked(transcriber.transcribeFile)
       .mock.calls.map(([input]) => input.inputPath);
 
-  // Walkthroughs on, Local speech off: imports transcribe, dictation does not.
-  expect(isOn('local-speech')).toBe(false);
-  const refusedDictation = await dictate();
-  expect(refusedDictation.status).toBe(404);
-  expect(await refusedDictation.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'local-speech',
-  });
-  expect(transcriber.transcribeFile).not.toHaveBeenCalled();
   const imported = await start();
   expect(imported.response.status).toBe(202);
   const outcome = (await settled(imported.id)).outcome;
@@ -603,21 +590,7 @@ test('each preview drives only its own path through the shared recognizer and ne
     expect.objectContaining({ kind: 'transcript', text: 'This' }),
   );
   expect(transcriber.transcribeFile).toHaveBeenCalledTimes(1);
-  expect((await download(false)).status).toBe(400);
-  expect((await download('yes')).status).toBe(400);
-  expect(tools.startDownload).not.toHaveBeenCalled();
-  expect(isOn('walkthroughs')).toBe(true);
-  expect(isOn('local-speech')).toBe(false);
 
-  // Local speech on, Walkthroughs off: dictation transcribes, imports refuse.
-  await previews.setEnabled('walkthroughs', false);
-  await previews.setEnabled('local-speech', true);
-  const refusedImport = await start();
-  expect(refusedImport.response.status).toBe(404);
-  expect(await refusedImport.response.json()).toMatchObject({
-    previewId: 'walkthroughs',
-  });
-  expect((await request(`${base}/${imported.id}`)).status).toBe(404);
   const dictated = await dictate();
   expect(dictated.status).toBe(200);
   expect((await data<TranscriptionResult>(dictated)).status).toBe(
@@ -627,15 +600,11 @@ test('each preview drives only its own path through the shared recognizer and ne
   const dictationPath = transcribedPaths()[1]!;
   expect(dictationPath).not.toContain(join(home, 'projects'));
   await expect(stat(dictationPath)).rejects.toThrow();
-  expect((await download(false)).status).toBe(400);
-  expect(tools.startDownload).not.toHaveBeenCalled();
-  expect(isOn('walkthroughs')).toBe(false);
-  expect(isOn('local-speech')).toBe(true);
-  await expect(
-    readdir(join(home, 'projects', 'alpha', 'walkthroughs', refusedImport.id)),
-  ).rejects.toThrow();
 
   // Literal consent is still the only way to start a download.
+  expect((await download(false)).status).toBe(400);
+  expect((await download('yes')).status).toBe(400);
+  expect(tools.startDownload).not.toHaveBeenCalled();
   expect((await download(true)).status).toBe(202);
   expect(tools.startDownload).toHaveBeenCalledTimes(1);
 });

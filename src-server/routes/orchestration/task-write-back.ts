@@ -62,12 +62,7 @@ export function createTaskWriteBackRoutes(deps: {
       return c.json(
         {
           success: false,
-          error:
-            'Enable GitHub Task updates in Settings → Advanced → Feature previews.',
-          code: 'feature_preview_disabled',
-          previewId: 'github-task-updates',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+          error: 'GitHub Task updates are not available on this Station.',
         },
         404,
       );

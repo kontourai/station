@@ -97,20 +97,13 @@ test.describe
       expect(personalRoot.id).toBe('root:personal');
       expect(personalRoot.adapterId).toBe('kit-default-store');
 
-      const previewUrl = `${API}/api/feature-previews/scoped-recall`;
       const search = section.getByRole('searchbox', {
         name: 'Search this source',
       });
-      await expect(search).toHaveCount(0);
-      expect(
-        (
-          await authenticatedRequest.put(previewUrl, {
-            data: { enabled: true },
-          })
-        ).ok(),
-      ).toBe(true);
+      await expect(search).toBeVisible();
       try {
         await page.reload();
+        await expect(search).toBeVisible();
         const add = section.getByRole('button', { name: 'Add note' });
         await expect(add).toBeVisible();
         for (const width of [390, 1440]) {
@@ -246,32 +239,13 @@ test.describe
           graph.getByRole('button', { name: /Rollback owner Linked from/ }),
         ).toBeVisible();
       } finally {
-        expect(
-          (
-            await authenticatedRequest.put(previewUrl, {
-              data: { enabled: false },
-            })
-          ).ok(),
-        ).toBe(true);
+        // Deregister the root without deleting files so the next journey starts empty.
+        const deletion = await deleteRoot(
+          authenticatedRequest,
+          'root:personal',
+        );
+        expect(deletion.success).toBe(true);
       }
-      await page.reload();
-      await expect(
-        page.getByRole('heading', { name: /Agents can search your files/ }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole('region', { name: 'Search sources' }),
-      ).toHaveCount(0);
-      await page.goto('/settings?view=knowledge');
-      await expect(
-        section.locator('.knowledge-store-section__card'),
-      ).toBeVisible();
-      await expect(search).toHaveCount(0);
-
-      // Reset to an empty personal-root state for the Obsidian slice below —
-      // `removeRoot` only deregisters (never deletes store files, per K2's own
-      // guarantee), so this is a safe real-API cleanup call, not a mock.
-      const deletion = await deleteRoot(authenticatedRequest, 'root:personal');
-      expect(deletion.success).toBe(true);
     });
 
     test('a live Markdown folder coexists with personal notes, follows edits and disconnects without changing files', async ({
@@ -281,14 +255,6 @@ test.describe
       const section = page.locator('#section-knowledge');
       const original = join(vaultDir, 'welcome.md');
       const before = readFileSync(original);
-      const previewUrl = `${API}/api/feature-previews/scoped-recall`;
-      const setPreview = async (enabled: boolean) =>
-        expect(
-          (
-            await authenticatedRequest.put(previewUrl, { data: { enabled } })
-          ).ok(),
-        ).toBe(true);
-      await setPreview(true);
       try {
         await page.goto('/customize/knowledge');
         await page.getByRole('button', { name: 'Start notes' }).click();
@@ -473,7 +439,7 @@ test.describe
           (await deleteRoot(authenticatedRequest, 'root:personal')).success,
         ).toBe(true);
       } finally {
-        await setPreview(false);
+        writeFileSync(original, before);
       }
     });
 

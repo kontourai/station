@@ -1,0 +1,23 @@
+{
+  "revision": "6d7e304a76a0e5f0cfe964d9f27ad780a3438abd",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant, Permissions and safety and Guard rails. No passage describes when the Delegation section shows, so the change leaves it accurate.","inputs":["docs/architecture/abstraction-review.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant, Permissions and safety and Guard rails. No passage describes when the Delegation section shows, so the change leaves it accurate.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant, Permissions and safety and Guard rails. No passage describes when the Delegation section shows, so the change leaves it accurate.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant, Permissions and safety and Guard rails. No passage describes when the Delegation section shows, so the change leaves it accurate.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant, Permissions and safety and Guard rails. No passage describes when the Delegation section shows, so the change leaves it accurate.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Text search, not a full read: searched this page for delegation grant, Add a grant, Permissions and safety and Guard rails. No passage describes when the Delegation section shows, so the change leaves it accurate.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Read the delegation-grants row in the December 21 table and the Delegation grants stays in preview section header (historical, unchanged). Checked against useDelegationGrantsShown in DelegationGrantSettings.tsx (developerToolsEnabled or at least one grant from the cached delegation grant list) and its two uses in PermissionsSettings.tsx (summary row and section).","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/reference/config.md","note":"Read the Delegation grants section: add the first grant with Developer tools on; existing grants keep the section shown. Checked against useDelegationGrantsShown in DelegationGrantSettings.tsx (developerToolsEnabled or at least one grant from the cached delegation grant list) and its two uses in PermissionsSettings.tsx (summary row and section).","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/user/settings.md","note":"Read the Permissions and safety paragraphs: Delegation now shows once the Station has a grant, or with Developer tools on, where the first one is added. Checked against useDelegationGrantsShown in DelegationGrantSettings.tsx (developerToolsEnabled or at least one grant from the cached delegation grant list) and its two uses in PermissionsSettings.tsx (summary row and section).","inputs":["docs/user/settings.md"]}
+  ]
+}

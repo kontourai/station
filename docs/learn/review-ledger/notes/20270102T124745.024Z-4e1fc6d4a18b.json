@@ -1,0 +1,9 @@
+{
+  "revision": "5849c44a54975e921b9ee5df0cbfd2f4e4d7f3a6",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the built-in Chat recovery boundary against the Safe mode guidance. The browser fixture now locates the pane after translation setup and verifies the injected error before Close and Minimize. No runtime behavior, required slot ownership or plugin admission changed.","inputs":["tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the built-in Chat recovery boundary against the Safe mode guidance. The browser fixture now locates the pane after translation setup and verifies the injected error before Close and Minimize. No runtime behavior, required slot ownership or plugin admission changed.","inputs":["tests/shell-safe-mode.spec.ts"]}
+  ]
+}

@@ -16,6 +16,9 @@
     },
     "pseudo-locale": {
       "reason": "The fullwidth brackets that wrap every string in the development-only pseudo locale (src-ui/src/i18n/pseudo.ts). Their whole purpose is to look unlike the surrounding UI so an untranslated or truncated string is visible at a glance; host fallback is not a defect here, and covering them in a bundled subset would work against what they are for."
+    },
+    "quoted-mention": {
+      "reason": "The fullwidth at sign that replaces @ in chat excerpts a person adds to a draft (src-ui/src/components/chat-dock/review-chats.ts). Quoted text must never mention an Agent or confer access, and the character keeps the excerpt readable. It appears only inside quoted text, so host fallback is acceptable."
     }
   },
   "codepoints": [
@@ -877,6 +880,11 @@
       "codepoint": "U+FF3D",
       "character": "］",
       "category": "pseudo-locale"
+    },
+    {
+      "codepoint": "U+FF20",
+      "character": "＠",
+      "category": "quoted-mention"
     }
   ]
 }

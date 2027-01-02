@@ -14,6 +14,7 @@
  * Chat is Chat's shell whichever tab it shows).
  */
 
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -68,6 +69,7 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
 // drive its region rows, not that read.
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useModelPickerCatalogQuery: () => ({ data: undefined, isLoading: false }),
   useOrchestrationSessionsQuery: () => ({ data: [], isError: false }),
   useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
@@ -329,18 +331,21 @@ function selectRegionCommand(name: string) {
 }
 
 function Providers({ children }: { children: React.ReactNode }) {
+  const [client] = useState(() => new QueryClient());
   return (
-    <KeyboardShortcutsProvider>
-      <NavigationProvider>
-        <RegionModelProvider>
-          <ShortcutProbe />
-          <RegionModelProbe />
-          <RegionToolbarControls />
-          <OverflowMenuHost />
-          {children}
-        </RegionModelProvider>
-      </NavigationProvider>
-    </KeyboardShortcutsProvider>
+    <QueryClientProvider client={client}>
+      <KeyboardShortcutsProvider>
+        <NavigationProvider>
+          <RegionModelProvider>
+            <ShortcutProbe />
+            <RegionModelProbe />
+            <RegionToolbarControls />
+            <OverflowMenuHost />
+            {children}
+          </RegionModelProvider>
+        </NavigationProvider>
+      </KeyboardShortcutsProvider>
+    </QueryClientProvider>
   );
 }
 
@@ -1139,6 +1144,9 @@ describe('RegionShells mounts one shell per occupied region (#928)', () => {
       ),
     ).toBe('bottom');
     expect(currentRegionModel().regions.right.panes).toEqual([]);
+    expect(
+      await screen.findByText('Open a chat to see the work it set running.'),
+    ).toBeTruthy();
     // One shell, Chat's: Agents is a pane in it, not a second dock.
     await waitFor(() =>
       expect(document.querySelector('#chat-dock')).not.toBeNull(),

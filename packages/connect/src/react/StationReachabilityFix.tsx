@@ -32,11 +32,12 @@ const primaryLinkStyle: CSSProperties = {
  * #6048 slice 3: when no address a phone can reach exists, say why and offer
  * the one action that fixes it, instead of a blank address field.
  *
- * The diagnosis comes from the Station (`GET /api/pairing/reachability`),
- * which answers only while its "Reachable from Connect a device" Feature
- * Preview is on. Any other answer (404 from an older host or with the preview
- * off, a refusal, a network failure) leaves `reachability` null, and the
- * pairing panel keeps its manual address form exactly as before.
+ * The diagnosis comes from the Station (`GET /api/pairing/reachability`) and
+ * is shown to everyone. Make reachable is a Developer tools action: the host
+ * app says whether Developer tools is on (`developerTools`). This decides only
+ * what the panel offers; who may publish is the server's operator-only check.
+ * Any other answer (404, a refusal, a network failure) leaves `reachability`
+ * null, and the pairing panel keeps its manual address form exactly as before.
  */
 
 type Fetcher = (path: string, init?: RequestInit) => Promise<Response>;
@@ -242,6 +243,7 @@ function diagnosisCopy(reachability: StationReachability): {
 
 export function StationReachabilityFix({
   reachability,
+  developerTools = false,
   publishing,
   error,
   stranded = null,
@@ -250,6 +252,8 @@ export function StationReachabilityFix({
   onStopSharing,
 }: {
   reachability: StationReachability;
+  /** Developer tools is on in this app (Make reachable is one of them). */
+  developerTools?: boolean;
   publishing: boolean;
   error: string | null;
   /** An address a failed change may have left shared. */
@@ -271,7 +275,7 @@ export function StationReachabilityFix({
         </p>
       )}
       {fix === 'publish' &&
-        (reachability.canPublish ? (
+        (reachability.canPublish && developerTools ? (
           <>
             <button
               type="button"
@@ -289,7 +293,7 @@ export function StationReachabilityFix({
                 : 'Only devices on your tailnet can reach it.'}
             </p>
           </>
-        ) : (
+        ) : reachability.canPublish ? null : (
           <p className="pairing-quick__hint">
             {`Only the person signed in ${currentDeviceNoun().onStationComputer} can make it reachable.`}
           </p>

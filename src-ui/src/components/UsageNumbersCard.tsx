@@ -5,21 +5,13 @@ import { useState } from 'react';
 import { useApiBase } from '../contexts/ApiBaseContext';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
 import type { UsageReceiver } from '../hooks/useUsageSharing';
+import { useUiLabels } from '../i18n/UiMessages';
 import { useDecisionSurface } from '../lib/custom-appearance/decision-surfaces';
 import { Button } from './Button';
 import { HomeCard } from './home/HomeCard';
 import { ShieldGlyph } from './icons/Glyph';
 import { ErrorState } from './state';
 import { DailyReportContents, KontourAddressNote } from './UsageSharingChoices';
-
-/** Who gets the report, in the words of the question. */
-function receivers(ids: readonly UsageReceiver[], host?: string): string[] {
-  return ids.map((id) =>
-    id === 'kontour'
-      ? 'Kontour'
-      : `your own receiver${host ? ` (${host})` : ''}`,
-  );
-}
 
 /**
  * Home's one question about usage numbers. Nothing is marked beforehand and
@@ -93,8 +85,16 @@ export function UsageNumbersCard({
     ).then(refresh);
   };
   const counts = status.data?.liteInventory;
-  const names = receivers(question, host);
+  const text = useUiLabels();
+  const names = question.map((id) =>
+    id === 'kontour'
+      ? 'Kontour'
+      : host
+        ? text`your own receiver (${host})`
+        : text('your own receiver'),
+  );
   // "Nothing" is true only while no other receiver was given a yes before.
+  // With two possible recipients, an existing approval leaves only one to name.
   const othersGetIt = (['kontour', 'operator'] as const).some((id) => {
     const other = status.data?.publishers[id];
     return (
@@ -164,13 +164,15 @@ export function UsageNumbersCard({
         </p>
       )}
       <p>
-        Nothing is sent {othersGetIt && `to ${names.join(' or ')} `}until you
-        choose.
+        {othersGetIt
+          ? text`Nothing is sent to ${names[0]} until you choose.`
+          : text('Nothing is sent until you choose.')}
       </p>
       <p>
-        If you say yes, {names.join(' and ')}{' '}
-        {names.length > 1 ? 'get' : 'gets'} a small report for each day you use
-        Station. It doesn’t say who you are and holds no messages or files.
+        {names.length > 1
+          ? text`If you say yes, ${names[0]} and ${names[1]} get a small report for each day you use Station.`
+          : text`If you say yes, ${names[0]} gets a small report for each day you use Station.`}{' '}
+        {text('It doesn’t say who you are and holds no messages or files.')}
       </p>
     </HomeCard>
   );

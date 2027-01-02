@@ -53,7 +53,9 @@ export function buildSettingsCommands(
       setting;
     const target = highlight
       ? localizedSettingsTargetLabel(highlight, locale)
-      : label;
+      : typeof locale === 'string'
+        ? label
+        : locale.text(label);
     const unavailableDetail =
       unavailableReason && highlight
         ? settingsPlatformMessage(highlight, unavailableReason, locale)
@@ -62,17 +64,17 @@ export function buildSettingsCommands(
       id,
       label: highlight
         ? formatSettingsMessage('paletteTitle', locale, { target })
-        : label,
+        : target,
       group,
       keywords: [...setting.keywords],
       matchContiguous: options.chatWorkspaceEnabled,
       icon: view === 'permissions' ? <ShieldGlyph /> : <SettingsGlyph />,
       detail:
         options.chatWorkspaceEnabled && id === 'settings:section:permissions'
-          ? 'Settings › Permissions · default mode, allowed commands, network'
+          ? formatSettingsMessage('palettePermissions', locale)
           : highlight
             ? (unavailableDetail ?? settingsScopeDetail(setting.scope, locale))
-            : `Settings › ${label}`,
+            : formatSettingsMessage('paletteSection', locale, { target }),
       closeOnRun: !unavailable,
       disabled: unavailable,
       run: () => {

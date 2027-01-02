@@ -73,20 +73,7 @@ export function registerSharedTaskPresenceRoutes(
         404,
       );
     try {
-      if (!deps.presence) return refused();
-      if (!deps.presence.enabled())
-        return c.json(
-          {
-            success: false,
-            error:
-              'Enable Shared Task presence in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: 'shared-task-presence',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
-          404,
-        );
+      if (!deps.presence?.enabled()) return refused();
       const slug = c.req.param('slug');
       const taskId = c.req.param('taskId');
       if (!slug || !taskId) return refused();

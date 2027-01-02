@@ -167,7 +167,7 @@ the adapter mechanisms below do not by themselves establish the dock capability:
 
 Send-while-busy uses `sessionAdapterSupportsSteering`, not a connection
 `capabilities` string. The dock currently enables native steering for Claude
-Code, Codex, Muse and the GitHub Copilot (SDK) preview engine. Station-owned
+Code, Codex, Muse and the GitHub Copilot (SDK) engine. Station-owned
 steering waits for an observed post-tool boundary in the accepted turn. ACP reports native channels from the live
 handshake; otherwise an explicit Steer uses cancel-and-reprompt after waiting
 for cancellation to finish, with a continuation instruction. Queue is the
@@ -188,7 +188,7 @@ Adapter mappings, same Station event:
 | --- | --- |
 | Claude | `Query.streamInput` (additive). Claude reads it at its next tool-round boundary. A command or subagent that has blocked the turn for 3 seconds while the steer is unread is moved to the background with the SDK's `backgroundTasks`, so the round ends; the work goes on and reports back when it finishes ([claude-steer-background](../../src-server/providers/adapters/claude-steer-background.ts)) |
 | Codex | app-server `turn/steer` `{ threadId, input, expectedTurnId }` (additive; does not emit a Codex `turn/started`) |
-| Copilot SDK (preview) | SDK `send({ mode: 'immediate' })`, which joins the running turn (`steerTurn`) |
+| Copilot SDK | SDK `send({ mode: 'immediate' })`, which joins the running turn (`steerTurn`) |
 | Any ACP declaring a native method | The declared ACP extension **method** (`_session/steer` or `_x.ai/interject`) named in its `initialize` capability `_meta` `extensionMethods` list |
 | Kiro | ACP extension **method** `_session/steer` (additive; not a notification). Kiro does not declare it; matched on its handshake's `agentInfo.name` `Kiro CLI Agent` or its `_meta.kiro` capability namespace, never on the command |
 | Grok | ACP extension **method** `_x.ai/interject` (then `x.ai/interject`), undeclared; matched on the handshake's `_meta.grokShell` flag. `_x.ai/queue/changed` is the engine's prompt **queue**, host→agent interject is steer. |
@@ -203,7 +203,7 @@ The pending-message section starts collapsed. Expanding it reveals each mode,
 status and its explicit Send now action. Send remains separate from Stop. The
 Send-mode picker defaults to Queue for every engine (#5194); Steer is an
 explicit choice, additive on engines whose matrix declares native steering
-(Claude Code, Codex, Muse and the GitHub Copilot (SDK) preview engine). Other
+(Claude Code, Codex, Muse and the GitHub Copilot (SDK) engine). Other
 engines hold steering until a supported safe boundary can be proven, and
 currently wait for turn completion. Send now explicitly overrides
 that waiting, stopping immediately and sending after a settled receipt.

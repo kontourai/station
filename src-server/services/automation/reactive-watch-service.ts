@@ -377,7 +377,7 @@ export interface ReactiveWatchServiceOptions {
   /** SQLite file path or `:memory:`. */
   dbPath: string;
   /**
-   * Live Feature Preview selector (`github-automation-actions`). When
+   * The default-off `githubAutomationTasks` setting, read live. When
    * provided and disabled, events and pending wake flushes are ignored and
    * queued inbox wakes are refused at placement.
    */
@@ -456,7 +456,7 @@ export class ReactiveWatchService {
 
   /**
    * Placement guard for `ThreadInboxDelivery`: refuses queued `reactive-watch:`
-   * entries when the preview is turned off or the watch no longer belongs to
+   * entries when the setting is turned off or the watch no longer belongs to
    * that conversation.
    */
   placementRefusal(input: {
@@ -468,9 +468,8 @@ export class ReactiveWatchService {
     }
     if (!this.isEnabled()) {
       return {
-        reasonCode: 'feature_preview_disabled',
-        reason:
-          'Enable GitHub automation Tasks in Settings → Advanced → Feature previews.',
+        reasonCode: 'setting_disabled',
+        reason: 'Turn on GitHub automation Tasks in Settings → Agent runs.',
       };
     }
     if (this.closed) {

@@ -85,6 +85,11 @@ export const HTML_REPLY_LIMITS = {
   choicesBytes: 2048,
 } as const;
 
+/**
+ * The retired Visual reply actions preview (graduated 2026-12-21). Its
+ * catalog entry now always reads on; a client checks it on the reply's own
+ * Station, so an older Station that still has the switch answers for itself.
+ */
 export const HTML_REPLY_CHOICES_PREVIEW_ID = 'html-reply-choices';
 
 function isChoiceText(value: unknown, maxBytes: number): value is string {

@@ -71,10 +71,7 @@ for (const durable of [true]) {
     const failures: unknown[] = [];
     const forwarded: string[] = [];
     owner.configure({
-      preview: {
-        select: (branches) =>
-          durable ? branches.enabled() : branches.disabled(),
-      },
+      enabled: () => durable,
       failed: (error) => failures.push(error),
       onWire: async (_input, _turn, wire) => {
         forwarded.push(wire);
@@ -219,7 +216,7 @@ it('a detached durable turn retains its approval requester, workspace and native
   const owner = stationAgentRuntimeOwner(home);
   const failures: unknown[] = [];
   owner.configure({
-    preview: { select: (branches) => branches.enabled() },
+    enabled: () => true,
     failed: (error) => failures.push(error),
   });
   cleanup.push(() => owner.pause());
@@ -442,7 +439,7 @@ it.each([65_536, 1_048_576, 1_048_573])(
     const owner = stationAgentRuntimeOwner(home);
     const failures: unknown[] = [];
     owner.configure({
-      preview: { select: (branches) => branches.enabled() },
+      enabled: () => true,
       failed: (error) => failures.push(error),
     });
     cleanup.push(() => owner.pause());

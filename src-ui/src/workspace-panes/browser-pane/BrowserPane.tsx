@@ -413,7 +413,6 @@ export default function BrowserPane({
     [apiBase, transport],
   );
   const queryClient = useQueryClient();
-  const visibility = useSurfaceVisibilityFlags();
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [browserFocused, setBrowserFocused] = useState(false);
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -594,10 +593,7 @@ export default function BrowserPane({
           onChange={onTabsChange}
           readOnly={access.data.canDrive === false}
           browserFocused={browserFocused}
-          experienceEnabled={
-            access.data.experiencePreviewEnabled === true &&
-            visibility.has('browser-experience')
-          }
+          experienceEnabled={access.data.experiencePreviewEnabled === true}
         />
       ) : null}
       <BrowserSessionPane
@@ -610,10 +606,7 @@ export default function BrowserPane({
         browserSessionId={target.browserSessionId}
         canDrive={access.data.canDrive !== false}
         browserFocused={browserFocused}
-        experienceEnabled={
-          access.data.experiencePreviewEnabled === true &&
-          visibility.has('browser-experience')
-        }
+        experienceEnabled={access.data.experiencePreviewEnabled === true}
         access={access.data}
         requestScope={requestScope}
         onAttach={onAttach}
@@ -935,7 +928,6 @@ function BrowserSessionPane({
   >('none');
   const [addressFocused, setAddressFocused] = useState(false);
   const flags = useSurfaceVisibilityFlags();
-  const artifactsEnabled = flags.has('browser-artifacts');
   const paneRef = useRef<HTMLDivElement>(null);
   const addressRef = useRef<HTMLInputElement>(null);
   const shortcutStore = useOptionalKeyboardShortcuts();
@@ -1209,7 +1201,7 @@ function BrowserSessionPane({
     api,
     browserSessionId,
     generation,
-    live && artifactsEnabled && generation !== undefined,
+    live && generation !== undefined,
   );
   const consoleState = useBrowserConsole({
     apiBase,
@@ -1290,11 +1282,6 @@ function BrowserSessionPane({
       view: 'advanced',
       highlight: 'browser-project-settings',
       project: projectSlug,
-    });
-  const openCaptureSetup = () =>
-    navigationStore.navigate('/settings', {
-      view: 'advanced',
-      highlight: 'feature-previews',
     });
   const changeZoom = (direction: -1 | 0 | 1) => {
     if (!canDriveLive || zoom.isPending) return;
@@ -1504,7 +1491,7 @@ function BrowserSessionPane({
         [],
         'Annotate Browser page',
         !canAnnotate,
-        artifactsEnabled,
+        true,
       ],
       [
         'record',
@@ -1513,7 +1500,7 @@ function BrowserSessionPane({
         [],
         recording.active ? 'Stop Browser recording' : 'Record Browser',
         !canToggleRecording,
-        artifactsEnabled,
+        true,
       ],
       ['console', 'console', '', [], 'Toggle Browser console', !live, true],
       [
@@ -1523,7 +1510,7 @@ function BrowserSessionPane({
         [],
         'Toggle Browser network requests',
         !live,
-        artifactsEnabled,
+        true,
       ],
       ['float', 'float', '', [], 'Float Browser over chat', !canFloat],
       [
@@ -1555,9 +1542,9 @@ function BrowserSessionPane({
         true,
       ],
     ];
-    // Keyed shortcuts register always but act only under the experience
-    // preview (Screenshot always); a command registers only when its gate is
-    // on, defaulting to the experience preview.
+    // Keyed shortcuts register always but act only where this Station serves
+    // Browser zoom and control (Screenshot always); a command registers only
+    // when its gate is on, defaulting to that.
     const releases = definitions
       .filter(
         ([id, , key, , , , gate]) =>
@@ -1586,7 +1573,6 @@ function BrowserSessionPane({
     shortcutStore,
     browserFocused,
     experienceEnabled,
-    artifactsEnabled,
     canAnnotate,
     canToggleRecording,
     canFloat,
@@ -1744,9 +1730,7 @@ function BrowserSessionPane({
         pageAtTop
         readOnly={!canDrive}
         visualAssistance={
-          artifactsEnabled && flags.has('visual-assistance')
-            ? { projectSlug }
-            : undefined
+          flags.has('visual-assistance') ? { projectSlug } : undefined
         }
         agentActionsEnabled={experienceEnabled}
         onControlState={setControl}
@@ -1831,49 +1815,25 @@ function BrowserSessionPane({
       disabled: !live || screenshot.isPending,
       onSelect: () => screenshot.mutate(),
     },
-    ...(artifactsEnabled
-      ? [
-          {
-            kind: 'action' as const,
-            id: 'annotate',
-            label: 'Annotate',
-            glyph: <EditGlyph />,
-            disabled: !canAnnotate,
-            onSelect: () => setAnnotating(true),
-          },
-          {
-            kind: 'action' as const,
-            id: 'record',
-            label: recording.active ? 'Stop recording' : 'Record',
-            glyph: <RecordGlyph />,
-            disabled: !canToggleRecording,
-            onSelect: recording.toggle,
-          },
-        ]
-      : [
-          {
-            kind: 'action' as const,
-            id: 'annotation-setup',
-            label: 'Set up annotation…',
-            glyph: <EditGlyph />,
-            hint: 'Browser artifacts',
-            onSelect: openCaptureSetup,
-          },
-          {
-            kind: 'action' as const,
-            id: 'recording-setup',
-            label: 'Set up recording…',
-            glyph: <RecordGlyph />,
-            hint: 'Browser artifacts',
-            onSelect: openCaptureSetup,
-          },
-        ]),
+    {
+      kind: 'action' as const,
+      id: 'annotate',
+      label: 'Annotate',
+      glyph: <EditGlyph />,
+      disabled: !canAnnotate,
+      onSelect: () => setAnnotating(true),
+    },
+    {
+      kind: 'action' as const,
+      id: 'record',
+      label: recording.active ? 'Stop recording' : 'Record',
+      glyph: <RecordGlyph />,
+      disabled: !canToggleRecording,
+      onSelect: recording.toggle,
+    },
   ];
   const nativeSite = useNativeProjectBrowser({
-    enabled:
-      flags.has('native-project-browser') &&
-      !session.isError &&
-      !session.isPlaceholderData,
+    enabled: !session.isError && !session.isPlaceholderData,
     access,
     session: record,
     scope: requestScope,
@@ -1997,18 +1957,14 @@ function BrowserSessionPane({
       disabled: !live,
       onSelect: () => togglePanel('console'),
     },
-    ...(artifactsEnabled
-      ? [
-          {
-            kind: 'action' as const,
-            id: 'network',
-            label: panel === 'network' ? 'Hide network' : 'Network',
-            glyph: <GlobeGlyph />,
-            disabled: !live,
-            onSelect: () => togglePanel('network'),
-          },
-        ]
-      : []),
+    {
+      kind: 'action' as const,
+      id: 'network',
+      label: panel === 'network' ? 'Hide network' : 'Network',
+      glyph: <GlobeGlyph />,
+      disabled: !live,
+      onSelect: () => togglePanel('network'),
+    },
     { kind: 'heading', id: 'session', label: 'Session' },
     ...(experienceEnabled
       ? [
@@ -2251,7 +2207,7 @@ function BrowserSessionPane({
       {panel === 'console' ? (
         <BrowserConsoleDrawer read={consoleState.read} live={live} />
       ) : null}
-      {panel === 'network' && artifactsEnabled ? (
+      {panel === 'network' ? (
         <BrowserNetworkDrawer
           api={api}
           apiBase={apiBase}
@@ -2298,7 +2254,7 @@ function BrowserSessionPane({
         record &&
         generation !== undefined ? (
           <BrowserAnnotationFlow
-            feedbackEnabled={artifactsEnabled && flags.has('draft-references')}
+            feedbackEnabled
             key={`${browserSessionId}:${generation}:${record.url}:${record.viewport.width}:${record.viewport.height}:${record.zoomFactor ?? 1}`}
             stageRef={stageRef}
             record={record}
@@ -2315,14 +2271,13 @@ function BrowserSessionPane({
         ) : null}
         {notice ||
         shot ||
-        (artifactsEnabled && (recording.phase !== 'idle' || recording.error)) ||
+        recording.phase !== 'idle' ||
+        recording.error ||
         (newDialog && !isDismissed(newDialog)) ? (
           // Laid over the live view, never above it: a notice appearing must
           // not move the canvas under someone's pointer.
           <div className="browser-pane__notices">
-            {artifactsEnabled ? (
-              <BrowserRecordingStatus recording={recording} />
-            ) : null}
+            <BrowserRecordingStatus recording={recording} />
             {notice ? (
               <div className="browser-pane__overlay-notice">
                 <p className="browser-pane__notice" role="alert">
@@ -2341,65 +2296,59 @@ function BrowserSessionPane({
               <BrowserScreenshot
                 shot={shot}
                 onDismiss={() => setShot(null)}
-                onAttach={
-                  artifactsEnabled
-                    ? () => {
-                        void Promise.resolve()
-                          .then(async () => {
-                            const attach = attachFiles();
-                            const provenance = shot.provenance;
-                            if (!provenance)
-                              throw new Error(
-                                'Screenshot provenance is unavailable.',
-                              );
-                            const current = await api.sessionSummary(
-                              provenance.browserSessionId,
-                            );
-                            if (
-                              current.state !== 'live' ||
-                              current.generation !== provenance.generation ||
-                              current.url !== provenance.url
-                            )
-                              throw new StationUiError(
-                                'The browser changed before the screenshot could be attached.',
-                              );
-                            return attach([
-                              new File(
-                                [shot.blob],
-                                `browser-screenshot.${shot.blob.type === 'image/jpeg' ? 'jpg' : 'png'}`,
-                                { type: shot.blob.type },
-                              ),
-                              new File(
-                                [
-                                  JSON.stringify(
-                                    {
-                                      kind: 'browser-screenshot',
-                                      observedAt: shot.takenAt.toISOString(),
-                                      browserSessionId:
-                                        provenance.browserSessionId,
-                                      generation: provenance.generation,
-                                      untrustedPageContent: {
-                                        notice: BROWSER_PAGE_CONTENT_NOTICE,
-                                        url: provenance.url,
-                                      },
-                                    },
-                                    null,
-                                    2,
-                                  ),
-                                ],
-                                'browser-screenshot.json',
-                                { type: 'application/json' },
-                              ),
-                            ]);
-                          })
-                          .then(
-                            () => setShot(null),
-                            (error) =>
-                              setNotice(describeStationFailure(error).body),
-                          );
-                      }
-                    : undefined
-                }
+                onAttach={() => {
+                  void Promise.resolve()
+                    .then(async () => {
+                      const attach = attachFiles();
+                      const provenance = shot.provenance;
+                      if (!provenance)
+                        throw new Error(
+                          'Screenshot provenance is unavailable.',
+                        );
+                      const current = await api.sessionSummary(
+                        provenance.browserSessionId,
+                      );
+                      if (
+                        current.state !== 'live' ||
+                        current.generation !== provenance.generation ||
+                        current.url !== provenance.url
+                      )
+                        throw new StationUiError(
+                          'The browser changed before the screenshot could be attached.',
+                        );
+                      return attach([
+                        new File(
+                          [shot.blob],
+                          `browser-screenshot.${shot.blob.type === 'image/jpeg' ? 'jpg' : 'png'}`,
+                          { type: shot.blob.type },
+                        ),
+                        new File(
+                          [
+                            JSON.stringify(
+                              {
+                                kind: 'browser-screenshot',
+                                observedAt: shot.takenAt.toISOString(),
+                                browserSessionId: provenance.browserSessionId,
+                                generation: provenance.generation,
+                                untrustedPageContent: {
+                                  notice: BROWSER_PAGE_CONTENT_NOTICE,
+                                  url: provenance.url,
+                                },
+                              },
+                              null,
+                              2,
+                            ),
+                          ],
+                          'browser-screenshot.json',
+                          { type: 'application/json' },
+                        ),
+                      ]);
+                    })
+                    .then(
+                      () => setShot(null),
+                      (error) => setNotice(describeStationFailure(error).body),
+                    );
+                }}
               />
             ) : null}
             {newDialog && !isDismissed(newDialog) ? (

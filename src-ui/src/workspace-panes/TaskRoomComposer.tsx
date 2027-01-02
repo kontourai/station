@@ -48,7 +48,6 @@ import {
   useNavigationOptional,
 } from '../contexts/NavigationContext';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { whenSendingAllowed, whoIsHere } from '../lib/accessDoubt';
@@ -387,7 +386,6 @@ export function TaskRoomComposer({
     taskCreatedAt,
   });
   const [draft, setDraft] = useState('');
-  const flags = useSurfaceVisibilityFlags();
   const [recipient, setRecipient] = useState<{ id: string; name: string }>();
   const [leadingPerson, setLeadingPerson] = useState<string>();
   const [composing, setComposing] = useState(false);
@@ -726,7 +724,6 @@ export function TaskRoomComposer({
     (!startsWithSelectedPerson(draft, leadingPerson) &&
       agentsNamedBy(draft, options.data?.targets)?.agents.length === 1);
   const canInvite =
-    flags.has('task-collaboration') &&
     readable &&
     writable &&
     projectSlug &&
@@ -758,7 +755,6 @@ export function TaskRoomComposer({
     textarea.current?.focus();
   }, [agentIntent, onAgentIntentHandled, writable, locked, recipient, owner]);
   const showReferences =
-    flags.has('draft-references') &&
     readable &&
     writable &&
     !!recipient &&

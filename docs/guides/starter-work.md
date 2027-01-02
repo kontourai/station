@@ -113,9 +113,9 @@ Overview; selecting a work chat opens that conversation. A conversation linked
 to multiple Tasks stays separate. Running counts reflect actual chats, so an
 in-progress Task alone does not add another running item.
 
-Open **Details → Written to the issue** on a Task created from a verified
-GitHub issue with **GitHub Task updates** enabled, or on a Task imported
-with **Jira and Linear**. Each recorded attempt shows its target, time,
+On a personal Station, open **Details → Written to the issue** on a Task
+created from a verified GitHub issue, or on a Task imported with
+**Jira and Linear**. Each recorded attempt shows its target, time,
 outcome and any failure. Retry links point to the original attempt.
 External `gh` commands and unrelated pull request actions leave no entry here.
 
@@ -124,7 +124,6 @@ visible. Run `station doctor` for a local diagnosis.
 
 ### Invite a team
 
-Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
 Open **Conversation → Invite team** in a Task you can read and write. Select
 the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
 Choose up to 12 Agents, or start from a **Saved team**. An Admin, Owner or the
@@ -192,7 +191,7 @@ continuation; retry after that read recovers instead of guessing an owner path.
 
 Home no longer offers first-task, approval inspection, review inspection, or
 scheduled readiness cards. Create Tasks from a Project, inspect approvals in
-Notifications, inspect review evidence in the Project's Review layout, and
+the Inbox, inspect review evidence in the Project's Review layout, and
 manage scheduled jobs in Automations. Task creation remains available even if
 its one-time starter correlation is already bound.
 
@@ -220,7 +219,7 @@ receipt for that evidence.
 
 ## Inspect Approval And Review Evidence
 
-Open approvals in Notifications and review receipts in the Project's Review
+Open approvals in the Inbox and review receipts in the Project's Review
 layout. These replace the retired Home inspection cards. Opening a record does
 not decide an approval or establish that a gate passed. Existing exact-target
 starter bindings remain readable. Exact review links use

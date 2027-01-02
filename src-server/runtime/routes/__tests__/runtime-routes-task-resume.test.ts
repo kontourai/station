@@ -384,30 +384,8 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     };
   }
 
-  test('with the preview off nothing answers and nothing changes', async () => {
-    const e = await setup();
-    const done = await e.doneTask();
-    const bytes = e.graphBytes();
-    const get = await e.asOperator('GET', `/api/tasks/${done.id}/resume`);
-    expect(get).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-    const post = await e.asOperator(
-      'POST',
-      `/api/tasks/${done.id}/resume`,
-      e.body(done),
-    );
-    expect(post).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-    expect(e.graphBytes()).toBe(bytes);
-  });
-
   test('a personal Station checks the current Factory policy on dispatch and resume', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const directory = join(e.homeDir, 'open-factory');
     mkdirSync(directory, { recursive: true });
     const requireReview = (projectId: string) =>
@@ -439,7 +417,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
 
   test('the operator in person resumes, the retry replays, and a dispatch starts a new lead', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const done = await e.doneTask();
     const earlierLead = done.sessionId!;
     expect(done.closeOnMerge).toBe(true);
@@ -560,7 +537,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
 
   test('an agent cannot resume: Station Control names no tool for the route, and the internal token is not the operator', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const done = await e.doneTask();
     const bytes = e.graphBytes();
     const tool = await e.call(
@@ -602,7 +578,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
   // operator in person, so only the route's own witness refuses it.
   test('an operate-tier device that is not the operator in person is refused by the in-person witness', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const done = await e.doneTask();
     const remote = e.pairDevice(
       'orchestration:read orchestration:operate',
@@ -634,7 +609,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
 
   test('a read-only device is refused by scope, and a revoked device learns nothing on replay', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const done = await e.doneTask();
     const bytes = e.graphBytes();
     const readOnly = await e.call(
@@ -685,7 +659,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
 
   test("the owner's phone from elsewhere resumes, and only the history knows that it was the phone", async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const done = await e.doneTask();
     const phone = e.pairDevice(pairingScopePresetString('standard'), 'Phone', {
       atHost: false,
@@ -707,47 +680,10 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
     expect(JSON.stringify(history.json)).not.toContain(phone.device.id);
   });
 
-  // #6294 qualification: the live switch is read per request, so turning the
-  // preview off again withdraws both the confirmation and the write, and
-  // turning it back on finds the same eligible Task unchanged.
-  test('off, on and off again: only the on state answers, and the off states write nothing', async () => {
-    const e = await setup();
-    const done = await e.doneTask();
-    const bytes = e.graphBytes();
-    const path = `/api/tasks/${done.id}/resume`;
-    expect(await e.asOperator('GET', path)).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-
-    await e.featurePreviews.setEnabled('task-resume', true);
-    const on = await e.asOperator('GET', path);
-    expect(on.status, JSON.stringify(on.json)).toBe(200);
-    expect(on.json.data).toMatchObject({ status: 'done', supported: true });
-    expect(on.json.data.refusal).toBeUndefined();
-
-    await e.featurePreviews.setEnabled('task-resume', false);
-    expect(await e.asOperator('GET', path)).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-    expect(await e.asOperator('POST', path, e.body(done))).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-    expect(e.graphBytes()).toBe(bytes);
-
-    await e.featurePreviews.setEnabled('task-resume', true);
-    const resumed = await e.asOperator('POST', path, e.body(done));
-    expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
-    expect(e.taskGraph.readTask(done.id)).toMatchObject({ status: 'ready' });
-  });
-
   // #6294 qualification: the 14-day window measured from `endedAt` at the
   // mounted route, with the server clock on each side of the edge.
   test('the confirmation and the write agree on the 14-day edge: inside at the edge, expired one millisecond later', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const done = await e.doneTask();
     const path = `/api/tasks/${done.id}/resume`;
     const ended = Date.parse(done.endedAt!);
@@ -779,7 +715,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
 
   test('a canceled Task stays ended: the confirmation says why and the write is refused without change', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const canceled = await e.doneTask('canceled');
     expect(canceled).toMatchObject({ status: 'canceled' });
     expect(canceled.endedAt).toBeDefined();
@@ -803,7 +738,6 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
   // deleted Task reaches this route: it answers like refused authority.
   test('an in-progress Task is shown not done and refused; an unknown Task learns nothing', async () => {
     const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
     const { task } = await e.taskGraph
       .by(TEST_AUTHOR)
       .createTaskForWorkItem(
@@ -854,51 +788,5 @@ describe('POST /api/tasks/:taskId/resume through the runtime composition', () =>
       json: { code: 'task_resume_not_permitted' },
     });
     expect(e.graphBytes()).toBe(bytes);
-  });
-
-  // The route admits a request on the live switch, then waits for the body,
-  // the Task's worktree custody and the store lock. A switch turned off in
-  // that wait must still refuse: the write and a replay's disclosure read
-  // the preview again under the lock.
-  test('turning the preview off after the route admits a request refuses the write and the replay', async () => {
-    const e = await setup();
-    await e.featurePreviews.setEnabled('task-resume', true);
-    const done = await e.doneTask();
-    const path = `/api/tasks/${done.id}/resume`;
-    const original = e.taskGraph.resumeTask.bind(e.taskGraph);
-    const switchOffFirst = vi
-      .spyOn(e.taskGraph, 'resumeTask')
-      .mockImplementation(async (input) => {
-        await e.featurePreviews.setEnabled('task-resume', false);
-        return original(input);
-      });
-    const bytes = e.graphBytes();
-    expect(await e.asOperator('POST', path, e.body(done))).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-    expect(switchOffFirst).toHaveBeenCalledTimes(1);
-    expect(e.graphBytes()).toBe(bytes);
-    expect(e.taskGraph.readTask(done.id)).toMatchObject({ status: 'done' });
-
-    switchOffFirst.mockRestore();
-    await e.featurePreviews.setEnabled('task-resume', true);
-    const resumed = await e.asOperator('POST', path, e.body(done));
-    expect(resumed.status, JSON.stringify(resumed.json)).toBe(200);
-    expect(resumed.json.data.replayed).toBe(false);
-
-    const replaySwitchedOff = vi
-      .spyOn(e.taskGraph, 'resumeTask')
-      .mockImplementation(async (input) => {
-        await e.featurePreviews.setEnabled('task-resume', false);
-        return original(input);
-      });
-    const replay = await e.asOperator('POST', path, e.body(done));
-    expect(replay).toMatchObject({
-      status: 404,
-      json: { code: 'task_resume_unavailable' },
-    });
-    expect(replaySwitchedOff).toHaveBeenCalledTimes(1);
-    expect(JSON.stringify(replay.json)).not.toContain('resumedBy');
   });
 });
