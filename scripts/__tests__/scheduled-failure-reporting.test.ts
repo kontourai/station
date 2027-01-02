@@ -844,6 +844,10 @@ describe('scheduled workflow failure reporting', () => {
     );
     expect(fake.issues).toHaveLength(2);
     const packagedTracker = fake.issues[1];
+    expect(tracker.title).toBe(`Main pipeline red: ${name}`);
+    expect(packagedTracker.title).toBe(
+      `Main pipeline red: ${name} (packaged start)`,
+    );
     expect(tracker.body).toContain('macos (keychain)');
     expect(packagedTracker.body).toContain('packaged-start');
     fake.setRun({
