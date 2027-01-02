@@ -3,7 +3,6 @@ import {
   useUpdateFeaturePreviewMutation,
 } from '@kontourai/station-sdk';
 import { useRef, useState } from 'react';
-import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { SettledOutcome } from '../../components/SettledOutcome';
 import {
@@ -28,11 +27,10 @@ import { SettingsSection } from './SettingsSection';
  * read that shows the setting this switch asked for confirms it. Saved shows
  * only while the switch itself shows the saved value.
  */
-export function PreviewRow({
+function PreviewRow({
   preview,
   title,
   matches,
-  enableLabel,
   readPreviews,
 }: {
   preview: {
@@ -44,7 +42,6 @@ export function PreviewRow({
   };
   title: string;
   matches: boolean;
-  enableLabel?: string;
   readPreviews: () => Promise<{
     isError: boolean;
     data?: ReadonlyArray<{ id: string; enabled: boolean }>;
@@ -107,24 +104,13 @@ export function PreviewRow({
         )
       }
       control={
-        enableLabel ? (
-          <Button
-            disabled={save.pending || preview.enabled || Boolean(unavailable)}
-            onClick={() => void save.run(true)}
-          >
-            {enableLabel}
-          </Button>
-        ) : (
-          <Toggle
-            checked={preview.enabled}
-            disabled={
-              save.pending || (Boolean(unavailable) && !preview.enabled)
-            }
-            describedBy={reasonId}
-            label={`Enable ${preview.label}`}
-            onChange={(enabled) => void save.run(enabled)}
-          />
-        )
+        <Toggle
+          checked={preview.enabled}
+          disabled={save.pending || (Boolean(unavailable) && !preview.enabled)}
+          describedBy={reasonId}
+          label={`Enable ${preview.label}`}
+          onChange={(enabled) => void save.run(enabled)}
+        />
       }
     />
   );
