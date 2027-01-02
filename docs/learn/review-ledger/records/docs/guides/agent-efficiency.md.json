@@ -82,7 +82,9 @@
 
     "src-server/services/orchestration/project-supervision.ts",
 
-    "src-server/services/orchestration/__tests__/task-question-wake.test.ts"
+    "src-server/services/orchestration/__tests__/task-question-wake.test.ts",
+
+    "src-ui/src/views/learning-review/LearningReviewPanel.tsx"
   ],
 
   "checks": [

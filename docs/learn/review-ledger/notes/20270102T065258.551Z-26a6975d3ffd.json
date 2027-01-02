@@ -1,0 +1,239 @@
+{
+  "revision": "31345f58ee8a329054bddcec791d916f168313fe",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the SQLite index description against the shared chunking rule and its callers. A long pasted chat line can be searched until the chat changes. Memory claims keep their original single line, including when a rebuild races with deletion. The partition, read checks and permission rules still apply.","inputs":["docs/architecture/modules/knowledge.md","src-server/knowledge-index/automatic-index.ts","src-server/knowledge-index/sqlite-vec-index-provider.ts","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/knowledge-index/index-chunks.ts","src-server/knowledge-index/__tests__/conversation-root-index.test.ts","src-server/knowledge-store/__tests__/memory-deletion.test.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the expanded learning review with synthetic owner data and the merged guide. The reason belongs only to the selected decision. Earlier comparison captures predate that row, and the published lesson omits the reason.","inputs":["docs/guides/agent-efficiency.md","src-ui/src/views/learning-review/LearningReviewPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the merged reference. Only readable Projects contribute to status and search. The named outside destination requires consent by the owner in person, and the selected decision alone can show a private reason. Personal Board authoring stays removed.","inputs":["docs/reference/api.md","src-server/routes/knowledge/knowledge-index-routes.ts","src-server/routes/system/config.ts","src-server/services/knowledge/knowledge-storage.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/routes/knowledge/knowledge-cross-project.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"The global Knowledge router now comes directly from its factory so the route scan sees only the two global endpoints. Checked that the mount paths, middleware order, Project router and sign-in wiring stay the same. The operator screenshots still describe the same sign-in steps.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The personal and hosted sign-in fixture now shuts down the runtime and checks that only a personal host detaches the search listener. Its assertions about credentials, passkeys and the consent listener remain in place.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The personal and hosted sign-in fixture now shuts down the runtime and checks that only a personal host detaches the search listener. Its assertions about credentials, passkeys and the consent listener remain in place.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-device-pairing-wiring.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the global Knowledge endpoints against the family rules. Status retains read access and search retains operate access. Both filter Projects for the caller. The new declarations leave all other grants unchanged.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The status response uses the shared operator check for canChange. It still requires an owner acting in person, and reports only Projects this caller may read.","inputs":["src-server/routes/knowledge/knowledge-cross-project.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Past chat search consent and withdrawal still require the owner in person. The shared check rejects a mixed update before applying any setting. No saved keys, defaults or other authority checks changed.","inputs":["src-server/routes/system/config.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Automatic updates and their two freshness checks use the same chat splitter. A long pasted line can span several model requests. Destination consent, withdrawal and the scheduling limits stay the same.","inputs":["src-server/knowledge-index/automatic-index.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Automatic updates and their two freshness checks use the same chat splitter. A long pasted line can span several model requests. Destination consent, withdrawal and the scheduling limits stay the same.","inputs":["src-server/knowledge-index/automatic-index.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Automatic updates and their two freshness checks use the same chat splitter. A long pasted line can span several model requests. Destination consent, withdrawal and the scheduling limits stay the same.","inputs":["src-server/knowledge-index/automatic-index.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Rebuilds now split long lines only for the built-in past chat root. A single-line memory claim remains one record in the derived index. Removal still clears the indexed text while keeping other claims.","inputs":["src-server/knowledge-index/sqlite-vec-index-provider.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Rebuilds now split long lines only for the built-in past chat root. A single-line memory claim remains one record in the derived index. Removal still clears the indexed text while keeping other claims.","inputs":["src-server/knowledge-index/sqlite-vec-index-provider.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Rebuilds now split long lines only for the built-in past chat root. A single-line memory claim remains one record in the derived index. Removal still clears the indexed text while keeping other claims.","inputs":["src-server/knowledge-index/sqlite-vec-index-provider.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Rebuilds now split long lines only for the built-in past chat root. A single-line memory claim remains one record in the derived index. Removal still clears the indexed text while keeping other claims.","inputs":["src-server/knowledge-index/sqlite-vec-index-provider.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"Rebuilds now split long lines only for the built-in past chat root. A single-line memory claim remains one record in the derived index. Removal still clears the indexed text while keeping other claims.","inputs":["src-server/knowledge-index/sqlite-vec-index-provider.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Rebuilds now split long lines only for the built-in past chat root. A single-line memory claim remains one record in the derived index. Removal still clears the indexed text while keeping other claims.","inputs":["src-server/knowledge-index/sqlite-vec-index-provider.ts"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"examples/meeting-notes/README.md","note":"The final search check uses the same chunks as the writer and drops excerpts no longer present in the current record. Caller permissions and the returned fields stay the same for chat and file stores.","inputs":["src-server/routes/knowledge/knowledge-index-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Project and store readers. Documents retain the original paragraph and line boundaries. Only conversation indexing opts into splitting a long pasted line.","inputs":["src-server/services/knowledge/knowledge-storage.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Project and store readers. Documents retain the original paragraph and line boundaries. Only conversation indexing opts into splitting a long pasted line.","inputs":["src-server/services/knowledge/knowledge-storage.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the two new scope assertions. They cover only global Knowledge status and search, without changing the grants for MCP Apps or attachments.","inputs":["src-server/security/__tests__/pairing-route-scopes.test.ts"]}
+  ]
+}
