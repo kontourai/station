@@ -50,7 +50,9 @@ export function registerPluginSafeModeRoutes(
       deps,
       'change plugin recovery settings',
     )(async (c) => {
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req
+        .json<Record<string, unknown> | null>()
+        .catch(() => null);
       if (body?.action === 'leave') {
         deps.recovery.leaveBootSafeMode();
         return c.json({ success: true });

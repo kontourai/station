@@ -9226,10 +9226,10 @@ device's owner standing ends the stream.
 
 ### Scheduler Webhook Receiver
 
-`POST /scheduler/webhook` accepts JSON and broadcasts it through SchedulerService,
-returning `{success: true}`. Invalid JSON returns 400. This is an authenticated
-route under the scheduler policy, not a public arbitrary-event ingress or an
-instruction to execute a job.
+`POST /scheduler/webhook` accepts a JSON object describing a scheduler event.
+SchedulerService broadcasts the object and returns `{success: true}`. Invalid
+JSON, arrays, scalars and `null` return 400 without a broadcast. The scheduler
+policy requires authentication. Receiving an event does not execute a job.
 
 ### List Scheduled Jobs
 

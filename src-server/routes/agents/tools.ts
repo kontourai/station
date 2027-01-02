@@ -901,6 +901,8 @@ export function createToolRoutes(
       const denied = await refusal();
       if (denied) return denied;
 
+      // Hono restores the middleware's route match before the stream is read.
+      const serverId = param(c, 'id');
       const disconnected = new AbortController();
       const signal = AbortSignal.any([
         c.req.raw.signal,
@@ -952,7 +954,7 @@ export function createToolRoutes(
         let ended = false;
         try {
           await mcpService.readMCPEventStream(
-            param(c, 'id'),
+            serverId,
             parsed.data,
             async (frame, assertCurrent) => {
               signal.throwIfAborted();

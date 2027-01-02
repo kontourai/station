@@ -184,6 +184,23 @@ describe('Scheduler Routes', () => {
     },
   );
 
+  test('only broadcasts scheduler webhook objects', async () => {
+    const { app, svc } = setup();
+    const post = (event: unknown) =>
+      app.request('/webhook', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(event),
+      });
+    for (const event of [null, [], 'unstructured']) {
+      expect((await post(event)).status).toBe(400);
+    }
+    expect(svc.broadcast).not.toHaveBeenCalled();
+    const event = { type: 'job.updated', name: 'daily-report' };
+    expect((await post(event)).status).toBe(200);
+    expect(svc.broadcast).toHaveBeenCalledExactlyOnceWith(event);
+  });
+
   test('hosted mode suppresses the entire unbound scheduler read, SSE, webhook, and mutation surface', async () => {
     const { app, svc } = setup(true);
     const requests = [

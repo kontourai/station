@@ -210,7 +210,9 @@ export function registerConsentNativeRoutes(
         403,
       );
     }
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req
+      .json<Record<string, unknown> | null>()
+      .catch(() => null);
     const decision: ConsentDecision | null =
       body?.decision === 'approve'
         ? 'approved'

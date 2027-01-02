@@ -420,6 +420,16 @@ export function configureRuntimeHttp({
     if (err instanceof PrincipalUnresolvedError) {
       return c.json({ success: false, error: { code: 'forbidden' } }, 403);
     }
+    // Hono 5 wraps foreign throws and copies a thrown string into the error
+    // message. Keep that text out of auth classification and durable logs.
+    const cause = Object.getOwnPropertyDescriptor(err, 'cause');
+    if (
+      cause &&
+      'value' in cause &&
+      !(cause.value instanceof Error) &&
+      err.message === (typeof cause.value === 'string' ? cause.value : '')
+    )
+      return unexpectedRuntimeErrorResponse(c, logger, cause.value);
     const authMessage = allowlistedAuthClientMessage(err);
     if (authMessage) {
       return c.json({ success: false, error: authMessage }, 401);
@@ -427,9 +437,7 @@ export function configureRuntimeHttp({
     return unexpectedRuntimeErrorResponse(c, logger, err);
   });
 
-  // Register before every other runtime middleware and all later route mounts.
-  // Hono's `onError` only accepts `Error`, but JavaScript permits throwing any
-  // value. This is the outermost containment boundary for those foreign throws.
+  // Last resort if a downstream error handler itself throws.
   app.use('*', async (c, next) => {
     try {
       await next();

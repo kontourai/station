@@ -1,0 +1,251 @@
+{
+  "revision": "10257759f338877594bb43f8abd69dd38c92a126",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the scheduler webhook and its SSE broadcaster. The receiver now requires a JSON object and returns 400 before broadcasting any other shape. The remaining changes keep tool stream IDs, request validation, sign-in checks, error redaction and work pagination consistent with their documented contracts.","inputs":["docs/reference/api.md","src-server/routes/agents/tools.ts","src-server/routes/chat/conversations.ts","src-server/routes/operations/scheduler.ts","src-server/routes/operations/usage-telemetry-disclosure.ts","src-server/routes/plugins/plugin-home-role-routes.ts","src-server/routes/plugins/plugin-host-approval-routes.ts","src-server/runtime/bootstrap/runtime-http.ts","src-server/runtime/consent/consent-listener.ts","src-server/services/projects/project-work-facts.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the scheduler webhook body contract changed. The cited Task, terminal, integration and project interfaces are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the scheduler webhook body contract changed. The cited Task, terminal, integration and project interfaces are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the scheduler webhook body contract changed. The cited Task, terminal, integration and project interfaces are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Hono 5.0.6 serves the existing route factories. This manifest change leaves engine selection, provider packages, SDK exports and Conduit operations unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Hono 5.0.6 serves the existing route factories. This manifest change leaves engine selection, provider packages, SDK exports and Conduit operations unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Hono 5.0.6 serves the existing route factories. This manifest change leaves engine selection, provider packages, SDK exports and Conduit operations unchanged.","inputs":["package.json"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"The broker now uses Hono 5.0.6. The broker entry point, route names, source checks, storage and deployment commands remain the same.","inputs":["packages/telemetry-broker/package.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Hono 5.0.6 adds a router for the existing server and broker. The historical 4.13.28 fix remains recorded and the nested dependency still uses it. Neither package adds a data recipient or a telemetry purpose.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Hono 5.0.6 adds a router for the existing server and broker. The historical 4.13.28 fix remains recorded and the nested dependency still uses it. Neither package adds a data recipient or a telemetry purpose.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Hono 5.0.6 adds a router for the existing server and broker. The historical 4.13.28 fix remains recorded and the nested dependency still uses it. Neither package adds a data recipient or a telemetry purpose.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Both direct node-server 2.2.0 adapters now resolve Hono 5.0.6. The nested 2.1.11 adapter retains 4.13.28. The consuming routes send no additional data and have the same consent boundaries.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Both direct node-server 2.2.0 adapters now resolve Hono 5.0.6. The nested 2.1.11 adapter retains 4.13.28. The consuming routes send no additional data and have the same consent boundaries.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Both direct node-server 2.2.0 adapters now resolve Hono 5.0.6. The nested 2.1.11 adapter retains 4.13.28. The consuming routes send no additional data and have the same consent boundaries.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The fixture types the same public proof nonce. Its example data, UI and navigation are unchanged. This source review preserves the dated captures without claiming a new browser run.","inputs":["src-server/__test-utils__/operator-session-browser-fixture.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The event stream captures the requested server ID before middleware unwinds. The same server, cursor and access checks still govern each read. MCP UI descriptions, tool invocation and example setup are unchanged.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The event stream captures the requested server ID before middleware unwinds. The same server, cursor and access checks still govern each read. MCP UI descriptions, tool invocation and example setup are unchanged.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The event stream captures the requested server ID before middleware unwinds. The same server, cursor and access checks still govern each read. MCP UI descriptions, tool invocation and example setup are unchanged.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The event stream captures the requested server ID before middleware unwinds. The same server, cursor and access checks still govern each read. MCP UI descriptions, tool invocation and example setup are unchanged.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The event stream captures the requested server ID before middleware unwinds. The same server, cursor and access checks still govern each read. MCP UI descriptions, tool invocation and example setup are unchanged.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The existing timestamp validation now checks for the updatedAt field before reading it. Missing or non-string timestamps still fail, and chat visibility and onboarding remain unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The existing timestamp validation now checks for the updatedAt field before reading it. Missing or non-string timestamps still fail, and chat visibility and onboarding remain unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked native consent admission, nonce and decision parsing. The Hono JSON type retains the existing runtime checks and grants no new authority to a browser or paired device.","inputs":["src-server/routes/consent/consent-native-routes.ts"]},
+
+    {"path":"docs/README.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/glossary.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Device query validation still requires one value per allowed key and now handles Hono’s optional array type. The available tools, host adapters, browser transport, SSE and device workflows are unchanged.","inputs":["src-server/routes/device-tools.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the authenticated provider webhook against the object-based scheduler service. Non-object JSON now fails before broadcast. Job creation, scheduling, hosting restrictions and execution are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the authenticated provider webhook against the object-based scheduler service. Non-object JSON now fails before broadcast. Job creation, scheduling, hosting restrictions and execution are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked the authenticated provider webhook against the object-based scheduler service. Non-object JSON now fails before broadcast. Job creation, scheduling, hosting restrictions and execution are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the static type of the analytics action body changed. Policy, enrollment, withdrawal and erase still follow the same action and consent checks.","inputs":["src-server/routes/operations/usage-telemetry-disclosure.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the static type of the analytics action body changed. Policy, enrollment, withdrawal and erase still follow the same action and consent checks.","inputs":["src-server/routes/operations/usage-telemetry-disclosure.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The request keeps both plugin and pane names untrusted until the existing string and target checks. The plugin role and distribution contracts are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The request keeps both plugin and pane names untrusted until the existing string and target checks. The plugin role and distribution contracts are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The request keeps both plugin and pane names untrusted until the existing string and target checks. The plugin role and distribution contracts are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"The request keeps both plugin and pane names untrusted until the existing string and target checks. The plugin role and distribution contracts are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The request keeps both plugin and pane names untrusted until the existing string and target checks. The plugin role and distribution contracts are unchanged.","inputs":["src-server/routes/plugins/plugin-home-role-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Approval still checks the plugin name, normalizes permissions and derives the runtime target. Typing the incoming JSON changes no host trust decision.","inputs":["src-server/routes/plugins/plugin-host-approval-routes.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Approval still checks the plugin name, normalizes permissions and derives the runtime target. Typing the incoming JSON changes no host trust decision.","inputs":["src-server/routes/plugins/plugin-host-approval-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Approval still checks the plugin name, normalizes permissions and derives the runtime target. Typing the incoming JSON changes no host trust decision.","inputs":["src-server/routes/plugins/plugin-host-approval-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The same operator gate, leave action, name and enabled flag checks govern recovery. Typing the body does not change the plugin UI or browser admission.","inputs":["src-server/routes/plugins/plugin-safe-mode-routes.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The same operator gate, leave action, name and enabled flag checks govern recovery. Typing the body does not change the plugin UI or browser admission.","inputs":["src-server/routes/plugins/plugin-safe-mode-routes.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The same operator gate, leave action, name and enabled flag checks govern recovery. Typing the body does not change the plugin UI or browser admission.","inputs":["src-server/routes/plugins/plugin-safe-mode-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r4a-evidence.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed HTTP composition and callers. Hono wraps non-Error throws. The boundary retains a generic failure and correlation ID without logging the thrown text or treating it as authentication. This leaves ingress, principal checks, CORS, deployment settings, app pages and prior captures unchanged. No new visual evidence is claimed.","inputs":["src-server/runtime/bootstrap/runtime-http.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r2b-evidence.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve-desktop.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve-loopback.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-approve.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-change.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-cors-add.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-cors-remove.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-deny.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-redirect-add.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-redirect-remove.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/learn/media/outside-agent-r2b-revoke.png","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The consent transaction still checks the actor, nonce and match number. Approval requires a verified assertion and denial uses the operator session without an assertion. The consent origin, review screens and recorded browser examples have not changed.","inputs":["src-server/runtime/consent/consent-listener.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Sign-in and sign-out now name their JSON fields for Hono. The nonce check, WebAuthn verification, cookie lifetime and origin gates remain in place. No change to the sign-in page or captured states.","inputs":["src-server/runtime/consent/operator-sign-in-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Sign-in and sign-out now name their JSON fields for Hono. The nonce check, WebAuthn verification, cookie lifetime and origin gates remain in place. No change to the sign-in page or captured states.","inputs":["src-server/runtime/consent/operator-sign-in-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"Sign-in and sign-out now name their JSON fields for Hono. The nonce check, WebAuthn verification, cookie lifetime and origin gates remain in place. No change to the sign-in page or captured states.","inputs":["src-server/runtime/consent/operator-sign-in-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"Sign-in and sign-out now name their JSON fields for Hono. The nonce check, WebAuthn verification, cookie lifetime and origin gates remain in place. No change to the sign-in page or captured states.","inputs":["src-server/runtime/consent/operator-sign-in-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"Sign-in and sign-out now name their JSON fields for Hono. The nonce check, WebAuthn verification, cookie lifetime and origin gates remain in place. No change to the sign-in page or captured states.","inputs":["src-server/runtime/consent/operator-sign-in-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"Sign-in and sign-out now name their JSON fields for Hono. The nonce check, WebAuthn verification, cookie lifetime and origin gates remain in place. No change to the sign-in page or captured states.","inputs":["src-server/runtime/consent/operator-sign-in-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The parser accepts Hono’s optional query entries and still defaults to 25, bounds the limit at 50 and checks the same revision cursor. Its response fields are unchanged.","inputs":["src-server/services/projects/project-work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The parser accepts Hono’s optional query entries and still defaults to 25, bounds the limit at 50 and checks the same revision cursor. Its response fields are unchanged.","inputs":["src-server/services/projects/project-work-facts.ts"]}
+  ]
+}
