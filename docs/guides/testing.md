@@ -1755,9 +1755,16 @@ require accounts, cover private areas or pair Stations stay off public
 runners. Gallery and Android have separate workflows. The public summary
 counts exclusions without listing them.
 
-The product suite runs in three groups. Extended runs separately, and the
-other public suites share a fifth group. At most three free Ubuntu runners
-work at once, after giving waiting pull requests and merge groups priority.
+Three Ubuntu groups run the product suite. Two more run extended and
+the remaining public suites. At most three run at once, after giving
+waiting pull requests and merge groups priority. A final macOS group runs
+the font swaps with Arial and Task review with installed Chrome and a
+private walkthrough output directory. This does not qualify Windows fonts.
+
+The smoke group runs the Brief autosave check and requires the reference
+host mismatch receipt. The Windows benchmark belongs to **Tool: Interactive
+workspace performance**. The live Claude reply requires a separate signed-in
+run and remains unqualified. Both are outside the public case selection.
 Each group has 45 minutes for tests. Missing results, blocked cases and
 failed groups turn the run red. The public report omits test titles,
 errors, traces and machine names.

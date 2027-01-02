@@ -25,7 +25,15 @@ export const groups = [
   'product-3',
   'extended',
   'smoke-live,first-run,starter-clean-install',
+  'macos',
 ];
+
+// These two specs need local Arial and installed Chrome respectively.
+// Keep them behind the same public-file selection as every other spec.
+const macSpecs = new Set([
+  'tests/home-font-swap.spec.ts',
+  'tests/task-review.spec.ts',
+]);
 
 // Long files measured on hosted Ubuntu on 25 December. Estimate unmeasured
 // work from test declarations, with one worker for exclusive files.
@@ -72,6 +80,7 @@ export function journeyPlan(source, readSpec) {
     });
   const totals = [0, 0, 0];
   const shards = new Map();
+  for (const path of macSpecs) shards.set(path, 'macos');
   for (const { path, cost } of product.sort((a, b) => b.cost - a.cost)) {
     const i = totals.indexOf(Math.min(...totals));
     shards.set(path, groups[i]);
@@ -94,6 +103,23 @@ export function suiteCommands(manifest, group) {
     if (!suites.has(bucket)) suites.set(bucket, [`--suite=${bucket}`]);
     suites.get(bucket).push(`--spec=${path}`);
   }
+  // Select before Playwright plans cases. The Windows benchmark has its own
+  // reference host and the live Claude check requires an explicit account.
+  // A renamed opt-in case fails closed as a skip, just like any other skip.
+  const smoke = suites.get('smoke-live');
+  if (
+    smoke?.includes(
+      '--spec=tests/interactive-workspace-performance-bridge.spec.ts',
+    )
+  )
+    smoke.push(
+      '--grep=^(?!.*interactive-workspace-performance-bridge\\.spec\\.ts .* executes isolated real Station targets and aggregates one build receipt$).*',
+    );
+  const extended = suites.get('extended');
+  if (extended?.includes('--spec=tests/task-review.spec.ts'))
+    extended.push(
+      '--grep=^(?!.*task-review\\.spec\\.ts .* live Claude replies through its bound tool with verified commit evidence$).*',
+    );
   return [...suites.values()];
 }
 
@@ -398,7 +424,7 @@ export function assess(env, readSpec = (path) => sourceFile(env.SOURCE, path)) {
       const path = join(
         dir,
         'parts',
-        `journeys-${attempt}-${i}`,
+        `journeys-${attempt}-${groups[i] === 'macos' ? 'macos' : i}`,
         'counts.json',
       );
       if (statSync(path).size > 256 * 1024) return null;
