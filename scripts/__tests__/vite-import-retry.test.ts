@@ -468,6 +468,28 @@ describe('the pieces of a late part', () => {
     expect(asked.slice(before)).toEqual(['preload']);
   });
 
+  it('keeps a loaded outbox usable when another import sharing its files fails', async () => {
+    const { pieces } = parts(['ok', 'a quiet page', 404]);
+    const shared = 'http://station.test/assets/shared.js';
+    await pieces.piece(shared);
+    await pieces.module(async () => ({}), [shared]);
+
+    // The later page preloads, but its import fails. The server no longer
+    // has either file when the turn finishes and the outbox is needed.
+    await pieces.piece(url);
+    const missing = pieces.module(async () => {
+      throw new TypeError('Importing a module script failed.');
+    }, [url, shared]);
+    await Promise.all([
+      expect(missing).rejects.toMatchObject({ refused: true }),
+      vi.runAllTimersAsync(),
+    ]);
+    await Promise.all([
+      expect(pieces.piece(shared)).resolves.toBeUndefined(),
+      vi.runAllTimersAsync(),
+    ]);
+  });
+
   it('asks past a stranger’s answer that the browser kept', async () => {
     const { asked, pieces } = parts([404, 404, 'ok']);
     await expect(pieces.piece(url)).resolves.toBeUndefined();

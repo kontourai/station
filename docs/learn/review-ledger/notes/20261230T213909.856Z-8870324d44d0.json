@@ -1,0 +1,7 @@
+{
+  "revision": "3ea8f4905a9fdcf5ec3411fff2ffb3d72071be1b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed conversation continuity against useActiveChatTranscript, ConversationBody and the server’s memory-exhaustion continuation check. The transcript still uses the last raw error per turn, and restoring Continue still requires the window to identify an eligible memory kill. Mounted Chromium comparisons with missing, denied and eligible facts preserved messages and rendered text. The new hook test covers a live failure after a retry. No change to the documented flow or server contract. No live provider or device verification.","inputs":["src-ui/src/hooks/orchestration/useActiveChatTranscript.ts"]}
+  ]
+}

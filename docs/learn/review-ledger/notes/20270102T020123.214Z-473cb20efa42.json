@@ -1,0 +1,9 @@
+{
+  "revision": "ecc7bcd19914c91dd21bad065632656e4fb8c9b1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The TaskDispatcher and TaskGraph link still points at the owner of pre-reservation resolution, dispatch and recovery. The added wait stays inside that boundary.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated and compared the documentation bundle. The added Task dispatch paragraph describes catalog waiting only. Topic selection, lookup, approval and content delivery are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "path": "examples/task-updates/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Import and preview either Markdown Skill, then edit or replace it without changing Station.",
+
+  "limits": "Preview substitutes supplied text. Live model behavior and tracker delivery remain unverified.",
+
+  "sources": [
+    "examples/task-updates/kontour-milestone.md",
+
+    "examples/task-updates/private-handoff.md",
+
+    "src-server/routes/agents/__tests__/task-update-skills.test.ts",
+
+    "docs/user/skills.md"
+  ],
+
+  "checks": [
+    "Checked both previews, cancellation and the import and replacement route test against the documented workflow."
+  ]
+}

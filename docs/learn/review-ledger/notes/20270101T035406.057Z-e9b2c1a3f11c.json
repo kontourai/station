@@ -1,0 +1,9 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":"docs/guides/documentation-review-ledger.md","note":"Applies the same unpinned internal test-file exemption consistently in history replay so scoped, strict, and sweep freshness modes agree.","inputs":["scripts/lib/review-history.mjs"]},
+
+    {"path":"docs/learn/README.md","note":"Applies the same unpinned internal test-file exemption consistently in history replay so scoped, strict, and sweep freshness modes agree.","inputs":["scripts/lib/review-history.mjs"]}
+  ]
+}

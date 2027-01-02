@@ -1,0 +1,17 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":"AGENTS.md","note":"test:focused now invokes scripts/run-focused-tests.mjs directly, bypassing heavy-check-slot for <=15 explicit test files and acquiring it for >15 files; CLI usage and --maxWorkers=1 --no-file-parallelism remain unchanged.","inputs":["package.json#/scripts/test:focused"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"test:focused now invokes scripts/run-focused-tests.mjs directly, bypassing heavy-check-slot for <=15 explicit test files and acquiring it for >15 files; CLI usage and --maxWorkers=1 --no-file-parallelism remain unchanged.","inputs":["package.json#/scripts/test:focused"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"test:focused now invokes scripts/run-focused-tests.mjs directly, bypassing heavy-check-slot for <=15 explicit test files and acquiring it for >15 files; CLI usage and --maxWorkers=1 --no-file-parallelism remain unchanged.","inputs":["package.json#/scripts/test:focused"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"test:focused now invokes scripts/run-focused-tests.mjs directly, bypassing heavy-check-slot for <=15 explicit test files and acquiring it for >15 files; CLI usage and --maxWorkers=1 --no-file-parallelism remain unchanged.","inputs":["package.json#/scripts/test:focused"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"test:focused now invokes scripts/run-focused-tests.mjs directly, bypassing heavy-check-slot for <=15 explicit test files and acquiring it for >15 files; CLI usage and --maxWorkers=1 --no-file-parallelism remain unchanged.","inputs":["package.json#/scripts/test:focused"]},
+
+    {"path":"docs/reference/contributor-commands.md","note":"test:focused now invokes scripts/run-focused-tests.mjs directly, bypassing heavy-check-slot for <=15 explicit test files and acquiring it for >15 files; CLI usage and --maxWorkers=1 --no-file-parallelism remain unchanged.","inputs":["package.json#/scripts/test:focused"]}
+  ]
+}

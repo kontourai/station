@@ -9,6 +9,10 @@ import {
 } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
+import {
+  backgroundPaint,
+  contrastRatio,
+} from '../../../tests/helpers/color-contrast';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
@@ -354,6 +358,56 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
   }
 }, 30_000);
 
+test('a phone hold selects just that chat even after other chats were selected', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(
+    fixture,
+    [scopeStub],
+    { hasTouch: true, isMobile: true },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await mount(page, true);
+    const cdp = await page.context().newCDPSession(page);
+    const first = chatRow(page);
+    const second = chatRow(page, /\bPlan the next release\b/);
+    const hold = async (row: Locator, other: Locator) => {
+      const box = await row.boundingBox();
+      if (!box) throw new Error('Inbox row did not render');
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      });
+      try {
+        await expectBrowser(row).toHaveAttribute('aria-pressed', 'true');
+        await expectBrowser(other).toHaveAttribute('aria-pressed', 'false');
+      } finally {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      }
+      await expectBrowser(
+        page.getByText('1 selected', { exact: true }),
+      ).toBeVisible();
+    };
+    await hold(first, second);
+    await hold(second, first);
+    await first.tap();
+    await expectBrowser(
+      page.getByText('2 selected', { exact: true }),
+    ).toBeVisible();
+    await hold(first, second);
+    await expectBrowser(first).toHaveAttribute('aria-pressed', 'true');
+    await expectBrowser(second).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => Reflect.get(window, 'opens'))).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 30_000);
+
 test('cold Inbox swipes and popovers retain actions without opening or stopping a conversation', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [
     scopeStub,
@@ -570,6 +624,28 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
           )
           .first()
           .waitFor();
+        if (mobile) {
+          const idle = chatRow(page, /\bPlan the next release\b/);
+          await expectBrowser(idle).toHaveAccessibleName(/\bIdle\b/);
+          const status = idle.getByTestId('inbox-row-status');
+          await expectBrowser(status).toHaveCSS('clip-path', 'inset(50%)');
+          await expectBrowser(status.locator('[data-kind="idle"]')).toHaveCount(
+            1,
+          );
+          const time = idle.locator('.inbox-row__time');
+          await expectBrowser(time).toBeVisible();
+          expect(await contrastRatio(time)).toBeGreaterThanOrEqual(4.5);
+          const panel = page.getByRole('region', {
+            name: 'Chats',
+            exact: true,
+          });
+          expect(await backgroundPaint(idle)).toEqual(
+            await backgroundPaint(panel),
+          );
+          expect(
+            await contrastRatio(idle.locator('.inbox-row__title-text')),
+          ).toBeGreaterThanOrEqual(4.5);
+        }
         await page.screenshot({
           path: resolve(artifacts, `inbox-${width}-${theme}.png`),
           fullPage: true,

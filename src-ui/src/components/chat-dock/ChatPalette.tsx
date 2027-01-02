@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent,
+  memo,
   useId,
   useLayoutEffect,
   useRef,
@@ -31,6 +32,34 @@ type PaletteAction = {
   run: () => void;
 };
 
+type OpenChat = (item: HomeWorkItem, dock: boolean) => void;
+
+const PaletteChatRow = memo(function PaletteChatRow({
+  id,
+  selected,
+  match,
+  onSelect,
+  onOpen,
+  ...row
+}: Omit<
+  React.ComponentProps<typeof WorkspaceChatRow>,
+  'option' | 'onActivate'
+> & {
+  id: string;
+  selected: boolean;
+  match: string;
+  onSelect: (id: string) => void;
+  onOpen: OpenChat;
+}) {
+  return (
+    <WorkspaceChatRow
+      {...row}
+      onActivate={(item) => onOpen(item, false)}
+      option={{ id, selected, match, onHover: () => onSelect(row.item.id) }}
+    />
+  );
+});
+
 export function ChatPalette({
   id,
   anchor,
@@ -61,7 +90,7 @@ export function ChatPalette({
   activeChatSessionId: string | null | undefined;
   now: number;
   workFacts: React.ComponentProps<typeof WorkspaceChatRow>['workFacts'];
-  onOpen: (item: HomeWorkItem, dock: boolean) => void;
+  onOpen: OpenChat;
   onClose: () => void;
   onNewChat: () => void;
   onSearchMessages: () => void;
@@ -92,6 +121,7 @@ export function ChatPalette({
       run: onSearchMessages,
     },
   ];
+  const match = query.trim();
   const rows = groups.flatMap((group) => group.rows);
   const options = [
     ...rows.map(({ item }) => ({
@@ -193,7 +223,7 @@ export function ChatPalette({
               <Empty
                 variant="compact"
                 label={
-                  query.trim()
+                  match
                     ? 'Nothing matches this search'
                     : 'Nothing in this scope'
                 }
@@ -204,24 +234,20 @@ export function ChatPalette({
             {groups.map((group) => (
               <fieldset key={group.key} className="chat-palette__fieldset">
                 <legend className="chat-palette__group">{group.label}</legend>
-                {group.rows.map(({ item, snoozed, sideChatParent }) => {
+                {group.rows.map((row) => {
                   const rowIndex = offset++;
                   return (
-                    <WorkspaceChatRow
-                      key={item.id}
-                      item={item}
-                      snoozed={snoozed}
-                      sideChatParent={sideChatParent}
+                    <PaletteChatRow
+                      key={row.item.id}
+                      {...row}
                       now={now}
                       workFacts={workFacts}
                       activeChatSessionId={activeChatSessionId}
-                      onActivate={(item) => onOpen(item, false)}
-                      option={{
-                        id: optionId(rowIndex),
-                        selected: index === rowIndex,
-                        match: query.trim(),
-                        onHover: () => setSelectedId(item.id),
-                      }}
+                      id={optionId(rowIndex)}
+                      selected={index === rowIndex}
+                      match={match}
+                      onSelect={setSelectedId}
+                      onOpen={onOpen}
                     />
                   );
                 })}

@@ -2555,6 +2555,8 @@ function getInvalidationKeysForRequest(method: string, path: string): string[] {
   // An execution offer lives in AppConfig.contribution; the settings surface
   // (and any other reader of ['config']) must see the change.
   if (path.startsWith('/api/project-contributions/')) keys.push('config');
+  if (method === 'PUT' && /^\/api\/feature-previews\/[^/]+\/?$/.test(path))
+    keys.push('feature-previews');
   if (path.includes('/projects')) keys.push('projects');
   if (
     /^\/api\/tasks(?:\/from-work-item|\/[^/]+\/(?:work-chats|dispatch|children|parent|title|status))?\/?$/.test(

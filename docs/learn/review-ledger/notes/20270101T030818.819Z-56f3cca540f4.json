@@ -1,0 +1,19 @@
+{
+  "revision": "971a0856ec01f533082c443006f043a1daa17270",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked both entry points through the scoped SDK query. Saved views and explicit ranking edits take precedence, presentation edits retain the observation and Refresh rechecks the active offer.","inputs":["docs/guides/distribution-profiles.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/ReviewObservation.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the All Tasks and answer actions into WorkReview. Checked the author disclosure, ranking picker, manual no-ranking option and retention of the saved order without a package. The managed test now expects the actual standard suggestion.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that Review blocked Tasks reads the optional order under Work map. The preview still protects the same private Station reads.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the exact-byte manifest-only digest against the tree format. No grants or automatic installation are inferred from inclusion.","inputs":["docs/reference/shared.md","packages/shared/src/regular-file.ts","packages/shared/src/plugin-tree-digest.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the optional review suggestion was added to the Work map row. Personal ownership, scheduling, shared-room boundaries and preview lifecycle remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the optional review suggestion was added to the Work map row. Personal ownership, scheduling, shared-room boundaries and preview lifecycle remain unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the optional review suggestion was added to the Work map row. Personal ownership, scheduling, shared-room boundaries and preview lifecycle remain unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

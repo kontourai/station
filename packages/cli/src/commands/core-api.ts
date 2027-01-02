@@ -1,3 +1,4 @@
+import { constants } from 'node:buffer';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type {
@@ -742,6 +743,47 @@ export function abortableSleep(
   });
 }
 
+// Only a trailing LF can start a delimiter across reads. Keep the rest of
+// an unfinished snapshot or monitoring event out of subsequent scans.
+export function createSseSegmentDecoder() {
+  const decoder = new TextDecoder();
+  const blocks: string[] = [];
+  const fragments: string[] = [];
+  let carry = '';
+  let pendingLength = 0;
+
+  return (chunk: Uint8Array): string[] => {
+    const decoded = decoder.decode(chunk, { stream: true });
+    // Match the old buffer append before splitting or dispatching any event.
+    // The pending UTF-16 length already includes a carried LF.
+    pendingLength += decoded.length;
+    if (pendingLength > constants.MAX_STRING_LENGTH) {
+      throw new RangeError('Invalid string length');
+    }
+
+    const segments = (carry + decoded).split('\n\n');
+    const tail = segments.pop() ?? '';
+    if (segments.length) pendingLength = tail.length;
+    if (segments.length && (blocks.length || fragments.length)) {
+      fragments.push(segments[0]);
+      const parts = blocks.length ? blocks.concat(fragments) : fragments;
+      segments[0] = parts.join('');
+      blocks.length = 0;
+      fragments.length = 0;
+    }
+
+    carry = tail.endsWith('\n') ? '\n' : '';
+    const fragment = carry ? tail.slice(0, -1) : tail;
+    if (fragment) fragments.push(fragment);
+    // Compact tiny reads without repeatedly copying earlier blocks.
+    if (fragments.length === 1024) {
+      blocks.push(fragments.join(''));
+      fragments.length = 0;
+    }
+    return segments;
+  };
+}
+
 export async function streamSse(
   response: Response,
   onEvent: (event: Record<string, unknown>) => void,
@@ -751,8 +793,7 @@ export async function streamSse(
     throw new Error('No response body available for streaming');
   }
 
-  const decoder = new TextDecoder();
-  let buffer = '';
+  const decodeSegments = createSseSegmentDecoder();
 
   try {
     while (true) {
@@ -761,11 +802,7 @@ export async function streamSse(
         break;
       }
 
-      buffer += decoder.decode(value, { stream: true });
-      const segments = buffer.split('\n\n');
-      buffer = segments.pop() || '';
-
-      for (const segment of segments) {
+      for (const segment of decodeSegments(value)) {
         const line = segment
           .split('\n')
           .find((entry) => entry.startsWith('data: '));

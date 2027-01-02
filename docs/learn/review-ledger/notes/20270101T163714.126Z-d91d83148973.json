@@ -1,0 +1,25 @@
+{
+  "revision": "7ed8d2c8b68dccc9129bf647bf7810c9c2e78962",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed RUSTSEC-2026-0752 against the Linux tray, single-instance, notification and Secret Service dependencies. Only zbus and its macros move to 5.19.3 to fix D-Bus service locking. Tray controls, credential storage, recovery procedures, mobile dependencies and build and release requirements remain unchanged.","inputs":["src-desktop/Cargo.lock"]}
+  ]
+}

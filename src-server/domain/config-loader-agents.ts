@@ -593,6 +593,8 @@ function mergeAgentConfigUpdate(
   }
 
   const updated: AgentSpec = { ...existing, ...filteredUpdates };
+  if (cleanUpdates.skills !== undefined && !cleanUpdates.skillBindings)
+    delete updated.skillBindings;
   if (cleanUpdates.project === null) delete updated.project;
   if (cleanUpdates.execution === null) delete updated.execution;
   if (cleanUpdates.guardrails === null) delete updated.guardrails;
@@ -750,8 +752,9 @@ export async function deleteAgentConfig(
 
 export async function listAgentConfigs(
   projectHomeDir: string,
+  slugFilter?: string,
 ): Promise<AgentMetadata[]> {
-  return (await readAgentCatalog(projectHomeDir)).map(
+  return (await readAgentCatalog(projectHomeDir, undefined, slugFilter)).map(
     (entry) => entry.metadata,
   );
 }
@@ -760,6 +763,7 @@ export async function readAgentCatalog(
   projectHomeDir: string,
   readSpec: (slug: string) => Promise<AgentSpec | null> = (slug) =>
     loadAgentConfig(projectHomeDir, slug),
+  slugFilter?: string,
 ): Promise<Array<{ metadata: AgentMetadata; spec: AgentSpec }>> {
   const agentsDir = join(projectHomeDir, 'agents');
 
@@ -772,6 +776,8 @@ export async function readAgentCatalog(
 
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
+    // A request can select an existing directory, never supply a path.
+    if (slugFilter !== undefined && entry.name !== slugFilter) continue;
 
     const agentPath = join(agentsDir, entry.name, 'agent.json');
     if (!existsSync(agentPath)) continue;

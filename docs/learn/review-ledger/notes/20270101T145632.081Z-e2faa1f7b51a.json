@@ -1,0 +1,17 @@
+{
+  "revision": "72ba1d4e5ba7576e933fa59fa5254c8b54dfe627",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked EventStore open against the naming migration, ownership writer and cascade replay. The query still excludes recorded event IDs and replays missing events in global order. Exact start provenance, claims and background boundaries retain their documented authority.","inputs":["src-server/services/orchestration/ownership-tree.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked EventStore open against the naming migration, ownership writer and cascade replay. The query still excludes recorded event IDs and replays missing events in global order. Exact start provenance, claims and background boundaries retain their documented authority.","inputs":["src-server/services/orchestration/ownership-tree.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked EventStore open against the naming migration, ownership writer and cascade replay. The query still excludes recorded event IDs and replays missing events in global order. Exact start provenance, claims and background boundaries retain their documented authority.","inputs":["src-server/services/orchestration/ownership-tree.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified through EventStore reopen that a retained configuration claim cannot hide the same child’s missing verified start. Historical names remain claims. This checks local reconstruction and leaves provider delivery guarantees unchanged.","inputs":["src-server/services/orchestration/__tests__/ownership-tree.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Verified through EventStore reopen that a retained configuration claim cannot hide the same child’s missing verified start. Historical names remain claims. This checks local reconstruction and leaves provider delivery guarantees unchanged.","inputs":["src-server/services/orchestration/__tests__/ownership-tree.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified through EventStore reopen that a retained configuration claim cannot hide the same child’s missing verified start. Historical names remain claims. This checks local reconstruction and leaves provider delivery guarantees unchanged.","inputs":["src-server/services/orchestration/__tests__/ownership-tree.test.ts"]}
+  ]
+}

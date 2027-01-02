@@ -1,0 +1,7 @@
+{
+  "revision": "c8af25a7ff046025ac2364ccfd4e3cfd3d083a94",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Compared the SDK personal Layout create and read calls, Project subject validation and personalOnly metadata with the ownership decision. The service refuses promotion of saved reviews. The subject narrows work selection and never replaces the owner.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md","packages/contracts/src/layout.ts"]}
+  ]
+}

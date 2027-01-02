@@ -1,0 +1,7 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Narrowed transfer-budget path filter to exclude test files and markdown docs under runtime prefixes and scripts-only package.json edits, and to scope against pushed SHAs; all measured runtime and capture inputs remain enforced.","inputs":["scripts/check-prepush-orchestration-transfer.mjs"]}
+  ]
+}

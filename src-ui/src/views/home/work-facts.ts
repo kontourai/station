@@ -522,28 +522,53 @@ export function buildWorkFacts({
   }
   const taskItems = items.filter((item) => item.kind === 'task');
   if (taskItems.length === 0) return facts;
+  // Index row positions: repeated links from one Task count once, but two
+  // candidate rows are ambiguous even if they have the same Task id.
+  const ownerByIdentity = new Map<string, number | null>();
+  for (const [index, task] of taskItems.entries()) {
+    for (const id of [
+      task.taskSessionId,
+      ...(taskById.get(task.id)?.workChatConversationIds ?? []),
+    ]) {
+      if (id !== undefined)
+        ownerByIdentity.set(id, mergeOwner(ownerByIdentity.get(id), index));
+    }
+  }
   for (const item of items) {
     if (item.kind === 'task' || item.kind === 'remote-session') continue;
-    const identities = new Set([
+    let owner: number | null | undefined;
+    for (const id of [
       item.id,
       item.chatSessionId,
       item.conversationId,
       item.orchestrationThreadId,
       ...(item.orchestrationThreadIds ?? []),
-    ]);
-    const owners = taskItems.filter((candidate) =>
-      [
-        candidate.taskSessionId,
-        ...(taskById.get(candidate.id)?.workChatConversationIds ?? []),
-      ].some((id) => id !== undefined && identities.has(id)),
-    );
-    if (owners.length === 1)
-      facts.set(item.id, { ...facts.get(item.id), runRootId: owners[0].id });
-    else if (owners.length > 1) {
+    ]) {
+      if (id === undefined) continue;
+      const candidate = ownerByIdentity.get(id);
+      if (candidate === undefined) continue;
+      owner = mergeOwner(owner, candidate);
+      if (owner === null) break;
+    }
+    if (owner === undefined) continue;
+    if (owner !== null)
+      facts.set(item.id, {
+        ...facts.get(item.id),
+        runRootId: taskItems[owner].id,
+      });
+    else {
       const entry = { ...facts.get(item.id) };
       delete entry.runRootId;
       facts.set(item.id, entry);
     }
   }
   return facts;
+}
+
+/** No match preserves a delegated root. Conflicting claims clear it. */
+function mergeOwner(
+  current: number | null | undefined,
+  candidate: number | null,
+) {
+  return current === undefined || current === candidate ? candidate : null;
 }

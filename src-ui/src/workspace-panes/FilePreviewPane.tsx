@@ -705,6 +705,21 @@ function FilePreviewSourceLines({
     preview.renderKind === 'source' ||
       (preview.renderKind === 'markdown' && !!preview.content),
   );
+  const code = useMemo(
+    () => (
+      <code>
+        {lines.map((line, index) => (
+          <FilePreviewLine
+            key={line.number}
+            line={line}
+            stateKey={stateKey}
+            tokens={syntax.status === 'ready' ? syntax.lines[index] : undefined}
+          />
+        ))}
+      </code>
+    ),
+    [lines, stateKey, syntax],
+  );
   useLayoutEffect(() => {
     if (revealLine === undefined) return;
     const target = document.getElementById(lineId(stateKey, revealLine));
@@ -743,18 +758,7 @@ function FilePreviewSourceLines({
           className="workspace-file-preview__code"
           style={{ whiteSpace: wrap ? 'pre-wrap' : 'pre' }}
         >
-          <code>
-            {lines.map((line, index) => (
-              <FilePreviewLine
-                key={line.number}
-                line={line}
-                stateKey={stateKey}
-                tokens={
-                  syntax.status === 'ready' ? syntax.lines[index] : undefined
-                }
-              />
-            ))}
-          </code>
+          {code}
         </pre>
       </section>
     </>

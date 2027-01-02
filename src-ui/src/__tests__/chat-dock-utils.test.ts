@@ -1,9 +1,6 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
-  CHAT_DOCK_INBOX_EXIT,
   chatModelLabel,
   effectiveChatModelId,
   firstRunDockNudge,
@@ -161,35 +158,6 @@ describe('effectiveChatModelId (#3309)', () => {
     expect(
       effectiveChatModelId({ composerModel: '  ', sessionModel: 'gpt-5' }),
     ).toBe('gpt-5');
-  });
-
-  test('the exit budget is the --motion-base token the exit CSS animates on, which follows the kit step', () => {
-    // The CSS owns the duration and the hook reads the same token when the
-    // panel closes, so the pairing is by name: a drift would delete the panel
-    // mid-animation.
-    expect(CHAT_DOCK_INBOX_EXIT).toBe('--motion-base');
-    const tokens = readFileSync(
-      path.resolve(import.meta.dirname, '..', 'tokens.css'),
-      'utf8',
-    );
-    // Station's step is the kit's, so a retune there reaches this exit.
-    expect(tokens).toMatch(/--motion-base:\s*var\(--k-dur\);/);
-
-    // And the exit rule really does animate on that token rather than a
-    // literal, so the pairing above is about the same duration.
-    const inboxCss = readFileSync(
-      path.resolve(
-        import.meta.dirname,
-        '..',
-        'components',
-        'chat-dock',
-        'ChatDockInboxPanel.css',
-      ),
-      'utf8',
-    );
-    expect(inboxCss).toMatch(
-      /\.chat-dock-inbox--exiting\s*\{[^}]*animation:\s*chat-dock-inbox-exit\s+var\(--motion-base\)/,
-    );
   });
 });
 

@@ -110,7 +110,7 @@ describe('what a public workflow keeps of failed browser specs', () => {
       'chat-replay',
       'accessibility-core',
       'pull-request-review',
-      'personal-board-authoring',
+      'personal-layouts',
     ])
       expect(isPrivateSpec(`tests/${name}.spec.ts`), name).toBe(false);
   });

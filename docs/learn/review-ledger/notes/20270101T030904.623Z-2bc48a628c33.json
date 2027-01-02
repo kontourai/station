@@ -1,0 +1,7 @@
+{
+  "revision": "04e5d80ab13c5c4e30a5d0684e47f5c7aa7e31f5",
+
+  "notes": [
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Checked the conditional comparison and transfer steps against the separate review and share proposals. The exercise requires installed command support and separates a local presentation change, a new read on reopen and an inactive copy from any approval to run work. No installed or human trial was performed.","inputs":["docs/guides/qualifying-station-defaults.md"]}
+  ]
+}

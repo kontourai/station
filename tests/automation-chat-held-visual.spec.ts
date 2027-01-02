@@ -387,12 +387,9 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
             ['answer', 'More answer actions'],
             ['message', 'More message actions'],
           ] as const) {
-            const trigger = page
-              .getByRole('button', { name: label })
-              .filter({ visible: true })
-              .last();
-            if (!(await trigger.count())) continue;
-            await page
+            // Phone actions are in sheets, not hover menus.
+            if (view.width < 768) continue;
+            const row = page
               .locator('.message-row')
               .filter({
                 hasText:
@@ -400,9 +397,12 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
                     ? 'the fix is one line'
                     : 'Summarise what you found',
               })
-              .last()
-              .hover();
-            await trigger.click();
+              .last();
+            await (menuName === 'answer'
+              ? row.locator('.turn-footer')
+              : row
+            ).hover();
+            await row.getByRole('button', { name: label }).click();
             const popup = page
               .getByRole('menu')
               .filter({ visible: true })
@@ -521,16 +521,12 @@ test.describe('a held automation chat, as it looks (#5869)', () => {
     await seed(page, { holdUnavailableFor: HELD.sessionId, forkRefused: true });
     await openChat(page, HELD);
     await expect(page.getByTestId('automation-chat-chip')).toHaveCount(0);
-    await page
+    const answer = page
       .locator('.message-row')
       .filter({ hasText: 'the fix is one line' })
-      .last()
-      .hover();
-    await page
-      .getByRole('button', { name: 'More answer actions' })
-      .filter({ visible: true })
-      .last()
-      .click();
+      .last();
+    await answer.locator('.turn-footer').hover();
+    await answer.getByRole('button', { name: 'More answer actions' }).click();
     await page.getByRole('menuitem', { name: /Fork from here/ }).click();
     await shot(page, testInfo, '1440-refusal-fork-dialog');
     const refused = page.waitForResponse(

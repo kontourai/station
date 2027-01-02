@@ -248,6 +248,36 @@ describe('adaptive planner outputs (child process)', () => {
     ).toBe(4);
   });
 
+  test('caps adaptive shard count when STATION_FAST_CHECKS_MAX_SHARDS is set', () => {
+    const { directory, head } = repository();
+    const selected = planFor(
+      head,
+      Array.from({ length: 2758 }, (_, i) => `a/file-${i}.test.ts`),
+    );
+    writeFileSync(
+      join(directory, 'scripts/run-ci-fast.mjs'),
+      'export const fastBase = () => "base-sha";',
+    );
+    writeFileSync(
+      join(directory, 'scripts/run-changed-verification.mjs'),
+      `export const planChangedVerificationShards = async () => (${JSON.stringify(selected)});`,
+    );
+    const output = join(directory, 'github-output');
+    const result = cli(['plan', '--out=plan.json'], {
+      cwd: directory,
+      env: {
+        GITHUB_OUTPUT: output,
+        STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true',
+        STATION_FAST_CHECKS_MAX_SHARDS: '6',
+      },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(
+      JSON.parse(readFileSync(join(directory, 'plan.json'), 'utf8')).shardCount,
+    ).toBe(6);
+    expect(readFileSync(output, 'utf8')).toContain('shard-count=6\n');
+  });
+
   test('a failed selection exits 2 and emits no successful plan', () => {
     const { directory } = repository();
     writeFileSync(

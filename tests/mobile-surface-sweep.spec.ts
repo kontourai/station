@@ -49,6 +49,7 @@ const DESTINATIONS = {
   '/standing-agents': ['heading', 'Orbit'],
   '/station': ['group', 'Server controls'],
   '/station/fleet': ['region', 'Execution hosts'],
+  '/tasks': ['heading', 'All Tasks'],
 } as const;
 
 const SWEEP_AGENT_SLUG = 'e2e-sweep-agent';
@@ -322,15 +323,7 @@ test.describe('Mobile surface sweep', () => {
         back: 'Tool servers',
       },
     ]) {
-      // Each test re-creates an Agent, so Station may still be reloading. Wait
-      // for the list's own answer: until then the page shows a skeleton.
-      const listed = page.waitForResponse(
-        (response) =>
-          response.request().method() === 'GET' &&
-          new URL(response.url()).pathname === read,
-      );
-      await page.goto(path);
-      expect((await listed).ok(), `${read} answered`).toBe(true);
+      await openList(page, path, read);
       const row = page.locator('.page-row').filter({ has: action });
       await expect(row).toBeVisible();
       expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
@@ -357,7 +350,7 @@ test.describe('Mobile surface sweep', () => {
     page,
     authenticatedRequest,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     // One enable/restore cycle keeps the real write budget available to later tests.
     await withOfferedPreviews(authenticatedRequest, page, async () => {
       await test.step('every registered route fits the phone', async () => {
@@ -528,8 +521,22 @@ async function checkSearch(page: Page) {
   await assertPhoneLayout(page, 'Focused Settings search');
 }
 
+// Seeding an Agent can restart Station. Let the list answer before testing
+// the rendered row, and report an unsuccessful read at its source.
+async function openList(page: Page, path: string, read: string) {
+  const [listed] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === read,
+    ),
+    page.goto(path),
+  ]);
+  expect(listed.ok(), `${read} returned ${listed.status()}`).toBe(true);
+}
+
 async function checkSkill(page: Page) {
-  await page.goto('/skills');
+  await openList(page, '/skills', '/api/system/skills');
   const action = page.getByRole('button', { name: SWEEP_SKILL, exact: true });
   const row = page.locator('.split-pane__item').filter({ has: action });
   await expect(action).toBeVisible();

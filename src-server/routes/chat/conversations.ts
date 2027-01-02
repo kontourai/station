@@ -505,7 +505,8 @@ interface SessionMessageReader {
 }
 
 const conversationHistoryPageQuerySchema = z.object({
-  cursor: z.string().min(1).max(512).optional(),
+  // An opaque cursor wraps a timestamp and a possibly multibyte id in base64url.
+  cursor: z.string().min(1).max(4096).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(100),
 });
 
@@ -3468,7 +3469,12 @@ interface ConversationInventoryDeps {
   > & {
     listConversationHistoryPage(
       authority: SessionReadAuthority,
-      options: { limit: number; cursor?: string; signal?: AbortSignal },
+      options: {
+        limit: number;
+        cursor?: string;
+        signal?: AbortSignal;
+        includeExecutionFlags?: boolean;
+      },
     ): Promise<{
       items: ConversationListItem[];
       hasMore: boolean;
@@ -3499,6 +3505,7 @@ async function readConversationInventoryPage(
    * `false`: they use no fork fact, so they never look at side chats.
    */
   forkFacts?: { includeSideChats?: boolean },
+  runtimeOnly = false,
 ): Promise<{
   items: ConversationListItem[];
   hasMore: boolean;
@@ -3509,20 +3516,21 @@ async function readConversationInventoryPage(
   const historyPage =
     await sessionConversationReader.listConversationHistoryPage(
       authority,
-      query,
+      runtimeOnly ? { ...query, includeExecutionFlags: true } : query,
     );
   const sessionItems = historyPage.items.map((item) => ({
     ...item,
     agentSlug: publicAgentIdFromRuntimeKey(item.agentSlug),
   }));
-  const storePage = hosted
-    ? { items: [], hasMore: false }
-    : await _listPersonalFileConversationItems(
-        memoryAdapters,
-        authority.userId,
-        query.limit,
-        sessionConversationReader,
-      );
+  const storePage =
+    hosted || runtimeOnly
+      ? { items: [], hasMore: false }
+      : await _listPersonalFileConversationItems(
+          memoryAdapters,
+          authority.userId,
+          query.limit,
+          sessionConversationReader,
+        );
   const byId = new Map(
     [...storePage.items, ...sessionItems].map((item) => [item.id, item]),
   );
@@ -3555,7 +3563,7 @@ async function readConversationInventoryPage(
     items,
     hasMore:
       historyPage.hasMore || storePage.hasMore || byId.size > items.length,
-    ...(hosted && historyPage.nextCursor
+    ...((hosted || runtimeOnly) && historyPage.nextCursor
       ? { nextCursor: historyPage.nextCursor }
       : {}),
     historyItemCount: historyPage.items.length,
@@ -3739,7 +3747,12 @@ export function createGlobalConversationRoutes(
   > & {
     listConversationHistoryPage(
       authority: SessionReadAuthority,
-      options: { limit: number; cursor?: string; signal?: AbortSignal },
+      options: {
+        limit: number;
+        cursor?: string;
+        signal?: AbortSignal;
+        includeExecutionFlags?: boolean;
+      },
     ): Promise<{
       items: ConversationListItem[];
       hasMore: boolean;
@@ -4020,11 +4033,21 @@ export function createGlobalConversationRoutes(
                 sessionConversationReader,
               )
             : { items: [], hasMore: false };
+        // When following a runtime sweep, skip a file whose first send
+        // created a runtime chat. Continue from the unfiltered page so even
+        // a page made up entirely of such files advances the cursor.
+        const files =
+          c.req.query('excludeRuntime') === 'true'
+            ? page.items.filter(
+                ({ id }) =>
+                  !sessionConversationReader.isRuntimeConversation?.(id),
+              )
+            : page.items;
         // A fork nobody has written in yet is a file too, and can go on.
         const provenance = eventStore?.readConversationForkProvenanceBatch?.(
-          page.items.map((item) => item.id),
+          files.map((item) => item.id),
         );
-        const items = page.items.map((item) => {
+        const items = files.map((item) => {
           const forkProvenance =
             provenance?.get(item.id) ??
             eventStore?.readConversationForkProvenance(item.id);
@@ -4035,7 +4058,8 @@ export function createGlobalConversationRoutes(
           data: { ...page, items, ...nextFileHistoryCursor(page) },
         });
       }
-      if (!hosted && pageQuery.data.cursor) {
+      const runtimeOnly = c.req.query('source') === 'runtime';
+      if (!hosted && !runtimeOnly && pageQuery.data.cursor) {
         return c.json(
           {
             success: false,
@@ -4048,6 +4072,8 @@ export function createGlobalConversationRoutes(
         { memoryAdapters, sessionConversationReader, eventStore },
         authority,
         { ...pageQuery.data, signal: c.req.raw.signal },
+        undefined,
+        runtimeOnly,
       );
       conversationOps.add(1, {
         operation: 'history_page',
@@ -4147,6 +4173,7 @@ export function createGlobalConversationRoutes(
         success: true,
         data: {
           items: data,
+          ...(runtimeOnly ? { fileHistoryAvailable: !hosted } : {}),
           hasMore: page.hasMore,
           ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
         },
@@ -4359,6 +4386,23 @@ export function createGlobalConversationRoutes(
       const id = param(c, 'id');
       const authority = authorityFor(c.req.raw);
       const hosted = isHostedSessionReadAuthority(authority);
+      // Only enrich an authorized runtime row. Traversing lineage does not
+      // need workspace reads at every hop, so point lookups opt in.
+      const detail = (item: ConversationListItem) => {
+        if (c.req.query('includeWorkspace') !== 'true') return {};
+        const pullRequests = pullRequestsFor?.(c.req.raw, [item]).get(item.id);
+        const observedWorkspace = observeWorkspaces?.(c.req.raw, [item]).get(
+          item.id,
+        );
+        return {
+          ...(pullRequests?.length ? { pullRequests } : {}),
+          ...(observedWorkspace ? { observedWorkspace } : {}),
+          canRename:
+            !hosted &&
+            mayReachRenameRoute(c) &&
+            mayRenameItem(item, authority, isNarrowedDeviceRequest(c.req.raw)),
+        };
+      };
       const fork = await readSavedForkMetadata(id, authority);
       if (fork === null)
         return c.json({ success: false, error: 'Conversation not found' }, 404);
@@ -4387,6 +4431,9 @@ export function createGlobalConversationRoutes(
           success: true,
           data: {
             ...metadata,
+            ...(resolution && resolution.status !== 'fork-ready'
+              ? detail(resolution.conversation)
+              : {}),
             ...(eventStore
               ? {
                   forkProvenance: eventStore.readConversationForkProvenance(id),
@@ -4427,6 +4474,7 @@ export function createGlobalConversationRoutes(
           success: true,
           data: {
             ...resolved.conversation,
+            ...detail(resolved.conversation),
             agentSlug: publicAgentIdFromRuntimeKey(
               resolved.conversation.agentSlug,
             ),

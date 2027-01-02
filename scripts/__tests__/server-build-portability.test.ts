@@ -165,7 +165,12 @@ async function runDesktopFixtureCommand(
   signal: AbortSignal,
   label: string,
   args: string[],
-  options: { cwd: string; env?: NodeJS.ProcessEnv; timeout: number },
+  options: {
+    cwd: string;
+    env?: NodeJS.ProcessEnv;
+    timeout: number;
+    expectedStatus?: number;
+  },
 ) {
   await yieldToEventLoop(undefined, { signal });
   const startedAt = performance.now();
@@ -237,7 +242,7 @@ async function runDesktopFixtureCommand(
     signal.aborted ||
     !settled ||
     !outcome ||
-    outcome.status !== 0 ||
+    outcome.status !== (options.expectedStatus ?? 0) ||
     outcome.error ||
     output.truncated ||
     output.invalidUtf8
@@ -359,17 +364,8 @@ async function prepareDesktopResourceFixture(
   expect(DESKTOP_SERVER_RUNTIME_BUDGET.maxFiles).toBeLessThan(65_535);
   const staged = stagedRuntimeFiles(release);
   expect(staged.filter((path) => NON_RUNTIME_ARTIFACT.test(path))).toEqual([]);
-  // The prune is an allow-everything-else deny-list, so what it must NOT take
-  // needs its own assertion: flow-agents ships its canonical skills AS
-  // `SKILL.md`, and `resolveCanonicalSkillSources` drops a source whose
-  // SKILL.md is absent — fail-open and unlogged, so losing these removes the
-  // flow-agents-contributed skills from the packaged app while dev runs stay
-  // correct. An earlier revision of this prune did exactly that.
-  //
-  // This pins the files' presence in the staged tree, which is where the
-  // regression happened; it does not drive the packaged server to list
-  // skills end to end, so resolution itself remains covered only by that
-  // service's own unit tests.
+  // Markdown is runtime data. Staging must preserve the package payload
+  // independently of which Skills a Station operator chooses to enroll.
   expect(
     staged.filter((path) => path.endsWith(`${sep}SKILL.md`)).length,
   ).toBeGreaterThan(0);
@@ -399,6 +395,37 @@ async function prepareDesktopResourceFixture(
   expect(existsSync(join(serverOutput, 'attached-session-path-child.js'))).toBe(
     true,
   );
+  // Start the shipped entry from an unrelated client directory. An unpaired
+  // profile must be refused by the real binding code before any keyring read.
+  phase('desktop MCP probe');
+  const otherRoot = join(root, 'other-client-root');
+  mkdirSync(join(otherRoot, 'config'), { recursive: true });
+  writeFileSync(join(otherRoot, 'config', 'profiles.json'), 'invalid store');
+  const mcp = await runDesktopFixtureCommand(
+    root,
+    signal,
+    'desktop MCP probe',
+    [
+      join(serverOutput, 'station-mcp.js'),
+      'serve',
+      'http://127.0.0.1:47820',
+      join(root, 'MCP profiles'),
+      '--station=unpaired',
+      '--access=read-only',
+    ],
+    {
+      cwd: root,
+      env: {
+        ...process.env,
+        STATION_ROOT: otherRoot,
+        STATION_HOME: join(root, 'mcp-home'),
+      },
+      expectedStatus: 1,
+      timeout: 30_000,
+    },
+  );
+  expect(mcp.stdout).toBe('');
+  expect(mcp.stderr).toContain('Pair a separate device first.');
   phase('checkpoint worker probe');
   const checkpointProbe = await runDesktopFixtureCommand(
     root,
@@ -2380,6 +2407,13 @@ describe('bundled registry distribution', () => {
     mkdirSync(join(root, 'examples/registry/integrations/tool'), {
       recursive: true,
     });
+    mkdirSync(join(root, 'examples/registry/reviews/sample'), {
+      recursive: true,
+    });
+    writeFileSync(
+      join(root, 'examples/registry/reviews/sample/plugin.json'),
+      '{"name":"sample"}',
+    );
     mkdirSync(join(root, 'examples/rounds/skills/rounds'), { recursive: true });
     writeFileSync(
       join(root, 'examples/registry/default.json'),
@@ -2453,6 +2487,12 @@ describe('bundled registry distribution', () => {
     expect(
       readFileSync(join(outputRoot, 'examples/registry/kontour.json'), 'utf8'),
     ).toBe(readFileSync(join(root, 'examples/registry/kontour.json'), 'utf8'));
+    expect(
+      readFileSync(
+        join(outputRoot, 'examples/registry/reviews/sample/plugin.json'),
+        'utf8',
+      ),
+    ).toBe('{"name":"sample"}');
     expect(existsSync(join(outputRoot, 'examples/external'))).toBe(false);
     expect(
       existsSync(join(outputRoot, 'examples/rounds/private-untracked.txt')),

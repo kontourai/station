@@ -20,7 +20,7 @@ row that matches the job you are doing.
 - **Get started** with [setup](user/getting-started.md), [Station concepts](user/concepts.md), [supported engines](user/engines.md) and [Houston](user/houston.md).
 - **Personalize Station** with [settings](user/settings.md), [appearance](user/appearance.md) and [keyboard shortcuts](guides/keyboard-shortcuts.md).
 - **Work with Agents** using [skills](user/skills.md), [automations](user/automations.md), [visual replies](user/html-replies.md) and [shared answers](user/sharing-answers.md).
-- **Organize and review work** with the [Work Board](user/work-board.md), [personal boards](user/personal-boards.md), [pull request guides](user/pull-request-guides.md) and [workspace checkpoints](user/workspace-checkpoints.md).
+- **Organize and review work** with the [Work Board](user/work-board.md), [personal views](user/personal-boards.md), [pull request guides](user/pull-request-guides.md) and [workspace checkpoints](user/workspace-checkpoints.md).
 - **Maintain your installation** with [native recovery](user/native-recovery.md) and [What’s new](user/whats-new.md). See [Contributing](user/contributing.md) for help and feedback.
 
 ## Choose a path
@@ -84,6 +84,7 @@ clearly mark the stale document.
 - **[Guides](guides/)** — task-oriented operator, plugin, and contributor docs.
 - **[Confined native model-channel lab](guides/native-model-channel-lab.md)** — opt-in kernel/channel prerequisite, owned cleanup and explicit authority limits.
 - **[Feature previews](guides/feature-previews.md)** — ship unfinished capabilities off by default, gate every entry point, and keep the offered-preview user table in sync.
+- **[Compare Station defaults](guides/qualifying-station-defaults.md)** — reproduce a Skill transfer and run a same-build comparison with an independent recipient.
 - **[Starter Work](guides/starter-work.md)** — how first-use actions bind to real Tasks, Sessions, approvals, and Scheduler receipts, including recovery.
 - **[Local speech and media tools](guides/local-speech.md)** — consented tool downloads, local transcription, limits and platform evidence.
 - **[Ask about a screen](guides/visual-assistance.md)** — review a picture, get a pointer or prepare a chat draft.

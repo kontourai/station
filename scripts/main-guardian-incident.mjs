@@ -41,6 +41,7 @@ const DEFAULT_INTAKE_LEASE_TTL_SECONDS = 60;
 const MAX_OPEN_ISSUE_PAGES = 10;
 const MAX_ERROR_MESSAGE_LENGTH = 512;
 const SHA_PATTERN = /^[0-9a-fA-F]{7,64}$/;
+const FAST_CHECKS_SHARD_JOB_PATTERN = /^fast-checks shard [1-9][0-9]*$/;
 
 /**
  * Redact the caller's token and bound message length so secrets never reach
@@ -627,13 +628,25 @@ export async function recordGreen(options) {
     )
   )
     return held('unverified-fast-checks');
+  // `fast-checks shard <n>` slices scale dynamically with each diff's test
+  // plan (1..16), so a green recovery run can have fewer shards than the
+  // failed run. Require at least one executed shard and every shard job in
+  // this attempt to pass alongside the verified non-provisional `fast-checks`
+  // aggregate; non-shard jobs still require an exact job-name pass.
+  const shardJobs = attempt.jobs.filter((job) =>
+    FAST_CHECKS_SHARD_JOB_PATTERN.test(job.name),
+  );
+  const shardLanePassed =
+    shardJobs.length > 0 && shardJobs.every((job) => passed(job.name));
+  const recoveredJob = (name) =>
+    FAST_CHECKS_SHARD_JOB_PATTERN.test(name) ? shardLanePassed : passed(name);
   const closed = [];
   for (const { issue, incident } of matched) {
     if (
       incident.recoveryEvidenceIncomplete ||
-      !(incident.recoveryJobNames ?? []).every(passed) ||
+      !(incident.recoveryJobNames ?? []).every(recoveredJob) ||
       !incident.failedJobs.length ||
-      !incident.failedJobs.every((job) => passed(job.name))
+      !incident.failedJobs.every((job) => recoveredJob(job.name))
     )
       continue;
     const comparison = await request(

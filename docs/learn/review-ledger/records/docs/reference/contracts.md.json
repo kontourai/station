@@ -494,7 +494,15 @@
 
     "packages/contracts/src/__tests__/task-lane.test.ts",
 
-    "src-ui/src/__tests__/work-status.test.ts"
+    "src-ui/src/__tests__/work-status.test.ts",
+
+    "src-server/services/projects/project-work-facts.ts",
+
+    "packages/contracts/src/project-supervision.ts",
+
+    "packages/contracts/src/work-review.ts",
+
+    "src-server/services/projects/work-review-draft.ts"
   ],
 
   "checks": [

@@ -2,8 +2,11 @@ import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   isFollowUpDue,
+  type ProjectWorkFacts,
+  type ProjectWorkTask,
   type WorkCommitment,
   type WorkEdit,
   type WorkSettings,
@@ -11,11 +14,19 @@ import {
   type WorkSource,
   workSignal,
 } from '@kontourai/station-contracts/work-follow-up';
+import type { WorkReviewSelection } from '@kontourai/station-contracts/work-review';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { z } from 'zod/v3';
 import { JsonFileStore } from '../infra/json-store.js';
 import type { NotificationService } from '../notifications/notification-service.js';
+import {
+  projectPullFacts,
+  type WorkFactsQuery,
+  watchedPullIdentity,
+  workFactsPage,
+} from './project-work-facts.js';
 import { projectWork, sameSource, type WorkInputs } from './work-map.js';
+import { WorkReviewDraftStore } from './work-review-draft.js';
 
 const id = z
   .string()
@@ -140,18 +151,35 @@ export class WorkEditError extends Error {
   }
 }
 export class WorkFollowUp {
+  readonly drafts: WorkReviewDraftStore;
   private file: JsonFileStore<State>;
   private running = false;
   private lastTick?: number;
   constructor(
     private readonly deps: {
       home: string;
+      reviewSelection?(): WorkReviewSelection | null;
       enabled(): boolean;
       owner(request: Request): boolean;
       inputs(request?: Request, extra?: string): WorkInputs;
+      coordinatorSlots?(
+        request: Request,
+        project: { id: string; slug: string },
+      ): number | null;
+      claims?(
+        request: Request,
+        projectId: string,
+      ): Promise<ProjectWorkFacts['claims']>;
+      supervision?(
+        request: Request,
+        task: TaskRecord,
+      ): ProjectWorkTask['supervision'];
       hasTurn(sessionId: string, turnId: string): boolean;
     },
   ) {
+    this.drafts = new WorkReviewDraftStore(deps.home, (request) =>
+      this.allowed(request),
+    );
     this.file = new JsonFileStore<State>(
       join(deps.home, 'work-follow-up.json'),
       {
@@ -191,6 +219,94 @@ export class WorkFollowUp {
       await release();
     }
   }
+  reviewSelection(request: Request) {
+    if (!this.allowed(request)) throw new WorkEditError('accessChanged');
+    return this.deps.reviewSelection?.() ?? null;
+  }
+  async workFacts(request: Request, projectId: string, query: WorkFactsQuery) {
+    if (!this.allowed(request)) throw new WorkEditError('accessChanged');
+    const observedAt = new Date();
+    const claims = (await this.deps.claims?.(request, projectId)) ?? null;
+    if (!this.allowed(request)) throw new WorkEditError('accessChanged');
+    const input = this.deps.inputs(request);
+    const project = input.projects.find((p) => p.id === projectId);
+    if (!project) throw new WorkEditError('sourceChanged');
+    // Do not resolve a legacy slug that also names a different Project.
+    const candidates = input.graph.tasks.filter(
+      (task) =>
+        (task.projectId === project.id || task.projectId === project.slug) &&
+        input.projects.filter(
+          (p) => p.id === task.projectId || p.slug === task.projectId,
+        ).length === 1,
+    );
+    const records = new Map(candidates.map((task) => [task.id, task]));
+    const { items } = projectWork(
+      {
+        ...input,
+        sessions: (ids) =>
+          new Map(
+            [...input.sessions(ids)].filter(
+              ([, chat]) => chat.project === project.slug,
+            ),
+          ),
+        projects: [project],
+        graph: { ...input.graph, tasks: candidates },
+      },
+      [],
+    );
+    const waitsAvailable =
+      input.feedback?.linkedSnapshotsEnabled() === true &&
+      input.waitsAvailable !== false;
+    const tasks: ProjectWorkTask[] = [];
+    for (const { task, pulls } of items) {
+      if (!task) continue;
+      const { taskId, taskCreatedAt, title, status, updatedAt, endedAt } = task;
+      const record = records.get(taskId)!;
+      const stop = record.repairStop;
+      const hold = record.pullRequestWatchHold;
+      tasks.push({
+        taskId,
+        taskCreatedAt,
+        title,
+        status,
+        updatedAt,
+        endedAt,
+        evidence: `/api/tasks/${encodeURIComponent(taskId)}`,
+        pulls: pulls.map((p) =>
+          projectPullFacts(p, waitsAvailable, observedAt.getTime()),
+        ),
+        blocker:
+          status !== 'blocked'
+            ? undefined
+            : stop
+              ? { kind: 'repair', reason: stop.reason, at: stop.at }
+              : hold
+                ? {
+                    kind: 'pull-request-checks',
+                    at: hold.at,
+                    pullRequest: watchedPullIdentity(hold.pullRequest, pulls),
+                  }
+                : undefined,
+        supervision: this.deps.supervision?.(request, record),
+      });
+    }
+    const visible = new Set(tasks.map((t) => t.taskId));
+    return workFactsPage(
+      {
+        audience: 'private',
+        projectSlug: project.slug,
+        projectId,
+        tasks,
+        claims:
+          claims?.filter((c) => !c.taskId || visible.has(c.taskId)) ?? null,
+        coordinatorSlots:
+          this.deps.coordinatorSlots?.(request, project) ?? null,
+      },
+      query,
+      observedAt.toISOString(),
+    );
+  }
+
   read(request: Request): WorkSnapshot {
     if (!this.allowed(request)) throw new WorkEditError('accessChanged');
     const state = this.state();

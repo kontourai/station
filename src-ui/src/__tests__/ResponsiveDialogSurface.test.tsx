@@ -16,6 +16,7 @@ import { DialogHistoryHostBoundary } from '../components/DialogHistoryHost';
 import { registerDialogHistory } from '../components/dialog-history';
 import {
   ResponsiveDialogCloseButton,
+  ResponsiveDialogHeader,
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from '../components/ResponsiveDialogSurface';
@@ -2242,5 +2243,24 @@ describe('the phone sheet drag handle', () => {
     alert.unmount();
     sheet({ sheetGesture: false });
     expect(document.querySelector('[data-sheet-handle]')).toBeNull();
+  });
+
+  test('ResponsiveDialogHeader renders the title and close button as the only two children, close button last', () => {
+    render(
+      <ResponsiveDialogHeader
+        title="Switch project"
+        closeLabel="Close project switcher"
+        onClose={vi.fn()}
+      />,
+    );
+    const header = screen
+      .getByText('Switch project')
+      .closest('.responsive-dialog-header') as HTMLElement;
+    expect(header).toBeTruthy();
+    expect(header.children).toHaveLength(2);
+    expect(header.children[1].tagName).toBe('BUTTON');
+    expect(header.children[1].getAttribute('aria-label')).toBe(
+      'Close project switcher',
+    );
   });
 });

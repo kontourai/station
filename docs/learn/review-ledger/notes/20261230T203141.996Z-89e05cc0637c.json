@@ -1,0 +1,11 @@
+{
+  "revision": "f399e31a25224b8e05ab68b011097bd83d1b2173",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced TerminalSessions and the socket channel to TerminalJournal.readSnapshot. The contiguous memory tail now starts at the first unconsumed sequence. The module ownership, disk fallback, retained resize records, stale reset, byte limits and ACK rules still match the terminal design and API. Compared reads across evictions and checked ordered echo and ACK frames on a loopback socket with a scripted shell. No protocol, persistence or documentation change is needed.","inputs":["src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Traced TerminalSessions and the socket channel to TerminalJournal.readSnapshot. The contiguous memory tail now starts at the first unconsumed sequence. The module ownership, disk fallback, retained resize records, stale reset, byte limits and ACK rules still match the terminal design and API. Compared reads across evictions and checked ordered echo and ACK frames on a loopback socket with a scripted shell. No protocol, persistence or documentation change is needed.","inputs":["src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced TerminalSessions and the socket channel to TerminalJournal.readSnapshot. The contiguous memory tail now starts at the first unconsumed sequence. The module ownership, disk fallback, retained resize records, stale reset, byte limits and ACK rules still match the terminal design and API. Compared reads across evictions and checked ordered echo and ACK frames on a loopback socket with a scripted shell. No protocol, persistence or documentation change is needed.","inputs":["src-server/services/terminal/terminal-journal.ts"]}
+  ]
+}

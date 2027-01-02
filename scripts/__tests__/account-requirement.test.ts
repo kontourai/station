@@ -80,7 +80,7 @@ function childEnv(extra: Record<string, string>) {
 
 // Launch the actual suite in a private checkout facade. The only executable
 // there is a Station stand-in that invokes a fixture engine and refuses boot.
-function smokeChild(root: string, specs: string[], container = false) {
+function launchChild(root: string, specs: string[], container = false) {
   for (const dir of ['tests', 'src-ui', 'src-server', 'packages', 'scripts'])
     symlinkSync(join(ROOT, dir), join(root, dir), 'dir');
   for (const name of ['chromium-1', 'chromium_headless_shell-1']) {
@@ -97,7 +97,7 @@ if [ "$1" = stop ]; then exit 0; fi
 if [ "$GITHUB_ACTIONS" = true ]; then
   # Exercise Git's real container ownership check even on a single-user host.
   export GIT_TEST_ASSUME_DIFFERENT_OWNER=1 LC_ALL=C
-  git rev-parse --verify HEAD > suite-head || exit 71
+  git rev-parse --verify HEAD > suite-head 2>> checkout-error || exit 71
   git -C other rev-parse --show-toplevel 2> other-error && exit 72
 fi
 exec node fixture-engine.cjs
@@ -124,7 +124,9 @@ exec node fixture-engine.cjs
   );
   const run = spawnSyncBounded(
     process.execPath,
-    [join(ROOT, 'scripts/run-e2e-suite.mjs'), '--suite=smoke-live', ...specs],
+    container
+      ? ['scripts/ui-journeys.mjs', '--browser=chromium']
+      : ['scripts/run-e2e-suite.mjs', '--suite=smoke-live', ...specs],
     {
       cwd: root,
       encoding: 'utf8',
@@ -163,6 +165,8 @@ exec node fixture-engine.cjs
     },
   );
   if (run.error) throw run.error;
+  if (container)
+    expect(readFileSync(join(root, 'checkout-error'), 'utf8')).toBe('');
   if (run.status !== 1 || !existsSync(join(root, 'observed.json')))
     throw new Error(`Stand-in engine did not refuse boot: ${run.stderr}`);
   return JSON.parse(readFileSync(join(root, 'observed.json'), 'utf8'));
@@ -192,7 +196,7 @@ describe('E2E declarations', () => {
   ])(
     'isolates the $label smoke-live child even with accounts present',
     ({ args }) => {
-      expect(smokeChild(scratch(), args)).toEqual({
+      expect(launchChild(scratch(), args)).toEqual({
         home: true,
         identity: true,
         lookup: '1',
@@ -203,7 +207,7 @@ describe('E2E declarations', () => {
     },
   );
   test.skipIf(process.platform === 'win32')(
-    'the isolated suite starts with Git trust only for its container checkout',
+    'the daily UI launcher starts isolated suites with Git trust only for the container checkout',
     () => {
       const root = scratch();
       const git = (...args: string[]) => {
@@ -230,7 +234,9 @@ describe('E2E declarations', () => {
         'fixture',
       );
       const head = git('rev-parse', '--verify', 'HEAD');
-      expect(smokeChild(root, [`--spec=${LOCAL_MODEL}`], true).home).toBe(true);
+      const child = launchChild(root, [], true);
+      expect(child.home).toBe(true);
+      expect(child.inherited).toEqual([]);
       expect(readFileSync(join(root, 'suite-head'), 'utf8').trim()).toBe(head);
       expect(readFileSync(join(root, 'other-error'), 'utf8')).toContain(
         'dubious ownership',

@@ -273,10 +273,8 @@ export async function seedDailyDriverShell(
     ),
   );
 
-  // Two patterns, one handler: the SDK reaches some conversation endpoints
-  // through an api-prefixed base and others (fork, per-conversation messages)
-  // directly off the connection origin, so a `**/api/**`-only route lets those
-  // fall through to the real dev server as 401/404s.
+  // Some SDK calls start at the origin. Restrict the mock to root paths so
+  // Vite can still serve source modules in folders named agents.
   const handle = async (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.startsWith('/api/')
@@ -878,9 +876,10 @@ export async function seedDailyDriverShell(
     if (await fulfillStationShellRead(route)) return;
     return rejectUnexpectedFixtureRequest(route);
   };
-  await page.route('**/api/**', handle);
-  await page.route('**/agents/**', handle);
-  await page.route('**/conversations/**', handle);
+  await page.route(
+    (url) => /^\/(?:api|agents|conversations)\//.test(url.pathname),
+    handle,
+  );
 
   await installMockOrchestrationSse(page);
   await installMockOrchestrationEventWindow(page);

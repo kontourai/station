@@ -2,8 +2,7 @@
  * @vitest-environment jsdom
  *
  * archive#1094 (closing the SSE half of 's hot-loop-on-401 fix):
- * table-driven proof that every one of the five browser SSE consumers listed
- * in `authenticated-stream-inventory.test.ts`'s `PROTECTED_STREAM_CONSUMERS`
+ * table-driven proof that every one of the five browser SSE consumers
  * stops hammering its endpoint after a 401 — none of them override the
  * shared `fetchSSE` transport's terminal-stop behavior with something that
  * would defeat it (a bespoke reconnect-on-error loop, a `maxRetries`

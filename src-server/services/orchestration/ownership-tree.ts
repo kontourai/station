@@ -205,7 +205,9 @@ export function backfillSessionOwnership(
       db
         .prepare(`SELECT m.event_id, m.child_session_id, m.source_method, m.global_sequence, e.payload
       FROM orchestration_session_parent_mentions m JOIN orchestration_events e ON e.id = m.event_id
-      WHERE NOT EXISTS (SELECT 1 FROM orchestration_session_ownership o WHERE o.event_id = m.event_id)
+      WHERE m.event_id NOT IN (
+        SELECT event_id FROM orchestration_session_ownership WHERE event_id IS NOT NULL
+      )
       ORDER BY m.global_sequence`)
         .all(),
     );

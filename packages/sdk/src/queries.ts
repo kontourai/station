@@ -84,7 +84,6 @@ export {
 export {
   AGENT_TOOLS_ACTIVATION_RETRY_MS,
   type AgentCreateResult,
-  type AgentTemplate,
   type AwsProfilesResult,
   agentMcpPromptsQueryKey,
   confirmLanListenerNetwork,
@@ -104,7 +103,6 @@ export {
   useAgentMcpPromptsQuery,
   useAgentQuery,
   useAgentsQuery,
-  useAgentTemplatesQuery,
   useAgentToolsQuery,
   useAwsProfilesQuery,
   useConfigProvenanceQuery,
@@ -516,12 +514,6 @@ export {
   peerCredentialQueries,
   usePeerCredentialsQuery,
 } from './query-domains/peerCredentials';
-export {
-  useBoardAttentionQuery,
-  useBoardRecentWorkQuery,
-  usePersonalBoardQuery,
-  useSavePersonalBoardMutation,
-} from './query-domains/personalBoards';
 export {
   dismissPersonNotification,
   fetchPersonNotifications,

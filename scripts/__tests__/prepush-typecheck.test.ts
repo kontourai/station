@@ -85,6 +85,7 @@ describe.skipIf(process.platform === 'win32')(
         'git-environment.mjs',
         'liveness-scale-resolve.mjs',
         'liveness-scale.mjs',
+        'local-verified-sha.mjs',
         'module-entry.mjs',
         'prepush-pass-record.mjs',
         'verification-host-pressure.mjs',
