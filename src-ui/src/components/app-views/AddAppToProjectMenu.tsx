@@ -1,20 +1,15 @@
-import {
-  useAvailableProjectLayoutsQuery,
-  useProjectLayoutsQuery,
-} from '@kontourai/station-sdk';
-import type { RefObject } from 'react';
+import { useAvailableProjectLayoutsQuery } from '@kontourai/station-sdk';
+import { Fragment, type RefObject } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
-import {
-  useScopedProjectQuery,
-  useScopedProjectsQuery,
-} from '../../contexts/ProjectsContext';
+import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
 import { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import { Button } from '../Button';
-import { ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { AppViewPickerSurface } from './AppViewPickerSurface';
 import { AppViewRow } from './AppViewRow';
 import { appViewOffers, type InstalledApp } from './app-view-model';
 import { useAddAppView } from './useAddAppView';
+import { useAppProjectLayouts, useAppProjects } from './useAppProjectLayouts';
 
 function ProjectOffer({
   app,
@@ -22,19 +17,16 @@ function ProjectOffer({
   onAdded,
 }: {
   app: InstalledApp;
-  project: { slug: string; name: string };
+  project: { id: string; slug: string; name: string };
   onAdded(projectSlug: string, viewSlug: string): void;
 }) {
-  const layouts = useProjectLayoutsQuery(project.slug);
+  const scope = useHostRequestAuthorityScope();
+  const layouts = useAppProjectLayouts(project);
   const detail = useScopedProjectQuery(project.slug);
   const catalog = useAvailableProjectLayoutsQuery();
   const write = useAddAppView(project.slug);
-  const offer = appViewOffers([app], catalog.data ?? [], layouts.data ?? [])[0];
-  const view = layouts.data?.find(
-    (row: { plugin?: string }) => row.plugin === app.name,
-  );
-  const hidden = view && detail.data?.views?.hidden?.includes(view.slug);
-  if (layouts.isError || detail.isError || catalog.isError)
+  const views = layouts.data?.filter((row) => row.plugin === app.name) ?? [];
+  if (layouts.isError || detail.isError || (!views.length && catalog.isError))
     return (
       <ErrorState
         variant="compact"
@@ -52,28 +44,49 @@ function ProjectOffer({
         }
       />
     );
-  if (layouts.isPending || detail.isPending || catalog.isPending)
+  if (layouts.isPending || detail.isPending || detail.isPlaceholderData)
     return <SkeletonBlock count={1} label="Loading views" />;
-  const canAdd = offer.state === 'add' || !!hidden;
+  if (views.length)
+    return views.map((view) => (
+      <Fragment key={view.slug}>
+        <AppViewRow
+          name={`${project.name} · ${view.name}${views.length > 1 ? ` · ${view.slug}` : ''}`}
+          state="Open"
+          disabled={write.pending}
+          onClick={() => {
+            if (scope?.isCurrent()) onAdded(project.slug, view.slug);
+          }}
+        />
+        {detail.isSuccess &&
+          detail.data?.views?.hidden?.includes(view.slug) && (
+            <AppViewRow
+              name={`Show ${view.name} in project tabs`}
+              state="Show"
+              notice={write.notice}
+              disabled={write.pending}
+              onClick={() => {
+                void write.show(view.slug).then((slug) => {
+                  if (slug) onAdded(project.slug, slug);
+                });
+              }}
+            />
+          )}
+      </Fragment>
+    ));
+  if (catalog.isPending)
+    return <SkeletonBlock count={1} label="Loading views" />;
+  const offer = appViewOffers([app], catalog.data ?? [], [])[0];
+  const canAdd = offer.state === 'add';
   return (
     <AppViewRow
       name={project.name}
       notice={write.notice}
-      state={
-        hidden
-          ? 'Show'
-          : offer.state === 'added'
-            ? 'Added'
-            : canAdd
-              ? 'Add'
-              : 'Not for projects'
-      }
+      state={canAdd ? 'Add' : 'Not for projects'}
       disabled={write.pending}
       onClick={
         canAdd
           ? () => {
-              const attempt = hidden ? write.show(view.slug) : write.add(offer);
-              void attempt?.then((result) => {
+              void write.add(offer)?.then((result) => {
                 if (result) onAdded(project.slug, result);
               });
             }
@@ -96,10 +109,12 @@ export default function AddAppToProjectMenu({
   onAdded(projectSlug: string, viewSlug: string): void;
   onClose(): void;
 }) {
-  const projects = useScopedProjectsQuery();
   const scope = useHostRequestAuthorityScope();
   const capability = useProjectSettingsCapabilities(
     scope?.apiBase,
+    !!scope?.isCurrent(),
+  );
+  const { list: projects, projects: destinations } = useAppProjects(
     !!scope?.isCurrent(),
   );
   return (
@@ -109,7 +124,9 @@ export default function AddAppToProjectMenu({
       closeLabel="Close projects"
       onClose={onClose}
     >
-      {capability.isError || projects.isError ? (
+      {!scope?.isCurrent() ? (
+        <ErrorState title="Connect to Station to see projects" />
+      ) : capability.isError || projects.isError ? (
         <ErrorState
           title="Couldn't load projects"
           action={
@@ -123,24 +140,23 @@ export default function AddAppToProjectMenu({
             </Button>
           }
         />
-      ) : capability.isPending || projects.isPending ? (
+      ) : capability.isPending ||
+        projects.isPending ||
+        projects.isPlaceholderData ? (
         <SkeletonBlock count={2} label="Loading projects" />
       ) : capability.data?.views !== true ? (
         <p className="editor-hint">Update Station to manage project views.</p>
+      ) : !destinations.length ? (
+        <Empty variant="compact" label="No projects available for this app." />
       ) : (
-        (projects.data ?? [])
-          .filter(
-            (project) =>
-              !('kind' in project && project.kind === 'member-project'),
-          )
-          .map((project) => (
-            <ProjectOffer
-              key={project.slug}
-              app={app}
-              project={project}
-              onAdded={onAdded}
-            />
-          ))
+        destinations.map((project) => (
+          <ProjectOffer
+            key={JSON.stringify([scope.authorityKey, project.id, app.name])}
+            app={app}
+            project={project}
+            onAdded={onAdded}
+          />
+        ))
       )}
     </AppViewPickerSurface>
   );

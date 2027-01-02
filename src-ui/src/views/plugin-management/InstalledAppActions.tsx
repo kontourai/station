@@ -54,9 +54,11 @@ function SkillActions({ plugin }: { plugin: string }) {
 export function InstalledAppActions({
   plugin,
   apps,
+  isCurrent,
 }: {
   plugin: ReadyPlugin;
   apps: LayoutMetadata[];
+  isCurrent?: () => boolean;
 }) {
   const { navigate } = useNavigation();
   const facts = parseRegistryAppFacts(plugin.app);
@@ -64,10 +66,12 @@ export function InstalledAppActions({
     <>
       {apps.map((app) => (
         <div key={app.id} className="plugins__launch">
-          <span>In your sidebar</span>
+          <span>Personal view</span>
           <Button
             variant="primary"
-            onClick={() => navigate(boardPath(app.slug))}
+            onClick={() => {
+              if (!isCurrent || isCurrent()) navigate(boardPath(app.slug));
+            }}
           >
             Open {app.name}
           </Button>

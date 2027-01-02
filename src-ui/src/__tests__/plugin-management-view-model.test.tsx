@@ -100,7 +100,11 @@ vi.mock('@tanstack/react-query', async (original) => ({
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://api.test' }),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://api.test',
+    authorityKey: 'owner',
+    isCurrent: () => true,
+  }),
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -127,6 +131,16 @@ vi.mock('../core/PermissionManager', () => ({
 
 vi.mock('../core/PluginRegistry', () => ({
   pluginRegistry: { reload: mocks.reloadClientRegistry },
+}));
+
+vi.mock('../components/app-views/useAppProjectLayouts', async (original) => ({
+  ...(await original<
+    typeof import('../components/app-views/useAppProjectLayouts')
+  >()),
+  useAppProjects: (enabled: boolean) => ({
+    list: { isSuccess: true },
+    projects: enabled ? mocks.projects : [],
+  }),
 }));
 
 vi.mock('../hooks/useUrlSelection', () => ({
@@ -174,10 +188,7 @@ vi.mock('@kontourai/station-sdk', () => ({
       : { data: undefined, error: null };
   },
   usePluginSettingsMutation: () => ({ mutate: vi.fn() }),
-  useProjectLayoutsQuery: (slug: string) => ({
-    data: slug === 'demo' ? mocks.projectViews : [],
-  }),
-  usePersonalLayoutsQuery: () => ({ data: [] }),
+  usePersonalLayoutsQuery: () => ({ data: [], isSuccess: true }),
   usePluginSettingsQuery: () => ({ data: undefined }),
   usePluginsQuery: () => ({
     data: mocks.pluginsData,
@@ -210,6 +221,8 @@ vi.mock('@kontourai/station-sdk/plugin-local-sources-query', () => ({
 
 vi.mock('@kontourai/station-sdk/client', async (original) => ({
   ...(await original<typeof import('@kontourai/station-sdk/client')>()),
+  listProjectLayouts: async (_base: string, slug: string) =>
+    slug === 'demo' ? mocks.projectViews : [],
   readProjectSettingsCapabilities: vi.fn(async () => ({
     instructions: false,
     views: false,
@@ -295,7 +308,7 @@ describe('usePluginManagementViewModel', () => {
       layout: { slug: 'getting-started' },
     };
 
-    test('opens the actual existing view in the only project without creating another copy', () => {
+    test('opens the actual existing view in the only project without creating another copy', async () => {
       mocks.projects = [{ slug: 'demo', name: 'Demo' }];
       mocks.pluginsData = [starter];
       mocks.selectedId = starter.name;
@@ -304,7 +317,7 @@ describe('usePluginManagementViewModel', () => {
         { plugin: starter.name, name: 'Planning', slug: 'renamed-2' },
       ];
       const { result } = renderViewModel();
-      expect(result.current.projectViews).toHaveLength(1);
+      await waitFor(() => expect(result.current.projectViews).toHaveLength(1));
       result.current.projectViews[0].open();
       expect(mocks.setLayout).toHaveBeenCalledWith('demo', 'renamed-2');
       expect(mocks.addLayoutFromPlugin).not.toHaveBeenCalled();
