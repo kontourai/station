@@ -432,7 +432,7 @@ function SheetBody({
       title={
         <span className="engine-sign-in-sheet__title">
           <AgentIcon agent={{ name: engineName, slug: engineId }} size={24} />
-          Sign in to {engineName}
+          {`Sign in to ${engineName}`}
         </span>
       }
       subtitle={`${engineName} keeps its own sign-in. Station never sees your password.`}
@@ -485,10 +485,8 @@ function SheetBody({
                   {!checking && !starting && login?.phase !== 'starting' && (
                     <p className="engine-sign-in-sheet__waiting-text">
                       {asksForCode
-                        ? `${engineName} opened its sign-in page. Approve access there, then paste the code it shows. `
-                        : `${engineName} opened its sign-in page. `}
-                      This closes by itself once {engineName} says you’re signed
-                      in.
+                        ? `Approve access on the sign-in page ${engineName} opened, then paste the code here. This window closes when ${engineName} confirms you’re signed in.`
+                        : `${engineName} opened its sign-in page. This closes by itself once ${engineName} says you’re signed in.`}
                     </p>
                   )}
                   {mine && login?.userCode && (
@@ -504,8 +502,7 @@ function SheetBody({
             )}
             {foreign && (
               <p className="engine-sign-in-sheet__waiting-text" role="status">
-                A sign-in is already running for {engineName} on {hostName}.
-                This closes by itself once {engineName} says you’re signed in.
+                {`A sign-in is already running for ${engineName} on ${hostName}. This closes by itself once ${engineName} says you’re signed in.`}
               </p>
             )}
             {allowed === false && !signedIn && (
@@ -516,13 +513,10 @@ function SheetBody({
             {ownFolder && unavailableReason === 'own-folder' && (
               <>
                 <p className="engine-sign-in-sheet__waiting-text">
-                  {engineName} keeps this connection’s sign-in in a folder of
-                  its own, so Station can’t sign it in from here.
+                  {`${engineName} keeps this connection’s sign-in in a folder of its own, so Station can’t sign it in from here.`}
                 </p>
                 <p className="engine-sign-in-sheet__waiting-text">
-                  Sign in to {engineName} the way this connection was set up on{' '}
-                  {hostName}. This closes by itself once {engineName} says
-                  you’re signed in.
+                  {`Sign in to ${engineName} the way this connection was set up on ${hostName}. This closes by itself once ${engineName} says you’re signed in.`}
                 </p>
               </>
             )}
@@ -541,13 +535,11 @@ function SheetBody({
             {byHand &&
               (commandReaches ? (
                 <p className="engine-sign-in-sheet__waiting-text">
-                  Station can’t start {engineName}’s sign-in itself with the
-                  version on {hostName}. Sign in with the command below.
+                  {`Station can’t start ${engineName}’s sign-in itself with the version on ${hostName}. Sign in with the command below.`}
                 </p>
               ) : (
                 <p className="engine-sign-in-sheet__waiting-text">
-                  Station can’t start {engineName}’s sign-in itself with the
-                  version on {hostName}.
+                  {`Station can’t start ${engineName}’s sign-in itself with the version on ${hostName}.`}
                 </p>
               ))}
             {(failed || failure) && (
@@ -666,8 +658,7 @@ function SheetBody({
                   </Button>
                 </div>
                 <p className="engine-sign-in-sheet__hint">
-                  Run it on {hostName}, then come back. Station checks again on
-                  its own.
+                  {`Run it on ${hostName}, then come back. Station checks again on its own.`}
                 </p>
               </>
             )}

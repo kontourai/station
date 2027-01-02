@@ -109,6 +109,7 @@ export const PREPUSH_STATIC_GATES = Object.freeze([
   'ui-copy-length',
   'ui-copy-style',
   'ui-css-slop',
+  'ui-message-gate',
   // ~4s: TypeScript AST over every file that mentions child_process; fails
   // only on growth. Also in `verification:policy:gate` (ci:fast); listed here
   // so the push that adds a launch without windowsHide is the one refused.

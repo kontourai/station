@@ -124,7 +124,11 @@
 
     "src-ui/src/__tests__/project-settings.browser.test.tsx",
 
-    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"
+    "src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx",
+
+    "src-ui/src/views/settings/LanguageSetting.tsx",
+
+    "src-ui/src/i18n/language.ts"
   ],
 
   "checks": [

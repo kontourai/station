@@ -45,6 +45,7 @@ import { Keycap } from './Keycap';
 export interface OverflowAction {
   key: string;
   label: string;
+  lang?: string;
   /** Present for a toggle row; absent for a one-shot command. */
   checked?: boolean;
   toggle?: boolean;
@@ -744,6 +745,7 @@ export function ActionOverflowMenu({
             className={`menu-row${action.tone === 'danger' ? ' action-overflow__row--danger' : ''}${explained ? ' action-overflow__row--explained' : ''}`}
             disabled={action.disabled && !explained}
             aria-disabled={explained || undefined}
+            lang={action.lang}
             aria-label={explained ? action.label : undefined}
             aria-describedby={explained ? reasonId : undefined}
             {...menuItemState}

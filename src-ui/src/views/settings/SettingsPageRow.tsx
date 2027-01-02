@@ -4,6 +4,7 @@ import { type ComponentProps, useContext } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { SettingsScopeBadge } from './SettingsScopeBadge';
 import { SettingsRowMatches } from './SettingsSection';
 import {
@@ -44,6 +45,7 @@ export function SettingsPageRow({
   resetHandledByControl = false,
   ...props
 }: ComponentProps<typeof PageRow> & { resetHandledByControl?: boolean }) {
+  const text = useUiLabels();
   const account = useAccountPreferences();
   const matches = useContext(SettingsRowMatches);
   const entry = SETTINGS_CATALOG.find(
@@ -68,6 +70,12 @@ export function SettingsPageRow({
   return (
     <PageRow
       {...props}
+      title={
+        entry && props.title === entry.title ? text(entry.title) : props.title
+      }
+      label={
+        entry && props.label === entry.title ? text(entry.title) : props.label
+      }
       statusPlacement="label"
       control={
         account.status === 'account' && canReset ? (
@@ -78,7 +86,7 @@ export function SettingsPageRow({
               variant="ghost"
               tone="link"
               disabled={account.saving}
-              aria-label={`Reset ${entry?.title ?? key} to default`}
+              aria-label={`Reset ${entry ? text(entry.title) : key} to default`}
               title="Reset this preference to its default."
               onClick={() =>
                 account.save(

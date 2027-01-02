@@ -15,6 +15,7 @@ import {
 } from '@testing-library/react';
 import { useMemo, useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { messageFormatter, UiMessages } from '../../../i18n/UiMessages';
 import type { NavigationView } from '../../../types';
 import { PageFrame, usePageHeader } from '../../page-frame';
 import { useShowsTrail } from '../../page-frame/top-bar-trail';
@@ -135,6 +136,17 @@ const load = (view: NavigationView, fallback: string) => (
     </PageFrame>
   </>
 );
+
+test('translates the trail once and preserves an agent’s chosen name', () => {
+  render(
+    <UiMessages.Provider value={messageFormatter((key) => `[${key}]`, false)}>
+      {load({ type: 'agent-edit', slug: 'a' }, 'Agents')}
+    </UiMessages.Provider>,
+  );
+  expect(trail()).toBe('[Customize]›[Agents]');
+  act(() => setName('Release notes'));
+  expect(trail()).toBe('[Customize]›[Agents]›Release notes');
+});
 
 test('a page that is still loading shows neither the last page’s name nor its own twice', () => {
   const { rerender } = render(

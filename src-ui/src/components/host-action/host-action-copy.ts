@@ -226,12 +226,15 @@ export const HOST_ACTION_COPY: Record<HostActionId, HostActionCopyEntry> = {
  * loaded, says "the computer Station runs on", so a sentence never names the
  * wrong machine.
  */
-export function hostLabel(p: DevicePresentation | undefined): string {
+export function hostLabel(
+  p: DevicePresentation | undefined,
+  text: (source: string) => string = String,
+): string {
   return (
     computerName(p) ??
     (p?.deviceClass === 'host'
-      ? 'this computer'
-      : 'the computer Station runs on')
+      ? text('this computer')
+      : text('the computer Station runs on'))
   );
 }
 

@@ -1,3 +1,4 @@
+import { useUiLabels } from '../../i18n/UiMessages';
 import { SIDEBAR_ICONS } from './nav-items';
 import { QuietRow } from './QuietRow';
 
@@ -19,6 +20,7 @@ export function SidebarFixedPlaces({
   onAfterNavigate?: () => void;
   isMobile: boolean;
 }) {
+  const text = useUiLabels();
   const row = (label: string, path: string, icon: 'customize' | 'settings') => (
     <QuietRow
       label={label}
@@ -33,9 +35,9 @@ export function SidebarFixedPlaces({
   );
   return (
     <div className="sidebar__footer sidebar__footer--quiet">
-      {row('Customize', '/customize', 'customize')}
+      {row(text('Customize'), '/customize', 'customize')}
       <div className="sidebar__quiet-settings">
-        {row('Settings', '/settings', 'settings')}
+        {row(text('Settings'), '/settings', 'settings')}
       </div>
     </div>
   );

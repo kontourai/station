@@ -40,6 +40,7 @@ import {
   useStartSelection,
 } from '../../hooks/useStartSelection';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useUiLabels } from '../../i18n/UiMessages';
 import {
   dispatchNewChatIntent,
   type FleetRequest,
@@ -780,6 +781,7 @@ export function HomeStartComposer({
   const selectedProject = viewModel.selectedProject;
   // #4389: where a No project chat runs on this Station.
   const noProjectChatFolder = useConfig()?.noProjectChatFolder ?? 'private';
+  const text = useUiLabels();
   const option = viewModel.currentContextOption;
   const isGlobal = context === GLOBAL_CONTEXT;
   const workspaceHint = resolveNewChatWorkspaceHint({
@@ -794,7 +796,10 @@ export function HomeStartComposer({
         status: 'ready',
         // A project the list no longer has keeps its own name (its slug),
         // never a No project the start would not use.
-        label: option?.label ?? (isGlobal ? NO_PROJECT_LABEL : context),
+        label:
+          isGlobal && (!option || option.label === NO_PROJECT_LABEL)
+            ? text('No project')
+            : (option?.label ?? context),
         isGlobal,
         accent: isGlobal ? undefined : accents.get(context),
         icon: selectedProject ? storedProjectIcon(selectedProject) : undefined,

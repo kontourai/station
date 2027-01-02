@@ -13,6 +13,8 @@ import {
 import { Hono } from 'hono';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 
+import { LocaleProvider } from '../../../i18n/LocaleContext';
+
 const mobile = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useIsMobile', () => ({ useIsMobile: mobile }));
 
@@ -277,7 +279,7 @@ async function hostFixture(
 
 type Host = Awaited<ReturnType<typeof hostFixture>>;
 
-function mount(host: Host, props: { fresh?: boolean } = {}) {
+function mount(host: Host, props: { fresh?: boolean; language?: 'ja' } = {}) {
   const onNavigate = vi.fn();
   const view = render(
     <QueryClientProvider client={host.client}>
@@ -288,7 +290,9 @@ function mount(host: Host, props: { fresh?: boolean } = {}) {
           observation: null,
         }}
       >
-        <HomeCardSlot fresh={props.fresh ?? true} onNavigate={onNavigate} />
+        <LocaleProvider language={props.language}>
+          <HomeCardSlot fresh={props.fresh ?? true} onNavigate={onNavigate} />
+        </LocaleProvider>
       </AuthorityPersistenceContext.Provider>
     </QueryClientProvider>,
   );
@@ -622,24 +626,35 @@ test('only the receiver nobody has answered for is asked about, and the other an
   }
 });
 
-test('it never says that nothing is sent while another receiver already gets the report', async () => {
-  const host = await hostFixture({
-    choices: { operator: 'lite' },
-    authorEndpoint: 'lite',
-  });
-  await host.service.refreshLiteConfirmations({
-    via: 'settings',
-    publishers: ['operator'],
-  });
-  const { view } = mount(host, { fresh: false });
-  try {
-    expect((await question()).textContent).toContain(
-      'Nothing is sent to Kontour until you choose.',
-    );
-  } finally {
-    await finish(host, view);
-  }
-});
+test.each([
+  [undefined, 'Nothing is sent to Kontour until you choose.'],
+  ['ja', '選択するまで、Kontour には何も送信されません。'],
+] as const)(
+  'a prior recipient keeps getting reports while consent for Kontour is pending (%s)',
+  async (language, disclosure) => {
+    const host = await hostFixture({
+      choices: { operator: 'lite' },
+      authorEndpoint: 'lite',
+    });
+    await host.service.refreshLiteConfirmations({
+      via: 'settings',
+      publishers: ['operator'],
+    });
+    const { view } = mount(host, { fresh: false, language });
+    try {
+      const card = await question();
+      await waitFor(() => expect(card.textContent).toContain(disclosure));
+      if (language === 'ja') {
+        expect(card.textContent).toContain(
+          'Station を使用した日ごとに、Kontour に短いレポートが送信されます。',
+        );
+      }
+      expect(puts()).toEqual([]);
+    } finally {
+      await finish(host, view);
+    }
+  },
+);
 
 test.each([
   ['a yes', { choices: CONFIRMED, authorEndpoint: 'lite' }],

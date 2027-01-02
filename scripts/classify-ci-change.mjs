@@ -148,6 +148,7 @@ const IOS_POST_MERGE_FILES = new Set([
   'scripts/lib/workspace-dependency-satisfaction.mjs',
   'scripts/ui-bundle-budget.mjs',
   'scripts/ui-bundle-budget.json',
+  'scripts/ui-messages.ts',
   'scripts/vite-import-retry.ts',
   'scripts/vite-start-packs.ts',
   'scripts/vite-station-parts.mjs',

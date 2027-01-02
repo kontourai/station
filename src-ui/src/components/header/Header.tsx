@@ -3,6 +3,7 @@ import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { MOBILE_NAVIGATION_RETURN_KEY } from '../../hooks/sectionFocusIntent';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
@@ -74,7 +75,9 @@ export function Header({
   useShowsTrail(showsTrail);
 
   const trailName = projectName ?? (awaitingName ? projectSlug : undefined);
-  const breadcrumbName = trailName ?? breadcrumb?.section;
+  const text = useUiLabels();
+  const section = breadcrumb?.section && text(breadcrumb.section);
+  const breadcrumbName = trailName ?? section;
 
   return (
     <header className="app-toolbar" data-tauri-drag-region>
@@ -137,7 +140,7 @@ export function Header({
           aria-hidden="true"
           onClick={goHome}
         >
-          {isMobile && breadcrumb?.namesPage ? breadcrumb.section : productName}
+          {isMobile && breadcrumb?.namesPage ? section : productName}
         </span>
       </div>
 

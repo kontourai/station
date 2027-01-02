@@ -47,14 +47,10 @@ const NATIVE_ENGINES = [
   {
     id: 'claude',
     name: 'Claude Code',
-    blurb: 'Use your Claude subscription or an Anthropic API key.',
-    operatorLine: 'Installs with one command in Station’s terminal',
   },
   {
     id: 'codex',
     name: 'Codex',
-    blurb: 'Use your ChatGPT plan or an OpenAI API key.',
-    operatorLine: 'Needs Node.js',
   },
 ] as const;
 
@@ -157,11 +153,19 @@ export function NativeCard({
           {engine.name}
         </h2>
       </div>
-      <p className="engine-choice__blurb">{engine.blurb}</p>
+      <p className="engine-choice__blurb">
+        {engine.id === 'claude'
+          ? 'Use your Claude subscription or an Anthropic API key.'
+          : 'Use your ChatGPT plan or an OpenAI API key.'}
+      </p>
       {!viewer && recipe && (
         <p className="engine-choice__line">
           <DownloadGlyph aria-hidden="true" />
-          <span>{engine.operatorLine}</span>
+          <span>
+            {engine.id === 'claude'
+              ? 'Installs with one command in Station’s terminal'
+              : 'Needs Node.js'}
+          </span>
         </p>
       )}
       {viewer && recipe ? (
@@ -174,7 +178,7 @@ export function NativeCard({
         />
       ) : viewer ? (
         <p className="engine-choice__line">
-          Station can’t offer this install on {hostName} right now.
+          {`Station can’t offer this install on ${hostName} right now.`}
         </p>
       ) : check === 'looking' ? (
         <LookingForEngine
@@ -224,7 +228,7 @@ export function NativeCard({
         // program is missing: the card says so and asks again.
         <div className="engine-choice__action">
           <p id={noInstallId} className="engine-choice__line" role="status">
-            Station couldn’t check this install on {hostName}.
+            {`Station couldn’t check this install on ${hostName}.`}
           </p>
           <Button
             variant="secondary"
@@ -255,7 +259,7 @@ export function NativeCard({
           </Button>
           {unavailable ? (
             <p id={noInstallId} className="engine-choice__line">
-              Station can’t offer this install on {hostName} right now.
+              {`Station can’t offer this install on ${hostName} right now.`}
             </p>
           ) : null}
         </div>
@@ -298,8 +302,7 @@ export function EngineChoice({
         Pick what will do the work
       </h1>
       <p className="engine-choice__lede">
-        Station uses coding engines, but none are on{' '}
-        <span className="engine-choice__host">{hostName}</span> yet.
+        {`Station uses coding engines, but none are on ${hostName} yet.`}
       </p>
       <ul className="engine-choice__cards">
         {NATIVE_ENGINES.map((engine) => {

@@ -1,7 +1,7 @@
 import { DEVICE_SETTINGS_REGISTRY } from '@kontourai/station-contracts/device-settings';
 import { APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/settings-registry';
 import type { IntlLocale } from '../../i18n/formatters';
-import { interpolate } from '../../i18n/LocaleContext';
+import { interpolate, type LocaleContextValue } from '../../i18n/LocaleContext';
 import { pseudoLocalize } from '../../i18n/pseudo';
 
 export type SettingsSectionId =
@@ -1056,6 +1056,22 @@ const SETTINGS_CATALOG_SOURCE = [
   // Theme and accent keep their recorded deep links. Only keys written
   // by each row belong in configKeys. Other Appearance choices are searchable.
   {
+    id: 'experimental-language',
+    title: 'Language',
+    section: 'appearance',
+    configKeys: ['experimentalLanguage'],
+    keywords: [
+      'English',
+      'Español',
+      '日本語',
+      'العربية',
+      'Spanish',
+      'Japanese',
+      'Arabic',
+      'locale',
+    ],
+  },
+  {
     id: 'theme',
     title: 'Theme',
     section: 'appearance',
@@ -1278,8 +1294,15 @@ const SETTINGS_CATALOG_SOURCE = [
 export type SettingsCatalogId = (typeof SETTINGS_CATALOG_SOURCE)[number]['id'];
 
 const SETTINGS_MESSAGES = {
+  deviceLanguages: 'Use device languages',
+  languageDescription:
+    'Choose a language for this device. Some text may still appear in English.',
+  languageLoadFailed: "Couldn't load this language. Station is using English.",
   paletteTitle: 'Settings: {target}',
   paletteGroup: 'Settings',
+  paletteSection: 'Settings › {target}',
+  palettePermissions:
+    'Settings › Permissions · default mode, allowed commands, network',
   scopeStation: 'Saved to this Station.',
   scopeDefaults: 'Saved as Station defaults.',
   scopeAccount:
@@ -1302,30 +1325,36 @@ const SETTINGS_MESSAGES = {
 
 export type SettingsMessageKey = keyof typeof SETTINGS_MESSAGES;
 
+type SettingsLocale = IntlLocale | Pick<LocaleContextValue, 'locale' | 'text'>;
+
+function settingsText(locale: SettingsLocale, source: string) {
+  if (typeof locale !== 'string') return locale.text(source);
+  return import.meta.env.DEV && locale === 'en-XA'
+    ? pseudoLocalize(source)
+    : source;
+}
+
 /** Lazy settings-local locale formatter; substitutions retain their own text. */
 export function formatSettingsMessage(
   key: SettingsMessageKey,
-  locale: IntlLocale,
+  locale: SettingsLocale,
   values?: Record<string, string | number>,
 ): string {
   const template = SETTINGS_MESSAGES[key];
   return interpolate(
-    import.meta.env.DEV && locale === 'en-XA'
-      ? pseudoLocalize(template)
-      : template,
+    settingsText(locale, template),
     values,
+    typeof locale !== 'string' && locale.locale.split('-')[0] === 'ar',
   );
 }
 
 export function localizedSettingsTargetLabel(
   id: SettingsCatalogId,
-  locale: IntlLocale,
+  locale: SettingsLocale,
 ): string {
   const title = CATALOG_BY_ID.get(id)?.title;
   if (!title) throw new Error(`Unknown Settings target: ${id}`);
-  return import.meta.env.DEV && locale === 'en-XA'
-    ? pseudoLocalize(title)
-    : title;
+  return settingsText(locale, title);
 }
 
 const SETTING_SCOPE_OVERRIDES: Readonly<
@@ -1489,7 +1518,7 @@ export function unavailableSettingsPlatform(
 export function settingsPlatformMessage(
   id: string,
   platform: 'mobile' | 'desktop',
-  locale: IntlLocale,
+  locale: SettingsLocale,
 ) {
   return formatSettingsMessage(
     platform === 'desktop'
@@ -1568,6 +1597,7 @@ export function matchingSettingsRows(
    * server will refuse to populate.
    */
   options: {
+    text?: (source: string) => string;
     isOperator?: boolean;
     developerToolsEnabled?: boolean;
     experimentalTrustEnabled?: boolean;
@@ -1622,6 +1652,11 @@ export function matchingSettingsRows(
       ...(entry.synonyms ?? []),
       ...(entry.configKeys ?? []),
       ...registryText,
+      ...(options.text
+        ? [entry.title, entry.help, ...registryText].map(
+            (value) => value && options.text?.(value),
+          )
+        : []),
     ]
       .join(' ')
       .toLowerCase()

@@ -14,22 +14,26 @@ import { PageCallout } from '../../components/PageCallout';
 import { PageRow } from '../../components/PageRow';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { describeStationFailure } from '../../utils/stationFailure';
 
-function retained({ continued, needed, shared }: CopiedChats) {
+function retained(
+  { continued, needed, shared }: CopiedChats,
+  text: ReturnType<typeof useUiLabels>,
+) {
   return [
     continued &&
       (continued === 1
-        ? '1 chat stays because someone continued it in Station.'
-        : `${continued} chats stay because someone continued them in Station.`),
+        ? text('1 chat stays because someone continued it in Station.')
+        : text`${continued} chats stay because someone continued them in Station.`),
     needed &&
       (needed === 1
-        ? '1 chat stays because other work needs it.'
-        : `${needed} chats stay because other work needs them.`),
+        ? text('1 chat stays because other work needs it.')
+        : text`${needed} chats stay because other work needs them.`),
     shared &&
       (shared === 1
-        ? '1 chat stays because its folder belongs to several Projects.'
-        : `${shared} chats stay because their folders belong to several Projects.`),
+        ? text('1 chat stays because its folder belongs to several Projects.')
+        : text`${shared} chats stay because their folders belong to several Projects.`),
   ]
     .filter(Boolean)
     .join(' ');
@@ -56,6 +60,7 @@ export function CopiedChatsRow({
   changing: boolean;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const text = useUiLabels();
   const client = useQueryClient();
   const countId = useId();
   const key = [
@@ -150,8 +155,9 @@ export function CopiedChatsRow({
     );
   if (!chats) return <SkeletonList count={1} label="Checking copied chats" />;
   const count = chats.deletable;
-  const label = count === 1 ? '1 copied chat' : `${count} copied chats`;
-  const kept = retained(chats);
+  const label =
+    count === 1 ? text('1 copied chat') : text`${count} copied chats`;
+  const kept = retained(chats, text);
   return (
     <>
       {job && (seen || running) ? (
@@ -166,9 +172,7 @@ export function CopiedChatsRow({
             running ? (
               <>
                 Deleting copied chats ·{' '}
-                <span>
-                  {job.deleted} of {job.total}
-                </span>
+                <span>{text`${job.deleted} of ${job.total}`}</span>
               </>
             ) : job.state === 'stopped' ? (
               'Deletion stopped'
@@ -183,7 +187,9 @@ export function CopiedChatsRow({
             <>
               <div>
                 {job.waiting
-                  ? `${job.waiting === 1 ? '1 chat is' : `${job.waiting} chats are`} waiting. Station will try again.`
+                  ? job.waiting === 1
+                    ? '1 chat is waiting. Station will try again.'
+                    : `${job.waiting} chats are waiting. Station will try again.`
                   : 'You can leave this page. Station continues after a restart.'}
               </div>
               {job.total > 0 && (

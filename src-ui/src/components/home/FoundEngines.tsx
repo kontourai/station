@@ -6,6 +6,7 @@ import {
   useEngineRecheck,
   useSystemStatus,
 } from '../../hooks/useSystemStatus';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
 import { LazyBoundary } from '../LazyBoundary';
@@ -24,7 +25,7 @@ export function useFoundEngines(enabled = true, canStart = false) {
     connections.isLoading ||
     (systemStatus.isFetching && !systemStatus.isFetchedAfterMount);
   const presentation = useDevicePresentation();
-  const hostName = hostLabel(presentation);
+  const hostName = hostLabel(presentation, useUiLabels());
   const rows = connections.data
     ? buildFoundEngines({
         connections: connections.data,
@@ -139,7 +140,7 @@ export function FoundEngines({
       ) : null}
       {nothingInstalled?.failed && !nothingInstalled.checking ? (
         <p className="home-found__detail home-found__note" role="status">
-          Station couldn’t check for engines on {found.hostName}.
+          {`Station couldn’t check for engines on ${found.hostName}.`}
         </p>
       ) : null}
       <nav className="home-found__links" aria-label="Next steps">
