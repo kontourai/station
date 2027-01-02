@@ -19,7 +19,7 @@ Lead with outcomes, hierarchy, icons and charts. Review full screens against a p
 
 ## Landing a pull request
 
-Check overlap and conflicts, batch edits in draft, measure Cold Home for startup changes and mark ready once. Arm your own PR with `gh pr merge <n> --repo kontourai/station --auto --merge`. Confirm once with `gh pr view <n> --repo kontourai/station --json state,autoMergeRequest`. An open PR needs a non-null request. Only `MERGED` is done. Watch via host tools or report the link and blockers. Never merge by hand or busy-poll. Diagnose the first failure on the head and compare with its base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request).
+Check overlap/conflicts, batch in draft, measure Cold Home for startup changes and mark ready once. Arm only your PR with `gh pr merge <n> --repo kontourai/station --auto --merge`. Confirm once via `gh pr view <n> --repo kontourai/station --json state,autoMergeRequest`. Open needs a non-null request. Only `MERGED` is done. Watch or report link and blockers. Never merge by hand or poll. Compare first failure with base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request).
 
 ## Review the change
 
