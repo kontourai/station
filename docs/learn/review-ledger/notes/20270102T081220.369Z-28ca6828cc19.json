@@ -1,0 +1,9 @@
+{
+  "revision": "43dc12cc22bf77c3642a63d4c54d071b49dccc9b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Verified that the session route adds folder writers after the shared listing for a current personal reader. The runtime passes canonicalTaskSourceMayRead for Task links. Collision warnings and checkpoint diffs still use their service checks after the parallel worktree preview retired. The shared-reader and active-turn tests passed.","inputs":["docs/architecture/modules/orchestration.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the merged OrchestrationSessionSummary and the route that returns it. workspaceWriters remains optional. The service caps the list at five, combines hidden writers into one anonymous entry and sets yours only on a wait owned by the reader. The route omits writers on limited reads.","inputs":["docs/reference/session-api.md","packages/contracts/src/orchestration.ts"]}
+  ]
+}
