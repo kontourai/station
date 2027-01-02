@@ -1,0 +1,7 @@
+{
+  "revision": "7ee299010fb38bacf53b5d49429d5f48d46e68e8",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"The SDK reference now documents owner-scoped chat discovery and the personal Inbox review page beside main's chat inventory. The decision's preset retirement and its SDK migration link are unaffected.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md"]}
+  ]
+}
