@@ -49,18 +49,4 @@ export function useUiMessages() {
   return useContext(UiMessages);
 }
 
-// Tagged templates pass cooked segments. Reassemble them without a catalog
-// or React context in the default English build.
-function englishLabel(
-  source: string | TemplateStringsArray,
-  ...values: unknown[]
-) {
-  return typeof source === 'string'
-    ? source
-    : String.raw({ raw: source }, ...values);
-}
-
-export const useUiLabels: () => typeof englishLabel =
-  import.meta.env?.PROD && !import.meta.env.STATION_UI_LANGUAGES
-    ? () => englishLabel
-    : useUiMessages;
+export const useUiLabels = useUiMessages;

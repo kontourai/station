@@ -253,7 +253,7 @@ const localUiApiBase =
 
 // A development harness may use `?locale=en-XA` to exercise expansion. The
 // resolver rejects that URL in production, and LocaleProvider independently
-// keeps its dynamically imported catalog behind its own DEV boundary.
+// guards the pseudo locale with its own DEV check.
 const developmentLocale = resolveDevelopmentLocale(
   window.location.search,
   import.meta.env.DEV,
@@ -411,31 +411,32 @@ function renderApp(): void {
   }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <StartupHandoff />
-      <NativeRendererMountCommit />
-      {isAccountPath ? (
-        <LazyBoundary
-          load={loadAccountEntry}
-          componentProps={{ apiBase: window.location.origin }}
-          pending={<SkeletonBlock label="Loading sign-in" />}
-        />
-      ) : isSharedAnswerPath ? (
-        <SharedAnswerBoundary />
-      ) : (
-        <PlatformBootstrap>
-          <KeyboardShortcutsProvider>
-            <WebOfflineShell />
-            {/* Here from the first file on: the part that is missing may be the
+      <LocaleProvider developmentLocale={developmentLocale}>
+        <StartupHandoff />
+        <NativeRendererMountCommit />
+        {isAccountPath ? (
+          <LazyBoundary
+            load={loadAccountEntry}
+            componentProps={{ apiBase: window.location.origin }}
+            pending={<SkeletonBlock label="Loading sign-in" />}
+          />
+        ) : isSharedAnswerPath ? (
+          <SharedAnswerBoundary />
+        ) : (
+          <PlatformBootstrap>
+            <KeyboardShortcutsProvider>
+              <WebOfflineShell />
+              {/* Here from the first file on: the part that is missing may be the
                 one that would have asked. */}
-            <ReloadQuestion />
-            <NativeRelayLinkIntake>
-              <ClientOriginProfileBridge />
-              <ApiBaseProvider>
-                <NativeRelayEntryBoundary>
-                  <OfflineReadingBoundary>
-                    <PlatformSessionGate apiBase={localUiApiBase}>
-                      <QueryClientProvider client={bootstrapQueryClient}>
-                        {/* COMPOSITION BOUNDARY (hosted connect-modal regression):
+              <ReloadQuestion />
+              <NativeRelayLinkIntake>
+                <ClientOriginProfileBridge />
+                <ApiBaseProvider>
+                  <NativeRelayEntryBoundary>
+                    <OfflineReadingBoundary>
+                      <PlatformSessionGate apiBase={localUiApiBase}>
+                        <QueryClientProvider client={bootstrapQueryClient}>
+                          {/* COMPOSITION BOUNDARY (hosted connect-modal regression):
                   navigation, toasts, and the connection recovery shell are
                   STABLE across authority activation transitions.
                   `AuthorityQueryProvider` below replaces its entire
@@ -447,49 +448,44 @@ function renderApp(): void {
                   protected data stays fully quarantined per authority.
                   ScopedToastProvider clears live notices and callbacks when
                   the selected Station changes. */}
-                        <NavigationProvider>
-                          <ScopedToastProvider>
-                            <NativeConnectionStartup
-                              load={loadMobileConnectionStartup}
-                              nonMobileRecovery={
-                                <RecoveryQueryBoundary>
-                                  <DeferredCapabilityBoundary
-                                    id="connection-recovery"
-                                    load={loadOnboardingGate}
-                                    copy={{
-                                      // The title renders as the banner's badge, which
-                                      // is uppercased and sits beside two-word badges —
-                                      // a sentence here reads as shouting. The full
-                                      // statement is the message below.
-                                      failureTitle: 'Recovery unavailable',
-                                      failure:
-                                        'Saved-Station recovery did not start. The workspace stays usable; reload to verify or restore saved Stations.',
-                                    }}
-                                  />
-                                </RecoveryQueryBoundary>
-                              }
-                            >
-                              <AuthorityQueryProvider
-                                localUiApiBase={localUiApiBase}
+                          <NavigationProvider>
+                            <ScopedToastProvider>
+                              <NativeConnectionStartup
+                                load={loadMobileConnectionStartup}
+                                nonMobileRecovery={
+                                  <RecoveryQueryBoundary>
+                                    <DeferredCapabilityBoundary
+                                      id="connection-recovery"
+                                      load={loadOnboardingGate}
+                                      copy={{
+                                        // The title renders as the banner's badge, which
+                                        // is uppercased and sits beside two-word badges —
+                                        // a sentence here reads as shouting. The full
+                                        // statement is the message below.
+                                        failureTitle: 'Recovery unavailable',
+                                        failure:
+                                          'Saved-Station recovery did not start. The workspace stays usable; reload to verify or restore saved Stations.',
+                                      }}
+                                    />
+                                  </RecoveryQueryBoundary>
+                                }
                               >
-                                <TranscriptAppWorkspaceProvider>
-                                  <AccountPreferencesProvider>
-                                    <WorkspaceAccess>
-                                      <SyntaxHighlighterProvider>
-                                        <AuthProvider>
-                                          <ShellRecovery>
-                                            <PermissionManager>
-                                              <ConversationsProvider>
-                                                <ActiveChatsProvider>
-                                                  <VoiceProviderContext>
-                                                    <MessageContextContext>
-                                                      <AnalyticsProvider>
-                                                        <PreviewProvider>
-                                                          <LocaleProvider
-                                                            developmentLocale={
-                                                              developmentLocale
-                                                            }
-                                                          >
+                                <AuthorityQueryProvider
+                                  localUiApiBase={localUiApiBase}
+                                >
+                                  <TranscriptAppWorkspaceProvider>
+                                    <AccountPreferencesProvider>
+                                      <WorkspaceAccess>
+                                        <SyntaxHighlighterProvider>
+                                          <AuthProvider>
+                                            <ShellRecovery>
+                                              <PermissionManager>
+                                                <ConversationsProvider>
+                                                  <ActiveChatsProvider>
+                                                    <VoiceProviderContext>
+                                                      <MessageContextContext>
+                                                        <AnalyticsProvider>
+                                                          <PreviewProvider>
                                                             <RegionModelProvider>
                                                               <PaneRelationsProvider>
                                                                 <BrandingThemeBridge />
@@ -515,35 +511,35 @@ function renderApp(): void {
                                                               </PaneRelationsProvider>
                                                             </RegionModelProvider>
                                                             <LazyNotificationContainer />
-                                                          </LocaleProvider>
-                                                        </PreviewProvider>
-                                                      </AnalyticsProvider>
-                                                    </MessageContextContext>
-                                                  </VoiceProviderContext>
-                                                </ActiveChatsProvider>
-                                              </ConversationsProvider>
-                                            </PermissionManager>
-                                          </ShellRecovery>
-                                        </AuthProvider>
-                                      </SyntaxHighlighterProvider>
-                                    </WorkspaceAccess>
-                                  </AccountPreferencesProvider>
-                                </TranscriptAppWorkspaceProvider>
-                              </AuthorityQueryProvider>
-                            </NativeConnectionStartup>
-                          </ScopedToastProvider>
-                        </NavigationProvider>
-                      </QueryClientProvider>
-                    </PlatformSessionGate>
-                  </OfflineReadingBoundary>
-                </NativeRelayEntryBoundary>
-              </ApiBaseProvider>
-            </NativeRelayLinkIntake>
-            <DesktopWindowShortcuts />
-          </KeyboardShortcutsProvider>
-          <WindowsDesktopCaption />
-        </PlatformBootstrap>
-      )}
+                                                          </PreviewProvider>
+                                                        </AnalyticsProvider>
+                                                      </MessageContextContext>
+                                                    </VoiceProviderContext>
+                                                  </ActiveChatsProvider>
+                                                </ConversationsProvider>
+                                              </PermissionManager>
+                                            </ShellRecovery>
+                                          </AuthProvider>
+                                        </SyntaxHighlighterProvider>
+                                      </WorkspaceAccess>
+                                    </AccountPreferencesProvider>
+                                  </TranscriptAppWorkspaceProvider>
+                                </AuthorityQueryProvider>
+                              </NativeConnectionStartup>
+                            </ScopedToastProvider>
+                          </NavigationProvider>
+                        </QueryClientProvider>
+                      </PlatformSessionGate>
+                    </OfflineReadingBoundary>
+                  </NativeRelayEntryBoundary>
+                </ApiBaseProvider>
+              </NativeRelayLinkIntake>
+              <DesktopWindowShortcuts />
+            </KeyboardShortcutsProvider>
+            <WindowsDesktopCaption />
+          </PlatformBootstrap>
+        )}
+      </LocaleProvider>
     </React.StrictMode>,
   );
 }

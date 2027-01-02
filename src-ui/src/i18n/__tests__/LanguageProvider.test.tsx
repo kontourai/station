@@ -6,7 +6,7 @@ import { LocaleProvider, useLocale } from '../LocaleContext';
 import { resolveLanguage } from '../language';
 import { useUiMessages } from '../UiMessages';
 
-// The shipped lists are empty until the words land.
+// Control downloads independently of the wording of the shipped catalogs.
 vi.mock('../catalog.es', () => ({
   default: {
     messages: {
@@ -23,19 +23,18 @@ vi.mock('../catalog.ja', () => {
 });
 
 beforeEach(() => {
-  vi.stubEnv('STATION_UI_LANGUAGES', '1');
   document.documentElement.lang = 'en';
 });
 afterEach(() => {
   cleanup();
-  vi.unstubAllEnvs();
 });
 
 function Probe() {
-  const { locale, message, formatNumber } = useLocale();
+  const { locale, message, formatNumber, loadFailed } = useLocale();
   const text = useUiMessages();
   return (
     <>
+      <p data-testid="failed">{String(loadFailed)}</p>
       <p data-testid="locale">{locale}</p>
       <p data-testid="number">{formatNumber(1234567.5)}</p>
       <p data-testid="message">
@@ -70,25 +69,32 @@ test('a translated sentence replaces English and a missing one stays English', a
 test('Arabic text follows its own direction and isolates inserted names', async () => {
   show({ language: 'ar' });
   await waitFor(() => expect(shown('open')).toBe('فتح \u2068main.ts\u2069'));
+  expect(document.documentElement.dir).toBe('rtl');
   expect(screen.getByTestId('open').dir).toBe('auto');
   expect(shown('message')).toContain('\u2068Station\u2069');
 });
 
 test('a word list that cannot be downloaded leaves the page in English', async () => {
   show({ language: 'ja' });
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  await waitFor(() => expect(shown('failed')).toBe('true'));
   expect(shown('new')).toBe('New chat');
   expect(shown('locale')).toBe('en-US');
   expect(document.documentElement.lang).toBe('en-US');
 });
 
-test('a normal build ignores the language', async () => {
-  vi.stubEnv('STATION_UI_LANGUAGES', '');
-  show({ language: 'es' });
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(shown('new')).toBe('New chat');
+test('English is the default and unmounting restores the document direction', async () => {
+  const before = document.documentElement.dir;
+  const view = show({ language: 'ar' });
+  await waitFor(() => expect(document.documentElement.dir).toBe('rtl'));
+  view.rerender(
+    <LocaleProvider>
+      <Probe />
+    </LocaleProvider>,
+  );
   expect(shown('locale')).toBe('en-US');
-  expect(document.documentElement.lang).toBe('en');
+  expect(document.documentElement.dir).toBe('ltr');
+  view.unmount();
+  expect(document.documentElement.dir).toBe(before);
 });
 
 test('the pseudo locale expands interface text and keeps its placeholders', () => {

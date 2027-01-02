@@ -140,6 +140,10 @@ turning this setting off does not end it. This setting replaced the **Server
 log approvals in chat** preview on December 18, 2026; a Station that had the
 preview on starts with the setting on.
 
+**[Language](appearance.md#language)** in **Settings → Appearance** changes
+the interface on this device. Choose English, Spanish, Japanese or Arabic,
+or follow your device’s language preferences.
+
 **Text size**, **Interface font** and **Code font** are on the **Appearance**
 page, next to Density. They are saved on this device only, so a font you have
 installed here is not assumed on another device. See

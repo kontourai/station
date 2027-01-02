@@ -55,6 +55,7 @@ import {
   initialStartupIsActive,
 } from '../lib/startup-presentation';
 import { AccentColorPicker } from '../views/settings/AccentColorPicker';
+import { LanguageSetting } from '../views/settings/LanguageSetting';
 import { formatSettingsMessage } from '../views/settings/settings-catalog';
 import { CustomAppearanceSection } from './CustomAppearanceSection';
 import { FontChoiceRow } from './TextAppearanceRows';
@@ -324,7 +325,7 @@ export function AppearancePage() {
     { value: 'expressive', label: text('Expressive') },
   ];
 
-  const { locale } = useLocale();
+  const locale = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
   const { studioEnabled } = useAppearancePreviews(appearanceScope);
   const motion = resolveMotion(settings.motion);
@@ -664,6 +665,7 @@ export function AppearancePage() {
         id="appearance-text"
         description={formatSettingsMessage('scopeDevice', locale)}
       >
+        <LanguageSetting standalone />
         <PageRow
           title="Text size"
           description="Scales text across Station."

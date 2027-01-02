@@ -503,7 +503,7 @@ and never for an ACP-bound or unresolved Agent.
 [src-ui/src/i18n/](../../src-ui/src/i18n/) holds Station UI's message catalog
 and locale formatters. It covers the route shell's loading, stalled-route
 recovery, chunk, authority and generic error states, and the citation **Cite**
-labels (which the page also sends to the native selection menu). The UI runs in `en-US`; `navigator.language` is not read. Settings rows use their own
+labels (which the page also sends to the native selection menu). English is the default. Settings rows use their own
 `SETTINGS_MESSAGES` table in `views/settings/settings-catalog.ts`.
 
 - Read a message with `const { message } = useLocale()` and call
@@ -524,18 +524,25 @@ labels (which the page also sends to the native selection menu). The UI runs in 
 - Check layout against longer text with the pseudo-locale: open a development
   build with `?locale=en-XA`. Production builds do not include it.
 
-### Preparing interface languages
+### Interface languages
 
-Shipped builds show English only. The parts for Spanish, Japanese and Arabic
-are in place, but their word lists are empty and there is no setting for them.
+**Settings → Appearance → Language** stores the choice on this device.
+English, Spanish, Japanese and Arabic can be selected directly. **Use device
+languages** follows the first supported entry in `navigator.languages`,
+including its region for dates and numbers. An unsupported list uses English.
 
-- `STATION_UI_LANGUAGES=1 npm run build:ui` applies the
-  [build step](../../scripts/ui-messages.ts) that finds text in components and
-  looks it up by its English sentence. Without the variable, components are
-  built unchanged and the language code is left out.
-- [`LanguageProvider`](../../src-ui/src/i18n/LanguageProvider.tsx) loads one
+- The [build step](../../scripts/ui-messages.ts) finds text in components and
+  looks it up by its English sentence. Keep technical values and user content
+  outside the lookup. A literal `lang` or `translate="no"` excludes an element.
+- Arabic sets the document direction to right-to-left when the catalog arrives.
+  Use logical CSS properties and isolate names, paths and values from the
+  surrounding sentence. Check a phone width and the full desktop screen.
+- [`LocaleProvider`](../../src-ui/src/i18n/LocaleContext.tsx) loads one
   word list on demand. A sentence without a translation shows in English, as
-  does the whole page when a list cannot be downloaded.
+  does the whole page when a list cannot be downloaded. The language picker
+  and the Japanese and Arabic views load a separate font stylesheet. After
+  extending those lists, regenerate coverage with
+  [subset-ui-fonts.py](../../scripts/subset-ui-fonts.py).
 - `npm run i18n:check` runs with the UI contract gates. It fails when a
   component cannot go through the build step or a translation loses a
   placeholder. Missing translations never fail it. It counts them and, for

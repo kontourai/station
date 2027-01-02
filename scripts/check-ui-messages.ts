@@ -1,5 +1,5 @@
 // Checks that every interface file can go through the translation build step,
-// which shipped builds do not apply yet, and that each translated sentence
+// and that each translated sentence
 // keeps its placeholders. A missing translation shows in English, so it is
 // counted here and never fails the check.
 import { globSync, readFileSync } from 'node:fs';
@@ -24,10 +24,27 @@ const header = 'src-ui/src/components/header/utils.ts';
 const crumbs = 'src-ui/src/components/header/section-crumbs.ts';
 const hosts = 'src-ui/src/components/host-action/host-action-copy.ts';
 
+const settings = 'src-ui/src/views/settings/settings-catalog.ts';
+const summaries = 'src-ui/src/views/settings/SettingDescription.tsx';
+const scopes = 'src-ui/src/views/settings/SettingsScopeBadge.tsx';
+const registry = [
+  'packages/contracts/src/device-settings.ts',
+  'packages/contracts/src/settings-registry.ts',
+];
+const staticFiles = [
+  destinations,
+  frames,
+  hosts,
+  header,
+  crumbs,
+  settings,
+  ...registry,
+];
+
 export function inspectSource(source: string, file: string) {
   const messages: string[] = [];
   try {
-    if ([destinations, frames, hosts, header, crumbs].includes(file)) {
+    if (staticFiles.includes(file) || file === summaries || file === scopes) {
       const tree = ts.createSourceFile(
         file,
         source,
@@ -38,13 +55,25 @@ export function inspectSource(source: string, file: string) {
         if (ts.isPropertyAssignment(node)) {
           const name = node.name.getText();
           const value = node.initializer;
+          const container = node.parent.parent;
+          const declaration = ts.isAsExpression(container)
+            ? container.parent
+            : container;
           if (
             ts.isStringLiteralLike(value) &&
-            ((file === crumbs && (name === 'label' || name === 'heading')) ||
+            (((file === scopes || registry.includes(file)) &&
+              /^(label|description|help)$/.test(name)) ||
+              (file === settings && name === 'title') ||
+              ((file === settings || file === summaries) &&
+                ts.isVariableDeclaration(declaration) &&
+                ['SETTINGS_MESSAGES', 'SUMMARIES'].includes(
+                  declaration.name.getText(),
+                )) ||
+              (file === crumbs && (name === 'label' || name === 'heading')) ||
               (file === header &&
                 (name === 'projectPage' ||
-                  (ts.isVariableDeclaration(node.parent.parent) &&
-                    node.parent.parent.name.getText() === 'SECTION_LABELS'))))
+                  (ts.isVariableDeclaration(declaration) &&
+                    declaration.name.getText() === 'SECTION_LABELS'))))
           )
             messages.push(value.text);
           if (
@@ -87,7 +116,8 @@ export function inspectSource(source: string, file: string) {
         ts.forEachChild(node, visit);
       }
       visit(tree);
-      return { messages, problems: [] as string[] };
+      if (staticFiles.includes(file))
+        return { messages, problems: [] as string[] };
     }
     const result = compileUiMessages(source, file, (key) => messages.push(key));
     const { diagnostics } = ts.transpileModule(result?.code ?? '', {
@@ -178,7 +208,7 @@ function main() {
   const files = globSync(['src-ui/src/**/*.tsx', 'packages/*/src/**/*.tsx'])
     .map((file) => file.replaceAll('\\', '/'))
     .filter(isUiMessageSource);
-  files.push(destinations, frames, hosts, header, crumbs);
+  files.push(...staticFiles);
   const messages = new Set<string>();
   const sentences = new Map<string, readonly string[]>();
   const problems: string[] = [];

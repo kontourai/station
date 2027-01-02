@@ -1,3 +1,4 @@
+import { LocaleProvider } from '../i18n/LocaleContext';
 /** @vitest-environment jsdom */
 
 import type { DeviceSettings } from '@kontourai/station-contracts/device-settings';
@@ -120,6 +121,26 @@ afterEach(() => {
 });
 
 describe('Appearance page', () => {
+  test('changes the language on this device without enabling Developer tools', async () => {
+    const view = render(
+      <LocaleProvider>
+        <KeyboardShortcutsProvider>
+          <AppearancePage />
+        </KeyboardShortcutsProvider>
+      </LocaleProvider>,
+    );
+    const picker = screen.getByRole('combobox', { name: 'Language' });
+    expect(deviceSettingsStore.get('developerToolsEnabled')).toBe(false);
+    fireEvent.change(picker, { target: { value: 'ar' } });
+    expect(deviceSettingsStore.get('experimentalLanguage')).toBe('ar');
+    const arabic = await screen.findByRole('combobox', { name: 'اللغة' });
+    expect(document.documentElement.dir).toBe('rtl');
+    fireEvent.change(arabic, { target: { value: 'off' } });
+    expect(document.documentElement.dir).toBe('ltr');
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeTruthy();
+    view.unmount();
+  });
+
   test.each(['accent', 'text', 'motion'])(
     'Settings opens the %s control with keyboard focus',
     (section) => {

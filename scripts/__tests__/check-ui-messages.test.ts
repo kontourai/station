@@ -102,6 +102,11 @@ test.each([
     'components/header/utils.ts',
     ['Appearance', 'My account', 'Session board', 'Customize'],
   ],
+  [
+    'views/settings/settings-catalog.ts',
+    ['Language', 'Settings: {target}', 'Use device languages'],
+  ],
+  ['views/settings/SettingsScopeBadge.tsx', ['Saved only on this device.']],
   ['components/header/section-crumbs.ts', ['Agents', 'Tools', 'Tool servers']],
   ['app-shell/destination-registry.ts', ['Chats', 'Automations']],
   ['app-shell/page-frame-registry.ts', ['Appearance']],

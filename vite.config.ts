@@ -336,7 +336,6 @@ export function stationDevIdentity(
 }
 
 export default defineConfig(({ command, mode }) => {
-  const uiLanguages = process.env.STATION_UI_LANGUAGES === '1';
   const devNonce =
     command === 'serve' ? randomBytes(16).toString('base64') : undefined;
   const desktopCsp = tauriConfig.app.security.csp as Record<string, string>;
@@ -349,26 +348,18 @@ export default defineConfig(({ command, mode }) => {
     process.env.VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE === '1';
 
   return {
-    define: {
-      'import.meta.env.STATION_UI_LANGUAGES': JSON.stringify(uiLanguages),
-    },
     plugins: [
-      // Off in every shipped build until the word lists are ready.
-      ...(uiLanguages
-        ? [
-            uiMessages(__dirname),
-            {
-              name: 'station-build-source-maps',
-              apply: 'build' as const,
-              config(config: UserConfig) {
-                // Vite otherwise keeps decoded esbuild maps for every TS/TSX
-                // module through chunk rendering, even on memory-limited CI.
-                if (!config.build?.sourcemap && config.esbuild !== false)
-                  return { esbuild: { sourcemap: false } };
-              },
-            },
-          ]
-        : []),
+      uiMessages(__dirname),
+      {
+        name: 'station-build-source-maps',
+        apply: 'build' as const,
+        config(config: UserConfig) {
+          // Vite otherwise keeps decoded esbuild maps for every TS/TSX
+          // module through chunk rendering, even on memory-limited CI.
+          if (!config.build?.sourcemap && config.esbuild !== false)
+            return { esbuild: { sourcemap: false } };
+        },
+      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),

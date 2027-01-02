@@ -946,6 +946,7 @@ export function StartComposer({
           </span>
         )}
         <textarea
+          dir={prompt ? 'auto' : undefined}
           ref={fieldRef}
           data-native-image-paste={
             files && !starting
