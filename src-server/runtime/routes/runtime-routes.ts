@@ -17139,8 +17139,7 @@ export function configureRuntimeRoutes(
     ),
   );
   // Private memory is the default-off `privateMemory` setting (2026-12-24):
-  // a collected memory cannot be deleted yet (Release 06), so nothing is
-  // collected and no brief is made until the operator turns it on. It
+  // both collection and chat briefs need the operator’s opt-in. It
   // replaced the `private-memory` preview, whose saved "on" startup carries
   // over once. Hosted Stations do not offer it.
   const privateMemorySetting = isPersonalHost
