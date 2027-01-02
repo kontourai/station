@@ -148,7 +148,7 @@ describe('RemoteSessionReaderHost', () => {
     );
     expect(registry.resolve).toHaveBeenCalledWith({});
     expect(screen.getByText('On Home media · Read only')).toBeTruthy();
-    const composer = within(reader).getByRole('textbox');
+    const composer = await within(reader).findByRole('textbox');
     expect((composer as HTMLTextAreaElement).disabled).toBe(true);
     expect(
       within(reader).getByText(

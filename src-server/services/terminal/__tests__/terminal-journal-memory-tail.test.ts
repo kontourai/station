@@ -67,6 +67,20 @@ describe('memory-only terminal history', () => {
     expect(lines(late)[0]).toBe('line 101');
   });
 
+  it('keeps the last newline separately when the byte and line limits coincide', async () => {
+    const journal = await memoryOnly({ tailBytes: 1024, tailLines: 128 });
+    await Promise.all([
+      journal.resize(100, 30),
+      journal.append('\n'.repeat(128)),
+      journal.resize(100, 30),
+    ]);
+    expect((await journal.read(1)).records).toEqual([
+      { seq: 2, data: '', resize: { cols: 100, rows: 30 } },
+      { seq: 3, data: '\n'.repeat(127) },
+      { seq: 4, data: '\n' },
+    ]);
+  });
+
   it('never skips a dropped record without a reset', async () => {
     const journal = await memoryOnly({ tailLines: 10 });
     await print(journal, 1, 40);

@@ -1,0 +1,47 @@
+{
+  "revision": "f5b5c6f92e5ccce6d31d706355b11b3072fcc574",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Traced visible jobs from ScheduleView through ScheduleAutomationList and automationRow. Rows with shared names and usable timestamps still show their creation dates. Grouping once per render preserves row order, precision and tie numbering. Chromium comparisons and focused row tests cover the labels.","inputs":["src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked Console delivery, interrupted work, turn recovery and scheduled engine exits. The indexed queries preserve thread scope, exclusive sequence cursors, method membership, ordering, limits and payload hydration. Caller tests and SQLite comparisons cover the change. Storage, projections, monitoring and public APIs are unchanged.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked terminal output, replay, resizing and retention. ASCII chunks still respect byte and newline limits. Memory journals keep the same sequence numbers and tail accounting. Disk records, compaction, reconnect and final drain remain unchanged.","inputs":["src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked terminal output, replay, resizing and retention. ASCII chunks still respect byte and newline limits. Memory journals keep the same sequence numbers and tail accounting. Disk records, compaction, reconnect and final drain remain unchanged.","inputs":["src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked terminal output, replay, resizing and retention. ASCII chunks still respect byte and newline limits. Memory journals keep the same sequence numbers and tail accounting. Disk records, compaction, reconnect and final drain remain unchanged.","inputs":["src-server/services/terminal/terminal-journal.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked terminal replay and the output filter. Only plain text with tabs and line endings can skip the character loop in the neutral state. Control sequences, split characters and hyperlinks still go through the existing state machine.","inputs":["src-server/services/terminal/terminal-output-sanitizer.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked terminal replay and the output filter. Only plain text with tabs and line endings can skip the character loop in the neutral state. Control sequences, split characters and hyperlinks still go through the existing state machine.","inputs":["src-server/services/terminal/terminal-output-sanitizer.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked terminal replay and the output filter. Only plain text with tabs and line endings can skip the character loop in the neutral state. Control sequences, split characters and hyperlinks still go through the existing state machine.","inputs":["src-server/services/terminal/terminal-output-sanitizer.ts"]}
+  ]
+}

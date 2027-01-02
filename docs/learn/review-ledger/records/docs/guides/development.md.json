@@ -206,7 +206,11 @@
 
     "patches/modelcontextprotocol-client-2.6.0.patch",
 
-    "scripts/vite-start-packs.ts"
+    "scripts/vite-start-packs.ts",
+
+    "scripts/starved-pr-report.mjs",
+
+    "scripts/__tests__/starved-pr-report.test.ts"
   ],
 
   "checks": [

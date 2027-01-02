@@ -3235,13 +3235,12 @@ promotion or retirement action.
 Open the bell to see what needs you and what finished last. **Open inbox** opens
 the [full list](#see-what-needs-you).
 
-For an approval that Station can verify, the row shows the command before
-**Allow once**. Expand a clipped command with **Show all** before allowing it.
-When the engine and your access allow it, **Allow for this session** offers the
-session grants. **Deny** remains available for a verified request that can be
-declined. **Open chat** takes you to requests requiring fuller review. A
-confirmed answer stays in its place while you are on the list. Answer a local
-question by writing in its row.
+For an approval that Station can verify, the row shows the command. Expand a
+clipped command with **Show all** before choosing **Allow once** or **Allow for
+this session**. Session grants depend on the engine and your access. If Station
+can’t load the full request, open the chat to review it. **Deny** remains
+available for a verified request that can be declined. A confirmed answer stays
+in place while you are on the list. Answer a local question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
 choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps
