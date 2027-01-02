@@ -71,16 +71,6 @@ async function seedReplay(page: Page) {
       turnCount: 1,
       replyText: () => `Ready for ${id}`,
     });
-    await page.route(`**/api/conversations/${id}`, (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill({
-            json: {
-              success: true,
-              data: { id, ...shared, currentSessionId: id, title: title(id) },
-            },
-          })
-        : rejectUnexpectedFixtureRequest(route),
-    );
     await page.route(`**/api/orchestration/sessions/${id}`, (route) =>
       route.request().method() === 'GET'
         ? route.fulfill({

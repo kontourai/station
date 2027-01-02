@@ -1,5 +1,8 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
+import type {
+  ConversationListItem,
+  ConversationOpenResolution,
+} from '@kontourai/station-contracts/orchestration';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
 import type { Page } from '@playwright/test';
 import {
@@ -34,10 +37,31 @@ export async function mockRuntimeConversation(
     input.cleanups?.push(() => registration.dispose());
   };
   const id = encodeURIComponent(input.id);
+  // The dock can look up a chat's side-chat relation before /open resolves.
+  // Both reads describe the same runtime conversation, even as turns arrive.
+  const conversation = (): ConversationListItem => ({
+    id: input.id,
+    source: 'runtime',
+    agentSlug: agentId(input.agentSlug),
+    title: input.title,
+    projectSlug: input.projectSlug,
+    provider: input.provider,
+    model: input.model,
+    createdAt: '2026-07-19T10:00:00Z',
+    updatedAt: '2026-07-19T10:05:00Z',
+    messageCount: input.messageCount ?? input.turns().length * 2,
+    mutable: false,
+    answerability: { answerable: true },
+  });
+  await register(`**/api/conversations/${id}`, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ json: { success: true, data: conversation() } })
+      : rejectUnexpectedFixtureRequest(route),
+  );
   await register(`**/api/conversations/${id}/open`, async (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
-    const messageCount = input.messageCount ?? input.turns().length * 2;
+    const item = conversation();
     const data: ConversationOpenResolution = {
       status: 'resolved',
       currentSessionId: input.id,
@@ -51,24 +75,11 @@ export async function mockRuntimeConversation(
           : { engineConnectionId: input.provider }),
         model: input.model,
       },
-      conversation: {
-        id: input.id,
-        source: 'runtime',
-        agentSlug: agentId(input.agentSlug),
-        title: input.title,
-        projectSlug: input.projectSlug,
-        provider: input.provider,
-        model: input.model,
-        createdAt: '2026-07-19T10:00:00Z',
-        updatedAt: '2026-07-19T10:05:00Z',
-        messageCount,
-        mutable: false,
-        answerability: { answerable: true },
-      },
+      conversation: item,
       transcript: {
         available: true,
         owner: 'runtime',
-        messageCount,
+        messageCount: item.messageCount,
       },
       canContinue: input.canContinue,
       callerAccess: input.callerAccess,
