@@ -1,0 +1,335 @@
+{
+  "revision": "2c111bfb98e32a6ea6244092b38d67a7a0914870",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the account page and access panel with the invitation guide. Checked provider choices for verified email, pending order, default and alternate HTTPS links, the ten-minute tab selection and cancellation. Device approval and the invitation lifetime stay separate. The issuer and account fixtures are synthetic.","inputs":["docs/guides/deployment-authentication.md","packages/connect/src/core/deviceAccessLevels.ts","src-server/services/identity/local-account-provider.ts","src-ui/src/components/people/InviteFlow.tsx","src-ui/src/components/people/ProjectRolePicker.tsx","src-ui/src/views/account/GuestProjectAccessView.tsx","src-ui/src/views/account/GuestReviewLink.tsx","src-ui/src/views/account/account-entry-continuation.ts","src-server/routes/system/deployment-authentication-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/account/AccountEntryView.tsx","src-ui/src/views/project-settings/AccessPanelView.tsx","src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the invitation-purpose routes read and check with both handlers, local account eligibility and consent exclusions. The check requires an operator, a permitted address, the guest page, Station identity and the matching password issuer. No invitation or credential goes to that probe.","inputs":["docs/reference/api.md","src-server/routes/system/system-status-routes.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the existing Dynamic HTTPS routes setting and its managed policy against the new address selector. It offers eligible HTTPS origins for one invitation and leaves the configured default unchanged.","inputs":["docs/user/settings.md","src-ui/src/views/settings/StationRoutesSection.tsx","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"README.md","note":"The invitation guide now distinguishes the default address and optional password address. Existing setup links, Project roles and separate browser approval are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The invitation guide now distinguishes the default address and optional password address. Existing setup links, Project roles and separate browser approval are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"The invitation guide now distinguishes the default address and optional password address. Existing setup links, Project roles and separate browser approval are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The API guide adds opt-in invitation checks on the existing routes and endpoint-check paths. Ordinary reads, terminal requests and shared channel operations are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The API guide adds opt-in invitation checks on the existing routes and endpoint-check paths. Ordinary reads, terminal requests and shared channel operations are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API guide adds opt-in invitation checks on the existing routes and endpoint-check paths. Ordinary reads, terminal requests and shared channel operations are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The settings row adds the invitation use of the existing Dynamic HTTPS routes preview. No change to feature defaults, shared work visibility or agent configuration.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings row adds the invitation use of the existing Dynamic HTTPS routes preview. No change to feature defaults, shared work visibility or agent configuration.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The settings row adds the invitation use of the existing Dynamic HTTPS routes preview. No change to feature defaults, shared work visibility or agent configuration.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/station-routes.md","note":"The new canonical HTTPS filter checks address syntax. The discovery response, pairing parser, native failover and identity checks are unchanged.","inputs":["packages/contracts/src/station-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared browser descriptor filtering with the actual provider. At approved alternate origins external providers are hidden. The optional preview also hides unavailable passkeys. The existing sign-in and sign-out notification is still separate from the preview selector.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared browser descriptor filtering with the actual provider. At approved alternate origins external providers are hidden. The optional preview also hides unavailable passkeys. The existing sign-in and sign-out notification is still separate from the preview selector.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared browser descriptor filtering with the actual provider. At approved alternate origins external providers are hidden. The optional preview also hides unavailable passkeys. The existing sign-in and sign-out notification is still separate from the preview selector.","inputs":["src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the system routes handler. Only the explicit invitation query consults the operator-scoped address projection. The standard routes response, system status, discovery and configuration reads retain their contracts.","inputs":["src-server/routes/system/system-status-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Reviewed the runtime binding of Dynamic HTTPS routes and its managed policy. Publication and invitation selection use the same live selector. The change leaves startup ordering, unrelated feature choices, operator consent, transport and authentication authority unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Checked the route registrations and callers. Invitation discovery and checking use an in-person operator and recheck current authority. The new preview callback follows the existing account change callback. Other mounts, session notifications, approval screens and device scopes are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"Checked the loopback issuer tests for address restrictions, successful return and cancellation. They exercise the real account route and provider library with synthetic identities. They do not establish live provider support.","inputs":["src-server/services/identity/__tests__/local-account-oidc.test.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the loopback issuer tests for address restrictions, successful return and cancellation. They exercise the real account route and provider library with synthetic identities. They do not establish live provider support.","inputs":["src-server/services/identity/__tests__/local-account-oidc.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The built-in provider checks the configured origin and chooses the callback. Only a correlation marker travels on ordinary sign-in. Shared work selection stays in the tab. Credentials, verified contacts, account storage and session policy are unchanged.","inputs":["src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The built-in provider checks the configured origin and chooses the callback. Only a correlation marker travels on ordinary sign-in. Shared work selection stays in the tab. Credentials, verified contacts, account storage and session policy are unchanged.","inputs":["src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The built-in provider checks the configured origin and chooses the callback. Only a correlation marker travels on ordinary sign-in. Shared work selection stays in the tab. Credentials, verified contacts, account storage and session policy are unchanged.","inputs":["src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/privacy-policy.md","note":"The built-in provider checks the configured origin and chooses the callback. Only a correlation marker travels on ordinary sign-in. Shared work selection stays in the tab. Credentials, verified contacts, account storage and session policy are unchanged.","inputs":["src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The built-in provider checks the configured origin and chooses the callback. Only a correlation marker travels on ordinary sign-in. Shared work selection stays in the tab. Credentials, verified contacts, account storage and session policy are unchanged.","inputs":["src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The built-in provider checks the configured origin and chooses the callback. Only a correlation marker travels on ordinary sign-in. Shared work selection stays in the tab. Credentials, verified contacts, account storage and session policy are unchanged.","inputs":["src-server/services/identity/local-account-provider.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the Project and Task invitation form. A selected password origin must pass a fresh check. A restricted email requires the default. The historical default-address captures still illustrate choosing a role and copying the link.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked the Project and Task invitation form. A selected password origin must pass a fresh check. A restricted email requires the default. The historical default-address captures still illustrate choosing a role and copying the link.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked the Project and Task invitation form. A selected password origin must pass a fresh check. A restricted email requires the default. The historical default-address captures still illustrate choosing a role and copying the link.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked the Project and Task invitation form. A selected password origin must pass a fresh check. A restricted email requires the default. The historical default-address captures still illustrate choosing a role and copying the link.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked the Project and Task invitation form. A selected password origin must pass a fresh check. A restricted email requires the default. The historical default-address captures still illustrate choosing a role and copying the link.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked the Project and Task invitation form. A selected password origin must pass a fresh check. A restricted email requires the default. The historical default-address captures still illustrate choosing a role and copying the link.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked the invitation selector spacing and status treatment. The optional address field adds no control to the default-only example in the dated captures.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked the invitation selector spacing and status treatment. The optional address field adds no control to the default-only example in the dated captures.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked the invitation selector spacing and status treatment. The optional address field adds no control to the default-only example in the dated captures.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked the invitation selector spacing and status treatment. The optional address field adds no control to the default-only example in the dated captures.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The account view prioritizes eligible providers for email invitations and hides local registration that cannot verify an email. A withdrawn invitation refreshes its preview. Returning to shared work still requires current access and independent browser approval.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The account view prioritizes eligible providers for email invitations and hides local registration that cannot verify an email. A withdrawn invitation refreshes its preview. Returning to shared work still requires current access and independent browser approval.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The account view prioritizes eligible providers for email invitations and hides local registration that cannot verify an email. A withdrawn invitation refreshes its preview. Returning to shared work still requires current access and independent browser approval.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The account view prioritizes eligible providers for email invitations and hides local registration that cannot verify an email. A withdrawn invitation refreshes its preview. Returning to shared work still requires current access and independent browser approval.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The account continuation consumes only a matching, canonical, same-tab selection under ten minutes old. New links supersede it. An invitation remains a separate pending offer and neither value authorizes a shared read.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The account continuation consumes only a matching, canonical, same-tab selection under ten minutes old. New links supersede it. An invitation remains a separate pending offer and neither value authorizes a shared read.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The account continuation consumes only a matching, canonical, same-tab selection under ten minutes old. New links supersede it. An invitation remains a separate pending offer and neither value authorizes a shared read.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The account continuation consumes only a matching, canonical, same-tab selection under ten minutes old. New links supersede it. An invitation remains a separate pending offer and neither value authorizes a shared read.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The account continuation consumes only a matching, canonical, same-tab selection under ten minutes old. New links supersede it. An invitation remains a separate pending offer and neither value authorizes a shared read.","inputs":["src-ui/src/views/account/account-entry-continuation.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The access panel now lists pending invitations by expiry above members, with other links in history. The dated captures still demonstrate role selection and copying at their recorded revision. The role, cancellation and browser approval actions retain their owners.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The access panel now lists pending invitations by expiry above members, with other links in history. The dated captures still demonstrate role selection and copying at their recorded revision. The role, cancellation and browser approval actions retain their owners.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The access panel now lists pending invitations by expiry above members, with other links in history. The dated captures still demonstrate role selection and copying at their recorded revision. The role, cancellation and browser approval actions retain their owners.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The access panel now lists pending invitations by expiry above members, with other links in history. The dated captures still demonstrate role selection and copying at their recorded revision. The role, cancellation and browser approval actions retain their owners.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The access panel now lists pending invitations by expiry above members, with other links in history. The dated captures still demonstrate role selection and copying at their recorded revision. The role, cancellation and browser approval actions retain their owners.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The access panel now lists pending invitations by expiry above members, with other links in history. The dated captures still demonstrate role selection and copying at their recorded revision. The role, cancellation and browser approval actions retain their owners.","inputs":["src-ui/src/views/project-settings/AccessPanelView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The access section offers the invitation route selector only for a writable invitation form. Existing activation consent and account setup retain their own controls. The dated default address examples remain scoped to their recorded revision.","inputs":["src-ui/src/views/project-settings/AccessSection.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the access panel cases for preview changes, address revalidation, recovery and cancellation. They exercise the rendered form. Operator passkey approval remains a separate runtime check.","inputs":["src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the access panel cases for preview changes, address revalidation, recovery and cancellation. They exercise the rendered form. Operator passkey approval remains a separate runtime check.","inputs":["src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"The history disclosure is separate from the invitation form and copy actions. The dated examples show the earlier row order and still illustrate the default address and link actions.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"The history disclosure is separate from the invitation form and copy actions. The dated examples show the earlier row order and still illustrate the default address and link actions.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"The history disclosure is separate from the invitation form and copy actions. The dated examples show the earlier row order and still illustrate the default address and link actions.","inputs":["src-ui/src/views/project-settings/project-access.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"The history disclosure is separate from the invitation form and copy actions. The dated examples show the earlier row order and still illustrate the default address and link actions.","inputs":["src-ui/src/views/project-settings/project-access.css"]}
+  ]
+}
