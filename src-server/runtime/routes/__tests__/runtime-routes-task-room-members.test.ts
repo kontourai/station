@@ -673,7 +673,6 @@ const taskCalls = (task: { id: string; createdAt: string }) => {
     '/graph',
     '/claim',
     '/work-item',
-    '/resume',
     '/basis',
     '/turn-references',
     '/tool-result-references',
@@ -759,6 +758,7 @@ const taskCalls = (task: { id: string; createdAt: string }) => {
   ] as const;
   return {
     reads,
+    resumeView: ['GET', `${at}/resume`] as const,
     writes: writes.map(
       ([method, leaf, body]) => [method, `${at}${leaf}`, body] as const,
     ),
@@ -830,16 +830,32 @@ test('a person signed in on the owner’s browser reaches no Task they couldn’
   const onTheirDevice: Send = (path, init) => f.request(person, path, init);
   const onOwnersBrowser: Send = (path, init) =>
     f.requestOnOwnersDevice(person, path, init);
-  const ownersDevice = f.pairOwnDevice();
-  const asOwner: Send = (path, init) =>
-    f.app.request(`${origin}${path}`, {
-      ...init,
-      headers: {
-        ...init.headers,
-        Authorization: `Bearer ${ownersDevice.credential}`,
-        Origin: origin,
-      },
-    });
+  const asDevice =
+    (credential: string): Send =>
+    (path, init) =>
+      f.app.request(`${origin}${path}`, {
+        ...init,
+        headers: {
+          ...init.headers,
+          Authorization: `Bearer ${credential}`,
+          Origin: origin,
+        },
+      });
+  const asOwner = asDevice(f.pairOwnDevice().credential);
+  const pairing = f.security.devicePairing;
+  const browser = pairing.mintDeviceSession({
+    endpoint: origin,
+    deviceName: 'Host browser',
+    locality: 'home-possession',
+    mintKind: 'ui-bootstrap',
+  });
+  const phone = f.pairOwnDevice();
+  pairing.setDeviceScope(
+    phone.device.id,
+    ['orchestration:read', 'orchestration:operate', 'terminal:operate'],
+    { kind: 'presented-credential' },
+  );
+  expect(pairing.credentialHasOwnerStanding(phone.credential)).toBe(true);
 
   const stored = () => JSON.stringify(f.graph.listTasks());
   const before = stored();
@@ -860,8 +876,9 @@ test('a person signed in on the owner’s browser reaches no Task they couldn’
     return { own, there };
   };
   for (const [where, task] of Object.entries(tasks)) {
-    const { reads, writes } = taskCalls(task);
-    for (const call of [...reads, ...writes]) await compare(call, where);
+    const { reads, resumeView, writes } = taskCalls(task);
+    for (const call of [...reads, resumeView, ...writes])
+      await compare(call, where);
   }
   expect(reached).toEqual([]);
   expect(stored()).toBe(before);
@@ -900,7 +917,21 @@ test('a person signed in on the owner’s browser reaches no Task they couldn’
   // The same browser without the account is the owner's, as before.
   const refused: string[] = [];
   for (const [where, task] of Object.entries(tasks)) {
-    const { reads, writes } = taskCalls(task);
+    const { reads, resumeView, writes } = taskCalls(task);
+    // Even viewing Resume requires the operator in person and a live Project.
+    const paired = await ask(asOwner, resumeView);
+    expect(paired.status, where).toBe(403);
+    expect(JSON.parse(paired.text).code).toBe('task_resume_not_permitted');
+    for (const credential of [browser.credential, phone.credential]) {
+      const view = await ask(asDevice(credential), resumeView);
+      if (task === tasks['without a Project']) {
+        expect(view.status, where).toBe(403);
+        expect(JSON.parse(view.text).code).toBe('task_resume_not_permitted');
+      } else {
+        expect(view.status, where).toBe(200);
+        expect(JSON.parse(view.text).data.taskId).toBe(task.id);
+      }
+    }
     for (const call of reads) {
       const { status } = await ask(asOwner, call);
       if (status === 401 || status === 403)
