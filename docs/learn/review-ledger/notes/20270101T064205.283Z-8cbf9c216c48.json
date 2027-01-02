@@ -1,0 +1,9 @@
+{
+  "revision": "56a3dea794e749aa3a48710e919f85b72945a6fd",
+
+  "notes": [
+    {"path":"docs/design/skill-package-inventory.md","note":"Verified all five runtime enrollment cases with the home schema initialized before opening the production Agent registry. PUT now saves the intended binding. The replacement remained unavailable until explicitly selected.","inputs":["src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]},
+
+    {"path":"examples/search-before-building/README.md","note":"Verified all five runtime enrollment cases with the home schema initialized before opening the production Agent registry. PUT now saves the intended binding. The replacement remained unavailable until explicitly selected.","inputs":["src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]}
+  ]
+}

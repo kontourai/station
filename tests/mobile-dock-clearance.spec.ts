@@ -53,7 +53,7 @@ async function openProviderPickerOnAPhone(page: Page) {
     .toBe(`${PHONE_SAFE_AREA_BOTTOM_PX}px`);
 }
 
-test.describe('The chat dock leaves room for the route beneath it at 390x844', () => {
+test.describe('The chat dock leaves room for the route beneath it on a phone', () => {
   test.use({
     viewport: { width: 390, height: 844 },
     isMobile: true,
@@ -153,7 +153,7 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
     );
   });
 
-  test('the action bar of the verified step sits on the dock, not above it', async ({
+  test('the key form stays above the dock and the saved provider actions scroll clear of it', async ({
     page,
   }) => {
     const saved = {
@@ -201,10 +201,9 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
     );
     await openProviderPickerOnAPhone(page);
     await page.getByRole('button', { name: 'Z.AI Coding Plan' }).click();
+    // A shorter phone makes the key form scroll even before submitting.
+    await page.setViewportSize({ width: 390, height: 600 });
     await page.getByLabel('Plan key').fill('placeholder-key-not-real');
-    await page.getByRole('button', { name: 'Check and add' }).click();
-    await expect(page.getByText(/Connected\. Z\.AI Coding Plan/)).toBeVisible();
-
     const measurement = await page.evaluate(() => {
       const bar = document.querySelector('.add-provider__actions');
       const dock = document.querySelector('.chat-dock');
@@ -236,10 +235,7 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
       });
     });
 
-    expect(
-      measurement,
-      'the verified step must render its actions',
-    ).not.toBeNull();
+    expect(measurement, 'the key form must render its actions').not.toBeNull();
     const found = measurement as NonNullable<typeof measurement>;
     // The premise: the step is taller than the screen, so the bar is stuck.
     expect(found.overflows, JSON.stringify(found)).toBe(true);
@@ -250,6 +246,22 @@ test.describe('The chat dock leaves room for the route beneath it at 390x844', (
       Math.abs(found.barBottom - found.dockTop),
       JSON.stringify(found),
     ).toBeLessThanOrEqual(1);
+
+    await page.getByRole('button', { name: 'Check and add' }).click();
+    await expect(page.getByText(/Connected\. Z\.AI Coding Plan/)).toBeVisible();
+
+    const done = page.getByRole('button', { name: 'Done', exact: true });
+    await done.scrollIntoViewIfNeeded();
+    await expect(done).toBeInViewport({ ratio: 1 });
+    const bottom = await done.evaluate(
+      (button) => button.getBoundingClientRect().bottom,
+    );
+    const top = await page
+      .locator('.chat-dock')
+      .evaluate((dock) => dock.getBoundingClientRect().top);
+    expect(bottom).toBeLessThanOrEqual(top + 1);
+    await done.click();
+    await expect(page).toHaveURL(/\/customize\/providers$/);
   });
 
   test('the shell reserves the dock it renders, insets and all', async ({

@@ -184,7 +184,7 @@ records delivery differences.
 - **Task workspace** — the `/tasks/:taskId` surface for one durable Task. Overview shows the goal and checklist beside the one thing that is next: ask an agent, see it work, answer it, or look at what came of it. Its chats and subtasks follow. Chat opens the shared Task room, and Plan edits its document. Details holds the workspace, Basis, inspection, supervision and history. A child Task owns a separate outcome; linking it does not change its parent's status or grant access.
 - **Project Room** — a Project-level shared conversation with messages, a shared note, presence and explicit Agent requests, divided into named channels. `#general` is the default channel; each channel keeps its own messages, note and Agent requests. It is separate from a Task's **Chat** tab and direct Agent chats. Each operation requires its applicable current membership action and transport permission; execution also requires host execution permission.
 - **Project Room coordinator** — the Agent asked in `#general` while the `project-room-coordinator` preview is on. It answers in place, proposes Tasks on a card (**Start**, **Start all**) or sends a message to a coordinator Task, and posts a linked status when each Task settles. Station enforces the Project's limits (Tasks at once, propose before start, and pull-request refusals for Station-guarded tools). The personal coordinator chat (`coordinator-session`) spans Projects.
-- **Task experience** — a working mode inside one Task workspace. **Direct** is Station-owned; **Deliver**, **Learn**, and **Operate** name intended Builder Kit, Knowledge Kit, and Console integrations. Installed, enabled plugin capability declarations make the optional tabs visible. An attached panel shows the owning product ("From Builder Kit") and a one-line description; an unattached one explains that the product isn't connected. Neither invokes the plugin, and visibility does not prove an operational integration. See [the Task experience resolver](../src-ui/src/views/task-experiences.ts) and [Task workspace](../src-ui/src/views/TaskWorkspaceView.tsx).
+- **Task experience** — a way to inspect one Task in **Details**. Station keeps Direct inspection, files and references available. With the **Plugin apps** preview on, an installed app can add a [Task destination](guides/workspace-pane-authoring.md#task-destinations). Station checks the Project, app and renderer before offering the pane. Choosing it passes the Task ID. The display name conveys no publisher identity or permission.
 - **Session** — one bounded execution episode. A Task may have no Session or correlate an exact Session; a Session is not itself a durable Task.
 - **Plan** — the one text of a Task that says what to do, on its **Plan** tab. While it is empty, the description the Task was made with stands in its place; the first change makes that the Plan. Agents read the Plan alone. On the wire it is the Task's shared document.
 - **Task memory** — the judgment a Task's Sessions and people record, kept apart from the facts Station derives (session digests, Project activity, kept outputs): one **Task summary** and keyed decisions, open questions and dead ends, each `standing` (shown in every Task brief) or `on_topic` (counted only). Every revision and version is kept, and every bound is a refusal. An open question puts a live Task in Needs you, and one an agent asked is in the Inbox of each person who may answer it. See [Tracker-backed Tasks](design/tracker-backed-tasks.md#task-memory).
@@ -253,7 +253,7 @@ with two explicit, structurally identical exceptions, both off by default and ne
 - **Personal access token** — a credential a person makes for a script (`stp_…`): it acts as them, carries Read and optionally Operate, never exceeds their own access, and can expire or be revoked (#3557); one made from a paired device ends with that device. It is not a paired device: it cannot manage Station access or a Project's members.
 - **Telemetry producer token** — a credential the operator makes for a program that only reports activity (`sti_…`), such as Flow Agents' telemetry hooks. It is accepted only on `POST /v1/agent-events`, `/v1/traces` and `/v1/logs`, works from this machine unless created with remote access, can expire or be revoked (one made from a paired device ends with that device), and names itself on every row it writes (`station.telemetry.producer`). It is not a personal access token or a paired device: it reads nothing.
 - **Station group** — Admin or Member: what any device tied to a person may do at most, Station-wide (#3557). Not a Project role: Project roles (Viewer, Contributor, Admin, Owner) say what a person may do in one Project, and neither grants the other. The operator is the Owner, outside both.
-- **Plugin visibility** — which installed plugins one principal may see and compose a Board or a personal agent from (#2067). Installation stays instance-wide: visibility is a *projection* of that one installed set onto one person, derived from the operator's grant record plus the live inventory, never a stored `visible` label. The operator sees everything; anybody else sees only what they have been granted, and a plugin outside their projection is absent from their plugin list rather than flagged. It is a listing, composition and bundle-delivery projection (a hidden plugin's `bundle.js` answers like an absent one) — the execution authority for a plugin remains its permission grants, which every invocation rechecks.
+- **Plugin visibility** — which installed plugins one principal may see and compose a view or a personal agent from (#2067). Installation stays instance-wide: visibility is a *projection* of that one installed set onto one person, derived from the operator's grant record plus the live inventory, never a stored `visible` label. The operator sees everything; anybody else sees only what they have been granted, and a plugin outside their projection is absent from their plugin list rather than flagged. It is a listing, composition and bundle-delivery projection (a hidden plugin's `bundle.js` answers like an absent one) — the execution authority for a plugin remains its permission grants, which every invocation rechecks.
 
 > **MCP passthrough (exception 1):** an ACP-connected External agent's connection can
 > explicitly opt in to receiving Station's stdio MCP tool servers inside its own
@@ -359,7 +359,7 @@ retired names.
   selects the renderer). A Layout is owned by a project, a principal, or the
   Station instance (`LayoutOwner`; derive it with `layoutOwner`, never by
   reading `projectSlug`). A principal-owned Layout without a Project subject is
-  a **Board** or reusable template. With `subject: {kind: 'project', projectSlug}`,
+  a standalone view or reusable template. With `subject: {kind: 'project', projectSlug}`,
   it is a personal Project layout; derive that binding with `layoutSubject`
   ([design/shell-ownership-and-boards.md](design/shell-ownership-and-boards.md),
   decision D1). Use **Layout** for the product object and its
@@ -372,27 +372,15 @@ retired names.
   pane (`layout:<projectId>/<layoutId>`, #2157;
   [design/placement.md](design/placement.md)) — Coding and Chat kinds render
   in the main region only.
-- **Board** — a Layout owned by a principal: the viewer's own, project-less
-  page, listed in the left panel's **Personal Boards** section after Projects
-  and rendered by the same layout renderer a project Layout is
-  (#2062; [design/shell-ownership-and-boards.md](design/shell-ownership-and-boards.md),
-  decision D1). A Board can be **promoted** — MOVED into a project, where it
-  becomes that project's Layout under the same id; the personal record is gone
-  afterwards, so promote is never a copy. A Board may also be held by a dock
-  region as a pane beside Chat (`board:<layoutId>`, #2157;
-  [design/placement.md](design/placement.md)). Its dashboard editor supports
-  live sections, notes and links. Chat proposals require explicit preview and
-  Apply; see [Personal Boards](user/personal-boards.md).
-
-  Board has other qualified meanings in this codebase: the **Session Board** (`BUILTIN_SESSION_BOARD_LAYOUT`,
-  a layout `type`) and the **board face** (`NavigationView`'s `board` member at
-  `/board/task/…`, archive#4079) are unrelated objects that share the English
-  word. A Board in the D1 sense routes at `/boards/:slug` and its view type is
-  `personal-board`; prefer the qualified name in code.
+- **Personal view** — a Layout owned by a person. The existing `/boards/:slug`
+  link and `board:<layoutId>` pane ID still open it. See [saved dashboard
+  recovery](user/personal-boards.md) for the retired Personal Board editor.
+  The Console Board and the Task or Session Board at `/board/task/…` or
+  `/board/session/…` remain separate.
 - **Personal scope** — the fourth ownership scope, keyed by principal and
   stored server-side under the Station home (`layouts/personal/<principal-key>/`),
   so what a person owns follows them across their devices. It is the scope
-  Boards live in, and it is neither of the two things "personal" used to mean
+  personal Layouts live in, and it is neither of the two things "personal" used to mean
   in Station: not **instance** scope (which only reads as personal on a
   single-operator Station) and not **device** scope (the arrangement, which is
   a property of the screen you are sitting at). Reached over HTTP at
@@ -450,7 +438,7 @@ These terms name accepted design in
 - **Distribution** — always qualify it. **Release distribution** is how Station
   binaries reach users: trains and channels
   ([ADR 0020](adr/0020-distribution-two-trains-channels-as-pointers.md)). A
-  **distribution profile** is the layout-catalog policy that exists today
+  **distribution profile** sets layout catalog policy and can suggest a Work map review order
   (`DistributionProfile`; [guide](guides/distribution-profiles.md)). A
   **distribution manifest** is a designed plugin package. It pins plugins and
   keys, and sets defaults, setup, branding and policy for a Station. Its

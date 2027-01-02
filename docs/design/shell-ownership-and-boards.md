@@ -20,12 +20,8 @@
 > [view](../../src-ui/src/views/PersonalBoardView.tsx); the
 > [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
 > reads the list and loads [row controls](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
-> when it has apps to show. [Personal Board authoring](../user/personal-boards.md)
-> adds templates, a visual section editor, live projections and chat proposals
-> with explicit preview and Apply. Existing Layout tabs remain supported.
-> Still unbuilt: instance-shared Boards (storage only, no route or UI), placing
-> the Review layout kind on a Board, arbitrary plugin-pane composition from
-> the Board editor. The Plugin apps preview supports personal ordering.
+> when it has apps to show. [Saved content](../user/personal-boards.md)
+> remains readable after the editor and proposal tools retired. The Plugin apps preview supports personal ordering.
 > Clone and subject-bound template opening now have a [personal layout API](../reference/contracts.md#personal-project-layouts-2996);
 > the private view journey remains with #2997. Use the
 > [pane authoring guide](../guides/workspace-pane-authoring.md) for the
@@ -215,8 +211,8 @@ as an icon. See [the quiet sidebar](#quiet-sidebar-first-release).
 The default-off **Apps library** preview adds **Your apps** to this section's
 top, in the expanded sidebar and the phone drawer. It presents the same personal
 Layout inventory as searchable launch tiles, grouped by recorded plugin source,
-and edits metadata through the existing SDK mutations. Named creation opens the
-Board editor. Layout hosting, plugin admission and owner authority stay in their
+and edits metadata through the existing SDK mutations. Details also offers read-only
+inspection of saved content. Layout hosting, plugin admission and owner authority stay in their
 existing boundaries. See [the user journey](../user/personal-boards.md#browse-apps).
 Instance-shared Boards remain in #2997. Behind the Plugin apps preview, a
 person's order is stored per person through `POST /api/me/layouts/reorder`

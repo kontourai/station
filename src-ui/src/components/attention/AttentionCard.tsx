@@ -232,13 +232,18 @@ export function AttentionCard({
   const named = within !== undefined && heading.title === within;
   // Under the chat's name the first line is what is asked.
   const line = named ? (heading.ask ?? item.body) : heading.title;
-  // A receipt is shorter than what it replaces. The card keeps the height it
-  // had, so nothing below moves under the next press.
+  // A receipt is shorter than what it replaces, and a wrapped kind label can
+  // span two lines before it clears. Keep both heights so nothing below moves
+  // under the next press.
+  const meta = useRef<HTMLDivElement>(null);
   const footer = useRef<HTMLDivElement>(null);
-  const [room, setRoom] = useState<string>();
+  const [room, setRoom] = useState<{ meta?: string; footer?: string }>();
   if (confirmedDecision && room === undefined && footer.current)
     // To the fraction: rounded, it moves what stands below by half a pixel.
-    setRoom(getComputedStyle(footer.current).height);
+    setRoom({
+      meta: meta.current ? getComputedStyle(meta.current).height : undefined,
+      footer: getComputedStyle(footer.current).height,
+    });
   const cardRef = useRef<HTMLElement>(null);
   // While its review dialog is open, the row says nothing the dialog doesn't,
   // so it steps aside instead of showing the same request twice behind it.
@@ -308,7 +313,15 @@ export function AttentionCard({
       />
       <header className="attention-item__header">
         <div className="attention-item__content">
-          <div className="attention-item__meta">
+          <div
+            className="attention-item__meta"
+            ref={meta}
+            style={
+              confirmedDecision && room?.meta
+                ? { minHeight: room.meta }
+                : undefined
+            }
+          >
             <span className="attention-item__type">
               {/* An empty line would be lower than one with the word. */}
               {confirmedDecision
@@ -379,7 +392,11 @@ export function AttentionCard({
         data-kind={item.kind}
         ref={footer}
         data-answered={confirmedDecision ? '' : undefined}
-        style={confirmedDecision && room ? { minHeight: room } : undefined}
+        style={
+          confirmedDecision && room?.footer
+            ? { minHeight: room.footer }
+            : undefined
+        }
       >
         <AttentionAction
           item={item}

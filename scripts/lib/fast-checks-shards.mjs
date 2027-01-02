@@ -21,6 +21,12 @@ import { createHash } from 'node:crypto';
 export const FAST_CHECKS_SHARD_COUNT = 4;
 /** The most shards any plan or receipt may name (the workflow matrix bound). */
 export const FAST_CHECKS_MAX_SHARD_COUNT = 16;
+/**
+ * The pull-request inner-loop shard ceiling on GitHub's shared Free Pool:
+ * prevents one huge PR from monopolizing the 20-runner org pool while leaving
+ * merge_group / push / full-checks able to scale up to FAST_CHECKS_MAX_SHARD_COUNT.
+ */
+export const FAST_CHECKS_PR_MAX_SHARD_COUNT = 6;
 // Sequential ordinary/heavy/exclusive groups share this completion fence.
 // The queue's measured first two groups consumed 851s before exclusive work.
 export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
@@ -60,7 +66,10 @@ export const FAST_CHECKS_SHARD_BUDGET_MS = 20 * 60_000;
 const FAST_CHECKS_FILES_PER_SHARD = 100;
 const FAST_CHECKS_LARGE_PLAN_FILES_PER_SHARD = 400;
 const FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD = 35;
-export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
+export function fastChecksShardCount(
+  fileCount,
+  { processHeavy = 0, maxShards = FAST_CHECKS_MAX_SHARD_COUNT } = {},
+) {
   if (!Number.isInteger(fileCount) || fileCount < 0)
     throw new Error('fast-checks file count must be a non-negative integer');
   if (
@@ -70,6 +79,14 @@ export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
   )
     throw new Error(
       'fast-checks process-heavy count must be an integer from 0 to the file count',
+    );
+  if (
+    !Number.isInteger(maxShards) ||
+    maxShards < 1 ||
+    maxShards > FAST_CHECKS_MAX_SHARD_COUNT
+  )
+    throw new Error(
+      `fast-checks maxShards must be an integer from 1 to ${FAST_CHECKS_MAX_SHARD_COUNT}`,
     );
   // The ordinary term is capped at four exactly as before; the large-plan
   // term is at most four through 1,600 files. The process-heavy term only
@@ -85,17 +102,18 @@ export function fastChecksShardCount(fileCount, { processHeavy = 0 } = {}) {
     ordinary < FAST_CHECKS_SHARD_COUNT
       ? 0
       : Math.ceil(processHeavy / FAST_CHECKS_PROCESS_HEAVY_FILES_PER_SHARD);
-  return Math.min(
-    FAST_CHECKS_MAX_SHARD_COUNT,
-    Math.max(ordinary, large, heavy),
-  );
+  return Math.min(maxShards, Math.max(ordinary, large, heavy));
 }
 /** The plan's shard count: its file count and its process-heavy group. */
-export function fastChecksPlanShardCount({ fileCount, groups }) {
+export function fastChecksPlanShardCount(
+  { fileCount, groups },
+  { maxShards = FAST_CHECKS_MAX_SHARD_COUNT } = {},
+) {
   return fastChecksShardCount(fileCount, {
     processHeavy:
       groups.find((group) => group.resourceGroup === 'process-heavy')?.files
         .length ?? 0,
+    maxShards,
   });
 }
 /** The required status context; ruleset 21782867 names it exactly. */

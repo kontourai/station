@@ -1,0 +1,11 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only package.json#/scripts/test:focused changed from heavy-check-slot wrapper to direct scripts/run-focused-tests.mjs (which acquires the slot for >15 files); CLI interface and worker bounds are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only package.json#/scripts/test:focused changed from heavy-check-slot wrapper to direct scripts/run-focused-tests.mjs (which acquires the slot for >15 files); CLI interface and worker bounds are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only package.json#/scripts/test:focused changed from heavy-check-slot wrapper to direct scripts/run-focused-tests.mjs (which acquires the slot for >15 files); CLI interface and worker bounds are unchanged.","inputs":["package.json"]}
+  ]
+}

@@ -5,13 +5,11 @@
 
   "state": "classified",
 
-  "summary": "Read the test ownership, lazy shared harness and scenario parity maintenance instructions.",
+  "summary": "Read the test ownership and lazy shared harness maintenance instructions.",
 
   "limits": "Fixture organization does not establish an installer, release or physical host journey.",
 
   "sources": [
-    "scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts",
-
     "scripts/__tests__/station-dogfood-reconcile.shared.ts"
   ],
 

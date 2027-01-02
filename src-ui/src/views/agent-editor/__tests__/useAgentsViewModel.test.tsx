@@ -125,7 +125,6 @@ vi.mock('@kontourai/station-sdk', async (original) => ({
   },
   isAgentToolsActivatingError: (error: unknown) =>
     (error as { activating?: boolean } | undefined)?.activating === true,
-  useAgentTemplatesQuery: () => ({ data: EMPTY }),
   useAgentToolsQuery: (...args: unknown[]) => {
     useAgentToolsQuery(...args);
     return {

@@ -1,0 +1,7 @@
+{
+  "revision": "cd4652954a5658c3d697e791efc457a240a22e3a",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the Mac proof against the weekly schedule, pinned browser images and public evidence policy. The new contract exercises runner setup and cleanup with stand-ins and preserves the same private test command and trigger conditions.","inputs":["scripts/__tests__/ci-workflow-contract.test.ts"]}
+  ]
+}

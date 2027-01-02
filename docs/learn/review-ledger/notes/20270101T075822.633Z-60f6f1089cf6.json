@@ -1,0 +1,7 @@
+{
+  "revision": "7f72cbab010fb83636fe2c3cdcedc8e4d9b51ac6",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Updated QUALIFICATION_REPAIR_AGENT, qualification-repair.yml, and S6 notes to reflect retirement of the in-CI openai/codex-action repair/publish/settle jobs and codex agent option; verified against scripts/qualification-repair.mjs and .github/workflows/qualification-repair.yml.","inputs":["docs/design/automations.md","scripts/qualification-repair.mjs"]}
+  ]
+}

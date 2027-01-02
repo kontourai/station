@@ -1,6 +1,7 @@
 import type { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contracts/orchestration';
 import { _getApiBase, _resolveAgent, getPluginHeaders } from './api-core';
 import { StationHttpError } from './client/api-error-message';
+import { createChatLineDecoder } from './client/chat-stream-lines';
 import { rethrowDeadline } from './client/request-deadline';
 import type { ChatAttachmentInput } from './query-domains/chatRuntimeTypes';
 import { telemetry } from './telemetry';
@@ -509,8 +510,7 @@ async function readChatStream(
   state: ChatStreamState,
   onChunk: StreamMessageOptions['onChunk'],
 ): Promise<void> {
-  const decoder = new TextDecoder();
-  let buffer = '';
+  const decodeLines = createChatLineDecoder();
   let finished = false;
   let ended = false;
   try {
@@ -520,9 +520,7 @@ async function readChatStream(
         ended = true;
         break;
       }
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() ?? '';
+      const lines = decodeLines(value);
       finished = applyChatStreamLines(state, lines, onChunk);
     }
   } finally {

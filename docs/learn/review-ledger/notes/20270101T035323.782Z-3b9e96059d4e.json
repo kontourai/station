@@ -1,0 +1,15 @@
+{
+  "revision": "249b7bb936a6f89d755873c9701d9bd3588c6e01",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Unchanged DOCS_TRUTH_GATE_LANES; records a clean-tree docs:freshness:check confirmation in git-dir receipt after passing so pre-push can reuse verified Veritas runs.","inputs":["scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Unchanged DOCS_TRUTH_GATE_LANES; records a clean-tree docs:freshness:check confirmation in git-dir receipt after passing so pre-push can reuse verified Veritas runs.","inputs":["scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Unchanged DOCS_TRUTH_GATE_LANES; records a clean-tree docs:freshness:check confirmation in git-dir receipt after passing so pre-push can reuse verified Veritas runs.","inputs":["scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Unchanged DOCS_TRUTH_GATE_LANES; records a clean-tree docs:freshness:check confirmation in git-dir receipt after passing so pre-push can reuse verified Veritas runs.","inputs":["scripts/docs-truth-gate-aggregate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Unchanged DOCS_TRUTH_GATE_LANES; records a clean-tree docs:freshness:check confirmation in git-dir receipt after passing so pre-push can reuse verified Veritas runs.","inputs":["scripts/docs-truth-gate-aggregate.mjs"]}
+  ]
+}

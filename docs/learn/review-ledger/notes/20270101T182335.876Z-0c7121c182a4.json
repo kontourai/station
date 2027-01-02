@@ -1,0 +1,7 @@
+{
+  "revision": "6f5edfe91fe0544b3da91d2ca648586b538decae",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the paired Station section of the composer guide against peer-chat-routes, the sender's text projection and the receiving conversation import. The new clipping loop preserves both ends, escaped byte limits and the omitted code point count. The same caller checks and paired Device identity still govern the copy. Focused handoff and import tests passed and encoded requests matched the prior implementation. No guide change is needed. No live pair was exercised.","inputs":["src-server/services/peers/peer-conversation-handoff.ts"]}
+  ]
+}

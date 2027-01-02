@@ -284,6 +284,10 @@ span.home-projects__days {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Keep the time beside Continue when the unsent draft pencil appears. */
+.home-projects__work > .need-row__time {
+  margin-inline-start: auto;
+}
 .home-projects__go {
   display: inline-flex;
   flex: none;

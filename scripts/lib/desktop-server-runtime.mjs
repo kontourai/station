@@ -239,12 +239,8 @@ function planRuntimePackages(packageNames, projectRoot, outputRoot, work) {
  * same tree. In this dependency closure it is load-bearing data, not
  * documentation: `@kontourai/flow-agents` ships its canonical skills as
  * `skills/<name>/SKILL.md` (plus the kit skill trees, `POWER.md` files and
- * the prompt markdown), and Station's `resolveCanonicalSkillSources` requires
- * those exact files to exist — its `hasSkillFolders` drops a source whose
- * SKILL.md is missing, fail-open and unlogged, so pruning them silently
- * emptied the flow-agents-contributed skills from the packaged app on every
- * platform (Station's own skills were unaffected) while dev runs, against an
- * unpruned node_modules, stayed correct. `LICENSE.md` is also `.md`, and MIT
+ * the prompt markdown). Retain these payloads for explicit use even when
+ * the default Station catalog is empty. `LICENSE.md` is also `.md`, and MIT
  * text must accompany redistribution.
  */
 export const NON_RUNTIME_ARTIFACT = /(?:\.d\.[cm]?ts|\.map|\.pdb)$/i;

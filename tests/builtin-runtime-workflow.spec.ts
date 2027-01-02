@@ -110,6 +110,7 @@ async function listApproval(
             title: 'Approve tool use',
             toolName: 'delete_file',
             body: 'secret.txt',
+            decisionBody: JSON.stringify({ path: 'secret.txt' }),
             openedAt: at,
             answerability: { answerable: true },
             canRespond: true,
@@ -1207,6 +1208,7 @@ test.describe('Built-in runtime chat workflows', () => {
       (body) => body.type === 'respondToRequest',
     );
     expect(respond.requestId).toBe('req-1');
+    expect(respond.expectedRequestEventId).toBe('req-1-opened');
     expect(respond.decision).toBe('accept');
     expect(respond.threadId).toBe(threadId);
 

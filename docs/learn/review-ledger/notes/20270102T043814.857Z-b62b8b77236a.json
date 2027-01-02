@@ -1,0 +1,11 @@
+{
+  "revision": "b97189ba34c8ca270cbe924c1fbde5c6fb3609a3",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Connections owner and product suite selection. The same reconnect and mobile cases run, now in the exclusive phase for their live connection and Knowledge writes. No journey or surface changed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the browser lane and shared resource rules. Running the reconnect file with one worker protects the shared instance and preserves the campaign scope, lease requirements and evidence.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Compared PR_BROWSER_SMOKE_CONTRACT and the product scheduler. The reconnect file only moved within product. PR smoke selection, worker count and retry policy are unchanged.","inputs":["docs/testing/browser-smoke.md","tests/e2e-manifest.mjs"]}
+  ]
+}

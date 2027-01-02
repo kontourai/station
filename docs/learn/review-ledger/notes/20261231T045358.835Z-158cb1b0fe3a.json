@@ -1,0 +1,7 @@
+{
+  "revision": "94d6de7e93ec94c4df12ae1dcee8c2f56db9ddf9",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Rechecked the output schema comparison through the MCP client. It now parses unknown properties from the protocol before comparing chat summaries. Tool behavior and CLI guidance are unchanged.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/conversation-mcp.test.ts"]}
+  ]
+}

@@ -69,12 +69,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function renderBubble(message: ChatMessage) {
+function renderBubble(message: ChatMessage, followUpEnabled = false) {
   render(
     <MessageBubble
       msg={message}
       idx={0}
       activeSession={{
+        followUpEnabled,
         id: 'session-1',
         agentSlug: 'station',
         projectSlug: 'alpha',
@@ -117,21 +118,30 @@ describe('message bubble context menu', () => {
     expect(await screen.findByTestId('answer-task-row')).toBeTruthy();
   });
 
-  test('a right-click on a user message opens the message menu', async () => {
-    renderBubble({
-      role: 'user',
-      content: 'My durable input',
-      sessionId: 'session-1',
-      turnId: 'turn-1',
-      sourceEventId: 'event-1',
-    });
-    const trigger = await screen.findByRole('button', {
-      name: 'More message actions',
-    });
-    expect(rightClick(screen.getByText('My durable input'))).toBe(true);
-    expect(trigger.getAttribute('aria-expanded')).toBe('true');
-    expect(await screen.findByTestId('input-task-row')).toBeTruthy();
-  });
+  test.each([true, false])(
+    'the user menu tracks Work map visibility (%s)',
+    async (enabled) => {
+      renderBubble(
+        {
+          role: 'user',
+          content: 'My durable input',
+          sessionId: 'session-1',
+          turnId: 'turn-1',
+          sourceEventId: 'event-1',
+        },
+        enabled,
+      );
+      const trigger = await screen.findByRole('button', {
+        name: 'More message actions',
+      });
+      expect(rightClick(screen.getByText('My durable input'))).toBe(true);
+      expect(trigger.getAttribute('aria-expanded')).toBe('true');
+      expect(await screen.findByTestId('input-task-row')).toBeTruthy();
+      expect(
+        Boolean(screen.queryByRole('menuitem', { name: 'Draft review…' })),
+      ).toBe(enabled);
+    },
+  );
 
   test('selected text in the bubble keeps the native menu', async () => {
     renderBubble({

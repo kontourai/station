@@ -4,12 +4,7 @@ import type {
   LayoutConfig,
   LayoutReadView,
 } from '@kontourai/station-contracts/layout';
-import type {
-  PersonalBoardDefinition,
-  PersonalBoardDocument,
-} from '@kontourai/station-contracts/personal-board';
 import { humanPrincipal } from '@kontourai/station-contracts/principal';
-import { personalBoardDefinitionSchema } from '@kontourai/station-sdk/personal-board';
 import { expect, test } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -28,7 +23,7 @@ const tasks = {
   width: 'full',
   limit: 8,
 } as const;
-const dashboard: PersonalBoardDefinition = {
+const dashboard = {
   version: 1,
   name: 'Release review',
   description: '',
@@ -50,19 +45,6 @@ const dashboard: PersonalBoardDefinition = {
     },
   ],
 };
-
-test('the v1 Task section accepts one Project but cannot express the combined review', () => {
-  const accepts = (fields: Record<string, unknown>) =>
-    personalBoardDefinitionSchema.safeParse({
-      ...dashboard,
-      sections: [{ ...tasks, ...fields }],
-    }).success;
-  expect(accepts({ projectSlug: 'release' })).toBe(true);
-  expect(accepts({ projectSlugs: ['release', 'mobile'] })).toBe(false);
-  expect(accepts({ status: 'blocked' })).toBe(false);
-  expect(accepts({ orderBy: 'downstreamCount' })).toBe(false);
-  expect(accepts({ kind: 'plugin-pane' })).toBe(false);
-});
 
 test('a fresh reader recovers a private dashboard and its separate draft after plugin visibility is lost', async () => {
   const home = makeTempDir('station-private-review-');
@@ -117,31 +99,40 @@ test('a fresh reader recovers a private dashboard and its separate draft after p
   }
 
   const before = reader(true);
-  const saved = await before<PersonalBoardDocument>('/boards/desk');
-  expect(saved.definition).toEqual(dashboard);
-  expect(saved.proposal).toEqual(dashboardProposal);
-  expect(saved.revision).toBeTruthy();
-  expect(
-    (await before<LayoutReadView>('/layouts/desk')).paneReferences,
-  ).toBeUndefined();
+  const saved = await before<LayoutReadView>('/layouts/desk');
+  expect(saved.config).toEqual(layout.config);
+  expect(saved.paneReferences).toBeUndefined();
 
   const after = reader(false);
   const recovered = await after<LayoutReadView>('/layouts/desk');
   expect(recovered.id).toBe(layout.id);
   expect(recovered.config).toEqual(layout.config);
   expect(recovered.paneReferences).toEqual({ unavailableTabIds: ['timeline'] });
-  expect(await after<PersonalBoardDocument>('/boards/desk')).toEqual(saved);
+  const own = routes(alice, true);
+  for (const [method, path] of [
+    ['GET', '/boards/desk'],
+    ['PUT', '/boards/desk'],
+    ['POST', '/boards/desk/proposal'],
+    ['DELETE', '/boards/desk/proposal'],
+  ] as const)
+    expect((await own.request(path, { method })).status).toBe(404);
+  for (const config of [{ dashboard }, { dashboardProposal }]) {
+    const result = await own.request('/layouts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ slug: 'new', name: 'New', config }),
+    });
+    expect(result.status).toBe(400);
+  }
 
   const other = routes(bob, true);
   const list = await other.request('/layouts');
   expect(list.status).toBe(200);
   expect(await readJson(list)).toMatchObject({ data: [] });
-  for (const family of ['boards', 'layouts']) {
-    const missing = await other.request(`/${family}/absent`);
-    const response = await other.request(`/${family}/desk`);
-    expect(missing.status).toBe(404);
-    expect(response.status).toBe(404);
-    expect(await response.text()).toBe(await missing.text());
-  }
+  const missing = await other.request('/layouts/absent');
+  const response = await other.request('/layouts/desk');
+  expect(missing.status).toBe(404);
+  expect(response.status).toBe(404);
+  expect(await response.text()).toBe(await missing.text());
   expect(readFileSync(file, 'utf8')).toBe(bytes);
 });

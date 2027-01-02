@@ -1,0 +1,7 @@
+{
+  "revision": "4ae2888845181b0d7d1d49eeec7564ebe07f34d9",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed command labels in ToolCallRow, streaming progress and classifyToolCallRun. Reusing raw visible lines preserves described commands, shell wrappers on pending approvals and hidden line counts. Focused classifier, mounted row and batch, preview and approval tests passed. No change to the chat guide or display contract is needed. No live provider or browser check.","inputs":["src-ui/src/components/chat/tool-call-labels.ts"]}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "revision": "42b745ac8eea2a9682d1a4c194ee8f994a7f46c1",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Rechecked the inventory SQL and cursor validation after clarifying index coverage. SQLite seeks by sequence and uses the event ID to order ties. No executable code changed since the paging review, and the cited scope, read authority and persistence guarantees remain intact.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The same inventory owner now exercises unrelated text deltas between input events, preserving a tied sequence at the first page boundary. The module map still describes the same read path.","inputs":["src-server/services/orchestration/__tests__/event-store.test.ts"]}
+  ]
+}

@@ -109,6 +109,7 @@ import { stationPluginOperatorOnly } from './plugin-operator-authority.js';
 const CONSENT_TARGET_KIND = 'workspace-home-role';
 
 interface PluginHomeRoleRouteDeps {
+  layoutCatalog?: DistributionProfileService;
   packageMcpJournal?: PackageMcpAdmissionJournal;
   pluginsDir: string;
   projectHomeDir: string;
@@ -206,20 +207,25 @@ export function registerPluginHomeRoleRoutes(
   app: Hono,
   deps: PluginHomeRoleRouteDeps,
 ): void {
+  // Use the same startup policy as Projects, but check installed bytes and
+  // lifecycle again for every read and every stage of consent.
+  const catalog =
+    deps.layoutCatalog ??
+    new DistributionProfileService(
+      deps.projectHomeDir,
+      undefined,
+      deps.packageMcpJournal,
+    );
   const listContributions =
     deps.listContributions ??
-    (() =>
-      new DistributionProfileService(
-        deps.projectHomeDir,
-        undefined,
-        deps.packageMcpJournal,
-      ).listPluginWorkspacePaneContributions());
+    (() => catalog.listPluginWorkspacePaneContributions());
 
   app.get('/home-role', (c) => {
     try {
       const { status, slots } = readInstallationRequiredSlots({
         projectHomeDir: deps.projectHomeDir,
         pluginsDir: deps.pluginsDir,
+        pluginIsAllowed: (name) => catalog.pluginIsAllowed(name),
         listContributions,
       });
       // #2067: projected. The status names the holder's `pluginId`, so an

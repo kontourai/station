@@ -39,6 +39,7 @@ import {
 } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
 import { INVALID_TOOL_SERVER_CONFIGURATION } from '@kontourai/station-contracts/tool-server-arguments';
+import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { copyPluginIntegrations } from '@kontourai/station-shared/parsers';
 import {
@@ -212,6 +213,7 @@ import { readUntrustedPluginManifestSyncWithFormat } from './plugin-manifest-bou
 import {
   readPluginManifestFile,
   readPluginManifestFileSync,
+  readPluginManifestFileWithFormat,
 } from './plugin-manifest-loader.js';
 import {
   type CapturedPluginPermissionArtifact,
@@ -571,6 +573,14 @@ export interface PluginLifecycleEventBus {
   emit: (event: ServerEventName, data?: Record<string, unknown>) => void;
 }
 
+export class PluginReviewBusyError extends Error {
+  constructor() {
+    super(
+      'Changing this review would interrupt a running turn. Try again when no turns are running.',
+    );
+  }
+}
+
 /** The person decided about an installation that is not this one any more. */
 export class PluginChangedSinceReviewError extends Error {
   constructor() {
@@ -602,6 +612,7 @@ export function pluginRemovalRevision(
 }
 
 export interface PluginInstallTransactionDeps {
+  hasActiveTurns?: () => boolean;
   /** Removal only: refuse unless `name` still has this removal revision. */
   reviewedRemoval?: { name: string; revision: string };
   beforeTelemetryRemoval?: (
@@ -3290,10 +3301,18 @@ async function readManifestForRemoval(
   installedName: string,
   agentsDir: string,
   logger: Logger,
-): Promise<{ manifest: PluginManifest; refused: boolean }> {
+): Promise<{
+  manifest: PluginManifest;
+  refused: boolean;
+  reviewDeclared?: true;
+  reviewId?: string;
+}> {
   try {
+    const read = await readPluginManifestFileWithFormat(manifestPath);
     return {
-      manifest: await readPluginManifestFile(manifestPath),
+      manifest: read.manifest,
+      reviewDeclared: read.reviewDeclared,
+      reviewId: read.stationExtension?.reviewId,
       refused: false,
     };
   } catch (error) {
@@ -3871,8 +3890,13 @@ async function installPluginFromSourceUnderContext(
   try {
     // The staged source is untrusted: install refuses exactly the manifests
     // preview refuses (#2342), through the same bounded reader.
-    const { manifest, format: manifestFormat } =
-      readUntrustedPluginManifestSyncWithFormat(join(tempDir, 'plugin.json'));
+    const staged = readUntrustedPluginManifestSyncWithFormat(
+      join(tempDir, 'plugin.json'),
+    );
+    const { manifest, format: manifestFormat } = staged;
+    // Managed installs receive a normalized build manifest, so the author
+    // build's closed-file check would otherwise be skipped.
+    if (staged.reviewDeclared) inspectPluginReview(tempDir);
     const isAgentPlugin = manifestFormat === 'agent-plugin-1.0';
     const pluginName = manifest.name || tempName;
     if (
@@ -4452,6 +4476,17 @@ async function installPluginFromSourceUnderContext(
             logger,
           )
         : null;
+    // Dropping a review marker would expose its Skills to every Agent
+    // inheriting the catalog. This also covers ordinary publisher updates.
+    if (
+      existing?.reviewDeclared &&
+      (!staged.stationExtension?.reviewId ||
+        (existing.reviewId &&
+          existing.reviewId !== staged.stationExtension.reviewId))
+    )
+      throw new Error(
+        'An update cannot remove or replace the review identity. Remove this review before installing a different plugin.',
+      );
     const existingManifest = existing?.manifest ?? null;
     // Neither may run again unless this install succeeds.
     const priorOff = priorInterrupted || existing?.refused === true;
@@ -4473,6 +4508,10 @@ async function installPluginFromSourceUnderContext(
         (entry.generation !== undefined &&
           recovery.dependencies.get(entry.id)?.generation === entry.generation),
     );
+    // Even an inactive review reloads the Agent registry. Check inside the
+    // configuration lease, before quiescing anything or changing its revision.
+    if (staged.stationExtension?.reviewId && deps.hasActiveTurns?.())
+      throw new PluginReviewBusyError();
     if (hadExistingPlugin) {
       eventSubscriptionQuiescence =
         (await deps.quiesceEventSubscriptions?.(pluginName)) ?? null;
@@ -5639,7 +5678,7 @@ async function uninstallPluginUnderPublication(
   } catch {
     // The authoritative manifest read below owns the uninstall refusal.
   }
-  const { manifest, refused } = await readManifestForRemoval(
+  const { manifest, refused, reviewId } = await readManifestForRemoval(
     join(pluginDir, 'plugin.json'),
     installedPluginName,
     agentsDir,
@@ -5725,6 +5764,7 @@ async function uninstallPluginUnderPublication(
     projectHomeDir,
     installedPluginName,
   );
+  if (reviewId && deps.hasActiveTurns?.()) throw new PluginReviewBusyError();
   const eventSubscriptionQuiescence =
     (await deps.quiesceEventSubscriptions?.(pluginName)) ?? null;
   let serverQuiescence: PluginPublicServerQuiescence;

@@ -104,6 +104,7 @@ export interface EnrichedAgentProjection {
    */
   deniedCommandCatalog?: DelegationDeniedCommandCatalog;
   skills?: string[];
+  skillBindings?: AgentSpec['skillBindings'];
   workflowWarnings?: string[];
   source?: AgentSource;
   plugin?: string;

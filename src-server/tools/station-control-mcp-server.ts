@@ -28,7 +28,6 @@ import { registerHtmlReplyTools } from './station-control-html-reply-tools.js';
 import { listedForModels } from './station-control-listed-schema.js';
 import { registerNotifyTools } from './station-control-notify-tools.js';
 import { registerOperationsTools } from './station-control-operations-tools.js';
-import { registerPersonalBoardTools } from './station-control-personal-board-tools.js';
 import { registerPlatformTools } from './station-control-platform-tools.js';
 import {
   evaluateStationControlPolicy,
@@ -451,7 +450,6 @@ export function createSelectedStationControlMcpServer(
   registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
   registerBoardTools(registry);
-  registerPersonalBoardTools(registry);
   registerAppearanceTools(registry);
   registerCatalogTools(registry);
   registerOperationsTools(registry);

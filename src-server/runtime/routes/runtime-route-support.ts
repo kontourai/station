@@ -11,7 +11,6 @@ import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-req
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { SCHEDULER_TOOL_NOT_ALLOWED_CODE } from '@kontourai/station-contracts/scheduler';
 import type { HomeRecoveryDisclosure } from '@kontourai/station-contracts/system-status';
-import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import { readStationHomeRecovery } from '@kontourai/station-shared/station-home-archive';
 import {
   servesConnectionRoutes,
@@ -1345,18 +1344,9 @@ export function configureRuntimeSupportServices(
       context.environmentSecurityService.devicePairing.listDevices(),
     ),
   );
-  const isChatSnoozed = (
-    authority: SessionReadAuthority,
-    sessionId: string,
-    since: string | undefined,
-  ) =>
-    personalSnoozes.holds(
-      authority,
-      context.orchestrationEventStore?.conversationForSession(sessionId)
-        ?.conversationId ?? sessionId,
-      since,
-      Date.now(),
-    );
+  const chatId = (sessionId: string) =>
+    context.orchestrationEventStore?.conversationForSession(sessionId)
+      ?.conversationId ?? sessionId;
 
   // #2586: every notification past the in-app feed goes through the
   // delivery router (audience → policy → channels). Off exactly where Web
@@ -1375,7 +1365,8 @@ export function configureRuntimeSupportServices(
     webPushService,
     canUserReadSession: (sessionId, authority) =>
       context.orchestrationService.canUserReadSession(sessionId, authority),
-    isSnoozed: isChatSnoozed,
+    isSnoozed: (authority, sessionId, since) =>
+      personalSnoozes.holds(authority, chatId(sessionId), since, Date.now()),
     getNotification: (id) => notificationService.get(id),
     // #2589 iOS alerts and #2588 Android alerts through the push gateway;
     // each channel is dormant until a phone of its platform registers.
@@ -1434,7 +1425,11 @@ export function configureRuntimeSupportServices(
         finishedAlertEpisodes.releaseFor(threadId),
       isDelegatedChildSession: (threadId) =>
         context.orchestrationService.isDelegatedChildSession(threadId),
-      isSnoozed: isChatSnoozed,
+      snoozesForRead: (authority) => {
+        const holds = personalSnoozes.holdsForRead(authority);
+        return (sessionId, since) =>
+          holds(chatId(sessionId), since, Date.now());
+      },
       listSessionReadModel: (authority, options) =>
         context.orchestrationService.listSessionReadModel(authority, options),
       listProjectionEvents: (threadIds) => {

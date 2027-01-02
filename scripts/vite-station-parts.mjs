@@ -33,6 +33,10 @@ const LOOK_MS = 5_000;
 export function stationParts(pauses) {
   /** @type {Map<string, Promise<unknown>>} */
   const arriving = new Map();
+  // A successful import proves more than a preload (which can return HTML).
+  // Keep its dependencies available even if a later, overlapping import
+  // fails after an update removed this build from Station.
+  const loaded = Promise.resolve();
 
   /** Tries again only for a file that did not arrive. */
   const repeated = async (ask) => {
@@ -248,7 +252,9 @@ export function stationParts(pauses) {
           });
       arriving.set(url, asked);
       // Only a piece that is here is remembered.
-      asked.catch(() => arriving.delete(url));
+      asked.catch(() => {
+        if (arriving.get(url) === asked) arriving.delete(url);
+      });
       return asked;
     },
     /**
@@ -258,23 +264,31 @@ export function stationParts(pauses) {
      *
      * A part that is one file comes without `pieces`. Browsers ask for it
      * again, but do not say why it failed. Nor do they for a page that came in
-     * place of a script: its preload succeeds, so each piece is looked at here.
+     * place of a script. Its preload succeeds, so check every piece that
+     * hasn't already been used by a successful import.
      */
-    module: (base, pieces) =>
-      repeated(() =>
+    module: async (base, pieces) => {
+      const result = await repeated(() =>
         base().catch(async (error) => {
           // The loader's own words for a file that did not arrive; an error
           // of the file's code stays what it is.
           if (!/dynamically imported|module script/i.test(error)) throw error;
           if (await outdated()) throw Object.assign(error, { gone: true });
-          await Promise.all(pieces.map(reason)).catch((missing) => {
-            // The next try asks for all of them anew.
-            for (const url of pieces) arriving.delete(url);
+          const unverified = pieces.filter(
+            (url) => arriving.get(url) !== loaded,
+          );
+          await Promise.all(unverified.map(reason)).catch((missing) => {
+            // Another import may have finished while we asked.
+            for (const url of unverified)
+              if (arriving.get(url) !== loaded) arriving.delete(url);
             throw missing;
           });
           throw Object.assign(error, { lost: true, stuck: pieces.length > 0 });
         }),
-      ),
+      );
+      for (const url of pieces) arriving.set(url, loaded);
+      return result;
+    },
   };
 }
 

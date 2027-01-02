@@ -90,6 +90,8 @@ test.each([
   ['POST', '/api/analytics/recipient-candidates/demo/outcomes', 200, []],
   ['POST', '/api/analytics/recipient-candidates/demo/query', 200, []],
   ['PUT', '/api/project-contributions/offer', 200, ['config']],
+  ['PUT', '/api/feature-previews/pane-apps', 200, ['feature-previews']],
+  ['PUT', '/api/feature-previews/pane-apps', 403, []],
   ['GET', '/api/projects/demo', 200, []],
   ['PATCH', '/api/projects/demo', 200, ['projects']],
   ['POST', '/api/projects', 201, ['projects']],

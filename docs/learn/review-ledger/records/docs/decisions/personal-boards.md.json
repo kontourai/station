@@ -12,8 +12,6 @@
   "sources": [
     "packages/contracts/src/layout.ts",
 
-    "packages/sdk/src/personal-board.ts",
-
     "src-server/routes/me/personal-layouts.ts",
 
     "src-server/services/layouts/personal-layout-policy.ts",
@@ -22,9 +20,15 @@
 
     "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts",
 
-    "src-ui/src/views/personal-board/PersonalBoardSections.tsx",
+    "docs/reviews/personal-views/comparison.html",
 
-    "docs/reviews/personal-views/comparison.html"
+    "src-server/domain/migrations/personal-board-recovery.ts",
+
+    "src-server/services/layouts/personal-layout-service.ts",
+
+    "src-ui/src/views/apps/SavedLayoutContent.tsx",
+
+    "tests/personal-layouts.spec.ts"
   ],
 
   "checks": []

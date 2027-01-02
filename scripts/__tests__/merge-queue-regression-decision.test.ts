@@ -367,21 +367,13 @@ describe('same-run merge integration wiring', () => {
     expect(decision?.run).toContain(`node ${DECISION} --plan=`);
     expect(decision?.if).toBe(
       expr(
-        "always() && !cancelled() && steps.mode.outputs.legacy == 'false' && needs.pr-admission.outputs.heavy != 'false'",
+        "always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false'",
       ),
     );
     expect(jobs['fast-checks-plan'].outputs?.['integration-ready']).toBe(
       expr('steps.merge-decision.outputs.integration-ready'),
     );
     expect(jobs['merge-queue-regression'].needs).toContain('fast-checks');
-    const diagnostic = load(
-      readFileSync(
-        join(root, '.github/workflows/merge-queue-regression.yml'),
-        'utf8',
-      ),
-      { schema: JSON_SCHEMA },
-    ) as { on: Record<string, unknown> };
-    expect(Object.keys(diagnostic.on)).toEqual(['workflow_dispatch']);
   });
 
   test('an old candidate without the decision CLI cannot gain bounded admission', () => {

@@ -424,7 +424,10 @@ test.describe('Agents pane child work (#2459)', () => {
         }
       }, px);
     await expect(pane.getByRole('listitem')).toHaveCount(3);
-    await expect(pane.getByText('3 running')).toBeVisible();
+    await expect(
+      pane.getByRole('button', { name: 'Active · 3', exact: true }),
+    ).toBeVisible();
+    await expect(pane.getByText('Working', { exact: true })).toHaveCount(3);
     await expect(pane.getByText('Run gate:for on paths to edit')).toHaveCount(
       0,
     );
@@ -716,13 +719,28 @@ test.describe('Agents pane child work (#2459)', () => {
           } else await openDesktopBackgroundTasks(page);
           const pane = page.locator('.agents-pane');
           await expect(pane).toBeVisible();
-          await expect(pane.locator('.agents-pane__summary > span')).toHaveText(
-            ['1 needs you', '2 running', '1 failed', '6 finished'],
-          );
+          await expect(
+            pane.getByRole('button', {
+              name: 'Active · 3 1 needs you',
+              exact: true,
+            }),
+          ).toBeVisible();
+          await expect(
+            pane.getByRole('button', {
+              name: 'Finished · 7 1 failed',
+              exact: true,
+            }),
+          ).toBeVisible();
           const rows = pane.getByRole('listitem');
           await expect(rows).toHaveCount(6);
           await pane.getByRole('button', { name: '4 older results' }).click();
           await expect(rows).toHaveCount(delegates.length);
+          await expect(pane.getByText('Working', { exact: true })).toHaveCount(
+            2,
+          );
+          await expect(
+            pane.getByText('Run finished', { exact: true }),
+          ).toHaveCount(6);
           await expect(rows.first()).toContainText('Publish the release');
           await expect(rows.first()).toContainText('Needs approval');
           await expect(rows.first()).toContainText('Checks passing');

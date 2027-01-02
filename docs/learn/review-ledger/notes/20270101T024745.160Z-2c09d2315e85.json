@@ -1,0 +1,15 @@
+{
+  "revision": "d00acdaac2ec06a191c5e0f041531d250d70d540",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Verified against added parallel static-wave tests in scripts/__tests__/run-ci-fast.test.ts: synchronous and async ci:fast contracts, allowlist membership, and fail-closed reporting remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified against added parallel static-wave tests in scripts/__tests__/run-ci-fast.test.ts: synchronous and async ci:fast contracts, allowlist membership, and fail-closed reporting remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Verified against added parallel static-wave tests in scripts/__tests__/run-ci-fast.test.ts: synchronous and async ci:fast contracts, allowlist membership, and fail-closed reporting remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified against added parallel static-wave tests in scripts/__tests__/run-ci-fast.test.ts: synchronous and async ci:fast contracts, allowlist membership, and fail-closed reporting remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Verified against added parallel static-wave tests in scripts/__tests__/run-ci-fast.test.ts: synchronous and async ci:fast contracts, allowlist membership, and fail-closed reporting remain unchanged; prose remains accurate.","inputs":["scripts/__tests__/run-ci-fast.test.ts"]}
+  ]
+}

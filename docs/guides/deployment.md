@@ -618,18 +618,45 @@ Project membership grant. When a registered migration runs, the gate stages
 a sibling copy and preserves the home’s POSIX directory and file permission
 bits before calling the migration.
 
-After schema admission, the Project/layout portion of
-[runStartupMigrations](../../src-server/domain/migration.ts) returns when
-`projects/` already exists. Earlier orchestration migration and default-provider
-initialization still run; this is not a no-write guarantee for the home.
-The helper also retains legacy layout-to-Project conversion for an admitted
-home. That leaf behavior does not make an arbitrary old, markerless home
-upgradeable by starting Station.
+After schema admission, [startup migrations](../../src-server/domain/migration.ts)
+run orchestration upgrades, the personal Layout inventory and default-provider
+initialization even when `projects/` exists. That directory skips only the
+legacy layout-to-Project conversion. Starting Station cannot upgrade an
+arbitrary markerless home.
 
 A valid new home without Project or legacy layout records starts with zero
 Projects and the Home actions for direct chat or opening a local project.
 [Distribution Profiles](./distribution-profiles.md) covers starter-layout
 catalog policy, which is separate from provisioning saved Project records.
+
+### Personal Board recovery before launch
+
+The [recovery stage](../../src-server/domain/migrations/personal-board-recovery.ts)
+runs at startup to support [Personal Board retirement](../decisions/personal-boards.md).
+It leaves the original Layouts, app order, addresses and permissions in place.
+An empty library needs no files. In a populated home, keep
+`layouts/personal-board-recovery/` private with the rest of the Station home.
+
+- `inventory.json` records counts by hashed owner, including Project-owned
+  Layouts, and identifiers and revisions as digests. It contains no notes or
+  URLs. Project-owned Layouts, plain personal Layouts and plugin shortcuts
+  without a dashboard or proposal stay in their own stores.
+- For each personal dashboard or proposal the owner's directory holds one JSON
+  file keyed by Layout ID and revision digests. Its `bytes` field contains
+  the original Layout text. Treat even a draft-only copy as private.
+- `complete.json` records verification of that inventory at upgrade time.
+  Station keeps no running history. Renaming or deleting the layout removes
+  its staged text. Counts and digests remain. A receipt from an earlier build
+  can predate later edits. Always recover from the current authorized layout.
+
+If startup reports incomplete recovery, keep the originals intact. The next start resumes an unchanged inventory. For a conflict,
+preserve both versions in a private home backup and reconcile with the owner
+before proceeding. Never copy a draft into a Project, overwrite newer work,
+or use the recovery directory to restore access. The owner's **Apps library**
+preview [reads the current Layout](../user/personal-boards.md#browse-apps)
+through the normal signed-in route. No route serves the recovery files.
+The [upgrade tests](../../src-server/domain/__tests__/personal-board-recovery.test.ts)
+exercise interrupted staging and removal on temporary homes.
 
 ## Headless Station on a Windows host over SSH
 

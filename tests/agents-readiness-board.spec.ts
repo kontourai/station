@@ -289,6 +289,16 @@ test.describe('Agents list at 390px', () => {
     // To the end of the list first, then back or on in small steps, as a
     // reader does: rows below this one can carry it behind the top bar.
     await page.mouse.wheel(0, 2000);
+    // wheel() returns before Chromium applies the scroll. The row can
+    // still be clear of the toolbar at its original position.
+    const scrollport = page.locator('.content-view');
+    await expect
+      .poll(() =>
+        scrollport.evaluate(
+          (view) => view.scrollHeight - view.clientHeight - view.scrollTop,
+        ),
+      )
+      .toBeLessThanOrEqual(1);
     const topBar = page.locator('.app-toolbar');
     await expect(async () => {
       const row = (await action.boundingBox())!;
@@ -348,12 +358,19 @@ test.describe('Agents list at 390px', () => {
 
     const runsOn = agentRow(page, name).locator('.agents-list__runs-on');
     await expect(runsOn).toBeVisible();
+    const engine = runsOn.getByText('Engine unavailable', { exact: true });
     expect(
-      await runsOn.evaluate((element) => {
-        const style = getComputedStyle(element);
-        return [style.whiteSpace, style.textOverflow];
+      await engine.evaluate((element) => {
+        const text = [...element.childNodes].find(
+          (node) =>
+            node.nodeType === Node.TEXT_NODE && node.textContent?.trim(),
+        );
+        if (!text) throw new Error('Missing engine label');
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        return range.getClientRects().length;
       }),
-    ).toEqual(['nowrap', 'ellipsis']);
+    ).toBe(1);
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= window.innerWidth,
