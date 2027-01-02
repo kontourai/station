@@ -1,5 +1,6 @@
 import {
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -709,6 +710,41 @@ describe('WorktreeProvisioningService', () => {
       provider_kind: 'codex',
       reason: 'dirty_repo',
     });
+  });
+
+  test('a repository that uses jj is refused for that, clean or not, and nothing is made', async () => {
+    const repoPath = createRepo();
+    mkdirSync(join(repoPath, '.jj'));
+    writeFileSync(join(repoPath, '.jj', '.gitignore'), '/*\n');
+    const service = new WorktreeProvisioningService();
+    const provision = () =>
+      service.provision({
+        repoPath,
+        threadId: 'jj-session',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree' },
+      });
+    const reason =
+      'This repository uses jj, and separate copies don’t work with jj yet. Start without a separate copy.';
+    const branches = () =>
+      execGitSync(['branch', '--list'], { cwd: repoPath, encoding: 'utf-8' });
+    const before = branches();
+    await expect(provision()).rejects.toThrow(reason);
+    writeFileSync(join(repoPath, 'README.md'), '# in progress\n');
+    await expect(provision()).rejects.toThrow(reason);
+    expect(branches()).toBe(before);
+
+    // Kept apart from another writer, an agent still gets its own, with git.
+    const apart = await service.provision({
+      repoPath,
+      threadId: 'jj-second-writer',
+      providerKind: 'codex',
+      isolation: { mode: 'worktree' },
+      excludeUncommittedSource: true,
+    });
+    tmpRoots.push(apart!.path);
+    expect(existsSync(join(apart!.path, 'README.md'))).toBe(true);
+    expect(existsSync(join(apart!.path, '.jj'))).toBe(false);
   });
 
   test('a dirty-repository refusal names at most three paths and counts the rest (#5960)', async () => {

@@ -1,0 +1,9 @@
+{
+  "revision": "5f48d8e17c74610f85cf7354f263bb828bb6cfbe",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked every link to the SDK guide here. The added sentences only describe how Chat holds a child request while the Session list loads; no anchor, export or integration step changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked every link to the SDK guide here. The added sentences only describe how Chat holds a child request while the Session list loads; no anchor, export or integration step changed.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

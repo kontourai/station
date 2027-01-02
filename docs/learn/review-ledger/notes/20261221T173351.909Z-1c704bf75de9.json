@@ -1,0 +1,7 @@
+{
+  "revision": "27a56eca170eee88f21f0c7fe3023a11f01da6ea",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"contracts.md change only extends the Project Library path rule; this guide's routing to the contracts reference is unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

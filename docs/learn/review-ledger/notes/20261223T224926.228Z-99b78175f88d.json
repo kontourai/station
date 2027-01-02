@@ -1,0 +1,7 @@
+{
+  "revision": "3ac900296b5a899a1d606498b92aa1d8e0b633f6",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Existing installations keep their choice (an older one without a value keeps following, written down once); Reset Station settings turns it off. The section on conversations started outside Station stays accurate.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/attached-session-follow-service.ts"]}
+  ]
+}

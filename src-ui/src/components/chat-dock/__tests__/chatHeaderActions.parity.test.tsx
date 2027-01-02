@@ -35,14 +35,12 @@ function fullInput(
     ],
     turnIntoTask: { shaping: false, onSelect: vi.fn() },
     saveToProject: vi.fn(),
-    inventory: { ready: true, open: false, onSelect: vi.fn() },
     backgroundTasks: { runningCount: 2, open: false, onSelect: vi.fn() },
     copy: [{ key: 'copy-thread-id', label: 'Copy chat ID', onSelect: vi.fn() }],
     origin: 'Driven from delegated task: Release',
     phone: {
       onNewChat: vi.fn(),
       onOpenChats: vi.fn(),
-      onBrowseConversations: vi.fn(),
       openProject: { name: 'Kontour', onSelect: vi.fn() },
       fullScreen: { maximized: false, onSelect: vi.fn() },
     },
@@ -108,15 +106,10 @@ beforeEach(() => {
 });
 
 describe('the one chat action list', () => {
-  test('eligible chats replace the inventory command with Work on both surfaces', () => {
-    const actions = buildChatActions(
-      fullInput({
-        workspacePreview: true,
-        inventory: { work: true, ready: true, open: false, onSelect: vi.fn() },
-      }),
-    );
+  test('both menus offer Details without a separate inventory command', () => {
+    const actions = buildChatActions(fullInput());
     for (const names of [desktopNames(actions), phoneNames(actions)]) {
-      expect(names.filter((name) => name === 'Work')).toEqual(['Work']);
+      expect(names.filter((name) => name === 'Details')).toEqual(['Details']);
       expect(names).not.toContain('Chat inventory');
     }
   });
@@ -149,9 +142,9 @@ describe('the one chat action list', () => {
   test('workspace More names the project actions and limits Task shaping to a Project', () => {
     const project = fullInput({ workspacePreview: true, projectSlug: 'demo' });
     const projectRows = desktopNames(buildChatActions(project));
-    expect(projectRows).toContain('Turn into Task');
+    expect(projectRows).toContain('Make this a Task');
     expect(projectRows).not.toContain('Move to a project…');
-    expect(projectRows).not.toContain('Chat settings');
+    expect(projectRows).not.toContain('Details');
     expect(projectRows).not.toContain('History');
     const shapingRows = desktopNames(
       buildChatActions({
@@ -159,12 +152,12 @@ describe('the one chat action list', () => {
         turnIntoTask: { shaping: true, onSelect: vi.fn() },
       }),
     );
-    expect(shapingRows).toContain('Stop shaping');
+    expect(shapingRows).toContain('Stop shaping this Task');
     const projectlessRows = phoneNames(
       buildChatActions({ ...project, projectSlug: undefined }),
     );
     expect(projectlessRows).toContain('Move to a project…');
-    expect(projectlessRows).not.toContain('Turn into Task');
+    expect(projectlessRows).not.toContain('Make this a Task');
   });
 
   test('a phone-only row never reaches the desktop menu, and the reverse', () => {
@@ -172,27 +165,21 @@ describe('the one chat action list', () => {
     const desktop = desktopNames(actions);
     const phone = phoneNames(actions);
 
-    for (const label of [
-      'New chat',
-      'Chats',
-      'Browse all conversations',
-      'Full screen',
-    ]) {
+    for (const label of ['New chat', 'Chats', 'Full screen']) {
       expect(phone).toContain(label);
       expect(desktop).not.toContain(label);
     }
-    // Chat settings is the last row on both.
-    expect(desktop.at(-1)).toBe('Chat settings');
-    expect(phone.at(-1)).toBe('Chat settings');
+    // Details is the last row on both.
+    expect(desktop.at(-1)).toBe('Details');
+    expect(phone.at(-1)).toBe('Details');
   });
 
   test.each(['menu', 'sheet'] as const)(
-    'the %s announces the checked and expanded action states',
+    'the %s announces the checked state and dialog actions',
     (presentation) => {
       const actions = buildChatActions(
         fullInput({
           changedFiles: { count: 3, checked: true, onToggle: vi.fn() },
-          inventory: { ready: true, open: true, onSelect: vi.fn() },
         }),
       );
       render(
@@ -209,12 +196,9 @@ describe('the one chat action list', () => {
       const changed = screen.getByRole('menuitemcheckbox', {
         name: 'Changed files (3)',
       });
-      const inventory = screen.getByRole('menuitem', {
-        name: 'Chat inventory',
-      });
+      const details = screen.getByRole('menuitem', { name: 'Details' });
       expect(changed.getAttribute('aria-checked')).toBe('true');
-      expect(inventory.getAttribute('aria-haspopup')).toBe('dialog');
-      expect(inventory.getAttribute('aria-expanded')).toBe('true');
+      expect(details.getAttribute('aria-haspopup')).toBe('dialog');
     },
   );
 
@@ -265,7 +249,7 @@ describe('the one chat action list', () => {
     expect(screen.getByText('3 files')).toBeTruthy();
   });
 
-  test('an unavailable chat leaves only Chat settings, on both surfaces', () => {
+  test('an unavailable chat leaves only Details, on both surfaces', () => {
     const actions = buildChatActions({ onChatSettings: vi.fn() });
     // One row renders as its own button rather than behind a ⋯ of one.
     const { unmount } = render(
@@ -275,12 +259,12 @@ describe('the one chat action list', () => {
         actions={actionsForSurface(actions, 'desktop')}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Details' })).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: /More dock actions/ }),
     ).toBeNull();
     unmount();
-    expect(phoneNames(actions)).toEqual(['Chat settings']);
+    expect(phoneNames(actions)).toEqual(['Details']);
   });
 
   test('choosing a row on either surface runs the one handler', () => {

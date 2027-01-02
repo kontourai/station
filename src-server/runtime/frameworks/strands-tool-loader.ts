@@ -1,4 +1,5 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { toolServerSecureEnvironmentNames } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type MCPLocalClaim,
@@ -36,6 +37,14 @@ import {
   loaderErrorClass,
   loaderStackFrames,
 } from '../mcp/tool-load-failure.js';
+import {
+  reopenToolServer,
+  ToolServerConnectingError,
+  type ToolServerConnectionSources,
+  type ToolServerOpener,
+  toolServerConnectionsFor,
+} from '../mcp/tool-server-connections.js';
+import { classifyMCPError } from '../mcp/tool-server-failure.js';
 import { NATIVE_OUTPUT_DECLARATION_TOOL } from '../native-output-declaration.js';
 import { runWithCurrentNativeOutputCall } from '../native-output-turn-grant.js';
 import {
@@ -189,6 +198,67 @@ export function applyStrandsAvailableToolFilter(
       return false;
     }),
   );
+}
+
+/** The Strands counterpart of the managed loader's connection. */
+export function strandsToolServerOpener(
+  toolId: string,
+  toolDef: ToolDef,
+  sources: ToolServerConnectionSources,
+): ToolServerOpener<{
+  client: McpClient;
+  tools: Awaited<ReturnType<McpClient['listTools']>>;
+}> {
+  return {
+    open: async (claim) => {
+      const connected = await establishMcpSecretChild(
+        {
+          integrationId: toolId,
+          def: toolDef,
+          resolver: sources.integrationSecretResolver,
+          isBuiltinStationControl: isBuiltinStationControl(toolId, toolDef),
+        },
+        async (resolvedSecrets) => {
+          const args = (toolDef.args || []).map((arg: string) =>
+            arg === './' ? process.cwd() : arg,
+          );
+          const client = createCustodiedStrandsClient(
+            claim,
+            {
+              command: toolDef.command!,
+              args,
+              env: withStationControlRuntimeEnv(toolId, toolDef, {
+                ...(process.env as Record<string, string>),
+                ...toolDef.env,
+                ...resolvedSecrets,
+              }) as Record<string, string>,
+            },
+            toolDef,
+            // #6081: the managed launcher's secure-argument handling. A
+            // `${NAME}` argument resolves from the child's own fields, never
+            // the inherited process environment, exactly as it does there.
+            {
+              names: toolServerSecureEnvironmentNames(toolDef),
+              required: toolDef.requiredEnvNames,
+              values:
+                withStationControlRuntimeEnv(toolId, toolDef, {
+                  ...toolDef.env,
+                  ...resolvedSecrets,
+                }) ?? {},
+            },
+          );
+          return { client, tools: await client.listTools() };
+        },
+      );
+      const current = await sources.configLoader.loadIntegration(toolId);
+      if (!claim.isCurrent() || !sameMCPConnectionDefinition(toolDef, current))
+        throw new MCPLocalCustodyError('stale');
+      return connected;
+    },
+    retryable: (error) => classifyMCPError(error) === 'timeout',
+    reopen: () =>
+      reopenToolServer(toolId, toolDef, sources, strandsToolServerOpener),
+  };
 }
 
 export async function loadStrandsTools(options: {
@@ -371,63 +441,35 @@ export async function loadStrandsTools(options: {
       let client = state.mcpClients.get(toolId);
       let mcpTools: Awaited<ReturnType<McpClient['listTools']>>;
       if (!client) {
-        const established = await establishMcpSecretChild(
+        const connected = await toolServerConnectionsFor(
+          opts.mcpCustody,
+        ).connect(
+          toolId,
+          toolDef,
+          strandsToolServerOpener(toolId, toolDef, {
+            configLoader: opts.configLoader,
+            serverPort: opts.serverPort,
+            integrationSecretResolver: opts.integrationSecretResolver,
+            custody: opts.mcpCustody,
+            logger: opts.logger,
+          }),
           {
-            integrationId: toolId,
-            def: toolDef,
-            resolver: opts.integrationSecretResolver,
-            isBuiltinStationControl: isBuiltinStationControl(toolId, toolDef),
-          },
-          async (resolvedSecrets) => {
-            const args = (toolDef.args || []).map((arg: string) =>
-              arg === './' ? process.cwd() : arg,
-            );
-            const fresh = createCustodiedStrandsClient(
-              claim!,
-              {
-                command: toolDef.command!,
-                args,
-                env: withStationControlRuntimeEnv(toolId, toolDef, {
-                  ...(process.env as Record<string, string>),
-                  ...toolDef.env,
-                  ...resolvedSecrets,
-                }) as Record<string, string>,
-              },
-              toolDef,
-              // #6081: the managed launcher's secure-argument handling. A
-              // `${NAME}` argument resolves from the child's own fields, never
-              // the inherited process environment, exactly as it does there.
-              {
-                names: toolServerSecureEnvironmentNames(toolDef),
-                required: toolDef.requiredEnvNames,
-                values:
-                  withStationControlRuntimeEnv(toolId, toolDef, {
-                    ...toolDef.env,
-                    ...resolvedSecrets,
-                  }) ?? {},
-              },
-            );
-            return { client: fresh, tools: await fresh.listTools() };
+            claim,
+            taken: () => {
+              retained = true;
+            },
           },
         );
-        client = established.client;
-        mcpTools = established.tools;
-        const current = await opts.configLoader.loadIntegration(toolId);
-        if (
-          !claim.isCurrent() ||
-          !sameMCPConnectionDefinition(toolDef, current)
-        )
+        if (!isStrandsClientCurrent(connected.client))
           throw new MCPLocalCustodyError('stale');
         const concurrent = state.mcpClients.get(toolId);
-        if (concurrent && concurrent !== client) {
-          const cleanup = await opts.mcpCustody.release(claim);
-          if (cleanup.state !== 'settled')
-            throw new MCPLocalCustodyError(cleanup.state);
+        if (concurrent && concurrent !== connected.client) {
           client = concurrent;
           mcpTools = await client.listTools();
         } else {
+          client = connected.client;
+          mcpTools = connected.tools;
           state.mcpClients.set(toolId, client);
-          retained = true;
         }
       } else {
         mcpTools = await client.listTools();
@@ -506,7 +548,16 @@ export async function loadStrandsTools(options: {
         count: mcpTools.length,
       });
     } catch (error) {
-      if (phase === 'preconnect' && isLoaderProgrammingFailure(error)) {
+      if (error instanceof ToolServerConnectingError) {
+        opts.mcpConnectionStatus.set(toolId, {
+          connected: false,
+          connecting: true,
+        });
+        opts.logger.info(
+          'Agent loaded without a tool server still connecting',
+          { agent: slug, toolId },
+        );
+      } else if (phase === 'preconnect' && isLoaderProgrammingFailure(error)) {
         // Never connected, and the shape is one only Station's own code or
         // configuration produces: report the real class, do not assert a
         // connection outcome that was never observed (#1485).

@@ -65,15 +65,17 @@ export function SafeModeView({
             <h2 id="safe-mode-plugins">Installed plugins</h2>
             {!scope || (supported && !canManage) ? (
               <p>Sign in as the Station operator to manage plugins.</p>
-            ) : recovery.isPending ? (
-              <SkeletonList count={2} label="Checking Station access" />
-            ) : recovery.isError ? (
+            ) : recovery.unanswered ? (
               <ErrorState
-                title="Unable to check recovery access"
+                title="Station hasn't said yet who may manage plugins. It keeps trying."
                 action={
-                  <Button onClick={() => void recovery.refetch()}>Retry</Button>
+                  <Button onClick={() => void recovery.askNow()}>
+                    Try now
+                  </Button>
                 }
               />
+            ) : recovery.isPending ? (
+              <SkeletonList count={2} label="Checking Station access" />
             ) : !canManage ? (
               <p>Update this Station to manage plugins in Safe mode.</p>
             ) : plugins.isPending ? (

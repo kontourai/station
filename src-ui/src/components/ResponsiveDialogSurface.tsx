@@ -1,11 +1,12 @@
 import {
+  applyReturnFocus,
   captureReturnFocus,
   enterDismissLayer,
-  restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
   type ButtonHTMLAttributes,
   type CSSProperties,
+  createContext,
   type KeyboardEvent,
   type MouseEvent,
   type ReactNode,
@@ -37,6 +38,9 @@ import {
 import { useResponsiveSheetGesture } from './useResponsiveSheetGesture';
 import './ResponsiveDialogSurface.css';
 
+// Closing and reopening may mount a new instance before the next frame.
+let dialogFocus: { opener?: HTMLElement[] } = {};
+
 type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
 /**
  * Each caller chooses its layer. An anchored popover uses the dialog layer
@@ -45,6 +49,11 @@ type InitialFocusPolicy = 'always' | 'desktop' | 'panel';
  */
 type ResponsiveSurfaceLayer = 'dialog' | 'popover' | 'system';
 type DialogHistoryMode = 'entry' | 'route' | 'none';
+
+/** The window replacing a loading dialog can inherit its original opener. */
+export const DialogOpener = createContext<RefObject<
+  HTMLElement[] | null
+> | null>(null);
 
 export interface ResponsiveDialogSurfaceProps {
   children: ReactNode;
@@ -81,6 +90,8 @@ export interface ResponsiveDialogSurfaceProps {
   initialFocusRef?: RefObject<HTMLElement | null>;
   initialFocusPolicy?: InitialFocusPolicy;
   returnFocusTarget?: HTMLElement | null;
+  /** Keep the opener for the dialog that replaces this loading state. */
+  waitingForDialog?: boolean;
   /** Set false when the caller restores or hands off focus on close. */
   restoreFocusOnClose?: boolean;
   /** A compact composer popover can leave an already focused draft active. */
@@ -117,6 +128,8 @@ export interface ResponsiveDialogSurfaceProps {
 interface ResponsiveSurfaceActionsProps {
   children: ReactNode;
   className?: string;
+  /** These are a row's own buttons, listed first in its menu (`rowButtons`). */
+  'data-row-buttons'?: string;
 }
 
 interface ResponsiveDialogHeaderProps {
@@ -155,7 +168,9 @@ export function ResponsiveDialogHeader({
   return (
     <div className="responsive-dialog-header">
       <div>
-        <strong id={titleId}>{title}</strong>
+        <strong id={titleId} className="responsive-dialog-header__title">
+          {title}
+        </strong>
         {subtitle && <span>{subtitle}</span>}
       </div>
       <ResponsiveDialogCloseButton label={closeLabel} onClick={onClose} />
@@ -202,9 +217,13 @@ export function ResponsiveDialogCloseButton({
 export function ResponsiveSurfaceActions({
   children,
   className = '',
+  'data-row-buttons': rowButtons,
 }: ResponsiveSurfaceActionsProps) {
   return (
-    <div className={`${className} responsive-surface-actions`.trim()}>
+    <div
+      className={`${className} responsive-surface-actions`.trim()}
+      data-row-buttons={rowButtons}
+    >
       {children}
     </div>
   );
@@ -247,6 +266,7 @@ function ResponsiveDialogFrame({
   initialFocusRef,
   initialFocusPolicy = 'panel',
   returnFocusTarget,
+  waitingForDialog = false,
   restoreFocusOnClose = true,
   preserveComposerFocus = false,
   composerTextareaRef,
@@ -310,8 +330,8 @@ function ResponsiveDialogFrame({
     return yieldingParent.hide();
   }, [open, yieldingParent]);
   const returnFocusRef = useRef<HTMLElement[] | null>(null);
+  const opener = useContext(DialogOpener);
   const appliedFocusPolicy = useRef(initialFocusPolicy);
-  const restoreFrame = useRef<number | null>(null);
   const dialogHistoryId = useId();
   const dialogHistoryHost = useDialogHistoryHost();
   const visualViewport = useMobileVisualViewport();
@@ -438,7 +458,16 @@ function ResponsiveDialogFrame({
     appliedFocusPolicy.current = initialFocusPolicy;
     const textarea = preserveComposerFocus ? textareaRef?.current : null;
     const draft = textarea === document.activeElement ? textarea : null;
-    returnFocusRef.current ??= captureReturnFocus(draft ?? returnFocusTarget);
+    if (!returnFocusRef.current) {
+      const targets = captureReturnFocus(draft ?? returnFocusTarget);
+      // React removes the loading panel before mounting its replacement.
+      // Only inherit when that left focus on body. An explicit target or a
+      // different active control still wins.
+      returnFocusRef.current = targets.length
+        ? targets
+        : (opener?.current ?? []);
+      if (opener) opener.current = null;
+    }
     if (draft) {
       setPreservedTextarea(draft);
       return;
@@ -454,11 +483,25 @@ function ResponsiveDialogFrame({
     initialFocusPolicy,
     initialFocusRef,
     isMobile,
+    opener,
     returnFocusTarget,
     open,
     preserveComposerFocus,
     textareaRef,
   ]);
+
+  // Only the replacement mounting in the same commit may inherit the chain.
+  // A cancelled window can leave its boundary mounted for a later opening.
+  useLayoutEffect(() => {
+    if (!open || !waitingForDialog || !opener) return;
+    const targets = returnFocusRef.current;
+    return () => {
+      opener.current = targets;
+      queueMicrotask(() => {
+        if (opener.current === targets) opener.current = null;
+      });
+    };
+  }, [open, waitingForDialog, opener]);
 
   useEffect(() => {
     if (!open || !preservedTextarea || !dismissible) return;
@@ -483,18 +526,34 @@ function ResponsiveDialogFrame({
   // (archive#1206, #1245). The panel node is read at mount, not in the cleanup:
   // React nulls refs as it tears the tree down.
   useEffect(() => {
-    if (!open || !restoreFocusOnClose) return;
-    // StrictMode replays effect cleanup while the dialog remains mounted.
-    // Cancel that provisional restore before it can pull focus out of the
-    // live dialog. A real unmount still schedules the normal return path.
-    if (restoreFrame.current !== null)
-      cancelAnimationFrame(restoreFrame.current);
+    if (!open) return;
+    // A replacement can mount after its predecessor leaves focus on body.
+    // Keep that opener only if the new dialog didn't capture one of its own.
+    const captured = returnFocusRef.current;
+    const targets = captured?.length ? captured : (dialogFocus.opener ?? []);
+    dialogFocus = {};
+    if (!restoreFocusOnClose) return;
     const panel = panelRef.current;
-    const targets = returnFocusRef.current ?? [];
     return () => {
-      restoreFrame.current = restoreReturnFocus(targets, panel);
+      // The replacement has run its layout effects. If it took focus,
+      // only its own return should run, even if it closes in this frame.
+      if (
+        waitingForDialog &&
+        document.activeElement !== document.body &&
+        !panel?.contains(document.activeElement)
+      )
+        return;
+      // Only an opening supersedes pending returns. Nested dialogs closing
+      // together still get to restore the control that started the flow.
+      const pending = dialogFocus;
+      pending.opener = targets;
+      window.requestAnimationFrame?.(() => {
+        if (pending !== dialogFocus) return;
+        pending.opener = undefined;
+        applyReturnFocus(targets, panel);
+      });
     };
-  }, [open, restoreFocusOnClose]);
+  }, [open, restoreFocusOnClose, waitingForDialog]);
 
   // A control that is disabled or removed while it holds focus (a primary
   // button that goes off while its write is pending) strands focus on `body`,

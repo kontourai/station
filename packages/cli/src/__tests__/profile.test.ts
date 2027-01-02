@@ -17,6 +17,11 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { lookupProcessBirthFingerprint } from '@kontourai/station-shared/process-identity';
+import {
+  assertWindowsPathsTrusted,
+  hardenWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { runStationsCommand } from '../commands/profile-command.js';
 import {
@@ -29,6 +34,7 @@ import {
   setDefaultProfile,
   setProfileStoreLockTimingForTests,
   upsertProfile,
+  withProfileStoreLock,
   writeProfileStore,
 } from '../commands/profile-store.js';
 
@@ -54,6 +60,12 @@ afterEach(() => {
   else process.env.STATION_ROOT = previousRoot;
   rmSync(home, { recursive: true, force: true });
 });
+
+/** Lays a lock as Station does: on Windows with its protection. */
+function layLock(path: string, contents: string): void {
+  writeFileSync(path, contents, { mode: 0o600 });
+  hardenWindowsPathsTrusted(runWindowsTrustCommand, [{ kind: 'file', path }]);
+}
 
 describe('shared saved Station store', () => {
   test('initializes and writes profiles when a fresh folder contains only regular OS metadata', () => {
@@ -213,6 +225,43 @@ describe('shared saved Station store', () => {
     ]);
   });
 
+  describe('beside a home below instances/', () => {
+    const identity = [
+      'security/environment.json',
+      'security/revision-evidence-1ee373a0-2f83-44c7-9db9-cf303f836287.key',
+      'security/station-groups.json',
+      'security/station-groups-activated.json',
+    ];
+    const save = () =>
+      upsertProfile({
+        name: 'stable-local',
+        endpoint: 'http://127.0.0.1:18141',
+      });
+    const write = (files: string[]) => {
+      for (const file of files) {
+        const path = join(home, 'instances', 'dev', 'one', file);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, '{}');
+      }
+    };
+
+    test('admits a first saved Station when only an identity was written', () => {
+      write(identity);
+      save();
+      expect(readProfileStore().profiles).toHaveLength(1);
+    });
+
+    test.each(['security/devices.json', 'environment.json', 'monitoring/a.db'])(
+      'refuses it when the home was used (%s)',
+      (used) => {
+        write([...identity, used]);
+        expect(save).toThrow(
+          /missing from an initialized or in-progress shared root/,
+        );
+      },
+    );
+  });
+
   test('refuses a first saved Station beside a prior channel runtime', () => {
     mkdirSync(join(home, 'state', 'stable', 'instances'), { recursive: true });
     mkdirSync(join(home, 'instances', 'stable'), { recursive: true });
@@ -338,7 +387,7 @@ describe('shared saved Station store', () => {
     );
     const birth = lookupProcessBirthFingerprint(process.pid);
     expect(birth).not.toBeNull();
-    writeFileSync(
+    layLock(
       genesisLock,
       JSON.stringify({
         schemaVersion: 2,
@@ -346,9 +395,7 @@ describe('shared saved Station store', () => {
         birth: `stale-${birth}`,
         createdAt: 0,
       }),
-      { mode: 0o600 },
     );
-    chmodSync(genesisLock, 0o600);
 
     upsertProfile({
       name: 'stable-local',
@@ -589,18 +636,106 @@ describe('shared saved Station store', () => {
     expect(() => writeProfileStore(stale)).toThrow(/changed concurrently/);
   });
 
+  // An earlier version that slept between making its lock and naming itself in
+  // it removes whatever lock is there when it ends.
+  test('begins again when its lock was lost before the list was published', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    const store = readProfileStore();
+    store.defaultProfile = 'seed';
+    let publications = 0;
+    writeProfileStore(store, home, store.revision, {
+      beforePublish: () => {
+        publications += 1;
+        if (publications === 1) unlinkSync(lock);
+      },
+    });
+    expect(publications).toBe(2);
+    expect(readProfileStore()).toMatchObject({
+      revision: store.revision + 1,
+      defaultProfile: 'seed',
+    });
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  test('keeps what another program saved while the lock was lost', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    const store = readProfileStore();
+    store.defaultProfile = 'seed';
+    let publications = 0;
+    expect(() =>
+      writeProfileStore(store, home, store.revision, {
+        beforePublish: () => {
+          publications += 1;
+          unlinkSync(lock);
+          upsertProfile({
+            name: 'theirs',
+            endpoint: 'https://theirs.example.test',
+          });
+        },
+      }),
+    ).toThrow(/changed concurrently/);
+    expect(publications).toBe(1);
+    expect(readProfileStore().profiles.map(({ name }) => name)).toEqual([
+      'seed',
+      'theirs',
+    ]);
+    expect(
+      readdirSync(dirname(profilesPath())).filter((name) =>
+        /\.(lock|tmp)$/.test(name),
+      ),
+    ).toEqual([]);
+  });
+
+  test('never removes a lock that took the place of its own', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    withProfileStoreLock((stillOurs) => {
+      expect(stillOurs()).toBe(true);
+      unlinkSync(lock);
+      expect(stillOurs()).toBe(false);
+      layLock(lock, '{"somebody":"else"}');
+      expect(stillOurs()).toBe(false);
+    });
+    expect(readFileSync(lock, 'utf8')).toBe('{"somebody":"else"}');
+  });
+
+  // A computer that slept: any time has passed, but the owner is still there.
+  test('respects a living owner whose lock is a day old', () => {
+    upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
+    const lock = `${profilesPath()}.lock`;
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1_000);
+    layLock(
+      lock,
+      `${JSON.stringify({
+        schemaVersion: 2,
+        pid: process.pid,
+        birth: lookupProcessBirthFingerprint(process.pid),
+        createdAt: yesterday.getTime(),
+      })}\n`,
+    );
+    utimesSync(lock, yesterday, yesterday);
+    expect(() =>
+      upsertProfile({ name: 'late', endpoint: 'https://late.example.test' }),
+    ).toThrow(/store is busy/);
+    expect(existsSync(lock)).toBe(true);
+    expect(readProfileStore().profiles.map(({ name }) => name)).toEqual([
+      'seed',
+    ]);
+  });
+
   test('reclaims an old lock only after its recorded owner is dead', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 1,
         pid: 999_999_999,
         createdAt: Date.now() - 5 * 60 * 1_000,
       })}\n`,
-      { mode: 0o600 },
     );
     upsertProfile({
       name: 'recovered',
@@ -615,7 +750,7 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 2,
@@ -623,7 +758,6 @@ describe('shared saved Station store', () => {
         birth: 'dead-owner-birth',
         createdAt: Date.now(),
       })}\n`,
-      { mode: 0o600 },
     );
     upsertProfile({
       name: 'v2-recovered',
@@ -638,7 +772,7 @@ describe('shared saved Station store', () => {
     expect(birth).toBeTruthy();
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 2,
@@ -646,7 +780,6 @@ describe('shared saved Station store', () => {
         birth,
         createdAt: Date.now(),
       })}\n`,
-      { mode: 0o600 },
     );
     const started = performance.now();
     expect(() =>
@@ -815,7 +948,7 @@ describe('shared saved Station store', () => {
     expect(birth).toBeTruthy();
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 2,
@@ -823,7 +956,6 @@ describe('shared saved Station store', () => {
         birth: `${birth}-reused`,
         createdAt: Date.now(),
       })}\n`,
-      { mode: 0o600 },
     );
     upsertProfile({ name: 'reused', endpoint: 'https://reused.example.test' });
     expect(findProfile('reused')).toBeDefined();
@@ -868,7 +1000,7 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(path, '{"schemaVersion":', { mode: 0o600 });
+    layLock(path, '{"schemaVersion":');
     const stale = new Date(Date.now() - 5 * 60 * 1_000);
     utimesSync(path, stale, stale);
     upsertProfile({
@@ -895,7 +1027,7 @@ describe('shared saved Station store', () => {
     upsertProfile({ name: 'seed', endpoint: 'https://seed.example.test' });
     const path = `${profilesPath()}.lock`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(path, '{', { mode: 0o600 });
+    layLock(path, '{');
     expect(() =>
       upsertProfile({ name: 'fresh', endpoint: 'https://fresh.example.test' }),
     ).toThrow(/store is busy/);
@@ -906,20 +1038,18 @@ describe('shared saved Station store', () => {
     const path = `${profilesPath()}.lock`;
     const guard = `${path}.reclaim`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
-    writeFileSync(
+    layLock(
       path,
       `${JSON.stringify({
         schemaVersion: 1,
         pid: 999_999_999,
         createdAt: Date.now() - 5 * 60 * 1_000,
       })}\n`,
-      { mode: 0o600 },
     );
     // This represents another process that won the exclusive reclaimer slot.
-    writeFileSync(
+    layLock(
       guard,
       `${JSON.stringify({ schemaVersion: 1, pid: process.pid, createdAt: Date.now() })}\n`,
-      { mode: 0o600 },
     );
     expect(() =>
       upsertProfile({
@@ -944,14 +1074,13 @@ describe('shared saved Station store', () => {
     const guard = `${path}.reclaim`;
     mkdirSync(join(home, 'config'), { recursive: true, mode: 0o700 });
     for (const candidate of [path, guard]) {
-      writeFileSync(
+      layLock(
         candidate,
         `${JSON.stringify({
           schemaVersion: 1,
           pid: 999_999_999,
           createdAt: Date.now() - 5 * 60 * 1_000,
         })}\n`,
-        { mode: 0o600 },
       );
     }
     upsertProfile({
@@ -961,6 +1090,108 @@ describe('shared saved Station store', () => {
     expect(findProfile('guard-recovered')).toBeDefined();
   });
 });
+
+// Earlier versions protected a lock only after creating it, and could be ended
+// in between.
+describe.runIf(process.platform === 'win32')(
+  'an empty lock left without its Windows protection',
+  () => {
+    const age = (path: string, minutes: number) => {
+      const then = new Date(Date.now() - minutes * 60_000);
+      utimesSync(path, then, then);
+    };
+
+    // Each step starts PowerShell, which takes a second or two every time.
+    const SLOW = 180_000;
+
+    test(
+      'is cleared by the next ordinary first start',
+      () => {
+        const genesisLock = join(
+          dirname(home),
+          `.${basename(home)}.station-profile-store-genesis.json.lock`,
+        );
+        writeFileSync(genesisLock, '');
+        age(genesisLock, 6);
+        upsertProfile({ name: 'mine', endpoint: 'https://mine.example.test' });
+        expect(findProfile('mine')?.endpoint).toBe('https://mine.example.test');
+        expect(existsSync(genesisLock)).toBe(false);
+      },
+      SLOW,
+    );
+
+    test(
+      'stays with contents, when it is young, and as a junction',
+      () => {
+        ensureProfileStoreGenesis(home);
+        const path = `${profilesPath()}.lock`;
+        const refuses = () =>
+          expect(() => withProfileStoreLock(() => {}, home)).toThrow(/busy/);
+
+        writeFileSync(path, '{"schemaVersion":');
+        age(path, 6);
+        refuses();
+        expect(readFileSync(path, 'utf8')).toBe('{"schemaVersion":');
+
+        writeFileSync(path, '');
+        age(path, 4);
+        refuses();
+        expect(existsSync(path)).toBe(true);
+        unlinkSync(path);
+
+        const elsewhere = join(home, 'config', 'elsewhere');
+        mkdirSync(elsewhere);
+        symlinkSync(elsewhere, path, 'junction');
+        refuses();
+        expect(existsSync(path)).toBe(true);
+        rmSync(path, { recursive: true });
+
+        writeFileSync(path, '');
+        age(path, 6);
+        expect(withProfileStoreLock(() => 'free', home)).toBe('free');
+      },
+      SLOW,
+    );
+
+    test('stays when somebody else owns it', () => {
+      const owned = (path: string) => () =>
+        assertWindowsPathsTrusted(runWindowsTrustCommand, [
+          { kind: 'file', path, policy: 'current-user-owned' },
+        ]);
+      const mine = join(home, 'mine');
+      writeFileSync(mine, '');
+      expect(owned(mine)).not.toThrow();
+      // Windows itself owns this one; `mine` has the token's default owner.
+      expect(owned(join(process.env.SystemRoot as string, 'win.ini'))).toThrow(
+        /another owner/,
+      );
+    });
+  },
+);
+
+test.runIf(process.platform !== 'win32')(
+  'a lock that waiting cannot free is named, with what helps',
+  () => {
+    ensureProfileStoreGenesis(home);
+    const path = `${profilesPath()}.lock`;
+    writeFileSync(path, '', { mode: 0o600 });
+    const then = new Date(Date.now() - 6 * 60_000);
+    utimesSync(path, then, then);
+    const uid = vi.spyOn(process, 'getuid');
+    // Another account's from the moment the lock itself is judged.
+    const real = process.getuid?.() as number;
+    uid.mockImplementation(() =>
+      new Error().stack?.includes('assertTrusted') ? real : real + 1,
+    );
+    try {
+      expect(() => withProfileStoreLock(() => {}, home)).toThrow(
+        `Station found an old empty lock that it may not clear: ${path}. Delete this one empty file.`,
+      );
+    } finally {
+      uid.mockRestore();
+    }
+  },
+);
 
 describe('station stations command', () => {
   test('routes add/edit --pair and pair through the shared async pairing transaction', async () => {

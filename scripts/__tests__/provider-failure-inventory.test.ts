@@ -2,10 +2,38 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve, sep } from 'node:path';
 import ts from 'typescript-api';
 import { describe, expect, it } from 'vitest';
-import { PROVIDER_FAILURE_KINDS } from '../../packages/contracts/src/provider-failure.js';
+import {
+  PROVIDER_FAILURE_KINDS,
+  PROVIDER_FAILURE_RETRYABLE,
+} from '../../packages/contracts/src/provider-failure.js';
 
 const root = resolve(import.meta.dirname, '../..');
 const exclusions = {
+  'packages/contracts/src/engine-sign-in.ts:ENGINE_SIGN_IN_REFUSED_CODE': [
+    'engine-sign-in-refused',
+    'Request refusal: the engine sign-in routes answer with this code when Station turns down a sign-in, a sign-out or a key, with the reason for the person in the same answer; no turn, start or engine failure.',
+  ],
+  'src-server/tools/instance-registry-bridge.ts:OthersFilesChangedError.code': [
+    'STATION_OTHERS_FILES_CHANGED',
+    "Desktop helper answer: the app hears once, before its server starts, that closing the data folder changed another account's files; no turn, start or engine failure.",
+  ],
+  'packages/contracts/src/config.ts:SETTINGS_FILE_CHANGED_CODE': [
+    'settings_file_changed',
+    'Request refusal: a settings save answers 409 with this code when the settings file was edited meanwhile, and nothing is saved; no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/tool.ts:TOOL_SERVER_CHANGED_CODE': [
+    'tool-server-changed',
+    'A stale tool server save returns HTTP 409 before the write. No engine runs.',
+  ],
+  'packages/contracts/src/catalog.ts:SKILL_CHANGED_CODE': [
+    'skill-changed',
+    'Request refusal (#7013): saving a skill answers 409 with this code when a newer version was saved in the meantime; no turn, start or engine failure.',
+  ],
+  'packages/contracts/src/application-session.ts:WRITTEN_FOR_SOMEBODY_ELSE_CODE':
+    [
+      'written_for_somebody_else',
+      'Request refusal: a write from a page opened for another person answers 409 with this code before any route, and nothing is done; no turn, start or engine failure.',
+    ],
   'src-server/routes/chat/conversation-work-state.ts:CONVERSATION_NEEDS_YOU_CODE':
     [
       'conversation_needs_you',
@@ -29,6 +57,11 @@ const exclusions = {
     'operator_only',
     'Authorization refusal: the engine installer routes answer anyone but the Station operator with this code, so a client shows nothing; no turn, start or engine failure.',
   ],
+  'packages/contracts/src/environment-security.ts:STATION_CONNECTION_REFUSED_CODE':
+    [
+      'station_connection_refused',
+      'Authorization refusal: a connected Station that makes a call outside its fixed list gets 403 with this code before any route; no turn, start or engine failure.',
+    ],
   'packages/contracts/src/automation.ts:AUTOMATION_CHAT_HELD_CODE': [
     'automation_chat_held',
     'Authorization refusal: Task shaping, a Task reference and a share link for a chat an automation rule started answer 403 with this code; no turn, start or engine failure.',
@@ -315,6 +348,11 @@ const exclusions = {
     ],
   'src-server/services/orchestration/session-digest.ts:DigestTurnTooLargeError.code':
     ['session_digest_turn_too_large', 'Digest projection size bound.'],
+  'src-server/services/plugins/plugin-incarnation.ts:PluginFilesMissingError.code':
+    [
+      'ENOENT',
+      'Plugin inventory and removal report missing installation files before any provider runs.',
+    ],
   'src-server/services/plugins/plugin-installation-service.ts:PluginInstallationPending.code':
     [
       'plugin-projection-pending',
@@ -367,6 +405,15 @@ const exclusions = {
     [
       'input_binding_unsupported',
       'Delegation input-request binding validation before provider dispatch.',
+    ],
+  'packages/contracts/src/orchestration.ts:SOMEBODY_ELSES_PART_CODE': [
+    'chat-part-somebody-elses',
+    'Request refusal: the owner writes nothing in a chat with a part that is somebody else’s; refused before any provider runs.',
+  ],
+  'src-server/services/scheduling/scheduled-conversation-runs.ts:TOO_OLD_CODE':
+    [
+      'automation_run_too_old',
+      'Queue refusal: an automation run that waited past its limit is taken out and counts as skipped; it never reached a provider.',
     ],
   'src-server/routes/schemas/schema-definitions/runtime.ts:CONNECTION_ADDRESS_REQUIRED_CODE':
     [
@@ -557,6 +604,25 @@ describe('provider failure source boundaries', () => {
     expect(writers).toBeGreaterThan(0);
     expect([...seenReaders].sort()).toEqual(
       [...readerObjects].sort().map((id) => [id, 1]),
+    );
+  });
+
+  it('lists every code once in the contracts reference, with its kind and retryability', () => {
+    const page = readFileSync(
+      resolve(root, 'docs/reference/contracts.md'),
+      'utf8',
+    );
+    const [, table] = page.split(
+      '| Diagnostic code | Kind | Retryable |\n| --- | --- | --- |\n',
+    );
+    const rows = table?.split('\n\n', 1)[0].split('\n') ?? [];
+    expect(rows.sort()).toEqual(
+      Object.entries(PROVIDER_FAILURE_KINDS)
+        .map(
+          ([code, kind]) =>
+            `| \`${code}\` | \`${kind}\` | \`${PROVIDER_FAILURE_RETRYABLE[kind]}\` |`,
+        )
+        .sort(),
     );
   });
 

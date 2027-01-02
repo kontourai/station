@@ -28,7 +28,6 @@ The [Node receiver](../../packages/telemetry-broker/README.md#lite-observations)
 - validation through the shared `parseStationDailyPing` and
   `parseTelemetryFeedback`, and the source channel and publisher checks;
 - ping normalization and marginal values, both driven by `STATION_DAILY_FIELDS`;
-- daily network keys and the per-network attempt budget;
 - source provisioning rules;
 - the fixed public domain, noise and publication cells;
 - signed publication cursors;
@@ -45,7 +44,7 @@ Public routes:
 
 | Route | Answers |
 | --- | --- |
-| `POST /v1/lite/<source>` | 202 `{ "accepted": true }` for a new ping, a retained replay and any feedback; 400 `invalid_daily_ping`; 401 `source_unauthorized`; 409 `event_conflict` for a changed payload under a retained event UUID; 422 `day_closed` when the receiver's arrival day is already closed (a receiver clock fault, not a client error); 413 `body_too_large` over 16 KiB; 429 `receiver_rate_limit` (edge limit, `Retry-After: 60`) or `lite_rate_limit` (60 attempts per network per UTC day, `Retry-After: 86400`); 507 `storage_limit` |
+| `POST /v1/lite/<source>` | 202 `{ "accepted": true }` for a new ping, a retained replay and any feedback; 400 `invalid_daily_ping`; 401 `source_unauthorized`; 409 `event_conflict` for a changed payload under a retained event UUID; 422 `day_closed` when the receiver's arrival day is already closed (a receiver clock fault, not a client error); 413 `body_too_large` over 16 KiB, or over 512 bytes for feedback; 429 `receiver_rate_limit` (edge limit, `Retry-After: 60`) or `lite_rate_limit` (the day's reports or the hour's feedback are used up, `Retry-After` until the next one); 507 `storage_limit` |
 | `GET /v1/public/aggregates[?cursor=]` | Kontour's noisy weekly marginals, at most 200 cells per page. Unknown or repeated parameters and forged cursors return 400 `invalid_cursor` |
 | `GET /public/`, `/public/dashboard.js` | The public weekly aggregates page |
 | `GET /insights`, `/insights/insights.js` | The owner dashboard page and script |
@@ -77,29 +76,42 @@ It is a single writer, so it gives the same guarantees the Node receiver gets
 from running one process. Each request runs its SQL inside one
 `transactionSync`, so a refused write leaves nothing behind.
 
-- **Client address.** The Worker reads `CF-Connecting-IP`. Anything that is not
-  one bare address keys as `unavailable` and is counted in diagnostics. Attempt
-  budgets key by IPv4 address or IPv6 /64. Distinct-contributor keys use the
-  IPv4 address or the IPv6 /48. The address is never stored, logged or echoed.
-- **Daily salt.** A random salt for the current UTC day is stored in object
-  storage (`lite_salts`), so an evicted and reconstructed object keys a
-  network the same way all day. Keeping it in memory instead would re-key
-  networks after every eviction and inflate contributor counts. The day's
-  first arrival deletes every other day's salt, and the alarm deletes closed
-  days' salts even without traffic.
-- **What erasure covers.** After a day closes, its salt and contributor hashes
-  are erased from live storage: no route, export or operator can read or
-  recompute them. They are not erased from the platform's storage history.
-  Durable Object point-in-time recovery can restore the whole object, SQL
-  data included, to any moment in the past 30 days, which would bring back a
-  deleted salt and the hashes erased since. Restoring this object is
-  forbidden by policy (see the restore warning below), so that history is
-  reachable only by deliberately breaking the policy, by someone with access
-  to the Cloudflare account, and only for those 30 days.
+- **Client address.** The Worker reads `CF-Connecting-IP` for one purpose: it,
+  or the IPv6 /64 it belongs to, is the key of Cloudflare's own rate limiters,
+  which count for 60 seconds. The Worker does not hand it to the receiver
+  object. **So the receiver holds nothing that comes from it, coded or not, not
+  even in memory.** One test reads every request the object gets, another
+  compares two whole databases filled from different addresses. Anything that is
+  not one bare address keys as `unavailable` and is counted in diagnostics.
+- **Limits for everybody together.** Nothing here knows who sends, so the limits
+  are shared: 14,000 reports in a UTC day (`LITE_MAX_REPORTS_PER_DAY`) and 60
+  feedbacks in a UTC hour (`LITE_MAX_FEEDBACK_PER_HOUR`). Replays do not count.
+  Somebody could therefore use up the hour's feedback, or with more effort the
+  day's reports, and others would be refused until the next hour or day. That is
+  accepted: the alternative is to recognize senders.
+- **What the counts mean without it.** A report counts once. An installation
+  sends at most one report per publisher and UTC day, so a day's number is the
+  number of installations that reported.
+  - Before, the receiver counted distinct daily networks (IPv4 address or IPv6
+    /48). Two computers behind one address counted once then and count twice
+    now, so numbers go up where homes or offices run several.
+  - Nothing recognizes a sender any more, so invented reports are easier. One
+    IPv4 address or IPv6 /64 could add one to a day's count before. Now only the
+    edge limit (60 requests a minute) and the day's 14,000 reports bound it.
+    Read a sudden jump as a reason to look, not as growth.
+  - Weeks published before the change stay as they were, so the series has a
+    step at that point.
+  - The Node receiver still counts networks and stores a coded address for the
+    open day.
+- **What an earlier version left.** Its coded addresses and the open day's key
+  are erased from live storage at the first start of this version. They stay in
+  the platform's storage history until it ends: Durable Object point-in-time
+  recovery reaches back 30 days. Restoring this object is forbidden by policy
+  (see the restore warning below).
 - **The clock is trusted; faults cost availability, never data.** The
   Worker uses the platform clock, which Cloudflare keeps in sync and this
   receiver does not control. Recovering from clock jumps is out of scope. The
-  guards only make a fault harmless to the data: one salt per day and one
+  guards only make a fault harmless to the data: one opening and one
   finalization per day. Publication depends only on the clock and
   configuration, never on traffic.
   - A day closes once a later day has begun, maintenance has passed it, or it
@@ -110,27 +122,26 @@ from running one process. Each request runs its SQL inside one
     its changed-payload meaning.
   - **Backward step** from day C to an earlier day B: every arrival is
     refused until the clock reaches C again. Day C is not affected.
-  - **Forward jump** from day R to a later day F: day F opens with its one
-    salt, and every day from R+1 through F−1 can no longer receive pings.
+  - **Forward jump** from day R to a later day F: day F opens, and every
+    day from R+1 through F−1 can no longer receive pings.
     After the clock is corrected, arrivals are refused until real time
-    reaches F, and then day F's original salt is used. Pings in the refused
+    reaches F, and then day F takes them again. Pings in the refused
     windows are lost, because senders do not retry.
   - Every closed week is published whether or not it had traffic, so a
     forward jump can publish the skipped weeks from zero data, and they stay
     frozen (publications are immutable). That is accepted under the
     trusted-clock assumption, not guarded: gating publication on arrivals
-    would release an unnoised bit that one network's ping could flip,
+    would release an unnoised bit that one report could flip,
     breaking the differential-privacy guarantee.
   - `lite_finalized` and `lite_closed_days` hold about one row per publisher
     per day and are never pruned: pruning would let an old day reopen after
     a long jump.
 - **Finalization and erasure.** An alarm runs once per UTC hour. For each closed
-  publisher/day it computes exact marginals and erases that day's contributor
-  hashes and contribution arrays in one transaction. Finalization happens once
-  per publisher/day: a pending row that appears for a finalized day has its
-  key erased but never changes the day's marginals, and the pass records
-  `day_already_finalized`. It then clears feedback
-  hashes for closed days. A failed publisher/day is skipped, retried on the
+  publisher/day it computes exact marginals and erases the contribution arrays
+  they were counted from in one transaction. Finalization happens once
+  per publisher/day: a pending row that appears for a finalized day is
+  erased but never changes the day's marginals, and the pass records
+  `day_already_finalized`. A failed publisher/day is skipped, retried on the
   next pass and recorded as a content-free code in the exact view's
   `finalizationDiagnostics`.
 - **Weekly publication.** Each of the last four closed ISO weeks is
@@ -147,18 +158,27 @@ from running one process. Each request runs its SQL inside one
 
 Differences from the Node receiver:
 
-- The attempt budget lives in object memory and resets if the object is
-  evicted. The Node receiver's budget resets on restart.
+- The Node receiver still bounds attempts per network, with a coded address in
+  memory. This one has shared limits only.
 - Raw-ping retention is counted in UTC days instead of a rolling 90 × 24 hours.
 - Finalization diagnostics persist from the latest pass instead of living in
   process memory.
 - There is no restore fence. **Never restore this object with Durable Object
   point-in-time recovery.** It would roll back publication markers, and a week
-  published twice under the same noise seeds exposes the exact difference. It
-  would also bring back erased salts and contributor hashes (see *What erasure
-  covers*).
+  published twice under the same noise seeds exposes the exact difference. For
+  30 days after this version first starts, it would also bring back the coded
+  addresses an earlier one stored.
 - Public aggregate pages are cached in Cloudflare's cache for at most 60
   seconds and never past UTC midnight.
+
+## Going back to the version before
+
+`wrangler.jsonc` declares no new Durable Object migration, so Cloudflare can
+return to the version before under Deployments. That version creates its key
+table again and stores coded addresses again from its first request, so the
+privacy pages would have to say so on the same day. Reports of a day that was
+still open under this version are kept, but the version before does not count
+them.
 
 ## Rate limits
 
@@ -184,39 +204,51 @@ on the same account; the push gateway uses 4101–4110.
 ## Cost on the Workers Free plan (estimate)
 
 Each accepted ping is one Worker request and one Durable Object request. It
-writes the ping row and its index entry and increments the capacity counter.
-Erasure and retention later write it twice more. That is roughly six rows
-written per ping over its life. Workers Free allows 100,000 Durable Object rows
-written per day, which suggests roughly 15,000 accepted pings per day. **This is
+writes the ping row and its index entry and increments the capacity counter and
+the day's count. Erasure and retention later write it twice more. That is roughly
+seven rows written per ping over its life. Workers Free allows 100,000 Durable
+Object rows written per day, which suggests roughly 14,000 accepted pings per day,
+the default limit. **This is
 arithmetic, not measured billing.** Before relying on a plan, check Cloudflare's
 current allowances and the account's usage graphs. Dashboard loads read about
 one row per stored marginal in their window plus today's pings.
 
 ## Deploy (owner)
 
-Prerequisites: the `kontourai.io` zone on the Cloudflare account that deploys,
-and an authenticated `wrangler` (`npx --yes wrangler@4 login`).
+Kontour deploys the hosted service from its own infrastructure. Merging a change
+here does not deploy it, and nobody should deploy the hosted service from a
+checkout of this repository.
+
+**Running your own copy.** Set your own hostname, IDs and values in
+`wrangler.jsonc`, and check the bundle first:
 
 ```sh
 cd deploy/telemetry-worker
-npx --yes wrangler@4 deploy --dry-run --outdir /tmp/telemetry-worker  # bundle check only
-npx --yes wrangler@4 deploy
+npx --yes wrangler@4 deploy --dry-run --outdir /tmp/telemetry-worker
+```
+
+**Warning: a plain `wrangler deploy` removes settings that exist only at
+Cloudflare.** It makes `wrangler.jsonc` the whole configuration: variables you
+added in the dashboard are deleted, and limits, schedules and bindings are
+replaced. Keep every value in your file, or pass `--keep-vars` to keep the
+variables. Secrets are not deleted. To keep your data, never rename the Worker
+or its Durable Object class, and leave `migrations` as it is.
+
+A new copy also needs an operator key:
+
+```sh
 # Generate the private operator key and keep it in the owner's password manager.
 printf 'sto_%s\n' "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')"
 npx --yes wrangler@4 secret put OPERATOR_KEY      # paste the key at the prompt
-curl -s https://telemetry.kontourai.io/health/live
 ```
 
 The first deploy creates the Durable Object class (migration `v1`), the custom
 domain and its DNS record. The configuration serves only the custom domain;
 `workers_dev` and preview URLs are off.
 
-**Domain ownership.** Terraform in
-[`kontourai/kontourai-dns`](https://github.com/kontourai/kontourai-dns/blob/main/stacks/station-push/telemetry.tf)
-owns `telemetry.kontourai.io`. Station owns the Worker script, Durable Object,
-rate limits and secrets. `wrangler.jsonc` still declares the custom-domain
-deployment route; coordinate changes with the Terraform owner rather than
-creating a second DNS record or treating the hostname as site-owned.
+**Domain ownership.** `telemetry.kontourai.io` is managed with Kontour's
+infrastructure. This repository owns the Worker's code and the names of its
+bindings. For your own copy, replace the hostname in `routes`.
 
 Provision one source for Station. It lists every release ring's channel;
 each ping carries its own channel, and a channel the source does not list is
@@ -312,7 +344,7 @@ Bonferroni threshold for its m candidate cells, `ln(m / (0.05·(1+α))) / ε`
 with α = e^(−ε), so a card has at most a 5% chance of showing any false bar.
 Everything else reads "within noise". It names a top harness or platform
 only when the leader also beats its runner-up by the 95% bound for the
-difference of two noisy cells (about 1,151). Values are network-days with
+difference of two noisy cells (about 1,151). Values are daily reports with
 privacy noise, not people.
 
 Both pages load only same-origin script under a `script-src 'self'` policy and

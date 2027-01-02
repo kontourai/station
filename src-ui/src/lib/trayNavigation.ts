@@ -1,3 +1,4 @@
+import { nativePlatformPromise } from '../platform/native';
 import { openConnectionsModal } from './connectionModalEvents';
 
 export type TrayNavigationDestination =
@@ -57,9 +58,7 @@ export function trayNavigationTarget(
 export function subscribeToTrayNavigation(
   navigate: (pathname: string, params?: Record<string, string | null>) => void,
   openPairedDevices?: () => void,
-  nativePromise = import('../platform/native').then(
-    ({ nativePlatformPromise }) => nativePlatformPromise,
-  ),
+  nativePromise = nativePlatformPromise,
 ): () => void {
   let disposed = false;
   let subscription: { dispose(): void } | undefined;

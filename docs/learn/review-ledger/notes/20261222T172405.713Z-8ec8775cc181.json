@@ -1,0 +1,9 @@
+{
+  "revision": "ed2c67cdcf381b132cc2592e504f86ee509fac6c",
+
+  "notes": [
+    {"path":"docs/design/developer-surface.md","note":"Checked the Context tab claims against ContextDiagnostics.tsx: engine observations and Station estimates are still labeled apart, and a missing conversation or source draws no figure. The change is layout, a shared field and shorter help text.","inputs":["docs/design/developer-surface.md","src-ui/src/views/monitoring/ContextDiagnostics.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the Context row, occupancy limits, receipt indexing and the Personal views journey against ContextDiagnostics.tsx and PersonalInsights.tsx. Receipts now show indexing, empty and failed states separately, which agrees with the documented phases; no steps changed.","inputs":["docs/guides/monitoring.md","src-ui/src/components/monitoring/PersonalInsights.tsx","src-ui/src/views/monitoring/ContextDiagnostics.tsx"]}
+  ]
+}

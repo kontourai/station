@@ -25,7 +25,9 @@ import {
   useRef,
   useState,
 } from 'react';
+import { useIntersecting } from '../hooks/useIntersecting';
 import { useDocumentVisible } from '../lib/documentVisibility';
+import { holdTabStreamsWhile } from '../lib/hiddenTabStreams';
 import {
   type LiveSurfaceStreamAdmission,
   liveSurfaceStreamAdmission,
@@ -145,6 +147,8 @@ export interface UseLiveSurfaceOptions {
    * ask, gets the records an earlier client can read.
    */
   acceptFold?: boolean;
+  /** A claim, or input that claims, is about to be sent. */
+  onTakingControl?: () => void;
   /** Test seam; defaults to the page-wide frame-stream admission. */
   streamAdmission?: LiveSurfaceStreamAdmission;
 }
@@ -227,21 +231,6 @@ const LIVE_SURFACE_RECONNECT_DELAYS_MS = [
   500, 1_000, 2_000, 4_000, 8_000, 10_000,
 ] as const;
 
-function useIntersecting(ref: RefObject<Element | null>): boolean {
-  const [intersecting, setIntersecting] = useState(true);
-  useEffect(() => {
-    const element = ref.current;
-    if (!element || typeof IntersectionObserver === 'undefined') return;
-    const observer = new IntersectionObserver((entries) => {
-      const entry = entries[entries.length - 1];
-      if (entry) setIntersecting(entry.isIntersecting);
-    });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return intersecting;
-}
-
 /** `?projectSlug=` (or '') for a surface reached from a Project (D12). */
 function contextQuery(projectSlug: string | undefined): string {
   return projectSlug
@@ -293,6 +282,15 @@ function isRelease(event: LiveSurfaceInput): boolean {
   );
 }
 
+/** Input that claims control: moves, wheel and releases never do. */
+function startsSomething(event: LiveSurfaceInput): boolean {
+  return (
+    event.kind === 'text' ||
+    ((event.kind === 'pointer' || event.kind === 'key') &&
+      event.type === 'down')
+  );
+}
+
 /** Split over-long text so every event parses at the route. */
 function normalizeEvents(events: LiveSurfaceInput[]): LiveSurfaceInput[] {
   const out: LiveSurfaceInput[] = [];
@@ -341,6 +339,10 @@ export function useLiveSurface(
   const documentVisible = useDocumentVisible();
   const intersecting = useIntersecting(visibilityRef);
   const visible = documentVisible && intersecting;
+  // An open Browser or Device pane keeps its tab's live updates (#6937).
+  useEffect(() => {
+    if (intersecting) return holdTabStreamsWhile(() => true);
+  }, [intersecting]);
 
   const [status, setStatus] = useState<LiveSurfaceConnectionStatus>(
     visible ? 'connecting' : 'suspended',
@@ -948,8 +950,11 @@ export function useLiveSurface(
     if (queueRef.current.length > 0) void flush();
   }, [adoptLease, showHostBusy, keepUndelivered, discardRefusedInput]);
 
+  const onTakingRef = useRef(options.onTakingControl);
+  onTakingRef.current = options.onTakingControl;
   const sendInput = useCallback(
     (events: LiveSurfaceInput[]) => {
+      if (events.some(startsSomething)) onTakingRef.current?.();
       for (const event of normalizeEvents(events)) {
         const id = pressId(event);
         const kept = undeliveredRef.current;
@@ -1025,6 +1030,7 @@ export function useLiveSurface(
 
   const claimControl = useCallback(async () => {
     const generation = targetGenerationRef.current;
+    onTakingRef.current?.();
     try {
       const response = await transportRef.current(
         `${apiBase}/api/live-surfaces/${encodeURIComponent(surfaceId)}/lease${contextQuery(projectSlug)}`,

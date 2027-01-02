@@ -14,6 +14,7 @@ import {
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { memberApprovalGuard } from '../../../runtime/bootstrap/agent-audience-gate.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   ApprovalInboxNotificationProvider,
@@ -350,7 +351,7 @@ describe('Notification Routes', () => {
     expect(await svc.list()).toEqual([]);
   });
 
-  test('Inbox completion leaves a live unpaired approval pending and the original action route still resolves it with request origin (#3830)', async () => {
+  test('Inbox completion and member snooze leave a live approval for the operator to resolve with request origin (#3830)', async () => {
     const eventBus = new EventBus();
     await svc.shutdown();
     svc = new NotificationService(eventBus, dir, 999_999);
@@ -408,6 +409,21 @@ describe('Notification Routes', () => {
       success: true,
       data: { saved: false },
     });
+    const member = createNotificationRoutes(svc, {
+      approvalAnswerGuard: (c) =>
+        memberApprovalGuard(
+          { caller: async () => ({ kind: 'member', admissions: () => [] }) },
+          c,
+          provider.isLiveApproval.bind(provider),
+        ),
+    });
+    const refused = await member.request(
+      `/${notification.id}/snooze`,
+      snoozeRequest(),
+    );
+    expect(refused.status).toBe(403);
+    expect((await json(refused)).code).toBe('member_agent_turns_unavailable');
+    expect(await svc.get(notification.id)).toEqual(notification);
     expect(approvalRegistry.has('approval-route-origin')).toBe(true);
     expect(resolutions).toHaveLength(0);
 
@@ -424,6 +440,28 @@ describe('Notification Routes', () => {
     });
     app.route('/', inner);
 
+    // A chat with somebody else's part: the card says why, and stays open.
+    let approvesNothing = true;
+    approvalRegistry.setHostedAuthorization({
+      isHosted: () => false,
+      resolveSessionTenant: () => undefined,
+      canReadSession: () => true,
+      approvesNothing: () => approvesNothing,
+    });
+    const theirs = await app.request(`/${notification.id}/action/accept`, {
+      method: 'POST',
+    });
+    expect(theirs.status).toBe(403);
+    expect(await json(theirs)).toEqual({
+      success: false,
+      code: 'chat-part-somebody-elses',
+      error:
+        'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+    });
+    expect(approvalRegistry.has('approval-route-origin')).toBe(true);
+    expect(resolutions).toHaveLength(0);
+    approvesNothing = false;
+
     const response = await app.request(`/${notification.id}/action/accept`, {
       method: 'POST',
       headers: { 'X-Station-Client-Origin': '1;mobile;1.2.3' },
@@ -436,7 +474,12 @@ describe('Notification Routes', () => {
         approvalId: 'approval-route-origin',
         clientOrigin: {
           version: 1,
-          actor: { kind: 'device', deviceId: 'authenticated-device-42' },
+          // A device without owner standing answers with a narrowed standing.
+          actor: {
+            kind: 'device',
+            deviceId: 'authenticated-device-42',
+            standing: 'narrowed',
+          },
           reported: { version: 1, surface: 'mobile', build: '1.2.3' },
         },
       }),
@@ -468,17 +511,7 @@ describe('Notification Routes', () => {
       (id: string): string => `/${id}/action/default`,
       { method: 'POST' },
     ],
-    [
-      'snooze',
-      (id: string): string => `/${id}/snooze`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          until: new Date(Date.now() + 60_000).toISOString(),
-        }),
-      },
-    ],
+    ['snooze', (id: string): string => `/${id}/snooze`, snoozeRequest],
     ['clear all', (_id: string): string => '/', { method: 'DELETE' }],
   ] as const)(
     'request %s awaits the durable mutation before responding',
@@ -500,7 +533,10 @@ describe('Notification Routes', () => {
 
       let settled = false;
       const response = Promise.resolve(
-        contendedApp.request(pathFor(existing.id), request),
+        contendedApp.request(
+          pathFor(existing.id),
+          typeof request === 'function' ? request() : request,
+        ),
       ).then((result) => {
         settled = true;
         return result;
@@ -564,7 +600,7 @@ describe('Notification Routes', () => {
     }
   });
 
-  test('action and dismissal routes report a dispatching provider operation truthfully', async () => {
+  test('competing actions, dismissal and snooze report a dispatching provider operation truthfully', async () => {
     const enteredProvider = deferred();
     const releaseProvider = deferred();
     const handleDismiss = vi.fn();
@@ -617,8 +653,13 @@ describe('Notification Routes', () => {
     });
     expect(secondAction.status).toBe(409);
 
+    const snooze = await app.request(
+      `/${notification.id}/snooze`,
+      snoozeRequest(),
+    );
     releaseProvider.resolve();
     expect((await firstAction).status).toBe(200);
+    expect(snooze.status).toBe(409);
   });
 
   test('action route reports a lost reservation after a dismissal wins before dispatch', async () => {
@@ -732,22 +773,73 @@ describe('Notification Routes', () => {
     expect(body.data).toEqual([]);
   });
 
-  test('POST /:id/snooze snoozes a notification', async () => {
+  function snoozeRequest(until = new Date(Date.now() + 60_000).toISOString()) {
+    return {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ until }),
+    };
+  }
+
+  test('POST /:id/snooze persists a live notification across restart', async () => {
     const n = await svc.schedule('test', {
       title: 'X',
       body: '',
       category: 'c',
     });
     const future = new Date(Date.now() + 60_000).toISOString();
-    const body = await json(
-      await app.request(`/${n.id}/snooze`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ until: future }),
-      }),
+    const response = await app.request(
+      `/${n.id}/snooze`,
+      snoozeRequest(future),
     );
-    expect(body.success).toBe(true);
+    expect(response.status).toBe(200);
+    await svc.shutdown();
+    svc = new NotificationService(new EventBus(), dir, 999_999);
+    await svc.start();
+    expect(await svc.get(n.id)).toMatchObject({
+      status: 'pending',
+      scheduledAt: future,
+      deliveredAt: null,
+    });
   });
+
+  test.each(['dismissed', 'expired', 'actioned'] as const)(
+    'a late snooze leaves the notification %s',
+    async (status) => {
+      const n = await svc.schedule('test', {
+        title: 'Review',
+        category: 'test',
+      });
+      if (status === 'actioned') {
+        expect(
+          (await app.request(`/${n.id}/action/allow`, { method: 'POST' }))
+            .status,
+        ).toBe(200);
+      } else if (status === 'dismissed') await svc.dismiss(n.id);
+      else await svc.markStatus(n.id, status);
+      const settled = await svc.get(n.id);
+      expect(settled?.status).toBe(status);
+      const result = await app.request(`/${n.id}/snooze`, snoozeRequest());
+      expect(await svc.get(n.id)).toEqual(settled);
+      expect(result.status).toBe(409);
+    },
+  );
+
+  test.each(['not-a-date', '2000-01-01T00:00:00.000Z'])(
+    'snooze rejects %s without changing delivery',
+    async (until) => {
+      const n = await svc.schedule('test', {
+        title: 'Review',
+        category: 'test',
+      });
+      const response = await app.request(
+        `/${n.id}/snooze`,
+        snoozeRequest(until),
+      );
+      expect(response.status).toBe(400);
+      expect(await svc.get(n.id)).toEqual(n);
+    },
+  );
 
   describe('POST /:id/read (#2587)', () => {
     const CLIENT_SESSION = '3f2b8c1e-9a4d-4e6f-8b2a-1c3d5e7f9a0b';
@@ -971,6 +1063,90 @@ describe('Notification Routes', () => {
     ]);
     expect((await list('bravo')).data).toEqual([]);
   });
+
+  test.each([
+    ['job-failure', 'An automation failed'],
+    ['job-interrupted', 'An automation was interrupted'],
+  ])(
+    'a %s notice names its automation only in the Inbox of someone who may open that run',
+    async (category, generic) => {
+      const bus = new EventBus();
+      await svc.shutdown();
+      svc = new NotificationService(bus, dir, 999_999);
+      const deliveries: unknown[] = [];
+      bus.subscribe((frame) => {
+        if (frame.event === SERVER_EVENTS.NOTIFICATION_DELIVERED)
+          deliveries.push(frame.data);
+      });
+      const link = '/automations?job=opening-hours&run=run-1';
+      await svc.schedule('scheduler', {
+        category,
+        title: 'Opening hours',
+        body: 'The model is overloaded.',
+        actions: [{ id: 'view-scheduler', label: 'View automation' }],
+        metadata: { jobName: 'opening-hours', runId: 'run-1', link },
+      });
+      // Ada owns the automation; Ben may use this Station, but not open it.
+      app = createNotificationRoutes(svc, {
+        automationRunReader: async (c) => (run) =>
+          c.req.header('x-person') === 'ada' &&
+          run.jobName === 'opening-hours' &&
+          run.runId === 'run-1',
+      });
+      const read = async (path: string, person: string) =>
+        (
+          await json(
+            await app.request(path, { headers: { 'x-person': person } }),
+          )
+        ).data as Notification[];
+      expect(await read('/?inbox=1', 'ada')).toEqual([
+        expect.objectContaining({
+          title: 'Opening hours',
+          body: 'The model is overloaded.',
+          metadata: { link },
+          completionRevision: expect.any(Number),
+        }),
+      ]);
+      // While the scheduler can't be read, the notice stays, without a name.
+      const unread = createNotificationRoutes(svc, {
+        automationRunReader: async () => {
+          throw new Error('scheduler storage unavailable');
+        },
+      });
+      const listed = await unread.request('/?inbox=1', {
+        headers: { 'x-person': 'ada' },
+      });
+      expect(listed.status).toBe(200);
+      const [unnamed, ...others] = (await json(listed)).data as Notification[];
+      expect(others).toEqual([]);
+      expect(JSON.stringify(unnamed)).not.toContain('Opening hours');
+      // One that waits for its owner's decision is under Needs you instead.
+      await svc.schedule('scheduler', {
+        category: 'job-failure',
+        title: 'Opening hours',
+        body: 'Stopped: it wanted to run a command.',
+        metadata: {
+          jobName: 'opening-hours',
+          runId: 'run-1',
+          failureCode: 'tool_not_allowed',
+          link,
+        },
+      });
+      expect(await read('/?inbox=1', 'ada')).toHaveLength(1);
+      // Neither what Ben reads nor what is delivered to everybody names it.
+      for (const rows of [
+        await read('/?inbox=1', 'ben'),
+        await read('/', 'ada'),
+        deliveries,
+      ]) {
+        expect(rows).toEqual([
+          expect.objectContaining({ title: generic }),
+          expect.objectContaining({ title: 'An automation failed' }),
+        ]);
+        expect(JSON.stringify(rows)).not.toMatch(/opening|overloaded|run-1/i);
+      }
+    },
+  );
 
   test('two runs in one chat, a before-turn refusal, and a fatigue notice stay independently redacted in list and delivery', async () => {
     const bus = new EventBus();

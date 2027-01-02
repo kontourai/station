@@ -3,6 +3,7 @@ import type {
   TelemetryPublisherId,
 } from '@kontourai/station-contracts/product-telemetry';
 import type { PluginProviderReadView } from '../../providers/registries/registry.js';
+import type { DistributionProfileService } from '../../services/plugins/distribution-profile-service.js';
 import type { PackageMcpAdmissionJournal } from '../../services/plugins/package-mcp-admission.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
 import type { PluginLifecycleProposalService } from '../../services/plugins/plugin-lifecycle-proposals.js';
@@ -13,7 +14,7 @@ import type { RegistryTrustPolicyAuthority } from '../../services/plugins/regist
 
 import { join } from 'node:path';
 import type { OperationalEventEnvelope } from '@kontourai/station-contracts/operational-event';
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import {
   disposeRetainedPreparedPluginProviders,
   pluginProviderSourceGeneration,
@@ -49,6 +50,7 @@ import {
   capturePluginRuntimeArtifactAsync,
   pluginInstallationGeneration,
 } from '../../services/plugins/plugin-runtime-artifact.js';
+import { isInstanceOperator } from '../../services/plugins/plugin-visibility-service.js';
 import type { Logger } from '../../utils/logger.js';
 import { buildPlugin } from './plugin-bundles.js';
 import { registerPluginCommandEffectRoutes } from './plugin-command-effect-routes.js';
@@ -92,6 +94,7 @@ export function createPluginRoutes(
     installationHost?: PluginInstallationHost;
     registryTrustPolicyAuthority?: RegistryTrustPolicyAuthority;
     packageMcpJournal?: PackageMcpAdmissionJournal;
+    layoutCatalog?: DistributionProfileService;
     /** archive#3677: the distinct-origin consent surface (host approvals). */
     consentChannel?: ConsentChannelService;
     /**
@@ -109,6 +112,7 @@ export function createPluginRoutes(
       'service' | 'resolvePrincipal' | 'listKnownPrincipals'
     >;
     applyConfigurationMutation: AgentConfigurationMutationRunner;
+    hasActiveTurns?: () => boolean;
     refreshKitObservability?: () => void;
     settleProviderAdapterRetirements: () => Promise<void>;
     reconcileEngineConnections?: (
@@ -148,6 +152,14 @@ export function createPluginRoutes(
 ) {
   const app = new Hono();
   const pluginsDir = join(projectHomeDir, 'plugins');
+  // The caller's projection (#2067), for every per-plugin route that must
+  // answer a hidden plugin exactly as an absent one. No visibility composed
+  // means no plugin is visible, never every plugin.
+  const visibility = runtime?.visibility;
+  const canSeePlugin = visibility
+    ? (c: Context, name: string) =>
+        visibility.service.canSee(visibility.resolvePrincipal(c), name)
+    : undefined;
   const browserRecovery =
     runtime?.browserRecovery ??
     new PluginBrowserRecovery(
@@ -188,6 +200,7 @@ export function createPluginRoutes(
     registerPluginSafeModeRoutes(app, {
       recovery: browserRecovery,
       resolvePrincipal: runtime.visibility.resolvePrincipal,
+      eventBus,
     });
   }
   const agentsDir = join(projectHomeDir, 'agents');
@@ -366,6 +379,7 @@ export function createPluginRoutes(
   // and for that one name, HTTP removal is intentionally forfeited (see
   // reserved-plugin-identities.ts).
   registerPluginHomeRoleRoutes(app, {
+    layoutCatalog: runtime?.layoutCatalog,
     packageMcpJournal: runtime?.packageMcpJournal,
     eventBus,
     pluginsDir,
@@ -393,6 +407,7 @@ export function createPluginRoutes(
       buildPlugin(dir, name, logger, manifest),
   });
   registerPluginLifecycleRoutes(app, {
+    hasActiveTurns: runtime?.hasActiveTurns,
     managesUpdates: (name) => rollouts?.manages(name) ?? false,
     agentEngineChoice: runtime?.agentEngineChoice,
     onTelemetryRemoval: runtime?.onTelemetryRemoval,
@@ -421,6 +436,7 @@ export function createPluginRoutes(
     proposals: runtime?.proposals,
   });
   registerPluginConfigRoutes(app, {
+    canSeePlugin,
     packageMcpJournal: runtime?.packageMcpJournal,
     eventBus,
     logger,
@@ -428,6 +444,7 @@ export function createPluginRoutes(
     projectHomeDir,
   });
   registerPluginInstallRoutes(app, {
+    hasActiveTurns: runtime?.hasActiveTurns,
     browserRecovery,
     recoveryInventoryPreview: runtime?.recoveryInventoryPreview,
     agentEngineChoice: runtime?.agentEngineChoice,
@@ -456,6 +473,11 @@ export function createPluginRoutes(
     logger,
     pluginsDir,
     projectHomeDir,
+    // Conflict messages name installed plugins: only for a caller who sees
+    // them all (the operator, and Station's own agents acting for them).
+    canSeeInstalledPlugins: visibility
+      ? (c) => isInstanceOperator(visibility.resolvePrincipal(c))
+      : undefined,
   });
   registerPluginHostApprovalRoutes(app, {
     packageMcpJournal: runtime?.packageMcpJournal,
@@ -466,6 +488,7 @@ export function createPluginRoutes(
     grantReconciliation,
   });
   registerPluginPublicRoutes(app, {
+    canSeePlugin,
     browserRecovery,
     packageMcpJournal: runtime?.packageMcpJournal,
     eventBus,

@@ -35,6 +35,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { pluginLifecycleUnapplied } from '../../packages/contracts/src/plugin.ts';
+import { isolatedRunnerEnv } from '../../scripts/lib/e2e-host-engines.mjs';
 import { APP_DESTINATION_REGISTRY } from '../../src-ui/src/app-shell/destination-registry.ts';
 import {
   DEVELOPER_TABS,
@@ -56,6 +57,7 @@ import {
   api,
   apiOk,
   countVisibleLoadingMarkers,
+  enablePreviews,
   pairBrowser as pairBrowserForInstance,
   poll,
   recoverPluginOnce,
@@ -589,7 +591,7 @@ try {
     return response.ok;
   });
 
-  browser = await chromium.launch({ headless: true });
+  browser = await chromium.launch({ headless: true, env: isolatedRunnerEnv() });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
   });
@@ -603,6 +605,14 @@ try {
   await pairBrowser(page);
   phase = 'first-run';
   await dismissFirstRun(page);
+  phase = 'previews';
+  const previews = await enablePreviews((method, path, body) =>
+    api(page, method, path, body),
+  );
+  console.log(`previews switched on: ${previews.join(', ') || 'none'}`);
+  // The app reads its previews when it starts.
+  await page.reload();
+  await settlePage(page, 'home with the release previews');
   await sweepRoutes(page, routes);
   await bundledContentSmoke(page);
   phase = 'focus report count';

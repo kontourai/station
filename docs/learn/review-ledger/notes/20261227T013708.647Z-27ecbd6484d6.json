@@ -1,0 +1,9 @@
+{
+  "revision": "0a5263053c49c4c0d8edf1b87f59a55df96d92aa",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"The new row agents_refreshing read against the map in provider-failure.ts: busy, and it can be tried again.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/reference/session-api.md","note":"The new section on messages that arrive while Agents are read again read against the wait, its limit, its code and its tests.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

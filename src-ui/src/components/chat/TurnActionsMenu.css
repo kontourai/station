@@ -41,11 +41,6 @@
   padding-inline-end: calc(44px + var(--k-space-3));
 }
 
-/* A destructive row (Discard unsent message) reads as one. */
-.turn-footer__overflow-menu .turn-footer__overflow-item--danger {
-  color: var(--st-danger-ink);
-}
-
 /* The Task picker's trigger is a row like its neighbours here, not the muted
    inline button it is elsewhere. */
 .turn-footer__overflow-menu .task-picker,
@@ -68,6 +63,11 @@
   text-align: left;
   color: var(--k-text-muted);
   cursor: default;
+}
+
+/* The phone's answer sheet colours its rows as available ones. */
+.message-details__menu > .turn-footer__withheld-item {
+  color: var(--k-text-muted);
 }
 
 /* The one reason line above a menu's withheld rows. */

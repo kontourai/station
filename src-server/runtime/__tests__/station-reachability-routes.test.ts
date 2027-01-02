@@ -55,7 +55,7 @@ const MASTER_CREDENTIAL = 'master-credential';
 const ENVIRONMENT_ID = '22222222-2222-4222-8222-222222222222';
 const REMOTE_PEER = '198.51.100.42';
 const API_PORT = 3481;
-const HOST = 'anderson.python-smelt.ts.net';
+const HOST = 'studio.example.ts.net';
 const BOOTSTRAP_TOKEN = 'reachability-launcher-token';
 
 /** The operator's real `tailscale status --json`, trimmed to what is read. */
@@ -64,7 +64,7 @@ const STATUS_JSON = JSON.stringify({
   Self: { DNSName: `${HOST}.`, Online: true },
   CurrentTailnet: {
     MagicDNSEnabled: true,
-    MagicDNSSuffix: 'python-smelt.ts.net',
+    MagicDNSSuffix: 'example.ts.net',
   },
   CertDomains: [HOST],
 });

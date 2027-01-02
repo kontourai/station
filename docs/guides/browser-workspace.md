@@ -1,9 +1,8 @@
 # Browser workspace
 
 The Browser pane shows a real Chromium page that runs on your Station host.
-You, an Agent and other people with access can watch and drive the same
-session. The page does not use your own browser's profile, cookies or
-extensions.
+You and an Agent can work in the same session across your devices.
+The page does not use your own browser's profile, cookies or extensions.
 
 Limits, refusal codes, network rules and evidence live in the
 [Browser reference](../reference/browser-and-devices.md#browser).
@@ -12,8 +11,8 @@ Limits, refusal codes, network rules and evidence live in the
 
 - Use a personal Station and a Project. Hosted Stations do not offer the
   Browser.
-- You need to be the Station operator, or an admin or owner of the Project.
-  Contributors and viewers cannot open Browser sessions.
+- Open the Browser as the Station owner. A Project role alone gives no access,
+  even for a Project admin or owner.
 - Station uses Chrome, Edge or Chromium if it finds one. Otherwise the
   operator can approve a one-time Chromium download from the pane.
 
@@ -23,28 +22,58 @@ Limits, refusal codes, network rules and evidence live in the
 2. Type a URL, or plain words to search with DuckDuckGo, or pick a local
    server. Press Enter or the arrow button to open it. The operator shares
    local servers with a Project in **Settings → Advanced → Browser & devices**;
-   until then the pane says where to share them. A page opened from a narrow
-   pane, such as a phone, opens at that pane's size; otherwise it opens at
-   1280 × 800.
+   until then the pane says where to share them. The page opens at your
+   pane's size.
 3. Use **Back**, **Forward** and **Reload** beside the address. On phones,
    open **⋯** for **Back** and **Forward**.
 4. **New tab** opens another session. Closing a tab asks before ending
    its session. **Reopen tab** starts a new session at the last address.
 
-Links that open a new window appear as new tabs. A phone-sized viewport
-(**⋯ → View for everyone watching → Viewport**) only resizes the page. To test a real app on a
-simulator, use the [Device pane](mobile-device-workspace.md).
+Every tab that somebody watches or an agent works in stays live, also when they
+are open on different devices. A tab nobody uses pauses after a minute, like a
+background tab in any browser, and continues when you come back.
+
+Links that open a new window appear as new tabs.
+
+## The page's size
+
+The page fits the screen of whoever is in control. Take control on your phone,
+and it changes to its phone layout; turn the phone or go full screen, and it
+follows. What you typed into a form stays. If taking control changes the
+layout, your first tap only takes control, because everything moves under your
+finger. The next tap counts.
+
+Watching changes nothing: you see the whole page, scaled to your pane. While the
+page doesn't fit your screen, **Fit to my screen** is in the bar. One press takes
+control and fits the page. In a floating or inline view, the page fits the window
+it is in, because the picture there may be small.
+
+The page itself usually keeps its place when the layout changes. A box that scrolls
+inside the page can shift, as when you resize any browser window.
+
+On a touch screen, two fingers only zoom your own picture. They take no control.
+
+A size somebody chose stays when control changes: a preset or a rotation
+(**⋯ → View for everyone watching**), which also takes control, or a size an
+agent set to test something.
+**Fit to my screen** ends that. An agent that goes on after you gets back the
+size it had set.
+
+A phone preset only resizes the page. To test a real app on a simulator, use
+the [Device pane](mobile-device-workspace.md).
 
 ## Agent authority and human input
 
-The chip beside the address bar shows who is driving: **Agent** or **You**.
+The chip beside the address bar shows who is driving: **Agent**, **You**, or **You,
+elsewhere** (another device of yours).
 
 - Click or type on the page to take control. An Agent cannot take control
   away from you.
 - Choose the chip, then **Hand back to agent** (or **Release control**) when
   you are done.
-- Agents use the built-in `station-browser` tools. Every tool except
-  `browser_status` asks for approval. In a Claude Session, answer **Allow the
+- Agents use the built-in `station-browser` tools, except in a turn sent or
+  steered from a device paired with limited access, which is refused and told
+  why. Every tool except `browser_status` asks for approval. In a Claude Session, answer **Allow the
   Station browser for this session** to approve the rest of that Session's
   browser calls at once.
 - Agents cannot run JavaScript in your pages until someone allows it with
@@ -81,7 +110,8 @@ Sites that require a redirect to another origin for sign-in may not work.
 ## Browser activity in a conversation
 
 On a phone-sized conversation, **Open browser** opens the latest live tab
-bound to that conversation in a child pane. **Back to Chat** returns to the
+bound to that conversation in a child pane. It isn't offered while that tab is
+already on the screen. **Back to Chat** returns to the
 conversation and leaves the tab running. If the full pane cannot open, the
 chat offers a compact browser view. In the pane's **Sessions** list, toggle
 **From this chat** to find tabs associated with the active chat.
@@ -89,7 +119,7 @@ chat offers a compact browser view. In the pane's **Sessions** list, toggle
 On desktop, **Float over chat** in the Browser toolbar moves the same tab
 into chat. Open the floating controls and choose **Open in Browser pane** to
 move it back. Use the size buttons or drag the marked corner to resize just
-the floating window. **Match my viewport** uses this device's browser window
+the floating window. **Fit to my screen** uses this device's browser window
 size and changes the page layout for everyone watching the session.
 
 Enable **Inline browser activity** in **Settings → Advanced → Feature
@@ -154,7 +184,7 @@ groups are available on phones and desktops.
 
 | Group | Items |
 | --- | --- |
-| View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Match this pane** or a preset), **Rotate viewport** |
+| View for everyone watching | **Zoom**, **Appearance**, **Viewport** (**Fit to my screen** or a preset), **Rotate viewport** |
 | Inspect | **Console**, **Network** |
 | Session | **Float over chat**, **Reload without cache**, **Stop loading**, **Sessions**, **Browser settings…**, **Close view** |
 | (last, on its own) | **End for everyone** |
@@ -170,8 +200,8 @@ sees, and a pane says when someone else changed the page size. Your own pane
 always fits the page to itself and a pinch zooms only your view; see
 [the viewport decision](../decisions/browser-viewport-is-shared-fit-is-per-viewer.md).
 
-The live page also has a corner **Full screen** button, and a pinch zooms your
-view without zooming the page. See
+**Full screen** is in the page's corner when you point at it, and in **⋯** on a
+touch screen. A pinch zooms your view without zooming the page. See
 [viewing a live surface](../reference/browser-and-devices.md#viewing-a-live-surface-zoom-full-screen-and-the-chat-floater).
 
 - **Screenshot** saves or copies a PNG of the visible page, or attaches it to
@@ -183,7 +213,7 @@ view without zooming the page. See
   your note, to the chat. Review the images and page data before sending.
 - If the chat accepts images only, Station adds the capture description and
   any note as labeled data after your existing draft. If the combined text
-  exceeds the saved-draft limit, nothing is attached. Save the image or use
+  exceeds the message limit, nothing is attached. Save the image or use
   a chat that accepts files.
 - **Record** captures a silent clip of up to 30 seconds. Save it as WebM,
   attach sampled frames to the chat, or add it to a Task.
@@ -210,12 +240,32 @@ See [Task clips](walkthroughs.md#record-a-task-clip).
 
 ## Profiles and network reach
 
-Each Project has its own browser profile for the operator and for each
-Project admin, so cookies and logins stay separate. The operator's profile
-can reach local and private addresses. A Project admin's profile can reach
-public sites and the local servers the operator shared with the Project.
+Each Project keeps the operator's browser profile separate from any
+Project admin profiles. The operator's profile can reach local and private
+addresses. A saved admin profile does not give the admin access to the pane.
 Station's own ports are always blocked. See
 [Profiles and network reach](../reference/browser-and-devices.md#profiles-and-network-reach).
+
+Closing a Browser keeps its cookies and logins for the next one. Deleting the
+Project closes its browsers and deletes every profile in it.
+
+## Which chat may use a Browser
+
+A Browser you open is yours: no agent can see or use it. The line under the
+address says so. To let an agent help with the page, open the chat and press
+**Let this chat use it**. While the chat is folded away, or another one has the
+Browser, the line names the chat instead. **Take it back** ends that at once,
+also while the agent is working on the page. If the agent was dragging
+something, the drag ends there. What the page had already changed stays. A
+Browser an agent opens belongs to its own chat, and other chats don't see it.
+
+The button is about this page. Other tabs you already had open stay yours. A
+page it opens from then on, such as a sign-in window, joins the same chat.
+**Take it back** on this page takes them all back together. On one of them, it
+takes back only that one and what it opened.
+
+Only the open pages are separate. Your chats in one Project share your cookies
+and logins there, so an agent that opens a page may already be signed in.
 
 ## Page dialogs
 
@@ -241,10 +291,32 @@ address; **Open a new session** starts from a blank page.
 
 ## Troubleshooting
 
-A browser that exits at launch, or starts but does not answer within 30
-seconds, is reported as "The browser could not start, or stopped
-unexpectedly." Station's log has the reason (`browser: Chromium could not
-start`). The sandbox case below has its own message and a **How to fix** link.
+If the browser stops before your page opens, choose **Try again** beside the
+address. Station keeps the address, including a local server you picked.
+If the problem repeats, check the computer running Station, even when
+you're using a phone.
+
+- **No browser installed.** Open the Browser pane and choose **Download
+  Chromium**. Only the person who runs Station can approve the download.
+  You can also install Chrome or Edge on that computer.
+- **Browser installed but won't start.** Update the installed browser and
+  try opening the page again. If it still fails, ask the person who runs
+  Station to check the server log for `browser: Chromium could not start`.
+  Station waits up to 30 seconds for the browser's first reply.
+- **A security restriction stopped the browser.** Follow the steps for
+  [Mac](#mac-blocked-the-browser) or [Linux](#no-usable-sandbox-on-linux).
+
+### Mac blocked the browser
+
+The browser couldn't start its security sandbox. This can happen if a
+launcher already runs Station inside a macOS sandbox, even when the
+launcher allows every operation.
+
+If you started Station through `sandbox-exec`, stop that instance and start
+it from a regular Terminal window with `station start` and the same instance
+settings. Open the Browser pane and try the page again. On a managed Mac,
+ask the administrator for a way to run Station that supports the browser's
+own sandbox. Keep the browser's protections enabled.
 
 ### No usable sandbox on Linux
 

@@ -1,0 +1,7 @@
+{
+  "revision": "c363bb2039565144750f8f47fdde5e60136e1ab5",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Android layout spec expects the words Your knowledge shows now, Personal knowledge is off. What it covers is the same: both buttons, their touch size and no overflow. Read the rows on Android and on the phone layout: they name no such words.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/android/mobile-layout.spec.ts"]}
+  ]
+}

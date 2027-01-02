@@ -1,0 +1,7 @@
+{
+  "revision": "9f0ecd093905849be6b5c2838bbaa7aa61497471",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the AgentPage footer and its More agent actions menu against AgentsViewEditorPane. Skills and Tools move Duplicate into the menu when Add is present. The phone section list keeps Duplicate visible, and editing still requires saving or discarding changes before deletion. The API and stored configuration are unchanged.","inputs":["docs/guides/agent-configuration.md"]}
+  ]
+}

@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { subscribeChatTabRequests } from '../app-shell/chat-placement';
 import {
   DIALOG_HISTORY_KEY,
   registerDialogHistory,
@@ -136,6 +137,7 @@ function planReplacePane(
   current: RegionArrangement,
   previous: string,
   next: string,
+  canRender: boolean,
 ):
   | { ok: true; arrangement: RegionArrangement; region: DockRegionId }
   | {
@@ -148,8 +150,17 @@ function planReplacePane(
     return { ok: false, reason: 'refused' };
   const replaced = replaceRegionPane(current, held, previous, next);
   if (replaced === current) return { ok: false, reason: 'refused' };
+  if (!canRender) return { ok: false, reason: 'region-unavailable' };
   return { ok: true, arrangement: replaced, region: held };
 }
+
+// An ambient dock accepts any pane, a page with its own Chat excludes Chat,
+// and a folded Chats page has room only for the temporary layer above it.
+type RegionHost =
+  | 'ambient'
+  | 'panels'
+  | 'layer'
+  | ((surfaceId: string | null) => void);
 
 /** What an open would commit (`planOpenSurfaceInRegion`). */
 type OpenSurfacePlan =
@@ -348,18 +359,12 @@ export interface RegionModelValue {
    */
   deliverSurfaceIntent(surfaceId: string, intent: SurfaceIntent): void;
   /**
-   * Whether a region surface host is mounted, i.e. whether `showSurface` can
-   * produce anything the reader will see. Not a predicate re-derived from the
-   * route: the app mounts `RegionShells` only while `showAmbientChatDock`
-   * holds (`App.tsx`), and a Chat workspace layout owns the whole view
-   * instead — so a commanded reveal during one mutates state nothing renders.
-   * This is that host's own registration, so it cannot drift from whatever
-   * gates the host. `useShowSurface` navigates to the surface's deep link
-   * instead when it is false.
+   * Whether the mounted host accepts general reveals. Pages accepting
+   * only a direct open leave useShowSurface on its navigation fallback.
    */
   canRenderRegionSurfaces: boolean;
   /** Called by a mounted region surface host; returns its unregister. */
-  registerRegionSurfaceHost(): () => void;
+  registerRegionSurfaceHost(mode?: RegionHost): () => void;
   /**
    * The pane open OVER Chat on a bottom-only device, if any (the phone
    * layer, `openPhonePaneLayer`): which region and which pane, for the
@@ -711,7 +716,17 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
   const lastShownRegionRef = useRef(lastShownRegion);
   lastShownRegionRef.current = lastShownRegion;
   const [surfaceIntents, setSurfaceIntents] = useState<SurfaceIntents>({});
-  const [mountedSurfaceHosts, setMountedSurfaceHosts] = useState(0);
+  const [canRenderRegionSurfaces, setCanRenderRegionSurfaces] = useState(false);
+  // A command can outlive the route that issued it (a dirty pane's guard).
+  // Read the live registrations even when the caller retained an old model.
+  const hosts = useRef(new Set<{ mode: RegionHost }>());
+  const canOpen = useCallback((surfaceId: string, layer: boolean) => {
+    for (const host of hosts.current) {
+      if (host.mode === 'ambient') return true;
+      if (surfaceId !== 'chat' && (layer || host.mode !== 'layer')) return true;
+    }
+    return false;
+  }, []);
   const surfaceIntentTokenRef = useRef(0);
   const adoptedIntentKeyRef = useRef<string | null>(null);
   // The phone layer (`openPhonePaneLayer`). A ref beside the state for the
@@ -873,6 +888,9 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       regionsRef.current = next;
       setLastShownRegion(region);
       setRegions(next);
+      if (region !== 'main')
+        for (const { mode } of hosts.current)
+          if (typeof mode === 'function') mode(next[region].occupant);
       if (region === 'main') enterMainOutlet(previousPage, mainPage(next));
     },
     [],
@@ -999,7 +1017,7 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
   // asks about the arrangement the open will actually commit — the phone
   // layer's fold included — rather than a landing it guessed. Reads the
   // model's refs; writes none of them.
-  const planOpenSurfaceInRegion = useCallback(
+  const planPlacement = useCallback(
     (
       current: RegionArrangement,
       surfaceId: string,
@@ -1110,6 +1128,27 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
     [available, bottomOnly, isMobile],
   );
 
+  const planOpenSurfaceInRegion = useCallback(
+    (
+      current: RegionArrangement,
+      surfaceId: string,
+      options: OpenInRegionOptions,
+    ): OpenSurfacePlan => {
+      const plan = planPlacement(current, surfaceId, options);
+      // main has its own route outlet. A dock open needs a mounted host
+      // that will actually render this kind of placement.
+      if (
+        plan.kind === 'refused' ||
+        (plan.kind === 'commit' && plan.region === 'main')
+      )
+        return plan;
+      return canOpen(surfaceId, plan.kind === 'layer')
+        ? plan
+        : { kind: 'refused', reason: 'region-unavailable' };
+    },
+    [canOpen, planPlacement],
+  );
+
   const openSurfaceInRegion = useCallback(
     (
       surfaceId: string,
@@ -1212,7 +1251,12 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
 
   const replacePane = useCallback(
     (previous: string, next: string): OpenInRegionOutcome => {
-      const plan = planReplacePane(regionsRef.current, previous, next);
+      const plan = planReplacePane(
+        regionsRef.current,
+        previous,
+        next,
+        canOpen(next, false),
+      );
       if (!plan.ok) return plan;
       commit(plan.arrangement, plan.region);
       return {
@@ -1222,12 +1266,17 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
         existing: false,
       };
     },
-    [commit],
+    [canOpen, commit],
   );
 
   const previewReplacePane = useCallback(
     (previous: string, next: string): OpenSurfacePreview => {
-      const plan = planReplacePane(regionsRef.current, previous, next);
+      const plan = planReplacePane(
+        regionsRef.current,
+        previous,
+        next,
+        canOpen(next, false),
+      );
       if (!plan.ok) return plan;
       const layer = phoneLayerRef.current;
       return {
@@ -1238,7 +1287,7 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
           : null,
       };
     },
-    [],
+    [canOpen],
   );
 
   const retainLayerPane = useCallback(
@@ -1285,6 +1334,20 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       setSurfaceIntents((current) => withoutSurfaceIntent(current, surfaceId));
     },
     [openSurfaceInRegion],
+  );
+
+  useEffect(
+    () =>
+      subscribeChatTabRequests(() => {
+        const chatAt = chatRegion(regionsRef.current);
+        if (
+          chatAt &&
+          regionsRef.current[chatAt].visible &&
+          regionsRef.current[chatAt].occupant !== 'chat'
+        )
+          showSurface('chat');
+      }),
+    [showSurface],
   );
 
   const toggleSurface = useCallback(
@@ -1350,13 +1413,25 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
     [available, bottomOnly, lastShownRegion, showSurface],
   );
 
-  // Counted rather than a boolean: React can commit a replacement host before
-  // running the departing one's cleanup, and a boolean would then end up
-  // false with a host on screen.
-  const registerRegionSurfaceHost = useCallback(() => {
-    setMountedSurfaceHosts((count) => count + 1);
-    return () => setMountedSurfaceHosts((count) => count - 1);
-  }, []);
+  const registerRegionSurfaceHost = useCallback(
+    (mode: RegionHost = 'ambient') => {
+      const host = { mode };
+      const registrations = hosts.current;
+      const update = () =>
+        setCanRenderRegionSurfaces(
+          [...registrations].some(
+            ({ mode }) => mode === 'ambient' || mode === 'panels',
+          ),
+        );
+      registrations.add(host);
+      update();
+      return () => {
+        registrations.delete(host);
+        update();
+      };
+    },
+    [],
+  );
 
   const deliverSurfaceIntent = useCallback(
     (surfaceId: string, intent: SurfaceIntent) => {
@@ -1942,7 +2017,7 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       surfaceIntents,
       consumeSurfaceIntent,
       deliverSurfaceIntent,
-      canRenderRegionSurfaces: mountedSurfaceHosts > 0,
+      canRenderRegionSurfaces,
       registerRegionSurfaceHost,
       phoneLayer: phoneLayerView,
       readPhoneLayer,
@@ -1967,7 +2042,7 @@ export function RegionModelProvider({ children }: { children: ReactNode }) {
       surfaceIntents,
       consumeSurfaceIntent,
       deliverSurfaceIntent,
-      mountedSurfaceHosts,
+      canRenderRegionSurfaces,
       registerRegionSurfaceHost,
       phoneLayerView,
       readPhoneLayer,

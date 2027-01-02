@@ -299,7 +299,7 @@ test.describe('Structured UI blocks', () => {
     });
     await expect(
       mobileDock.getByRole('button', {
-        name: 'Switch tool, current: Chat',
+        name: 'Chats',
         exact: true,
       }),
     ).toBeVisible();

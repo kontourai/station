@@ -1,5 +1,6 @@
 .personal-insights {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--k-space-4);
   color: var(--k-text);
 }
@@ -31,7 +32,8 @@
   padding: var(--k-space-2);
 }
 .personal-insights input:focus-visible,
-.personal-insights select:focus-visible {
+.personal-insights select:focus-visible,
+.personal-insights-table:focus-visible {
   outline: 2px solid var(--k-focus-ring);
   outline-offset: 2px;
 }
@@ -68,7 +70,17 @@
 }
 .personal-insights-table {
   overflow-x: auto;
+  overscroll-behavior-x: contain;
   max-width: 100%;
+}
+/* The account page sets `overflow-wrap: anywhere`, which lets a column shrink
+   to one character. Whole words set the width here; long names still break. */
+.personal-insights-table :is(th, td) {
+  overflow-wrap: break-word;
+}
+.personal-insights-table .personal-insights-name {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
 }
 .personal-insights table {
   border-collapse: collapse;

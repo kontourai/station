@@ -7,6 +7,7 @@ import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import * as processUtils from '../../infra/process-utils.js';
 import type { CdpTransport } from '../browser-host.js';
+import { CdpTransportClosedError } from '../cdp-pipe-transport.js';
 import { ChromiumScreencastProducer } from '../chromium-screencast-producer.js';
 import {
   BEST_EFFORT_DENIED_PERMISSIONS,
@@ -295,6 +296,7 @@ function harness(
     requireRestrictedWebRtc?: boolean;
     faviconEnabled?: () => boolean;
     popupAdoptionTimeoutMs?: number;
+    awakeLingerMs?: number;
   } = {},
 ) {
   const fake = fakeTransport(respond, hooks);
@@ -499,6 +501,74 @@ describe('ChromiumServerHost with a fake browser', () => {
     await expect(
       host.openTarget({ profileDir, viewport: VIEWPORT }),
     ).rejects.toBeInstanceOf(BrowserHostExitedError);
+  });
+
+  test.each(['Target.attachToTarget', 'Page.navigate'])(
+    'a sandbox refusal during %s survives the pipe closing before exit',
+    async (method) => {
+      const closed = () => {
+        setTimeout(() => exit('browser stopped'), 0);
+        throw new CdpTransportClosedError(method, 'closed');
+      };
+      const { host, launcher, profileDir, exit } = harness(
+        (call) => (call.method === method ? closed() : {}),
+        method === 'Target.attachToTarget'
+          ? { beforeAttach: async () => closed() }
+          : {},
+      );
+      const launch = launcher.getMockImplementation()!;
+      let drained = false;
+      launcher.mockImplementationOnce((request) => {
+        const child = launch(request);
+        return {
+          ...child,
+          exited: child.exited.then((reason) => {
+            drained = true;
+            return reason;
+          }),
+          failure: () => (drained ? 'mac-sandbox-blocked' : undefined),
+        };
+      });
+      const open = async () => {
+        const page = await host.openTarget({ profileDir, viewport: VIEWPORT });
+        await host
+          .cdp()
+          .send(
+            'Page.navigate',
+            { url: 'https://example.com/' },
+            page.cdpSessionId,
+          );
+      };
+      await expect(open()).rejects.toMatchObject({
+        name: 'BrowserHostExitedError',
+        failure: 'mac-sandbox-blocked',
+        reason: 'browser stopped',
+      });
+    },
+  );
+
+  test('navigation settles even if the browser never reports an exit after the pipe closes', async () => {
+    const { host, profileDir } = harness(({ method }) =>
+      method === 'Page.navigate'
+        ? new CdpTransportClosedError(method, 'closed')
+        : {},
+    );
+    const page = await host.openTarget({ profileDir, viewport: VIEWPORT });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const request = host
+        .cdp()
+        .send(
+          'Page.navigate',
+          { url: 'https://example.com/' },
+          page.cdpSessionId,
+        );
+      const result = request.catch((error: unknown) => error);
+      await vi.advanceTimersByTimeAsync(2001);
+      expect(await result).toBeInstanceOf(BrowserHostExitedError);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('paused requests: Station-bound and out-of-scope documents fail, the rest continue', async () => {
@@ -1621,6 +1691,69 @@ describe('ChromiumServerHost with a fake browser', () => {
     ]);
   });
 
+  test('a page stays awake while anybody holds it, and pauses a while after the last one let go', async () => {
+    const { host, profileDir, calls } = harness(undefined, undefined, {
+      awakeLingerMs: 40,
+    });
+    await host.openTarget({ profileDir, viewport: VIEWPORT });
+    const sent = () =>
+      calls
+        .filter((c) => c.method === 'Emulation.setFocusEmulationEnabled')
+        .map((c) => [c.sessionId, (c.params as { enabled: boolean }).enabled]);
+    expect(sent()).toEqual([]);
+    const watcher = await host.keepAwake('T1');
+    const agent = await host.keepAwake('T1');
+    expect(sent()).toEqual([['S-T1', true]]);
+    watcher();
+    watcher();
+    await new Promise((r) => setTimeout(r, 90));
+    expect(sent()).toEqual([['S-T1', true]]);
+    agent();
+    const back = await host.keepAwake('T1');
+    await new Promise((r) => setTimeout(r, 90));
+    expect(sent()).toEqual([['S-T1', true]]);
+    back();
+    await vi.waitFor(() =>
+      expect(sent()).toEqual([
+        ['S-T1', true],
+        ['S-T1', false],
+      ]),
+    );
+    (await host.keepAwake('T1'))();
+    expect(sent().at(-1)).toEqual(['S-T1', true]);
+    await host.closeTarget('T1');
+    const closed = sent().length;
+    await new Promise((r) => setTimeout(r, 90));
+    expect(sent()).toHaveLength(closed);
+    (await host.keepAwake('T1'))();
+    expect(sent()).toHaveLength(closed);
+  });
+
+  test('a page that does not answer is waited for a second, once, and can be let go', async () => {
+    const { host, profileDir } = harness((call) =>
+      call.method === 'Emulation.setFocusEmulationEnabled'
+        ? new Promise(() => {})
+        : {},
+    );
+    await host.openTarget({ profileDir, viewport: VIEWPORT });
+    vi.useFakeTimers();
+    try {
+      const woken = vi.fn();
+      const first = host.keepAwake('T1');
+      void first.then(woken);
+      await vi.advanceTimersByTimeAsync(900);
+      expect(woken).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(woken).toHaveBeenCalledOnce();
+      // Whoever comes next does not wait for it again.
+      const next = await host.keepAwake('T1');
+      (await first)();
+      next();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('history navigation is refused when the entry is out of scope', async () => {
     const { host, profileDir } = harness((call) =>
       call.method === 'Page.getNavigationHistory'
@@ -1921,11 +2054,6 @@ describe('effective preview WebRTC policy at browser startup', () => {
         if (document) return document;
         if (call.sessionId === 'S-T1' && call.method === 'Page.enable')
           await new Promise((resolve) => setTimeout(resolve, 700));
-        if (call.sessionId === 'S-T1' && call.method === 'Page.navigate')
-          setTimeout(
-            () => h.emit('Page.loadEventFired', {}, call.sessionId),
-            800,
-          );
         if (call.method === 'Runtime.callFunctionOn') {
           await new Promise((resolve) => setTimeout(resolve, 100));
           return {
@@ -1942,7 +2070,7 @@ describe('effective preview WebRTC policy at browser startup', () => {
       {
         beforeAttach: async () => {
           if (attaches++ === 0)
-            await new Promise((resolve) => setTimeout(resolve, 1700));
+            await new Promise((resolve) => setTimeout(resolve, 3_300));
         },
       },
       { requireRestrictedWebRtc: true },
@@ -1957,10 +2085,55 @@ describe('effective preview WebRTC policy at browser startup', () => {
         (error: unknown) => ({ error }),
       );
       await new Promise(setImmediate);
-      await vi.advanceTimersByTimeAsync(3001);
+      await vi.advanceTimersByTimeAsync(3_001);
+      expect(
+        h.calls.filter((call) => call.method === 'Target.createTarget'),
+      ).toHaveLength(1);
+      await vi.advanceTimersByTimeAsync(1_300);
+      expect(
+        h.calls.filter((call) => call.method === 'Runtime.callFunctionOn'),
+      ).toHaveLength(2);
       expect(await settled).toEqual({
         target: { targetId: 'T3', cdpSessionId: 'S-T3' },
       });
+    } finally {
+      await h.host.shutdown();
+      vi.useRealTimers();
+    }
+  });
+
+  test('an overdue first attachment closes the probe and cannot resume verification', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const h = harness(
+      () => ({}),
+      {
+        beforeAttach: () =>
+          new Promise((resolve) => setTimeout(resolve, 5_100)),
+      },
+      { requireRestrictedWebRtc: true },
+    );
+    try {
+      const opening = h.host.openTarget({
+        profileDir: h.profileDir,
+        viewport: VIEWPORT,
+      });
+      const refused = expect(opening).rejects.toMatchObject({
+        code: 'webrtc-policy-unverified',
+      });
+      await new Promise(setImmediate);
+      await vi.advanceTimersByTimeAsync(5_001);
+      await refused;
+      expect(h.calls).toContainEqual({
+        method: 'Target.closeTarget',
+        params: { targetId: 'T1' },
+        sessionId: undefined,
+      });
+      expect(h.terminate).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(100);
+      expect(h.calls.some((call) => call.method === 'Page.enable')).toBe(false);
+      expect(
+        h.calls.filter((call) => call.method === 'Target.createTarget'),
+      ).toHaveLength(1);
     } finally {
       await h.host.shutdown();
       vi.useRealTimers();

@@ -35,11 +35,17 @@ import {
 const LANE_VOCABULARY: Record<SessionLaneId, ReadonlySet<string>> = {
   // Started in another app; this Station cannot answer in it.
   external: new Set(['Read only']),
-  needsYou: new Set(['Needs you', 'Interrupted', 'Blocked']),
+  needsYou: new Set([
+    'Needs approval',
+    'Question',
+    'Needs you',
+    'Interrupted',
+    'Blocked',
+  ]),
   // Busy execution or retained cleanup; custody words do not claim progress.
   running: new Set([
     'Working',
-    'No progress',
+    'Quiet',
     '1 sub-agent',
     'Stopping',
     'Waiting on another Station process',
@@ -284,11 +290,9 @@ describe('a row word can never contradict its lane heading', () => {
       ['Running', 'Working'],
       ['Done', 'Idle'],
       ['Stopped', 'Canceled'],
-      ['Needs approval', 'Needs you'],
-      ['Needs input', 'Needs you'],
       ['Waiting on you', 'Needs you'],
     ]);
-    const refinements = /^(\d+ sub-agents?|No progress)$/;
+    const refinements = /^(\d+ sub-agents?|Quiet)$/;
     for (const entry of MIXED_FIXTURE) {
       const ui = wordOf(entry.threadId);
       const serverWord = sessionLadderWord(entry);
@@ -335,7 +339,7 @@ describe('a row word can never contradict its lane heading', () => {
     expect(wordOf('a1-idle-running')).toBe('Idle');
 
     expect(laneOf('a1-review-while-running')).toBe('needsYou');
-    expect(wordOf('a1-review-while-running')).toBe('Needs you');
+    expect(wordOf('a1-review-while-running')).toBe('Needs approval');
 
     expect(laneOf('a1-closed-while-running')).toBe('recentlyFinished');
     expect(wordOf('a1-closed-while-running')).toBe('Idle');
@@ -450,6 +454,7 @@ const SRC_ROOT = fileURLToPath(new URL('..', import.meta.url));
 /** The surfaces the vocabulary governs. */
 const SURFACE_ROOTS = [
   'components/home',
+  'components/needs',
   // The start composer (Home and the dock's draft) and its dock host.
   'components/chat-start',
   'components/modals/NewChatModal.tsx',
@@ -486,7 +491,9 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
   ['Approval required', 'Needs approval'],
   ['Approval needed', 'Needs approval'],
   ['approvals needed', 'Needs approval (n)'],
-  ['Needs your answer', 'Needs input'],
+  ['Needs your answer', 'Question'],
+  ['Needs input', 'Question'],
+  ['Needs an answer', 'Question'],
   ['Engine complete', 'Done'],
   ['Engine running', 'Running'],
   ['Tool activity running', 'Running · tool'],
@@ -494,14 +501,11 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
   ['sub-agents running', 'N sub-agents'],
   ['sub-agent running', 'N sub-agents'],
   ['Background work running', 'Running'],
-  [
-    'No progress for',
-    'No progress · Nm (the banner: ProgressSilenceObservation)',
-  ],
-  ['No progress events', 'No progress · Nm'],
-  ['No response from', 'No progress from <engine> for Ns'],
-  ['Still waiting', 'No progress'],
-  ['appears stalled', 'No progress for Nm'],
+  // Station knows only that nothing was reported, not that nothing happens.
+  ['No progress', 'Quiet · Nm'],
+  ['No response from', '<engine> has been quiet for Ns'],
+  ['Still waiting', 'Quiet'],
+  ['appears stalled', 'Quiet · Nm'],
   ['last activity', 'nothing: the row corner carries the time'],
   ['nothing sent yet', 'Draft'],
   ['just now', 'now'],
@@ -525,15 +529,26 @@ const RETIRED: ReadonlyArray<[retired: string, use: string]> = [
   ['This week', 'Earlier (the lane; the row time says when)'],
 ];
 
+/**
+ * Case-blind: a retired word is retired at the start of a label and
+ * mid-sentence alike ("Awaiting approval", "2 awaiting approval"). Whole words
+ * only: "this weekend" does not say "This week".
+ */
+const says = (source: string, words: string) =>
+  new RegExp(
+    `(?<![a-z0-9])${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9])`,
+    'i',
+  ).test(source);
+
 /** Where a retired string may still legitimately appear, and why. */
 const RETIRED_ALLOWED: ReadonlyArray<[file: string, retired: string]> = [
   // The allowance's own window ("62% of this week left"), not a dated history
   // sub-heading.
-  ['components/home/FoundEngines.tsx', 'This week'],
-  // The banner's one sentence form of the ladder's "No progress · Nm".
-  ['components/home/ProgressSilenceObservation.tsx', 'No progress for'],
+  ['components/home/FoundEngineRows.tsx', 'This week'],
   // The literal the model resolver returns, filtered OUT here, never shown.
   ['components/chat-dock/ChatInboxHoverCard.tsx', 'Model not reported'],
+  // A sentence about a Task's question, not a status word.
+  ['components/chat-dock/TaskInboxAttention.tsx', 'Needs an answer'],
   ['components/chat-start/StartComposer.tsx', 'Model not reported'],
   ['components/chat-dock/command-launcher-model.ts', 'Model not reported'],
   ['views/home/home-view-model.ts', 'Model not reported'],
@@ -586,7 +601,7 @@ describe('one vocabulary on the work surfaces', () => {
       'components/chat-dock/ChatDockInboxRows.tsx',
       'components/chat-dock/ChatInboxHoverCard.tsx',
       'components/chat-dock/ChatDockHeader.tsx',
-      'components/home/HomeRecentWorkSection.tsx',
+      'components/needs/needs-model.ts',
       'components/flow/WorkflowPlanPanel.tsx',
       'components/chat/ToolCallDisplay.tsx',
       'components/chat/ToolCallBatch.tsx',
@@ -601,11 +616,8 @@ describe('one vocabulary on the work surfaces', () => {
     for (const file of files) {
       const name = relative(SRC_ROOT, file).replaceAll('\\', '/');
       const source = withoutComments(readFileSync(file, 'utf8'));
-      // Case-blind: a retired word is retired at the start of a label and
-      // mid-sentence alike ("Awaiting approval", "2 awaiting approval").
-      const folded = source.toLowerCase();
       for (const [retired, use] of RETIRED) {
-        if (!folded.includes(retired.toLowerCase())) continue;
+        if (!says(source, retired)) continue;
         if (RETIRED_ALLOWED.some(([f, r]) => f === name && r === retired))
           continue;
         offenders.push(`${name}: "${retired}" — write "${use}"`);
@@ -618,6 +630,13 @@ describe('one vocabulary on the work surfaces', () => {
     expect(offenders).toEqual([]);
   });
 
+  test('a retired word is found in any case and inside a sentence, but not inside another word', () => {
+    expect(says("label: 'This week'", 'This week')).toBe(true);
+    expect(says('62% of this week left', 'This week')).toBe(true);
+    expect(says('2 awaiting approval', 'Awaiting approval')).toBe(true);
+    expect(says('Plan an app for this weekend', 'This week')).toBe(false);
+  });
+
   test('the ladder is the only module that spells its words', () => {
     // A second table of the same words is how two surfaces drift: every
     // status word is spelled in work-status.ts and read from there. The
@@ -625,7 +644,7 @@ describe('one vocabulary on the work surfaces', () => {
     // "Needs approval"; nothing else may spell a rung's word.
     const WORDS = [
       "'Needs approval'",
-      "'Needs input'",
+      "'Question'",
       "'Interrupted'",
       "'Read only'",
       "'Idle'",

@@ -190,7 +190,7 @@ function withAttachmentContext(
 }
 
 /**
- * archive#685: compose the UI's out-of-band ambient context (timezone, geolocation)
+ * archive#685: compose the UI's out-of-band ambient context (timezone, attached files)
  * into the model-facing input only. The persisted user turn keeps the typed
  * `input` — callers must keep passing the original `input` to the
  * persistence seams (`ensureChatConversation`, `finalizeChatRequest`).

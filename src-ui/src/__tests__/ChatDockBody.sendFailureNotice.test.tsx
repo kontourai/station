@@ -9,7 +9,7 @@
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
 const agentsMock = vi.hoisted(() => ({ current: [] as any[] }));
@@ -112,31 +112,8 @@ vi.mock('../hooks/useTTS', () => ({
 // The composer's own prop is the seam under test here: which notice ChatDockBody
 // hands it. ChatInputArea's rendering of that prop has its own test.
 vi.mock('../components/chat/ChatInputArea', () => ({
-  ChatInputArea: ({
-    sendFailureNotice,
-    queuedRetryNotice,
-  }: {
-    sendFailureNotice?: string;
-    queuedRetryNotice?: {
-      text: string;
-      onDiscard: () => void;
-      confirm?: boolean;
-    };
-  }) => (
-    <div
-      data-testid="chat-input-area"
-      data-send-failure={sendFailureNotice}
-      data-queued-retry={queuedRetryNotice?.text}
-      data-queued-retry-confirm={
-        queuedRetryNotice ? String(queuedRetryNotice.confirm) : undefined
-      }
-    >
-      {queuedRetryNotice && (
-        <button type="button" onClick={queuedRetryNotice.onDiscard}>
-          Discard
-        </button>
-      )}
-    </div>
+  ChatInputArea: ({ sendFailureNotice }: { sendFailureNotice?: string }) => (
+    <div data-testid="chat-input-area" data-send-failure={sendFailureNotice} />
   ),
 }));
 
@@ -146,8 +123,6 @@ vi.mock('../components/chat/QueuedMessages', () => ({
 
 import {
   ChatDockBody,
-  ephemeralAfterQueueDiscard,
-  latestQueuedRetryNotice,
   latestSendFailureLine,
   staleSendFailureIds,
 } from '../components/chat-dock/ChatDockBody';
@@ -160,6 +135,7 @@ function buildChatInput() {
     removeQuote: vi.fn(),
     input: '',
     attachments: [],
+    attachmentStages: [],
     textareaRef: { current: null },
     currentModel: undefined,
     canModelSelect: false,
@@ -220,12 +196,10 @@ function renderDock(session: ChatSession) {
         activeSession={session}
         chatFontSize={14}
         dockHeight={400}
-        showStatsPanel={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>,
   );
@@ -369,6 +343,39 @@ describe('stale send-failure actions', () => {
     ]).toEqual([]);
   });
 
+  test('a second way on stands after the first, runs on its own, and goes with it', async () => {
+    const first = vi.fn();
+    const second = vi.fn();
+    const message = {
+      ...retryFailure(first),
+      action: { label: 'Start without a separate copy', handler: first },
+      secondAction: { label: 'Retry', handler: second },
+    };
+    const names = () =>
+      screen
+        .queryAllByRole('button', { name: /^(Start without|Retry)/ })
+        .map((button) => button.textContent);
+    clearEphemeralMessagesSpy.mockClear();
+    const view = renderDock(
+      buildSession({ messages: [message] } as Partial<ChatSession>),
+    );
+    await screen.findByRole('button', { name: 'Retry' });
+    expect(names()).toEqual(['Start without a separate copy', 'Retry']);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(second).toHaveBeenCalledTimes(1);
+    expect(first).not.toHaveBeenCalled();
+    expect(clearEphemeralMessagesSpy).toHaveBeenCalled();
+    view.unmount();
+
+    renderDock(
+      buildSession({
+        messages: [message, { role: 'user', content: 'again', timestamp: 3 }],
+      } as Partial<ChatSession>),
+    );
+    await screen.findByTestId('chat-input-area');
+    expect(names()).toEqual([]);
+  });
+
   test('the card keeps Retry while it is the latest word, and loses it after a later send', async () => {
     const handler = vi.fn();
     clearEphemeralMessagesSpy.mockClear();
@@ -399,137 +406,5 @@ describe('stale send-failure actions', () => {
     expect(screen.getByText(/Session is already starting/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(handler).not.toHaveBeenCalled();
-  });
-});
-
-const QUEUED_TEXT = "Send wasn't confirmed — queued to retry automatically";
-const queuedRetry = (action = { label: 'Discard', handler: vi.fn() }) => ({
-  role: 'system',
-  content: QUEUED_TEXT,
-  timestamp: 2,
-  ephemeral: true,
-  queuedRetry: true,
-  action,
-});
-
-describe('latestQueuedRetryNotice', () => {
-  test('is the queued notice and its action, only while the chat is queued', () => {
-    const notice = queuedRetry();
-    expect(latestQueuedRetryNotice([notice], true)).toEqual({
-      line: QUEUED_TEXT,
-      action: notice.action,
-    });
-    expect(latestQueuedRetryNotice([notice], false)).toBeUndefined();
-  });
-
-  test('a send failure is not a queued notice, and a queued notice is not a send failure', () => {
-    expect(
-      latestQueuedRetryNotice([failure('**Could not send**', 1)], true),
-    ).toBeUndefined();
-    expect(latestSendFailureLine([queuedRetry()])).toBeUndefined();
-  });
-
-  test('a later accepted send clears it', () => {
-    expect(
-      latestQueuedRetryNotice(
-        [queuedRetry(), { role: 'user', content: 'again', timestamp: 3 }],
-        true,
-      ),
-    ).toBeUndefined();
-  });
-});
-
-describe('ChatDockBody queued-retry notice', () => {
-  test('hands the composer the notice, and Discard runs the transcript action then drops the notice', async () => {
-    const handler = vi.fn();
-    clearEphemeralMessagesSpy.mockClear();
-    renderDock(
-      buildSession({
-        status: 'queued',
-        messages: [
-          { role: 'user', content: 'hello', timestamp: 1 },
-          queuedRetry({ label: 'Discard', handler }),
-        ],
-      } as Partial<ChatSession>),
-    );
-    const area = await screen.findByTestId('chat-input-area');
-    expect(area.getAttribute('data-queued-retry')).toBe(QUEUED_TEXT);
-    // The transcript renders its own Discard; this is the composer's.
-    fireEvent.click(within(area).getByRole('button', { name: 'Discard' }));
-    expect(handler).toHaveBeenCalledOnce();
-    expect(clearEphemeralMessagesSpy).toHaveBeenCalledWith('pill-session');
-  });
-
-  test('asks the composer to confirm first only for a notice whose action asks first', async () => {
-    const view = renderDock(
-      buildSession({
-        status: 'queued',
-        messages: [
-          { role: 'user', content: 'hello', timestamp: 1 },
-          queuedRetry({
-            label: 'Discard…',
-            handler: vi.fn(),
-            confirm: 'unconfirmed-discard',
-          } as never),
-        ],
-      } as Partial<ChatSession>),
-    );
-    expect(
-      (await screen.findByTestId('chat-input-area')).getAttribute(
-        'data-queued-retry-confirm',
-      ),
-    ).toBe('true');
-    view.unmount();
-    renderDock(
-      buildSession({
-        status: 'queued',
-        messages: [
-          { role: 'user', content: 'hello', timestamp: 1 },
-          queuedRetry({ label: 'Discard', handler: vi.fn() }),
-        ],
-      } as Partial<ChatSession>),
-    );
-    expect(
-      (await screen.findByTestId('chat-input-area')).getAttribute(
-        'data-queued-retry-confirm',
-      ),
-    ).toBe('false');
-  });
-
-  test('hands the composer nothing once the chat is no longer queued', async () => {
-    renderDock(
-      buildSession({
-        status: 'idle',
-        messages: [queuedRetry()],
-      } as Partial<ChatSession>),
-    );
-    const area = await screen.findByTestId('chat-input-area');
-    expect(area.getAttribute('data-queued-retry')).toBeNull();
-  });
-});
-
-describe('ephemeralAfterQueueDiscard', () => {
-  type Notice = { content: string; queuedRetry?: boolean };
-  const retry: Notice = { queuedRetry: true, content: 'Queued to retry' };
-  const failure: Notice = { content: 'Could not send' };
-  const command: Notice = { content: 'Conversation Statistics' };
-
-  test('keeps everything while a queued turn remains', () => {
-    expect(ephemeralAfterQueueDiscard([retry, failure], 1)).toBeUndefined();
-  });
-
-  test('drops only the queued-retry notice once none remains', () => {
-    expect(ephemeralAfterQueueDiscard([failure, retry, command], 0)).toEqual([
-      failure,
-      command,
-    ]);
-  });
-
-  test('changes nothing when there is no queued-retry notice', () => {
-    expect(ephemeralAfterQueueDiscard([failure, command], 0)).toBeUndefined();
-  });
-
-  test('leaves an empty list when the notice was the only message', () => {
-    expect(ephemeralAfterQueueDiscard([retry], 0)).toEqual([]);
   });
 });

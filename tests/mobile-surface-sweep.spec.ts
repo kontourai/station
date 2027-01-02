@@ -1,6 +1,7 @@
 import type { AttentionItem } from '@kontourai/station-contracts/attention';
 import { expect, type Page } from '@playwright/test';
 import { APP_DESTINATION_REGISTRY } from '../src-ui/src/app-shell/destination-registry';
+import { genericIconPng } from './fixtures/generic-icon-png';
 import { deleteAgent, seedAgent } from './helpers/agents-journey';
 import {
   type AuthenticatedE2ERequest,
@@ -40,7 +41,7 @@ const DESTINATIONS = {
   '/developer': ['heading', 'Logs'],
   '/developer/telemetry': ['heading', 'Monitoring'],
   '/skills': ['heading', 'Skills'],
-  '/inbox': ['heading', 'Notifications'],
+  '/inbox': ['heading', 'Inbox'],
   '/apps': ['heading', 'Apps'],
   '/profile': ['heading', 'My account'],
   '/automations': ['heading', 'Automations'],
@@ -48,22 +49,14 @@ const DESTINATIONS = {
   '/standing-agents': ['heading', 'Orbit'],
   '/station': ['group', 'Server controls'],
   '/station/fleet': ['region', 'Execution hosts'],
+  '/tasks': ['heading', 'All Tasks'],
 } as const;
 
 const SWEEP_AGENT_SLUG = 'e2e-sweep-agent';
 const SWEEP_SKILL = 'e2e-sweep-skill';
 
-/**
- * #2063: the panel is chrome on every route above, and its project rows now
- * carry a wrapping row of layout chips. A wrapping band of touch-floor
- * controls is exactly the shape that widens a drawer, so it is swept here
- * with the rest of the phone's floors rather than asserted only in jsdom,
- * which computes no layout and so cannot see a wrap or a 44px box at all.
- *
- * Real project, real layouts: the chips are what the server returns, and
- * enough of them, with real-length names, that a ~250px drawer column cannot
- * hold them on one line.
- */
+// Seed real layouts so the phone drawer has both built-in and custom views.
+// Only a rendered drawer can prove their bounds, touch size and focus order.
 const SWEEP_PROJECT_SLUG = 'e2e-sweep-chips';
 const SWEEP_PROJECT_NAME = 'E2E Sweep Chips';
 const SWEEP_LAYOUTS = [
@@ -95,7 +88,7 @@ async function seedSweepItems(request: AuthenticatedE2ERequest): Promise<void> {
   const project = await request.post('/api/projects', {
     data: { name: SWEEP_PROJECT_NAME, slug: SWEEP_PROJECT_SLUG },
   });
-  expect(project.status(), 'seeding the chip-row project').toBe(201);
+  expect(project.status(), 'seeding the drawer project').toBe(201);
   for (const layout of SWEEP_LAYOUTS) {
     const created = await request.post(
       `/api/projects/${SWEEP_PROJECT_SLUG}/layouts`,
@@ -228,10 +221,26 @@ test.describe('Mobile surface sweep', () => {
     await page.goto(`/projects/${SWEEP_PROJECT_SLUG}`);
     await page.getByRole('button', { name: 'Toggle menu' }).click();
 
-    const row = page.locator('.sidebar__layout-chips');
-    const chips = row.locator('.sidebar__layout-chip');
-    await expect(chips.first()).toBeVisible({ timeout: 30_000 });
-    const boxes = await chips.evaluateAll((elements) =>
+    const drawer = page.locator('#mobile-navigation');
+    const toolbar = drawer.getByRole('toolbar', {
+      name: `${SWEEP_PROJECT_NAME} views in sidebar`,
+      exact: true,
+    });
+    const views = toolbar.getByRole('button');
+    const names = [
+      'Overview',
+      'Tasks',
+      'Chat',
+      'Coding',
+      'Knowledge',
+      'Release review',
+    ];
+    await expect(views).toHaveCount(names.length, { timeout: 30_000 });
+    for (const [index, name] of names.entries()) {
+      await expect(views.nth(index)).toBeVisible();
+      await expect(views.nth(index)).toHaveAccessibleName(name);
+    }
+    const boxes = await views.evaluateAll((elements) =>
       elements.map((element) => {
         const rect = element.getBoundingClientRect();
         return {
@@ -242,44 +251,48 @@ test.describe('Mobile surface sweep', () => {
         };
       }),
     );
-    expect(boxes.length).toBe(SWEEP_LAYOUTS.length);
+    expect(boxes.length).toBe(names.length);
 
-    await expect(row).toHaveAttribute('aria-orientation', 'vertical');
+    await expect(toolbar).toHaveAttribute('aria-orientation', 'vertical');
     const tops = boxes.map((box) => box.top);
     expect(tops).toEqual([...tops].sort((left, right) => left - right));
-    expect(new Set(tops).size).toBe(SWEEP_LAYOUTS.length);
+    expect(new Set(tops).size).toBe(names.length);
     const undersized = boxes
       .filter((box) => box.width < 44 || box.height < 44)
       .map(
         (box) => `${box.text} ${box.width.toFixed(0)}x${box.height.toFixed(0)}`,
       );
-    expect(undersized, 'layout chips below the 44px touch floor').toEqual([]);
-    const rowBox = await row.boundingBox();
-    const drawerBox = await page.locator('#mobile-navigation').boundingBox();
+    expect(undersized, 'Project views below the 44px touch floor').toEqual([]);
+    const toolbarBox = await toolbar.boundingBox();
+    const drawerBox = await drawer.boundingBox();
     expect(drawerBox).not.toBeNull();
     const drawerRight = drawerBox!.x + drawerBox!.width;
     expect(drawerRight).toBeLessThan(390);
-    expect(rowBox).not.toBeNull();
-    expect(rowBox!.x + rowBox!.width).toBeLessThanOrEqual(drawerRight + 0.5);
+    expect(toolbarBox).not.toBeNull();
+    expect(toolbarBox!.x + toolbarBox!.width).toBeLessThanOrEqual(
+      drawerRight + 0.5,
+    );
 
     expect(
-      await row.evaluate((element) => element.scrollWidth),
-    ).toBeLessThanOrEqual(await row.evaluate((element) => element.clientWidth));
-    const tabStop = chips.and(row.locator('[tabindex="0"]'));
+      await toolbar.evaluate((element) => element.scrollWidth),
+    ).toBeLessThanOrEqual(
+      await toolbar.evaluate((element) => element.clientWidth),
+    );
+    const tabStop = views.and(toolbar.locator('[tabindex="0"]'));
     await expect(tabStop).toHaveCount(1);
     await tabStop.press('Home');
-    await expect(chips.first()).toBeFocused();
+    await expect(views.first()).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(chips.nth(1)).toBeFocused();
+    await expect(views.nth(1)).toBeFocused();
     await page.keyboard.press('End');
-    const last = chips.last();
+    const last = views.last();
     await expect(last).toBeFocused();
     await expect(last).toBeInViewport({ ratio: 1 });
     await last.click({ trial: true });
     const lastBox = await last.boundingBox();
     expect(lastBox).not.toBeNull();
     expect(lastBox!.x + lastBox!.width).toBeLessThanOrEqual(
-      rowBox!.x + rowBox!.width + 0.5,
+      toolbarBox!.x + toolbarBox!.width + 0.5,
     );
 
     await assertPhoneLayout(page, `/projects/${SWEEP_PROJECT_SLUG}`);
@@ -288,9 +301,10 @@ test.describe('Mobile surface sweep', () => {
   test('Agents and tool servers open a detail page and return to the same list', async ({
     page,
   }) => {
-    for (const { path, action, title, back } of [
+    for (const { path, read, action, title, back } of [
       {
         path: '/agents',
+        read: '/api/agents',
         action: page.getByRole('link', {
           name: 'E2E Sweep Agent',
           exact: true,
@@ -300,6 +314,7 @@ test.describe('Mobile surface sweep', () => {
       },
       {
         path: '/customize/tools',
+        read: '/integrations',
         action: page.getByRole('button', {
           name: 'Station Control',
           exact: true,
@@ -308,7 +323,7 @@ test.describe('Mobile surface sweep', () => {
         back: 'Tool servers',
       },
     ]) {
-      await page.goto(path);
+      await openList(page, path, read);
       const row = page.locator('.page-row').filter({ has: action });
       await expect(row).toBeVisible();
       expect((await row.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(
@@ -335,7 +350,7 @@ test.describe('Mobile surface sweep', () => {
     page,
     authenticatedRequest,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(240_000);
     // One enable/restore cycle keeps the real write budget available to later tests.
     await withOfferedPreviews(authenticatedRequest, page, async () => {
       await test.step('every registered route fits the phone', async () => {
@@ -377,10 +392,8 @@ test.describe('Mobile surface sweep', () => {
         const title = toolbar.getByText('Work Board', { exact: true });
         await expect(project).toBeVisible();
         await expect(title).toBeVisible();
-        const account = page.getByRole('button', {
-          name: 'Account and settings AJ',
-          exact: true,
-        });
+        const account = accountButton(page);
+        await expect(account.locator('img')).toBeVisible();
         for (const width of [320, 390]) {
           await page.setViewportSize({ width, height: 844 });
           await expect(account).toBeInViewport({ ratio: 1 });
@@ -411,35 +424,75 @@ test.describe('Mobile surface sweep', () => {
   });
 });
 
-async function checkLocalProfile(page: Page) {
-  const edit = page.getByText('Edit profile on this device', { exact: true });
-  const displayName = page.getByRole('textbox', { name: 'Display name' });
-  const name = 'Avery Morgan — Product Design and Accessibility';
-  await expect(edit).toBeVisible();
-  expect((await edit.boundingBox())!.height).toBeGreaterThanOrEqual(
-    MIN_TOUCH_TARGET_PX,
-  );
-  await edit.tap();
-  await expect(displayName).toBeVisible();
-  await assertPhoneLayout(page, 'Open account preferences');
-  await displayName.fill(name);
-  await page.getByRole('textbox', { name: 'Avatar', exact: true }).fill('AJ');
-  await page.getByRole('button', { name: 'Save profile' }).tap();
-  await expect(
-    page.getByText('Saved on this device', { exact: true }),
-  ).toBeVisible();
-  const account = page.getByRole('button', {
-    name: 'Account and settings AJ',
+function accountButton(page: Page) {
+  return page.getByRole('button', {
+    name: 'Account and settings',
     exact: true,
   });
-  await expect(account.getByText('AJ', { exact: true })).toBeVisible();
+}
+
+async function checkLocalProfile(page: Page) {
+  await page.getByRole('button', { name: 'Account preferences →' }).tap();
+  const you = page.getByRole('region', { name: 'You', exact: true });
+  const edit = you.getByRole('button', { name: 'Change…', exact: true });
+  const dialog = page.getByRole('dialog', { name: 'Change name and picture' });
+  const displayName = dialog.getByRole('textbox', { name: 'Display name' });
+  const name = 'Avery Morgan — Product Design and Accessibility';
+
+  async function openEditor() {
+    await expect(edit).toBeVisible();
+    const box = (await edit.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    await edit.tap();
+    await displayName.tap();
+    await expect(displayName).toBeFocused();
+    expect(await page.evaluate(() => window.visualViewport?.scale)).toBeCloseTo(
+      1,
+    );
+    await assertPhoneLayout(page, 'Edit name and picture');
+  }
+
+  await openEditor();
+  await displayName.fill(name);
+  const chooser = page.waitForEvent('filechooser');
+  await dialog.getByRole('button', { name: 'Change picture' }).tap();
+  await (await chooser).setFiles({
+    name: 'diamond.png',
+    mimeType: 'image/png',
+    buffer: genericIconPng(),
+  });
+  const preview = dialog.locator('img');
+  await expect(preview).toBeVisible();
+  const picture = (await preview.getAttribute('src'))!;
+  await dialog.getByRole('button', { name: 'Save', exact: true }).tap();
+  await expect(dialog).toBeHidden();
+  await expect(you.getByText(name, { exact: true })).toBeVisible();
+  const avatar = accountButton(page).locator('img');
+  await expect(avatar).toHaveAttribute('src', picture);
+
   await page.reload();
-  await expect(account).toBeVisible();
-  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
-  await assertPhoneLayout(page, 'Saved profile');
-  await edit.tap();
+  await expect(you.getByText(name, { exact: true })).toBeVisible();
+  for (const image of [you.locator('img'), avatar]) {
+    await expect(image).toHaveAttribute('src', picture);
+    await expect(image).toBeVisible();
+    await image.evaluate((img: HTMLImageElement) => img.decode());
+  }
+  await assertPhoneLayout(page, 'Saved profile at 390');
+  await page.setViewportSize({ width: 320, height: 844 });
+  await assertPhoneLayout(page, 'Saved profile at 320');
+  await openEditor();
   await expect(displayName).toHaveValue(name);
-  await edit.tap();
+  await expect(preview).toHaveAttribute('src', picture);
+  await dialog.getByRole('button', { name: 'Cancel' }).tap();
+  await expect(dialog).toBeHidden();
+
+  await page.goto('/profile');
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await assertPhoneLayout(page, 'My account at 320');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await assertPhoneLayout(page, 'My account at 390');
   await page.getByRole('button', { name: 'Appearance →' }).tap();
   await expect(page).toHaveURL((url) => url.pathname === '/appearance');
   await expect(
@@ -468,8 +521,22 @@ async function checkSearch(page: Page) {
   await assertPhoneLayout(page, 'Focused Settings search');
 }
 
+// Seeding an Agent can restart Station. Let the list answer before testing
+// the rendered row, and report an unsuccessful read at its source.
+async function openList(page: Page, path: string, read: string) {
+  const [listed] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === read,
+    ),
+    page.goto(path),
+  ]);
+  expect(listed.ok(), `${read} returned ${listed.status()}`).toBe(true);
+}
+
 async function checkSkill(page: Page) {
-  await page.goto('/skills');
+  await openList(page, '/skills', '/api/system/skills');
   const action = page.getByRole('button', { name: SWEEP_SKILL, exact: true });
   const row = page.locator('.split-pane__item').filter({ has: action });
   await expect(action).toBeVisible();

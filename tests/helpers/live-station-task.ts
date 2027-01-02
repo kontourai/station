@@ -11,6 +11,7 @@ import {
   realpathSync,
   writeFileSync,
 } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
@@ -651,6 +652,37 @@ export async function stopStation(
   });
 }
 
+/** What `prepareLiveStationBuild` built, about 240 MB for a Station. */
+async function removeLiveStationBuild(live: LiveStation): Promise<void> {
+  // Only a name `allocateLiveStation` made: `dist-ui` is somebody's build.
+  if (!/-\d{13}-[a-z0-9]+$/.test(live.instance))
+    throw new Error(`Not a test's own Station: ${live.instance}`);
+  for (const kind of ['server', 'ui'])
+    await rm(join(process.cwd(), `dist-${kind}-${live.instance}`), {
+      recursive: true,
+      force: true,
+    });
+}
+
+/**
+ * Ends the Stations of one test, the last started first, and takes their
+ * builds away: nothing else does. One that did not stop keeps its build, which
+ * it may still be reading. Answers what went wrong; the others end anyway.
+ */
+export async function endLiveStations(
+  stations: readonly { live: LiveStation; environment?: NodeJS.ProcessEnv }[],
+): Promise<unknown[]> {
+  const ended = await Promise.allSettled(
+    [...stations].reverse().map(async ({ live, environment }) => {
+      await stopStation(live, { environment });
+      await removeLiveStationBuild(live);
+    }),
+  );
+  return ended.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason] : [],
+  );
+}
+
 function stationCommand(args: string[]): [string, string[]] {
   return process.platform === 'win32'
     ? [process.execPath, ['--import', 'tsx', 'scripts/station-cli.ts', ...args]]
@@ -838,6 +870,7 @@ export async function pairBrowserDevice(
   live: Pick<LiveStation, 'api' | 'ui'>,
   operatorCredential: string,
   deviceName: string,
+  grantedScope?: string,
 ) {
   const access = await fetch(
     `${live.api}/.well-known/station/v1/pairing/access-request`,
@@ -867,7 +900,7 @@ export async function pairBrowserDevice(
         ...e2eOperatorAuthorizationHeaders(operatorCredential),
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ matchNumber }),
+      body: JSON.stringify({ matchNumber, scope: grantedScope }),
     },
   );
   if (!confirmed.ok)

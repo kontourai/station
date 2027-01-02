@@ -11,7 +11,8 @@ plain-language names.
   current registered default binding, which may come from a plugin or command skill.
 - Each row explains the registered condition. **Advanced** shows its exact
   rule and explains how modal and input ownership can take priority. Commands
-  are listed when registered in the current view. A listed command with a
+  are listed when registered in the current view. The four commands of the Chats
+  page are always listed, marked **Chats page**. A listed command with a
   cleared binding shows **Not set**.
 - Some known browser-reserved combinations carry a warning. They may work more reliably
   in the desktop app because a browser can intercept them first.
@@ -41,9 +42,11 @@ in the header, which shows the current shortcut. On a phone it is a search
 icon, so a touch device without a keyboard can open the palette too.
 
 With nothing typed, **Go to** lists Home, Automations, Projects, apps, Customize
-and its items, the Station by name, Discover apps and Settings. It uses two
-columns on a wide screen and one on a phone. **Actions** starts with New chat,
-New project, Connect a device and Add a provider. **Chats** follows.
+and its items, the Station by name, Devices with access, Discover apps and
+Settings. Search for `phone` to find **Devices with access**. The list uses
+two columns on a wide screen and one on a phone. **Actions** includes New
+chat, New project, Add a provider and, where available, Connect a device.
+Members do not get commands that run apps. **Chats** follows.
 
 Type to search a ranked list of places, actions and chats. When an unfiltered
 search has no matches, **Ask Station about …** opens a new chat with your text
@@ -57,17 +60,23 @@ Settings and Actions appear in labeled groups. If nothing matches, select
 **Ask Station** or press **⌘Enter** (**Ctrl+Enter**) to open a new chat draft.
 When a chat is open,
 **Change this chat’s permission mode** opens its permission picker if the
-engine supports it. **Review pending approvals** opens Notifications when
+engine supports it. **Review pending approvals** opens the Inbox when
 approvals are waiting. It counts distinct chats when every waiting approval
 can be linked to a known chat. **Copy link**, or **⌘C** (**Ctrl+C**) with no text
 selected, copies a link to the current chat or page.
 
 Enable the **Global find** Feature Preview in Settings → Advanced to include
 chat titles, Tasks and messages in the same ranked list. Type two characters to
-search Task and message content. The **Chats**, **Tasks**, **Messages** and
+search Task and message content. For an agent’s answer, that is everything it
+wrote, also between its tools. After an update, Station adds older answers in the
+background; until then the message results are marked as partial. The **Chats**, **Tasks**, **Messages** and
 **Commands** filters narrow the list. With no query, **Tasks** shows recent
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.
+
+Find a chat by its title, Agent or observed branch. Select **Load more chats**
+to include older recorded chats and then saved files. A Station with limited
+history can return only some matches.
 
 With Global find off, choose **Search tasks and messages** in the palette.
 With it on, the **Messages** filter also offers **Search connected Stations**.
@@ -89,11 +98,16 @@ from another Station shows where it was found if it cannot open here.
 
 With the [Chat workspace preview](https://github.com/kontourai/station/blob/main/docs/design/chat-composer.md#chat-workspace-preview)
 enabled, **⌘O** on macOS or **Ctrl+O** on Windows and Linux opens the chat
-palette. Use the arrow keys to move and Enter to open the selected chat.
-Ctrl+Enter opens it in the dock. Escape closes the palette.
+palette, also while you write in a message box. Use the arrow keys to move and
+Enter to open the selected chat. Ctrl+Enter opens it in the dock. Escape closes
+the palette.
+
+**⌘D** shows the chat with the cursor in its message box. Pressed there, it hides
+the chat again. In Chats it goes to the message box.
 
 On the desktop Chats page, **⌥↑** and **⌥↓** move through the displayed chats.
 **⌘J** opens the next chat that needs you and **⌘\** shows or hides the list.
+A hidden list stays hidden the next time you open Station here.
 On Windows and Linux, use Alt for Option and Ctrl for Command.
 
 ## Shortcut list
@@ -121,7 +135,7 @@ browser captures the shortcut.
 
 ## Return in chat
 
-Choose **Chat settings → Return in chat** on each device. Automatic uses Return
+Choose **Settings › Chat › Return in chat** on each device. Automatic uses Return
 to send on desktop and to insert a new line on touch devices. You can explicitly
 choose either behavior, including for an attached tablet keyboard. Shift+Return
 always inserts a line; Ctrl/Cmd+Return sends. Return never submits during IME
@@ -145,11 +159,14 @@ Only the latest inbox **Mark done** keeps its notice: marking a second
 conversation done closes the first one's, so a second press does not bring the
 first back. Once its notice has gone, the conversation is brought back by
 searching the inbox for it and choosing **Reopen** under **Marked done**.
-Mark done does not stop work or delete conversation history. Mark done on the
+Mark done does not stop work or delete conversation history. A chat with an
+open request stays visible until you answer. A chat with an unsent message
+stays visible until you send or remove the message. Mark done on the
 inbox page, a phone bulk Mark done and Discard draft use the same one notice.
 The bell popover's per-row Undo is a button in the row and does not answer
-**⌘Z**. Changing Station
-closes the notice, so its Undo is not offered for another Station.
+**⌘Z**. Closing or reloading the page finishes a Board or Inbox change that is
+still waiting. Changing Station cancels that change. The notice for
+a conversation marked done only closes, and the conversation stays done.
 
 A key saved for the removed **Undo inbox dismissal** command no longer does
 anything; rebind **Undo last action** in Keyboard shortcuts instead.
@@ -160,7 +177,8 @@ The registry orders matching shortcuts by priority, then registry order.
 It checks the registered `when` expression and current input/modal state before
 running a handler. An active modal suppresses global registry shortcuts,
 with the exception of **Quit Station** on Windows and Linux desktop. Escape
-and chat shortcuts have additional input-ownership rules. A visible
+and chat shortcuts have additional input-ownership rules: Escape goes up a level
+from the page itself, never from inside a panel beside or below it. A visible
 row or saved binding does not bypass those conditions or a browser-reserved key.
 A handler that returns `false` declines the key: it is not prevented, the next
 matching shortcut is tried, and otherwise the browser keeps it. The Coding

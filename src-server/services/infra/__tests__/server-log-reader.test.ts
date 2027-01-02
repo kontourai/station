@@ -66,6 +66,19 @@ function entry(
 }
 
 describe('ServerLogReader — empty directory', () => {
+  it('reports a missing start record only for this boot and directory, independently of daily logs', async () => {
+    const directory = createTempDir();
+    const reader = createServerLogReader({ directory });
+    installServerLogSink({ directory, journalOwnerMismatch: true });
+    const result = await reader.query();
+    expect(result.journalOwnerMismatch).toBe(true);
+    expect(result).not.toHaveProperty('notKept');
+    const other = createServerLogReader({ directory: createTempDir() });
+    expect(await other.query()).not.toHaveProperty('journalOwnerMismatch');
+    installServerLogSink({ directory });
+    expect(await reader.query()).not.toHaveProperty('journalOwnerMismatch');
+  });
+
   it('returns an honest empty result for a missing/empty log directory', async () => {
     const directory = join(createTempDir(), 'does-not-exist');
     const reader = createServerLogReader({ directory });

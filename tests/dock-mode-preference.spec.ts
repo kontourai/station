@@ -14,6 +14,11 @@ import {
   installE2EMockedStationConnection,
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
+import {
+  installMockOrchestrationSse,
+  seedActiveChats,
+  seedOrchestrationRoutes,
+} from './helpers/orchestration';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
 import {
   enableChatWorkspacePreview,
@@ -200,13 +205,22 @@ async function seedRoutes(page: import('@playwright/test').Page) {
 
 async function settleDock(page: Page) {
   const dock = page.locator('.chat-dock');
-  await expect(dock).toBeVisible();
+  // The page load has its own allowance.
+  await expect(dock).toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => document.fonts.ready);
   await dock.evaluate(async (element) => {
     await Promise.allSettled(
       element.getAnimations().map((animation) => animation.finished),
     );
   });
+}
+
+/** Closed, a computer's bottom dock is one button in the corner. */
+async function openClosedDock(page: Page) {
+  await settleDock(page);
+  await page.getByRole('button', { name: /^Show Chats/ }).click();
+  await expect(page.locator('.chat-dock__header')).toBeVisible();
+  await settleDock(page);
 }
 
 test.describe('Dock Mode Preference', () => {
@@ -220,27 +234,52 @@ test.describe('Dock Mode Preference', () => {
     await page.goto('/');
     await settleDock(page);
 
-    // The collapsed, empty bar offers the one New chat action, icon-only,
-    // and no second "Start a chat" wording (owner, 2026-10).
-    const collapsedNew = page
-      .locator('.chat-dock__header')
-      .getByRole('button', { name: 'New chat', exact: true });
-    await expect(collapsedNew).toHaveCount(1);
-    await expect(collapsedNew).toHaveClass(/new-chat-action--icon/);
-    await expect(
-      page.locator('.chat-dock__header').getByText('Start a chat'),
-    ).toHaveCount(0);
+    // Closed, it covers nothing of the page: one button that shows the chats.
+    // New chat is in the left panel.
+    await expect(page.locator('.chat-dock').getByRole('button')).toHaveCount(1);
+    await expect(page.locator('.chat-dock__header')).toHaveCount(0);
 
-    await page.locator('.chat-dock__header').click();
-    await settleDock(page);
+    // An empty dock opens on the New chat page, whose bar does not offer the
+    // page it is already on.
+    await openClosedDock(page);
     const legacyDock = page.locator('#chat-dock');
+    await expect(
+      legacyDock.getByRole('region', { name: 'New chat', exact: true }),
+    ).toBeVisible();
     const hideChats = legacyDock.getByRole('button', {
       name: /^Hide chats(?:,|$)/,
     });
-    if (await hideChats.isVisible()) await hideChats.click();
     const legacyNew = legacyDock
       .locator('.chat-dock__tab-actions')
       .getByRole('button', { name: 'New chat', exact: true });
+    await expect(legacyNew).toHaveCount(0);
+
+    // With a chat on screen the bar offers New chat again once the Chats
+    // list, which has its own, is closed.
+    await seedActiveChats(page, [
+      {
+        sessionId: 'session-1',
+        conversationId: 'conv-1',
+        agentSlug: 'dev-agent',
+        title: 'Dock sizing',
+        model: 'claude-sonnet',
+        provider: 'codex',
+        providerOptions: {},
+        projectSlug: 'dev',
+        projectName: 'Dev',
+        orchestrationSessionStarted: true,
+        inputHistory: [],
+        ephemeralMessages: [],
+      },
+    ]);
+    await installMockOrchestrationSse(page);
+    await seedOrchestrationRoutes(page);
+    await page.goto('/?dock=open&chat=conv-1');
+    await settleDock(page);
+    await expect(
+      legacyDock.getByRole('region', { name: 'New chat', exact: true }),
+    ).toHaveCount(0);
+    await hideChats.click();
     await expect(legacyNew).toHaveCount(1);
     const legacyMore = legacyDock.getByRole('button', {
       name: /^More dock actions/,
@@ -256,31 +295,197 @@ test.describe('Dock Mode Preference', () => {
       Math.max(...legacyHeights) - Math.min(...legacyHeights),
     ).toBeLessThanOrEqual(1);
 
+    // With Chat workspace on, an open panel's row ends in its menu and full
+    // size. New chat is in that menu; hidden, the bar draws it, once.
     await enableChatWorkspacePreview(page);
-    await page.goto('/?dock=open');
+    await page.goto('/?dock=open&chat=conv-1');
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
-    const more = dock.getByRole('button', { name: 'More', exact: true });
-    const hide = dock.getByRole('button', { name: 'Hide chat', exact: true });
+    const bar = dock.locator('.panel-header');
+    const more = bar.getByRole('button', { name: 'More', exact: true });
+    const fullSize = bar.getByRole('button', { name: 'Maximize', exact: true });
+    const barNew = bar.getByRole('button', { name: 'New chat', exact: true });
     await expect(more).toBeVisible();
-    await expect(hide).toBeVisible();
+    await expect(fullSize).toBeVisible();
+    await expect(bar.getByRole('button', { name: /^Hide/ })).toHaveCount(0);
+    await expect(barNew).toHaveCount(0);
 
     const boxes = await Promise.all(
-      [more, hide].map((button) => button.boundingBox()),
+      [more, fullSize].map((button) => button.boundingBox()),
     );
     for (const box of boxes) {
       expect(box!.width).toBeGreaterThanOrEqual(28);
       expect(box!.height).toBeGreaterThanOrEqual(28);
       expect(box!.height).toBeLessThanOrEqual(32);
     }
-    const heights = boxes.map((box) => box!.height);
-    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    expect(Math.abs(boxes[0]!.height - boxes[1]!.height)).toBeLessThanOrEqual(
+      1,
+    );
     await more.click();
-    const newChat = page.getByRole('menuitem', {
-      name: 'New chat',
+    await expect(
+      page.getByRole('menuitem', { name: 'New chat', exact: true }),
+    ).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    await page
+      .getByRole('button', { name: 'Bottom region', exact: true })
+      .click();
+    await expect(barNew).toHaveCount(1);
+    await expect(barNew).toBeVisible();
+    await expect(more).toHaveCount(0);
+    await expect(fullSize).toHaveCount(0);
+  });
+
+  test("the closed bottom panel's bar goes from its own menu and comes back in Settings", async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/?dock=open');
+    const dock = page.locator('#chat-dock');
+    const toggle = page.getByRole('button', {
+      name: 'Bottom region',
       exact: true,
     });
-    await expect(newChat).toHaveCount(1);
-    await expect(newChat).toBeVisible();
+    const bar = dock.locator('.panel-header');
+    await expect(bar).toBeVisible({ timeout: 20_000 });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar).toBeVisible();
+    const content = page.locator('.main-content');
+    const withBar = (await content.boundingBox())!.height;
+
+    await dock.getByRole('tab').click({ button: 'right' });
+    await page
+      .getByRole('menuitem', {
+        name: 'Hide this bar when the panel is closed',
+        exact: true,
+      })
+      .click();
+    const showChats = dock.getByRole('button', {
+      name: 'Show Chats',
+      exact: true,
+    });
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
+    // The page takes the room, and the button says where the panel is now.
+    expect((await content.boundingBox())!.height).toBeGreaterThan(withBar + 20);
+    await expect(page.getByText(/^The bottom panel opens here/)).toBeVisible();
+
+    await page.reload();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
+    await expect(page.getByText(/^The bottom panel opens here/)).toHaveCount(0);
+    await toggle.click();
+    await expect(bar).toBeVisible();
+    await toggle.click();
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
+
+    await page.goto('/settings?view=chat');
+    const setting = page.getByRole('switch', {
+      name: 'Show a bar for the closed bottom panel',
+      exact: true,
+    });
+    await expect(setting).toHaveAttribute('aria-checked', 'false');
+    await setting.click();
+    await expect(setting).toHaveAttribute('aria-checked', 'true');
+    await expect(bar).toBeVisible();
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  test('Escape from a tool in a side panel stays on the page', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev');
+    const toggle = page.getByRole('button', {
+      name: 'Right region',
+      exact: true,
+    });
+    const panel = page.locator('.app__main > [data-region="right"]');
+    // From the keyboard: the button keeps the focus, and has it again after.
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await panel.getByRole('button', { name: /^Changes/ }).click();
+    const tab = panel.getByRole('tab', { name: 'Changes', exact: true });
+    await tab.focus();
+    await page.keyboard.press('Escape');
+    await expect(tab).toBeFocused();
+    await expect(page).toHaveURL(/\/projects\/dev(\?|$)/);
+
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel).toBeHidden();
+    await expect(toggle).toBeFocused();
+    // On the page itself Escape still goes up a level.
+    await page.keyboard.press('Escape');
+    await expect(page).not.toHaveURL(/\/projects\/dev/);
+  });
+
+  test.describe('on a phone', () => {
+    test.use({
+      viewport: { width: 390, height: 844 },
+      hasTouch: true,
+      isMobile: true,
+    });
+
+    test('Files has rows a finger can hit, and its menu gives the focus back', async ({
+      page,
+    }) => {
+      await page.route('**/api/coding/files**', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [
+              { name: 'src', path: 'src', type: 'directory', children: [] },
+              { name: 'README.md', path: 'README.md', type: 'file' },
+            ],
+          },
+        }),
+      );
+      await page.route('**/api/projects', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: [{ ...TEST_PROJECTS[0], workingDirectory: '/workspace/dev' }],
+          },
+        }),
+      );
+      await page.route('**/api/projects/dev', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: { ...DEV_CONFIG, workingDirectory: '/workspace/dev' },
+          },
+        }),
+      );
+      await page.route('**/api/projects/dev/layouts/code', (route) =>
+        route.fulfill({
+          json: {
+            success: true,
+            data: {
+              ...CODING_LAYOUT,
+              config: { workingDirectory: '/workspace/dev' },
+            },
+          },
+        }),
+      );
+      await enableChatWorkspacePreview(page);
+      await page.goto('/projects/dev/files');
+      await page.getByRole('button', { name: 'Browse files' }).tap();
+      const rows = page.locator('button.file-tree-row');
+      await expect(rows).toHaveCount(2);
+      for (const row of await rows.all())
+        expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+      const readme = rows.filter({ hasText: 'README.md' });
+      await readme.focus();
+      await page.keyboard.press('Shift+F10');
+      await expect(page.getByRole('menu')).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+      await expect(readme).toBeFocused();
+    });
   });
 
   // The current inbox toggle contract unmounts the panel when closed and
@@ -493,17 +698,41 @@ test.describe('Dock Mode Preference', () => {
     await page.goto('/projects/dev/layouts/code');
     await settleDock(page);
 
-    // Cycle dock mode with keyboard shortcut
-    await page.keyboard.press('Meta+Shift+M');
-    await settleDock(page);
+    const dock = page.locator('.chat-dock');
+    await expect(dock).toHaveClass(/chat-dock--bottom/);
 
-    // URL should now contain dockSlotPlacement, cycled from the device setting.
-    const url = new URL(page.url());
-    expect(url.searchParams.has('dockSlotPlacement')).toBe(true);
+    // The old Coding address lands on the Project with the dock open and the
+    // cursor in New chat. Dock shortcuts do not run from a text box
+    // (`shouldIgnoreShortcut`), so leave it first.
+    const draft = dock.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await expect(draft).toBeFocused();
+    await draft.evaluate((element) => (element as HTMLElement).blur());
+
+    // Cycle dock mode with keyboard shortcut
+    await page.keyboard.press('ControlOrMeta+Shift+M');
+
+    // The dock moves, then the choice reaches the URL and this device's
+    // setting.
+    await expect(dock).toHaveClass(/chat-dock--left/);
+    await expect
+      .poll(() => new URL(page.url()).searchParams.get('dockSlotPlacement'))
+      .toBe('left');
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            JSON.parse(
+              localStorage.getItem('station-device-settings-v1') ?? '{}',
+            ).values?.dockSlotPlacement,
+        ),
+      )
+      .toBe('left');
 
     // archive#1989 keeps its documented Developer chord; the two global actions must
     // remain distinct instead of silently resolving by registration priority.
-    await page.keyboard.press('Meta+Shift+D');
+    await page.keyboard.press('ControlOrMeta+Shift+D');
     await expect.poll(() => new URL(page.url()).pathname).toBe('/developer');
   });
 
@@ -562,7 +791,7 @@ test.describe('Dock Mode Preference', () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.locator('.chat-dock__header').click();
+    await openClosedDock(page);
 
     await dragDockTo(page, 'left');
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--left/);
@@ -599,10 +828,10 @@ test.describe('Dock Mode Preference', () => {
   test('the placement menu opens within the window on a BOTTOM dock', async ({
     page,
   }) => {
-    // The configuration the defect lived in, and the default one. The handle
-    // is in the dock's header and a bottom dock IS the bottom of the viewport,
-    // so a menu anchored downward measured y=895 with a height of 102 in a
-    // 900px viewport — five pixels on screen.
+    // The default placement. The handle is in the dock's header. When a closed
+    // dock still had one, at the bottom of the viewport, a menu anchored
+    // downward measured y=895 with a height of 102 in a 900px viewport — five
+    // pixels on screen. A low dock can still put it there.
     //
     // `toBeVisible` cannot see this: Playwright calls a non-empty box with
     // visible CSS visible even when it sits off the bottom of the window, so
@@ -611,6 +840,7 @@ test.describe('Dock Mode Preference', () => {
     await page.goto('/');
     await settleDock(page);
     await expect(page.locator('.chat-dock')).toHaveClass(/chat-dock--bottom/);
+    await openClosedDock(page);
 
     await page.locator('.chat-dock__header').hover();
     await page.getByRole('button', { name: 'Move the dock' }).click();
@@ -635,7 +865,7 @@ test.describe('Dock Mode Preference', () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
-    await page.locator('.chat-dock__header').click();
+    await openClosedDock(page);
 
     const handle = page.getByRole('button', { name: 'Move the dock' });
     const box = await handle.boundingBox();
@@ -660,8 +890,7 @@ test.describe('Dock Mode Preference', () => {
     page,
   }) => {
     await page.goto('/');
-    await settleDock(page);
-    await page.locator('.chat-dock__header').click();
+    await openClosedDock(page);
     await page.locator('.chat-dock__header').hover();
     await page.getByRole('button', { name: 'Move the dock' }).click();
     await page

@@ -26,7 +26,7 @@ interface ForkSourceView {
 }
 
 export interface ForkFollowUp {
-  mode: 'regenerate' | 'edit';
+  mode: 'regenerate' | 'edit' | 'continue';
   text: string;
   attachments: FileAttachment[];
 }
@@ -187,6 +187,7 @@ export function useConversationBoundaryDialogs({
   };
   const [contextResetSource, setContextResetSource] = useState<{
     id: string;
+    returnFocusTarget?: HTMLElement | null;
   } | null>(null);
 
   const activeConversationId = activeSession?.conversationId ?? '';

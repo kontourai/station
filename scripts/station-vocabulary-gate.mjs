@@ -122,7 +122,13 @@ function isQualifiedVendorProfileFlag(file, line) {
   );
 }
 
+const ANY_RULE = new RegExp(
+  RULES.map((rule) => `(?:${rule.pattern.source})`).join('|'),
+  'i',
+);
+
 export function scanVocabularyContent(file, content) {
+  if (!ANY_RULE.test(content)) return [];
   const findings = [];
   const lines = content.split(/\r?\n/);
   for (const [index, line] of lines.entries()) {

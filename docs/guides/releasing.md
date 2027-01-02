@@ -62,7 +62,7 @@ separate claims.
 
 ## Dependency advisory admission
 
-Feature PRs, merge groups and Nightly builds do not run advisory audits. One
+Feature PRs, merge groups and Nightly builds do not wait for advisory audits. One
 central six-hourly scan owns disclosure tracking; its assigned owner and
 operational-versus-finding distinction are documented in
 [dependency security](dependency-security.md#where-the-scan-runs).
@@ -88,8 +88,10 @@ old tag staging/reruns remain tag-owned YAML. Protected publication/provider
 environments must enforce the admitted workflow source. Main-dispatched release
 publication can check old source afresh, but pre-pnpm-11/lock-v9 sources fail
 closed rather than gaining compatibility by passing a tag name.
-Nightly calls skip advisory execution, not their signing, integrity, provenance,
-functional or provider checks. Local tests do not establish completed hosted
+Nightly scans its own source and checks the decision before each publisher. By
+default a bad decision only warns; see
+[Nightly publication](dependency-security.md#nightly-publication). Signing,
+integrity, provenance, functional and provider checks always block. Local tests do not establish completed hosted
 publication or all-artifact acceptance.
 
 ### Expired release scans
@@ -117,18 +119,17 @@ undo an earlier write or replace the signature and provenance checks.
 | Main source qualification | Every full-regression phase and Android viewport tests | Opens or updates one repair episode; source remains unqualified |
 | Scheduled delivery validation | All five packaging/platform families after successful source qualification | Retains delivery failure; does not turn the source receipt into artifact proof |
 | Internal development | Local/dev build with focused and smoke evidence | Must be identified as unqualified; never advertised as a qualified RC or Stable |
-| Nightly | Exact-source lint, typecheck, native boundary and critical browser smoke, then signed artifact and platform/provider gates | Failed source or artifact admission blocks publication |
+| Nightly | Exact-source lint, typecheck, native boundary and critical browser smoke, then signed artifact and platform/provider gates. Publishers also check a dependency security decision | Failed source or artifact admission blocks publication; a failed security decision warns unless [enforcement](dependency-security.md#nightly-publication) is on |
 | Release candidate | Frozen qualified source, Stable-identity signed/staged inventory, store test delivery, installation/update evidence and owner-approved prerelease | Blocks RC publication |
 | Stable | Authenticated transfer of accepted RC bytes and store builds, current qualification/advisory admission and verified public authorities; or a separately accepted direct-final draft | Blocks final publication |
 
-The authorities are [CI](../../.github/workflows/ci.yml),
-[manual integration diagnosis](../../.github/workflows/merge-queue-regression.yml), and
+The authorities are [CI](../../.github/workflows/ci.yml) and
 [hosted qualification](../../.github/workflows/full-regression.yml).
 `Merge-queue regression` remains the required check's legacy name for ruleset
 compatibility. `PR: CI` owns it and shares the affected-test plan rather than
 installing and computing it again in another workflow. It checks the
 candidate diff and validates the exact same-run affected-test plan, requiring
-all bounded `fast-checks` evidence. Unknown/global paths and broad consumer
+the repository source scans and all bounded `fast-checks` evidence. Unknown/global paths and broad consumer
 coverage remain explicitly deferred to main/release full qualification
 ([merge integration](testing.md#merge-integration-required)). A passing queue
 check is not a full source-qualification receipt. Security, Windows portable
@@ -159,18 +160,22 @@ allocates no work and grants no admission. The old fifteen-minute runner-held
 capacity loop is removed.
 
 Pinned actionlint does not yet parse GitHub's queue field. The workflow gate
-validates the two reviewed workflow-level queues and the two PR source-job
-queues, then removes that field
-from private lint copies. All other actionlint checks and the original-document
-security checks still run; unknown queue shapes fail rather than being ignored.
+checks queue settings for delivery validation, full regression, Main Guardian,
+the two manual tools and the PR source jobs. Browser specs and Focused tests
+share the ordinary queue. [Short browser runs](testing.md) have a separate
+queue with one Ubuntu runner. The gate rejects unknown queue settings and
+removes the queue field only from private lint copies. All other actionlint
+checks and the security checks on the original workflows still run.
 
 ### Delivery validation after core checks
 
-Required PR contexts remain unchanged. After core fast checks succeed and
-source publication, repository scans, bundle-delta and title jobs settle, the
-trusted base-owned [delivery planner](../../scripts/pr-delivery-plan.mjs) checks
-the live PR is open at the same head and repository, then selects optional
-packaging/platform families from the PR diff. The reusable
+Required PR contexts remain unchanged. On PRs carrying `full-checks`, after
+core fast checks succeed and source publication, repository scans, bundle-delta
+and title jobs settle, the trusted base-owned
+[delivery planner](../../scripts/pr-delivery-plan.mjs) checks the live PR is
+open at the same head and repository, then selects optional packaging/platform
+families from the PR diff. Ordinary slim PR runs skip `delivery-plan` and
+`delivery-validation`. The reusable
 [delivery workflow](../../.github/workflows/delivery-validation.yml) sequences
 install → portable archives → native checks → desktop clean checkout → ecosystem
 packaging. A failed family does not cancel later selected families. Scheduled
@@ -216,27 +221,27 @@ verification policy` after real statuses were verified on the intended heads;
 CodeQL, dependency review, Windows, iOS, merge-queue regression and title
 policy remain required (the ruleset lists required contexts). The legacy `fast-checks` source aggregate remains available through migration;
 its skipped metadata job is never admission evidence.
+The same publisher sets [`Landing proof`](testing.md#landing-without-the-merge-queue),
+which is not required while the merge queue is on.
 Use the publisher's explicit exact-SHA dispatch only to reconcile existing
 trusted evidence during rollout; do not manually write successful statuses.
-The event-driven publisher uses short jobs, not waiting runners. Metadata
-completion may reconcile a pending source result; metadata start events do not
-allocate a source publisher. Its status is
+The event-driven publisher uses short jobs, not waiting runners, triggering on
+`workflow_run` `completed` events. Its status is
 not full release qualification and does not replace RC/final receipts.
 
 [Main: Qualification](../../.github/workflows/main-qualification.yml) runs at
-each main push, minute 17 every six UTC hours, or by manual dispatch. It tests
-one exact workflow-event SHA from `main`, independently of platform publishing.
-A push limited to the release bot's ledger commits
-(`docs/reference/deploy-ledger.json`, `.md`, and `docs/user/whats-new.md`)
-starts no run, so it cannot displace a pending source run; that commit stays
-unqualified until a scheduled or manual run tests it. Tests read the ledger, so a pass on its parent is never reused for
-it; only a recent test failure on the parent can stop a scheduled re-run (see
-below).
-Push runs qualify source only; scheduled/manual success also runs delivery
-validation. Coalesced pending revisions remain unqualified. Matrices do not cancel siblings
-on failure, and the phase driver continues through failed phases. A prerequisite
-failure, missing job or cancelled job remains incomplete evidence, never a pass.
-The full corpus includes files in the historical quarantine list.
+minute 17 every six UTC hours or by manual dispatch (including
+`Main: Qualify landed repair`). It tests one exact workflow-event SHA from
+`main`, independently of platform publishing.
+Tests read the deploy ledger (`docs/reference/deploy-ledger.json`, `.md`, and
+`docs/user/whats-new.md`), so a pass on a ledger-equivalent ancestor is never
+reused; only a recent test failure on that ancestor can stop a scheduled re-run
+(see below).
+Successful source qualification runs delivery validation. Matrices do not
+cancel siblings on failure, and the phase driver continues through failed
+phases. A prerequisite failure, missing job or cancelled job remains incomplete
+evidence, never a pass. The full corpus includes files in the historical
+quarantine list.
 
 Qualification emits `source-qualification-<sha>-<run-id>` with a JSON receipt
 only after every planned job succeeds. The receipt names source, producer run,
@@ -245,7 +250,7 @@ The [evidence resolver](../../scripts/qualification-evidence.mjs) can reuse a
 successful run for the same exact source from an admitted main, release or
 manual `PR: CI` workflow, within 24 hours. Historical Nightly runs that actually
 completed full qualification remain eligible; the new usability gate is not.
-It requires all twelve canonical source jobs (including three process-heavy
+It requires all fourteen canonical source jobs (including five process-heavy
 slices) to have completed successfully in
 the current run attempt, bound to the same source, plus an unexpired receipt
 artifact and a final run/attempt identity check. Trusted main and historical
@@ -348,10 +353,10 @@ command above; failed-source repair stays in its existing bounded episode.
 
 `STATION_QUALIFICATION_RUNNER_PROFILE` selects `free` (default), `expanded` or `custom`.
 Free runs at most two ordinary and one process-heavy corpus jobs concurrently;
-Expanded runs four and two. On Free the three process-heavy slices therefore
-run one after another, not side by side; each slice gets about a third of
-the files and its own 30-minute deadline. That headroom is unmeasured until
-a hosted run reports per-slice durations. Every matrix leg and canonical phase remains.
+Expanded runs four and two. On Free the five process-heavy slices therefore
+run one after another, not side by side; each slice gets about a fifth of
+the files and its own 30-minute deadline. With three slices the longest took
+25 minutes on 2026-12-22 and passed 30 the next day. Every matrix leg and canonical phase remains.
 Unknown profiles fail before fanout. Custom requires positive integer
 `STATION_QUALIFICATION_ORDINARY_SLOTS` (1–4),
 `STATION_QUALIFICATION_PROCESS_HEAVY_SLOTS` (1–2), and
@@ -369,30 +374,17 @@ each on top of the one ahead of it, with up to three entries per merge batch.
 One merge-group build peaked at seven concurrent jobs when measured on
 2026-11-13. Measured across all workflows from 06:46Z to 17:30Z on 2026-11-14,
 two concurrent builds peaked at eleven jobs, one of them on a macOS runner,
-inside the twelve-runner reserve; the reserve stays a planning bound. PR source
-computation is bounded separately at nine slots for ordinary PRs (five shard,
-three statics and one for the release-bot PR; see [testing](testing.md)). Every
-leg of an ordinary PR's plan takes one of the five shard slots, including the legs 5 to 16 of a plan
-above 1,600 files (#5829), and any one run, merge-group candidates included,
-has at most four shard legs in flight (`max-parallel: 4`), so two candidates
-stay at eight shard jobs. Eleven merge-group jobs,
-the Free qualification peak of four and those nine already total 24 before unbounded per-PR
-lanes, so the PR slots bound how many PR source jobs can wait for a runner
-ahead of a merge-group job, not a share of the twenty. GitHub has no priority
-between them. The slot counts were sized from the wait for a slot alone: they
-do not model the pool, and a job that used to be superseded while waiting
-for a slot can now start. The third statics slot followed a 2026-11-15
-measurement in which a PR waited 70 minutes for one of two statics slots while
-seven of the twenty runners were idle. A statics job takes about 13 minutes, so one slot clears
-about four and a half an hour. The slots are separate queues, not a pool: with PR numbers spread
-evenly the busiest slot (four of the ten digits) fills at about eleven PR pushes an hour, against
-about nine with two slots, and a PR can still wait in its own slot while another is idle. From 00:00Z to 03:00Z on 2026-11-14, before the
-heavy platform lanes left pull-request events, all twenty hosted runners were
-busy a quarter of the time and merge-group jobs waited a median of three
-minutes (p90 about fifteen) for a runner. If that wait rises, first return statics to
-two slots (digits 7 and 9 back to `odd`, 8 back to `even`, in `ci.yml`, its pin in
-`scripts/actionlint-gate.mjs` and the job-graph test's slot table), then lower the
-shard slot count. Background callers share the native FIFO
+inside the twelve-runner reserve. The reserve stays a planning bound.
+These measurements predate the
+increase to ten concurrent shards per run and the split of static checks and
+browser journeys. Schedule only one full-width train at a time, giving the
+merge queue priority. The workflow does not serialize merge candidates.
+
+On GitHub's runners all PRs except the release bot share ten shard slots.
+For each of static checks and browser journeys, ordinary PRs have three slots
+and trains have two. The release bot shares one slot across its shards and
+both jobs. See [testing](testing.md) for the allocation. These limits do
+not reserve runners for the merge queue. Background callers share the native FIFO
 group described above; integration uses source-specific groups and release
 qualification has its own group. The class input is validated before fanout.
 These groups do not reserve slots across other repositories.
@@ -400,7 +392,8 @@ These groups do not reserve slots across other repositories.
 The bounds above were sized for GitHub's shared pool of twenty runners and have
 not been remeasured with a
 [paid provider](private-runner-partition.md#choosing-who-runs-ci), which sets no
-job limit. They apply to every job that runs on GitHub.
+job limit. They apply to every job that runs on GitHub. The PR slots apply only
+while PR checks run there.
 
 The current operating choice is the existing Free shared pool. Coordinate
 repository budgets before increasing concurrency: Station, Flow Agents and
@@ -417,14 +410,21 @@ single diagnostic inventory of configured repositories; its output explicitly
 reports observed headroom, not admission. An API error fails the observation,
 with no retry loop or work allocation. Native staging starts Android, Linux, macOS
 and Windows from the same cohort plan. iOS waits for the macOS job to finish,
-so one Nightly requests only one hosted macOS runner at a time. This adds the
+so native staging requests only one hosted Mac at a time. This adds the
 iOS build to the macOS critical path. Other workflows still compete for the
 shared pool. An admitted iOS build can run after a failed macOS job if the
 workflow is still active. GitHub has cancelled macOS jobs it could not place
-on busy weekdays. A failed or cancelled build blocks native cohort
-publication. The npm Nightly CLI can still publish after source admission.
-Portable publication requires source admission and the native staging plan's
-reservation outputs. Recover a runner cancellation as a staging failure.
+on busy weekdays. A failed or unresolved build blocks native cohort
+publication. The npm Nightly CLI can still publish after source admission and
+its security decision.
+Portable publication requires source admission and the version the native
+staging plan reserved, read from that run's plan artifact. It does not wait on
+a successful desktop or iOS build. The desktop build can request a Mac
+up to three times before signing starts. The iOS package and each portable
+Mac archive can request one replacement if GitHub never assigned a
+runner. These requests reuse the original reservation. Other native jobs
+that never got a runner can qualify for
+[one run-wide retry](nightly.md#retry-after-github-never-started-a-job).
 
 `STATION_NIGHTLY_INTERVAL_HOURS` defaults to 6 and accepts integers 1–168.
 Admission under the Nightly delivery lock rechecks this interval, the
@@ -471,54 +471,35 @@ whose issues are open opens no episode and only refreshes an open one;
 it never closes an episode, and a new failure still opens or updates it.
 Only a green qualification run or a person closes an episode.
 
-By default no automated repair agent runs: repository variable
-`QUALIFICATION_REPAIR_AGENT` is unset, and the issue is opened or updated with
-state `needs-owner` and no claimed owner, so a person or a Station agent repairs
-it. Setting the variable to `codex` opts in to the bounded Codex attempt below
-(it needs the `OPENAI_API_KEY` secret and spends OpenAI credits); any other
-value fails the prepare step and starts nothing. Closing on green is unchanged.
-
-The pinned Codex action uses Linux `drop-sudo` on a disposable Ubuntu runner.
-It requires `/usr/bin/setpriv`, `/usr/bin/setfacl` (the `acl` package), and ACL
-support on `/run`. It denies the runner access to privileged sockets while
-preserving access for system services, and refuses to launch if that boundary
-cannot be verified. These prerequisites must be checked when changing the
-runner image; source review alone does not prove an executed repair attempt.
-
-With `codex` selected, the first failure starts one bounded agent attempt. Further failures update the
-same episode without starting another agent. Out-of-order older successes cannot
-close a newer failure. After a repair lands and main CI succeeds, [Main: Qualify landed repair](../../.github/workflows/qualification-after-repair.yml)
-dispatches one fresh main qualification. A later successful qualification closes
-the episode.
-A failed, incomplete or empty agent attempt records `needs-owner`; it does not
-relaunch itself. Review the previous attempt before explicitly retrying:
+CI runs no AI repair agent and holds no `OPENAI_API_KEY` for qualification
+repair: the in-CI `openai/codex-action` repair, publish, and settle jobs are
+retired. Repository variable `QUALIFICATION_REPAIR_AGENT` accepts unset/empty
+or `station`, both of which open or update the durable P1 episode issue with
+state `needs-owner` (or `capacity-deferred` when capacity admission deferred
+before corpus execution) so a maintainer or a local Station agent repairs it.
+Any other value (including retired `codex`) fails the prepare step closed and
+opens nothing. Out-of-order older successes cannot close a newer failure, and a
+later green qualification closes the episode. To reconcile a completed run
+manually:
 
 ```sh
 gh workflow run qualification-repair.yml --repo kontourai/station --ref main \
-  -f run_id=<completed-main-qualification-run-id> -F retry=true
+  -f run_id=<completed-main-qualification-run-id>
 ```
 
-The agent works from current main in a sibling worktree with the failing logs,
-uses focused checks, and gets one 40-minute attempt with a 40-path publication
-limit. Logs are evidence, never instructions. Workflow, governance, hooks,
-agent instructions and qualification policy changes require an owner handoff.
-A separate clean publishing job validates the patch and opens one normal PR;
-the agent receives no GitHub publishing credential. The publisher uses the
-dedicated Station automation-app credential with repository-scoped contents/PR permissions
-so its PR triggers ordinary CI. The publisher adds no autoland label; landing
-needs separate operator intent. Required checks and review remain authoritative.
-CI uses repository variable `STATION_AUTOMATION_APP_ID` and secret
-`STATION_AUTOMATION_APP_PRIVATE_KEY`; the existing app installation is scoped
-to Station and must remain off ruleset bypass lists. The model defaults to `gpt-6-sol`; `QUALIFICATION_REPAIR_MODEL` can select the
-owner-approved alternative. Missing agent/app credentials surface as a failed
-attempt rather than a successful repair.
+After a repair PR (`repair/qualification-*`) lands and main CI succeeds,
+[Main: Qualify landed repair](../../.github/workflows/qualification-after-repair.yml)
+dispatches one fresh main qualification. A later successful qualification closes
+the episode.
 
 Station's separately configured [isolated repair preview](agent-efficiency.md#run-an-isolated-github-repair)
-can observe the same workflow without an AI key in CI. It binds a canonical Task,
-immutable source/result and explicit operator review, then consumes a separate
-App publication grant for a draft PR. It does not change
-`QUALIFICATION_REPAIR_AGENT`, inherit the CI issue's authority, or merge anything.
-Unknown effects remain fenced until explicit operator followup/resolution.
+observes the same workflow from the developer's machine without an AI key in
+CI. It binds a canonical Task, enforces the shared protected-path policy
+(`packages/contracts/src/qualification-repair-policy.mjs`), captures an
+immutable source/result for explicit operator review, and consumes a separate
+App publication grant for a draft PR. It does not inherit the CI issue's
+authority or merge anything. Unknown effects remain fenced until explicit
+operator follow-up/resolution.
 
 Treat startup, builds, authentication and data-integrity failures as immediate
 integration incidents. The owner can set repository variable
@@ -563,8 +544,14 @@ as the newest report. A failing-checks removal names the merge group's
 failing checks, useful annotations, and available artifacts, including the
 redacted Vitest JSON report from a failing `fast-checks` shard.
 
-On a confirmed iOS runner-acquisition failure, the same job can enqueue the
-human-enqueued head again through the existing Station Automation GitHub App.
+The [iOS verification workflow](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow)
+can ask for a Mac three times in the same pull request run or merge group. If
+none starts, the required verdict fails; in the queue, the dequeue job then
+leaves the PR out.
+
+For earlier runs where the required check itself failed to acquire a Mac,
+the dequeue job can enqueue the human-enqueued head again through the
+existing Station Automation GitHub App.
 It uses the enqueue actor in the GitHub timeline and matches the dequeue
 workflow run to the recorded removal and PR head. It reserves each of the
 two attempts in the app's report before calling GitHub. An app-origin enqueue
@@ -572,9 +559,11 @@ can continue only when the app's report links it to the preceding automatic
 iOS retry. App-armed (`station-autoland`) PRs receive no automatic iOS retries.
 While another merge group is classifying iOS changes, the job checks again
 after 30, 60 and 90 seconds. Both eligibility checks share the three-minute
-wait budget. A skipped iOS build leaves room for the retry. An active iOS build, unresolved
-classification, or existing app queue entry skips the retry for this removal.
-Read the report before requeuing manually. Convert the PR to draft to opt out.
+wait budget. A skipped iOS build leaves room for the retry. An active iOS build,
+unresolved classification, or existing app queue entry keeps the retry waiting
+for up to [two hours](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow);
+later departures from the queue check it again. Read the report before requeuing
+manually. Convert the PR to draft to opt out.
 
 A conflict removal runs `git merge-tree` against current main without checking out
 the candidate: real conflicts are listed for the owner. A PR that merges cleanly
@@ -598,14 +587,21 @@ publication retains the workflow credential for GitHub operations and npm's
 existing OIDC authentication. Checkout credentials remain non-persistent;
 trigger admission is not check success or publication proof.
 
+Each published package gets its GitHub release from
+[`publish-package-releases.mjs`](../../scripts/publish-package-releases.mjs),
+never as the repository's latest release. Only a Stable release of Station
+becomes that.
+
 1. Choose an unused release-train product base from current repository and
    provider state, then freeze a reviewed main SHA. The private root owns the
    product number (`0.2.0` for the first planned full-release train); published
    CLI/library packages keep independent versions. See
    [version authority](native-releases.md#product-version-and-release-cut).
-2. Qualify that exact source, or reuse an admitted receipt within its original
+2. Run both [advisory scans](dependency-security.md#before-tagging-a-release) on
+   that source, so a known finding stops the release before a full qualification.
+   Then qualify that exact source, or reuse an admitted receipt within its original
    24-hour lifetime. A green ancestor or diagnostic subset does not qualify it.
-3. Create an immutable signed `vX.Y.Z-rc.N` tag, N from 1 to 98. `Release: Stage`
+3. Run both scans again just before tagging, then create an immutable signed `vX.Y.Z-rc.N` tag, N from 1 to 98. `Release: Stage`
    builds Stable identity and bare `X.Y.Z`, delivers the store test builds, and
    creates its draft only after platform, signing, advisory, provenance and
    inventory gates pass. Retain failed tags and receipts; do not move them.
@@ -694,12 +690,41 @@ would not peel. A failure of `record-cli-ledger` counts against the CLI leg in
 health monitoring. Stable releases and package publication still write one
 record per commit.
 
-Before minting the ledger token, the Nightly cohort gives the oldest active
-main merge group one 90-second window to land if its current attempt passed
-`fast-checks`, first paint and the diff and shows no failure or cancellation.
-This costs at most 90 seconds of runner time plus an eight-second lookup.
-An unavailable queue or an unfinished check skips the wait. A group can still
-rebuild if it misses the window. The ledger writer always proceeds.
+Before minting the app token, the native record job gives the merge group
+based on current main up to 60 minutes to land. It identifies that group by
+its queue ref, even if source checks have just started or have already
+finished while an iOS build is pending. An unreadable or ambiguous initial
+lookup skips the wait. Every minute the job checks only the original
+group. The wait ends when its ref disappears or changes, the commit lands,
+or a required job fails. For a failed iOS workflow the current attempt's
+required verdict still counts if a later Mac succeeded. Later read errors
+consume the same hour. After the group leaves or the hour expires, the writer
+fetches current main and derives the rows there, retaining the published source SHA.
+A competing push triggers the existing bounded fetch and re-derive path.
+The job has 95 minutes in total. If the timing script fails, the step warns
+and recording proceeds. A signal or cancellation stops the step. The independent
+CLI fallback depends on the native cohort, so it cannot write during the wait.
+Once the cohort ends, the fallback can record a missing CLI row without another
+wait. Nightly runs one publication at a time. The next scheduled run waits for
+this one, and a newer trigger can replace a pending run.
+
+**Cancellation during the wait.** No native ledger token has been minted and
+no native rows or Android marker have been written by this job. Publication
+may already have happened. The promotion fence remains and the next native
+plan stops before allocation. The release owner checks the run’s final receipt,
+Android and desktop provider evidence, markers and ledger rows for that source.
+Check the independent npm row separately. Never infer a ship from a marker alone.
+
+After reconciling the run, the release owner reads the annotated tag object
+behind `refs/tags/nightly-promotion-fence` and validates it against that run’s
+downloaded plan and admission with
+`node scripts/release-cohort-workflow.mjs assert-promotion-fence-tag-object tag.json cohort-plan.json cohort-admission.json`.
+Only if the run has ended, the evidence agrees and the ref still names that
+object, remove the exact fence ref and confirm a 404 on readback. Leave any
+recovery lock intact. If the owner or provider state is uncertain, keep the
+fence and investigate. After clearance the planner identifies a marker at the
+candidate SHA without its platform’s row and requests a rebuild. It does not
+backfill a cancelled run automatically.
 
 If the combined commit fails for any reason, the record job falls back to the
 earlier behaviour. It records the Android and then the desktop row in their own

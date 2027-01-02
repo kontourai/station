@@ -1,0 +1,87 @@
+{
+  "revision": "c7a275608c7c522e1e47f55ebaf75e72a89c5362",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the public summary paragraph against e2e-public-failures.mjs: a suite that stops before its first test is named as red, and its log is not copied. The rest of the guide is unchanged by this branch.","inputs":["docs/guides/testing.md","tests/first-run-live.spec.ts","tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The weekly run now also checks a clean first start; the added words match the new step in daily-driver.yml.","inputs":["docs/strategy/daily-driver-qualification.md",".github/workflows/daily-driver.yml","tests/first-run-live.spec.ts","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The guide gained one sentence: a suite that stops before its first test is named as red in the public summary. Compared with collectPublicFailures and its test. The citing pages link other sections, whose anchors and statements are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"One step was added, a clean first start through starter-clean-install. The page names it; its other statements about the workflow are unchanged.","inputs":[".github/workflows/daily-driver.yml"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The settings test now scrolls the dialog's body and the hover contrast uses the shared helper. What the page says about chat settings and task notices is unchanged.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-cancelled.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The test's Station home now gets its schema mark before the CLI uses it. No step, screen or statement changed, so the pages and the captures stay valid.","inputs":["tests/operator-sessions.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"Two waits are longer. No step or screen changed, so the page and the captures stay valid.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"Two waits are longer. No step or screen changed, so the page and the captures stay valid.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"Two waits are longer. No step or screen changed, so the page and the captures stay valid.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"Two waits are longer. No step or screen changed, so the page and the captures stay valid.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Two waits are longer. No step or screen changed, so the page and the captures stay valid.","inputs":["tests/child-transcript-chat.spec.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The test drags over the cited words line by line when they wrap. What the page says about quoting is unchanged.","inputs":["tests/answer-quoting.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The test looks for the first reply inside the chat. The first run it covers, and the command to run it, are unchanged.","inputs":["tests/first-run-live.spec.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The test looks for the first reply inside the chat. The first run it covers, and the command to run it, are unchanged.","inputs":["tests/first-run-live.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The test looks for the first reply inside the chat. The first run it covers, and the command to run it, are unchanged.","inputs":["tests/first-run-live.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the test's stand-ins were completed so that its page builds again. The Work map steps the page describes still pass.","inputs":["tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Loading earlier messages no longer jumps to the end of the room. The page says where Load earlier messages is and that a person can go back to the latest; both hold.","inputs":["src-ui/src/components/room/RoomConversation.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Two outdated steps follow today's screens. The coverage the matrix names for it is unchanged.","inputs":["tests/default-agent-workflow.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec follows today's Project views. The coverage the matrix names for it is unchanged.","inputs":["tests/project-architecture.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec presses the search shortcut of the platform it runs on. Coverage and the page's statements are unchanged.","inputs":["tests/registry.spec.ts"]},
+
+    {"path":"docs/user/skills.md","note":"The spec presses the search shortcut of the platform it runs on. Coverage and the page's statements are unchanged.","inputs":["tests/registry.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec opens the dock through the shared helper and now also proves that a chat started at Home comes back after the dock was closed, on desktop and phone. The coverage named for Home still holds.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The spec opens the dock through the shared helper and now also proves that a chat started at Home comes back after the dock was closed, on desktop and phone. The coverage named for Home still holds.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The spec follows today's words and shortcuts. The coverage the matrix names for it is unchanged.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"A test was added that puts a Terminal and a Browser into the plugin's stack through Add pane. The fixture and what its page says are unchanged.","inputs":["tests/layout-stack-parity.spec.ts"]}
+  ]
+}

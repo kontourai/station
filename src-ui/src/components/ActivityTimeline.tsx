@@ -7,6 +7,7 @@ import {
   useShowEstimatedCosts,
 } from '../lib/cost-formatting';
 import './ActivityTimeline.css';
+import { DateField } from './DateField';
 import { describeReadFailure, ErrorState, SkeletonBlock } from './state';
 import { describeDailyHistoryGap } from './usage-stats/period';
 import { legacyCostEstimate } from './usage-stats/utils';
@@ -131,9 +132,8 @@ export function ActivityTimeline() {
         <label className="timeline-label" htmlFor="timeline-from-date">
           From:
         </label>
-        <input
+        <DateField
           id="timeline-from-date"
-          type="date"
           value={fromDate}
           onChange={(e) => setFromDate(e.target.value)}
           className="timeline-date-input"
@@ -141,9 +141,8 @@ export function ActivityTimeline() {
         <label className="timeline-label" htmlFor="timeline-to-date">
           To:
         </label>
-        <input
+        <DateField
           id="timeline-to-date"
-          type="date"
           value={toDate}
           onChange={(e) => setToDate(e.target.value)}
           className="timeline-date-input"

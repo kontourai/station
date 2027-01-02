@@ -1,0 +1,47 @@
+{
+  "revision": "1616f629ec381ea86e62ec407a9c42c0f70f47d8",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":[".veritas/README.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/development.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/development.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Bucket membership and counts are unchanged: the Inbox spec stays in extended, and only the pull request lane may add it when its files change.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/__tests__/e2e-manifest.test.ts","scripts/run-e2e-suite.mjs","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The manifest and runner gained a list of specs that the pull request lane adds when their files change. The suites, commands and specs this page cites are unchanged.","inputs":["docs/plans/multiplayer-validation.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The manifest and runner gained a list of specs that the pull request lane adds when their files change. The suites, commands and specs this page cites are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"ci.yml gained one environment value for the browser smoke step. No job, trigger, permission, runner, timeout or command this page describes changed.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The manifest and runner gained a list of specs that the pull request lane adds when their files change. The suites, commands and specs this page cites are unchanged.","inputs":["docs/strategy/daily-driver-qualification.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Describes the Inbox spec run on changed files: checked the file list, the fallback when the change is unknown, the renamed-file refusal and the extended suite against the manifest and runner.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/__tests__/e2e-manifest.test.ts","scripts/critical-browser-reporter.mjs","scripts/run-e2e-suite.mjs","tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/user/getting-started.md","note":"One notification browser case was split in two with the same checks; no step or label this page describes changed.","inputs":["docs/user/getting-started.md","tests/notifications-attention.spec.ts"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The manifest and runner gained a list of specs that the pull request lane adds when their files change. The suites, commands and specs this page cites are unchanged.","inputs":["tests/fixtures/layout-stack-parity/README.md","tests/e2e-manifest.mjs"]}
+  ]
+}

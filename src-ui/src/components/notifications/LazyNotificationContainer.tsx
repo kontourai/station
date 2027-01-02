@@ -1,49 +1,67 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
-import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
-import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
+import { useOwnFailure } from '../../hooks/useOwnFailure';
+import { retryableUiChunk } from '../../lib/retryableUiChunk';
+import {
+  LazyBoundary,
+  LazyBoundaryError,
+  type PartAction,
+} from '../LazyBoundary';
 import './LazyNotificationContainer.css';
 
-// The toast stack and its approval choices draw only once something is in the
-// store, and the store itself is eager (`ToastContext`), so nothing raised
+// The toast stack draws only once something it shows is in the store, and the store itself is eager (`ToastContext`), so nothing raised
 // before this chunk arrives is lost. Keeping the stack out of the entry bundle
 // holds the first-paint budget (`scripts/ui-bundle-budget.json`).
-const loadNotificationContainer = () =>
-  import('./NotificationContainer').then((module) => ({
-    default: module.ConnectedNotificationContainer,
-  }));
+const stack = retryableUiChunk(
+  () => import('./NotificationContainer'),
+  () => true,
+);
 
-const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
+function loadNotificationContainer() {
+  stack.resetFailure();
+  return stack.load();
+}
 
 export function LazyNotificationContainer() {
   const history = useNotificationHistory();
-  // A chat can ask for the queue while the stack is loading or awaiting Retry.
-  const [openRequest, setOpenRequest] = useState(0);
-  useEffect(() => {
-    const open = () => setOpenRequest((request) => request + 1);
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-    return () => window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-  }, []);
   // Stay mounted after the first notice so the last dismissal can animate
   // and return keyboard focus even when the store is empty.
   const [started, setStarted] = useState(false);
+  const newest = history
+    .filter((item) => !item.dismissed && item.type !== 'tool-approval')
+    .at(-1)?.id;
   if (!started) {
-    if (!history.some((item) => !item.dismissed)) return null;
+    if (!newest) return null;
     setStarted(true);
   }
   return (
     <LazyBoundary
       load={loadNotificationContainer}
       pending={null}
-      componentProps={{ openRequest }}
-      surface={NOTIFICATIONS_SURFACE}
-      // Where the stack would stand, named for what failed. Retry imports
-      // again, and the notices that waited in the eager store draw once.
-      unavailable={(retry) => (
-        <div className="notification-container-unavailable">
-          <LazyBoundaryError onRetry={retry} surface={NOTIFICATIONS_SURFACE} />
-        </div>
+      componentProps={{}}
+      unavailable={(action) => (
+        <NotificationsUnavailable newest={newest} action={action} />
       )}
+    />
+  );
+}
+
+/** Close lasts until there is another notice to show. */
+function NotificationsUnavailable({
+  newest = '',
+  action,
+}: {
+  newest?: string;
+  action: PartAction;
+}) {
+  const [closedAt, setClosedAt] = useState<string>();
+  const own = useOwnFailure(true);
+  if (closedAt === newest || !own) return null;
+  return (
+    <LazyBoundaryError
+      action={action}
+      onClose={() => setClosedAt(newest)}
+      surface={{ id: 'notifications', label: 'notifications' }}
     />
   );
 }

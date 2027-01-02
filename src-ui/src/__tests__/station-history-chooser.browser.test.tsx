@@ -13,10 +13,11 @@ const fixture = `
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
   import {useConnections} from '@kontourai/station-connect';
   import {ApiBaseProvider} from './src-ui/src/contexts/ApiBaseContext';
+  import {StationConnectionsProvider} from './src-ui/src/connections/StationConnectionsContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   import {NavigationProvider, navigationStore} from './src-ui/src/contexts/NavigationContext';
   import {activeChatsStore} from './src-ui/src/contexts/active-chats-store';
-  import {ConversationHistory} from './src-ui/src/components/chat/ConversationHistory';
+  import {useChatListSources} from './src-ui/src/components/chat-dock/useChatListSources';
   import {useChatDockActiveChatSync} from './src-ui/src/components/chat-dock/useChatDockActiveChatSync';
   const client = new QueryClient({defaultOptions:{queries:{retry:false}}});
   window.cached = (title) => client.getQueryCache().getAll().some(q =>
@@ -31,6 +32,10 @@ const fixture = `
     ...window.targets.map(id=>({id,name:id,url:'https://studio.test',environmentId:'studio',
       credentialRef:{credentialVersion:1,kind:'connection',id}}))
   ]));
+  function Sources(){
+    const sources = useChatListSources({open:true, onOpenSession:()=>{}});
+    return <>{sources.actions.map(a=><button key={a.key} type="button" onClick={a.onSelect}>{a.label}</button>)}{sources.dialog}</>;
+  }
   function History(){
     const api = useConnections();
     window.api = api;
@@ -66,15 +71,12 @@ const fixture = `
     });
     if(!mounted) return null;
     return <div style={{height:560,display:'flex',maxWidth:700}}><div className="chat-dock__content-area">
-      <ConversationHistory sessions={[]} activeSessionId={null}
-        agents={[{slug:'assistant',name:'Assistant'}]} projects={[]} projectScope={project?{slug:'demo',name:'Demo'}:null}
-        onTitleUpdate={()=>{}} onDelete={()=>{}} onSelect={()=>{}}
-        onOpenConversation={()=>{}} onClose={()=>showHistory(false)} />
+      {project ? 'Demo' : <Sources />}
     </div></div>;
   }
   createRoot(document.getElementById('root')).render(<ApiBaseProvider>
     <QueryClientProvider client={client}><NavigationProvider><ToastProvider>
-      <History />
+      <StationConnectionsProvider><History /></StationConnectionsProvider>
     </ToastProvider></NavigationProvider></QueryClientProvider>
   </ApiBaseProvider>);
 `;
@@ -129,7 +131,12 @@ test('Global History browses only the chosen sign-in and guards the switch befor
           });
         if (url.pathname === '/api/conversations') {
           reads.push(`${url.host} ${profile}`);
-          if (principal === 'empty') return ok({ items: [], hasMore: false });
+          if (principal === 'empty')
+            return ok({
+              items: [],
+              hasMore: false,
+              fileHistoryAvailable: false,
+            });
           const chat = {
             id: 'shared-id',
             source: 'runtime',
@@ -143,6 +150,16 @@ test('Global History browses only the chosen sign-in and guards the switch befor
             updatedAt: '2026-12-12T09:00:00.000Z',
             environmentId: 'studio',
           };
+          if (url.searchParams.get('cursor') === 'older')
+            return ok({
+              items: [{ ...chat, id: 'older-chat', title: 'Earlier review' }],
+              hasMore: false,
+              fileHistoryAvailable: true,
+            });
+          const more =
+            url.searchParams.get('source') === 'runtime' &&
+            principal === 'original' &&
+            profile === 'Studio';
           return ok({
             items: [
               chat,
@@ -154,7 +171,9 @@ test('Global History browses only the chosen sign-in and guards the switch befor
               },
               { ...chat, id: 'store', title: 'File history', source: 'store' },
             ],
-            hasMore: false,
+            hasMore: more,
+            nextCursor: more ? 'older' : undefined,
+            fileHistoryAvailable: true,
           });
         }
         if (url.pathname === '/api/conversations/shared-id') {
@@ -174,7 +193,13 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     const select = page.getByRole('combobox', { name: 'Station' });
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
-    const dialog = page.getByRole('dialog');
+    // The chosen Station's chats open over the choice.
+    const dialog = page.getByRole('dialog').last();
+    // Only the choice is left when the chosen Station's chats close.
+    const onlyTheChoice = async () => {
+      await expectBrowser(page.getByRole('dialog')).toHaveCount(1);
+      await expectBrowser(select).toBeVisible();
+    };
     const choose = async (index: number) =>
       select.selectOption(
         await page.evaluate<string>(`window.targets[${index}]`),
@@ -186,6 +211,7 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await page.evaluate('window.rememberProject()');
     await page.evaluate('window.makeDraft()');
     await page.evaluate('window.changeProject(false)');
+    await button('Chats on another Station…').click();
     await expectBrowser(select).toBeVisible();
     expect(reads).toEqual([]);
     await choose(0);
@@ -196,7 +222,12 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await button('Close Station history').focus();
     await page.keyboard.press('Tab');
     await expectBrowser(button('Release notes')).toBeFocused();
-    for (const width of [390, 1440]) {
+    await button('Older chats').click();
+    await expectBrowser(button('Earlier review')).toBeVisible();
+    await expectBrowser(button('Release notes')).toBeVisible();
+    await expectBrowser(button('Older chats')).toHaveCount(0);
+    expect(reads).toEqual(['studio.test Studio', 'studio.test Studio']);
+    for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ['light', 'dark']) {
         await page.evaluate((value) => {
@@ -214,13 +245,14 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await page.evaluate('window.hidden(true)');
     await expectBrowser(dialog).not.toContainText('Release notes');
     await expect.poll(() => cached('Release notes')).toBe(false);
+    await expect.poll(() => cached('Earlier review')).toBe(false);
     principal = 'after-resume';
     await page.evaluate('window.hidden(false)');
     await expectBrowser(button('New account chat')).toBeVisible();
     await expectBrowser(dialog).not.toContainText('Release notes');
     principal = 'original';
     await page.keyboard.press('Escape');
-    await expectBrowser(dialog).toHaveCount(0);
+    await onlyTheChoice();
     await expect.poll(() => cached('New account chat')).toBe(false);
     principal = 'empty';
     await choose(0);
@@ -229,7 +261,7 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     );
     await expectBrowser(dialog).not.toContainText('New account chat');
     await page.keyboard.press('Escape');
-    await expectBrowser(dialog).toHaveCount(0);
+    await onlyTheChoice();
     principal = 'original';
     await choose(0);
     await expectBrowser(button('Release notes')).toBeVisible();
@@ -239,12 +271,14 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await expectBrowser(dialog).toHaveCount(0);
     await expect.poll(() => cached('Release notes')).toBe(false);
     await page.evaluate("window.api.setCredential(window.host, 'host')");
+    // The question went with that sign-in; it is asked again.
+    await button('Chats on another Station…').click();
     await choose(1);
     await expectBrowser(button('Guest checklist')).toBeVisible();
     await expectBrowser(dialog).not.toContainText('Release notes');
     expect(reads.at(-1)).toBe('studio.test Guest');
     await page.evaluate('window.api.removeCredential(window.targets[1])');
-    await expectBrowser(dialog).toHaveCount(0);
+    await onlyTheChoice();
     await expect.poll(() => cached('Guest checklist')).toBe(false);
     granted = false;
     const before = reads.length;

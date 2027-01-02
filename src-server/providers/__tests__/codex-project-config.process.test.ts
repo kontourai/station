@@ -5,12 +5,13 @@
  * rules the real Codex sandbox enforces.
  *
  * Drives the real `CodexAdapter` start against the real `codex app-server`
- * (whatever `codex` this host resolves), with a fresh `CODEX_HOME`, and reads
+ * (the one `STATION_TEST_CODEX_BINARY` names, never one that is only
+ * installed), with an empty home and a fresh `CODEX_HOME`, and reads
  * the `sandbox` Codex itself reports on `thread/start`. The `host` case is the
  * control: the same planted file does widen an operator session, which proves
- * the plant reached Codex. Hosts without a `codex` binary skip loudly.
+ * the plant reached Codex. Without the setting it skips loudly.
  */
-import { spawnSync } from 'node:child_process';
+
 import {
   chmodSync,
   existsSync,
@@ -29,6 +30,11 @@ import type {
 } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
+import { spawnSync } from '../../../scripts/__tests__/helpers/test-process.js';
+import {
+  realCodex,
+  warnSkipped,
+} from '../../__test-utils__/real-engine-program.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { ConfinementRefusedError } from '../../security/confinement/confinement-provider.js';
 import {
@@ -54,14 +60,19 @@ import {
   codexDelegatedGitPlan,
   STATION_CODEX_PERMISSION_PROFILE,
 } from '../adapters/codex-confinement.js';
-import { findCliBinaryAsync } from '../auth/cli-auth.js';
 
-const codexBinary = await findCliBinaryAsync('codex');
+const real = await realCodex();
+warnSkipped('#3800, a planted project config', real);
+const codexBinary = real.binary;
 
-if (!codexBinary)
-  console.warn(
-    'ENFORCEMENT UNVERIFIED (#3800): no `codex` binary on this host; the planted project config probe did not run.',
-  );
+function startTestCodex(
+  env?: Record<string, string>,
+  args?: string[],
+  tmpDir?: string,
+) {
+  if (!codexBinary) throw new Error('No test Codex configured');
+  return createCodexProcess(undefined, env, args, tmpDir, codexBinary);
+}
 
 /** Makes `dir` a Git repository whose `HEAD` and upstream hold everything in it. */
 function commitAll(dir: string): void {
@@ -325,7 +336,7 @@ interface ThreadStartReport {
 }
 
 describe.skipIf(!codexBinary)(
-  `a planted workspace Codex config under the real engine${codexBinary ? '' : ' (SKIPPED: no codex binary)'}`,
+  `a planted workspace Codex config under the real engine${codexBinary ? '' : ' (SKIPPED: STATION_TEST_CODEX_BINARY names none)'}`,
   () => {
     const makeTempDir = trackTempDirs({ lifetime: 'file' });
     let workspace: string;
@@ -359,8 +370,8 @@ describe.skipIf(!codexBinary)(
       let threadStartId: number | undefined;
       const adapter = new CodexAdapter({
         getConnectionEnv: async () => ({ CODEX_HOME: codexHome }),
-        processFactory: (env, args) => {
-          const proc = createCodexProcess(undefined, env, args);
+        processFactory: (env, args, tmpDir) => {
+          const proc = startTestCodex(env, args, tmpDir);
           let buffered = '';
           const write = proc.stdin.write.bind(proc.stdin);
           proc.stdin.write = ((chunk: unknown, ...rest: unknown[]) => {
@@ -748,7 +759,7 @@ describe.skipIf(!codexBinary || !darwin)(
     ) {
       const adapter = new CodexAdapter({
         getConnectionEnv: async () => ({ CODEX_HOME: codexHome }),
-        processFactory: (env, args) => createCodexProcess(undefined, env, args),
+        processFactory: startTestCodex,
       });
       adapters.push(adapter);
       const controller = new AbortController();
@@ -1079,8 +1090,7 @@ describe.skipIf(!codexBinary || !seatbeltProbe.ok)(
         const pkg = join(workspace, 'sub', 'pkg');
         const adapter = new CodexAdapter({
           getConnectionEnv: async () => ({ CODEX_HOME: codexHome }),
-          processFactory: (env, args) =>
-            createCodexProcess(undefined, env, args),
+          processFactory: startTestCodex,
         });
         adapters.push(adapter);
         const outcome = await adapter

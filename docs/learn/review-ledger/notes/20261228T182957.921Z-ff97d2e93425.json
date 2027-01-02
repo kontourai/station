@@ -1,0 +1,19 @@
+{
+  "revision": "49fe6a13cfa954891db0ce4d7d6fa167ad33fdde",
+
+  "notes": [
+    {"path":"deploy/push-gateway/README.md","note":"Read Deploy, configuration, secrets and Logs against wrangler.jsonc and package.json. The plain deploy command is replaced by who deploys the hosted service and a warning for your own copy; the script only checks the bundle. Wrangler's behavior (plain variables replaced unless kept, secrets never deleted) was read in Cloudflare's command documentation on 28 December 2026. Limits, routes and secrets text unchanged.","inputs":["deploy/push-gateway/README.md","deploy/push-gateway/package.json"]},
+
+    {"path":"deploy/telemetry-worker/README.md","note":"Read Deploy, Domain ownership, source provisioning and Browser sign-in against wrangler.jsonc and package.json. Same change as in the push gateway guide; the operator key steps stay for a new copy. The bundle check was run with today's source on 28 December 2026. Provisioning and dashboard text unchanged.","inputs":["deploy/telemetry-worker/README.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked its references to notification delivery: they concern alerts and preferences. Only the sentence on who deploys the gateway changed there.","inputs":["docs/design/automations.md","docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Read the iOS alert section: the route and its limiter are unchanged. The gateway is no longer described as deployed by hand from this repository.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked its references to usage telemetry: consent, retention and receiver behavior. Only the sentence on hostname ownership changed there.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"The layout entry for the telemetry Worker still names its purpose and location correctly. The guide's deployment section changed, not the directory.","inputs":["docs/guides/repository-layout.md","deploy/telemetry-worker/README.md"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Read the ownership paragraph: receiver, app metrics and landing page ownership are unchanged; the hostnames are attributed to Kontour's own infrastructure without naming a repository.","inputs":["docs/reference/usage-telemetry.md"]}
+  ]
+}

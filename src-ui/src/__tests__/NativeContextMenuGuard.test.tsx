@@ -152,6 +152,39 @@ describe('in the desktop and mobile apps', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  test("Android's toolbar comes back after a selection-handle drag", () => {
+    render(
+      <>
+        <NativeContextMenuGuard />
+        <main data-testid="main">
+          <p data-testid="reply">Selected words</p>
+        </main>
+      </>,
+    );
+    const main = screen.getByTestId('main');
+    selectTextAt(screen.getByTestId('reply'), {
+      left: 40,
+      top: 100,
+      right: 200,
+      bottom: 120,
+    });
+    // As Android's WebView sends it when the drag ends (seen on an Android 17
+    // emulator, #6811): no button, a mouse pointer type, a point 1px left of
+    // the selection, on the container. Cancelling it hides the toolbar.
+    const dragEnd = {
+      button: -1,
+      clientX: 39,
+      clientY: 120,
+      pointerType: 'mouse',
+    };
+    expect(rightClick(main, dragEnd)).toBe(false);
+    // A real right-click at the same point is still Station's: no Reload menu.
+    expect(rightClick(main, { ...dragEnd, button: 2 })).toBe(true);
+    // And with nothing selected there is no toolbar to keep.
+    window.getSelection()?.removeAllRanges();
+    expect(rightClick(main, dragEnd)).toBe(true);
+  });
+
   test('a long-press on a web link still gets the link menu, not the WebView one', () => {
     renderPage();
     expect(

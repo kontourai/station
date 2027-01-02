@@ -1,9 +1,11 @@
 /** @vitest-environment jsdom */
 
 import type { ProjectTaskRoomBrowserLiveSnapshot } from '@kontourai/station-contracts/project-task-room-browser';
+import { StationHttpError, setSseRelease } from '@kontourai/station-sdk/client';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { StrictMode, useLayoutEffect, useState } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { publishStationReachability } from '../hooks/useOwnFailure';
 
 const mocks = vi.hoisted(() => ({
   scope: {
@@ -13,10 +15,18 @@ const mocks = vi.hoisted(() => ({
   },
   command: vi.fn(),
   restart: vi.fn(),
+  refetchDiscovery: vi.fn(
+    async (): Promise<{ error: Error | null }> => ({
+      error: null,
+    }),
+  ),
   streamGeneration: 0,
   stream: undefined as
     | {
-        onRoom?(value: ProjectTaskRoomBrowserLiveSnapshot): void;
+        onRoom?(
+          value: ProjectTaskRoomBrowserLiveSnapshot,
+          opened?: boolean,
+        ): void;
         onDocument?(value: unknown): void;
         onAuthoritativeDocument?(value: {
           kind: 'snapshot' | 'delta';
@@ -34,6 +44,7 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   parseProjectTaskRoomDocumentResponse: (value: unknown) => value,
   useProjectTaskRoomDiscoveryQuery: () => ({
     data: { kind: 'existing', capabilities: { live: true } },
+    refetch: mocks.refetchDiscovery,
   }),
   useCommandProjectTaskRoomLiveMutation: () => ({
     mutateAsync: mocks.command,
@@ -50,6 +61,9 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
   },
 }));
 
+import { CLIENT_DOCUMENT_SESSION_ID } from '../hooks/clientDocumentSession';
+import { accessDoubt, settleAccessDoubt } from '../lib/accessDoubt';
+import { onAccountChange } from '../lib/accountChange';
 import {
   INTERACTIVE_WORKSPACE_STREAM_RESTART_EVENT,
   subscribeInteractiveWorkspacePerformanceMarks,
@@ -136,6 +150,7 @@ beforeEach(() => {
     },
   }));
   mocks.restart.mockReset();
+  mocks.refetchDiscovery.mockReset().mockResolvedValue({ error: null });
   mocks.stream = undefined;
   mocks.streamGeneration = 0;
 });
@@ -240,9 +255,27 @@ test('heartbeats a joined viewer beyond the production live TTL', async () => {
       ([command]) => command.command === 'heartbeat',
     ),
   ).toEqual([
-    [{ command: 'heartbeat', requestScope: mocks.scope }],
-    [{ command: 'heartbeat', requestScope: mocks.scope }],
-    [{ command: 'heartbeat', requestScope: mocks.scope }],
+    [
+      {
+        command: 'heartbeat',
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: mocks.scope,
+      },
+    ],
+    [
+      {
+        command: 'heartbeat',
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: mocks.scope,
+      },
+    ],
+    [
+      {
+        command: 'heartbeat',
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: mocks.scope,
+      },
+    ],
   ]);
   // Heartbeats renew the server-side participant TTL; they do not recreate an
   // otherwise healthy SSE stream. Explicit reconnect diagnostics use restart.
@@ -362,6 +395,81 @@ test('keeps SSE authoritative over delayed commands and makes terminal absorbing
   expect(screen.queryByText('queued-same-generation')).toBeNull();
 });
 
+test.each([
+  ['before it ever opened', undefined],
+  ['after it had been open', 'generation-1'],
+])(
+  'a room refused %s works again when a later connection opens it',
+  async (_, before) => {
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    if (before)
+      act(() => mocks.stream?.onRoom?.(snapshot('first', before), true));
+    act(() => mocks.stream?.onTerminal?.());
+    expect(screen.getByText('terminal')).toBeTruthy();
+    // Left over from the refused connection.
+    act(() => mocks.stream?.onRoom?.(snapshot('left-over')));
+    expect(screen.getByText('terminal')).toBeTruthy();
+
+    mocks.command.mockClear();
+    await act(async () => mocks.stream?.onRoom?.(snapshot('again'), true));
+    expect(mocks.command).toHaveBeenCalledWith(
+      expect.objectContaining({ command: 'join' }),
+    );
+    expect(screen.getByText('live')).toBeTruthy();
+    expect(screen.getByText('again')).toBeTruthy();
+  },
+);
+
+test.each([
+  ['the Task still answers', async () => ({ error: null }), false],
+  [
+    'the Station refuses',
+    async () => ({ error: new StationHttpError(401, 'refused') }),
+    false,
+  ],
+  [
+    'the network fails',
+    async () => ({ error: new TypeError('fetch failed') }),
+    true,
+  ],
+  ['nothing answers', () => new Promise<never>(() => {}), true],
+] as const)(
+  'a closed room asks once, and is in doubt only without an answer: %s',
+  async (_name, answer, doubted) => {
+    vi.useFakeTimers();
+    try {
+      mocks.refetchDiscovery.mockImplementation(
+        answer as typeof mocks.refetchDiscovery,
+      );
+      render(
+        <ProjectTaskRoomProvider taskId="task-1">
+          <Consumer />
+        </ProjectTaskRoomProvider>,
+      );
+      await act(async () => {});
+      act(() => mocks.stream?.onRoom?.(snapshot('live')));
+      expect(mocks.refetchDiscovery).not.toHaveBeenCalled();
+      mocks.command.mockClear();
+
+      await act(async () => mocks.stream?.onTerminal?.());
+      expect(screen.getByText('terminal')).toBeTruthy();
+      expect(accessDoubt('this-station') !== undefined).toBe(false);
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+      expect(accessDoubt('this-station') !== undefined).toBe(doubted);
+      await act(() => vi.advanceTimersByTimeAsync(60_000));
+      expect(mocks.refetchDiscovery).toHaveBeenCalledTimes(1);
+      expect(mocks.command).not.toHaveBeenCalled();
+    } finally {
+      settleAccessDoubt('this-station');
+      vi.useRealTimers();
+    }
+  },
+);
+
 test('opening the Task joins and publishes presence; pagehide and unmount depart', async () => {
   const view = render(
     <ProjectTaskRoomProvider taskId="task-1">
@@ -377,6 +485,7 @@ test('opening the Task joins and publishes presence; pagehide and unmount depart
   await act(async () => {});
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'depart',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
   mocks.command.mockClear();
@@ -385,8 +494,28 @@ test('opening the Task joins and publishes presence; pagehide and unmount depart
   expect(mocks.command).toHaveBeenCalledTimes(1);
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'depart',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
+});
+
+test('every presence request names this tab, so closing it ends only its own', async () => {
+  const view = render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  view.unmount();
+  await act(async () => {});
+  expect(mocks.command.mock.calls.map(([sent]) => sent)).toEqual(
+    ['join', 'announce', 'depart'].map((command) =>
+      expect.objectContaining({
+        command,
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+      }),
+    ),
+  );
 });
 
 test('a queued departure cannot remove the replacement viewer after a session change', async () => {
@@ -398,6 +527,7 @@ test('a queued departure cannot remove the replacement viewer after a session ch
   await act(async () => {});
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'announce',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
   mocks.command.mockClear();
@@ -442,7 +572,7 @@ test('a restarted room renews the same viewer once, and a refusal stays visible 
   await act(async () => mocks.stream?.onRoom?.(refused));
   expect(commands()).toEqual(['join', 'announce', 'join']);
   expect(screen.getByRole('alert').textContent).toContain(
-    'Presence could not join',
+    "Others can't see that you're here.",
   );
 });
 
@@ -474,11 +604,99 @@ test('a refused implicit join remains visible and cannot announce membership it 
   );
   await act(async () => {});
   expect(screen.getByRole('alert').textContent).toContain(
-    'Presence could not join',
+    "Others can't see that you're here.",
   );
   expect(mocks.command.mock.calls.map(([command]) => command.command)).toEqual([
     'join',
   ]);
+});
+
+test('says nothing about presence while the app already says that Station is offline', async () => {
+  mocks.command.mockRejectedValue(new Error('Station is not reachable'));
+  publishStationReachability(false);
+  try {
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    await act(async () => {});
+    expect(mocks.command).toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+    // Reachable again, and still not seen here: now it is the Task's to say.
+    act(() => publishStationReachability(true));
+    expect(screen.getByRole('alert')).toBeTruthy();
+  } finally {
+    act(() => publishStationReachability(true));
+  }
+});
+
+test('presence comes back by itself, and its message stays until it has', async () => {
+  vi.useFakeTimers();
+  try {
+    const joins = () =>
+      mocks.command.mock.calls.filter(([{ command }]) => command === 'join')
+        .length;
+    const answer = mocks.command.getMockImplementation();
+    mocks.command.mockRejectedValue(new Error('Station is busy'));
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    await act(() => vi.advanceTimersByTimeAsync(0));
+    expect(joins()).toBe(1);
+    // 5, 10, 20 seconds, and then every 30.
+    for (const [seconds, tried] of [
+      [5, 2],
+      [10, 3],
+      [20, 4],
+      [30, 5],
+      [30, 6],
+    ] as const) {
+      expect(screen.getByRole('alert').textContent).toContain(
+        "Others can't see that you're here.",
+      );
+      await act(() => vi.advanceTimersByTimeAsync(seconds * 1_000));
+      expect(joins()).toBe(tried);
+    }
+    mocks.command.mockReset().mockImplementation(answer!);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(5_000));
+    expect(joins()).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a tab hidden for a while goes quiet, and never looks live before it catches up', async () => {
+  const sent = () => mocks.command.mock.calls.map(([{ command }]) => command);
+  render(
+    <ProjectTaskRoomProvider taskId="task-1">
+      <Consumer />
+    </ProjectTaskRoomProvider>,
+  );
+  await act(async () => {});
+  act(() => mocks.stream?.onRoom?.(snapshot('Alice')));
+  expect(screen.getByText('live')).toBeTruthy();
+  try {
+    mocks.command.mockClear();
+    await act(async () => setSseRelease('secondary'));
+    // No departure: another tab may still show this Task to the same person.
+    expect(sent()).toEqual([]);
+    expect(screen.getByText('connecting')).toBeTruthy();
+
+    mocks.command.mockClear();
+    await act(async () => setSseRelease('none'));
+    expect(sent()).toEqual(['join', 'announce']);
+    // Shown again, but nothing has arrived yet.
+    expect(screen.getByText('connecting')).toBeTruthy();
+    act(() => mocks.stream?.onRoom?.(snapshot('Alice')));
+    expect(screen.getByText('live')).toBeTruthy();
+  } finally {
+    act(() => setSseRelease('none'));
+  }
 });
 
 test('restoring the Task from bfcache rejoins and republishes presence', async () => {
@@ -529,8 +747,36 @@ test('StrictMode teardown cannot depart a replacement viewer before its announce
   await act(async () => {});
   expect(mocks.command).toHaveBeenLastCalledWith({
     command: 'announce',
+    clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
     requestScope: mocks.scope,
   });
   expect(joined).toBe(true);
   expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a stream that comes back for somebody else makes every page ask who is here', async () => {
+  const asked = vi.fn();
+  const stop = onAccountChange(asked);
+  try {
+    render(
+      <ProjectTaskRoomProvider taskId="task-1">
+        <Consumer />
+      </ProjectTaskRoomProvider>,
+    );
+    act(() => {
+      mocks.stream?.onRoom?.(snapshot('self'));
+      mocks.stream?.onRoom?.(snapshot('self', 'generation-2'));
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(asked).not.toHaveBeenCalled();
+    act(() =>
+      mocks.stream?.onRoom?.({
+        ...snapshot('self', 'generation-3'),
+        viewerActorId: 'other-viewer',
+      }),
+    );
+    await vi.waitFor(() => expect(asked).toHaveBeenCalledTimes(1));
+  } finally {
+    stop();
+  }
 });

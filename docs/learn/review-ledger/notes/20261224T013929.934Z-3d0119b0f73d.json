@@ -1,0 +1,7 @@
+{
+  "revision": "0ee67d9fb138da472197a611c034de3d9027ade6",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference it cites now says where commit and push act. The rules on this page do not depend on that place and hold.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

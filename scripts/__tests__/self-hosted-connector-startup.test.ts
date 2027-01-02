@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import {
   chmodSync,
   mkdirSync,
@@ -22,6 +22,7 @@ import {
   waitForSuiteSettlement,
 } from '../lib/owned-process.mjs';
 import { initializeConnectorIdentity } from '../self-hosted-connector-identity.js';
+import { execFileSync } from './helpers/test-process.js';
 
 const origin = 'https://station-client.example';
 const readyPrefix = '{"event":"listening",';

@@ -1,0 +1,79 @@
+{
+  "revision": "fbe1e7a04c082e89d9fb8495b8b1784496ff27e8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the Project sharing instructions against the restart notice in Settings. The guide now explains how to restore the locked controls while keeping the separate deployment-managed case.","inputs":["docs/user/settings.md","src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked route composition and the inventory assertions. The fixture now subscribes to launchability changes and disposes the subscription. HTTP and MCP send keys and ownership are unchanged.","inputs":["src-server/runtime/routes/__tests__/send-route-key-inventory.test.ts"]},
+
+    {"path":"docs/architecture/modules/verification-and-evidence.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Compared both delegation listing tools with their callers. The shorter descriptions retain selectable pending checks, saved SSH reconnection and the default Station. Tool registration, caller scope, arguments, approval requirements and returned handles are unchanged.","inputs":["src-server/tools/station-control-operations-tools.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked composer resizing through consecutive edits. The test tracks the observer on the draft separately from notice observers and requires the original observer to survive. Composer layout and controls are unchanged.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the Agents destination label. Missing delegation metadata yields no destination. Named peer and SSH destinations still use the recorded display name and hide addresses and internal IDs.","inputs":["src-ui/src/workspace-panes/agents/childWorkSelectors.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked all uses of page-facts--measure. Only the Knowledge search loading placeholder reserves extra room for wrapped model and project values. The narrow reservation is unchanged. Loaded facts and the Project, Task, connection and request surfaces shown in the captures use other elements.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the tool picker against writeNotice. A missing response leaves the selection intact and prevents a duplicate write until reconciliation. The normal assignment flow is unchanged.","inputs":["src-ui/src/__tests__/first-release-s2.browser.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the manifest with its classification test. The repair journey already owns a shared Station exclusively in the product suite. The assertion now includes it without changing smoke selection or parallelism.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Compared the manifest with its classification test. The repair journey already owns a shared Station exclusively in the product suite. The assertion now includes it without changing smoke selection or parallelism.","inputs":["scripts/__tests__/e2e-manifest.test.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the boot and live catalog assertions for member and operator access. The fixture provides account lookup and subscription teardown. Hidden Agents remain excluded for members and missing engines remain unavailable to the operator.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Traced the interrupted plugin and MCP process fixtures to temporary homes, recovery copies and logs. The new checks pin the file reads. Repository scans and selection of suites reading repository paths remain enforced.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the new waiting state through the Home choices. A saved engine awaiting its first check can still proceed to the sign-in described in the guide.","inputs":["src-ui/src/components/home/found-engines.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the install journey from Add through a pending connection to the sign-in sheet. The regression test requires a single add and verifies that the sheet opens only after the check answers.","inputs":["src-ui/src/components/home/__tests__/FoundEngines.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the pending choice through the first engine check. Home keeps it for the original minute on the same Station and opens sign-in when required. Leaving first run or changing Station clears it.","inputs":["src-ui/src/components/home/first-run-start.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the supervised restart flow and the unsupervised case. The switch keeps its name and announces the reason separately. Both the switch and address are locked when Station cannot restart itself.","inputs":["src-ui/src/views/settings/AccountSharingSection.tsx"]}
+  ]
+}

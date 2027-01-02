@@ -20,7 +20,15 @@
  * layer the module actually uses, in order.
  */
 
-import { readdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  rmdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { appendFile as appendRaw, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { UIMessage } from 'ai';
@@ -342,6 +350,45 @@ describe('transcript appends and rewrites survive a crash (#3564)', () => {
 
     expect(readdirSync(dirname(path))).not.toContain('c1.ndjson.torn');
   });
+
+  test.each([
+    [
+      'a person’s delete',
+      async (from: InstanceType<typeof FileMemoryAdapter>) => {
+        await from.deleteConversation(CONVERSATION);
+      },
+    ],
+    [
+      'an owner’s delete',
+      async (from: InstanceType<typeof FileMemoryAdapter>) => {
+        expect(
+          await from.deleteOwnedConversation(
+            CONVERSATION,
+            ({ userId }) => userId === USER,
+          ),
+        ).toBe(true);
+      },
+    ],
+  ])(
+    '%s that failed on the messages still finds the chat, also after a restart, and finishes',
+    async (_name, remove) => {
+      await adapter.addMessage(message('a'), USER, CONVERSATION);
+      const path = await messagesPath();
+      // A folder in the messages' place: this file cannot be removed.
+      rmSync(path);
+      mkdirSync(path);
+      await expect(remove(adapter)).rejects.toThrow();
+      rmdirSync(path);
+      writeFileSync(path, '{"id":"a"}\n');
+
+      const restarted = new FileMemoryAdapter({ projectHomeDir });
+      expect(await restarted.getConversation(CONVERSATION)).not.toBeNull();
+      await remove(restarted);
+
+      expect(existsSync(path)).toBe(false);
+      expect(await restarted.getConversation(CONVERSATION)).toBeNull();
+    },
+  );
 
   test('a fragment is durable in quarantine before the transcript is truncated', async () => {
     await adapter.addMessage(message('a'), USER, CONVERSATION);

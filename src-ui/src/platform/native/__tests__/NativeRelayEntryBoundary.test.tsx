@@ -130,6 +130,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
     entry.discoveryInputs();
     return { apiBase: 'http://station.test' };
   },
+  useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../../../contexts/AuthContext', () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => {
@@ -175,7 +176,9 @@ vi.mock('../../../contexts/PreviewContext', () => ({
   PreviewProvider: Through,
 }));
 vi.mock('../../../contexts/RegionModelContext', () => ({
-  RegionModelProvider: Through,
+  RegionModelProvider: ({ children }: { children: ReactNode }) => (
+    <div data-testid="entry-region-model">{children}</div>
+  ),
   useRegionModelOptional: () => null,
 }));
 vi.mock('../../../contexts/SyntaxHighlighterContext', () => ({
@@ -270,7 +273,6 @@ vi.mock('../../androidSafeArea', async (importOriginal) => ({
   installAndroidSafeArea: () => {},
 }));
 vi.mock('../../../providers/context/index', () => ({}));
-vi.mock('../../../providers/voice/index', () => ({}));
 vi.mock('../../../views/native-relay/NativeRelayMemberShell', () => ({
   NativeRelayMemberShell: () => {
     useEffect(() => () => entry.retired(), []);
@@ -292,6 +294,7 @@ function expectOperatorProviderPlacement() {
   const toast = screen.getByTestId('entry-toast');
   const authority = screen.getByTestId('entry-authority');
   const recovery = screen.getByTestId('entry-recovery');
+  const regionModel = screen.getByTestId('entry-region-model');
   const connection = entry.relay ? relayConnection : directConnection;
 
   expect(navigation.contains(toast)).toBe(true);
@@ -306,6 +309,7 @@ function expectOperatorProviderPlacement() {
   expect(authority.contains(recovery)).toBe(false);
   expect(recovery.contains(authority)).toBe(false);
   expect(authority.contains(workspace)).toBe(true);
+  expect(regionModel.contains(workspace)).toBe(true);
 }
 
 beforeEach(() => {

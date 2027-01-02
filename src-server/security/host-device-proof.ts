@@ -173,27 +173,3 @@ export function hostDeviceProofVerifier(deps: {
     }
   };
 }
-
-const provenRequests = new WeakMap<Request, string>();
-
-/** Records that `request` carried a proof that held for `credential`. */
-export function markHostDeviceProven(
-  request: Request,
-  credential: string,
-): void {
-  provenRequests.set(request, credential);
-}
-
-/** Whether `request` carried a proof that held for exactly `credential`. */
-export function isHostDeviceProven(
-  request: Request,
-  credential: string,
-): boolean {
-  return provenRequests.get(request) === credential;
-}
-
-/** Carries the proof to the request that replaces `from` (a rewrapped body). */
-export function transferHostDeviceProof(from: Request, to: Request): void {
-  const credential = provenRequests.get(from);
-  if (credential !== undefined) provenRequests.set(to, credential);
-}

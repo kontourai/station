@@ -1,0 +1,7 @@
+{
+  "revision": "07ff7bbb433aa0fc33333a929bd0f508878e7d91",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"The chat link tests now use the default panel arrangement in place of an empty stand-in. How a link in a conversation opens a file preview or a pull request did not change; this page's description still holds.","inputs":["docs/design/placement.md","src-ui/src/components/chat/__tests__/ChatMarkdownAnchor.test.tsx"]}
+  ]
+}

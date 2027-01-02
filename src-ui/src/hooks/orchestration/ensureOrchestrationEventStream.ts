@@ -29,6 +29,7 @@ import {
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
 import { promptSuggestionKey } from './promptSuggestionKey';
+import type { RelayedChatMessage } from './relayedChatFeed';
 import {
   recordReplayConnection,
   recordReplaySnapshot,
@@ -257,6 +258,13 @@ const basesWithSnapshot = new Set<string>();
 /** Last sequence this document applied, retained when a transport is replaced. */
 const appliedCursors = new Map<string, string>();
 const streamEpochs = new Map<string, string>();
+/**
+ * Connections (by apiBase, legacy `/events` ones prefixed) this document has
+ * opened before. Any later open, whether after a failure, a `restart()` (a
+ * long sleep, an authority change) or a rebuilt stream, may have missed
+ * general events, so it owes listeners a resumed notice.
+ */
+const generalOpened = new Set<string>();
 
 /** Re-read present-tense state when a previously viewed authority returns. */
 function notifyOrchestrationAuthorityChanged(apiBase: string): void {
@@ -329,14 +337,66 @@ export function wakeOrchestrationEventStreams(): void {
   }
 }
 
-function reensureRequestedStreams(): void {
+function reensureRequestedStreams(event?: Event): void {
   if (
     (globalThis as { document?: { hidden?: boolean } }).document?.hidden ===
     true
   )
     return;
-  for (const apiBase of requestedBases)
+  // The first `pageshow` belongs to loading the page: nothing was missed yet,
+  // and the start stays free of the part that would look.
+  const loading =
+    event?.type === 'pageshow' && !(event as PageTransitionEvent).persisted;
+  for (const apiBase of requestedBases) {
     connectOrchestrationEventStream(apiBase);
+    const client = loading ? undefined : folderClient(apiBase);
+    if (client) noteFolders(client);
+  }
+}
+
+let folderChanges: typeof import('./folderChanges') | undefined;
+/** Clients that something happened for while the part was not there yet. */
+const folderChangesDue = new Set<QueryClient>();
+let folderChangesLoading = false;
+const FOLDER_CHANGES_AGAIN_MS = 10_000;
+
+/**
+ * Keeps the folders on screen true, for one event or, without one, after a time
+ * nobody watched. The part loads with the first call, because the start page
+ * shows no folder. Nothing from before it was there is lost: once it is, each
+ * client that waited reads its folders.
+ */
+function noteFolders(client: QueryClient, event?: OrchestrationEvent): void {
+  if (folderChanges) {
+    if (event) folderChanges.noteFolderChange(client, event);
+    else folderChanges.noteUnseenChanges(client);
+    return;
+  }
+  folderChangesDue.add(client);
+  if (folderChangesLoading) return;
+  folderChangesLoading = true;
+  void import('./folderChanges').then(
+    (part) => {
+      folderChanges = part;
+      for (const waiting of folderChangesDue) part.noteUnseenChanges(waiting);
+      folderChangesDue.clear();
+    },
+    // A Station that is away, or a page from before an update.
+    () =>
+      setTimeout(() => {
+        folderChangesLoading = false;
+        const [waiting] = folderChangesDue;
+        if (waiting) noteFolders(waiting);
+      }, FOLDER_CHANGES_AGAIN_MS),
+  );
+}
+
+/** The client whose views read folders of the Station behind `apiBase`. */
+function folderClient(apiBase: string): QueryClient | undefined {
+  return currentStreamQueryClient(
+    apiBase,
+    streamConnections.get(apiBase)?.requestScope.authorityKey,
+  );
 }
 
 function recoverAfterVisibilityChange(): void {
@@ -784,6 +844,34 @@ export function ensureOrchestrationEventStream(
   return release;
 }
 
+let pairedFeed: typeof import('./relayedChatFeed') | undefined;
+let pairedFeedLoads = false;
+const PAIRED_FEED_AGAIN_MS = 10_000;
+
+/**
+ * A paired Station answers for one chat at a time; this feed has each chat's
+ * stream behind it. It loads with the first paired Station, because the start
+ * has none, and then the streams still wanted are opened. Nothing is missed
+ * meanwhile: the feed begins by asking where each chat stands.
+ */
+function loadPairedFeed(): void {
+  if (pairedFeedLoads) return;
+  pairedFeedLoads = true;
+  void import('./relayedChatFeed')
+    .then(
+      (part) => {
+        pairedFeed = part;
+      },
+      // A Station that is away, or a page from before an update.
+      () =>
+        new Promise<void>((again) => setTimeout(again, PAIRED_FEED_AGAIN_MS)),
+    )
+    .then(() => {
+      pairedFeedLoads = false;
+      reensureRequestedStreams();
+    });
+}
+
 function connectOrchestrationEventStream(
   apiBase: string,
   authorityKey?: string,
@@ -859,6 +947,11 @@ function connectOrchestrationEventStream(
     return;
   }
   if (existing) activeSources.delete(apiBase);
+  const relay = station?.routeKind === 'relay' ? station : undefined;
+  if (relay && !pairedFeed) {
+    loadPairedFeed();
+    return;
+  }
   // archive#1092: dedup guard against duplicate/overlapping frames on a
   // sequence-cursor resume. Applying a stale duplicate here would
   // reapply deltas (e.g. `content.text-delta`) into already-updated chat
@@ -887,8 +980,11 @@ function connectOrchestrationEventStream(
   // the catch-up a reconnect fallback triggers.
   let hasReceivedSnapshot = basesWithSnapshot.has(apiBase);
   let receiving = false;
-  // Set by a failure; the next open owes general-event listeners a notice.
-  let generalEventsMissed = false;
+  // The last frame was a snapshot that restarted this authority's session
+  // list read. That read began after the snapshot, so a caught-up marker right
+  // behind it has nothing newer to fetch: without this it saw the read in
+  // flight, owed another, and every fresh connect read the whole list twice.
+  let snapshotRestartedListRead = false;
   // HTTP requests can stay healthy while the event endpoint sends only
   // keepalives. Those bytes satisfy the SDK's silence watchdog, but cannot
   // finish a reconnect. Give replay its own progress deadline.
@@ -911,10 +1007,14 @@ function connectOrchestrationEventStream(
     }, ORCHESTRATION_STREAM_STALL_TIMEOUT_MS);
   }
   sharedOrchestrationStreamRetrying(apiBase);
-  const authenticatedStream = fetchSSE(
+  const openStream = relay
+    ? pairedFeed!.openPairedStationFeed.bind(null, relay)
+    : fetchSSE;
+  const authenticatedStream = openStream(
     `${apiBase}/api/orchestration/events${streamModes.get(apiBase) ? '?includeGeneral=1' : ''}`,
     {
       authentication: 'required',
+      primary: true,
       ...(station ? { requestScope: station.requestScope } : {}),
       initialLastEventId,
       // station#2301: lets the server's stream open/close lines say WHICH
@@ -943,6 +1043,8 @@ function connectOrchestrationEventStream(
           (station && !station.isCurrent())
         )
           return;
+        // A snapshot from before the break says nothing about what was missed.
+        snapshotRestartedListRead = false;
         if (getStreamConnectionState(apiBase).disruptedSince !== undefined)
           watchRecovery();
         if (
@@ -955,13 +1057,12 @@ function connectOrchestrationEventStream(
         // #4568: Station re-sends every wait still queued after it opens.
         clearEngineStartWaits(apiBase);
         sharedOrchestrationStreamOpened(apiBase, response);
-        if (generalEventsMissed) {
-          generalEventsMissed = false;
-          // In legacy mode the `/events` connection announces its own.
-          if (streamModes.get(apiBase)) announceGeneralEventsResumed(apiBase);
-        }
+        // In legacy mode the `/events` connection announces its own.
+        if (generalOpened.has(apiBase) && streamModes.get(apiBase))
+          announceGeneralEventsResumed(apiBase);
+        generalOpened.add(apiBase);
       },
-      onMessage: (raw) => {
+      onMessage: (raw: RelayedChatMessage) => {
         if (
           activeSources.get(apiBase) !== owned ||
           owned.connection.signal.aborted
@@ -970,6 +1071,8 @@ function connectOrchestrationEventStream(
         if (raw.event !== 'station:general' || streamModes.get(apiBase))
           sharedOrchestrationStreamMessage(apiBase, raw);
         if (raw.event === 'station:general') return;
+        const listReadCurrent = snapshotRestartedListRead;
+        snapshotRestartedListRead = false;
         if (!receiving) {
           recordReplayConnection(apiBase, 'receiving');
           setStreamConnectionState(apiBase, 'receiving');
@@ -1040,6 +1143,7 @@ function connectOrchestrationEventStream(
               {
                 apiBase,
                 station,
+                about: raw.about,
                 isReconnectFallback: hasReceivedSnapshot,
                 queryClient: currentStreamQueryClient(
                   apiBase,
@@ -1065,7 +1169,7 @@ function connectOrchestrationEventStream(
             cursor.adopt(raw.id);
             appliedCursors.set(apiBase, raw.id!);
           }
-          requestSessionReadModelRefresh(apiBase);
+          if (!listReadCurrent) requestSessionReadModelRefresh(apiBase);
           cancelRecovery();
           setStreamConnectionState(apiBase, 'caught-up');
           recordReplayConnection(apiBase, 'caught-up');
@@ -1110,6 +1214,7 @@ function connectOrchestrationEventStream(
           applyOrchestrationSnapshot(payload, {
             apiBase,
             station,
+            about: raw.about,
             isReconnectFallback: hasReceivedSnapshot,
             queryClient: currentStreamQueryClient(
               apiBase,
@@ -1139,10 +1244,13 @@ function connectOrchestrationEventStream(
             void client.invalidateQueries({
               queryKey: ['orchestration-sessions', ...scope],
             });
+            snapshotRestartedListRead = currentAuthority !== undefined;
             void client.invalidateQueries({
               queryKey: ['conversation-inbox', ...scope],
             });
           }
+          // What agents did in the gap is not replayed.
+          if (client && basesWithSnapshot.has(apiBase)) noteFolders(client);
           hasReceivedSnapshot = true;
           basesWithSnapshot.add(apiBase);
         } else if (
@@ -1198,7 +1306,9 @@ function connectOrchestrationEventStream(
             );
           }
         } else if (raw.event === SERVER_EVENTS.ORCHESTRATION_EVENT) {
-          if (!cursor.admit(raw.id)) return;
+          // The feed of a paired Station has done this for each chat: their
+          // sequences arrive interleaved.
+          if (!relay && !cursor.admit(raw.id)) return;
           if (parseStreamSequence(raw.id) !== undefined)
             appliedCursors.set(apiBase, raw.id!);
           // archive#1410: the frame is a wrapper, not a bare event — the
@@ -1228,6 +1338,7 @@ function connectOrchestrationEventStream(
               payload.conversation.activity,
             );
           refreshSessionReadModelOnFact(apiBase, payload.event);
+          if (client) noteFolders(client, payload.event);
         } else if (
           raw.event ===
             SERVER_EVENTS.ORCHESTRATION_SESSION_PROJECTION_UPDATED ||
@@ -1295,7 +1406,6 @@ function connectOrchestrationEventStream(
           return;
         clearEngineStartWaits(apiBase);
         cancelRecovery();
-        generalEventsMissed = true;
         receiving = false;
         if (setStreamConnectionState(apiBase, 'interrupted'))
           recordReplayConnection(apiBase, 'interrupted');
@@ -1363,6 +1473,12 @@ function connectOrchestrationEventStream(
         )
           return;
         sharedOrchestrationStreamRetrying(apiBase);
+        // A tab opened in the background read its lists long before this,
+        // its first open: it owes them the same notice.
+        generalOpened.add(apiBase);
+        // #6937: a tab shown again is behind until the server says otherwise.
+        if (getStreamConnectionState(apiBase).phase === 'interrupted')
+          setStreamConnectionState(apiBase, 'receiving');
         // A deferred retry still pending re-checks `parked` before it fires.
         owned.parked = false;
       },
@@ -1425,8 +1541,6 @@ function startLegacyGeneral(apiBase: string): void {
   if (station && station.routeKind !== 'host') return;
   const owned = activeSources.get(apiBase);
   if (!owned || owned.legacyGeneral) return;
-  // Set by a failure; the next open owes listeners a notice.
-  let generalEventsMissed = false;
   const current = () =>
     activeSources.get(apiBase) === owned &&
     owned.legacyGeneral === legacy &&
@@ -1434,17 +1548,20 @@ function startLegacyGeneral(apiBase: string): void {
   // General events have no replay cursor, so do not wait for orchestration.
   const legacy = fetchSSE(`${apiBase}/events`, {
     authentication: 'required',
+    primary: true,
     ...(station ? { requestScope: station.requestScope } : {}),
     headers: { 'X-Station-Client-Session': CLIENT_DOCUMENT_SESSION_ID },
     retryDelayMs: 3000,
     maxRetryDelayMs: 30_000,
     onOpen: () => {
-      if (!current() || !generalEventsMissed) return;
-      generalEventsMissed = false;
-      announceGeneralEventsResumed(apiBase);
+      if (!current()) return;
+      if (generalOpened.has(`legacy:${apiBase}`))
+        announceGeneralEventsResumed(apiBase);
+      generalOpened.add(`legacy:${apiBase}`);
     },
-    onError: () => {
-      generalEventsMissed = true;
+    // Held back until now, as for the main stream above.
+    onRetry: () => {
+      if (current()) generalOpened.add(`legacy:${apiBase}`);
     },
     onMessage: (message) => {
       if (!current()) return;

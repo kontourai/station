@@ -10,7 +10,7 @@
 //! This module is the only place the app signs such a request for the
 //! renderer, and it signs only a closed set of shapes:
 //!
-//! - reads the Devices and Settings pages make (`GET` with no query), signed
+//! - reads the inbox, Devices and Settings pages make (`GET` with no query), signed
 //!   without asking, since they change nothing;
 //! - decisions: approve or deny a pending request, revoke, rename or change
 //!   the access of a device, and the cutover. Each body is rebuilt here from
@@ -44,6 +44,7 @@ pub(crate) enum PinnedCall {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Read {
+    Attention,
     Devices,
     Requests,
     AllowedAddresses,
@@ -58,6 +59,8 @@ pub(crate) enum Decision {
         request_id: String,
         match_number: String,
         scope: Option<String>,
+        bind_verified_identity: Option<bool>,
+        share_machine_load: bool,
     },
     Deny {
         request_id: String,
@@ -235,6 +238,15 @@ pub(crate) fn classify(
     url: &url::Url,
     body: Option<&[u8]>,
 ) -> Option<Result<PinnedCall, Refusal>> {
+    // The inbox also carries pending device requests. Its other reads and
+    // mutations stay on the ordinary broker and never receive a proof.
+    if method == "GET"
+        && url.path() == "/api/attention"
+        && url.query().is_none()
+        && body.is_none_or(|bytes| bytes.is_empty())
+    {
+        return Some(Ok(PinnedCall::Read(Read::Attention)));
+    }
     let segments: Vec<String> = url
         .path_segments()?
         .map(crate::percent_decode_path_lossy)
@@ -278,7 +290,11 @@ pub(crate) fn classify(
             })
         }
         ("POST", ["api", "pairing", "requests", id, "confirm"]) if valid_id(id) => {
-            let Some(object) = object_with(body, &["matchNumber"], &["scope"]) else {
+            let Some(object) = object_with(
+                body,
+                &["matchNumber"],
+                &["scope", "bindVerifiedIdentity", "shareMachineLoad"],
+            ) else {
                 return refuse();
             };
             let match_number = object["matchNumber"].as_str().filter(|number| {
@@ -291,10 +307,26 @@ pub(crate) fn classify(
                 }
                 Some(_) => None,
             };
+            let bind_verified_identity = match object.get("bindVerifiedIdentity") {
+                None => None,
+                Some(serde_json::Value::Bool(answer)) => Some(*answer),
+                _ => return refuse(),
+            };
+            let share_machine_load = match object.get("shareMachineLoad") {
+                None => false,
+                Some(serde_json::Value::Bool(true))
+                    if bind_verified_identity.is_none() && !object.contains_key("scope") =>
+                {
+                    true
+                }
+                _ => return refuse(),
+            };
             match (match_number, scope) {
                 (Some(match_number), Some(scope)) => decision(Decision::Approve {
                     request_id: (*id).to_owned(),
                     match_number: match_number.to_owned(),
+                    bind_verified_identity,
+                    share_machine_load,
                     scope,
                 }),
                 _ => refuse(),
@@ -383,6 +415,7 @@ pub(crate) fn request_for(call: &PinnedCall) -> (&'static str, String, Option<Ve
         PinnedCall::Read(read) => (
             "GET",
             match read {
+                Read::Attention => path_of(&["api", "attention"]),
                 Read::Devices => path_of(&["api", "pairing", "devices"]),
                 Read::Requests => path_of(&["api", "pairing", "requests"]),
                 Read::AllowedAddresses => path_of(&["api", "pairing", "allowed-addresses"]),
@@ -395,9 +428,17 @@ pub(crate) fn request_for(call: &PinnedCall) -> (&'static str, String, Option<Ve
             Decision::Approve {
                 request_id,
                 match_number,
+                bind_verified_identity,
+                share_machine_load,
                 scope,
             } => {
                 let mut body = serde_json::json!({ "matchNumber": match_number });
+                if let Some(answer) = bind_verified_identity {
+                    body["bindVerifiedIdentity"] = (*answer).into();
+                }
+                if *share_machine_load {
+                    body["shareMachineLoad"] = true.into();
+                }
                 if let Some(scope) = scope {
                     body["scope"] = scope.clone().into();
                 }
@@ -502,7 +543,11 @@ pub(crate) fn signed_exchange(
         let body = response
             .body_mut()
             .with_config()
-            .limit(MAX_RESPONSE_BYTES)
+            .limit(if url.path() == "/api/attention" {
+                crate::NATIVE_HTTP_BODY_LIMIT as u64
+            } else {
+                MAX_RESPONSE_BYTES
+            })
             .read_to_vec()
             .map_err(|_| Refusal::Unreachable)?;
         Ok(Answer {
@@ -673,6 +718,59 @@ fn nonce_refusal(status: u16, body: &[u8]) -> Refusal {
     }
 }
 
+/// Only describe an answer the host currently offers. A login must fit
+/// verbatim in the dialog, since clipping it could name somebody else.
+fn approval_owner(
+    request: &serde_json::Value,
+    bind: Option<bool>,
+    share: bool,
+) -> Result<String, Refusal> {
+    if request["numberEntry"] != "here" {
+        return Err(Refusal::Gone);
+    }
+    if request["kind"] == "delegation" {
+        return match (bind, share) {
+            (None, false) => Ok(String::new()),
+            (None, true) if request["offersLoadSharing"] == true => {
+                Ok("\nThis Station can also see how busy your computer is.".into())
+            }
+            _ => Err(Refusal::Gone),
+        };
+    }
+    if share {
+        return Err(Refusal::Gone);
+    }
+    let owner = request["deviceOwner"].as_str();
+    let login = request["requester"]["login"].as_str();
+    if owner == Some("operator") && bind.is_none() && login.is_none() {
+        return Ok("\nThis is your device.".into());
+    }
+    let login = login
+        .filter(|value| {
+            !value.is_empty()
+                && value.trim() == *value
+                && value.len() <= 254
+                && !value.chars().any(deceptive)
+        })
+        .ok_or(Refusal::Gone)?;
+    match (owner, bind) {
+        (Some("person" | "ask"), Some(true)) => {
+            let warning = if request["ownerHostLogin"] == true {
+                " This computer uses that sign-in. Your own phones using it will stop working until you change this answer here."
+            } else {
+                ""
+            };
+            Ok(format!(
+                "\nThis device belongs to someone else signed in as “{login}”.{warning}"
+            ))
+        }
+        (Some("ask"), Some(false)) | (Some("operator"), None) => Ok(format!(
+            "\nThis is your device. Station will treat “{login}” as your sign-in."
+        )),
+        _ => Err(Refusal::Gone),
+    }
+}
+
 /// The confirmation for `decision`, built from what the host reports now
 /// over the pinned connection. A request or device the host does not list
 /// cannot be decided on.
@@ -716,9 +814,12 @@ pub(crate) fn confirmation_for(
         Decision::Approve {
             request_id,
             match_number,
+            bind_verified_identity,
+            share_machine_load,
             scope,
         } => {
             let request = pending(request_id)?;
+            let owner = approval_owner(&request, *bind_verified_identity, *share_machine_load)?;
             let name = name_of(&request, "deviceName")?;
             // The access granted is the person's narrower choice or what the
             // device asked for, as the host has it; never blank.
@@ -730,7 +831,7 @@ pub(crate) fn confirmation_for(
             Confirmation {
                 title: "Approve device access".into(),
                 message: format!(
-                    "Allow {name} to connect to this Station?\n\nStation: {station}\nNumber you entered: {match_number}\nAccess: {access}\n\nApprove only if {name} shows this number now."
+                    "Allow {name} to connect to this Station?\n\nStation: {station}\nNumber you entered: {match_number}\nAccess: {access}{owner}\n\nApprove only if {name} shows this number now."
                 ),
                 confirm_label: "Approve",
                 cutover: None,
@@ -1003,10 +1104,17 @@ mod tests {
         for path in [
             "/api/pairing/people",
             "/api/projects",
+            "/api/attention?extra=1",
+            "/api/attention/item/ack",
             "/api/pairing/devicesx",
         ] {
             assert_eq!(call("GET", path, None), None, "{path}");
         }
+        assert_eq!(
+            call("GET", "/api/attention", None),
+            Some(Ok(PinnedCall::Read(Read::Attention)))
+        );
+        assert_eq!(call("POST", "/api/attention", None), None);
         assert_eq!(
             call("GET", "/api/pairing/devices", None),
             Some(Ok(PinnedCall::Read(Read::Devices)))
@@ -1020,6 +1128,8 @@ mod tests {
             Some(Ok(PinnedCall::Decision(Decision::Approve {
                 request_id: "r/1".into(),
                 match_number: "042317".into(),
+                bind_verified_identity: None,
+                share_machine_load: false,
                 scope: Some("orchestration:read".into()),
             })))
         );
@@ -1069,6 +1179,18 @@ mod tests {
                 Some(r#"{"matchNumber":"04231"}"#),
             ),
             ("POST", "/api/pairing/requests/r/confirm", None),
+            (
+                "POST",
+                "/api/pairing/requests/r/confirm",
+                Some(r#"{"matchNumber":"042317","bindVerifiedIdentity":"false"}"#),
+            ),
+            (
+                "POST",
+                "/api/pairing/requests/r/confirm",
+                Some(
+                    r#"{"matchNumber":"042317","bindVerifiedIdentity":true,"shareMachineLoad":true}"#,
+                ),
+            ),
             // A deny or revoke carrying a body, an empty id or an unknown leaf.
             (
                 "DELETE",
@@ -1117,6 +1239,8 @@ mod tests {
         let (method, path, body) = request_for(&PinnedCall::Decision(Decision::Approve {
             request_id: "a b".into(),
             match_number: "000123".into(),
+            bind_verified_identity: None,
+            share_machine_load: false,
             scope: None,
         }));
         assert_eq!(method, "POST");
@@ -1372,7 +1496,7 @@ mod tests {
     #[test]
     fn approval_is_described_by_the_host_confirmed_by_the_person_and_only_then_sent() {
         let mut fixture = Fixture::start();
-        let requested = fixture.station.command("request-pairing");
+        let requested = fixture.station.command("request-login-pairing");
         let request_id = requested["requestId"].as_str().unwrap().to_owned();
         let number = requested["matchNumber"].as_str().unwrap().to_owned();
         let listed = fixture
@@ -1394,10 +1518,47 @@ mod tests {
         let approve = classify(
             "POST",
             &url(&format!("/api/pairing/requests/{request_id}/confirm")),
-            Some(format!(r#"{{"matchNumber":"{number}"}}"#).as_bytes()),
+            Some(format!(r#"{{"matchNumber":"{number}","bindVerifiedIdentity":true}}"#).as_bytes()),
         )
         .unwrap()
         .unwrap();
+
+        // A renderer cannot skip the owner question or offer machine load
+        // on an ordinary device request.
+        for extra in ["", r#","shareMachineLoad":true"#] {
+            let omitted = classify(
+                "POST",
+                &url(&format!("/api/pairing/requests/{request_id}/confirm")),
+                Some(format!(r#"{{"matchNumber":"{number}"{extra}}}"#).as_bytes()),
+            )
+            .unwrap()
+            .unwrap();
+            assert_eq!(
+                fixture
+                    .run(&omitted, &|_| panic!("no valid answer"))
+                    .unwrap_err(),
+                Refusal::Gone
+            );
+        }
+        let own = classify(
+            "POST",
+            &url(&format!("/api/pairing/requests/{request_id}/confirm")),
+            Some(
+                format!(r#"{{"matchNumber":"{number}","bindVerifiedIdentity":false}}"#).as_bytes(),
+            ),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(
+            fixture
+                .run(&own, &|confirmation| {
+                    assert!(confirmation.message.contains("your device"));
+                    assert!(confirmation.message.contains("collaborator@example.test"));
+                    false
+                })
+                .unwrap_err(),
+            Refusal::Declined
+        );
 
         let shown = std::cell::RefCell::new(None);
         assert_eq!(
@@ -1412,6 +1573,8 @@ mod tests {
         let confirmation = shown.borrow().clone().unwrap();
         assert!(confirmation.message.contains(&format!("“{device_name}”")));
         assert!(confirmation.message.contains(&number));
+        assert!(confirmation.message.contains("collaborator@example.test"));
+        assert!(confirmation.message.contains("someone else"));
         assert_eq!(confirmation.confirm_label, "Approve");
         // Declined: nothing was sent, and the request still waits.
         assert_eq!(fixture.status_of(&request_id).as_deref(), Some("pending"));
@@ -1423,6 +1586,7 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&approved.body)
         );
+        assert_eq!(json(&approved)["personBindingApproved"], true);
         assert_eq!(fixture.status_of(&request_id).as_deref(), Some("confirmed"));
         // Decided once; a second approval finds nothing to describe.
         assert_eq!(fixture.run(&approve, &|_| true).unwrap_err(), Refusal::Gone);

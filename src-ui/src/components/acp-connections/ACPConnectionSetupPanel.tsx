@@ -60,7 +60,7 @@ export interface ACPConnectionSetupPanelProps {
   onFirstContactPendingChange?: (pending: boolean) => void;
   /** Edit setup of a saved custom engine; saves through `onUpdate`. */
   editConnection?: ACPConnectionInfo;
-  /** With `editConnection`: start by re-checking it (Retry check). */
+  /** With `editConnection`: start by re-checking it (Connect again). */
   recheck?: boolean;
   /** With `editConnection`: whether its setup may be edited (custom only). */
   editable?: boolean;
@@ -138,7 +138,7 @@ export function ACPConnectionSetupPanel({
     () => () => onFirstContactPendingChange?.(false),
     [onFirstContactPendingChange],
   );
-  // Retry check opens the setup already checking; once per mount.
+  // Connect again opens the setup already checking; once per mount.
   const recheckStarted = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a one-shot start; retryCheck changes every render.
   useEffect(() => {

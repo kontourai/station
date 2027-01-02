@@ -4,6 +4,7 @@
 // `gallery/capture.json` under `uiAudit`, against the shrink-only allowlist.
 //
 //   node scripts/gallery-ui-findings.mjs check  [--gallery=<dir>] [--allowlist=<file>] [--screens=a,b] [--summary=<file>]
+//   node scripts/gallery-ui-findings.mjs report [--gallery=<dir>] [--allowlist=<file>] [--previous=<dir> --previous-label=<text>] [--summary=<file>]
 //   node scripts/gallery-ui-findings.mjs prune  [--gallery=<dir>] [--allowlist=<file>]
 //   node scripts/gallery-ui-findings.mjs growth --base=<git-ref> [--allowlist=<file>]
 //   node scripts/gallery-ui-findings.mjs seed   [--gallery=<dir>] [--allowlist=<file>]
@@ -24,6 +25,10 @@
 // `adopt` lists the current findings of screens the allowlist does not yet
 // name; `growth` still refuses them unless the screens are new. `seed`
 // writes the first allowlist and refuses once one exists.
+// `report` is the nightly's: it names every unlisted finding, and which are new
+// since the gallery in `--previous`, but fails (exit 1) only when a rendered
+// screen was not checked. The nightly switches to `check` when every current
+// problem is fixed or listed with an owner.
 // Exit 2 is a usage or input error, never a verdict.
 //
 // Self-contained (node built-ins only): the PR workflow runs the BASE
@@ -64,6 +69,8 @@ export function parseArgs(argv) {
     else if (flag === '--allowlist') options.allowlist = value;
     else if (flag === '--summary') options.summary = value;
     else if (flag === '--base') options.base = value;
+    else if (flag === '--previous') options.previous = value;
+    else if (flag === '--previous-label') options.previousLabel = value;
     else if (flag === '--screens')
       options.screens = value
         .split(',')
@@ -510,6 +517,13 @@ function transientLines(capture, screens) {
   const records = Array.isArray(capture.secondCaptures)
     ? capture.secondCaptures
     : [];
+  // Its error surface is gone, but its photo lacks a file: not a pass.
+  const incomplete = new Set(
+    (Array.isArray(capture.lostFileCaptures)
+      ? capture.lostFileCaptures
+      : []
+    ).map((record) => record?.screen),
+  );
   return records
     .filter(
       (record) =>
@@ -519,7 +533,53 @@ function transientLines(capture, screens) {
     )
     .map(
       (record) =>
-        `TRANSIENT ${record.screen}: passed on a second capture after ${typeof record.identity === 'string' ? record.identity : 'an app error surface'}`,
+        `TRANSIENT ${record.screen}: ${incomplete.has(record.screen) ? 'came up' : 'passed'} on a second capture after ${typeof record.identity === 'string' ? record.identity : 'an app error surface'}`,
+    );
+}
+
+/**
+ * One line per screen that came up without one of Station's own files, from the
+ * capture's `lostFileCaptures`: what each capture lost, by exact path. A screen
+ * whose second capture got every file is a note, so that one can see how often
+ * it happens; a file the second capture lacks is a finding of that screen
+ * (`lost-file:`), which the judge reports by itself.
+ */
+function lostFileLines(capture, screens) {
+  const names = (files) =>
+    files.map(({ path, error }) => `${path} (${error})`).join(', ');
+  const outcomes = ({ files, secondFiles, second }) => {
+    if (second === 'passed') return ['fine on the second capture'];
+    if (second === 'budget-exhausted') return ['not captured again'];
+    const later = Array.isArray(secondFiles) ? secondFiles : [];
+    const before = new Set(files.map(({ path }) => path));
+    const again = later.filter(({ path }) => before.has(path));
+    const only = later.filter(({ path }) => !before.has(path));
+    return [
+      ...(second === 'failed' ? ['the second capture failed'] : []),
+      ...(again.length > 0 ? [`lost on both captures: ${names(again)}`] : []),
+      ...(only.length > 0
+        ? [`lost only on the second capture: ${names(only)}`]
+        : []),
+    ];
+  };
+  const records = Array.isArray(capture.lostFileCaptures)
+    ? capture.lostFileCaptures
+    : [];
+  return records
+    .filter(
+      ({ screen, files }) =>
+        typeof screen === 'string' &&
+        Array.isArray(files) &&
+        (!screens || screens.includes(screen)),
+    )
+    .map(
+      (record) =>
+        `LOST FILE ${record.screen}: ${[
+          ...(record.files.length > 0
+            ? [`first capture without ${names(record.files)}`]
+            : []),
+          ...outcomes(record),
+        ].join('; ')}`,
     );
 }
 
@@ -532,6 +592,7 @@ function runCheck(options) {
   );
   const lines = [
     ...transientLines(capture, options.screens),
+    ...lostFileLines(capture, options.screens),
     ...formatVerdict(verdict, {
       partial: Boolean(options.screens) || capture.selection !== null,
     }),
@@ -543,6 +604,136 @@ function runCheck(options) {
       `\n### Gallery product assertions\n\n\`\`\`\n${lines.join('\n')}\n\`\`\`\n`,
     );
   return verdict.failures.length === 0 ? 0 : 1;
+}
+
+const NOT_RENDERED = 'capture-failed';
+const NOT_CHECKED = new Set(['audit-error', 'audit-missing']);
+const problemKey = ({ screen, identity }) => `${screen}\n${identity}`;
+const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/** One line per finding identity, naming the screens that have it. */
+function byIdentity(findings) {
+  const groups = new Map();
+  for (const { screen, identity } of findings)
+    groups.set(identity, [...(groups.get(identity) ?? []), screen]);
+  return [...groups]
+    .sort(([, a], [, b]) => b.length - a.length)
+    .map(
+      ([identity, screens]) =>
+        `- \`${identity}\` on ${count(screens.length, 'screen')}: ${screens.join(', ')}`,
+    );
+}
+
+/**
+ * The nightly's report, as data. `fresh` is null without an earlier gallery.
+ * Both galleries are judged by today's rules and allowlist, so a rule change
+ * does not read as new problems.
+ */
+export function reportFindings(capture, previous, allowlist) {
+  const { failures } = judge(capture, allowlist);
+  const problems = failures.filter(
+    ({ identity }) => identity !== NOT_RENDERED && !NOT_CHECKED.has(identity),
+  );
+  const before = previous ? judge(previous, allowlist).failures : [];
+  const known = new Set(before.map(problemKey));
+  const now = new Set(problems.map(problemKey));
+  // Gone only when the screen was checked again, not when it did not render.
+  const unseen = new Set(
+    failures
+      .filter((failure) => !problems.includes(failure))
+      .map(({ screen }) => screen),
+  );
+  return {
+    checked: capture.screens.length - unseen.size,
+    problems,
+    fresh: previous
+      ? problems.filter((problem) => !known.has(problemKey(problem)))
+      : null,
+    gone: before.filter(
+      (problem) =>
+        problem.identity !== NOT_RENDERED &&
+        !NOT_CHECKED.has(problem.identity) &&
+        !unseen.has(problem.screen) &&
+        !now.has(problemKey(problem)),
+    ).length,
+    notRendered: failures.filter(({ identity }) => identity === NOT_RENDERED),
+    notChecked: failures.filter(({ identity }) => NOT_CHECKED.has(identity)),
+  };
+}
+
+function runReport(options) {
+  const capture = readCapture(options.gallery);
+  const lost = lostFileLines(capture);
+  const report = reportFindings(
+    capture,
+    options.previous ? readCapture(options.previous) : null,
+    readAllowlist(options.allowlist),
+  );
+  const { problems, fresh, notRendered, notChecked } = report;
+  const label = options.previousLabel ?? 'the last nightly';
+  const screens = new Set(problems.map(({ screen }) => screen)).size;
+  const total = `${count(problems.length, 'product problem')} on ${count(screens, 'screen')}`;
+  const change = fresh
+    ? `${fresh.length} new since ${label}, ${report.gone} gone`
+    : 'no earlier nightly to compare with';
+  const lines = [
+    `## Gallery: ${total} (${change})`,
+    '',
+    `Touch targets, overflow and accessibility on ${count(report.checked, 'checked screen')}. Report only: these problems do not fail the nightly.`,
+  ];
+  if (notChecked.length > 0)
+    lines.push(
+      '',
+      `### NOT CHECKED: ${count(notChecked.length, 'screen')}`,
+      '',
+      'The checks did not run on these rendered screens, so this fails.',
+      '',
+      ...notChecked.map(
+        ({ screen, detail }) => `- ${screen}: ${String(detail).split('\n')[0]}`,
+      ),
+    );
+  if (lost.length > 0)
+    lines.push(
+      '',
+      `### Station's own files that did not load: ${count(lost.length, 'screen')}`,
+      '',
+      ...lost.map((line) => `- ${line.replace('LOST FILE ', '')}`),
+    );
+  const allNew = fresh !== null && fresh.length === problems.length;
+  if (fresh?.length)
+    lines.push(
+      '',
+      `### New since ${label}${allNew ? ' (every current problem)' : ''}`,
+      '',
+      ...byIdentity(fresh),
+    );
+  if (problems.length > 0 && !allNew)
+    lines.push('', '### All current problems', '', ...byIdentity(problems));
+  if (notRendered.length > 0)
+    lines.push(
+      '',
+      `Not checked because they failed to render: ${notRendered.map(({ screen }) => screen).join(', ')}`,
+    );
+  console.log(lines.join('\n'));
+  if (options.summary)
+    appendFileSync(options.summary, `\n${lines.join('\n')}\n`);
+  // Annotations: shown on the run page without opening a log.
+  if (problems.length > 0) {
+    const named = fresh?.length ? fresh : problems;
+    console.log(
+      `::warning title=Gallery product problems::${total} (${change}). ${fresh?.length ? 'New: ' : ''}${named
+        .slice(0, 10)
+        .map(({ screen, identity }) => `${screen}: ${identity}`)
+        .join(
+          '; ',
+        )}${named.length > 10 ? `; and ${named.length - 10} more in the summary` : ''}`,
+    );
+  }
+  if (notChecked.length === 0) return 0;
+  console.log(
+    `::error title=Gallery product checks did not run::The touch-target, overflow and accessibility checks did not run on ${count(notChecked.length, 'screen')}: ${notChecked.map(({ screen }) => screen).join(', ')}`,
+  );
+  return 1;
 }
 
 function runAdopt(options) {
@@ -574,6 +765,7 @@ function runAdopt(options) {
 
 const RUNNERS = {
   check: runCheck,
+  report: runReport,
   prune: runPrune,
   growth: runGrowth,
   seed: runSeed,

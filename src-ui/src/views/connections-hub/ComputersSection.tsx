@@ -1,4 +1,7 @@
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  describeWriteFailure,
+} from '../../utils/stationFailure';
 import { RelayOperatorPanel } from './RelayOperatorPanel';
 /**
  * Computers — one list, one row shape, for every computer this Station knows
@@ -139,14 +142,14 @@ export function ComputersSection() {
   const connect = useConnectSshEnvironmentMutation();
   const disconnect = useDisconnectSshEnvironmentMutation();
   const remove = useRemoveSshEnvironmentMutation();
-  const [activeAction, setActiveAction] = useState<{
-    id: string;
-    action: 'connect' | 'disconnect';
-  } | null>(null);
-  const [removeTarget, setRemoveTarget] = useState<ComputerRowModel | null>(
-    null,
+  const [actions, setActions] = useState(
+    () =>
+      new Map<string, { pending?: 'connect' | 'disconnect'; error?: string }>(),
   );
-  const [actionError, setActionError] = useState<string | null>(null);
+  const [removal, setRemoval] = useState<{
+    target: ComputerRowModel;
+    error?: string;
+  } | null>(null);
   const [copyFailed, setCopyFailed] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -163,30 +166,45 @@ export function ComputersSection() {
     }
     priorForwardIds.current = current;
   }, [connections]);
+
   async function runSshAction(id: string, action: 'connect' | 'disconnect') {
-    setActionError(null);
-    setActiveAction({ id, action });
+    setActions((current) => new Map(current).set(id, { pending: action }));
     try {
       await (action === 'connect' ? connect : disconnect).mutateAsync(id);
+      setActions((current) => {
+        const next = new Map(current);
+        next.delete(id);
+        return next;
+      });
     } catch (cause) {
-      setActionError(describeStationFailure(cause).body);
-    } finally {
-      setActiveAction(null);
+      const error = describeWriteFailure(
+        cause,
+        action === 'connect'
+          ? 'connect to the SSH computer'
+          : 'stop this connection',
+      );
+      setActions((current) => new Map(current).set(id, { error }));
     }
   }
 
   async function confirmRemove() {
-    if (!removeTarget) return;
-    setActionError(null);
+    if (!removal) return;
+    const request = { target: removal.target };
+    setRemoval(request);
+    const { sshEnvironmentId, removableManualEntryId } = request.target;
     try {
-      if (removeTarget.sshEnvironmentId) {
-        await remove.mutateAsync(removeTarget.sshEnvironmentId);
-      } else if (removeTarget.removableManualEntryId) {
-        registry.remove(removeTarget.removableManualEntryId);
+      if (sshEnvironmentId) {
+        await remove.mutateAsync(sshEnvironmentId);
+      } else if (removableManualEntryId) {
+        registry.remove(removableManualEntryId);
       }
-      setRemoveTarget(null);
+      // A dismissed request cannot close or report into a later confirmation.
+      setRemoval((current) => (current === request ? null : current));
     } catch (cause) {
-      setActionError(describeStationFailure(cause).body);
+      const error = describeWriteFailure(cause, 'remove the selected computer');
+      setRemoval((current) =>
+        current === request ? { ...request, error } : current,
+      );
     }
   }
 
@@ -205,8 +223,7 @@ export function ComputersSection() {
       (candidate) => candidate.profile.id === row.sshEnvironmentId,
     );
     if (!view) return null;
-    const pendingAction =
-      activeAction?.id === view.profile.id ? activeAction.action : null;
+    const pendingAction = actions.get(view.profile.id)?.pending;
     const busy = Boolean(pendingAction) || isSshBusy(view.state);
     const connected = view.state.phase === 'connected';
     return (
@@ -262,6 +279,8 @@ export function ComputersSection() {
           />
         ) : (
           rows.map((row) => {
+            const actionError =
+              row.sshEnvironmentId && actions.get(row.sshEnvironmentId)?.error;
             const connection = connections.find(
               (candidate) =>
                 candidate.id === row.id.replace(/^paired:/, '') ||
@@ -294,7 +313,10 @@ export function ComputersSection() {
                   row.sshEnvironmentId ? (
                     sshControl(row)
                   ) : row.removableManualEntryId ? (
-                    <Button size="sm" onClick={() => setRemoveTarget(row)}>
+                    <Button
+                      size="sm"
+                      onClick={() => setRemoval({ target: row })}
+                    >
                       Remove
                     </Button>
                   ) : null
@@ -308,21 +330,24 @@ export function ComputersSection() {
                     {row.state.detail}
                   </span>
                 )}
-                {/*
-                  Deviation from "exactly one action per row", disclosed: an SSH
-                  computer this section can now CREATE must also be removable,
-                  or the creator becomes the next view-but-can't-act dead end.
-                  The row's action cell still holds exactly one control; removal
-                  is a low-emphasis link inside the row body.
-*/}
+                {actionError && (
+                  <ErrorState
+                    variant="compact"
+                    mark="glyph"
+                    title={actionError}
+                  />
+                )}
                 {row.sshEnvironmentId && (
-                  <button
-                    type="button"
-                    className="connections-computers__remove tap-target"
-                    onClick={() => setRemoveTarget(row)}
-                  >
-                    Remove this computer
-                  </button>
+                  <details className="connections-computers__manage">
+                    <summary>Manage computer</summary>
+                    <Button
+                      size="sm"
+                      variant="danger"
+                      onClick={() => setRemoval({ target: row })}
+                    >
+                      Remove this computer
+                    </Button>
+                  </details>
                 )}
                 {connection?.sshForward ? (
                   <SshForwardState connection={connection} />
@@ -331,12 +356,6 @@ export function ComputersSection() {
             );
           })
         )}
-        {actionError && (
-          <p className="connections-computers__alert" role="alert">
-            {actionError}
-          </p>
-        )}
-
         {peerCredentialsQuery.isSuccess &&
           peerCredentialsQuery.data.map((peer) => (
             <PageRow
@@ -398,17 +417,19 @@ export function ComputersSection() {
       </div>
 
       <ConfirmModal
-        isOpen={!!removeTarget}
+        isOpen={!!removal}
+        overlayClassName="connections-computers__confirm"
+        error={removal?.error}
         title="Remove computer?"
         message={
-          removeTarget
-            ? `${removeTarget.name} will be disconnected and removed from this Station. Your SSH configuration and remote files are not changed.`
+          removal
+            ? `${removal.target.name} will be disconnected and removed from this Station. Your SSH configuration and remote files are not changed.`
             : ''
         }
         confirmLabel="Remove"
         pending={remove.isPending}
         onConfirm={confirmRemove}
-        onCancel={() => setRemoveTarget(null)}
+        onCancel={() => setRemoval(null)}
         variant="danger"
       />
     </>

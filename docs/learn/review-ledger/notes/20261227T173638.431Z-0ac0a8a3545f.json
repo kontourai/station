@@ -1,0 +1,7 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Joined train 9: tests merged; Keycap assertions added by #5899.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

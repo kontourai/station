@@ -24,15 +24,20 @@
  * every other source empty; only its construction is local, because
  * `runtime-route-support.ts` builds the whole support runtime.
  */
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
+import {
+  PAIRING_SCOPE_CODING_EXEC,
+  STATION_CONNECTION_REFUSED_CODE,
+} from '@kontourai/station-contracts/environment-security';
 import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { DEVICE_WITHOUT_HOST_SHELL } from '../../../__test-utils__/owner-standing.js';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { PluginLifecycleProposalService } from '../../../services/plugins/plugin-lifecycle-proposals.js';
@@ -40,12 +45,118 @@ import { ProjectManifestStore } from '../../../services/projects/project-manifes
 import { ProjectService } from '../../../services/projects/project-service.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
+import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
+
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+/**
+ * A person who is not the owner is stopped at the gate for other people,
+ * before these routes. Opened here to show what the routes decide by
+ * themselves.
+ */
+const personGate = vi.hoisted(() => ({ open: false }));
+vi.mock(
+  '../../bootstrap/account-bound-device-gate.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../bootstrap/account-bound-device-gate.js')
+      >();
+    return {
+      ...actual,
+      installPersonGate: (
+        app: Parameters<typeof actual.installPersonGate>[0],
+        deps: Parameters<typeof actual.installPersonGate>[1],
+      ) =>
+        actual.installPersonGate(app, {
+          ...deps,
+          personHeldToProjects: async (request) =>
+            !personGate.open && (await deps.personHeldToProjects(request)),
+        }),
+    };
+  },
+);
+afterEach(() => {
+  stationGate.open = false;
+  personGate.open = false;
+});
+
+/**
+ * The Agent catalog's own install (`json-manifest-registry.ts`), which copies
+ * a plugin tree into `plugins/`. Only the catalog and its network are stood
+ * in for, and only while a test sets `install`; the route, its gates and the
+ * composition are production's.
+ */
+const agentCatalog = vi.hoisted(() => ({
+  install: undefined as
+    | undefined
+    | ((id: string) => Promise<{ success: boolean; message?: string }>),
+}));
+vi.mock('../../../providers/registries/registry.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<
+      typeof import('../../../providers/registries/registry.js')
+    >();
+  return {
+    ...actual,
+    assertRegisteredAgentOwnership: (
+      ...args: Parameters<typeof actual.assertRegisteredAgentOwnership>
+    ) =>
+      agentCatalog.install
+        ? Promise.resolve()
+        : actual.assertRegisteredAgentOwnership(...args),
+    getAgentRegistryProvider: () =>
+      agentCatalog.install
+        ? {
+            listAvailable: async () => [],
+            listInstalled: async () => [],
+            install: agentCatalog.install,
+          }
+        : actual.getAgentRegistryProvider(),
+  };
+});
+vi.mock(
+  '../../../services/plugins/plugin-install-transaction.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../services/plugins/plugin-install-transaction.js')
+      >();
+    return {
+      ...actual,
+      // Not a registry plugin, so the route takes the catalog's raw copy.
+      resolvePluginRegistryInstall: (
+        ...args: Parameters<typeof actual.resolvePluginRegistryInstall>
+      ) =>
+        agentCatalog.install
+          ? Promise.resolve(null)
+          : actual.resolvePluginRegistryInstall(...args),
+    };
+  },
+);
 
 vi.mock('../runtime-route-support.js', async () => {
   const { AttentionProjectionService } = await import(
@@ -150,9 +261,9 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
     if (ambientOrigins === undefined) delete process.env.ALLOWED_ORIGINS;
     else process.env.ALLOWED_ORIGINS = ambientOrigins;
     vi.restoreAllMocks();
+    agentCatalog.install = undefined;
     for (const store of stores.splice(0)) store.close();
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   async function setup() {
@@ -224,11 +335,16 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
     );
     await result.kitLifecycleReady;
 
-    /** A real paired device of the given kind and scope. */
+    /**
+     * A real paired device of the given kind and scope. With `personLogin`
+     * the operator binds it to that Tailscale person; without one it is the
+     * operator's own device (authority model v2, RD-2).
+     */
     const pair = (
       name: string,
       kind: 'device' | 'delegation',
       scope: string,
+      personLogin?: string,
     ) => {
       const pairing = security.devicePairing;
       const offer = pairing.createOffer({
@@ -236,16 +352,28 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
         scope,
         kind,
       });
-      const pending = pairing.requestPairing({
-        requesterPosition: 'off-box',
+      const base = {
+        requesterPosition: 'off-box' as const,
         offerId: offer.offerId,
         proof: offer.challenge,
         deviceName: name,
-      });
+      };
+      const pending = personLogin
+        ? pairing.requestPairing({
+            ...base,
+            source: 'tailnet',
+            requester: { provider: 'tailscale-serve', login: personLogin },
+          })
+        : pairing.requestPairing(base);
       pairing.confirmRequest(
         pending.requestId,
         { ...operatorApproval },
-        undefined,
+        personLogin
+          ? {
+              principalId: 'human:local:operator',
+              kind: 'verified-ingress' as const,
+            }
+          : undefined,
         { matchNumber: pending.matchNumber, mayDeny: true },
       );
       return pairing.exchange({
@@ -292,7 +420,119 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
     };
   }
 
-  test('a real delegation device is refused on install and remove; a person’s paired device is not refused by that gate', async () => {
+  /**
+   * INVERTED (authority model v2, E-1/E-3): a person's paired device used to
+   * pass this gate and reach install and remove. Station plugins are now the
+   * operator's, so it is refused too, with its own code, before any lookup.
+   */
+  /**
+   * RD-1 with RD-2 (owner decision 2026-12-21): a device the operator paired
+   * without a host shell resolves to the operator, narrowed by its scope. It
+   * manages no plugin, and no operator-only route that used to refuse its
+   * `human:device:<id>` principal admits it now. The operator's own device
+   * with owner standing, and the operator credential, are unchanged.
+   */
+  test('the operator’s narrower-paired device manages no plugin and reaches no operator-only route', async () => {
+    const { pair, request, homeDir, operatorCredential } = await setup();
+    mkdirSync(join(homeDir, 'plugins', 'installed-plugin'));
+    const narrow = pair('Kitchen tablet', 'device', DEVICE_WITHOUT_HOST_SHELL);
+    const owner = pair(
+      'Operator laptop',
+      'device',
+      pairingScopePresetString('standard'),
+    );
+    const json = (method: string, body: unknown = {}) => ({
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const routes: [string, RequestInit][] = [
+      [
+        '/api/plugins/install',
+        json('POST', {
+          source: '/nonexistent/plugin',
+          consent: {
+            permissions: [],
+            contentDigest: `sha256:${'a'.repeat(64)}`,
+          },
+        }),
+      ],
+      ['/api/plugins/installed-plugin', { method: 'DELETE' }],
+      ['/api/plugins/installed-plugin/update', json('POST')],
+      ['/api/plugins/installed-plugin/settings', json('PUT')],
+      ['/api/plugins/installed-plugin/overrides', json('PUT')],
+      ['/api/plugins/installed-plugin/grant', json('POST')],
+      ['/api/plugins/safe-mode', json('PUT')],
+      ['/api/plugins/reload', json('POST')],
+      ['/api/plugins/installed-plugin/releases', json('POST')],
+      // Guarded by the operator principal alone before this rule.
+      ['/api/plugins/check-updates', { method: 'GET' }],
+      ['/api/registry/plugins', { method: 'GET' }],
+      ['/api/projects/missing/plugin-publish', json('POST')],
+      ['/api/registry/sources', { method: 'GET' }],
+      // Commit and push use this computer's git credentials.
+      ['/api/coding/git/commit', json('POST')],
+      ['/api/coding/git/push', json('POST')],
+    ];
+    for (const [path, init] of routes) {
+      const refused = await request(narrow, path, init);
+      expect({ path, status: refused.status }).toEqual({ path, status: 403 });
+      for (const credential of [owner, operatorCredential]) {
+        const admitted = await request(credential, path, init);
+        const body = await admitted.text();
+        expect({ path, refused: admitted.status === 403 }, body).toEqual({
+          path,
+          refused: false,
+        });
+      }
+    }
+  });
+
+  test('the operator’s narrower-paired device says no device is the operator’s, gives none owner standing, and is shown no plugin proposals or sources', async () => {
+    const { pair, request, operatorCredential } = await setup();
+    const narrow = pair('Kitchen tablet', 'device', DEVICE_WITHOUT_HOST_SHELL);
+    const owner = pair(
+      'Operator laptop',
+      'device',
+      pairingScopePresetString('standard'),
+    );
+    const json = (method: string, body: unknown = {}) => ({
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    // "This is my device": the operator's own answer.
+    for (const [credential, refused] of [
+      [narrow, true],
+      [owner, false],
+      [operatorCredential, false],
+    ] as const) {
+      const answered = await request(
+        credential,
+        '/api/pairing/devices/any-device/owner',
+        json('POST', { decision: 'mine' }),
+      );
+      expect({
+        credential: credential === narrow ? 'narrow' : 'other',
+        refused: answered.status === 401 || answered.status === 403,
+      }).toEqual({
+        credential: credential === narrow ? 'narrow' : 'other',
+        refused,
+      });
+    }
+    // Plugin proposals and sources lead to plugin management, which a
+    // narrowed device has lost: it is shown none, the others are.
+    for (const path of ['/api/plugin-proposals', '/api/plugin-sources']) {
+      const hidden = await request(narrow, path);
+      expect({ path, status: hidden.status }).toEqual({ path, status: 404 });
+      for (const credential of [owner, operatorCredential]) {
+        const shown = await request(credential, path);
+        expect({ path, status: shown.status }).toEqual({ path, status: 200 });
+      }
+    }
+  });
+
+  test('a real delegation device and a person’s paired device are both refused on install and remove', async () => {
     const { pair, request, homeDir } = await setup();
     mkdirSync(join(homeDir, 'plugins', 'installed-plugin'));
     const delegation = pair(
@@ -300,7 +540,14 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
       'delegation',
       pairingScopePresetString('delegation'),
     );
-    const person = pair('Phone', 'device', DEVICE_WITHOUT_HOST_SHELL);
+    // RD-2 (inverted fixture): a device approved without a person binding is
+    // the operator's, so another person's phone is bound to that person.
+    const person = pair(
+      'Phone',
+      'device',
+      DEVICE_WITHOUT_HOST_SHELL,
+      'person@example.test',
+    );
     const install = {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -314,42 +561,146 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
       ['/api/plugins/install', install],
       ['/api/plugins/installed-plugin', { method: 'DELETE' }],
     ] as const) {
+      const stoppedAtGate = await request(delegation, path, init);
+      const gateBody = await readJson<{ code?: string }>(stoppedAtGate);
+      expect({
+        path,
+        status: stoppedAtGate.status,
+        code: gateBody.code,
+      }).toEqual({ path, status: 403, code: STATION_CONNECTION_REFUSED_CODE });
+      stationGate.open = true;
       const refused = await request(delegation, path, init);
+      stationGate.open = false;
       const refusedBody = await readJson<{ code?: string }>(refused);
       expect({ path, status: refused.status, code: refusedBody.code }).toEqual({
         path,
         status: 403,
         code: 'person-approval-required',
       });
-      const reached = await request(person, path, init);
-      const reachedBody = await readJson<{ code?: string }>(reached);
-      // Not this gate's refusal. What the handler answers after it (a
-      // missing source, a plugin that is not a real install) is incidental.
-      expect({ path, code: reachedBody.code }).not.toEqual({
+      // Another person's device is not the owner: the gate for other people
+      // refuses it before the route.
+      const personAtGate = await request(person, path, init);
+      const personGateBody = await readJson<{ code?: string }>(personAtGate);
+      expect({
         path,
-        code: 'person-approval-required',
-      });
-      if (path === '/api/plugins/install') {
-        // Installing runs the package's code, so a person's device without
-        // the operator's coding:exec grant is refused by that second gate,
-        // after the person gate it passed. The delegation device above never
-        // reaches it: the person gate answers first.
-        expect({
-          path,
-          status: reached.status,
-          code: reachedBody.code,
-        }).toEqual({
-          path,
-          status: 403,
-          code: 'command-not-granted',
-        });
-      } else {
-        expect({ path, status: reached.status }).not.toEqual({
-          path,
-          status: 403,
-        });
-      }
+        status: personAtGate.status,
+        code: personGateBody.code,
+      }).toEqual({ path, status: 403, code: 'station_owner_only' });
+      // Behind that gate, the route refuses it by itself, before the command
+      // gate or any lookup, on install and remove alike.
+      personGate.open = true;
+      const personRefused = await request(person, path, init);
+      personGate.open = false;
+      const personBody = await readJson<{ code?: string }>(personRefused);
+      expect({
+        path,
+        status: personRefused.status,
+        code: personBody.code,
+      }).toEqual({ path, status: 403, code: 'plugin-operator-required' });
     }
+    expect(existsSync(join(homeDir, 'plugins', 'installed-plugin'))).toBe(true);
+  });
+
+  /**
+   * Authority model E-1: the Agent catalog's install copies a plugin tree
+   * into `plugins/`, so it is installing a plugin. In production nobody but the operator reaches the copy:
+   * Station's own callers are refused at the auth boundary (the route is not
+   * a Station Control route), every other device by the composition's
+   * `authorizeOperator`. The route's own plugin-operator check (pinned in
+   * `plugin-operator-lifecycle.routes.test.ts`) holds where neither layer is.
+   */
+  test('the Agent catalog install, which copies a plugin tree, is the operator’s alone', async () => {
+    const { pair, request, homeDir, operatorCredential } = await setup();
+    const copied = join(homeDir, 'plugins', 'raw-agent');
+    const install = vi.fn(async () => {
+      mkdirSync(join(copied, 'dist'), { recursive: true });
+      writeFileSync(
+        join(copied, 'plugin.json'),
+        JSON.stringify({ name: 'raw-agent', version: '1.0.0' }),
+      );
+      writeFileSync(join(copied, 'dist', 'bundle.js'), 'void "raw-agent";');
+      return { success: true };
+    });
+    agentCatalog.install = install;
+    const delegation = pair(
+      'Peer: box-b',
+      'delegation',
+      pairingScopePresetString('delegation'),
+    );
+    const member = pair(
+      'Admin phone',
+      'device',
+      `${DEVICE_WITHOUT_HOST_SHELL} ${PAIRING_SCOPE_CODING_EXEC}`,
+    );
+    const post = (headers: Record<string, string> = {}) => ({
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify({ id: 'raw-agent' }),
+    });
+
+    const outcomes = [];
+    for (const [caller, credential, init] of [
+      ['internal token', INTERNAL_CALLER, post()],
+      [
+        'agent tool',
+        INTERNAL_CALLER,
+        post({
+          [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+        }),
+      ],
+      ['delegation', delegation, post()],
+      ['delegation behind the gate', delegation, post()],
+      ['member with coding:exec', member, post()],
+    ] as const) {
+      stationGate.open = caller === 'delegation behind the gate';
+      const response = await request(
+        credential,
+        '/api/registry/agents/install',
+        init,
+      );
+      const body = await readJson<{ code?: string; error?: string }>(response);
+      outcomes.push({
+        caller,
+        status: response.status,
+        refusal: body.code ?? body.error,
+      });
+    }
+    const notStationControl = 'station_control_route_unmapped';
+    const notOperator = 'Only the Station operator can install sources.';
+    expect(outcomes).toEqual([
+      { caller: 'internal token', status: 403, refusal: notStationControl },
+      { caller: 'agent tool', status: 403, refusal: notStationControl },
+      {
+        caller: 'delegation',
+        status: 403,
+        refusal: STATION_CONNECTION_REFUSED_CODE,
+      },
+      {
+        caller: 'delegation behind the gate',
+        status: 403,
+        refusal: notOperator,
+      },
+      { caller: 'member with coding:exec', status: 403, refusal: notOperator },
+    ]);
+    expect(install).not.toHaveBeenCalled();
+    expect(existsSync(copied)).toBe(false);
+
+    // The control: the operator's install does copy the tree. Its bundle
+    // still is not served, because the bundle route needs a current
+    // installation record, which this raw copy never writes.
+    const installed = await request(
+      operatorCredential,
+      '/api/registry/agents/install',
+      post(),
+    );
+    expect(installed.status, await installed.text()).toBe(200);
+    expect(install).toHaveBeenCalledOnce();
+    expect(existsSync(join(copied, 'dist', 'bundle.js'))).toBe(true);
+    const bundle = await request(
+      operatorCredential,
+      '/api/plugins/raw-agent/bundle.js',
+    );
+    expect(bundle.status).toBe(404);
   });
 
   test('proposal reads and proposal attention are the operator’s: a paired person, a delegated Station and Station’s own agents get 404 and no item', async () => {
@@ -360,7 +711,14 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
       rationale: 'Adds the pulse pane.',
       author: { principal: 'agent' },
     });
-    const person = pair('Phone', 'device', DEVICE_WITHOUT_HOST_SHELL);
+    // RD-2 (inverted fixture): a device approved without a person binding is
+    // the operator's, so another person's phone is bound to that person.
+    const person = pair(
+      'Phone',
+      'device',
+      DEVICE_WITHOUT_HOST_SHELL,
+      'person@example.test',
+    );
     const delegation = pair(
       'Peer: box-b',
       'delegation',
@@ -387,6 +745,42 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
       });
     }
 
+    // Another Station reaches none of them.
+    for (const path of [
+      '/api/plugin-proposals',
+      `/api/plugin-proposals/${proposal.id}`,
+      '/api/attention',
+    ]) {
+      const stoppedAtGate = await request(delegation, path);
+      expect({ path, status: stoppedAtGate.status }).toEqual({
+        path,
+        status: 403,
+      });
+      expect(await readJson(stoppedAtGate)).toMatchObject({
+        code: STATION_CONNECTION_REFUSED_CODE,
+      });
+    }
+
+    // Another person's device reaches none of them either: they are the
+    // owner's addresses.
+    for (const path of [
+      '/api/plugin-proposals',
+      `/api/plugin-proposals/${proposal.id}`,
+      '/api/attention',
+    ]) {
+      const stoppedAtGate = await request(person, path);
+      expect({ path, status: stoppedAtGate.status }).toEqual({
+        path,
+        status: 403,
+      });
+      expect(await readJson(stoppedAtGate)).toMatchObject({
+        code: 'station_owner_only',
+      });
+    }
+
+    // Behind both gates, each route hides them by itself.
+    stationGate.open = true;
+    personGate.open = true;
     for (const [caller, credential] of nonOperators) {
       for (const path of [
         '/api/plugin-proposals',
@@ -436,8 +830,24 @@ describe('#2323 S5 plugin proposal gates over the production composition', () =>
   });
   test('#2323 S4: plugin source status is mounted and scoped: a paired person and Station’s internal caller get 404, the operator gets the list', async () => {
     const { pair, request, operatorCredential, app } = await setup();
-    const person = pair('Phone', 'device', DEVICE_WITHOUT_HOST_SHELL);
+    // RD-2 (inverted fixture): a device approved without a person binding is
+    // the operator's, so another person's phone is bound to that person.
+    const person = pair(
+      'Phone',
+      'device',
+      DEVICE_WITHOUT_HOST_SHELL,
+      'person@example.test',
+    );
+    // Another person's device is not the owner: the gate for other people
+    // refuses it before the handler.
+    const atGate = await request(person, '/api/plugin-sources');
+    expect(atGate.status).toBe(403);
+    expect(await readJson(atGate)).toMatchObject({
+      code: 'station_owner_only',
+    });
+    personGate.open = true;
     const hidden = await request(person, '/api/plugin-sources');
+    personGate.open = false;
     // 404 from the handler, not a pairing-scope refusal: an unmapped family
     // would answer 403 before the handler ran.
     expect(hidden.status).toBe(404);

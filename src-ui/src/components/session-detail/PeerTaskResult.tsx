@@ -20,7 +20,7 @@ import { PeerTaskHeader } from './PeerTaskHeader';
 const badges = {
   queued: { label: SESSION_STATUS_WORDS.queued, tone: 'active' },
   running: { label: SESSION_STATUS_WORDS.running, tone: 'active' },
-  stalled: { label: 'No progress', tone: 'caution' },
+  stalled: { label: 'Quiet', tone: 'caution' },
   needs_input: { label: SESSION_STATUS_WORDS.answer, tone: 'caution' },
   review_pending: { label: SESSION_STATUS_WORDS.approval, tone: 'caution' },
   blocked: { label: SESSION_STATUS_WORDS.blocked, tone: 'caution' },

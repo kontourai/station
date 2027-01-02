@@ -4,7 +4,9 @@ import {
   MODEL_PROVIDER_AMBIGUOUS_CLAUSE,
   MODEL_PROVIDER_AMBIGUOUS_CODE,
 } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import { showChatPageOrDock } from '../../app-shell/chat-placement';
+import { openBellPanel } from '../../components/notifications/bell-panel';
 import {
   type StationStateScope,
   stationStateKey,
@@ -12,7 +14,12 @@ import {
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { stripAnsi, toastStore } from '../../contexts/ToastContext';
-import { isChatInForeground } from './chatForeground';
+import { deriveSessionTitle } from '../../utils/derive-session-title';
+import {
+  isChatSnoozed,
+  subscribeSnoozedChats,
+} from '../../utils/snoozed-chats';
+import { isChatInForeground, subscribeForegroundChat } from './chatForeground';
 import { isReplayThread } from './replay/replay-registry';
 
 /**
@@ -21,7 +28,8 @@ import { isReplayThread } from './replay/replay-registry';
  * A turn ending is the moment a chat needs its user again, so a chat in the
  * background says so once per turn: it finished, it failed, it stopped for a
  * reason other than this user's Stop, or the engine replied on its own
- * (#2324). The foreground chat never toasts; the transcript already shows it.
+ * (#2324). The foreground chat never toasts; the transcript already shows it,
+ * and a toast goes away once its chat comes to the foreground.
  *
  * The server also records the same news (`turn-completion-notifications.ts`)
  * and its delivery router decides which surfaces it interrupts: a focused
@@ -144,6 +152,9 @@ export function resetTurnAttentionNotifications(
   handledTurns.clear();
   userStoppedTurns.clear();
   stallStoppedTurns.clear();
+  unread.clear();
+  stopWatching?.();
+  stopWatching = undefined;
   settledBeforeLoad = undefined;
   if (options.reload) return;
   try {
@@ -188,20 +199,18 @@ function agentLabel(
 function describeTurnOutcome(
   who: string,
   outcome: TurnAttentionOutcome,
-  reason?: string,
 ): string {
-  const why = plainTextSnippet(reason, REASON_MAX);
   switch (outcome) {
     case 'finished':
       return `${who} finished`;
     case 'replied':
       return `${who} replied on its own`;
     case 'failed':
-      return why ? `${who} failed: ${why}` : `${who} failed`;
+      return `${who} failed`;
     case 'reply-failed':
-      return why ? `${who}'s reply failed: ${why}` : `${who}'s reply failed`;
+      return `${who}'s reply failed`;
     case 'stopped':
-      return why ? `${who} stopped: ${why}` : `${who} stopped`;
+      return `${who} stopped`;
   }
 }
 
@@ -248,6 +257,52 @@ function isOwnStop(key: string, turnId: string, chatKey?: string): boolean {
   return chat?.stopPending === true || chat?.stopSettledTurnId === turnId;
 }
 
+/** The chats a notice still speaks for, by the thread that ended. */
+type UnreadChat = {
+  chatKey: string;
+  threadId: string;
+  snoozeIds?: readonly (string | undefined)[];
+};
+const unread = new Map<string, UnreadChat>();
+let stopWatching: (() => void) | undefined;
+
+function onScreen({ chatKey, threadId }: UnreadChat) {
+  return isChatInForeground({
+    chatKey,
+    threadId,
+    conversationId: activeChatsStore.getSnapshot()[chatKey]?.conversationId,
+  });
+}
+
+/** Opening a chat clears any notice. Snoozing it clears only host answers. */
+function dismissRead(): void {
+  toastStore.settleTurns((threadId) => {
+    const chat = unread.get(threadId);
+    if (!chat) return false;
+    const snoozed = chat.snoozeIds && isChatSnoozed(chat.snoozeIds);
+    if (!snoozed && !onScreen(chat)) return false;
+    unread.delete(threadId);
+    return true;
+  });
+  if (toastStore.hasTurns()) return;
+  unread.clear();
+  stopWatching?.();
+  stopWatching = undefined;
+}
+
+function dismissOnceRead(chat: UnreadChat): void {
+  unread.set(chat.threadId, chat);
+  if (stopWatching) return;
+  const stopChats = subscribeForegroundChat(dismissRead);
+  const stopSnoozes = subscribeSnoozedChats(dismissRead);
+  globalThis.document?.addEventListener('visibilitychange', dismissRead);
+  stopWatching = () => {
+    stopChats();
+    stopSnoozes();
+    globalThis.document?.removeEventListener('visibilitychange', dismissRead);
+  };
+}
+
 function show(terminal: TurnTerminal & { turnId: string }): void {
   const station = terminal.station;
   if (station && !station.isCurrent()) return;
@@ -261,28 +316,29 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
       station,
     ) ?? terminal.threadId;
   const chat = activeChatsStore.getSnapshot()[chatKey];
-  if (
-    isChatInForeground({
-      chatKey,
-      threadId: terminal.threadId,
-      conversationId: chat?.conversationId,
-    })
-  ) {
-    return;
-  }
-  const who = agentLabel(chat, terminal.provider);
+  if (onScreen({ chatKey, threadId: terminal.threadId })) return;
   const answered = outcome === 'finished' || outcome === 'replied';
+  // Snoozed on the host: the answer waits in the chat list and the Inbox.
+  const snoozeIds =
+    answered && (!station || station.binding.affinity.kind === 'host')
+      ? [chat?.conversationId, terminal.threadId]
+      : undefined;
+  if (snoozeIds && isChatSnoozed(snoozeIds)) return;
+  const who = agentLabel(chat, terminal.provider);
   const navigateTo = chat?.conversationId ?? chatKey;
   const open = () => {
     navigationStore.setActiveChat(navigateTo);
     showChatPageOrDock(() => navigationStore.setDockState(true));
   };
   toastStore.showTurnActivity({
+    openAll: () => {
+      if (!openBellPanel()) navigationStore.navigate(INBOX_PATH);
+    },
     sessionId: terminal.threadId,
     message:
       terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
         ? `${who} couldn’t start: ${MODEL_PROVIDER_AMBIGUOUS_CLAUSE}`
-        : describeTurnOutcome(who, outcome, terminal.reason),
+        : describeTurnOutcome(who, outcome),
     ...(terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
       ? {
           metadata: {
@@ -294,11 +350,24 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
           },
         }
       : {}),
-    conversationTitle: chat?.title || 'New chat',
-    detail: answered ? plainTextSnippet(terminal.text) : undefined,
+    chatKey,
+    // The chat list's own rule. The chat's messages may name it here: the
+    // notice has no server title to fall back to, as the list and header do.
+    conversationTitle: deriveSessionTitle(
+      { title: chat?.title ?? '' },
+      undefined,
+      chat?.messages ?? [],
+    ),
+    // What it answered, or why it did not. The refusal has a way out of its own.
+    detail: answered
+      ? plainTextSnippet(terminal.text)
+      : terminal.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? undefined
+        : plainTextSnippet(terminal.reason, REASON_MAX),
     failed: !answered,
     onNavigate: open,
   });
+  dismissOnceRead({ chatKey, threadId: terminal.threadId, snoozeIds });
 }
 
 /**

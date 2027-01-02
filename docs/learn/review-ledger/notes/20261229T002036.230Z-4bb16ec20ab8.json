@@ -1,0 +1,117 @@
+{
+  "revision": "76506984610fc06a212393e658e9d216724a2793",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Traced both Nightly callers through the first-attempt job list, canonical reservation, individual build checks and publish conditions. The same version may request one fresh runner per unstarted IPA or Darwin archive. Local workflow tests cover exhaustion, cancellation and preservation of successful siblings. Hosted recovery remains unverified.","inputs":["docs/guides/nightly.md",".github/workflows/nightly-native-stage.yml",".github/workflows/nightly.yml",".github/workflows/portable-nightly-publish.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/portable-nightly-publish-workflow.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked native scheduling, server independence, the build-only IPA call and the run-wide retry veto. A second allocation stays inside staging and cannot replace an existing first-attempt artifact. No release was performed.","inputs":["docs/guides/releasing.md",".github/workflows/nightly.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/__tests__/native-release-promotion.test.ts","scripts/actionlint-gate.mjs"]},
+
+    {"path":"README.md","note":"The linked operator guidance changes allocation recovery only. Installation commands, release channels and download requirements stay the same.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/reference/station-weight.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"scripts/README.md","note":"Checked staging admission against the run-scoped reservation and the additional read-only job inspection. The source gate, independent CLI, security decisions, platform identities, store distribution and Station Weight paths remain unchanged.","inputs":[".github/workflows/nightly.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The extra iOS call reuses the protected build inputs after confirmed allocation loss. No change to version allocation, app identities, desktop and Android packaging, update settings, icons or provider delivery.","inputs":[".github/workflows/nightly-native-stage.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Verified the first-step marker, first-attempt artifact protection and unchanged Xcode, channel, profile, packaging, upload and distribution conditions. The new caller uses build only.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Traced the two read-only allocation checks and explicit assembly gate. All five descriptors, source and version, manifest verification, security decision, protected signing and owner enablement still apply.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Traced the two read-only allocation checks and explicit assembly gate. All five descriptors, source and version, manifest verification, security decision, protected signing and owner enablement still apply.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Checked static Darwin rows and identical build, bootstrap, smoke and artifact steps. Replacements cannot overwrite staged archives in attempt one. Stable packaging, runtime channels, PR permissions and fork restrictions stay in place.","inputs":[".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"docs/guides/ecosystem-packaging.md","note":"Checked static Darwin rows and identical build, bootstrap, smoke and artifact steps. Replacements cannot overwrite staged archives in attempt one. Stable packaging, runtime channels, PR permissions and fork restrictions stay in place.","inputs":[".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked static Darwin rows and identical build, bootstrap, smoke and artifact steps. Replacements cannot overwrite staged archives in attempt one. Stable packaging, runtime channels, PR permissions and fork restrictions stay in place.","inputs":[".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked static Darwin rows and identical build, bootstrap, smoke and artifact steps. Replacements cannot overwrite staged archives in attempt one. Stable packaging, runtime channels, PR permissions and fork restrictions stay in place.","inputs":[".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked static Darwin rows and identical build, bootstrap, smoke and artifact steps. Replacements cannot overwrite staged archives in attempt one. Stable packaging, runtime channels, PR permissions and fork restrictions stay in place.","inputs":[".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Checked static Darwin rows and identical build, bootstrap, smoke and artifact steps. Replacements cannot overwrite staged archives in attempt one. Stable packaging, runtime channels, PR permissions and fork restrictions stay in place.","inputs":[".github/workflows/portable-server-archives.yml"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Checked the exact Nightly-only job guards, matrix rows, shared steps, upload inputs and Intel provisioning rule. The change leaves general runner, cache, transfer and verification policy in place.","inputs":["scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The new optional target input defaults to the full matrix. The test still checks read-only packaging, five targets, build identity and smoke coverage.","inputs":["scripts/__tests__/portable-server-archive.test.ts"]}
+  ]
+}

@@ -118,6 +118,7 @@ import { deviceSettingsStore } from '../lib/device-settings-store';
 
 const API = 'http://station.test';
 const BUFFERED_RECONNECT_API = 'http://station-buffered-reconnect.test';
+const FAILED_CATCH_UP_API = 'http://station-failed-catch-up.test';
 const THREAD = 'thread-1';
 const TURN = 'open-turn';
 
@@ -140,10 +141,10 @@ function clearChats() {
 }
 
 /** The dock's own read path: derived session in, bounded transcript out. */
-function useDockTranscript() {
+function useDockTranscript(apiBase = API) {
   const sessions = useDerivedSessions('', null, null);
   const session = sessions.find((candidate) => candidate.id === THREAD)!;
-  return useActiveChatTranscript(API, session);
+  return useActiveChatTranscript(apiBase, session);
 }
 
 /**
@@ -394,6 +395,51 @@ describe('station#3352: a reconnect gap ends with the missed text on screen', ()
     expect(chat?.streamingMessage).toBeUndefined();
     expect(chat?.orchestrationTurnOpen).toBe(true);
     expect(chat?.status).toBe('sending');
+  });
+
+  test('text that streams after a catch-up whose refetch failed is shown once', async () => {
+    fetchWindow.mockResolvedValueOnce({
+      protocolVersion: 1,
+      watermark: 1,
+      hasMore: false,
+      events: [],
+    });
+    fetchWindow.mockRejectedValue(new Error('network unavailable'));
+    streamUntilTheDrop();
+    ensureOrchestrationEventStream(FAILED_CATCH_UP_API);
+    const send = streamTransport.onMessage!;
+    const { result } = renderHook(() => useDockTranscript(FAILED_CATCH_UP_API));
+    await waitFor(() => expect(fetchWindow).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      reconnectFallbackSnapshot(true);
+      send({
+        event: 'orchestration:event',
+        id: '7',
+        data: JSON.stringify({
+          event: {
+            eventId: 'after-the-gap',
+            method: 'content.text-delta',
+            provider: 'claude',
+            threadId: THREAD,
+            turnId: TURN,
+            itemId: 'text',
+            delta: 'After the gap.',
+            createdAt: '2026-08-19T00:00:07.000Z',
+          },
+        }),
+      });
+    });
+    await waitFor(() =>
+      expect(
+        activeChatsStore.getSnapshot()[THREAD]?.streamingMessage?.content,
+      ).toBe('After the gap.'),
+    );
+    const inRows = result.current.messages.filter((message) =>
+      message.content.includes('After the gap.'),
+    ).length;
+    // The live row draws the same text unless the transcript says it has it.
+    const inLiveRow = result.current.openTurnProjected ? 0 : 1;
+    expect(inRows + inLiveRow).toBe(1);
   });
 
   // The handover is scoped to the turn that was mid-flight when the stream

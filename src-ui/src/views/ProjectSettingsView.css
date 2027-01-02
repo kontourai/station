@@ -111,6 +111,12 @@
   font-size: var(--k-text-sm);
 }
 
+.project-settings__usage-note > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
 /* #5065 Project memory. */
 .project-settings__memory-list {
   display: flex;
@@ -160,11 +166,6 @@
 }
 
 /* #5068 Project usage. */
-.project-settings__usage--stale dl,
-.project-settings__usage--stale table {
-  opacity: 0.6;
-}
-
 .project-settings__usage-totals {
   display: flex;
   flex-wrap: wrap;
@@ -200,7 +201,26 @@
   padding: var(--k-space-2);
   border-bottom: var(--k-border-thin) solid var(--k-line);
   text-align: start;
+  vertical-align: top;
+}
+
+/* Names give way so a figure never splits: only a name may break mid-word. */
+.project-settings__usage-table th:first-child {
+  inline-size: 40%;
+  padding-inline-start: 0;
+}
+
+.project-settings__usage-table tbody th {
   overflow-wrap: anywhere;
+}
+
+.project-settings__usage-table td {
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.project-settings__usage-table :is(th, td):last-child {
+  padding-inline-end: 0;
 }
 
 .project-settings__editor {
@@ -209,6 +229,10 @@
 
 .project-settings__content {
   max-inline-size: 45rem;
+}
+/* The section list is beside the cards, not one of them. */
+.project-settings__editor {
+  column-gap: var(--k-space-6);
 }
 
 .project-settings__title {
@@ -220,9 +244,6 @@
 }
 
 .project-settings__fields {
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-6);
   border: 0;
   padding: 0;
   margin: 0;
@@ -231,6 +252,7 @@
 
 .project-settings__back.inline-link {
   display: inline-flex;
+  justify-self: start;
   align-items: center;
   min-block-size: 44px;
   gap: var(--k-space-1);
@@ -279,9 +301,15 @@
   min-block-size: 44px;
 }
 
-.project-views__row-title {
-  min-block-size: 44px;
-  text-align: start;
+/* The reorder wrapper makes each row an only child, which would otherwise drop
+   the shared row's padding and divider. */
+.project-views__row > .page-row.page-row--control-inline {
+  padding-block: var(--k-space-2);
+  border-block-end: 1px solid var(--border-primary);
+}
+
+.project-views__add {
+  margin-block-start: var(--k-space-4);
 }
 
 .project-settings__scroll {
@@ -343,6 +371,18 @@
   scroll-padding-block: var(--k-space-2);
 }
 
+/* Tab can land on a field already inside the scrollport but behind a
+   wrapped toast. Leave two touch rows and their gutters for the warning
+   without taking space from the form or moving it when a toast arrives. */
+:root:has(.toast-stack:not([data-exit-only]))
+  .project-settings__editor--phone
+  .project-settings__scroll {
+  scroll-padding-block-start: min(
+    50%,
+    calc(2 * var(--st-touch) + var(--k-space-6))
+  );
+}
+
 .project-settings__editor > .section-navigation {
   inline-size: 13.75rem;
 }
@@ -352,9 +392,14 @@
 }
 
 .project-settings__title h2 {
-  outline-offset: var(--k-space-1);
   margin: 0;
   font-size: var(--st-heading);
+}
+
+/* Opening a section puts the focus here for screen readers. It is a heading,
+   not a control, so it draws no ring; Tab goes on to the first control. */
+.project-settings__title h2:focus {
+  outline: none;
 }
 
 .project-settings__fields .page-section {

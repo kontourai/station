@@ -17,6 +17,7 @@ import {
   assertSafeContextText,
   ContextSafetyError,
 } from '../../../services/orchestration/context-safety.js';
+import { withdrawPluginFolder } from '../../../services/plugins/plugin-folder-change.js';
 import { PluginIncarnationError } from '../../../services/plugins/plugin-incarnation.js';
 import { hasGrant } from '../../../services/plugins/plugin-permissions.js';
 
@@ -46,7 +47,9 @@ const STRIPE_SHAPED_FIXTURE = [
 ].join('_');
 const AWS_SHAPED_FIXTURE = ['AK', 'IA', 'ABCDEFGHIJKLMNOP'].join('');
 
-const replacePluginProviders = vi.hoisted(() => vi.fn());
+const replacePluginProviders = vi.hoisted(() =>
+  vi.fn(async () => new Set<string>()),
+);
 const replacePluginProvidersForSource = vi.hoisted(() => vi.fn());
 const replacePluginProvidersForSourceGeneration = vi.hoisted(() =>
   vi.fn(async () => 'activated' as const),
@@ -334,6 +337,30 @@ const lstatFixture = vi.hoisted(
   },
 );
 
+// This fixture's filesystem has a plugins folder in every path. Moving, keeping
+// and deleting plugin folders has its own suites on real folders.
+vi.mock('../../../services/plugins/plugin-folder-change.js', () => {
+  const open = (_pluginsDir: string, plugin: string) => ({
+    plugin,
+    directory: `/tmp/changes/${plugin}`,
+    incoming: `/tmp/changes/${plugin}/incoming`,
+  });
+  return {
+    openPluginFolderChange: vi.fn(open),
+    replacedPluginFolder: vi.fn(() => '/tmp/changes/aside'),
+    withdrawPluginFolder: vi.fn(),
+    replacePluginFolder: vi.fn(),
+    completePluginFolder: vi.fn(),
+    returnPluginFolder: vi.fn(),
+    undoPluginFolderChange: vi.fn(),
+    pluginContributionsAfter: vi.fn(() => 'write'),
+    endPluginFolderChange: vi.fn(),
+    leavePluginFolderChange: vi.fn(),
+    unfinishedPluginFolderChanges: vi.fn(() => []),
+    pluginFilesPutAside: vi.fn(() => undefined),
+    deletePluginFilesPutAside: vi.fn(),
+  };
+});
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs')>();
   const manifestDescriptor = 4;
@@ -649,6 +676,7 @@ describe('Plugin Routes', () => {
     vi.mocked(cp).mockClear();
     postUpdateManifest.text = null;
     vi.mocked(rmSync).mockClear();
+    vi.mocked(withdrawPluginFolder).mockClear();
     vi.mocked(existsSync).mockImplementation((p) => {
       if (
         typeof p === 'string' &&
@@ -689,7 +717,7 @@ describe('Plugin Routes', () => {
     expect(body).toEqual({ success: true, loaded: 0 });
     expect(replacePluginProviders).toHaveBeenCalledWith(
       [],
-      expect.any(Function),
+      expect.objectContaining({ isCurrent: expect.any(Function) }),
     );
   });
 
@@ -847,7 +875,11 @@ describe('Plugin Routes', () => {
 
   test('#2323 S5: a legacy update whose pull fails does not complete its proposal', async () => {
     const complete = vi.fn();
-    execGit.mockRejectedValueOnce(new Error('pull failed: not fast-forward'));
+    execGit.mockRejectedValueOnce(
+      new Error(
+        'Command failed: git --git-dir /private/checkout/.git pull --ff-only',
+      ),
+    );
     const app = legacyUpdateApp({ complete }, 'applied');
 
     const response = await app.request('/test-plugin/update', {
@@ -859,6 +891,8 @@ describe('Plugin Routes', () => {
 
     expect(response.status).toBe(500);
     expect(body.error).toContain('pull failed');
+    expect(body.error).toContain('upstream branch');
+    expect(body.error).not.toContain('/private/checkout');
     expect(complete).not.toHaveBeenCalled();
     // A thrown update answers with its error alone: it names no proposal
     // outcome, so nothing reads as completed.
@@ -1825,12 +1859,15 @@ describe('Plugin Routes', () => {
     expect(response.status, JSON.stringify(await json(response.clone()))).toBe(
       200,
     );
-    expect(vi.mocked(rmSync)).toHaveBeenCalledWith(
-      '/tmp/project/plugins/actual-plugin',
-      { recursive: true, force: true },
-    );
+    // Only the folder of the app the alias stands for is taken out.
+    expect(vi.mocked(withdrawPluginFolder).mock.calls).toEqual([
+      [
+        '/tmp/project/plugins',
+        expect.objectContaining({ plugin: 'actual-plugin' }),
+      ],
+    ]);
     expect(vi.mocked(rmSync)).not.toHaveBeenCalledWith(
-      '/tmp/project/plugins/demo',
+      expect.stringMatching(/\/plugins\/(actual-plugin|demo)$/),
       expect.anything(),
     );
     // The route's job here is to drop the alias, and nothing asserted that:
@@ -1950,6 +1987,13 @@ describe('Plugin Routes', () => {
           registryTrust: { state: 'none' },
           hasBundle: true,
           hasSettings: true,
+          // No install was recorded in this fixture's home: the Station scope,
+          // with no installer named.
+          installAttribution: {
+            scope: { kind: 'station', id: 'station' },
+            installedBy: null,
+            installedAt: null,
+          },
           layout: { slug: 'test-layout', source: 'layout.js' },
           // A ready row publishes its validated command declarations (none
           // in this manifest) and the generation a command request echoes:

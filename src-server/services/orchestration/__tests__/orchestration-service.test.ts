@@ -1,3 +1,4 @@
+import { withStartDeadline } from '../../execution-target/start-deadline.js';
 import { execFileSync } from 'node:child_process';
 import { createEngineOAuthProxyRoutes } from '../../../routes/mcp/engine-oauth-proxy-route.js';
 import { createOrchestrationRoutes } from '../../../routes/orchestration/orchestration.js';
@@ -195,10 +196,24 @@ import {
   wireInternalStopRedispatchFailureNotifications,
   wireTurnCompletionNotifications,
 } from '../turn-completion-notifications.js';
+import {
+  type GitFault,
+  standInGitPath,
+} from '../../../__test-utils__/stand-in-git.js';
 import { resolveWorkspaceIdentity } from '../workspace-identity.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
+
+// Here it is about what the service does with a run, whoever it is for: most
+// runs below name nobody, or a made-up person. Who may run an engine at all is
+// asked in `coding-engine-for-others(.service).test.ts`.
+vi.mock('../coding-engine-for-others.js', async (original) => ({
+  ...(await original<typeof import('../coding-engine-for-others.js')>()),
+  engineRunRefusal: () => undefined,
+}));
 
 /** Directories for #4992's read-model test; removed after each test. */
 const makeReadModelCacheDir = trackTempDirs();
+const makeGitFaultDir = trackTempDirs();
 
 // Instrument the actual worker connection in the two SQL-shape tests. The
 // preload reports statement execution on the same message as the result,
@@ -1022,6 +1037,7 @@ describe('OrchestrationService', () => {
             service.resolveSessionActingPrincipal(threadId),
           firstStartedMetadataOfThread: (threadId) =>
             service.firstStartedMetadataOfThread(threadId),
+          isTurnNarrowed: (threadId) => service.isTurnNarrowed(threadId),
         },
         coordinatorEnabled: () => true,
         getProject: (slug) => {
@@ -1462,6 +1478,30 @@ describe('OrchestrationService', () => {
       },
     );
 
+    test.each<GitFault>(['missing', 'no developer tools', 'other owner'])(
+      'with a git that is %s a message goes out, and only a repository holds up a restore',
+      async (fault) => {
+        const repo = createGitWorkspace();
+        const other = createGitWorkspace();
+        const restoreKey = await workspaceKey(other.root);
+        vi.stubEnv('PATH', standInGitPath(makeGitFaultDir('git-'), fault));
+        try {
+          await startAndSend('plain', makeGitFaultDir('plain-'));
+          await expect(
+            service.runWorkspaceRestore(restoreKey, async () => 'restored'),
+          ).resolves.toBe('restored');
+
+          await startAndSend('in-repository', repo.child);
+          expect(bedrock.sendTurn).toHaveBeenCalledTimes(2);
+          await expect(
+            service.runWorkspaceRestore(restoreKey, async () => 'restored'),
+          ).rejects.toThrow('workspace_of_active_turn_unknown');
+        } finally {
+          vi.unstubAllEnvs();
+        }
+      },
+    );
+
     test('does not probe inactive deleted history while admitting a restore', async () => {
       const deleted = mkdtempSync(join(tmp, 'deleted-history-'));
       eventStore.upsertSession({
@@ -1772,11 +1812,30 @@ describe('OrchestrationService', () => {
         expect(engine.stopAll).not.toHaveBeenCalled();
         expect(engine.sessions.has('concurrent-live')).toBe(true);
         expect(engine.sessions.has(threadId)).toBe(cleanup !== 'stops');
-        if (cleanup !== 'stops')
+        if (cleanup !== 'stops') {
           expect(logger.warn).toHaveBeenCalledWith(
             'Failed start session cleanup failed',
             expect.objectContaining({ threadId }),
           );
+          // #4112: the orphaned engine session accepts no turns, while the
+          // unrelated session still does, and it is listed as failed.
+          await expect(
+            runtime.dispatch({
+              type: 'sendTurn',
+              input: { threadId, input: 'after the failed start' },
+            }),
+          ).rejects.toThrow(`Session is unavailable: ${threadId}`);
+          expect(engine.sendTurn).not.toHaveBeenCalled();
+          await runtime.dispatch({
+            type: 'sendTurn',
+            input: { threadId: 'concurrent-live', input: 'still served' },
+          });
+          expect(engine.sendTurn).toHaveBeenCalledOnce();
+          const listed = await runtime.listSessions();
+          expect(
+            listed.find((session) => session.threadId === threadId)?.status,
+          ).toBe('error');
+        }
       } finally {
         persistence.mockRestore();
         hangingStop.resolve();
@@ -1786,6 +1845,118 @@ describe('OrchestrationService', () => {
       }
     },
   );
+
+  // #4112: with persistence healthy during cleanup, the orphaned Session's
+  // failure is stored, not only held in memory: the event log records the
+  // state change to errored, the persisted binding reads `error`, and the
+  // session list shows `error`.
+  test('an orphaned failed start whose stop fails is stored as failed and listed as error', async () => {
+    const threadId = 'orphan-stored-failed';
+    const engine = new FakeAdapter('claude');
+    const stop = engine.stopSession.getMockImplementation()!;
+    engine.stopSession.mockImplementation(async (id) => {
+      if (id === threadId) throw new Error('stop failed');
+      await stop(id);
+    });
+    const runtime = new OrchestrationService({
+      adapterRegistry: createRegistry([engine]),
+      eventBus,
+      eventStore,
+      adapterStopTimeoutMs: 10,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    // Only the start's own attachment write fails; every later write,
+    // including the cleanup's failure record, reaches the store.
+    const persistSession = eventStore.upsertSession.bind(eventStore);
+    let failed = false;
+    const persistence = vi
+      .spyOn(eventStore, 'upsertSession')
+      .mockImplementation((session) => {
+        if (session.threadId === threadId && !failed) {
+          failed = true;
+          throw new Error('injected late session persistence failure');
+        }
+        return persistSession(session);
+      });
+    try {
+      const outcome = await runtime.sessionCommands.execute(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        {},
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        message: 'injected late session persistence failure',
+      });
+      expect(failed).toBe(true);
+      const recorded = eventStore
+        .listEvents(threadId)
+        .map((row) => row.payload)
+        .filter((event) => event.method === 'session.state-changed');
+      expect(recorded).toEqual([
+        expect.objectContaining({
+          to: 'errored',
+          sessionState: 'failed',
+          transitionReason: 'runtime_error',
+          reason: 'Session start failed and its engine did not stop.',
+        }),
+      ]);
+      expect(eventStore.readSessionByThread(threadId)?.status).toBe('error');
+      const listed = await runtime.listSessions();
+      expect(
+        listed.find((session) => session.threadId === threadId)?.status,
+      ).toBe('error');
+    } finally {
+      persistence.mockRestore();
+      revokeStationControlMcpToken(threadId);
+      await runtime.shutdown();
+    }
+  });
+
+  // #4112: a start whose adapter was replaced mid-start fails, and when its
+  // session's stop also fails the replaced adapter is retired. A current
+  // adapter (the late-start cases above) is never retired.
+  test('a failed start on a replaced adapter whose stop fails retires that adapter, not its replacement', async () => {
+    const threadId = 'replaced-mid-start';
+    const engine = new FakeAdapter('claude');
+    const replacement = new FakeAdapter('claude');
+    const adapters: ProviderAdapterShape[] = [engine];
+    const start = engine.startSession.getMockImplementation()!;
+    engine.startSession.mockImplementation(async (input) => {
+      const session = await start(input);
+      adapters.splice(0, 1, replacement);
+      return session;
+    });
+    engine.stopSession.mockImplementation(async () => {
+      throw new Error('stop failed');
+    });
+    const logger = { debug: vi.fn(), warn: vi.fn() };
+    const runtime = new OrchestrationService({
+      adapterRegistry: createRegistry(adapters),
+      eventBus,
+      eventStore,
+      adapterStopTimeoutMs: 10,
+      logger,
+    });
+    try {
+      const outcome = await runtime.sessionCommands.execute(
+        { type: 'start-session', input: { threadId, provider: 'claude' } },
+        {},
+      );
+      expect(outcome).toMatchObject({
+        status: 'failed',
+        message: 'claude adapter was replaced while the session was starting.',
+      });
+      expect(logger.warn).toHaveBeenCalledWith(
+        'Failed start session cleanup failed',
+        expect.objectContaining({ threadId }),
+      );
+      await vi.waitFor(() => expect(engine.stopAll).toHaveBeenCalledOnce());
+      expect(replacement.stopAll).not.toHaveBeenCalled();
+    } finally {
+      revokeStationControlMcpToken(threadId);
+      await runtime.shutdown();
+    }
+  });
 
   test('stream routing names only the current lineage session and omits per-token routing work', () => {
     const root = 'stream-routing-root';
@@ -2058,6 +2229,7 @@ describe('OrchestrationService', () => {
       const dispatched = await dispatcher.dispatch(task.id, {
         ownerUserId: 'human:device:phone',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         ...(provider ? { runtimeConfig: { provider, cwd: tmp } } : {}),
       });
       expect(dispatched.kind).toBe('dispatched');
@@ -2131,6 +2303,7 @@ describe('OrchestrationService', () => {
         ownerUserId: 'human:local:operator',
         ownerAttribution: 'unattributed-agent',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         ...(provider ? { runtimeConfig: { provider, cwd: tmp } } : {}),
       });
       expect(dispatched.kind).toBe('dispatched');
@@ -2203,6 +2376,7 @@ describe('OrchestrationService', () => {
       const dispatched = await dispatcher.dispatch(task.id, {
         ownerUserId: 'test-owner',
         fullAccessGrant: null,
+        author: TEST_AUTHOR,
         runtimeConfig: { provider: 'claude', cwd: tmp },
       });
       expect(dispatched.kind).toBe(uncertain ? 'indeterminate' : 'dispatched');
@@ -2423,6 +2597,7 @@ describe('OrchestrationService', () => {
     const dispatched = dispatcher.dispatch(task.id, {
       ownerUserId: 'test-owner',
       fullAccessGrant: null,
+      author: TEST_AUTHOR,
       runtimeConfig: { provider: 'claude', cwd: tmp },
     });
     const scope = {
@@ -18571,8 +18746,12 @@ describe('OrchestrationService', () => {
     const first = send();
     await vi.waitFor(() => expect(whenSessionReady).toHaveBeenCalledTimes(1));
     // The retry finds the key held by the first attempt and waits on it.
+    const { turnDeduplicator } = service as unknown as {
+      turnDeduplicator: ReturnType<EventStore['createTurnDeduplicator']>;
+    };
+    const waitsOnKey = vi.spyOn(turnDeduplicator, 'awaitResolution');
     const second = send();
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(waitsOnKey).toHaveBeenCalledTimes(1));
     rejectFirst(new ProviderSessionStartingError());
     expect(await first).toMatchObject({ code: 'provider_session_starting' });
 
@@ -23837,6 +24016,25 @@ describe('OrchestrationService', () => {
     await rebooted.shutdown();
   });
 
+  test('#6858 shutdown starts every adapter’s shared stop grace before it stops anything', async () => {
+    const order: string[] = [];
+    const adapter = Object.assign(new FakeAdapter('claude'), {
+      beginShutdown: () => order.push('grace'),
+    });
+    adapter.stopAll.mockImplementation(async () => {
+      order.push('stop');
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    service.initialize();
+    await service.shutdown();
+    expect(order).toEqual(['grace', 'stop']);
+  });
+
   test('bounds shutdown when an adapter cleanup never settles', async () => {
     claude.stopAll.mockReturnValueOnce(new Promise(() => {}));
     const boundedService = new OrchestrationService({
@@ -24201,9 +24399,6 @@ describe('OrchestrationService', () => {
     ).resolves.toMatchObject({
       ok: false,
       reasonCode: 'empty-response',
-      reason: 'The smoke turn completed without an assistant response.',
-      action:
-        'Check the selected model and runtime logs, then run the smoke again.',
     });
   });
 
@@ -24353,52 +24548,51 @@ describe('OrchestrationService', () => {
     expect(claude.adoptSession).toHaveBeenCalledOnce();
   });
 
+  const answerSmoke = async (outputText: string) => {
+    claude.sendTurn.mockImplementationOnce(async (input) => {
+      const turnId = 'claude-answer-smoke-turn';
+      queueMicrotask(() =>
+        claude.events.push({
+          eventId: 'claude-answer-smoke-complete',
+          provider: 'claude',
+          threadId: input.threadId,
+          turnId,
+          createdAt: new Date().toISOString(),
+          method: 'turn.completed',
+          finishReason: 'stop',
+          outputText,
+        }),
+      );
+      return { threadId: input.threadId, turnId };
+    });
+    return runScriptedSmoke({
+      connectionId: 'claude',
+      provider: 'claude',
+      cwd: tmp,
+      timeoutMs: 1_000,
+    });
+  };
+
   test.each([
-    ['prefixed response', 'Confirmed: STATION_SMOKE_OK'],
-    ['suffixed response', 'STATION_SMOKE_OK confirmed'],
-    ['markdown-wrapped response', '**STATION_SMOKE_OK**'],
-    ['markdown-fenced response', '```text\nSTATION_SMOKE_OK\n```'],
-    ['unrelated response', 'The connection appears to be healthy.'],
-  ])(
-    'rejects an %s without retaining assistant output',
-    async (_, outputText) => {
-      claude.sendTurn.mockImplementationOnce(async (input) => {
-        const turnId = 'claude-unexpected-smoke-turn';
-        queueMicrotask(() =>
-          claude.events.push({
-            eventId: 'claude-unexpected-smoke-complete',
-            provider: 'claude',
-            threadId: input.threadId,
-            turnId,
-            createdAt: new Date().toISOString(),
-            method: 'turn.completed',
-            finishReason: 'stop',
-            outputText,
-          }),
-        );
-        return { threadId: input.threadId, turnId };
-      });
+    'Confirmed: STATION_SMOKE_OK',
+    '**STATION_SMOKE_OK**',
+    '```text\nSTATION_SMOKE_OK\n```',
+  ])('takes %j as an answer', async (outputText) => {
+    expect(await answerSmoke(outputText)).toMatchObject({ ok: true });
+  });
 
-      const result = await runScriptedSmoke({
-        connectionId: 'claude',
-        provider: 'claude',
-        cwd: tmp,
-        timeoutMs: 1_000,
-      });
-
-      expect(result).toMatchObject({
-        ok: false,
-        reasonCode: 'unexpected-response',
-        reason:
-          'The assistant response did not exactly match the required smoke confirmation.',
-        action:
-          'Check the selected model or runtime instructions, then run the explicit smoke again.',
-      });
-      if (result.ok)
-        throw new Error('Expected the smoke response to be rejected');
-      if (outputText) expect(result.reason).not.toContain(outputText);
-    },
-  );
+  test('hands another answer over for Details, shortened and without keys', async () => {
+    const result = await answerSmoke(
+      `Hello! My token=abc123secret.\n${'x'.repeat(600)}`,
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      reasonCode: 'unexpected-response',
+    });
+    if (result.ok) throw new Error('expected another answer');
+    expect(result.detail).toMatch(/^Hello! My token=\[redacted\]/);
+    expect(result.detail).toHaveLength(500);
+  });
 
   test('uses exact projected assistant output when the completion omits output text', async () => {
     claude.sendTurn.mockImplementationOnce(async (input) => {
@@ -24769,7 +24963,7 @@ describe('OrchestrationService', () => {
         expect(result).toMatchObject({
           ok: false,
           reasonCode: 'start-failed',
-          reason: failureReason,
+          detail: failureReason,
         });
         expect(deleteThread).toHaveBeenCalledOnce();
         expect(dispatch).toHaveBeenCalledTimes(
@@ -24779,7 +24973,8 @@ describe('OrchestrationService', () => {
         expect(result).toMatchObject({
           ok: false,
           reasonCode: 'cleanup-failed',
-          reason: expect.stringContaining(failureReason),
+          first: { reasonCode: 'start-failed' },
+          detail: failureReason,
         });
         expect(deleteThread).not.toHaveBeenCalled();
       }
@@ -25000,9 +25195,12 @@ describe('OrchestrationService', () => {
         provider: 'claude',
         threadId: 'store-busy-thread',
         createdAt: new Date().toISOString(),
-        method: 'content.text-delta',
-        itemId: eventId,
-        delta: eventId,
+        // Not a delta: only an event that can move the lifecycle reads the
+        // projection this test makes fail.
+        method: 'tool.started',
+        turnId: 'store-busy-turn',
+        toolCallId: eventId,
+        toolName: 'Read',
       }) as CanonicalRuntimeEvent;
 
     // The real node:sqlite BUSY shape.
@@ -25159,9 +25357,11 @@ describe('OrchestrationService', () => {
           provider: 'claude',
           threadId: 'surfacing-blocked-thread',
           createdAt: new Date().toISOString(),
-          method: 'content.text-delta',
-          itemId: 'busy-trigger',
-          delta: 'x',
+          // Reads the projection made to fail above; a delta would not.
+          method: 'tool.started',
+          turnId: 'busy-turn',
+          toolCallId: 'busy-trigger',
+          toolName: 'Read',
         } as CanonicalRuntimeEvent),
       ).toBe(true);
       await vi.waitFor(() =>
@@ -27847,9 +28047,16 @@ describe('OrchestrationService', () => {
     });
     vi.useFakeTimers();
     try {
+      // The deadline runs from here. The turn reads the disk first (`usesJj`),
+      // which the fake clock does not wait for.
+      let asked = () => {};
+      const wasAsked = new Promise<void>((resolve) => {
+        asked = resolve;
+      });
       claude.listModels.mockImplementation(
         (options) =>
           new Promise((_, reject) => {
+            asked();
             options?.signal?.addEventListener(
               'abort',
               () => reject(options.signal?.reason),
@@ -27865,6 +28072,7 @@ describe('OrchestrationService', () => {
           modelId: 'claude-sonnet-4-6',
         },
       });
+      await wasAsked;
       await vi.advanceTimersByTimeAsync(5_000);
 
       await expect(pending).resolves.toBeDefined();
@@ -28708,6 +28916,97 @@ describe('OrchestrationService', () => {
         }),
       ]),
     );
+  });
+
+  test('an engine that stayed silent is not called missing or broken when it starts', async () => {
+    const silent = new FakeAdapter('claude', [
+      {
+        name: 'Claude CLI',
+        status: 'error',
+        reason: 'timed_out',
+        description: 'Claude CLI did not answer in time.',
+        id: 'claude-cli',
+        category: 'required',
+      },
+    ]);
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([bedrock, silent]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = service.dispatch({
+      type: 'startSession',
+      input: { threadId: 'silent-thread', provider: 'claude' },
+    });
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    await expect(refused).rejects.toThrow(/has not answered yet/);
+    expect(silent.startSession).not.toHaveBeenCalled();
+  });
+
+  test('the last check before a start ends by itself and names the engine as the person did', async () => {
+    const limit = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(limit.signal);
+    try {
+      const silent = new FakeAdapter('acp');
+      const check = vi
+        .spyOn(silent, 'getPrerequisites')
+        .mockImplementation(() => {
+          // Fire only after the public start has reached the selected engine.
+          queueMicrotask(() => limit.abort());
+          return new Promise<never>(() => undefined);
+        });
+      const service = new OrchestrationService({
+        adapterRegistry: createRegistry([silent]),
+        eventBus,
+        eventStore,
+        logger: { debug: vi.fn(), warn: vi.fn() },
+        readAddedEngineName: async (id) => (id === 'kiro' ? 'My Kiro' : id),
+      });
+      const refused = service.dispatch({
+        type: 'startSession',
+        input: {
+          threadId: 'silent-kiro-thread',
+          provider: 'acp',
+          metadata: { connectionId: 'kiro' },
+        },
+      });
+      await expect(refused).rejects.toMatchObject({
+        code: 'engine_no_answer',
+        message: expect.stringMatching(/^My Kiro has not answered yet/),
+      });
+      expect(check).toHaveBeenCalledWith({ connectionId: 'kiro' });
+      expect(timeout).toHaveBeenCalledWith(25_000);
+      expect(silent.startSession).not.toHaveBeenCalled();
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
+  test('the last readiness check cannot start a second wait after the shared deadline', async () => {
+    const getPrerequisites = vi.fn(async () => []);
+    const adapter = Object.assign(new FakeAdapter('claude', []), {
+      getPrerequisites,
+    });
+    const service = new OrchestrationService({
+      adapterRegistry: createRegistry([adapter]),
+      eventBus,
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const refused = withStartDeadline(
+      () =>
+        service.dispatch({
+          type: 'startSession',
+          input: { threadId: 'spent-time', provider: 'claude' },
+        }),
+      '0',
+    );
+    await expect(refused).rejects.toMatchObject({ code: 'engine_no_answer' });
+    expect(getPrerequisites).not.toHaveBeenCalled();
+    expect(adapter.startSession).not.toHaveBeenCalled();
   });
 
   test('rejects startSession when required prerequisites are missing', async () => {
@@ -32068,6 +32367,11 @@ describe('OrchestrationService', () => {
       expect(
         verdicts.map((event) => (event as { verdict: string }).verdict),
       ).toEqual(['block', 'pass']);
+      // The pass names its gate, so what is exported settles the blocked one.
+      expect(verdicts.at(-1)).toMatchObject({
+        gateId: 'build-gate',
+        runId: 'session-flow-exception',
+      });
     });
 
     test('non-Flow workspace sessions behave exactly as before', async () => {
@@ -32366,7 +32670,7 @@ describe('OrchestrationService', () => {
       function readinessCliStdout(): string {
         const json = {
           evidenceCheckRan: true,
-          reportArtifactPath: '.kontourai/veritas/evidence/veritas-123.json',
+          reportArtifactPath: '.veritas/evidence/veritas-123.json',
           reportRunId: 'veritas-123',
           reportSourceKind: 'working-tree',
           message: 'Evidence Check and report completed.',

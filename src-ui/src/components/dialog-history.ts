@@ -2,6 +2,7 @@ import {
   markStationHistoryPage,
   pushStationHistoryEntry,
 } from '../contexts/station-history-bridge';
+import { hasChatMessageHash } from '../lib/chat-message-link';
 
 export const DIALOG_HISTORY_KEY = '__stationDialog';
 /** A navigation entry that shares a layer's marker and has its own index. */
@@ -122,10 +123,68 @@ export function setCollapsedDialogEntryAdopter(adopter: EntryAdopter | null) {
 }
 
 const entries: DialogHistoryEntry[] = [];
-const orphanedMarkers = new Set<string>();
+// A Back can cross several unmounted layers. Retain their registration
+// stamps without keeping their hosts or close callbacks alive.
+type ClosedLayer = Pick<DialogHistoryEntry, 'token' | 'pushedUrl'>;
+const orphanedMarkers = new Map<string, ClosedLayer>();
 const MAX_ORPHANED_MARKERS = 64;
 let listening = false;
-let suppressNextPop = false;
+let cleanupBack:
+  | {
+      token: string;
+      url: string;
+      key: string | undefined;
+      page?: { state: Record<string, unknown>; url: string };
+    }
+  | undefined;
+
+// Every hop starts on a different entry and lands on the stamp made by
+// that layer. A page chosen during this hop belongs to this Back alone.
+function requestCleanupBack({ token, pushedUrl }: ClosedLayer) {
+  const pending = { token, url: pushedUrl, key: currentEntryKey() };
+  cleanupBack = pending;
+  if (!window.navigation?.back) {
+    window.history.back();
+    return;
+  }
+  const { committed, finished } = window.navigation.back({ info: token });
+  // A rejected traversal has no popstate to release the next layer.
+  void Promise.all([committed, finished]).catch(() => {
+    if (cleanupBack !== pending) return;
+    cleanupBack = undefined;
+    flushPendingEntries();
+  });
+}
+
+/** While our Back is in flight, use the closing layer as the new page.
+ * The page is live even if the browser declines the traversal. A second
+ * choice replaces the first in that same slot. */
+export function closingDialogPage() {
+  const pending = cleanupBack;
+  if (!pending || pending.key !== currentEntryKey()) return;
+  return {
+    replacing: !!pending.page,
+    commit(state: Record<string, unknown>, url: string) {
+      pending.page = { state, url };
+    },
+  };
+}
+
+/** Called before the store reads a traversal. Only the stamped entry we
+ * opened over can be the target of our Back. Push there to discard the
+ * temporary entry ahead of it, leaving exactly one Back to the old page. */
+export function restoreClosingDialogPage(event: PopStateEvent) {
+  if (!event.isTrusted || !cleanupBack?.page) return false;
+  const { token, url, page } = cleanupBack;
+  if (
+    window.location.href !== url ||
+    stampOf(window.history.state, DIALOG_BENEATH_KEY) !== token
+  )
+    return false;
+  pushStationHistoryEntry(page.state, page.url);
+  return true;
+}
+
 /** The entry a traversal is leaving, by the browser's key (see `entryKey`). */
 let departedKey: string | undefined;
 /**
@@ -141,21 +200,84 @@ let strandedLayer: { id: string; url: string } | null = null;
  * lead back to them. One leaves the set when its reader re-attaches, or for
  * good through `releaseCoveredReaders`.
  */
-const coveredReaders = new Set<string>();
+const coveredReaders = new Map<string, ClosedLayer>();
 
 /**
  * The covered reader's chat was closed or replaced, so nothing will re-attach
  * to its entry: Back passes it like any closed layer's.
  */
 export function releaseCoveredReaders() {
-  for (const id of coveredReaders) markOrphaned(id);
+  for (const [id, layer] of coveredReaders) markOrphaned(id, layer);
   coveredReaders.clear();
 }
 
-function markOrphaned(id: string) {
-  orphanedMarkers.add(id);
+/**
+ * Readers whose chat was closed from its own menu: the registration, the
+ * browser's key for its entry (its id where there is no key), and every id the
+ * chat's address may carry.
+ */
+const closedReaders: {
+  token: string;
+  entry: string;
+  chats: readonly string[];
+}[] = [];
+
+/**
+ * Call before closing the chat a reader shows. The reader's entry and the page
+ * entry beneath it still name the chat, and Back to either would open it again.
+ */
+export function closeReaderChat(id: string, chats: readonly string[]) {
+  const reader = entries.find((entry) => entry.id === id);
+  if (!reader) return;
+  closedReaders.push({
+    token: reader.token,
+    entry: reader.entryKey ?? id,
+    chats,
+  });
+  if (closedReaders.length > MAX_ORPHANED_MARKERS) closedReaders.shift();
+}
+
+/**
+ * The store calls this before it reads the entry a traversal landed on: an
+ * entry that leads back to a closed chat loses the chat's address. The page
+ * beneath a reader never shows a chat of its own (an ordinary Back clears it
+ * too); the reader's entry may have moved on to another chat. When that leaves
+ * the page the person is already on (`from`), and there is an entry beneath,
+ * it is passed like any closed layer's instead of costing a press that shows
+ * nothing.
+ */
+export function dropClosedReaderChat(from: string) {
+  const state = plainState(window.history.state);
+  const url = new URL(window.location.href);
+  const chat = url.searchParams.get('chat');
+  const key = currentEntryKey();
+  if (
+    !state ||
+    !chat ||
+    !closedReaders.some(
+      (reader) =>
+        reader.token === state[DIALOG_BENEATH_KEY] ||
+        (reader.entry === (key ?? state[DIALOG_HISTORY_KEY]) &&
+          reader.chats.includes(chat)),
+    )
+  )
+    return;
+  url.searchParams.delete('chat');
+  if (hasChatMessageHash(url.hash)) url.hash = '';
+  const kept = withoutLayerMarker(state);
+  if (url.href === from && (positionOfEntry(key) ?? 0) > 0)
+    kept[DIALOG_CLOSED_KEY] = true;
+  try {
+    window.history.replaceState(kept, '', url.href);
+  } catch {
+    // The entry then opens the chat, as it did before it was closed.
+  }
+}
+
+function markOrphaned(id: string, { token, pushedUrl }: ClosedLayer) {
+  orphanedMarkers.set(id, { token, pushedUrl });
   while (orphanedMarkers.size > MAX_ORPHANED_MARKERS) {
-    const oldest = orphanedMarkers.values().next().value;
+    const oldest = orphanedMarkers.keys().next().value;
     if (typeof oldest !== 'string') break;
     orphanedMarkers.delete(oldest);
   }
@@ -355,22 +477,22 @@ function skipClosedEntry(
   landed: number | undefined,
 ) {
   const state = window.history.state;
+  const marker = markerFromState(state);
+  const layer = marker && orphanedMarkers.get(marker);
   if (plainState(state)?.[DIALOG_CLOSED_KEY] !== true) {
-    const marker = markerFromState(state);
-    if (!marker || !orphanedMarkers.has(marker)) return false;
+    if (!marker || !layer) return false;
     if (landed === undefined) {
       orphanedMarkers.delete(marker);
-      window.history.back();
-      return true;
-    }
-    try {
-      window.history.replaceState(
-        { ...withoutLayerMarker(state), [DIALOG_CLOSED_KEY]: true },
-        '',
-      );
-      orphanedMarkers.delete(marker);
-    } catch {
-      // Keep the orphan eligible for a retry if the history write is rejected.
+    } else {
+      try {
+        window.history.replaceState(
+          { ...withoutLayerMarker(state), [DIALOG_CLOSED_KEY]: true },
+          '',
+        );
+        orphanedMarkers.delete(marker);
+      } catch {
+        // Keep the orphan eligible for a retry if the history write is rejected.
+      }
     }
   }
   if (
@@ -380,6 +502,8 @@ function skipClosedEntry(
     window.navigation?.canGoForward
   ) {
     window.history.forward();
+  } else if (cleanupBack && layer) {
+    requestCleanupBack(layer);
   } else {
     window.history.back();
   }
@@ -473,7 +597,7 @@ export function adoptDialogFragmentEntry(
   const top = entries.at(-1);
   if (
     !event.isTrusted ||
-    suppressNextPop ||
+    cleanupBack ||
     !top?.published ||
     !top.id.startsWith(MOBILE_READER_HISTORY_PREFIX) ||
     window.history.state != null ||
@@ -501,7 +625,7 @@ function handlePopState(event: PopStateEvent) {
   departedKey = currentEntryKey();
   const landed = positionOfEntry(departedKey);
 
-  if (suppressNextPop) {
+  if (cleanupBack) {
     // NavigationStore also emits popstate after a push. Only the browser's
     // traversal can settle the cleanup Back and its complete orphan chain.
     if (!event.isTrusted) {
@@ -509,7 +633,7 @@ function handlePopState(event: PopStateEvent) {
       return;
     }
     if (skipClosedEntry(departed, landed)) return;
-    suppressNextPop = false;
+    cleanupBack = undefined;
     flushPendingEntries();
     return;
   }
@@ -536,7 +660,7 @@ function handlePopState(event: PopStateEvent) {
     const index = entries.indexOf(entry);
     if (index < 0) continue;
     entries.splice(index, 1);
-    markOrphaned(entry.id);
+    markOrphaned(entry.id, entry);
     entry.close(event.isTrusted ? 'back' : 'navigation');
   }
 }
@@ -546,7 +670,12 @@ function ensureListener() {
   // A push can move the live entry without a popstate. Where the browser
   // announces a traversal before it happens, read the entry it leaves then.
   window.navigation?.addEventListener?.('navigate', (event) => {
-    if (event.navigationType === 'traverse') departedKey = currentEntryKey();
+    if (event.navigationType !== 'traverse') return;
+    departedKey = currentEntryKey();
+    // WebKit can report our Back as user-initiated and the browser's own
+    // Back as scripted. Only our traversal carries the registration token.
+    if (cleanupBack?.page && event.info !== cleanupBack.token)
+      cleanupBack = undefined;
   });
   // The store listens from module initialization. It must see the empty
   // linked fragment entry before this listener gives ordinary fragments state.
@@ -617,10 +746,14 @@ export function registerDialogHistory(
 
   if (!existing) {
     entries.push(entry);
+    // Without a browser key, the id now names this registration's entry.
+    for (const reader of closedReaders)
+      if (reader.entry === id) reader.entry = '';
     // A push before the asynchronous cleanup Back lands can be traversed
     // away by that Back. Activate the dialog now and publish only after all
     // cleanup-owned traversals finish, preserving registration order.
-    if (!suppressNextPop) publishDialogEntry(entry);
+    if (cleanupBack?.page) cleanupBack = undefined;
+    if (!cleanupBack) publishDialogEntry(entry);
   }
 
   return () => {
@@ -640,21 +773,24 @@ export function registerDialogHistory(
       if (!entry.published) return;
 
       if (markerFromState(window.history.state) !== id) {
-        if (covered) coveredReaders.add(id);
-        else markOrphaned(id);
+        if (covered)
+          coveredReaders.set(id, {
+            token: entry.token,
+            pushedUrl: entry.pushedUrl,
+          });
+        else markOrphaned(id, entry);
         return;
       }
 
       const indexed =
         plainState(window.history.state)?.[DIALOG_INDEXED_KEY] === true;
       if (!indexed && window.location.href === entry.pushedUrl) {
-        markOrphaned(id);
+        markOrphaned(id, entry);
         if (entry.host?.removed) {
           strandedLayer = { id, url: entry.pushedUrl };
           return;
         }
-        suppressNextPop = true;
-        window.history.back();
+        requestCleanupBack(entry);
         return;
       }
 

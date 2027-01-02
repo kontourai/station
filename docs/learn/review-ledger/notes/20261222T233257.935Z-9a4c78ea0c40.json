@@ -1,0 +1,7 @@
+{
+  "revision": "1268cb3dd69f6600d6d87067e31ff14e54a69f46",
+
+  "notes": [
+    {"path":"examples/fieldwork-review/README.md","note":"Added the refusal for a review saved in a newer storage format. Checked it against the plugin's open and reviewed-output routes and its tests; the page wording changes do not affect other statements.","inputs":["examples/fieldwork-review/README.md","examples/fieldwork-review/layout.json","examples/fieldwork-review/plugin.json","examples/fieldwork-review/server/__tests__/plugin-server.test.ts","examples/fieldwork-review/server/plugin.mjs","examples/fieldwork-review/src/api.ts","examples/fieldwork-review/src/components.tsx","examples/fieldwork-review/src/index.tsx"]}
+  ]
+}

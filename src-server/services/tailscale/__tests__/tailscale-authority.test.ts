@@ -10,6 +10,7 @@
  */
 import { appendFileSync, chmodSync, existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { trustedTailscaleEnvironment } from '@kontourai/station-shared/tailscale';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { inspectTrustedTailscaleServeExposure } from '../serve-exposure.js';
@@ -20,7 +21,6 @@ import {
   type TailscaleAuthorityProbe,
   tailscaleSigns,
   trustedFileFingerprint,
-  trustedTailscaleEnvironment,
   trustedTailscaleExecutables,
 } from '../tailscale-authority.js';
 

@@ -27,6 +27,8 @@ import type {
 } from '../../../providers/adapter-shape.js';
 import { PERSON_AUTHORED_TURN_REQUIRED_CODE } from '../../../providers/adapter-shape.js';
 import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
+import { ENGINE_OWNER_ONLY_CODE } from '../coding-engine-for-others.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
@@ -63,7 +65,7 @@ class PersonOnlyAdapter implements ProviderAdapterShape {
       createdAt: now,
       method: 'session.started',
       sessionId: input.threadId,
-      metadata: { userId: 'local-operator' },
+      metadata: input.metadata,
     } as CanonicalRuntimeEvent);
     return {
       provider: this.provider,
@@ -118,18 +120,20 @@ function setup(promptSuggestionsEnabled = false) {
   return { service, adapter };
 }
 
-const context = { userId: 'local-operator' };
-const startInput = (threadId: string) => ({
+const context = { userId: LOCAL_OPERATOR_PRINCIPAL_ID };
+const startInput = (threadId: string, userId = context.userId) => ({
   threadId,
   provider: 'remote-task' as const,
+  metadata: { userId },
 });
 
 async function personStarted(s: ReturnType<typeof setup>, threadId: string) {
-  await s.service.startSessionInternal(
+  const started = await s.service.startSessionInternal(
     { type: 'start-session', input: startInput(threadId) },
     context,
     { personChatStart: true },
   );
+  expect(started.status).toBe('accepted');
   expect(s.adapter.starts.map((start) => start.threadId)).toContain(threadId);
 }
 
@@ -153,6 +157,21 @@ describe('a person-only engine', () => {
       code: PERSON_AUTHORED_TURN_REQUIRED_CODE,
     });
     expect((delegated as { status: string }).status).not.toBe('accepted');
+    expect(s.adapter.starts).toEqual([]);
+  });
+
+  test('a person-started chat still requires the Station’s owner', async () => {
+    const s = setup();
+    const userId = 'local-operator';
+    const refused = await s.service.startSessionInternal(
+      { type: 'start-session', input: startInput('other', userId) },
+      { userId },
+      { personChatStart: true },
+    );
+    expect(refused).toMatchObject({
+      status: 'rejected',
+      code: ENGINE_OWNER_ONLY_CODE,
+    });
     expect(s.adapter.starts).toEqual([]);
   });
 
@@ -278,6 +297,7 @@ describe('a person-only engine', () => {
       },
       context,
     );
+    expect(s.adapter.sends).toHaveLength(1);
     expect(s.adapter.sends[0]?.personText).toBeUndefined();
   });
 });

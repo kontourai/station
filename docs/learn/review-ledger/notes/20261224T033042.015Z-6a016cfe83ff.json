@@ -1,0 +1,7 @@
+{
+  "revision": "f572974b75bc3f71bc10771015f2cc29974b7615",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The Gallery cleanup scan joined REPO_SCAN_SUITES, so it runs with the other whole-tree scans. The guide describes that job without counting or listing its suites, and its sentence about the scan still holds.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]}
+  ]
+}

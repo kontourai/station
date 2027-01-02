@@ -54,13 +54,18 @@ vi.mock('../../../live-surface/LiveSurfaceCanvas', () => ({
   LiveSurfaceCanvas: (props: {
     onControlState?: (state: LiveSurfaceControlState) => void;
     overlay?: import('react').ReactNode;
+    fullScreenButton?: boolean;
   }) => {
     const { onControlState } = props;
     useEffect(() => {
       if (controlHolder.state) onControlState?.(controlHolder.state);
     }, [onControlState]);
     // As the real canvas does: the host's overlay over the stage.
-    return <div data-testid="live-canvas">{props.overlay}</div>;
+    return (
+      <div data-testid="live-canvas" data-corner={props.fullScreenButton}>
+        {props.overlay}
+      </div>
+    );
   },
 }));
 
@@ -153,6 +158,7 @@ function renderPane(routes: Record<string, Route>) {
   render(
     <QueryClientProvider client={client}>
       <BrowserPane
+        paneKey="pane-1"
         projectSlug="alpha"
         target={{ kind: 'session', browserSessionId: SESSION }}
         onAttach={vi.fn()}
@@ -677,6 +683,33 @@ describe('the toolbar', () => {
     const pane = document.querySelector('.browser-pane');
     expect(pane?.hasAttribute('data-coarse')).toBe(true);
     expect(pane?.hasAttribute('data-narrow')).toBe(false);
+  });
+
+  test.each([
+    { pointer: 'touch: in the menu, never on the page', coarse: true },
+    { pointer: 'mouse: in the page’s corner, on hover', coarse: false },
+  ])('Full screen on $pointer', async ({ coarse }) => {
+    const state = control();
+    controlHolder.state = state;
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: coarse && query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderPane({ [SUMMARY]: ok(sessionView()) });
+    const canvas = await screen.findByTestId('live-canvas');
+    expect(canvas.dataset.corner).toBe(String(!coarse));
+    if (coarse) {
+      await chooseFromMenu('Full screen');
+      expect(state.enterImmersive).toHaveBeenCalledTimes(1);
+      return;
+    }
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^More browser actions/ }),
+    );
+    await screen.findByRole('menuitem', { name: 'Close view' });
+    expect(screen.queryByRole('menuitem', { name: 'Full screen' })).toBeNull();
   });
 
   test('a fine pointer in a wide window carries neither mark', async () => {

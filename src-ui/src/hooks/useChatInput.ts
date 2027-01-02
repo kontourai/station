@@ -4,6 +4,7 @@ import {
 } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
+import { modelLabelParts } from '@kontourai/station-shared/model-label';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { CHAT_INPUT_MAX_CHARS } from '@shared/chat-input-limits';
 import {
@@ -14,6 +15,8 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { idleAfterFirstView } from '../app-shell/after-home-paint';
+import type { AskParent } from '../components/chat-dock/ChildChatNavigationContext';
 import {
   buildLastChosenModelBindingKey,
   isProviderManagedAgent,
@@ -27,13 +30,17 @@ import {
 import { useAgent } from '../contexts/AgentsContext';
 import { isTurnInFlight } from '../contexts/active-chats-state';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import {
-  CHAT_DRAFT_MAX_CHARS,
-  chatDraftsStore,
-} from '../contexts/chat-drafts-store';
+import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useToast } from '../contexts/ToastContext';
+import { reloadStation } from '../lib/reload-station';
+import {
+  loadSendPart,
+  preloadSendParts,
+  SendPartMissingError,
+} from '../lib/send-parts';
 import { resolveTurnModel } from '../lib/turnModel';
+import { useConstrainedNetwork } from '../platform/networkCost';
 import { isUsageCommand, usageSlashCommand } from '../slashCommands/usage';
 import type { FileAttachment } from '../types';
 import type { DraftQuote } from '../utils/answer-quotes';
@@ -47,6 +54,8 @@ import {
   resolveBindingStatus,
 } from '../utils/execution';
 import {
+  modelIdentityLabel,
+  modelOptionLabel,
   type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
@@ -57,6 +66,11 @@ import {
   describeFailedAction,
   describeStationFailure,
 } from '../utils/stationFailure';
+import {
+  draftWithOutgoing,
+  hasOutgoingText,
+  takeText,
+} from './composer-outgoing';
 import { clearLastChosenModel } from './lastChosenModel';
 import { readPendingEngineStart } from './orchestration/engineStartWaits';
 import { describeStopTurnOutcome } from './useActiveChatSessionMessaging';
@@ -84,6 +98,7 @@ type ComposerChatSlice = Pick<
   | 'attachmentStages'
   | 'model'
   | 'requestedModel'
+  | 'droppedModel'
   | 'agentConnectionId'
   | 'providerOptions'
   | 'executionMode'
@@ -91,6 +106,7 @@ type ComposerChatSlice = Pick<
   | 'providerId'
   | 'defaultProviderId'
   | 'orchestrationProvider'
+  | 'commandNotice'
 > & { turnInFlight: boolean };
 
 function selectComposerSlice(
@@ -108,6 +124,7 @@ function selectComposerSlice(
     attachmentStages: state.attachmentStages,
     model: state.model,
     requestedModel: state.requestedModel,
+    droppedModel: state.droppedModel,
     agentConnectionId: state.agentConnectionId,
     providerOptions: state.providerOptions,
     executionMode: state.executionMode,
@@ -115,6 +132,7 @@ function selectComposerSlice(
     providerId: state.providerId,
     defaultProviderId: state.defaultProviderId,
     orchestrationProvider: state.orchestrationProvider,
+    commandNotice: state.commandNotice,
   };
 }
 
@@ -136,6 +154,8 @@ interface UseChatInputOptions {
   > | null;
   availableModels: SelectableModel[];
   modelsStale?: boolean;
+  /** The last read of the list failed or covers only part of it. */
+  modelsUnchecked?: boolean;
   bindingStatus?: BindingStatus;
   /**
    * The chat's backing engine connection (a model connection for
@@ -155,6 +175,11 @@ interface UseChatInputOptions {
   onSessionMigrate?: (newSessionId: string) => void;
   onAuthError?: () => void;
   onOpenNewChat?: () => void;
+  chatDetailsCommands?: {
+    canStartFresh: boolean;
+    /** `refused` keeps the typed command; the caller said why. */
+    run: (command: string) => 'handled' | 'refused' | false;
+  };
   /**
    * archive#1294: whether the transcript this
    * session's send-failure notice would render into is actually visible
@@ -192,6 +217,38 @@ export interface PreparedOutgoingText {
   quotes: readonly DraftQuote[];
 }
 
+function droppedModelNotice(
+  dropped: string,
+  current: string | undefined,
+  models: readonly SelectableModel[],
+) {
+  // A model absent from the picker can still be running in this chat.
+  if (dropped === current) return;
+  const before = modelIdentityLabel(dropped, models);
+  const after = current
+    ? modelIdentityLabel(current, models)
+    : 'the default model';
+  // A short and full spelling of the same model (Opus 5, Claude Opus 5)
+  // is not a switch. Keep the full names when the providers differ.
+  if (current && modelLabelParts(before).rest === modelLabelParts(after).rest) {
+    // Several connections can offer the same id. Don't guess which one ran.
+    const provider = (id: string) => {
+      const matches = models.filter((model) => model.id === id);
+      if (matches.length !== 1) return;
+      const model = matches[0];
+      return (
+        model.catalogRoute?.providerId ?? model.providerName ?? model.providerId
+      );
+    };
+    const from = provider(dropped);
+    const to = provider(current);
+    if (from && to && from !== to)
+      return `${before} is no longer offered by ${from}. Using ${after} from ${to}.`;
+    return;
+  }
+  return `${before} is no longer offered. Using ${after}.`;
+}
+
 export function useChatInput({
   apiBase,
   sessionId,
@@ -200,6 +257,7 @@ export function useChatInput({
   orchestrationSession,
   availableModels,
   modelsStale = false,
+  modelsUnchecked = false,
   bindingStatus,
   runtimeConnection,
   agentDefaultModel,
@@ -207,6 +265,7 @@ export function useChatInput({
   onSessionMigrate,
   onAuthError,
   onOpenNewChat,
+  chatDetailsCommands,
   isChatVisible = true,
   showSendFailureToast = true,
   attachmentCapabilities = { images: false, files: false },
@@ -265,7 +324,7 @@ export function useChatInput({
         if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
         draftTimerRef.current = null;
       }
-      setDraft(sid, '');
+      setDraft(sid, draftWithOutgoing(sid, ''));
     },
     [setDraft],
   );
@@ -283,11 +342,24 @@ export function useChatInput({
     activeChatState,
     bindingStatus,
     availableModels,
+    commandQuery !== null,
+    chatDetailsCommands,
   );
   const handleSlashCommand = useSlashCommandHandler();
 
   const slashCommandHandler = useCallback(
     async (sid: string, command: string) => {
+      const local = chatDetailsCommands?.run(command.trim().toLowerCase());
+      if (local === 'refused') {
+        closeAll();
+        return true;
+      }
+      if (local === 'handled') {
+        updateChat(sid, { input: '' });
+        closeAll();
+        dropSavedDraftText(sid);
+        return true;
+      }
       if (
         connection &&
         connection.routeKind !== 'host' &&
@@ -318,6 +390,8 @@ export function useChatInput({
     },
     [
       handleSlashCommand,
+      chatDetailsCommands,
+      updateChat,
       dropSavedDraftText,
       connection,
       openModel,
@@ -364,7 +438,7 @@ export function useChatInput({
             'Message not sent.',
             describeStationFailure(error),
           ),
-          'error',
+          { tone: 'error' },
         );
       }
     },
@@ -373,6 +447,17 @@ export function useChatInput({
 
   // Input value
   const input = activeChatState?.input || '';
+  /** Only while the box still holds the line it answers. */
+  const commandNotice =
+    activeChatState?.commandNotice?.line === input.trim()
+      ? activeChatState.commandNotice
+      : undefined;
+  const textFromBefore = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasTextFromBefore(sessionId ?? ''),
+  );
+  const textHasNoRoom = useSyncExternalStore(chatDraftsStore.subscribe, () =>
+    chatDraftsStore.hasNoRoom(sessionId ?? ''),
+  );
   const quotes = useSyncExternalStore(chatDraftsStore.subscribe, () =>
     chatDraftsStore.getQuotes(sessionId ?? ''),
   );
@@ -388,16 +473,21 @@ export function useChatInput({
   useEffect(() => {
     if (!needsComposition) return;
     let live = true;
-    void import('../utils/quote-composition').then(({ composeQuotedReply }) => {
-      if (!live) return;
-      let text = input;
-      try {
-        text = composeQuotedReply(input, quotes);
-      } catch {
-        // A damaged anchor: the send refuses it with the reason.
-      }
-      setComposedDraft({ input, quotes, text });
-    });
+    void loadSendPart.quotes().then(
+      ({ composeQuotedReply }) => {
+        if (!live) return;
+        let text = input;
+        try {
+          text = composeQuotedReply(input, quotes);
+        } catch {
+          // A damaged anchor: the send refuses it with the reason.
+        }
+        setComposedDraft({ input, quotes, text });
+      },
+      () => {
+        // The plain text stands in, and the send says what is missing.
+      },
+    );
     return () => {
       live = false;
     };
@@ -433,6 +523,19 @@ export function useChatInput({
     resolvedTurnModel.kind === 'override'
       ? resolvedTurnModel.modelId
       : activeChatState?.model;
+  const chosenModel = activeChatState?.requestedModel;
+  const modelNotice =
+    chosenModel == null && activeChatState?.droppedModel
+      ? droppedModelNotice(
+          activeChatState.droppedModel,
+          currentModel,
+          availableModels,
+        )
+      : modelsUnchecked &&
+          chosenModel &&
+          !availableModels.some((model) => model.id === chosenModel)
+        ? 'Couldn’t check the model list. Your choice is kept.'
+        : undefined;
   const support = resolvedBindingStatus.capabilityState;
   const runtimeHasSessionOptions = availableModels.some((model) => {
     const capabilities = model.capabilities;
@@ -481,9 +584,13 @@ export function useChatInput({
     ? 'Choose a model and any advertised thinking effort when starting a new chat with this engine.'
     : engineModelSelection.state === 'unsupported'
       ? 'This engine does not support model selection for a chat session.'
-      : availableModels.length === 0
-        ? 'This engine reported no selectable models.'
-        : undefined;
+      : // Chat workspace's reason (its Setup links to Providers); without the
+        // preview the picker keeps main's words.
+        chatDetailsCommands && stationModels && !hasSelectableStationModel
+        ? 'No ready provider offers a model for this chat.'
+        : availableModels.length === 0
+          ? 'This engine reported no selectable models.'
+          : undefined;
   const requiresObservedModelCatalog =
     engineModelSelection.state === 'session' &&
     engineModelSelection.channel === 'wire';
@@ -505,14 +612,19 @@ export function useChatInput({
     draftTimerRef.current = null;
     const pending = pendingDraftRef.current;
     pendingDraftRef.current = null;
-    if (pending) setDraft(pending.sessionId, pending.text);
+    if (pending)
+      setDraft(
+        pending.sessionId,
+        draftWithOutgoing(pending.sessionId, pending.text),
+      );
   }, [setDraft]);
 
   useEffect(() => {
     if (!sessionId) return;
-    const restored = getDraft(sessionId);
+    // A text on its way is in the saved draft only in case Station closes now.
+    const restored = hasOutgoingText(sessionId) ? '' : getDraft(sessionId);
     // Only into an empty composer. What the composer already holds is the
-    // newer text, and can be longer than its saved copy, which is capped.
+    // newer text: its last words may not have been saved.
     if (restored && !activeChatsStore.getSnapshot()[sessionId]?.input) {
       updateChat(sessionId, { input: restored });
     }
@@ -581,6 +693,15 @@ export function useChatInput({
     [sessionId],
   );
 
+  // Before the first message, so that none has to fetch anything on its way.
+  // Where data costs, only once somebody writes.
+  const constrained = useConstrainedNetwork();
+  const writing = input !== '';
+  useEffect(() => {
+    if (!constrained) return idleAfterFirstView(preloadSendParts);
+    if (writing) preloadSendParts();
+  }, [constrained, writing]);
+
   // Assigned below, once the attachment scheduler exists.
   const stageFilesRef = useRef<
     (files: readonly FileAttachment[], signal?: AbortSignal) => Promise<boolean>
@@ -594,7 +715,7 @@ export function useChatInput({
    * draft changed while mentions were being read. Every send path that
    * leaves this composer uses it, so none skips a check.
    */
-  const prepareOutgoingText = useCallback(
+  const composeOutgoingText = useCallback(
     async (
       overrideText?: string,
     ): Promise<PreparedOutgoingText | { refused: string } | null> => {
@@ -619,9 +740,7 @@ export function useChatInput({
       };
       // A file mention, conversation reference or pull request reference.
       if (/@\[[mrp]:/u.test(canonicalDraft)) {
-        const { expandComposerMentions } = await import(
-          '../components/chat/composer-mention-wire'
-        );
+        const { expandComposerMentions } = await loadSendPart.mentions();
         if (
           !mentionRequestScope?.isCurrent() ||
           !activeChatsStore.getSnapshot()[sessionId] ||
@@ -636,15 +755,15 @@ export function useChatInput({
         );
       }
       if (expanded.error) return { refused: expanded.error };
-      const { composeQuotedReply } = await import('../utils/quote-composition');
-      let composed: string;
-      try {
-        composed = composeQuotedReply(
-          expanded.text ?? canonicalDraft,
-          submittedQuotes,
-        );
-      } catch (cause) {
-        return { refused: describeStationFailure(cause).body };
+      let composed = expanded.text ?? canonicalDraft;
+      // Plain text needs nothing that would have to be loaded.
+      if (submittedQuotes.length > 0 || composed.includes('@[q:')) {
+        const { composeQuotedReply } = await loadSendPart.quotes();
+        try {
+          composed = composeQuotedReply(composed, submittedQuotes);
+        } catch (cause) {
+          return { refused: describeStationFailure(cause).body };
+        }
       }
       const text = sanitizeChatInput(composed);
       if (text.length > CHAT_INPUT_MAX_CHARS)
@@ -664,13 +783,32 @@ export function useChatInput({
     ],
   );
 
+  const prepareOutgoingText = useCallback(
+    async (
+      overrideText?: string,
+    ): Promise<
+      PreparedOutgoingText | { refused: string; needsReload?: boolean } | null
+    > => {
+      try {
+        return await composeOutgoingText(overrideText);
+      } catch (error) {
+        if (!(error instanceof SendPartMissingError)) throw error;
+        return {
+          refused: `Not sent. ${error.notice} Your words are still here.`,
+          needsReload: error.needsReload,
+        };
+      }
+    },
+    [composeOutgoingText],
+  );
+
   const handleSend = useCallback(
     async (
       overrideText?: string,
       overrideAttachments?: FileAttachment[],
       options?: {
         /**
-         * Ambient, model-facing context (timezone, geolocation, …) delivered
+         * Ambient, model-facing context (timezone, attached files, …) delivered
          * out-of-band (archive#685) — never spliced into the sent/persisted text.
          */
         ambientContext?: string;
@@ -700,27 +838,90 @@ export function useChatInput({
     ) => {
       if (!sessionId || !agentSlug) return;
       const submittedExperienceDraft = activeChatState?.skillExperienceDraft;
-      const prepared = await prepareOutgoingText(overrideText);
-      if (options?.startSignal?.aborted) return;
-      if (!prepared) return;
+      const chatNow = () => activeChatsStore.getSnapshot()[sessionId];
+      if (
+        chatNow()?.attachmentStages?.some((stage) => stage.state !== 'complete')
+      )
+        return;
+      // Enter takes the text and empties the box before anything is waited
+      // for, so what is typed next is a message of its own. A command keeps its
+      // line until it has run: one that cannot run is left to be corrected.
+      const typed = overrideText === undefined ? (chatNow()?.input ?? '') : '';
+      const taken =
+        typed.trim() && !typed.trimStart().startsWith('/')
+          ? takeText(sessionId, typed)
+          : undefined;
+      /** Saves what the box holds now, with any text still on its way. */
+      const saveBox = () => {
+        pendingDraftRef.current = null;
+        if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+        const kept = draftWithOutgoing(sessionId, chatNow()?.input ?? '');
+        if (kept || chatDraftsStore.getQuotes(sessionId).length)
+          setDraft(sessionId, kept);
+        else clearDraft(sessionId);
+      };
+      const giveBack = () => {
+        if (!taken) return;
+        updateChat(sessionId, {
+          input: taken.giveBack(chatNow()?.input ?? ''),
+        });
+        saveBox();
+      };
+      const filesAtEnter = chatNow()?.attachments ?? [];
+      if (taken) {
+        updateChat(sessionId, { input: '' });
+        saveBox();
+        // Station takes one message at a time, so the next waits for its answer
+        // to the one before: sent together, one was refused as already running.
+        await taken.previousAnswered;
+        if (!taken.isHeld()) {
+          options?.onSent?.(false, false);
+          return;
+        }
+      }
+      const prepared = await prepareOutgoingText(taken?.text ?? overrideText);
+      if (options?.startSignal?.aborted || !prepared) {
+        giveBack();
+        return;
+      }
       if ('refused' in prepared) {
+        giveBack();
         if (options?.onPreparationRefusal)
           options.onPreparationRefusal(prepared.refused);
-        else showToast(prepared.refused, 'error');
+        else if (prepared.needsReload !== undefined)
+          addEphemeralMessage(sessionId, {
+            role: 'system',
+            endsWhen: 'next-send',
+            sendFailure: true,
+            content: prepared.refused,
+            ...(prepared.needsReload
+              ? {
+                  action: {
+                    label: 'Reload',
+                    handler: reloadStation,
+                  },
+                }
+              : {}),
+          });
+        else showToast(prepared.refused, { tone: 'error' });
         return;
       }
       const { text, draft: canonicalDraft, quotes: submittedQuotes } = prepared;
-      let selectedAttachments = overrideAttachments ?? attachments;
+      // The files that were there at Enter, less any an earlier message took.
+      let selectedAttachments =
+        overrideAttachments ??
+        (taken
+          ? filesAtEnter.filter((file) =>
+              chatNow()?.attachments?.some(({ id }) => id === file.id),
+            )
+          : attachments);
       if (
         !text.trim() &&
         selectedAttachments.length === 0 &&
         attachmentStages.length === 0
       )
         return;
-      const incomplete = attachmentStages.some(
-        (stage) => stage.state !== 'complete',
-      );
-      if (incomplete) return;
       // Supplied attachments (Send again's recovered turn) were never staged;
       // a turn's earlier stage was released when that turn was accepted. Send
       // refuses unstaged files, so stage them first, as composer chips.
@@ -761,20 +962,25 @@ export function useChatInput({
           else if (overrideText)
             showToast(
               'An attachment did not upload. Your draft was kept with the attachment; retry it in the composer, then send.',
-              'error',
+              { tone: 'error' },
             );
           return;
         }
       }
 
-      if (options?.startSignal?.aborted) return;
+      if (options?.startSignal?.aborted) {
+        giveBack();
+        return;
+      }
       // History recalls words: quotes read inline, never as the model's block.
       if (text.trim())
         addToInputHistory(
           sessionId,
           (text.includes('<station_citations>')
-            ? (await import('../utils/citations')).sentCitationsToPlainText(
-                text,
+            ? await loadSendPart.citations().then(
+                ({ sentCitationsToPlainText }) =>
+                  sentCitationsToPlainText(text),
+                () => canonicalDraft,
               )
             : text
           ).trim(),
@@ -782,7 +988,7 @@ export function useChatInput({
       // The composer's text is saved before the send clears it: a debounced
       // keystroke still pending would otherwise exist only in memory until
       // the outbox row is written.
-      if (overrideText === undefined && input) {
+      if (!taken && overrideText === undefined && input) {
         pendingDraftRef.current = null;
         if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
         draftTimerRef.current = null;
@@ -795,6 +1001,12 @@ export function useChatInput({
       let draftHandedOff = false;
       const handOffDraft = () => {
         draftHandedOff = true;
+        if (taken) {
+          taken.release();
+          chatDraftsStore.consumeQuotes(sessionId, submittedQuotes);
+          saveBox();
+          return;
+        }
         const now = activeChatsStore.getSnapshot()[sessionId];
         if (
           (now?.input && now.input !== input) ||
@@ -812,7 +1024,8 @@ export function useChatInput({
         clearDraft(sessionId);
       };
       options?.onPrepared?.(text.trim(), connection);
-      const sent = await sendMessageAction(
+      let left = false;
+      const sending = sendMessageAction(
         sessionId,
         agentSlug,
         conversationId,
@@ -834,6 +1047,16 @@ export function useChatInput({
             : {}),
           connection,
           onDurable: handOffDraft,
+          ...(taken
+            ? {
+                takenText: {
+                  left: () => {
+                    left = true;
+                  },
+                  giveBack,
+                },
+              }
+            : {}),
           ...(options?.onAdmission ? { onAdmission: options.onAdmission } : {}),
           ...(options?.onAccepted ? { onAccepted: options.onAccepted } : {}),
           ...(options?.onStationRefusal
@@ -844,6 +1067,31 @@ export function useChatInput({
             : {}),
         },
       );
+      let sent: Awaited<typeof sending>;
+      try {
+        sent = await sending;
+      } catch (error) {
+        giveBack();
+        throw error;
+      }
+      if (taken) {
+        // It is somewhere else once it left (a refusal after that gives it back
+        // itself) or waits in the chat's queue or the outbox. Anything else,
+        // a send that ended without an answer included, was not sent.
+        const after = chatNow();
+        const elsewhere =
+          left ||
+          sent === true ||
+          (sent !== false &&
+            (after?.status === 'queued' ||
+              after?.queuedMessages?.includes(text.trim())));
+        if (!elsewhere) giveBack();
+        else if (taken.isHeld()) handOffDraft();
+        taken.answered();
+        const result = typeof sent === 'boolean' ? sent : undefined;
+        options?.onSent?.(result === true, result);
+        return;
+      }
       // Refused after the handoff: the composer has the text back, so its
       // saved draft does too.
       const restored = activeChatsStore.getSnapshot()[sessionId]?.input;
@@ -888,6 +1136,7 @@ export function useChatInput({
       sessionId,
       mentionRequestScope,
       agentSlug,
+      addEphemeralMessage,
       conversationId,
       input,
       attachments,
@@ -925,6 +1174,57 @@ export function useChatInput({
       );
     },
     [sessionId, agentSlug, conversationId, sendMessageAction, connection],
+  );
+
+  // A request from a child reader is a new, visible parent message.
+  // Only a foreground receipt or the host queue confirms where it went.
+  const askParent = useCallback<AskParent>(
+    async (text) => {
+      if (!sessionId || !agentSlug || connection?.isCurrent() === false)
+        return { kind: 'failed', reason: 'Parent chat unavailable' };
+      const result: { value: Awaited<ReturnType<AskParent>> } = {
+        value: { kind: 'failed', reason: "Couldn't send to the parent chat." },
+      };
+      const key = randomCorrelationId();
+      await sendMessageAction(
+        sessionId,
+        agentSlug,
+        conversationId,
+        text,
+        [],
+        undefined,
+        key,
+        {
+          connection,
+          preserveComposer: true,
+          queueOnBusy: true,
+          onQueued: () => {
+            result.value = { kind: 'queued' };
+          },
+          onAccepted: (receipt) => {
+            result.value = {
+              kind: 'sent',
+              messageId: 'turn-input:' + receipt.providerTurnId,
+            };
+          },
+          onAdmission: (status, error) => {
+            if (status === 'indeterminate')
+              result.value = {
+                kind: 'failed',
+                reason:
+                  "Couldn't confirm delivery. Check the parent before sending again.",
+              };
+            else if (error)
+              result.value = {
+                kind: 'failed',
+                reason: describeStationFailure(error).body,
+              };
+          },
+        },
+      );
+      return result.value;
+    },
+    [sessionId, agentSlug, conversationId, connection, sendMessageAction],
   );
 
   /**
@@ -979,28 +1279,26 @@ export function useChatInput({
       !currentChat.currentSessionId &&
       !readPendingEngineStart(apiBase, currentChat.conversationId)
     ) {
-      showToast(
-        'Restoring this conversation before Stop is available.',
-        'info',
-      );
+      showToast('Restoring this conversation before Stop is available.', {
+        tone: 'info',
+      });
       return;
     }
-    // the notice used to be written BEFORE anything was known —
-    // "User canceled the ongoing request" was posted whether the interrupt
-    // succeeded, was refused, or never answered, and it described the user's
-    // intent rather than the engine's outcome. Now it renders the outcome the
-    // server derived (cooperative / forced / already-finished) or an honest
-    // indeterminate/failed state, and nothing at all when there was no turn.
     // Pass the tab's store key: useCancelMessage keys its activeChatsStore
     // snapshot by this id and resolves the receipted child session itself.
     // Passing currentSessionId here made that lookup miss whenever the child
     // id drifted from the tab id, so Stop silently answered not-running.
     const outcome = await cancelMessage(sessionId);
     if (outcome.kind === 'not-running') return;
+    const content = describeStopTurnOutcome(
+      outcome,
+      activeChatsStore.getSnapshot()[sessionId]?.stoppingTurnId,
+    );
+    if (!content) return;
     addEphemeralMessage(sessionId, {
       role: 'system',
       endsWhen: 'next-send',
-      content: describeStopTurnOutcome(outcome),
+      content,
     });
   }, [sessionId, apiBase, cancelMessage, addEphemeralMessage, showToast]);
 
@@ -1026,9 +1324,9 @@ export function useChatInput({
           : [current.input, sanitizeChatInput(draftText)]
               .filter(Boolean)
               .join('\n\n');
-      if (input !== undefined && input.length > CHAT_DRAFT_MAX_CHARS)
+      if (input !== undefined && input.length > CHAT_INPUT_MAX_CHARS)
         throw new StationUiError(
-          'The capture description does not fit in this draft.',
+          'The capture description does not fit in this message.',
         );
       updateChat(sessionId, {
         attachments: [...(current.attachments ?? []), ...files],
@@ -1229,6 +1527,7 @@ export function useChatInput({
 
       updateChat(sessionId, {
         requestedModel: model.id,
+        droppedModel: undefined,
         requestedModelSource: 'session override',
         ...(isProviderSwitch
           ? {
@@ -1248,7 +1547,7 @@ export function useChatInput({
         addEphemeralMessage(sessionId, {
           role: 'system',
           endsWhen: 'next-send',
-          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${model.name}**`,
+          content: `Model selected: **${model.providerName ? `${model.providerName} · ` : ''}${modelOptionLabel(model)}**`,
         });
       }
       if (!keepPickerOpen) closeModel();
@@ -1278,7 +1577,7 @@ export function useChatInput({
     if (!canModelSelect) {
       showToast(
         modelSelectionReason ?? 'You can’t change the model for this chat.',
-        'warning',
+        { tone: 'warning' },
       );
       return;
     }
@@ -1440,6 +1739,7 @@ export function useChatInput({
       // `undefined` would mean no picker request and fall back to the last
       // runtime-reported model/options at the send seam.
       requestedModel: null,
+      droppedModel: undefined,
       requestedModelSource: defaultModelSource ?? 'agent default',
       requestedProviderOptions: undefined,
       ...(defaultProviderId
@@ -1573,12 +1873,16 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
+      modelNotice,
       modelQuery,
       commandQuery,
       slashCommands:
@@ -1589,6 +1893,7 @@ export function useChatInput({
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,
@@ -1634,18 +1939,23 @@ export function useChatInput({
       attachmentStages,
       sendBlockedReason,
       attachmentNotice,
+      textFromBefore,
+      textHasNoRoom,
       attachUnavailableReason,
       removalUnblocksSend,
       currentModel,
       canModelSelect,
       modelSelectionReason,
       modelsStale,
+      commandNotice,
+      modelNotice,
       modelQuery,
       commandQuery,
       slashCommands,
       handleInputChange,
       handleSend,
       prepareOutgoingText,
+      askParent,
       sendComposedMessage,
       sendSpokenMessage,
       handleCancel,

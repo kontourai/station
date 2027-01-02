@@ -790,30 +790,61 @@ describe('what stays allowed for a device', () => {
 const CODE_ROUTES = [
   {
     name: 'POST /api/plugins/install',
+    // A Station plugin is the operator's, so the operator check refuses a
+    // non-operator device first (authority model E-1).
+    refusal: 'plugin-operator-required',
     method: 'POST',
     path: '/api/plugins/install',
     body: { source: '/nonexistent/plugin' },
   },
   {
     name: 'POST /api/plugins/:name/update',
+    // A Station plugin is the operator's, so the operator check refuses a
+    // non-operator device first (authority model E-1).
+    refusal: 'plugin-operator-required',
     method: 'POST',
     path: '/api/plugins/demo/update',
     body: {},
   },
   {
     name: 'POST /api/plugins/:name/recover',
+    // A Station plugin is the operator's, so the operator check refuses a
+    // non-operator device first (authority model E-1).
+    refusal: 'plugin-operator-required',
     method: 'POST',
     path: '/api/plugins/demo/recover',
     body: {},
   },
   {
+    name: 'POST /api/plugins/:name/confirm-interrupted-change',
+    // The operator's, in person: that check refuses the device first.
+    refusal: 'plugin-operator-required',
+    method: 'POST',
+    path: '/api/plugins/demo/confirm-interrupted-change',
+    body: {},
+  },
+  {
+    name: 'DELETE /api/plugins/:name/files-put-aside',
+    // The operator's, in person: that check refuses the device first.
+    refusal: 'plugin-operator-required',
+    method: 'DELETE',
+    path: '/api/plugins/demo/files-put-aside',
+    body: {},
+  },
+  {
     name: 'POST /api/registry/plugins/install',
+    // A Station plugin is the operator's, so the operator check refuses a
+    // non-operator device first (authority model E-1).
+    refusal: 'plugin-operator-required',
     method: 'POST',
     path: '/api/registry/plugins/install',
     body: { id: 'demo' },
   },
   {
     name: 'POST /api/registry/agents/install (the provider install, which copies a plugin tree)',
+    // Either path can put code under `plugins/`: the plugin-install rule
+    // refuses a non-operator device first (authority model E-1).
+    refusal: 'plugin-operator-required',
     method: 'POST',
     path: '/api/registry/agents/install',
     body: { id: 'demo' },
@@ -836,7 +867,7 @@ describe.each(CODE_ROUTES)('$name (fetches and runs code)', (route) => {
       route.body,
     );
     expect(res.status).toBe(403);
-    expect(res.body.code).toBe(CODE);
+    expect(res.body.code).toBe('refusal' in route ? route.refusal : CODE);
   });
 
   test('does not refuse a granted device or the operator on this ground', async () => {

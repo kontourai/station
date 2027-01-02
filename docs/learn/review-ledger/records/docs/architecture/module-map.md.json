@@ -1028,17 +1028,9 @@
 
     "src-ui/src/contexts/active-chats-state.ts",
 
-    "src-server/services/layouts/personal-board-authoring.ts",
-
     "src-server/services/layouts/personal-layout-operation.ts",
 
     "src-server/routes/me/personal-layouts.ts",
-
-    "src-server/tools/station-control-personal-board-tools.ts",
-
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx",
-
-    "src-ui/src/views/personal-board/PersonalBoardDashboard.tsx",
 
     "src-server/security/coding-authority.ts",
 
@@ -1860,9 +1852,15 @@
 
     "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
 
-    "patches/modelcontextprotocol-client-2.5.0.patch",
+    "tests/helpers/layout-shift-summary.ts",
 
-    "tests/helpers/layout-shift-summary.ts"
+    "patches/modelcontextprotocol-client-2.6.0.patch",
+
+    "src-server/domain/migrations/personal-board-recovery.ts",
+
+    "src-server/services/layouts/personal-layout-service.ts",
+
+    "src-ui/src/views/apps/SavedLayoutContent.tsx"
   ],
 
   "checks": [

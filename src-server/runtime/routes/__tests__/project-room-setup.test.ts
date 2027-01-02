@@ -124,6 +124,7 @@ async function fixture() {
       member: async () => undefined,
       current: () => true,
       allows: () => true,
+      runsAgents: () => true,
       authority: () => ({
         current: async () => ({ principal: owner, verifiedEmails: [] }),
         operator: async () => {},

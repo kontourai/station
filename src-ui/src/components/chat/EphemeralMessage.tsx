@@ -1,35 +1,33 @@
-import { lazy, Suspense } from 'react';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Button } from '../Button';
 import { CloseGlyph } from '../icons/Glyph';
+import { inItsPlace, latePart } from '../LazyBoundary';
 import { Skeleton } from '../state';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
 import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
-import {
-  UnconfirmedDiscardConfirm,
-  useUnconfirmedDiscardDisclosure,
-} from './UnconfirmedDiscardConfirm';
 
 // DOMPurify is ~118 KB of source and only the rare `contentType: 'html'`
 // ephemeral message needs it, so the sanitizing renderer loads on demand.
-const SanitizedHtml = lazy(() =>
-  import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+const inTheMessage = inItsPlace('this message', <Skeleton variant="line" />);
+const SanitizedHtml = latePart(
+  () => import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+  inTheMessage,
 );
 
-const BackgroundTaskNoticeCard = lazy(() =>
-  import('./BackgroundTaskNoticeCard').then((module) => ({
-    default: module.BackgroundTaskNoticeCard,
-  })),
+const BackgroundTaskNoticeCard = latePart(
+  () =>
+    import('./BackgroundTaskNoticeCard').then((module) => ({
+      default: module.BackgroundTaskNoticeCard,
+    })),
+  inTheMessage,
 );
 
 interface EphemeralAction {
   label: string;
   handler: () => void;
-  /** Ask first, with the risk stated (`UnconfirmedDiscardConfirm`). */
-  confirm?: 'unconfirmed-discard';
 }
 
 interface EphemeralMsg {
@@ -37,6 +35,7 @@ interface EphemeralMsg {
   content: string;
   contentType?: 'html' | 'markdown';
   action?: EphemeralAction;
+  secondAction?: Pick<EphemeralAction, 'label' | 'handler'>;
   contentParts?: { type: string; content?: string }[];
   /** #1796: rendered as a structured card, never as Markdown. */
   fullAccessRefusal?: FullAccessRefusalNotice;
@@ -50,6 +49,7 @@ interface EphemeralMessageProps {
   isRemoving: boolean;
   onDismiss: () => void;
   onAction?: () => void;
+  onSecondAction?: () => void;
 }
 
 function safeWebHref(value: string): string | undefined {
@@ -106,6 +106,7 @@ export function EphemeralMessage({
   isRemoving,
   onDismiss,
   onAction,
+  onSecondAction,
 }: EphemeralMessageProps) {
   const messageId = msg.id || `ephemeral-${idx}`;
   if (msg.backgroundTaskNotice?.child)
@@ -158,13 +159,9 @@ export function EphemeralMessage({
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
-        <Suspense fallback={<Skeleton variant="line" />}>
-          <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
-        </Suspense>
+        <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
       ) : msg.contentType === 'html' ? (
-        <Suspense fallback={<Skeleton variant="line" />}>
-          <SanitizedHtml html={msg.content} />
-        </Suspense>
+        <SanitizedHtml html={msg.content} />
       ) : (
         <LazyMarkdown
           loadingProjection={<MarkdownLoadingProjection source={textContent} />}
@@ -172,10 +169,7 @@ export function EphemeralMessage({
           {textContent}
         </LazyMarkdown>
       )}
-      {msg.action && onAction && msg.action.confirm ? (
-        <ConfirmedAction label={msg.action.label} onConfirm={onAction} />
-      ) : null}
-      {msg.action && onAction && !msg.action.confirm && (
+      {msg.action && onAction && (
         <Button
           size="sm"
           className="ephemeral-message__action"
@@ -184,39 +178,16 @@ export function EphemeralMessage({
           {msg.action.label}
         </Button>
       )}
-    </div>
-  );
-}
-
-/**
- * An action that runs only after the shared confirmation (#3596). Its button
- * stays put while the confirmation is open below it.
- */
-function ConfirmedAction({
-  label,
-  onConfirm,
-}: {
-  label: string;
-  onConfirm: () => void;
-}) {
-  const disclosure = useUnconfirmedDiscardDisclosure();
-  return (
-    <>
-      <Button
-        size="sm"
-        className="ephemeral-message__action"
-        {...disclosure.triggerProps}
-      >
-        {label}
-      </Button>
-      {disclosure.open ? (
-        <div className="ephemeral-message__confirm">
-          <UnconfirmedDiscardConfirm
-            {...disclosure.confirmProps}
-            onConfirm={onConfirm}
-          />
-        </div>
+      {msg.secondAction && onSecondAction ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className="ephemeral-message__action"
+          onClick={onSecondAction}
+        >
+          {msg.secondAction.label}
+        </Button>
       ) : null}
-    </>
+    </div>
   );
 }

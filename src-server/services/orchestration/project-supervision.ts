@@ -5,11 +5,13 @@ import {
   UNKNOWN_CLIENT_REPORTED_ORIGIN,
 } from '@kontourai/station-contracts/client-origin';
 import {
+  type ProjectSupervisionHold,
   type ProjectSupervisionIntent,
   type ProjectSupervisionObservation,
   type ProjectSupervisionWake,
   projectSupervisionWakeKey,
 } from '@kontourai/station-contracts/project-supervision';
+import { sameOwner } from '../identity/operator-owner.js';
 import { quotedLines } from './quoted-text.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 import type { ThreadInboxSubmission } from './thread-inbox.js';
@@ -26,7 +28,7 @@ export interface ProjectSupervisionStore {
   configure(
     input: Omit<
       ProjectSupervisionIntent,
-      'generation' | 'key' | 'observation' | 'attention'
+      'generation' | 'key' | 'observation' | 'attention' | 'hold'
     >,
     expectedGeneration: number,
     isCurrent: () => boolean,
@@ -145,6 +147,7 @@ export function createSqliteProjectSupervisionStore(
           sourceBinding:
             intent.sourceBinding || observation.sourceBinding || undefined,
           observation,
+          hold: undefined,
           attention,
         });
       });
@@ -168,28 +171,71 @@ export function createSqliteProjectSupervisionStore(
             )
             .all(intent.key, intent.generation) as { record_json: string }[]
         ).map((row) => JSON.parse(row.record_json) as ProjectSupervisionWake);
-        if (
-          prior.some(
-            (wake) =>
-              wake.state === 'pending' ||
-              wake.actionKey === observation.actionKey,
-          ) ||
-          prior.filter((wake) => wake.state === 'queued').length >=
-            live.policy.maxWakes
-        )
+        // Decide and record under the same lock as reservation. A racing
+        // observer cannot turn a pending receipt into a budget refusal.
+        const hold = (
+          cause: ProjectSupervisionHold,
+          attention: string,
+          nextEligibleAt?: number,
+        ) => {
+          write({
+            ...live,
+            sourceBinding: live.sourceBinding ?? observation.sourceBinding,
+            hold: cause,
+            attention,
+            observation: { ...observation, nextEligibleAt },
+          });
           return undefined;
+        };
+        if (prior.some((wake) => wake.state === 'pending'))
+          return hold(
+            'pending-delivery',
+            'Waiting for the original delivery receipt. Check it before trying again.',
+          );
+        const duplicate = prior.find(
+          (wake) => wake.actionKey === observation.actionKey,
+        );
+        if (duplicate?.state === 'attention')
+          return hold(
+            'unconfirmed-delivery',
+            'Check the original delivery. Station will not resend this update.',
+          );
+        if (duplicate)
+          return hold(
+            'duplicate-delivery',
+            'Already queued. Waiting for a different update.',
+          );
         const queued = prior.filter((wake) => wake.state === 'queued');
+        if (queued.length >= live.policy.maxWakes)
+          return hold(
+            'wake-limit',
+            'Wake limit reached. Review the limit before restarting supervision.',
+          );
         if (
-          queued.some(
-            (wake) => now - wake.createdAt < live.policy.minIntervalMs,
-          ) ||
           queued.filter(
             (wake) =>
               wake.observation.checkpointRevision ===
               observation.checkpointRevision,
           ).length >= live.policy.maxNoProgressWakes
         )
-          return undefined;
+          return hold(
+            'no-progress-limit',
+            'Waiting for a new checkpoint. This one reached its wake limit.',
+          );
+        const eligible = Math.max(
+          ...queued.map((wake) => wake.createdAt + live.policy.minIntervalMs),
+        );
+        if (eligible > now)
+          return eligible < live.policy.stopAt
+            ? hold(
+                'minimum-interval',
+                'Waiting for the minimum interval between wakes.',
+                eligible,
+              )
+            : hold(
+                'minimum-interval',
+                'Supervision ends before the minimum interval expires. Review the stop time.',
+              );
         const wake: ProjectSupervisionWake = {
           id: hash([intent.key, intent.generation, observation.actionKey]),
           intentKey: intent.key,
@@ -212,6 +258,7 @@ export function createSqliteProjectSupervisionStore(
           wake.state,
           JSON.stringify(wake),
         );
+        hold('pending-delivery', 'Waiting for the original delivery receipt.');
         return wake;
       });
     },
@@ -233,9 +280,29 @@ export function createSqliteProjectSupervisionStore(
       return row ? JSON.parse(row.record_json) : undefined;
     },
     settle(wake) {
-      db.prepare(
-        "UPDATE project_supervision_wakes SET state=?,record_json=? WHERE wake_id=? AND state='pending'",
-      ).run(wake.state, JSON.stringify(wake), wake.id);
+      transaction(() => {
+        const result = db
+          .prepare(
+            "UPDATE project_supervision_wakes SET state=?,record_json=? WHERE wake_id=? AND state='pending'",
+          )
+          .run(wake.state, JSON.stringify(wake), wake.id) as {
+          changes: number;
+        };
+        if (!result.changes || wake.state === 'pending') return;
+        const live = read(wake.intentKey);
+        if (
+          !live ||
+          live.generation !== wake.generation ||
+          live.hold !== 'pending-delivery' ||
+          live.observation?.actionKey !== wake.actionKey
+        )
+          return;
+        write({
+          ...live,
+          hold: wake.state === 'attention' ? 'unconfirmed-delivery' : undefined,
+          attention: wake.state === 'attention' ? wake.reason : undefined,
+        });
+      });
     },
   };
 }
@@ -281,7 +348,7 @@ export class ProjectSupervision {
       !intent ||
       intent.state !== 'active' ||
       intent.generation !== wake.generation ||
-      intent.ownerUserId !== input.userId ||
+      !sameOwner(intent.ownerUserId, input.userId) ||
       wake.conversationId !== input.conversationId ||
       intent.coordinatorConversationId !== input.conversationId ||
       intent.policy.stopAt <= this.ports.now() ||
@@ -313,6 +380,7 @@ export class ProjectSupervision {
             taskCreatedAt: intent.taskCreatedAt,
             ownerUserId: intent.ownerUserId,
             coordinatorConversationId: intent.coordinatorConversationId,
+            observedAt: this.ports.now(),
             wait: 'unknown',
             reason:
               'Observation unavailable; no replacement or wake is authorized.',
@@ -326,6 +394,7 @@ export class ProjectSupervision {
         );
         continue;
       }
+      observation = { ...observation, observedAt: this.ports.now() };
       const identity =
         observation.taskId === intent.taskId &&
         observation.taskCreatedAt === intent.taskCreatedAt &&
@@ -334,18 +403,29 @@ export class ProjectSupervision {
           intent.coordinatorConversationId &&
         (!intent.sourceBinding ||
           intent.sourceBinding === observation.sourceBinding);
+      const now = this.ports.now();
       const actionable =
         identity &&
         observation.wait === 'actionable' &&
         !observation.uncertainEffect &&
         observation.sourceBinding.length > 0 &&
         observation.actionKey.length > 0 &&
-        (observation.nextEligibleAt ?? Infinity) <= this.ports.now() &&
-        intent.policy.stopAt > this.ports.now();
+        (observation.nextEligibleAt ?? Infinity) <= now &&
+        intent.policy.stopAt > now;
+      if (actionable) {
+        const wake = this.ports.store.claim(intent, observation, now);
+        if (wake) this.deliver(wake);
+        continue;
+      }
       this.ports.store.observe(
         intent.key,
         intent.generation,
-        observation,
+        observation.uncertainEffect ||
+          !identity ||
+          intent.policy.stopAt <= now ||
+          (observation.nextEligibleAt ?? Infinity) >= intent.policy.stopAt
+          ? { ...observation, nextEligibleAt: undefined }
+          : observation,
         observation.uncertainEffect
           ? 'Uncertain effect requires reconciliation'
           : !identity
@@ -354,20 +434,6 @@ export class ProjectSupervision {
               ? 'Supervision stop deadline reached'
               : undefined,
       );
-      if (!actionable) continue;
-      const wake = this.ports.store.claim(
-        intent,
-        observation,
-        this.ports.now(),
-      );
-      if (wake) this.deliver(wake);
-      else
-        this.ports.store.observe(
-          intent.key,
-          intent.generation,
-          observation,
-          'Wake already reserved or wake/no-progress/interval budget holds',
-        );
     }
   }
   private deliver(wake: ProjectSupervisionWake): void {

@@ -25,17 +25,16 @@ import {
 import {
   HOST_DEVICE_PROOF_HEADER,
   HOST_DEVICE_PROOF_NONCE_PATH,
-  signHostDeviceProof,
 } from '@kontourai/station-shared/host-device-proof';
 import {
   enrollWithPinnedHost,
   type HostEnrollmentResult,
-  type PinnedHost,
   pinnedHostRequest,
   requestPinnedBrowserSignIn,
   resolvePinnedHost,
 } from '@kontourai/station-shared/pinned-host-client';
 import { afterEach, describe, expect, test } from 'vitest';
+import { appRequest, nonce } from '../../__test-utils__/pinned-host-request.js';
 import {
   PINNED_HOST_PROBE_PATH,
   type PinnedHostStation,
@@ -43,6 +42,7 @@ import {
 } from '../../__test-utils__/pinned-host-station.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { LOCAL_HOST_CUTOVER_PATH } from '../routes/local-host-authority-routes.js';
+import { pairingLoginAuthority } from '../routes/pairing-decision-authority.js';
 
 const makeTempDir = trackTempDirs();
 const cleanups: Array<() => unknown> = [];
@@ -83,60 +83,6 @@ const operatorCredential = (station: PinnedHostStation): string =>
 
 const secretPath = (station: PinnedHostStation) =>
   join(station.homeDir, 'runtime', 'local-grant.secret');
-
-async function nonce(host: PinnedHost, credential: string) {
-  const response = await pinnedHostRequest(host, {
-    method: 'POST',
-    path: HOST_DEVICE_PROOF_NONCE_PATH,
-    headers: { authorization: `Bearer ${credential}` },
-  });
-  return {
-    status: response.status,
-    body: JSON.parse(response.body.toString() || 'null'),
-  };
-}
-
-/** A pinned request from the enrolled app, signed unless told otherwise. */
-async function appRequest(
-  host: PinnedHost,
-  enrolled: HostEnrollmentResult,
-  request: { method: string; path: string; body?: string },
-  sign: {
-    with?: HostEnrollmentResult['deviceKey'];
-    nonce?: string;
-    signedPath?: string;
-    signedBody?: string;
-    proof?: false;
-  } = {},
-) {
-  const headers: Record<string, string> = {
-    authorization: `Bearer ${enrolled.credential}`,
-  };
-  if (request.body !== undefined) headers['content-type'] = 'application/json';
-  if (sign.proof !== false) {
-    const issued =
-      sign.nonce ?? (await nonce(host, enrolled.credential)).body.nonce;
-    headers[HOST_DEVICE_PROOF_HEADER] = signHostDeviceProof(
-      {
-        pin: enrolled.pin,
-        deviceId: enrolled.device.id,
-        method: request.method,
-        target: sign.signedPath ?? request.path,
-        nonce: issued,
-        body: Buffer.from(sign.signedBody ?? request.body ?? ''),
-      },
-      sign.with ?? enrolled.deviceKey,
-    );
-  }
-  const response = await pinnedHostRequest(host, {
-    method: request.method,
-    path: request.path,
-    headers,
-    ...(request.body !== undefined ? { body: request.body } : {}),
-  });
-  const text = response.body.toString();
-  return { status: response.status, body: text ? JSON.parse(text) : null };
-}
 
 async function plainProbe(station: PinnedHostStation, credential: string) {
   const response = await fetch(`${station.plain}${PINNED_HOST_PROBE_PATH}`, {
@@ -284,6 +230,126 @@ describe('#6019 device proof for the Station app', () => {
         status: 'denied',
       }),
     });
+  });
+
+  test('a desktop bearer alone cannot answer the pairing login question', async () => {
+    const decisions: Array<ReturnType<typeof pairingLoginAuthority>> = [];
+    const station = await startStation({
+      onProbe(request) {
+        decisions.push(
+          pairingLoginAuthority(request, station.security.devicePairing),
+        );
+      },
+    });
+    const host = resolvePinnedHost(station.homeDir);
+    const enrolled = await enrollDesktop(station);
+    const probe = { method: 'GET', path: PINNED_HOST_PROBE_PATH };
+    expect(
+      (await appRequest(host, enrolled, probe, { proof: false })).status,
+    ).toBe(200);
+    expect((await appRequest(host, enrolled, probe)).status).toBe(200);
+    expect(decisions).toEqual([
+      undefined,
+      { kind: 'owner', principalId: 'human:local:operator', desktop: true },
+    ]);
+  });
+
+  test('buffered pairing confirmation requires a signed body and the matching number', async () => {
+    const station = await startStation();
+    const host = resolvePinnedHost(station.homeDir);
+    const enrolled = await enrollDesktop(station);
+    const pairing = station.security.devicePairing;
+    const pending = pairing.requestAccess({
+      endpoint: station.plain,
+      deviceName: 'Phone',
+      requesterPosition: 'off-box',
+      source: 'tailnet',
+      requester: {
+        provider: 'tailscale-serve',
+        login: 'collaborator@example.test',
+      },
+    });
+    const confirm = {
+      method: 'POST',
+      path: `/api/pairing/requests/${pending.requestId}/confirm`,
+      body: JSON.stringify({
+        bindVerifiedIdentity: true,
+        matchNumber: pending.matchNumber,
+      }),
+    };
+    expect(
+      await appRequest(host, enrolled, confirm, { proof: false }),
+    ).toMatchObject({
+      status: 403,
+      body: { error: { code: 'insufficient_scope' } },
+    });
+    expect(
+      await appRequest(host, enrolled, confirm, { signedBody: '{}' }),
+    ).toEqual({
+      status: 401,
+      body: { error: { code: 'device_proof_invalid' } },
+    });
+    expect(
+      await appRequest(host, enrolled, {
+        ...confirm,
+        body: JSON.stringify({ bindVerifiedIdentity: true }),
+      }),
+    ).toMatchObject({ status: 400, body: { error: 'match_number_required' } });
+    expect(pairing.listRequests()).toContainEqual(
+      expect.objectContaining({
+        requestId: pending.requestId,
+        status: 'pending',
+      }),
+    );
+
+    expect(await appRequest(host, enrolled, confirm)).toMatchObject({
+      status: 200,
+      body: {
+        requestId: pending.requestId,
+        status: 'confirmed',
+        personBindingApproved: true,
+      },
+    });
+    const { device } = pairing.exchange({
+      offerId: pending.offerId,
+      proof: pending.proof,
+      requestId: pending.requestId,
+    });
+    expect(device.principalBinding).toMatchObject({
+      subject: 'collaborator@example.test',
+      approvedBy: 'human:local:operator',
+    });
+  });
+
+  test('the signed owner answer confirms without creating a person binding', async () => {
+    const station = await startStation();
+    const host = resolvePinnedHost(station.homeDir);
+    const enrolled = await enrollDesktop(station);
+    const pairing = station.security.devicePairing;
+    const pending = pairing.requestAccess({
+      endpoint: station.plain,
+      deviceName: 'My phone',
+      requesterPosition: 'off-box',
+    });
+    const result = await appRequest(host, enrolled, {
+      method: 'POST',
+      path: `/api/pairing/requests/${pending.requestId}/confirm`,
+      body: JSON.stringify({
+        bindVerifiedIdentity: false,
+        matchNumber: pending.matchNumber,
+      }),
+    });
+    expect(result).toMatchObject({
+      status: 200,
+      body: { requestId: pending.requestId, status: 'confirmed' },
+    });
+    expect(result.body).not.toHaveProperty('personBindingApproved');
+    const { device } = pairing.exchange({
+      offerId: pending.offerId,
+      proof: pending.proof,
+      requestId: pending.requestId,
+    });
+    expect(device.principalBinding).toBeUndefined();
   });
 
   test('the harness serves the production client-count summary from real presence', async () => {

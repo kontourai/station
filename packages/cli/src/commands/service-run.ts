@@ -1,8 +1,22 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { setTimeout as setNodeTimeout } from 'node:timers';
-import type { ClaimHostOwnerResult } from '@kontourai/station-shared/instance-registry';
+import {
+  type ClaimHostOwnerResult,
+  type InstanceConfig,
+  stationRunningOn,
+} from '@kontourai/station-shared/instance-registry';
 import { resolveOwnProcessIdentity } from '@kontourai/station-shared/process-identity';
+import {
+  homeInUse,
+  homeIsLocked,
+} from '@kontourai/station-supervisor/home-lock';
+import {
+  lastFailedStart,
+  pauseBeforeStart,
+  recordStartThatCouldNotBegin,
+  type StartRecord,
+} from '@kontourai/station-supervisor/start-record';
 import { createDesktopCompanion } from './desktop-companion.js';
 import { type HostPressureReading, readHostPressure } from './host-pressure.js';
 import {
@@ -57,6 +71,8 @@ export interface SupervisorDependencies {
    * defaults to the real host-owner claim on this service's registry entry.
    */
   claimServiceHost?: () => ClaimHostOwnerResult;
+  /** Whether a Station runs on this home. Test seam. */
+  homeIsLocked?: () => boolean;
   /** Successful reads verify the ready supervisor; unreadable reads throw. */
   serviceHostIsOwned?: () => boolean;
   /**
@@ -98,6 +114,11 @@ function defaultOwnBirth(): string | null {
 }
 
 const CHECK_INTERVAL_MS = 5_000;
+/** After a failed start, before the service manager starts this again. */
+const SHORTEST_PAUSE_MS = 5_000;
+/** For the last message to the launcher to leave this process. */
+const TELL_LAUNCHER_MS = 250;
+const HOME_LOCK_POLL_MS = 1_000;
 
 /**
  * Steady-state identity probes answer in single-digit milliseconds on an idle
@@ -283,6 +304,26 @@ export async function superviseService(
   const ownsHost =
     dependencies.serviceHostIsOwned ??
     (() => serviceHostIsOwned(livenessTarget));
+  /**
+   * This service's own entry may name the installer that reserved it, or the
+   * launcher that started this process: both only speak for it. Any other live
+   * process there is a Station that still runs. Desktop and other services
+   * are the claim's to judge, below, and so is whoever took this service's
+   * entry away while it ran.
+   */
+  const isAnotherStation = (entry: InstanceConfig, id: string): boolean =>
+    id === instanceName && entry.type === 'service'
+      ? // A reused process id proves nothing without the start of its process.
+        entry.birth !== undefined &&
+        !recoveringOwnership &&
+        entry.status !== 'installing' &&
+        !(launcherLink && entry.pid === process.ppid)
+      : entry.type !== 'service' && entry.type !== 'sidecar';
+  const homeLocked =
+    dependencies.homeIsLocked ??
+    (() =>
+      homeIsLocked(lifecycle.baseDir) ||
+      stationRunningOn(lifecycle.baseDir, isAnotherStation) !== undefined);
   const handOffServiceLiveness =
     dependencies.handOffServiceLiveness ??
     ((launcherPid: number) =>
@@ -305,11 +346,17 @@ export async function superviseService(
     dependencies.setTimer ?? setNodeTimeout;
   let shuttingDown = false;
   let timer: NodeJS.Timeout | undefined;
-  let consecutiveSupervisorFailures = 0;
   let startPromise: Promise<void> | undefined;
   let generation: InstanceStateRecord | null = null;
   const stopOwnedGeneration = () =>
-    stopInstance({ instanceName, stateHome: lifecycle.baseDir, generation });
+    stopInstance({
+      instanceName,
+      stateHome: lifecycle.baseDir,
+      generation,
+      ...(launcherLink
+        ? { onSilent: () => launcherLink.onSilentStop?.() }
+        : {}),
+    });
   let shutdownPromise: Promise<void> | undefined;
   let wakeOwnershipWait: (() => void) | undefined;
   const childState: Record<'server' | 'ui', ChildProbeState> = {
@@ -341,11 +388,14 @@ export async function superviseService(
     state.pressureDeferred = false;
   };
 
+  // A start that comes to nothing would otherwise be waited for below.
+  const ends = new AbortController();
   const shutdown = (code: number): Promise<void> => {
     if (shutdownPromise) return shutdownPromise;
     shuttingDown = true;
     if (timer) clearTimeout(timer);
     wakeOwnershipWait?.();
+    ends.abort();
     const forceExitTimer = setTimer(() => {
       console.error(
         `Station service shutdown exceeded ${SERVICE_SHUTDOWN_DEADLINE_MS / 1000}s; forcing exit`,
@@ -437,10 +487,39 @@ export async function superviseService(
     return false;
   };
 
+  // Another container's Station, an older one that is just ending, Desktop:
+  // whoever it is, this one goes on as soon as the lock is free.
+  const awaitHomeLock = async (): Promise<void> => {
+    let said = false;
+    while (!shuttingDown && homeLocked()) {
+      if (!said)
+        console.log(
+          `${homeInUse(lifecycle.baseDir)} Waiting until it ends, then this one starts.`,
+        );
+      said = true;
+      launcherLink?.tick();
+      await waitForOwnershipPoll(HOME_LOCK_POLL_MS);
+    }
+  };
+
   let expected: CollectedInstanceStatus;
+  // The supervisor writes down what it saw fail. A start that failed before
+  // there was one is written here, so that all of them count together, also
+  // across restarts of this process.
+  const failedStart = () => lastFailedStart(lifecycle.baseDir);
+  let failedBefore: StartRecord | undefined;
+  const recordOfThisStart = (): StartRecord => {
+    const seen = failedStart();
+    return seen && seen.lastAt !== failedBefore?.lastAt
+      ? seen
+      : recordStartThatCouldNotBegin(lifecycle.baseDir, instanceName, now());
+  };
+
   const claimAndStart = async (): Promise<boolean> => {
     while (!shuttingDown) {
       try {
+        // First: the claim below writes to the home.
+        await awaitHomeLock();
         if (!(await awaitHostClaim()) || shuttingDown) return false;
       } catch (error) {
         console.error(
@@ -458,16 +537,19 @@ export async function superviseService(
         // instead. This mirrors what a developer running `./station start --build`
         // gets, and the prune in `buildApplication` clears any orphan candidate
         // dirs a previous killed-mid-build supervisor left behind.
+        failedBefore = failedStart();
         const buildIfStale = needsBuildForInstance(instanceName);
         generation = null;
         startPromise = startInstance({
           onSpawned: (spawned) => {
             generation = spawned;
           },
+          onStartProgress: (limitMs, at) =>
+            launcherLink?.onProgress?.(limitMs, at),
+          ends: ends.signal,
+          onTrial: launcherLink?.context.role === 'trial',
+          onFailedStart: (failed) => launcherLink?.onFailedStart?.(failed.says),
           allowedOrigins: lifecycle.allowedOrigins,
-          // The host-owner claim above already fences this home. The CLI's
-          // advisory shared-home warning is separate from that atomic decision.
-          allowSharedHome: true,
           baseDir: lifecycle.baseDir,
           build: buildIfStale,
           force: true,
@@ -476,6 +558,7 @@ export async function superviseService(
           instanceName,
           logFile: join(lifecycle.baseDir, 'logs', `${instanceName}.log`),
           serverPort: lifecycle.serverPort,
+          homeIsTaken: homeLocked,
           supervisorPid: process.pid,
           supervisorBirth,
           uiPort: lifecycle.uiPort,
@@ -486,11 +569,20 @@ export async function superviseService(
           await shutdownPromise;
           return false;
         }
-        consecutiveSupervisorFailures += 1;
-        const delay = Math.min(
-          30_000,
-          5_000 * 2 ** (consecutiveSupervisorFailures - 1),
-        );
+        // Somebody else was quicker. That is no failure: wait for them.
+        if (homeLocked()) {
+          startPromise = undefined;
+          continue;
+        }
+        // The service manager or the container starts this again at once, so
+        // what keeps failing is paused for here. After a trial the launcher
+        // goes back instead, and the version before should serve soon.
+        const record = recordOfThisStart();
+        const onTrial = launcherLink?.context.role === 'trial';
+        if (onTrial) launcherLink?.onFailedStart?.(record.says);
+        const delay = onTrial
+          ? TELL_LAUNCHER_MS
+          : Math.max(SHORTEST_PAUSE_MS, pauseBeforeStart(record, now()));
         console.error(
           `Station service start failed; exiting after ${delay}ms:`,
           error,

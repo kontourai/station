@@ -110,13 +110,12 @@ export function unquoteGitPath(path) {
 }
 
 /**
- * Added lines of test files from a `git diff --unified=0` of the change, as
+ * Added lines from a `git diff --unified=0` of the change, as
  * `{ file, line, text }` with the line number in the new file. Lines inside a
  * hunk are consumed by the hunk's own counts, so added content that happens
  * to start with `++ ` is content, never a new file header.
  */
-export function addedTestLines(diff) {
-  const added = [];
+export function* addedLines(diff) {
   let file = null;
   let line = 0;
   let oldLeft = 0;
@@ -125,7 +124,7 @@ export function addedTestLines(diff) {
     if (oldLeft > 0 || newLeft > 0) {
       if (raw.startsWith('\\')) continue;
       if (raw.startsWith('+')) {
-        if (file) added.push({ file, line, text: raw.slice(1) });
+        if (file) yield { file, line, text: raw.slice(1) };
         line += 1;
         newLeft -= 1;
       } else if (raw.startsWith('-')) {
@@ -138,12 +137,8 @@ export function addedTestLines(diff) {
       continue;
     }
     if (raw.startsWith('+++ ')) {
-      const path = unquoteGitPath(raw.slice(4).replace(/\t$/, '').trim());
-      const relative = path.startsWith('b/') ? path.slice(2) : null;
-      file =
-        relative && TEST_PATH.test(relative) && CODE_PATH.test(relative)
-          ? relative
-          : null;
+      const path = unquoteGitPath(raw.slice(4).replace(/\t$/, ''));
+      file = path.startsWith('b/') ? path.slice(2) : null;
       continue;
     }
     const hunk = raw.match(/^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
@@ -153,7 +148,12 @@ export function addedTestLines(diff) {
       newLeft = hunk[3] === undefined ? 1 : Number(hunk[3]);
     }
   }
-  return added;
+}
+
+export function addedTestLines(diff) {
+  return Array.from(addedLines(diff)).filter(
+    ({ file }) => TEST_PATH.test(file) && CODE_PATH.test(file),
+  );
 }
 
 /**

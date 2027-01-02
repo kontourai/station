@@ -12,6 +12,7 @@ import {
   fetchTaskRoomAttachment,
   uploadTaskRoomAttachments,
 } from '../../../../packages/sdk/src/client/project-task-rooms.js';
+import { TEST_AUTHOR } from '../../../__test-utils__/task-change-author.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { attachmentBlobRefFor } from '../../../services/orchestration/attachment-blob-store.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
@@ -39,7 +40,6 @@ const image: ChatAttachmentInput = {
 test('Task attachment transport preserves history and bytes across restart and enforces current Task authority', async () => {
   const root = makeTempDir('task-attachments-');
   vi.stubEnv('STATION_ATTACHMENT_MAX_BYTES', '19');
-  vi.stubEnv('STATION_ATTACHMENT_RETENTION_DAYS', '90');
   const task: TaskRecord = {
     id: 'task',
     projectId: 'project',
@@ -147,7 +147,7 @@ test('Task attachment transport preserves history and bytes across restart and e
     };
     const day = 86_400_000;
     const now = Date.now();
-    const old = new Date(now - 91 * day);
+    const old = new Date(now - 200 * day);
     const expiredOrphan = await seedOrphan(Buffer.from('age'), old);
     await utimes(live, old, old);
     const clock = vi.spyOn(Date, 'now').mockReturnValue(now + day);
@@ -206,7 +206,7 @@ test('Task attachment transport preserves history and bytes across restart and e
     const records = (await readdir(directory)).sort();
     // Only the first file would fit. The rejected batch must publish neither.
     await expect(upload(fill, other)).rejects.toThrow(
-      'Task-room attachment store has reached its size limit',
+      'set with STATION_ATTACHMENT_MAX_BYTES',
     );
     expect((await readdir(directory)).sort()).toEqual(records);
     for (const bytes of ['ok', 'no'])
@@ -222,7 +222,7 @@ test('Task attachment transport preserves history and bytes across restart and e
     const damaged = join(directory, 'damaged.json');
     await writeFile(damaged, '{');
     await expect(upload(fill)).rejects.toThrow(
-      'Task-room attachment store has reached its size limit',
+      'set with STATION_ATTACHMENT_MAX_BYTES',
     );
     expect((await stat(unclassified)).isFile()).toBe(true);
     await rm(damaged);
@@ -415,6 +415,7 @@ function transferFixture() {
       const store = new EventStore(database);
       const runtime = new ProjectTaskRoomRuntime({
         taskGraph: graph,
+        authorOf: () => TEST_AUTHOR,
         projectForId: (id) => ({ id, slug: id }),
         attachments: new TaskRoomAttachments(join(root, 'files')),
         history: (authority) => store.createProjectTaskRoomHistory(authority),

@@ -2,7 +2,9 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { checkpointRefName } from '@kontourai/station-shared/checkpoints';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import * as git from '../../../utils/git-exec.js';
 import {
   CheckpointIndexStore,
   type TurnCheckpointRecord,
@@ -54,7 +56,7 @@ function record(
 }
 
 describe('CheckpointRetentionService', () => {
-  it('reclaims excess real Git refs and keeps the live baseline readable', async () => {
+  async function capturedThread() {
     const root = home();
     const repo = join(root, 'repo');
     const stationHome = join(root, 'home');
@@ -75,7 +77,7 @@ describe('CheckpointRetentionService', () => {
       const result = await refs.capture({
         repoDir: repo,
         threadId: 'thread-1',
-        checkpointId: `cp-${i}`,
+        checkpointId: `cp-${4 - i}`,
         kind: i === 2 ? 'baseline' : 'settle',
         turnId: `turn-${i}`,
       });
@@ -88,6 +90,84 @@ describe('CheckpointRetentionService', () => {
           : { settle: { status: 'captured', ...result.checkpoint } },
       );
     }
+    return { repo, stationHome, index, refs, captured };
+  }
+
+  it('batches real Git reads and defers cleanup if a ref loses its object', async () => {
+    const { repo, stationHome, index, refs, captured } = await capturedThread();
+    const service = new CheckpointRetentionService(index, refs, stationHome);
+    const calls = vi.spyOn(git, 'execGit');
+    try {
+      await expect(service.sweepThread('thread-1')).resolves.toMatchObject({
+        status: 'no_op',
+        removed: 0,
+      });
+      expect(calls.mock.calls.length).toBeGreaterThan(0);
+      expect(calls.mock.calls.length).toBeLessThan(2 * captured.length);
+    } finally {
+      calls.mockRestore();
+    }
+
+    const newest = captured[2];
+    const ref = checkpointRefName('thread-1', newest.checkpointId);
+    if (!ref) throw new Error('invalid checkpoint ref');
+    const path = join(repo, '.git', ref);
+    writeFileSync(path, `${'a'.repeat(newest.commitSha.length)}\n`);
+    const cleanup = new CheckpointRetentionService(index, refs, stationHome, {
+      maxRefsPerThread: 1,
+    });
+    await expect(cleanup.sweepThread('thread-1')).resolves.toMatchObject({
+      status: 'deferred',
+      detail: `checkpoint ${newest.checkpointId} is not readable`,
+      removed: 0,
+    });
+    writeFileSync(path, `${newest.commitSha}\n`);
+    await expect(
+      refs.listCheckpointsForRetention({ repoDir: repo, threadId: 'thread-1' }),
+    ).resolves.toEqual(captured);
+  });
+
+  it.each(['cat-file', 'log'])(
+    'defers an over-limit sweep after a single Git %s failure',
+    async (stage) => {
+      const { repo, stationHome, index, refs, captured } =
+        await capturedThread();
+      const service = new CheckpointRetentionService(index, refs, stationHome, {
+        maxRefsPerThread: 2,
+      });
+      const run = git.execGit;
+      let failed = false;
+      const spy = vi
+        .spyOn(git, 'execGit')
+        .mockImplementation((args, options) => {
+          if (!failed && git.gitSubcommand(args) === stage) {
+            failed = true;
+            return Promise.reject(
+              Object.assign(new Error('Git timed out'), { killed: true }),
+            );
+          }
+          return run(args, options);
+        });
+      try {
+        await expect(service.sweepThread('thread-1')).resolves.toMatchObject({
+          status: 'deferred',
+          removed: 0,
+        });
+        expect(failed).toBe(true);
+      } finally {
+        spy.mockRestore();
+      }
+      await expect(
+        refs.listCheckpointsForRetention({
+          repoDir: repo,
+          threadId: 'thread-1',
+        }),
+      ).resolves.toEqual(captured);
+    },
+  );
+
+  it('reclaims excess real Git refs and keeps the live baseline readable', async () => {
+    const { repo, stationHome, index, refs, captured } = await capturedThread();
     const service = new CheckpointRetentionService(index, refs, stationHome, {
       maxRefsPerThread: 2,
     });
@@ -104,7 +184,7 @@ describe('CheckpointRetentionService', () => {
     ).resolves.toMatchObject({ status: 'ok' });
     await expect(
       refs.listCheckpointsForRetention({ repoDir: repo, threadId: 'thread-1' }),
-    ).resolves.toHaveLength(2);
+    ).resolves.toEqual(captured.slice(1));
   });
 
   it('bounds refs while protecting the newest live baseline', async () => {

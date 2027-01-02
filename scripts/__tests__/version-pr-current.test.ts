@@ -3,7 +3,6 @@ import { dirname, join, resolve } from 'node:path';
 import { load } from 'js-yaml';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
-import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import {
   decideVersionPrCurrent,
   fetchOpenVersionPulls,
@@ -16,6 +15,7 @@ import {
   VersionGroupSurvivedError,
 } from '../version-pr-current.mjs';
 import { runWorkflowShell } from './fixtures/workflow-shell.js';
+import { execFileSync } from './helpers/test-process.js';
 
 type Step = {
   name?: string;
@@ -57,7 +57,7 @@ function versionPull(sha: string, overrides: Record<string, unknown> = {}) {
 }
 
 function git(cwd: string, ...args: string[]) {
-  return execFileSyncBounded(
+  return execFileSync(
     'git',
     [
       '-c',
@@ -148,7 +148,7 @@ function fixtureRepo(
   write(root, 'node_modules/keep/index.js', 'kept\n');
   write(root, 'build.log', 'kept\n');
   git(root, 'checkout', '-q', '-b', 'changeset-release/main');
-  execFileSyncBounded(process.execPath, [changesetBin, 'version'], {
+  execFileSync(process.execPath, [changesetBin, 'version'], {
     cwd: root,
     encoding: 'utf8',
   });

@@ -218,7 +218,10 @@ owner's private POSIX file adapter; hosted and Windows hosts do not offer it.
 
 The context-compaction preview offers a manual action and `/compact` only when
 Station owns that operation. Declared native and ACP commands take precedence.
-Engine-owned compaction stays attributed to its engine.
+Engine-owned compaction stays attributed to its engine. Station checks that
+the caller can change the current Session. Before sending chat history
+to a summary model, it also checks that the engine may run for the chat's
+owner. If that check fails, Station sends nothing to the model.
 
 For a Task-bound conversation, **Refresh Task context** reads the current bounded
 Task brief without calling a summary model. It also works before the first turn
@@ -283,7 +286,7 @@ after a restart.
 Supervision wakes the person's coordinator, so it also needs the
 `coordinator-session` preview. Opted-in Task supervision retains the Task
 incarnation, coordinator identity, checkpoint and known wait state. If no
-coordinator is designated, open an existing chat from **Linked chats** or use
+coordinator is designated, open an existing chat from **Chats** or use
 **Start a project chat**. In the chat’s **More** menu, select **Make this Houston**.
 Open Task Details to set the wake limit and enable supervision.
 Reconciliation reads canonical Task and Session facts; an idle Session does not
@@ -294,6 +297,16 @@ For an uncertain wake, **Check original delivery** reads the receipt and
 **Open original chat** opens the conversation that received the request.
 Neither action sends another wake.
 
+A supervision observation records the checkpoint wait and, when available,
+the time Station checked it. The separate `hold` explains the last wake
+decision. A duplicate needs a different update. Pending delivery needs
+the original receipt. Unconfirmed delivery needs review and cannot be
+resent. The minimum interval can show the next eligible time if it falls
+before supervision stops. The total wake limit requires reviewing the
+policy and restarting supervision. The no-progress limit requires a new
+checkpoint. A timestamp describes eligibility at the last observation.
+Recheck the source and original receipt before acting on an old observation.
+
 Task-question versions are also a durable wake outbox. A restart between the
 question commit and inbox submission can recover the original version and key.
 Each attempt rechecks the lead and its current source access. Failed versions
@@ -301,10 +314,22 @@ remain pending with bounded deferral; they are not acknowledged as delivered.
 
 ## Compare usage and outcomes honestly
 
-Usage views separate engine-reported cost, immutable estimates and optional
-published-rate retail value from account charges, subscription allocation and
-quota. Missing billing or quota remains unknown, including when an engine reports
-zero cost. A current Task status is an owner fact, not an independent quality
+Open **Usage across Stations** and select a provider bar to see its reported
+input and output tokens. Expand **Tokens & costs** to compare all groups,
+including those without token counts. **Partially priced** means that the
+estimate covers only some of the usage. Choose **View receipts** to inspect
+individual records and their rate sources.
+
+**Reported cost** comes from a saved engine receipt. For example, when Claude
+Code supplies a cumulative USD total, Station keeps the latest amount in that
+segment. A dash means the engine did not supply a value. A reported zero is
+still a measurement. **Show estimates** displays estimates where the recorded
+usage and rates permit them. It does not fetch missing rates or billing data.
+
+Check the provider account for charges, subscription fees and quota use.
+Station does not allocate a monthly subscription across chats. Neither a
+reported cost nor a published-rate retail value establishes what you paid.
+A current Task status is an owner fact, not an independent quality
 score or proof that a learning saved money.
 
 Retail capture uses reviewed Bearing catalog bytes and route/model-revision
@@ -331,7 +356,9 @@ read refused in the same captured component, with synthetic owner data. They do
 not establish a live account, installed app or causal savings result. The
 learning comparisons show the current dialogs, with the formatted source time,
 the shared dialog layout and the **Review proposal** step.
-Use them to compare access states. Follow the current review steps above.
+Use them to compare access states. The compaction and usage examples show
+an earlier layout. Automatic compaction now uses a switch, and token and cost
+rows appear under **Tokens & costs**.
 
 ## Run an isolated GitHub repair
 
@@ -340,7 +367,9 @@ Enable **GitHub automation observations** and **Isolated GitHub repairs**
 off. This is a personal-host operator API preview: it has no agent/MCP grant
 surface or hosted-tenant execution. Running the model can spend provider credits.
 Docker, Python 3 and an immutable image containing the pinned Codex CLI must be
-available. The command below prepares and separately qualifies that image.
+available. Repairs in Docker don't work on Windows yet: there the preview, a
+repair profile and a `live` repair rule cannot be turned on, and a matching
+failure starts nothing. The command below prepares and separately qualifies that image.
 Under a [managed policy](managed-policy.md#network-exposure) that allows no
 remote clients, the worker's relay binds loopback, and repairs are refused on
 Linux (`repair-network-local-only`), where Docker reaches the host over its
@@ -420,6 +449,20 @@ it back on. The trusted publisher opens a draft PR; ordinary checks, human revie
 the normal landing policy still apply. Main moving requires new reviewable
 source; publication never silently rebases or overwrites a different branch.
 
+A repair that fails blocks its Task, which says what stopped it and what helps:
+Docker isn't running, the provider's key can't be read, the time limit is
+reached. What another program reported is behind **Details**, without folders or
+keys. Station's own relay decides what happens to the next failure:
+
+- It passed on no model request. Nothing ran and nothing was spent, the run is
+  `canceled`, and the next matching failure starts a new repair. It still counts
+  toward the rule's hourly limit.
+- It passed on at least one, or the Station that ran it ended. The result is
+  unknown and may have cost credits. The run is `indeterminate` and holds back
+  the next failure until an operator resolves it.
+
+Moving the Task on clears the reason.
+
 `revoke` and `cancel` accept an empty JSON object. Cancellation cannot undo an
 unknown remote effect. A crash or ambiguous result stays **indeterminate** and
 cannot replay or consume its grant again. `POST /<run>/followup` records a
@@ -435,8 +478,7 @@ pruned to make room.
 
 Preview/source revocation stops future execution and publication. Current
 operators can still inspect retained evidence and disable, revoke, cancel,
-resolve or archive it. Every route is private/no-store. Windows execution,
-desktop host UID mapping, live model/account billing and causal savings need
+resolve or archive it. Every route is private/no-store. Desktop host UID mapping, live model/account billing and causal savings need
 separate qualification. The fixture suite and container command do not establish
 those claims or authorize enabling a source on the operator's behalf.
 
@@ -449,6 +491,20 @@ version, then supply the immutable local image ID it prints:
 npm run qualify:isolated-repair:prepare -- --codex-version 0.156.0
 npm run qualify:isolated-repair -- --image sha256:<image-id>
 ```
+
+Then try whole repairs, from a failed run on GitHub to the Task a person reads:
+
+```sh
+npm run qualify:isolated-repair:journey -- --image sha256:<image-id>
+```
+
+The [journeys](../../scripts/qualify-repair-journey.ts) use the real controller,
+ledger, Task graph, container and command line; only the provider is pretended,
+so no model runs and no key is needed. Docker cannot be reached and the next
+failure is repaired; a person stops a repair; the Station that runs one is killed
+and another starts. Run both commands for each new version of
+`@kontourai/flow-agents`. Without `--image` only the part that needs no Docker
+runs.
 
 The [qualification command](../../scripts/qualify-isolated-repair.mjs) uses an
 isolated fixture workspace and synthetic provider credentials. A local Responses

@@ -226,7 +226,7 @@ elapsed window; this policy is not a trusted-clock guarantee.
 
 Read-only commands (`turnDedup.read`, `turnBoundary.list`,
 `turnBoundary.hasPossibleEffect`, `steerReceipts.read`, `inbox.read`,
-`inbox.list`, `inbox.listOpen`) run in a deferred transaction, so under WAL
+`inbox.list`, `inbox.listOpen`, `inbox.listRefused`) run in a deferred transaction, so under WAL
 they are served while another connection holds the write lock. Every
 writing command, and a read observed by a participant with `observeReads`,
 takes `BEGIN IMMEDIATE`. A `commit` hook alone does not opt into reads.
@@ -522,7 +522,8 @@ the planner decides for itself who is dead.
 
 A `CommitParticipant` joins every writing command. For read-only commands
 (`turnDedup.read`, `turnBoundary.list`, `turnBoundary.hasPossibleEffect`,
-`steerReceipts.read`, `inbox.read`, `inbox.list`, `inbox.listOpen`) it
+`steerReceipts.read`, `inbox.read`, `inbox.list`, `inbox.listOpen`,
+`inbox.listRefused`) it
 is called only if it sets `observeReads`. On node:sqlite, a read with such a
 participant takes the write lock. A refusal from `admit` rolls the whole
 transaction back, including any earlier participant's writes. A kernel result

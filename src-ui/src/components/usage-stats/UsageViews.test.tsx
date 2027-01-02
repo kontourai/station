@@ -24,19 +24,17 @@ import {
 import { beforeEach, expect, test, vi } from 'vitest';
 import { peerRecordSummary } from '../../__tests__/fixtures/peer-delegation-record';
 import { setShowEstimatedCosts } from '../../lib/cost-formatting';
-import {
-  ChatDetailsUsage,
-  SharedChatUsage,
-} from '../conversation-stats/ContextPercentage';
+import { ChatDetailsUsage } from '../conversation-stats/ChatDetailsUsage';
+import { SharedChatUsage } from '../conversation-stats/ContextPercentage';
 import { UsageViews } from './UsageViews';
-import { defaultUsageView } from './usage-view-model';
 
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
   agentEnabled: true,
   fleet: false,
-  authorityKey: 'anderson',
+  authorityKey: 'attic',
   partial: false,
+  modelIds: ['gpt-6'],
   useMuse: false,
   enginesLoading: false,
   accountMode: 'unavailable' as
@@ -57,7 +55,7 @@ const groupKeys: Record<UsageRollupGroupBy, string> = {
   provider: 'codex',
   project: 'station',
   agent: '"reviewer"',
-  station: 'anderson',
+  station: 'attic',
   conversation: 'chat-1',
   task: 'task-1',
   connection: '"primary"',
@@ -74,7 +72,7 @@ function results(query: UsageRollupQuery) {
     fixture.accountMode !== 'unavailable' ? 'primary' : undefined;
   const row: UsageRollupRow = {
     key: `${group}:${groupKeys[group]}`,
-    stationId: 'anderson',
+    stationId: 'attic',
     provider,
     ...(group === 'project' ? { projectSlug: 'station' } : {}),
     ...(group === 'connection' ? { connectionId } : {}),
@@ -103,7 +101,10 @@ function results(query: UsageRollupQuery) {
     delete row.estimatedCost;
   }
   return {
-    rows: [row],
+    rows:
+      group === 'model'
+        ? fixture.modelIds.map((id) => ({ ...row, key: `model:${id}` }))
+        : [row],
     coverage: [
       {
         state: fixture.partial ? 'partial' : 'complete',
@@ -194,7 +195,7 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('../../hooks/useActiveStationName', () => ({
-  useActiveStationName: () => 'Anderson',
+  useActiveStationName: () => 'Attic',
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
@@ -235,24 +236,26 @@ function renderViews() {
 }
 
 function change(label: string, value: string) {
-  fireEvent.change(screen.getByRole('combobox', { name: label }), {
-    target: { value },
-  });
+  fireEvent.click(
+    screen.getByRole('button', { name: new RegExp(`^${label}, `) }),
+  );
+  fireEvent.click(screen.getByRole('menuitemradio', { name: value }));
 }
 
 beforeEach(() => {
   localStorage.clear();
   fixture.observation = {
     schemaVersion: 'station.authority-observation/v1',
-    environmentId: 'anderson',
+    environmentId: 'attic',
     principal: { kind: 'human', id: 'human:account:alice' },
     grant: { kind: 'operator' },
   };
   setShowEstimatedCosts(true);
   fixture.agentEnabled = true;
   fixture.fleet = false;
-  fixture.authorityKey = 'anderson';
+  fixture.authorityKey = 'attic';
   fixture.partial = false;
+  fixture.modelIds = ['gpt-6'];
   fixture.useMuse = false;
   fixture.enginesLoading = false;
   fixture.accountMode = 'unavailable';
@@ -286,7 +289,7 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
       delegation: { ...peer, environmentId: threadId, environmentName },
       lifecycleState: 'completed',
     });
-  page.client.setQueryData(sessionKey('anderson'), [
+  page.client.setQueryData(sessionKey('attic'), [
     run('peer-a', 'studio'),
     run('peer-b', 'studio', tenDaysAgo),
     run('peer-c', 'This Station'),
@@ -325,15 +328,11 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
     expect(within(chart).getByRole('button', { name })).toBeTruthy();
   }
   expect(screen.queryByText(/reported tokens/)).toBeNull();
-  change(
-    'Runs on',
-    (screen.getByRole('option', { name: 'This Station' }) as HTMLOptionElement)
-      .value,
-  );
+  change('Runs on', 'This Station');
   change('Group by', 'Outcome');
   expect(screen.getByText(/original outcome/)).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Failed 1 run' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: '7 days' }));
+  fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
   expect(
     screen.getByText('Nothing in this period matches “This Station”'),
   ).toBeTruthy();
@@ -356,47 +355,11 @@ test('delegated runs count dispatches by destination and latest outcome, scoped 
   ).toBeTruthy();
 });
 
-test('a saved view survives re-pairing by the same person and stays private to their Station', () => {
-  defaultStorage.set(
-    'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice|grant=device:old:scopes=old',
-    JSON.stringify([
-      { id: 'saved-legacy', name: 'Old view', ...defaultUsageView },
-    ]),
-  );
-  const first = renderViews();
-  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
-    target: { value: 'My view' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
-  first.unmount();
-  const owner = fixture.observation!;
-  fixture.observation = {
-    ...owner,
-    grant: { kind: 'device', deviceId: 'new', grantedScopes: ['read'] },
-  };
-  const paired = renderViews();
-  expect(screen.getByRole('tab', { name: 'Old view' })).toBeTruthy();
-  expect(screen.getByRole('tab', { name: 'My view' })).toBeTruthy();
-  paired.unmount();
-  fixture.observation = {
-    ...owner,
-    principal: { kind: 'human', id: 'human:account:bob' },
-  };
-  const otherPerson = renderViews();
-  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
-  otherPerson.unmount();
-  fixture.observation = { ...owner, environmentId: 'different-station' };
-  renderViews();
-  expect(screen.queryByRole('tab', { name: 'My view' })).toBeNull();
-});
-
 test('each preset loads its grouping and displays its recorded identity', () => {
   renderViews();
   for (const [name, groupBy, label] of [
     ['By day', 'day', 'Dec 9'],
-    ['By model', 'model', 'gpt-6'],
+    ['By model', 'model', 'GPT 6'],
     ['By provider', 'provider', 'Codex'],
     ['By project', 'project', 'station'],
     ['By agent', 'agent', 'Build reviewer'],
@@ -410,6 +373,21 @@ test('each preset loads its grouping and displays its recorded identity', () => 
   }
 });
 
+test('two models that read alike stay apart in usage by model', () => {
+  fixture.modelIds = ['gpt-5.5', 'gpt-5-5', 'gpt-6'];
+  renderViews();
+  fireEvent.click(screen.getByRole('tab', { name: 'By model' }));
+  for (const name of ['GPT 5.5 (gpt-5.5)', 'GPT 5.5 (gpt-5-5)', 'GPT 6'])
+    expect(screen.getByRole('button', { name })).toBeTruthy();
+  // In the table, a name that hides the exact ID gives it on request.
+  change('Chart', 'Table');
+  expect(screen.getAllByRole('button', { name: /^More about/ })).toHaveLength(
+    1,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'More about GPT 6' }));
+  expect(screen.getByRole('tooltip').textContent).toBe('Model ID: gpt-6');
+});
+
 test('turning off the server preview hides the Agent preset and grouping', () => {
   const view = renderViews();
   fireEvent.click(screen.getByRole('tab', { name: 'By agent' }));
@@ -417,7 +395,11 @@ test('turning off the server preview hides the Agent preset and grouping', () =>
   fixture.queries.length = 0;
   view.rerender(<UsageViews />);
   expect(screen.queryByRole('tab', { name: 'By agent' })).toBeNull();
-  expect(screen.queryByRole('option', { name: 'Agent' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Over, Day' }));
+  expect(
+    screen.getByRole('menuitemradio', { name: 'Day', checked: true }),
+  ).toBeTruthy();
+  expect(screen.queryByRole('menuitemradio', { name: 'Agent' })).toBeNull();
   expect(
     screen.getByRole('tab', { name: 'By day', selected: true }),
   ).toBeTruthy();
@@ -432,7 +414,7 @@ test('turning off the server preview hides the Agent preset and grouping', () =>
 });
 
 const savedViewsKey =
-  'station-usage-views:v1|env=anderson|principal=human:human%3Aaccount%3Aalice';
+  'station-usage-views:v1|env=attic|principal=human:human%3Aaccount%3Aalice';
 const savedAgentView = {
   id: 'saved-agents',
   name: 'Agent spend',
@@ -447,7 +429,7 @@ const savedAgentView = {
 test('an edited Agent tab falls back to By day when its preview turns off while open', () => {
   const view = renderViews();
   fireEvent.click(screen.getByRole('tab', { name: 'By agent' }));
-  change('Over', 'model');
+  change('Over', 'Model');
   fixture.agentEnabled = false;
   view.rerender(<UsageViews />);
   expect(screen.queryByRole('tab', { name: 'By agent' })).toBeNull();
@@ -461,84 +443,37 @@ test('an edited Agent tab falls back to By day when its preview turns off while 
   expect(
     screen.getByRole('tab', { name: 'By agent', selected: true }),
   ).toBeTruthy();
-  expect(
-    (screen.getByRole('combobox', { name: 'Over' }) as HTMLSelectElement).value,
-  ).toBe('model');
+  expect(screen.getByRole('button', { name: 'Over, Model' })).toBeTruthy();
 });
 
-test('a saved Agent tab stays stored while its preview is off and returns when it is on', () => {
-  defaultStorage.set(savedViewsKey, JSON.stringify([savedAgentView]));
-  fixture.agentEnabled = false;
-  const view = renderViews();
-  expect(screen.queryByRole('tab', { name: 'Agent spend' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
-  change('Over', 'model');
-  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
-    target: { value: 'Models' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
-  expect(
-    screen.getByRole('tab', { name: 'Models', selected: true }),
-  ).toBeTruthy();
-  expect(JSON.parse(defaultStorage.get(savedViewsKey) ?? '[]')).toEqual([
-    savedAgentView,
-    expect.objectContaining({ name: 'Models', groupBy: 'model' }),
-  ]);
-  expect(fixture.queries.some((query) => query.groupBy === 'agent')).toBe(
-    false,
-  );
-  fixture.agentEnabled = true;
-  view.rerender(<UsageViews />);
-  fireEvent.click(screen.getByRole('tab', { name: 'Agent spend' }));
-  expect(fixture.queries).toContainEqual(
-    expect.objectContaining({ days: 7, groupBy: 'agent', localOnly: true }),
-  );
-});
-
-test('an edited saved Agent tab falls back to By day when its preview turns off while open', () => {
-  defaultStorage.set(savedViewsKey, JSON.stringify([savedAgentView]));
-  const view = renderViews();
-  fireEvent.click(screen.getByRole('tab', { name: 'Agent spend' }));
-  change('Over', 'model');
-  fixture.agentEnabled = false;
-  view.rerender(<UsageViews />);
-  expect(screen.getByRole('tab', { selected: true }).textContent).toBe(
-    'By day',
-  );
-  expect(
-    screen.queryByRole('button', { name: 'Save changes to view' }),
-  ).toBeNull();
-});
-
-test('saves a configured view and reopens it as a tab after remount', async () => {
-  const first = renderViews();
-  fireEvent.click(screen.getByRole('button', { name: 'New view' }));
-  fireEvent.click(screen.getByRole('button', { name: '30 days' }));
-  change('Show', 'outputTokens');
-  change('Over', 'model');
-  change('Split by', 'provider');
-  change('Filter', 'station');
-  change('Chart', 'table');
-  fireEvent.change(screen.getByRole('textbox', { name: 'View name' }), {
-    target: { value: 'Station output' },
-  });
-  fireEvent.click(screen.getByRole('button', { name: 'Save view' }));
-  expect(
-    screen.getByRole('tab', { name: 'Station output', selected: true }),
-  ).toBeTruthy();
-  first.unmount();
+test('only presets are offered and old saved views are left untouched', () => {
+  const saved = JSON.stringify([savedAgentView]);
+  defaultStorage.set(savedViewsKey, saved);
   renderViews();
-  fireEvent.click(screen.getByRole('tab', { name: 'Station output' }));
+  expect(screen.getByRole('tab', { name: 'By day' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: 'Agent spend' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'New view' })).toBeNull();
+  expect(defaultStorage.get(savedViewsKey)).toBe(saved);
+});
+
+test('a filtered model table splits output tokens by engine for the selected period', async () => {
+  renderViews();
+  fireEvent.click(screen.getByRole('radio', { name: '30 days' }));
+  change('Show', 'Output tokens');
+  change('Over', 'Model');
+  change('Split by', 'Engine');
+  change('Filter', 'Station');
+  change('Chart', 'Table');
   const table = await screen.findByRole('table', {
     name: 'Output tokens by model',
   });
   expect(
     await within(table).findByRole('row', {
-      name: /gpt-6 .*Claude Code.*3 tokens/,
+      name: /GPT 6 .*Claude Code.*3 tokens/,
     }),
   ).toBeTruthy();
   expect(
-    within(table).getByRole('row', { name: /gpt-6 .*Codex.*5 tokens/ }),
+    within(table).getByRole('row', { name: /GPT 6 .*Codex.*5 tokens/ }),
   ).toBeTruthy();
   expect(fixture.splitQueries.slice(-2)).toEqual([
     expect.objectContaining({
@@ -567,7 +502,7 @@ test('bar tooltip leads with the measured value on pointer and keyboard and the 
   expect(screen.getByRole('tooltip').textContent).toMatch(/^20 tokens/);
   fireEvent.keyDown(bar, { key: 'Escape' });
   expect(screen.queryByRole('tooltip')).toBeNull();
-  change('Chart', 'table');
+  change('Chart', 'Table');
   const table = screen.getByRole('table', { name: 'Tokens by day' });
   expect(within(table).getByRole('cell', { name: '20 tokens' })).toBeTruthy();
 });
@@ -589,16 +524,17 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
       </SharedChatUsage>
     </QueryClientProvider>,
   );
-  change('Chart', 'table');
+  change('Chart', 'Table');
   const table = within(screen.getByRole('table', { name: 'Tokens by day' }));
   const toggle = screen.getByRole('switch', {
     name: 'Show estimated costs',
     checked: true,
   });
   expect(table.getByText('$0.2500 · $0.4500 est.')).toBeTruthy();
-  expect(
-    await screen.findByText(/0\.075 credits.*\$0\.9500 est\./),
-  ).toBeTruthy();
+  // The dollar estimate is the Cost row; engine-reported units stay apart,
+  // under More, never converted.
+  expect(await screen.findByText('$0.9500 est.')).toBeTruthy();
+  expect(screen.getByText('0.075 credits')).toBeTruthy();
   fireEvent.click(toggle);
   expect(screen.queryByText(/\$0\.(4500|9500)/)).toBeNull();
   expect(table.getByText('$0.2500')).toBeTruthy();
@@ -610,7 +546,7 @@ test('Usage preference updates already mounted chat Details and Usage, keeping r
 
 test('Usage shows the local summary and cost provenance for each engine', async () => {
   renderViews();
-  expect(screen.getByText('Recorded on Anderson.')).toBeTruthy();
+  expect(screen.getByText('Recorded on Attic.')).toBeTruthy();
   expect(
     screen.getByText('Busiest project').nextElementSibling?.textContent,
   ).toBe('Station');
@@ -639,14 +575,16 @@ test('Usage shows the local summary and cost provenance for each engine', async 
   expect(screen.getByText('Show estimates')).toBeTruthy();
   expect(
     screen
-      .getByRole('link', { name: 'Privacy & sharing › Usage sharing' })
+      .getByRole('link', { name: 'Privacy & sharing › Usage numbers' })
       .getAttribute('href'),
-  ).toBe('/settings?view=telemetry&highlight=usage-telemetry');
-  expect(screen.getByRole('option', { name: 'Engine' })).toBeTruthy();
-  change('Split by', 'provider');
-  expect(screen.getByRole('option', { name: 'Stacked bars' })).toBeTruthy();
+  ).toBe('/settings?view=usage-numbers&highlight=usage-telemetry');
+  expect(screen.getByRole('button', { name: 'Split by, None' })).toBeTruthy();
+  change('Split by', 'Engine');
+  expect(
+    screen.getByRole('button', { name: 'Chart, Stacked bars' }),
+  ).toBeTruthy();
   expect(await screen.findByRole('list', { name: 'Engines' })).toBeTruthy();
-  change('Chart', 'table');
+  change('Chart', 'Table');
   const table = within(
     await screen.findByRole('table', { name: 'Tokens by day' }),
   );
@@ -758,7 +696,7 @@ test('reserves the unavailable message until the engine rollup settles', () => {
 test('Claude and Muse bars use the identities shown in the legend', async () => {
   fixture.useMuse = true;
   renderViews();
-  change('Split by', 'provider');
+  change('Split by', 'Engine');
   const legend = await screen.findByRole('list', { name: 'Engines' });
   const plot = screen.getByRole('list', { name: 'Tokens by day' });
   expect(

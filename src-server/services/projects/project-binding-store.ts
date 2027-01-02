@@ -361,6 +361,23 @@ export class ProjectBindingsStore {
     }
   }
 
+  /** The Project is gone, and with it where its folders are on this computer. */
+  async forgetProject(projectId: string): Promise<void> {
+    if (!this.store.holds(JSON.stringify(projectId))) return;
+    const release = await this.acquireMutationLock(`${this.filePath}.mutation`);
+    try {
+      const current = this.read();
+      this.store.writeForGood({
+        ...current,
+        bindings: current.bindings.filter(
+          (binding) => binding.projectId !== projectId,
+        ),
+      });
+    } finally {
+      await release();
+    }
+  }
+
   /**
    * Records (or replaces) the binding for one `(projectId, resourceId)` pair.
    * `path` is stored verbatim; `remotes` are canonicalized here because they

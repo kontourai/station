@@ -26,17 +26,13 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",
 
-    "src-ui/src/components/project-sidebar/SidebarPopover.tsx",
+    "src-ui/src/components/AnchoredMenu.tsx",
 
     "src-ui/src/components/project-sidebar/useProjectSidebarState.ts",
 
     "src-ui/src/components/header/Header.tsx",
 
     "src-ui/src/components/header/Header.css",
-
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx",
-
-    "src-server/services/layouts/personal-board-authoring.ts",
 
     "docs/user/personal-boards.md",
 
@@ -56,7 +52,11 @@
 
     "src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx",
 
-    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"
+    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx",
+
+    "src-server/domain/migrations/personal-board-recovery.ts",
+
+    "src-ui/src/views/apps/SavedLayoutContent.tsx"
   ],
 
   "checks": [

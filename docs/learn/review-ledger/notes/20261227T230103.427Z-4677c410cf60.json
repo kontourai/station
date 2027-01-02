@@ -1,0 +1,7 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Train 9 join: merged text from both sides, checked against the joined sources.","inputs":["docs/user/settings.md","src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

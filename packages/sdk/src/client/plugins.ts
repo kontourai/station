@@ -1,4 +1,5 @@
 import {
+  type PluginInstallAttribution,
   type PluginInstallationReadiness,
   type PluginInstallationRevision,
   type PluginInstallResult,
@@ -98,6 +99,28 @@ export type InstalledPluginRecord =
        * Absent from an older server, and once the activation was stopped.
        */
       activationInFlight?: true;
+      /**
+       * Set while the plugin is off because Station ended partway through
+       * removing or updating it. Finish with a removal, or recover it to
+       * reinstall its retained code. Its readiness reads `unavailable`, as an
+       * older server reports it.
+       */
+      changeInterrupted?: true;
+      /**
+       * Set instead when Station cannot prove that the earlier Station ended.
+       * A person who knows that no other Station uses this home confirms it with
+       * `confirmInterruptedPluginChange`, echoing this opaque value; the row then
+       * reads `changeInterrupted`. Never confirm it on a person's behalf.
+       */
+      changeUnconfirmed?: string;
+      /**
+       * The installation this row shows. Send it with a removal: Station then
+       * refuses (409) once another window has replaced what the person saw.
+       */
+      removalRevision?: string;
+      /** Station's data folder, beside `changeUnconfirmed`; the operator only. */
+      dataFolder?: string;
+      filesPutAside?: PluginFilesPutAside;
       /** The selected generation's persisted registry verification receipt. */
       registryTrust?: PluginRegistryTrust;
       /**
@@ -112,8 +135,32 @@ export type InstalledPluginRecord =
        * `parseRegistryAppFacts`.
        */
       app?: unknown;
+      /**
+       * Who installed it, and for which scope (always the Station today).
+       * Absent from an older server.
+       */
+      installAttribution?: PluginInstallAttribution;
     })
-  | RejectedInstalledPluginRecord;
+  | (RejectedInstalledPluginRecord & {
+      removalRevision?: string;
+      /** As on a valid row: ask the operator before offering any way out. */
+      changeUnconfirmed?: string;
+      /** Station's data folder, for the question above; the operator only. */
+      dataFolder?: string;
+      /** Installing it again is refused as things are; the reason says why. */
+      installBlocked?: true;
+      filesPutAside?: PluginFilesPutAside;
+    });
+
+/**
+ * Earlier versions of a plugin that Station put aside when it replaced them.
+ * They stay until a person deletes them. Only the operator is told.
+ */
+export interface PluginFilesPutAside {
+  /** Where they are on Station's computer. */
+  folder: string;
+  bytes: number;
+}
 
 function isPluginInstallationReadiness(
   value: unknown,
@@ -247,6 +294,49 @@ export class PluginCollectionHttpError extends StationHttpError {
   }
 }
 
+/** Absent from an older Station; an entry that does not read right is left out. */
+function withDecisionFacts(
+  plugins: InstalledPluginRecord[],
+  facts: unknown,
+): InstalledPluginRecord[] {
+  if (!facts || typeof facts !== 'object' || Array.isArray(facts))
+    return plugins;
+  return plugins.map((plugin) => {
+    // biome-ignore lint/suspicious/noPrototypeBuiltins: SDK targets ES2020; Object.hasOwn requires ES2022.
+    const own = Object.prototype.hasOwnProperty.call(facts, plugin.name)
+      ? (facts as Record<string, Record<string, unknown> | null>)[plugin.name]
+      : null;
+    if (!own || typeof own !== 'object') return plugin;
+    const aside = own.filesPutAside as
+      | Partial<PluginFilesPutAside>
+      | null
+      | undefined;
+    return {
+      ...plugin,
+      ...(boundedText(own.removal, 128)
+        ? { removalRevision: own.removal as string }
+        : {}),
+      ...(boundedText(own.changeUnconfirmed, 128)
+        ? { changeUnconfirmed: own.changeUnconfirmed as string }
+        : {}),
+      ...(boundedText(own.dataFolder, 4096)
+        ? { dataFolder: own.dataFolder as string }
+        : {}),
+      ...(own.installBlocked === true ? { installBlocked: true } : {}),
+      ...(aside &&
+      boundedText(aside.folder, 4096) &&
+      Number.isSafeInteger(aside.bytes)
+        ? {
+            filesPutAside: {
+              folder: aside.folder as string,
+              bytes: aside.bytes as number,
+            },
+          }
+        : {}),
+    };
+  });
+}
+
 /** Canonical `GET /api/plugins` collection read shared by SDK, UI, CLI, and MCP. */
 export async function listPlugins(
   apiBase: string,
@@ -258,6 +348,7 @@ export async function listPlugins(
     success?: unknown;
     plugins?: unknown;
     grantsUnavailable?: unknown;
+    decisionFacts?: unknown;
   };
   try {
     result = (await response.json()) as typeof result;
@@ -312,7 +403,10 @@ export async function listPlugins(
   ) {
     throw new Error('Plugin collection response is malformed');
   }
-  return result.plugins as InstalledPluginRecord[];
+  return withDecisionFacts(
+    result.plugins as InstalledPluginRecord[],
+    result.decisionFacts,
+  );
 }
 
 /**
@@ -433,6 +527,55 @@ export async function previewPluginRecovery(
   )
     throw new Error('Plugin recovery preview response is malformed');
   return result as PluginRecoveryPreview;
+}
+
+/**
+ * Records a person's word that no other Station is using this home, for the
+ * change a row's `changeUnconfirmed` names. Operator only; refused while a
+ * process that may own the change is running. The plugin stays off until its
+ * removal is finished or it is reinstalled.
+ */
+export async function confirmInterruptedPluginChange(
+  apiBase: string,
+  name: string,
+  change: string,
+  opts?: ClientRequestOptions,
+): Promise<void> {
+  const response = await mutateJson(
+    `${apiBase}/api/plugins/${encodeURIComponent(name)}/confirm-interrupted-change`,
+    'POST',
+    opts,
+    { change },
+  );
+  if (response.ok) return;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    rethrowDeadline(error);
+  }
+  throw envelopeError(response, body, 'Could not confirm the plugin change');
+}
+
+/** Deletes what a row's `filesPutAside` names. Operator only. */
+export async function deletePluginFilesPutAside(
+  apiBase: string,
+  name: string,
+  opts?: ClientRequestOptions,
+): Promise<void> {
+  const response = await mutateJson(
+    `${apiBase}/api/plugins/${encodeURIComponent(name)}/files-put-aside`,
+    'DELETE',
+    opts,
+  );
+  if (response.ok) return;
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch (error) {
+    rethrowDeadline(error);
+  }
+  throw envelopeError(response, body, 'Could not delete the earlier files');
 }
 
 export async function recoverPlugin(

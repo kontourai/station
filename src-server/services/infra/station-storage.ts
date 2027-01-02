@@ -7,7 +7,7 @@ type Storage = HostResourceSnapshot['storage'];
 /** One outstanding filesystem call per Station, even if a mount stalls. */
 export function createStationStorageProbe(
   home: string,
-  preview: FeaturePreviewSelector,
+  preview?: FeaturePreviewSelector,
   read: (path: string) => Promise<{
     blocks: number;
     bavail: number;
@@ -16,7 +16,7 @@ export function createStationStorageProbe(
 ) {
   let pending: Promise<Storage> | undefined;
   const enabled = () =>
-    preview.select({ enabled: () => true, disabled: () => false });
+    preview?.select({ enabled: () => true, disabled: () => false }) ?? true;
   async function observe(): Promise<Storage> {
     try {
       const { blocks, bavail, bsize } = await read(home);

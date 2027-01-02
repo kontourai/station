@@ -1,3 +1,4 @@
+import { useDeleteAgentMutation } from '@kontourai/station-sdk';
 import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
 import { type AgentData } from '../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
@@ -50,11 +51,9 @@ function AgentsViewForStation({
     discardDraft,
     unsavedCount,
     saveState,
-    checkSave,
     editorId,
-    enableError,
     enableInFlight,
-    enrich,
+    draftInstructions,
     error,
     form,
     handleConfigureConnection,
@@ -65,7 +64,7 @@ function AgentsViewForStation({
     handleRetryLoad,
     handleSave,
     integrationTools,
-    isAcp,
+    isAcpManaged,
     isCreating,
     isEnriching,
     isLoading,
@@ -77,7 +76,8 @@ function AgentsViewForStation({
     notFound,
     selectedAgent,
     selectedIsUnmaterializedEngine,
-    selectedRunnability,
+    readinessAgent,
+    readinessIssue,
     toolsActivating,
     toolsActivationTimedOut,
     activationFailure,
@@ -87,16 +87,29 @@ function AgentsViewForStation({
     setIsLocked,
     copySource,
     creationRunsOn,
+    refreshInventory,
+    refreshingInventory,
     handleBlank,
     handleCopyAgent,
     handleDuplicate,
     handleFixAgent,
     engineKind,
-    setEngineKindOverride,
     createdNotice,
-    stationConnectionId,
     validationErrors,
   } = useAgentsViewModel({ agents, onNavigate, route, authority });
+  const { mutateAsync: deleteAgent } = useDeleteAgentMutation({
+    requestScope: authority,
+  });
+  const chatWith = (
+    agent: AgentData | undefined,
+    slug: string | null | undefined,
+  ) =>
+    dispatchNewChatIntent({
+      selection: {
+        context: agent?.project || GLOBAL_CONTEXT,
+        agentSlug: slug || undefined,
+      },
+    });
 
   return (
     <>
@@ -114,27 +127,17 @@ function AgentsViewForStation({
           onDuplicate={handleDuplicate}
           onFixAgent={handleFixAgent}
           engineKind={engineKind}
-          onEngineKindChange={setEngineKindOverride}
-          stationConnectionId={stationConnectionId}
           createdNotice={createdNotice}
-          onChat={() =>
-            dispatchNewChatIntent({
-              selection: {
-                context: selectedAgent?.project || GLOBAL_CONTEXT,
-                agentSlug: selectedSlug || undefined,
-              },
-            })
-          }
+          onChat={() => chatWith(selectedAgent, selectedSlug)}
           selectedSlug={selectedSlug}
           selectedAgent={selectedAgent}
-          isAcp={isAcp}
+          isAcpManaged={isAcpManaged}
           isPlugin={isPlugin}
           locked={locked}
           isLocked={isLocked}
           dirty={dirty}
           unsavedCount={unsavedCount}
           saveState={saveState}
-          onCheckSave={checkSave}
           onDiscard={discardDraft}
           isSaving={isSaving}
           validationErrors={validationErrors}
@@ -142,7 +145,7 @@ function AgentsViewForStation({
           availableSkills={availableSkills}
           integrationTools={integrationTools}
           appConfig={appConfig}
-          enrich={enrich}
+          draftInstructions={draftInstructions}
           isEnriching={isEnriching}
           onNavigate={onNavigate}
           onDeselect={handleDeselect}
@@ -152,11 +155,11 @@ function AgentsViewForStation({
           onUnlockPlugin={() => setIsLocked(false)}
           form={form}
           setForm={setForm}
-          selectedRunnability={selectedRunnability}
+          readinessAgent={readinessAgent}
+          readinessIssue={readinessIssue}
           selectedIsUnmaterializedEngine={selectedIsUnmaterializedEngine}
           onEnable={handleEnableSelected}
           enableInFlight={enableInFlight}
-          enableError={enableError}
           onConfigureConnection={handleConfigureConnection}
           toolsActivating={toolsActivating}
           toolsActivationTimedOut={toolsActivationTimedOut}
@@ -169,11 +172,15 @@ function AgentsViewForStation({
           onNew={handleNew}
           onCopy={handleDuplicate}
           onFix={handleFixAgent}
+          onChat={(agent) => chatWith(agent, agent.slug)}
+          onDelete={(agent) => deleteAgent(agent.slug)}
         />
       )}
 
       {isCreating && (
         <NewAgentDialog
+          refreshInventory={refreshInventory}
+          refreshingInventory={refreshingInventory}
           agents={agents}
           form={form}
           setForm={setForm}
@@ -186,10 +193,8 @@ function AgentsViewForStation({
           error={error}
           saving={isSaving}
           engineKind={engineKind}
-          onEngineKindChange={setEngineKindOverride}
-          stationConnectionId={stationConnectionId}
           appConfig={appConfig}
-          enrich={enrich}
+          draftInstructions={draftInstructions}
           isEnriching={isEnriching}
           validationErrors={validationErrors}
         />

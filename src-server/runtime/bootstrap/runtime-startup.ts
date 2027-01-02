@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import {
   type FileMutationLockTemporarySweep,
@@ -24,7 +23,6 @@ interface RuntimeStartupLogger {
 interface RuntimeStartupStorageAdapter {
   listProjects(): Array<{ slug: string }>;
   listProviderConnections(): any[];
-  saveProviderConnection(connection: any): Promise<void>;
 }
 
 interface RuntimeStartupConfigLoader {
@@ -40,6 +38,8 @@ interface RuntimeStartupContext {
     import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
     'reconcileInterrupted'
   >;
+  /** After the clones, which an interrupted Project may have been made from. */
+  finishProjectCreations?: () => Promise<void>;
   projectHomeDir: string;
   appConfig: {
     disableDefaultSkillRegistries?: boolean;
@@ -67,7 +67,6 @@ interface RuntimeStartupContext {
   sweepOrphanedMutationTemporaries?: (
     projectHomeDir: string,
   ) => Promise<FileMutationLockTemporarySweep>;
-  checkBedrockCredentials?: () => Promise<boolean>;
   checkOllamaAvailability?: (signal?: AbortSignal) => Promise<boolean>;
   registerSkillRegistryProvider?: (provider: any) => void;
   createDefaultSkillRegistryProvider?: () => Promise<any>;
@@ -138,12 +137,8 @@ function initializeRuntimeUsageAggregator(
   return usageAggregator;
 }
 
-export async function seedRuntimeDefaultProviderConnection(
-  context: Pick<
-    RuntimeStartupContext,
-    'storageAdapter' | 'appConfig' | 'logger'
-  > & {
-    checkBedrockCredentials?: () => Promise<boolean>;
+export async function reportRuntimeDefaultProvider(
+  context: Pick<RuntimeStartupContext, 'storageAdapter' | 'logger'> & {
     checkOllamaAvailability?: () => Promise<boolean>;
   },
 ): Promise<void> {
@@ -180,8 +175,7 @@ export async function seedRuntimeDefaultProviderConnection(
         fallback: false,
         reason: 'ollama_detected_not_seeded',
       });
-      // Fall through to Bedrock only when no LLM provider exists yet — Ollama
-      // being up is a hint, not a configured chat path.
+      return;
     }
   } catch (error) {
     context.logger.debug('Failed to check Ollama availability for seeding', {
@@ -193,48 +187,17 @@ export async function seedRuntimeDefaultProviderConnection(
       fallback: false,
       reason: 'ollama_detection_error',
     });
+    return;
   }
 
-  try {
-    const hasCreds = await (context.checkBedrockCredentials?.() ?? false);
-    if (!hasCreds) {
-      startupDefaultSelection.add(1, {
-        selected_provider: 'none',
-        selected_runtime: EXECUTION_MODE.STATION,
-        fallback: false,
-        reason: 'no_detected_provider',
-      });
-      return;
-    }
-
-    await context.storageAdapter.saveProviderConnection({
-      id: randomUUID(),
-      type: 'bedrock',
-      name: 'Amazon Bedrock',
-      config: context.appConfig.region
-        ? { region: context.appConfig.region }
-        : {},
-      enabled: true,
-      capabilities: ['llm'],
-    });
-    context.logger.info('Seeded default Bedrock provider connection');
-    startupDefaultSelection.add(1, {
-      selected_provider: 'bedrock',
-      selected_runtime: EXECUTION_MODE.STATION,
-      fallback: true,
-      reason: 'bedrock_credentials_detected',
-    });
-  } catch (error) {
-    context.logger.debug('Failed to check Bedrock credentials for seeding', {
-      error,
-    });
-    startupDefaultSelection.add(1, {
-      selected_provider: 'none',
-      selected_runtime: EXECUTION_MODE.STATION,
-      fallback: false,
-      reason: 'bedrock_detection_error',
-    });
-  }
+  // As with Ollama, nothing is added by itself: the system status offers
+  // Bedrock where it finds a local trace of AWS credentials.
+  startupDefaultSelection.add(1, {
+    selected_provider: 'none',
+    selected_runtime: EXECUTION_MODE.STATION,
+    fallback: false,
+    reason: 'no_detected_provider',
+  });
 }
 
 /**
@@ -318,7 +281,11 @@ export async function prepareRuntimeStartup(
     context.sweepOrphanedMutationTemporaries,
   );
   await context.repositoryAcquisitions?.reconcileInterrupted();
-  await seedRuntimeDefaultProviderConnection(context);
+  await context.finishProjectCreations?.();
+  // Only a report: the start waits for no other program to answer.
+  void reportRuntimeDefaultProvider(context).catch((error: unknown) =>
+    context.logger.debug('Could not report the default provider', { error }),
+  );
 
   return usageAggregator;
 }

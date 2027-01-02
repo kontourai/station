@@ -79,7 +79,7 @@ describe('route-preload', () => {
     });
   });
 
-  test('idle warming reaches every sidebar destination, one per idle period', async () => {
+  test('idle warming reaches every sidebar destination, one per idle period, and waits while the tab is hidden', async () => {
     const idle: IdleRequestCallback[] = [];
     vi.stubGlobal('requestIdleCallback', (callback: IdleRequestCallback) =>
       idle.push(callback),
@@ -89,10 +89,24 @@ describe('route-preload', () => {
       await vi.waitFor(() => expect(idle.length).toBe(1));
       idle.shift()?.({ didTimeout: false, timeRemaining: () => 50 });
     };
+    let hidden = false;
+    const visibility = vi
+      .spyOn(document, 'hidden', 'get')
+      .mockImplementation(() => hidden);
+    const show = (visible: boolean) => {
+      hidden = !visible;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
     try {
       // Automations now; Customize, then Settings, each in a later period.
       warmDestinations();
       await runIdle();
+      await vi.waitFor(() => expect(idle.length).toBe(1));
+      show(false);
+      await runIdle();
+      await new Promise((done) => setTimeout(done, 50));
+      expect(idle.length).toBe(0);
+      show(true);
       await runIdle();
       // The period after Settings has nothing left to warm.
       await vi.waitFor(() => expect(idle.length).toBe(1));
@@ -100,6 +114,7 @@ describe('route-preload', () => {
       warmDestinations();
       expect(idle.length).toBe(1);
     } finally {
+      visibility.mockRestore();
       vi.unstubAllGlobals();
     }
     expect(firstCommit({ type: 'settings' })).toMatchObject({

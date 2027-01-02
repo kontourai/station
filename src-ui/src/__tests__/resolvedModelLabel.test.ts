@@ -35,7 +35,9 @@ describe('resolvedModelLabel (#1012)', () => {
     const withoutConcrete = models.filter(
       (model) => model.id !== 'claude-opus-5[1m]',
     );
-    expect(resolvedModelLabel(models[0], withoutConcrete)).toBe('Opus 5 (1M)');
+    expect(resolvedModelLabel(models[0], withoutConcrete)).toBe(
+      'Claude Opus 5 (1M)',
+    );
   });
 
   test('refuses a chained alias whose id matches the resolution target', () => {
@@ -60,7 +62,7 @@ describe('resolvedModelLabel (#1012)', () => {
       name: 'Default',
       resolvedModel: 'claude-sonnet-5',
     };
-    expect(resolvedModelLabel(entry, [entry])).toBe('Sonnet 5');
+    expect(resolvedModelLabel(entry, [entry])).toBe('Claude Sonnet 5');
   });
 
   test('returns undefined for concrete entries and missing input', () => {

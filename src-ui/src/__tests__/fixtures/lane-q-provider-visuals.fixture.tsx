@@ -19,7 +19,6 @@ import { MessageBubble } from '../../components/chat/MessageBubble';
 import { OutboundQueuedMessages } from '../../components/chat/OutboundQueuedMessages';
 import { InboxRow } from '../../components/chat-dock/ChatDockInboxRows';
 import { ChatSetupHelper } from '../../components/chat-start/ChatSetupHelper';
-import { renderHomeWorkRow } from '../../components/home/HomeWorkRow';
 import { InboxUpdateRows } from '../../components/notifications/InboxUpdateRows';
 import { useInboxUpdateCompletion } from '../../components/notifications/inbox-updates';
 import { NotificationContainer } from '../../components/notifications/NotificationContainer';
@@ -34,7 +33,6 @@ import { ToastProvider } from '../../contexts/ToastContext';
 import { notifyTurnTerminal } from '../../hooks/orchestration/turnAttentionNotifications';
 import { useAttentionInbox } from '../../hooks/useAttentionInbox';
 import { buildHomeWorkItems } from '../../views/home/home-view-model';
-import { buildWorkFacts } from '../../views/home/work-facts';
 import { PausedNotice } from '../../views/schedule/AutomationFacts';
 
 const station = 'visual-fixture-station';
@@ -212,42 +210,21 @@ function Fixture() {
       const item = items[0];
       if (!item) throw new Error('The fixture failure did not project a row.');
       return (
-        <>
-          {!narrow && (
-            <section aria-label="Home Continue">
-              <ul>
-                {renderHomeWorkRow({
-                  task: { ...item, stableId: item.id },
-                  isWoken: false,
-                  agents: [],
-                  onOpen: noAction,
-                  context: {
-                    now,
-                    workFacts: buildWorkFacts({ items, sessions }),
-                    detailsFor: null,
-                    setDetailsFor: noAction,
-                    chrome: 'hover',
-                  },
-                })}
-              </ul>
-            </section>
-          )}
-          <section
-            aria-label="Dock Chats"
-            className="chat-dock-inbox"
-            style={{ maxWidth: 436 }}
-          >
-            <InboxRow
-              item={item}
-              now={now}
-              isCurrent={false}
-              isSnoozed={false}
-              onActivate={noAction}
-              chrome={narrow ? 'touch' : 'hover'}
-              compact
-            />
-          </section>
-        </>
+        <section
+          aria-label="Dock Chats"
+          className="chat-dock-inbox"
+          style={{ maxWidth: 436 }}
+        >
+          <InboxRow
+            item={item}
+            now={now}
+            isCurrent={false}
+            isSnoozed={false}
+            onActivate={noAction}
+            chrome={narrow ? 'touch' : 'hover'}
+            compact
+          />
+        </section>
       );
     }
     case 'session':

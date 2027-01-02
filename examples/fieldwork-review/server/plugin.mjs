@@ -281,6 +281,7 @@ function isValidRecord(value) {
     Number.isSafeInteger(value.proposalCount) &&
     value.proposalCount >= 0 &&
     typeof value.createdAt === 'string' &&
+    (value.name === undefined || typeof value.name === 'string') &&
     typeof value.open === 'boolean'
   );
 }
@@ -416,9 +417,20 @@ async function writeReviewedSourceIndex(runRoot, refs) {
   }
 }
 
+/**
+ * "fieldwork-run:v1:vendor-renewal:4dbc…" reads "Vendor renewal", the name
+ * Fieldwork's own review shows. A resource of another shape has no name here.
+ */
+function runName(resource) {
+  const task = /^fieldwork-run:v\d+:([^:]+):[a-f0-9]+$/.exec(resource)?.[1];
+  const words = task?.replace(/[-_]+/g, ' ').trim();
+  return words ? words[0].toUpperCase() + words.slice(1) : undefined;
+}
+
 function publicRun(record) {
   return {
     id: record.id,
+    name: record.name,
     proposalCount: record.proposalCount,
     createdAt: record.createdAt,
     open: record.open,
@@ -646,13 +658,14 @@ export const reviewedSources = {
   },
 };
 
-function presentation() {
+/** An unnamed theme stays dark, as before a caller could choose. */
+function presentation(theme) {
   return {
     apiVersion: 'fieldwork.kontourai.io/v1',
     kind: 'FieldworkHostPresentation',
     eyebrow: 'Station',
     title: 'Fieldwork review',
-    theme: 'dark',
+    theme: theme === 'light' ? 'light' : 'dark',
     navigation: [],
   };
 }
@@ -839,6 +852,35 @@ function retainOpenRun(context, projectSlug, runId, service) {
   });
 }
 
+const NEWER_FORMAT_MESSAGE =
+  'This review was saved by a newer version of Fieldwork. Update Station to open it.';
+
+/**
+ * Fieldwork's refusal lists the storage formats it reads. A saved format above
+ * all of them came from a newer Fieldwork, for example before Station was
+ * rolled back. Any other mismatch is damage and stays an unexplained failure.
+ */
+async function explainRunFailure(runDirectory, error) {
+  const issue = Array.isArray(error?.issues)
+    ? error.issues.find(
+        ({ path }) => path?.length === 1 && path[0] === 'schemaVersion',
+      )
+    : undefined;
+  const supported = issue?.values ?? issue?.options;
+  if (!Array.isArray(supported) || !supported.every(Number.isInteger))
+    return error;
+  let saved;
+  try {
+    saved = JSON.parse(
+      await readFile(join(runDirectory, 'run.json'), 'utf8'),
+    ).schemaVersion;
+  } catch {
+    return error;
+  }
+  if (!Number.isInteger(saved) || saved <= Math.max(...supported)) return error;
+  return Object.assign(new Error(NEWER_FORMAT_MESSAGE), { status: 409 });
+}
+
 function failure(c, error) {
   const status = Number.isInteger(error?.status) ? error.status : 500;
   const message =
@@ -908,6 +950,7 @@ async function recordCreatedRun(runRoot, result) {
   const record = existing ?? {
     id: `fw_${randomUUID().replaceAll('-', '').slice(0, 24)}`,
     runDirectory,
+    name: runName(result.runResource),
     proposalCount: result.proposalCount,
     createdAt: new Date().toISOString(),
     open: false,
@@ -940,7 +983,7 @@ function installLaunchRoute(app, context) {
   });
 }
 
-async function openStoredRun(context, projectSlug, runId, hostOrigin) {
+async function openStoredRun(context, projectSlug, runId, hostOrigin, theme) {
   const runRoot = await ensureRunsDirectory(
     context.projectHomeDir,
     projectSlug,
@@ -950,11 +993,16 @@ async function openStoredRun(context, projectSlug, runId, hostOrigin) {
   if (openRuns.has(runKey(projectSlug, runId))) {
     await closeRunAndPersist(context.projectHomeDir, projectSlug, runId);
   }
-  const opened = await (await application(context)).open({
-    runDirectory: record.runDirectory,
-    presentation: presentation(),
-    embeddingOrigin: hostOrigin,
-  });
+  const fieldwork = await application(context);
+  const opened = await fieldwork
+    .open({
+      runDirectory: record.runDirectory,
+      presentation: presentation(theme),
+      embeddingOrigin: hostOrigin,
+    })
+    .catch(async (error) => {
+      throw await explainRunFailure(record.runDirectory, error);
+    });
   retainOpenRun(context, projectSlug, runId, opened);
   const next = runs.map((entry) =>
     entry.id === runId ? { ...entry, open: true } : entry,
@@ -971,12 +1019,14 @@ function installOpenRoute(app, context) {
       const hostOrigin = embeddingOrigin(c.req);
       guardProject(projectSlug);
       guardRun(runId);
+      const theme = (await requestBody(c))?.theme;
       return await serializeProjectMutation(projectSlug, async () => {
         const { opened, record } = await openStoredRun(
           context,
           projectSlug,
           runId,
           hostOrigin,
+          theme,
         );
         return c.json({
           success: true,
@@ -1002,7 +1052,12 @@ function installReviewedOutputRoute(app, context) {
         projectSlug,
       );
       const { record } = await loadRunRecord(runRoot, runId);
-      await (await application(context)).reviewedOutput(record.runDirectory);
+      const fieldwork = await application(context);
+      await fieldwork
+        .reviewedOutput(record.runDirectory)
+        .catch(async (error) => {
+          throw await explainRunFailure(record.runDirectory, error);
+        });
       return c.json({ success: true, available: true });
     } catch (error) {
       return failure(c, error);

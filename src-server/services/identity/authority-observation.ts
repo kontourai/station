@@ -20,6 +20,7 @@
  * so the route must publish through the guard, never the raw response.
  */
 
+import { ACCOUNT_AUTHENTICATION_FAILURE_HEADER } from '@kontourai/station-contracts/application-session';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { AUTHORITY_OBSERVATION_SCHEMA_VERSION } from '@kontourai/station-contracts/authority-observation';
 import type { DevicePrincipalBinding } from '@kontourai/station-contracts/environment-security';
@@ -64,9 +65,31 @@ export class AuthorityObservationRejected extends Error {
       | 'authentication_required'
       | 'authority_changed'
       | 'authentication_unavailable',
+    /**
+     * Whether the account session alone caused this refusal (it ended or went
+     * invalid mid-request). The browser is still approved, so the response
+     * carries the account header and saved data is kept.
+     */
+    readonly account = false,
   ) {
     super(`Authority observation rejected: ${code}`);
     this.name = 'AuthorityObservationRejected';
+  }
+
+  /** The one answer for this refusal, before delivery and at the guard. */
+  response(): Response {
+    return Response.json(
+      { error: { code: this.code } },
+      {
+        status: this.status,
+        headers: {
+          'Cache-Control': 'no-store',
+          ...(this.account
+            ? { [ACCOUNT_AUTHENTICATION_FAILURE_HEADER]: 'account' }
+            : {}),
+        },
+      },
+    );
   }
 }
 
@@ -105,8 +128,9 @@ function failClosed(
     | 'authentication_required'
     | 'authority_changed'
     | 'authentication_unavailable',
+  account = false,
 ): never {
-  throw new AuthorityObservationRejected(status, code);
+  throw new AuthorityObservationRejected(status, code, account);
 }
 
 /**
@@ -187,10 +211,14 @@ export async function captureAuthorityObservation(
   // The memoization means this is the CAPTURED principal, not proof of
   // currency — freshness is the release guard's job below.
   const resolved = resolveRequestPrincipal(context);
-  if (resolved.kind !== 'human' && resolved.kind !== 'tenant') {
-    // The canonical owner only ever yields human/tenant principals
-    // (`principal-resolver.ts` mints nothing else in either mode); any other
-    // kind is not an observable app authority here.
+  if (
+    resolved.kind !== 'human' &&
+    resolved.kind !== 'tenant' &&
+    resolved.kind !== 'station'
+  ) {
+    // The canonical owner yields human and tenant principals, and a remote
+    // Station's delegation credential its `station` principal (RD-10); any
+    // other kind is not an observable app authority here.
     failClosed(401, 'authentication_required');
   }
 
@@ -370,6 +398,16 @@ export async function revalidateAuthorityObservation(
   if (deploymentAuthentication) {
     const account =
       await deploymentAuthentication.service.authenticate(request);
+    // Only the account ended, so flag it: the browser's own approval still
+    // holds. That is checked first, because a browser removed meanwhile must
+    // hear that and not be led to sign in.
+    const accountEnded = (): never => {
+      requireCredentialFactsMatch(
+        captured,
+        readFreshCredentialFacts(request, captured, security),
+      );
+      return failClosed(401, 'authentication_required', true);
+    };
     if (account.kind === 'authenticated') {
       if (account.principal.id !== captured.envelope.principal.id) {
         // A now-valid account session resolving to a DIFFERENT principal
@@ -378,12 +416,12 @@ export async function revalidateAuthorityObservation(
         failClosed(403, 'authority_changed');
       }
     } else if (account.kind === 'invalid') {
-      failClosed(401, 'authentication_required');
+      accountEnded();
     } else if (account.kind === 'unavailable') {
       failClosed(503, 'authentication_unavailable');
     } else if (captured.accountWasAuthenticated) {
       // The account session that backed the captured principal is gone.
-      failClosed(401, 'authentication_required');
+      accountEnded();
     }
   }
 
@@ -514,13 +552,7 @@ async function refuseIfStale(
   } catch (error) {
     if (!(error instanceof AuthorityObservationRejected)) throw error;
     void response.body?.cancel().catch(() => {});
-    return Response.json(
-      { error: { code: error.code } },
-      {
-        status: error.status,
-        headers: { 'Cache-Control': 'no-store' },
-      },
-    );
+    return error.response();
   }
   return undefined;
 }

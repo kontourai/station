@@ -10,9 +10,10 @@
  * - Layout that settles under a resting finger still ends at the newest
  *   message.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from 'vitest';
 import {
+  DESKTOP,
   distanceFromEnd,
   frames,
   PHONE,
@@ -136,6 +137,24 @@ async function watch(page: Page) {
 const farthestFrom = (tops: readonly number[], place: number) =>
   Math.max(...tops.map((top) => Math.abs(top - place)));
 
+// A tap ends before the next await. Keep this finger down until the
+// change under test has actually rendered, then let Chromium finish the tap.
+async function hold(page: Page, target: Locator) {
+  const box = (await target.boundingBox())!;
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+  });
+  return async () => {
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    await cdp.detach();
+  };
+}
+
 /** A finger drags the transcript by `yDistance` px (positive: earlier rows).
  *  Linux CI does not turn `synthesizeScrollGesture` into a scroll, so this
  *  uses the same touch-move path as the slow-drag case, which does. */
@@ -150,6 +169,8 @@ async function drag(page: Page, yDistance: number) {
   });
   const steps = 24;
   for (let step = 1; step <= steps; step += 1) {
+    // Give the browser a frame to deliver each part of the drag.
+    await frames(page, 1);
     await cdp.send('Input.dispatchTouchEvent', {
       type: 'touchMove',
       touchPoints: [{ x, y: y + (yDistance * step) / steps }],
@@ -246,22 +267,26 @@ test('(phone) a batch opened in a long answer stays under the finger while the a
     expect(await rowStartsAbove(page)).toBeGreaterThan(100);
     const before = await topOf(page);
     const stop = await watch(page);
-    await batch.tap();
-    await expect.poll(() => batch.getAttribute('aria-expanded')).toBe('true');
-    // The turn is live: its answer keeps growing under the opened batch.
-    await page.evaluate(() => {
-      const w = window as unknown as { __streamTail(text: string): void };
-      window.setInterval(
-        () => w.__streamTail(' and a few more streamed words'),
-        60,
+    const height = () => transcript(page).evaluate((el) => el.scrollHeight);
+    const grow = async () => {
+      const start = await height();
+      await call(
+        page,
+        '__streamTail',
+        ' and a few more streamed words'.repeat(20),
       );
-    });
-    const height = await transcript(page).evaluate((el) => el.scrollHeight);
+      await expect.poll(height).toBeGreaterThan(start + 100);
+      await frames(page);
+    };
+    const release = await hold(page, batch);
+    await grow();
+    expect(await topOf(page), 'while pressed').toBe(before);
+    await release();
+    await expect.poll(() => batch.getAttribute('aria-expanded')).toBe('true');
+    await grow();
+    // The opened batch still belongs to the reader after touch momentum.
     await page.waitForTimeout(1_500);
-    expect(
-      await transcript(page).evaluate((el) => el.scrollHeight),
-      'the answer streamed',
-    ).toBeGreaterThan(height + 100);
+    await grow();
     expect(
       farthestFrom(await stop(), before),
       'the summary never left the finger',
@@ -279,9 +304,10 @@ test.each(SIZES)(
     const { browser, page, errors } = await phoneChat({ turns, intro: 6 });
     try {
       await drag(page, 600);
-      await expect.poll(() => scrollToBottom(page).count()).toBe(1);
       const away = await distanceFromEnd(page);
       expect(away, 'the reader is mid-transcript').toBeGreaterThan(300);
+      await expect.poll(() => readerAway(page)).toBe(true);
+      await expect.poll(() => scrollToBottom(page).count()).toBe(1);
       const batch = await batchInView(page, 'first');
       const before = await topOf(page);
       const stop = await watch(page);
@@ -451,6 +477,29 @@ test.each(SIZES)(
   },
 );
 
+test('leaving during Scroll to bottom reopens at the newest message', async () => {
+  const { browser, page, errors } = await phoneChat({
+    readerPositions: true,
+    reducedMotion: 'no-preference',
+    turns: 30,
+  });
+  try {
+    await drag(page, 600);
+    const before = await distanceFromEnd(page);
+    await scrollToBottom(page).tap();
+    await frames(page, 2);
+    const remaining = await distanceFromEnd(page);
+    expect(remaining).toBeLessThan(before);
+    expect(remaining).toBeGreaterThan(STILL_PX);
+    await leaveAndReturn(page);
+    expect(await distanceFromEnd(page)).toBeLessThanOrEqual(1);
+    expect(await readerAway(page)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 /** Grows the newest row by `px` with no input, as late rendering does. */
 const lateGrowth = (page: Page, px: number) =>
   page.evaluate((height) => {
@@ -469,15 +518,15 @@ test.each(SIZES)(
         .locator('.chat-message-anchor')
         .last()
         .getByText(/^Reply \d+:/);
-      await text.tap();
-      // What the transcript was still rendering lands while that touch is
-      // recent, and nothing arrives after it.
+      const release = await hold(page, text);
+      // Nothing arrives after the reader lifts their finger.
       await lateGrowth(page, 240);
       await frames(page);
       expect(
         await distanceFromEnd(page),
         'not moved under the finger',
       ).toBeGreaterThan(200);
+      await release();
       await expect
         .poll(() => distanceFromEnd(page), {
           message: 'at the newest message once the touch is over',
@@ -578,3 +627,147 @@ test('(phone) a slow drag up from a streaming answer leaves the end and is not p
     await browser.close();
   }
 });
+
+for (const viewport of [PHONE, DESKTOP]) {
+  test(`the last line follows streamed text until the reader scrolls away at ${viewport.width}px`, async () => {
+    const phone = viewport === PHONE;
+    const { browser, page, errors } = await tailFixture(viewport, {
+      turns: 30,
+      touch: phone,
+      chatWorkspace: true,
+    });
+    try {
+      const log = transcript(page);
+      const height = () => log.evaluate((el) => el.scrollHeight);
+      const stream = async () => {
+        const start = await height();
+        await call(
+          page,
+          '__streamTail',
+          ' The path continues through the park.'.repeat(45),
+        );
+        await expect.poll(height).toBeGreaterThan(start + 100);
+        await frames(page);
+      };
+      const checkEnd = async () => {
+        await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+        expect(await scrollToBottom(page).count()).toBe(0);
+        expect(await readerAway(page)).toBe(false);
+      };
+      await log.getByText(/^Reply 30:/).waitFor();
+      await frames(page, 30);
+      await checkEnd();
+      await stream();
+      await checkEnd();
+      if (phone) await drag(page, 600);
+      else {
+        await log.hover();
+        await page.mouse.wheel(0, -800);
+      }
+      await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(300);
+      await scrollToBottom(page).waitFor();
+      const row = await readingRow(page);
+      await stream();
+      const after = await readingRow(page);
+      expect(after.key).toBe(row.key);
+      expect(Math.abs(after.offset - row.offset)).toBeLessThanOrEqual(STILL_PX);
+      await scrollToBottom(page).click();
+      await checkEnd();
+      await stream();
+      await checkEnd();
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 20000);
+}
+
+for (const mode of [
+  'short touch',
+  'long touch',
+  'mouse press',
+  'mouse selection',
+  'touch selection',
+  'touch selection interrupted by a context menu',
+  'touch interrupted by a context menu',
+  'mouse press interrupted by window blur',
+]) {
+  test(`the last streamed lines arrive during a ${mode}`, async () => {
+    const touch = mode.includes('touch');
+    const selecting = mode.includes('selection');
+    const { page, browser, errors } = await tailFixture(
+      touch ? PHONE : DESKTOP,
+      {
+        turns: 30,
+        touch,
+        toolCalls: 0,
+        chatWorkspace: true,
+      },
+    );
+    try {
+      const log = transcript(page);
+      await log.getByText(/^Reply 30:/).waitFor();
+      await frames(page, 30);
+      await expect.poll(() => distanceFromEnd(page)).toBeLessThanOrEqual(1);
+      const text = log.getByText(/^Reply 29:/);
+      const pos = (await text.boundingBox())!;
+      const release = touch ? await hold(page, text) : () => page.mouse.up();
+      if (touch && selecting) {
+        // Headless Chromium has no phone selection handles. Keep the native
+        // touch sequence, supply its selection and suppress the fallback tap.
+        await text.evaluate((node) => {
+          window.getSelection()?.selectAllChildren(node);
+          node.addEventListener('touchend', (event) => event.preventDefault(), {
+            once: true,
+            passive: false,
+          });
+        });
+      }
+      if (!touch) {
+        await page.mouse.move(pos.x + 8, pos.y + 8);
+        await page.mouse.down();
+        if (selecting) {
+          await page.mouse.move(pos.x + 110, pos.y + 8, { steps: 5 });
+          expect(
+            await page.evaluate(() => window.getSelection()?.toString()),
+          ).toBeTruthy();
+        }
+      }
+      await call(
+        page,
+        '__streamTail',
+        ' The last stretch passes the lake.'.repeat(100),
+      );
+      await expect.poll(() => distanceFromEnd(page)).toBeGreaterThan(300);
+      if (mode === 'long touch') await page.waitForTimeout(10000);
+      await frames(page);
+      expect((await text.boundingBox())!.y).toBeCloseTo(pos.y, 0);
+      if (mode.includes('context menu')) {
+        await text.dispatchEvent('contextmenu');
+      } else if (mode.includes('blur')) {
+        await page.evaluate(() => {
+          window.dispatchEvent(new Event('blur'));
+        });
+      } else {
+        await release();
+      }
+      if (selecting) {
+        await scrollToBottom(page).waitFor({ timeout: 5000 });
+        await page.waitForTimeout(1250);
+        expect((await text.boundingBox())!.y).toBeCloseTo(pos.y, 0);
+        expect(
+          await page.evaluate(() => window.getSelection()?.toString()),
+        ).toBeTruthy();
+        if (mode.includes('interrupted')) await release();
+        await scrollToBottom(page).click();
+      }
+      await expect
+        .poll(() => distanceFromEnd(page), { timeout: 5000 })
+        .toBeLessThanOrEqual(1);
+      expect(await scrollToBottom(page).count()).toBe(0);
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  }, 20000);
+}

@@ -164,7 +164,7 @@ test.describe('Android — Mobile Layout', () => {
     await expect(page).toHaveURL(/[?&]view=knowledge/);
     const section = page.locator('#section-knowledge');
     await expect(section).toBeVisible();
-    await expect(section.getByText(/^Optional\./)).toBeVisible();
+    await expect(section.getByText('Personal knowledge is off')).toBeVisible();
 
     for (const control of [
       section.getByRole('button', { name: 'Create recommended store' }),

@@ -15,7 +15,7 @@ import {
 } from '@kontourai/station-contracts';
 import type { DeviceToolchainStatus } from '@kontourai/station-contracts/device-toolchain';
 import { Hono } from 'hono';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { readJson } from '../../__test-utils__/read-json.js';
 import { configureRuntimeHttp } from '../../runtime/bootstrap/runtime-http.js';
 import { requiredPairingScope } from '../../security/pairing-route-scopes.js';
@@ -266,6 +266,9 @@ function harness(
       ...(options.streamLimits ? { streamLimits: options.streamLimits } : {}),
     }),
   );
+  // Status-only assertions leave the picture open until the viewer disconnects.
+  const viewer = new AbortController();
+  onTestFinished(() => viewer.abort());
   const request = (
     method: string,
     path: string,
@@ -277,6 +280,7 @@ function harness(
       `/api/mobile-devices${path}`,
       {
         method,
+        signal: viewer.signal,
         headers: {
           ...(credential ? { Authorization: `Bearer ${credential}` } : {}),
           'Content-Type': 'application/json',
@@ -290,7 +294,15 @@ function harness(
         incoming: { socket: { remoteAddress: '100.96.12.7' } },
       } as HttpBindings,
     );
-  return { request, service, upstream, shares, remoteUpstream, remoteHubs };
+  return {
+    request,
+    service,
+    upstream,
+    shares,
+    remoteUpstream,
+    remoteHubs,
+    credentials,
+  };
 }
 
 const STREAM = `/hosts/local/hub/vendor/serve-sim/helper/${SHARED}/stream.mjpeg`;
@@ -1037,6 +1049,59 @@ describe('device access (D12)', () => {
 });
 
 describe('device hub proxy: response hardening', () => {
+  test.each([
+    { credential: 'operator', path: STREAM, idle: false },
+    {
+      credential: 'admin-alpha',
+      path: `${STREAM}?projectSlug=alpha`,
+      idle: true,
+    },
+  ])(
+    'a removed $credential stops receiving the picture (idle: $idle)',
+    async ({ credential, path, idle }) => {
+      const h = harness({ streamLimits: { perCaller: 1, perProject: 1 } });
+      const cancel = vi.fn();
+      let picture!: ReadableStreamDefaultController<Uint8Array>;
+      h.upstream.mockResolvedValueOnce(
+        new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              picture = controller;
+            },
+            cancel,
+          }),
+        ),
+      );
+      vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+      try {
+        const response = await h.request('GET', path, credential);
+        expect(response.status).toBe(200);
+        const reader = response.body!.getReader();
+        picture.enqueue(Uint8Array.of(1));
+        expect((await reader.read()).value).toEqual(Uint8Array.of(1));
+        await vi.advanceTimersByTimeAsync(5_000);
+        picture.enqueue(Uint8Array.of(2));
+        expect((await reader.read()).value).toEqual(Uint8Array.of(2));
+
+        const next = reader.read();
+        expect(h.credentials.delete(credential)).toBe(true);
+        if (!idle) picture.enqueue(Uint8Array.of(3));
+        await vi.advanceTimersByTimeAsync(idle ? 5_000 : 0);
+        expect(cancel).toHaveBeenCalledOnce();
+        expect((await next).done).toBe(true);
+        expect(vi.getTimerCount()).toBe(0);
+        if (credential === 'admin-alpha') {
+          const replacement = await h.request('GET', path, 'admin2-alpha');
+          expect(replacement.status).toBe(200);
+          await replacement.body?.cancel();
+          expect(vi.getTimerCount()).toBe(0);
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
+
   test('a sandboxing CSP on every proxied answer, and unknown types become opaque bytes', async () => {
     const h = harness({ upstreamContentType: 'text/html; charset=utf-8' });
     const response = await h.request('GET', STREAM, 'operator');

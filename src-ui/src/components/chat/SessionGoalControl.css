@@ -1,0 +1,40 @@
+/* The goal sits in Chat Details, Chat settings and the Inspector's Setup, so it
+   states its own type size instead of taking whatever its host leaves. */
+.session-goal {
+  font-size: var(--k-text-sm);
+}
+
+.session-context-card__rows .session-goal {
+  padding: var(--k-space-2);
+}
+
+.session-goal__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+  /* Holds the chip's height while the goal is read again. */
+  min-height: var(--st-chip-h);
+}
+
+.session-goal__head h4 {
+  margin: 0;
+  font-size: inherit;
+}
+
+.session-goal__objective {
+  overflow-wrap: anywhere;
+}
+
+.session-goal__meta {
+  color: var(--k-text-muted);
+}
+
+.session-goal .action-row {
+  justify-self: start;
+}
+
+.session-goal .button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

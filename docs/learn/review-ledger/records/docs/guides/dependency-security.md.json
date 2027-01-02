@@ -152,7 +152,13 @@
 
     "scripts/__tests__/scheduled-failure-reporting.test.ts",
 
-    "scripts/main-health-schedules.mjs"
+    "scripts/main-health-schedules.mjs",
+
+    "scripts/nightly-security-exception.mjs",
+
+    "scripts/__tests__/nightly-security-exception.test.ts",
+
+    ".github/workflows/nightly.yml"
   ],
 
   "checks": [

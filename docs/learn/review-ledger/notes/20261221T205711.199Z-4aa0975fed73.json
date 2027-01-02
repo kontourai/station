@@ -1,0 +1,19 @@
+{
+  "revision": "d8d20e56fed9d70bc66f08d7691a5fa00699633b",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Traced the monitor Agent and Project from the list and editor to Task dispatch. Checked the Automation page with and without history in the caller tests. The ledger can return partial sums while usage is unknown. The guide keeps budgets separate, describes the exact Task evidence check, distinguishes wall time from charged runtime and explains that restart clears accounting. This review does not establish real GitHub delivery or model costs.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx","src-ui/src/views/schedule/ScheduleAutomationList.tsx","src-ui/src/views/schedule/AutomationMonitor.tsx","src-ui/src/views/schedule/AutomationRunsSection.tsx","packages/contracts/src/external-monitor.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations row against the scheduled history fixture. The mock Station answers its root shell reads. The new 320px case opens probe details with Enter, checks long values and exercises a refused then accepted resolution with the same trigger and a reported zero. Its response is scripted and does not establish live provider accounting.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the custom cron controls. The code face applies only to the typed values. Each caption inherits the form type and remains part of its native label. The scheduled draft and return from setup use the same fields.","inputs":["src-ui/src/views/ScheduleView.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the editor’s Agent lookup and submission. An existing monitor shows its configured Agent and review Task. Editing the prompt still omits those read-only values. The new automation setup path and saved draft are unchanged.","inputs":["src-ui/src/components/scheduler/JobFormModal.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked both log callers. A retained run no longer reads monitor controls from a same-name job. The owning automation supplies the output subtitle. The log still opens a RunOutputRef through /api/runs/output, and a recorded failure stays readable without a download. No terminal socket, shared Task permission, Station integration or server file-opening contract changed.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked UX-08 and INT-09 coverage against the history assertions. The mocked shell no longer sends the mock connection credential to the launcher for notifications, app configuration or events. The Task usage case exercises the real client and a scripted reply. Separate integration checks still own restarts, delivery, and Task or Chat navigation.","inputs":["tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed UX-08 against the coverage matrix and the narrow monitor retry fixture. The steps document browser coverage only and leave the integrated INT-09 requirements unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

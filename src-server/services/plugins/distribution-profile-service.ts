@@ -292,6 +292,7 @@ function logInvalidPlugin(pluginName: string, error: unknown): void {
 function cloneProfile(profile: DistributionProfile): DistributionProfile {
   return {
     ...profile,
+    ...(profile.review && { review: { ...profile.review } }),
     registrySources: profile.registrySources.map((source) => ({ ...source })),
     itemPolicies: Object.fromEntries(
       Object.entries(profile.itemPolicies ?? {}).map(([id, policy]) => [
@@ -728,7 +729,8 @@ export class DistributionProfileService {
     return result;
   }
 
-  private pluginIsAllowed(pluginName: string): boolean {
+  /** Source policy only. Inclusion never grants permission to load a plugin. */
+  pluginIsAllowed(pluginName: string): boolean {
     return this.profile.registrySources.some(
       (source) =>
         source.kind === 'local' &&

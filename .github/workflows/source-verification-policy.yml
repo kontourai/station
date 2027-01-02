@@ -9,17 +9,11 @@ on:
         type: string
   workflow_run:
     workflows: ["PR: CI", "PR: Windows", "PR: iOS build"]
-    # A first attempt publishes pending on `requested` and its verdict on
-    # `completed`. GitHub does not send `requested` for a re-run, so a
-    # re-run attempt publishes pending on `in_progress` (replacing the prior
-    # attempt's verdict); the job skips `in_progress` for a first attempt,
-    # which `requested` already covered, so that event takes no runner.
-    types: [requested, in_progress, completed]
-    # A `PR armed` run (ci.yml, arming for auto-merge) publishes only its
-    # completed verdict, and only while STATION_PR_HEAVY_CHECKS is
-    # `when-armed`: the head's status is already pending (cheap-only or
-    # running) or verified, so a pending write at arming would only hold a
-    # verified head back. With the switch off every job of that run skips.
+    # Trigger only on `completed` so requested/in_progress transitions across
+    # all three workflows do not spawn skipped publisher runs. PR: CI calls
+    # this workflow directly via `workflow_call` at completion, and platform
+    # completions wake reconciliation when CI finishes first.
+    types: [completed]
   workflow_dispatch:
     inputs:
       source_sha:
@@ -34,19 +28,17 @@ permissions:
 
 jobs:
   reconcile:
-    # Only a completed PR platform run can wake the armed-mode publisher.
+    # Only completed PR/merge-group runs wake the workflow_run reconciler.
     # Re-read both platforms and CI from GitHub on every reconciliation.
     if: >-
       ${{ github.event_name == 'pull_request_target' || github.event_name == 'merge_group' ||
         github.ref == 'refs/heads/main' && (
           github.event_name == 'workflow_dispatch' ||
-          github.event_name == 'workflow_run' && (
+          github.event_name == 'workflow_run' && github.event.action == 'completed' && (
             github.event.workflow_run.path == '.github/workflows/ci.yml' &&
-            (github.event.workflow_run.display_title != 'PR metadata' || github.event.action == 'completed') &&
-            (github.event.workflow_run.display_title != 'PR armed' || github.event.action == 'completed' && vars.STATION_PR_HEAVY_CHECKS == 'when-armed') &&
-            (github.event.action != 'in_progress' || github.event.workflow_run.run_attempt > 1) &&
+            (github.event.workflow_run.display_title != 'PR armed' || vars.STATION_PR_HEAVY_CHECKS == 'when-armed') &&
             (github.event.workflow_run.event == 'pull_request_target' || github.event.workflow_run.event == 'merge_group') ||
-            vars.STATION_PR_HEAVY_CHECKS == 'when-armed' && github.event.action == 'completed' &&
+            vars.STATION_PR_HEAVY_CHECKS == 'when-armed' &&
             github.event.workflow_run.event == 'pull_request_target' && github.event.workflow_run.conclusion != 'skipped' &&
             (github.event.workflow_run.path == '.github/workflows/build-ios.yml' || github.event.workflow_run.path == '.github/workflows/windows-pr-verification.yml')
           )
@@ -59,13 +51,24 @@ jobs:
     concurrency:
       group: source-verification-policy-${{ github.repository }}-${{ github.event.workflow_run.head_sha || inputs.source_sha }}
       cancel-in-progress: false
-    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-22.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-22.04' }}
-    timeout-minutes: 5
+    runs-on: ${{ (vars.STATION_CI_RUNNERS == 'depot' || vars.STATION_CI_RUNNERS == 'depot-queue' && github.event_name == 'merge_group') && 'depot-ubuntu-24.04' || (vars.STATION_CI_RUNNERS == 'blacksmith' || vars.STATION_CI_RUNNERS == 'blacksmith-queue' && github.event_name == 'merge_group') && 'blacksmith-2vcpu-ubuntu-2404' || 'ubuntu-24.04' }}
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 5
+        env:
+          GIT_HTTP_LOW_SPEED_LIMIT: '1'
+          GIT_HTTP_LOW_SPEED_TIME: '60'
         with:
           ref: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || github.workflow_sha }}
+          fetch-depth: 1
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.nvmrc
+            /scripts/source-verification-policy.mjs
+            /scripts/lib/github-evidence-fetch.mjs
+            /scripts/lib/module-entry.mjs
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc

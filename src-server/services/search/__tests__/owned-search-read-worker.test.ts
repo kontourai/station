@@ -18,8 +18,12 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Worker } from 'node:worker_threads';
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { createOwnedSearchReadWorker } from '../owned-search-read-worker.js';
+import {
+  createOwnedSearchReadWorker,
+  OWNED_SEARCH_READ_WORKER_CLOSE_MS,
+} from '../owned-search-read-worker.js';
 
 const FIXTURE = new URL(
   './fixtures/readiness-worker.fixture.mjs',
@@ -45,6 +49,7 @@ function readinessWorker(input: {
   readyDelayMs?: number;
   mode?: 'delayed' | 'throw' | 'never';
   deadlineMs?: number;
+  terminate?: (worker: Worker) => Promise<number>;
 }) {
   const home = mkdtempSync(join(tmpdir(), 'station-readiness-worker-'));
   directories.push(home);
@@ -60,6 +65,7 @@ function readinessWorker(input: {
     { kind: 'transcript', path: inputs },
     {
       workerSourceUrl: FIXTURE,
+      ...(input.terminate ? { terminate: input.terminate } : {}),
       ...(input.deadlineMs === undefined
         ? {}
         : { deadlineMs: input.deadlineMs }),
@@ -178,5 +184,58 @@ describe('owned search read worker names why a read produced nothing (#2460)', (
 
     expect(await result).toBeNull();
     expect(reported).toEqual([{ kind: 'closed' }]);
+  });
+});
+
+describe('owned search read worker waits for its thread to end', () => {
+  const fakeClock = () =>
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+  test('a thread that takes 500 ms to end is closed, not left winding down', async () => {
+    const worker = readinessWorker({
+      terminate: (thread) =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve(thread.terminate()), 500);
+        }),
+    });
+    await worker.whenReady();
+    fakeClock();
+    try {
+      const closing = worker.close();
+      await vi.advanceTimersByTimeAsync(499);
+      expect(worker.inspect()).toEqual({ phase: 'retiring' });
+      await vi.advanceTimersByTimeAsync(1);
+      // The clock stands still now, so only the thread's end can answer.
+      expect(await closing).toEqual({ state: 'closed' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a thread that does not end is reported when the limit is over', async () => {
+    let end!: () => void;
+    const worker = readinessWorker({
+      terminate: (thread) =>
+        new Promise((resolve) => {
+          end = () => resolve(thread.terminate());
+        }),
+    });
+    await worker.whenReady();
+    fakeClock();
+    try {
+      const answered = vi.fn();
+      const closing = worker.close().then(answered);
+      await vi.advanceTimersByTimeAsync(OWNED_SEARCH_READ_WORKER_CLOSE_MS - 1);
+      expect(answered).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await closing;
+      expect(answered).toHaveBeenCalledExactlyOnceWith({
+        state: 'winding-down',
+      });
+    } finally {
+      vi.useRealTimers();
+      end();
+    }
+    expect(await worker.close()).toEqual({ state: 'closed' });
   });
 });

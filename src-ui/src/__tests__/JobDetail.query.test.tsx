@@ -111,14 +111,6 @@ test('run history stays honest during a refused read and recovers in place throu
         url.origin === authority.apiBase &&
         method === 'GET' &&
         !url.search &&
-        url.pathname === '/scheduler/jobs'
-      ) {
-        return response({ success: true, data: [] });
-      }
-      if (
-        url.origin === authority.apiBase &&
-        method === 'GET' &&
-        !url.search &&
         url.pathname === '/api/runs'
       ) {
         runReads += 1;

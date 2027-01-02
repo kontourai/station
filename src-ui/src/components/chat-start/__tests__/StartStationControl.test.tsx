@@ -8,6 +8,7 @@ import {
   fireEvent,
   render as renderView,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
@@ -21,15 +22,34 @@ import {
   useStartStationChoice,
 } from '../StartStationControl';
 
+// Hold the real offer at its import boundary so a fast disk cannot hide a
+// request on a normal start or a missing control while the chunk is in flight.
+const offerImport = vi.hoisted(() => {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return { requested: vi.fn(), waiting, release };
+});
+vi.mock('../StartStationOffer', async (importOriginal) => {
+  offerImport.requested();
+  await offerImport.waiting;
+  return importOriginal<typeof import('../StartStationOffer')>();
+});
+
 function StartStationControl(
   props: Parameters<typeof useStartStationChoice>[0] & {
     onOpen: (trigger: HTMLElement) => void;
+    onSetup?: () => void;
+    onUse?: () => void;
   },
 ) {
   return (
     <StationChoiceTrigger
       {...useStartStationChoice(props)}
       onOpen={props.onOpen}
+      onSetup={props.onSetup}
+      onUse={props.onUse}
     />
   );
 }
@@ -42,6 +62,12 @@ function StartStationControl(
 const reads = vi.hoisted(() => ({
   ssh: { isSuccess: true, isError: false, data: [] as unknown[] },
   peers: { isSuccess: true, isError: false, data: [] as unknown[] },
+}));
+const device = vi.hoisted(() => ({
+  current: { hostName: 'kontour' } as {
+    hostName: string;
+    stationName?: string;
+  },
 }));
 const previews = vi.hoisted(() => new Set<string>());
 const observation = vi.hoisted(() => ({ dataUpdatedAt: 0, isFetching: false }));
@@ -119,7 +145,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('../../../hooks/useDevicePresentation', () => ({
-  useDevicePresentation: () => ({ hostName: 'kontour' }),
+  useDevicePresentation: () => device.current,
 }));
 /** Each peer-list read's options, to see who keeps readiness current. */
 const peerQueryConfigs: Array<Record<string, unknown> | undefined> = [];
@@ -140,14 +166,14 @@ vi.mock('@kontourai/station-sdk', () => ({
 }));
 
 const PAIRED = {
-  environmentId: 'env-brian-media',
-  apiBase: 'https://brian-media.example.ts.net',
-  label: 'brian-media',
+  environmentId: 'env-attic-media',
+  apiBase: 'https://attic-media.example.ts.net',
+  label: 'attic-media',
   scope: 'orchestration:read orchestration:operate',
 };
-const sshEnvironment = (verifiedProjectPath: string | null) => ({
+const sshEnvironment = (verifiedProjectPath: string | null, id = 'ssh-1') => ({
   profile: {
-    id: 'ssh-1',
+    id,
     name: 'build-box',
     environmentId: 'env-build-box',
     verifiedProjectPath,
@@ -157,6 +183,7 @@ const sshEnvironment = (verifiedProjectPath: string | null) => ({
 
 beforeEach(() => {
   previews.clear();
+  device.current = { hostName: 'kontour' };
   observation.dataUpdatedAt = Date.now();
   observation.isFetching = false;
   retries.ssh.mockClear();
@@ -180,6 +207,44 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('StartStationControl', () => {
+  test('only a paired offer loads its action and keeps local setup available while waiting', async () => {
+    const onSetup = vi.fn();
+    const onUse = vi.fn();
+    const actions = { onSetup, onUse, onOpen: vi.fn() };
+    const peer = {
+      ...PAIRED,
+      readiness: { status: 'online', checkedAt: Date.now() },
+    };
+    reads.peers.data = [peer];
+    render(<StartStationControl canChoose {...actions} />);
+    expect(
+      screen.getByRole('button', { name: /Runs on kontour/ }),
+    ).toBeTruthy();
+    expect(offerImport.requested).not.toHaveBeenCalled();
+    cleanup();
+    render(<StartStationControl canChoose offerConnected {...actions} />);
+    const name = 'Use attic-media';
+    try {
+      await waitFor(() => expect(offerImport.requested).toHaveBeenCalledOnce());
+      expect(screen.getByText(name).closest('[aria-busy="true"]')).toBeTruthy();
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Choose an engine' }));
+      expect(onSetup).toHaveBeenCalledOnce();
+      expect(onUse).not.toHaveBeenCalled();
+    } finally {
+      offerImport.release();
+    }
+    retries.peers.mockResolvedValueOnce({ isSuccess: true, data: [peer] });
+    const button = await screen.findByRole('button', { name });
+    fireEvent.click(button);
+    await waitFor(() =>
+      expect(onUse).toHaveBeenCalledWith(
+        expect.objectContaining({ id: peer.environmentId }),
+        button,
+      ),
+    );
+  });
+
   test('with another Station to run on, it names where the work runs and opens the Station choice, not a task launcher', () => {
     reads.peers = { isSuccess: true, isError: false, data: [PAIRED] };
     const onOpen = vi.fn();
@@ -202,6 +267,13 @@ describe('StartStationControl', () => {
     render(<StartStationControl canChoose onOpen={open} />);
     fireEvent.click(screen.getByRole('button', { name: /Runs on kontour/ }));
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  test('after a rename it names the Station by its new name', () => {
+    device.current = { hostName: 'kontour', stationName: 'Studio Mac' };
+    render(<StartStationControl canChoose onOpen={() => {}} />);
+    expect(screen.getByText('Runs on Studio Mac')).toBeTruthy();
+    expect(screen.queryByText(/kontour/)).toBeNull();
   });
 
   test('a refused paired-Station read keeps the chooser reachable for recovery', () => {
@@ -236,6 +308,19 @@ describe('StartStationControl', () => {
     expect(
       screen.getByRole('button', { name: /^Runs on kontour\./ }),
     ).toBeTruthy();
+  });
+
+  test('two folders sharing an SSH Station id are not offered as distinct destinations', () => {
+    reads.ssh = {
+      isSuccess: true,
+      isError: false,
+      data: [
+        sshEnvironment('/srv/project'),
+        sshEnvironment('/srv/other', 'ssh-2'),
+      ],
+    };
+    render(<StartStationControl canChoose onOpen={vi.fn()} />);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   test('offers nothing before the Station reads answer, or without an Agent to apply it to', () => {
@@ -371,12 +456,12 @@ describe('StartStationControl', () => {
     render(
       <StartStationControl
         canChoose
-        environmentId="env-brian-media"
+        environmentId="env-attic-media"
         onOpen={vi.fn()}
       />,
     );
     expect(
-      screen.getByRole('button', { name: /^Runs on brian-media\./ }),
+      screen.getByRole('button', { name: /^Runs on attic-media\./ }),
     ).toBeTruthy();
   });
 
@@ -385,12 +470,12 @@ describe('StartStationControl', () => {
     render(
       <StartStationControl
         canChoose
-        environmentId="env-brian-media"
+        environmentId="env-attic-media"
         onOpen={vi.fn()}
       />,
     );
     expect(
-      screen.getByRole('button', { name: /^Runs on brian-media\./ }),
+      screen.getByRole('button', { name: /^Runs on attic-media\./ }),
     ).toBeTruthy();
     cleanup();
     render(
@@ -398,13 +483,13 @@ describe('StartStationControl', () => {
         canChoose
         defaultEnvironment={{
           kind: 'saved',
-          id: environmentId('env-brian-media'),
+          id: environmentId('env-attic-media'),
         }}
         onOpen={vi.fn()}
       />,
     );
     expect(
-      screen.getByRole('button', { name: /^Runs on brian-media\./ }),
+      screen.getByRole('button', { name: /^Runs on attic-media\./ }),
     ).toBeTruthy();
   });
 });
@@ -417,7 +502,7 @@ test('the Station choice marks where the work runs now and reports the chosen St
       layer="dialog"
       stations={[
         { id: 'current', name: 'kontour', kind: 'current' },
-        { id: 'env-brian-media', name: 'brian-media', kind: 'paired' },
+        { id: 'env-attic-media', name: 'attic-media', kind: 'paired' },
       ]}
       selectedId="current"
       stationsUnavailable={false}
@@ -429,12 +514,12 @@ test('the Station choice marks where the work runs now and reports the chosen St
     screen.getByRole('dialog', { name: 'Where this work runs' }),
   ).toBeTruthy();
   const here = screen.getByRole('button', { name: /kontour/ });
-  const there = screen.getByRole('button', { name: /brian-media/ });
+  const there = screen.getByRole('button', { name: /attic-media/ });
   expect(here.getAttribute('aria-current')).toBe('true');
   expect(there.getAttribute('aria-current')).toBeNull();
   fireEvent.click(there);
   expect(onChoose).toHaveBeenCalledWith(
-    expect.objectContaining({ id: 'env-brian-media' }),
+    expect.objectContaining({ id: 'env-attic-media' }),
   );
 });
 
@@ -483,6 +568,15 @@ describe('the start menus wire the Station choice to the start', () => {
     return { agent, start, setMenu, trigger };
   }
 
+  test('a failed SSH read withholds paired choices until their route can be verified', () => {
+    reads.ssh = { isSuccess: false, isError: true, data: [] };
+    renderMenus();
+    expect(screen.queryByRole('button', { name: /attic-media/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retries.ssh).toHaveBeenCalledOnce();
+    expect(retries.peers).toHaveBeenCalledOnce();
+  });
+
   test('failed Station discovery states the access/version remedy and retries the owning reads', () => {
     renderMenus(undefined, true);
     expect(screen.getByText('Couldn’t list other Stations')).toBeTruthy();
@@ -496,29 +590,25 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(retries.peers).toHaveBeenCalledOnce();
   });
 
-  test('choosing another Station sets it for this start and continues to its engine and model', () => {
-    const { agent, start, setMenu, trigger } = renderMenus();
-    fireEvent.click(screen.getByRole('button', { name: /brian-media/ }));
+  test('choosing another Station closes the menu without opening the model list', () => {
+    const { agent, start, setMenu } = renderMenus();
+    fireEvent.click(screen.getByRole('button', { name: /attic-media/ }));
     expect(start.setExecutionEnvironment).toHaveBeenCalledWith(
       agent,
-      'env-brian-media',
+      'env-attic-media',
     );
-    expect(setMenu).toHaveBeenCalledWith({
-      kind: 'model',
-      trigger,
-      agentSlug: 'reviewer',
-    });
+    expect(setMenu).toHaveBeenCalledExactlyOnceWith(null);
   });
 
   test('re-choosing where it already runs changes nothing and closes', () => {
-    const { start, setMenu } = renderMenus('env-brian-media');
-    fireEvent.click(screen.getByRole('button', { name: /brian-media/ }));
+    const { start, setMenu } = renderMenus('env-attic-media');
+    fireEvent.click(screen.getByRole('button', { name: /attic-media/ }));
     expect(start.setExecutionEnvironment).not.toHaveBeenCalled();
     expect(setMenu).toHaveBeenCalledWith(null);
   });
 
   test('choosing This Station back sets it and closes', () => {
-    const { agent, start, setMenu } = renderMenus('env-brian-media');
+    const { agent, start, setMenu } = renderMenus('env-attic-media');
     fireEvent.click(screen.getByRole('button', { name: /kontour/ }));
     expect(start.setExecutionEnvironment).toHaveBeenCalledWith(
       agent,
@@ -551,7 +641,7 @@ describe('the start menus wire the Station choice to the start', () => {
     const { start, setMenu } = renderMenus(undefined, false, [
       { ...PAIRED, readiness: { status: 'recovering', checkedAt: 1 } },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(within(row).getByText('Recovering')).toBeTruthy();
     const reason = screen.getByText('server down or restarting');
@@ -573,7 +663,7 @@ describe('the start menus wire the Station choice to the start', () => {
     renderMenus(undefined, false, [
       { ...PAIRED, readiness: { status: 'online', checkedAt: 1 } },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect(within(row).getByText('Checking…')).toBeTruthy();
     expect(within(row).queryByText('Online')).toBeNull();
   });
@@ -589,7 +679,7 @@ describe('the start menus wire the Station choice to the start', () => {
         },
       },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect((row as HTMLButtonElement).disabled).toBe(true);
     expect(within(row).getByText('Identity changed')).toBeTruthy();
     expect(
@@ -602,23 +692,23 @@ describe('the start menus wire the Station choice to the start', () => {
       { ...PAIRED, readiness: { status: 'online', checkedAt: Date.now() } },
       { ...PAIRED, environmentId: 'env-old', label: 'old-host' },
     ]);
-    const online = screen.getByRole('button', { name: /brian-media/ });
+    const online = screen.getByRole('button', { name: /attic-media/ });
     const unknown = screen.getByRole('button', { name: /old-host/ });
     expect(within(online).getByText('Online')).toBeTruthy();
     expect(within(unknown).queryByText('Online')).toBeNull();
     expect(within(unknown).getByText('Not checked')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Manage fleet' })).toBeNull();
-    for (const name of [/brian-media/, /old-host/])
+    for (const name of [/attic-media/, /old-host/])
       expect(
         (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,
       ).toBe(false);
   });
 
   test('an unreachable paired Station that is the current choice stays listed with its reason', () => {
-    const { setMenu } = renderMenus('env-brian-media', false, [
+    const { setMenu } = renderMenus('env-attic-media', false, [
       { ...PAIRED, readiness: { status: 'unreachable', checkedAt: 1 } },
     ]);
-    const row = screen.getByRole('button', { name: /brian-media/ });
+    const row = screen.getByRole('button', { name: /attic-media/ });
     expect(row.getAttribute('aria-current')).toBe('true');
     expect(screen.getByText('Unreachable')).toBeTruthy();
     // Re-choosing the current choice only closes, as before.
@@ -626,28 +716,34 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(setMenu).toHaveBeenCalledWith(null);
   });
 
-  test('an SSH Station whose last connection failed stays choosable, saying it reconnects', () => {
-    reads.ssh = {
-      isSuccess: true,
-      isError: false,
-      data: [
-        {
-          ...sshEnvironment('/srv/project'),
-          state: { phase: 'error', reason: 'timeout', action: 'Retry' },
-        },
-      ],
-    };
-    const { start } = renderMenus(undefined, false, []);
-    const row = screen.getByRole('button', { name: /build-box/ });
-    // Its error phase lasts until something reconnects it, and launching
-    // work there does: greying it out would leave no way to choose it.
-    expect((row as HTMLButtonElement).disabled).toBe(false);
-    expect(within(row).getByText('SSH')).toBeTruthy();
-    expect(
-      screen.getByText('Disconnected · reconnects when used'),
-    ).toBeTruthy();
-    expect(row.getAttribute('aria-describedby')).toBeTruthy();
-    fireEvent.click(row);
-    expect(start.setExecutionEnvironment).toHaveBeenCalled();
-  });
+  test.each([
+    { phase: 'error', reason: 'timeout', action: 'Retry' },
+    { phase: 'disconnected', reason: 'stopped' },
+    { phase: 'disconnected', reason: 'transport-error' },
+    { phase: 'disconnected', reason: 'remote-closed' },
+    { phase: 'idle' },
+  ])(
+    'a verified SSH Station explains automatic reconnect after $phase ($reason)',
+    (state) => {
+      reads.ssh = {
+        isSuccess: true,
+        isError: false,
+        data: [{ ...sshEnvironment('/srv/project'), state }],
+      };
+      const { start, agent } = renderMenus(undefined, false, []);
+      const row = screen.getByRole('button', { name: /build-box/ });
+      expect(row.hasAttribute('disabled')).toBe(false);
+      expect(within(row).getByText('SSH')).toBeTruthy();
+      const notice = within(row).getByText(
+        'Disconnected · reconnects when used',
+      );
+      expect(notice.id).toBeTruthy();
+      expect(row.getAttribute('aria-describedby')).toBe(notice.id);
+      fireEvent.click(row);
+      expect(start.setExecutionEnvironment).toHaveBeenCalledExactlyOnceWith(
+        agent,
+        'env-build-box',
+      );
+    },
+  );
 });

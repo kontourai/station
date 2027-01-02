@@ -3,8 +3,9 @@ import {
   useModelPickerCatalogQuery,
 } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { useDockProject } from '../../workspace-panes/useDockProject';
@@ -18,6 +19,7 @@ interface PendingStart {
   connectionId: string;
   context: string;
   engineName: string;
+  isCurrent: () => boolean;
 }
 
 /**
@@ -33,7 +35,9 @@ interface PendingStart {
  * it rather than opening New chat on "no longer available".
  */
 export function useStartChatWithEngine() {
-  const materialize = useMaterializeEngineAgentMutation();
+  const requestScope = useHostRequestAuthorityScope();
+  const materialize = useMaterializeEngineAgentMutation({ requestScope });
+  const inFlight = useRef<typeof requestScope>(undefined);
   const queryClient = useQueryClient();
   const agents = useAgents();
   // New chat lists an Agent only once both its own row and its engine's
@@ -43,77 +47,109 @@ export function useStartChatWithEngine() {
   };
   const pickerConnections = pickerCatalog?.agentConnections;
   const { projectSlug } = useDockProject();
-  const [pending, setPending] = useState(false);
-  const [waiting, setWaiting] = useState<PendingStart | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState<{
+    authorityKey?: string;
+    pending?: boolean;
+    waiting?: PendingStart;
+    notice?: string;
+  }>({});
+  const authorityKey = requestScope?.authorityKey;
+  const active = attempt.authorityKey === authorityKey ? attempt : undefined;
+  const waiting = active?.waiting;
+  const pending = !!active?.pending;
+  const notice = active?.notice ?? null;
+
+  const ready =
+    waiting &&
+    agents.some((agent) => agent.slug === waiting.slug) &&
+    pickerConnections?.some(
+      (connection) => connection.id === waiting.connectionId,
+    );
 
   useEffect(() => {
     if (!waiting) return;
-    if (!agents.some((agent) => agent.slug === waiting.slug)) return;
-    if (
-      !pickerConnections?.some(
-        (connection) => connection.id === waiting.connectionId,
-      )
-    )
-      return;
-    setWaiting(null);
-    setPending(false);
-    // After this commit, not inside it: the dock re-registers its listener
-    // in the same effect pass when the Agent list changes, so a dispatch
-    // from here could land while no dock is listening.
-    // Not cleared on re-render: clearing `waiting` below re-runs this effect.
-    setTimeout(() => {
-      const claimed = dispatchNewChatIntent({
-        selection: { context: waiting.context, agentSlug: waiting.slug },
-      });
-      if (!claimed)
-        setNotice(`Open Chat to start a chat with ${waiting.engineName}.`);
-    }, 0);
-  }, [agents, pickerConnections, waiting]);
-
-  useEffect(() => {
-    if (!waiting) return;
-    // Re-read both while waiting: a read right after the write can still
-    // predate the Agent's activation.
+    const finish = (notice?: string) => {
+      inFlight.current = undefined;
+      setAttempt({ authorityKey, notice });
+    };
+    if (ready) {
+      // The dock registers its new listener in the same effect pass.
+      const dispatch = setTimeout(() => {
+        if (!waiting.isCurrent()) return finish();
+        const claimed = dispatchNewChatIntent({
+          selection: { context: waiting.context, agentSlug: waiting.slug },
+        });
+        finish(
+          claimed
+            ? undefined
+            : `Open Chat to start a chat with ${waiting.engineName}.`,
+        );
+      }, 0);
+      return () => clearTimeout(dispatch);
+    }
     const refresh = setInterval(() => {
+      if (!waiting.isCurrent()) return;
       void queryClient.invalidateQueries({ queryKey: ['agents'] });
       void queryClient.invalidateQueries({
         queryKey: ['model-picker-catalog'],
       });
     }, 1_500);
     const timer = setTimeout(() => {
-      setWaiting(null);
-      setPending(false);
-      setNotice(`${waiting.engineName}'s Agent is still starting.`);
+      finish(
+        waiting.isCurrent()
+          ? `${waiting.engineName}'s Agent is still starting.`
+          : undefined,
+      );
     }, START_CHAT_AGENT_WAIT_MS);
     return () => {
       clearInterval(refresh);
       clearTimeout(timer);
     };
-  }, [waiting, queryClient]);
+  }, [waiting, ready, queryClient, authorityKey]);
 
   const start = async (connectionId: string, engineName: string) => {
-    if (pending) return;
-    setPending(true);
-    setNotice(null);
+    if (inFlight.current?.isCurrent()) return;
+    if (!requestScope?.isCurrent()) {
+      setAttempt({
+        authorityKey,
+        notice: 'Your access changed. Reopen this engine.',
+      });
+      return;
+    }
+    inFlight.current = requestScope;
+    setAttempt({ authorityKey, pending: true });
     try {
       const { data } = await materialize.mutateAsync(connectionId);
+      if (!requestScope.isCurrent()) {
+        if (inFlight.current === requestScope) {
+          inFlight.current = undefined;
+          setAttempt({});
+        }
+        return;
+      }
       const agent = data as { slug?: string; project?: string };
       if (!agent.slug) throw new Error('Station did not name its Agent.');
-      setWaiting({
-        slug: agent.slug,
-        connectionId,
-        // An Agent owned by a Project only runs in it.
-        context: agent.project ?? projectSlug ?? GLOBAL_CONTEXT,
-        engineName,
+      setAttempt({
+        authorityKey,
+        pending: true,
+        waiting: {
+          slug: agent.slug,
+          connectionId,
+          // An Agent owned by a Project only runs in it.
+          context: agent.project ?? projectSlug ?? GLOBAL_CONTEXT,
+          engineName,
+          isCurrent: requestScope.isCurrent,
+        },
       });
     } catch (error) {
-      setPending(false);
-      setNotice(
-        `Could not start a chat with ${engineName}: ${userFacingErrorMessage(
-          error,
-        )}`,
-      );
+      if (inFlight.current !== requestScope) return;
+      inFlight.current = undefined;
+      setAttempt({
+        authorityKey,
+        notice: requestScope.isCurrent()
+          ? `Could not start a chat with ${engineName}: ${userFacingErrorMessage(error)}`
+          : undefined,
+      });
     }
   };
 

@@ -10,7 +10,7 @@ import { agentVoiceKey, useTTS } from '../../hooks/useTTS';
 
 export function VoicePreferences() {
   const { settings, update } = useFeatureSettings();
-  const { activeTTS, activeSTT, connectionId } = useVoiceProviderContext();
+  const { activeTTS, connectionId } = useVoiceProviderContext();
   const [agent, setAgent] = useState('');
   const agents = useAgents();
   const tts = useTTS(agent);
@@ -98,12 +98,6 @@ export function VoicePreferences() {
           </label>
         </>
       )}
-      <p className="form-help">
-        {activeSTT?.id === 'station-local'
-          ? 'Recordings go to this Station for English transcription.'
-          : 'Your speech service may process audio online.'}{' '}
-        Playback can send reply text to the selected service.
-      </p>
       {tts.errorMessage && <p role="status">{tts.errorMessage}</p>}
       <ActionRow
         primaryFirst

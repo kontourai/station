@@ -10,11 +10,13 @@ import {
 } from '@kontourai/station-contracts';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
+import { isOperatorSessionLeaf } from '../../services/identity/operator-sessions.js';
 import {
   assertRuntimeHttpRouteCoverage,
   credentialAuthorizedForScope,
   EXTERNAL_SURFACE_CAPABILITY_TABLE,
   findUnclassifiedRuntimeHttpRoutes,
+  isDeviceAccessManagementLeaf,
   isLeafScopeDeclared,
   matchPairingScopeRule,
   PAIRING_SCOPE_CATCH_ALL_MOUNT_EXCEPTIONS,
@@ -30,6 +32,27 @@ import {
 } from './pairing-route-leaf-scan.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+test.each([
+  ['/api/pairing/devices/phone/owner', true],
+  ['/api/pairing/logins/owner', true],
+  ['/api/pairing/logins/remove', true],
+  ['/api/pairing/people/human%3Alocal%3Aoperator/tokens/one/keep', false],
+] as const)('owner answer admission for POST %s', (path, deviceAnswer) => {
+  const route = { method: 'POST', path };
+  expect(requiredPairingScope(route.method, path)).toBe('access:manage');
+  expect(isOperatorSessionLeaf(route.method, path)).toBe(true);
+  expect(isDeviceAccessManagementLeaf(route)).toBe(deviceAnswer);
+  expect(
+    pairingScopeSatisfiesHttpRoute('access:devices', 'access:manage', route),
+  ).toBe(deviceAnswer);
+  // With no granted scope, only the verified-home owner-answer exception can match.
+  expect(
+    pairingScopeSatisfiesHttpRoute('', 'access:manage', route, false, true),
+  ).toBe(deviceAnswer);
+  expect(isOperatorSessionLeaf('GET', path)).toBe(false);
+  expect(isOperatorSessionLeaf('POST', `${path}/extra`)).toBe(false);
+});
 
 test.each([
   ['POST', 'archive-preparations'],
@@ -215,16 +238,14 @@ function scanMountedRouteBases(): string[] {
 test.each([
   ['GET', '/acp/setup', 'orchestration:read'],
   ['GET', '/acp/registry/antigravity/install-terminal', 'orchestration:read'],
-  [
-    'POST',
-    '/acp/registry/antigravity/install-terminal',
-    'orchestration:operate',
-  ],
-  [
-    'DELETE',
-    '/acp/registry/antigravity/install-terminal',
-    'orchestration:operate',
-  ],
+  ['GET', '/acp/installation', 'orchestration:read'],
+  ['POST', '/acp/installation', 'orchestration:operate'],
+  ['DELETE', '/acp/installation', 'orchestration:operate'],
+  ['POST', '/acp/installation/check', 'orchestration:operate'],
+  ['POST', '/acp/installation/clear', 'orchestration:operate'],
+  ['GET', '/api/github-tool', 'orchestration:read'],
+  ['POST', '/api/github-tool', 'orchestration:operate'],
+  ['DELETE', '/api/github-tool', 'orchestration:operate'],
   ['GET', '/acp/connections/antigravity/station-tools', 'orchestration:read'],
   [
     'POST',
@@ -1157,6 +1178,31 @@ describe('pairing-route-scopes: leaf-level coverage (station#1131)', () => {
       (leaf) => !isLeafScopeDeclared(leaf.method, leaf.path),
     );
     expect(undeclared.map(describeUndeclaredLeaf)).toEqual([]);
+  });
+
+  test('deleting a chat needs the right that writing in one does, so a device that may only look never can', () => {
+    const writing = requiredPairingScope('POST', '/api/orchestration/chat');
+    expect(writing).toBe('orchestration:operate');
+    for (const [method, path] of [
+      // One chat, and all copied ones.
+      ['POST', '/api/orchestration/commands'],
+      ['DELETE', '/api/orchestration/copied-chats'],
+    ] as const) {
+      const needed = requiredPairingScope(method, path);
+      expect(needed, `${method} ${path}`).toBe(writing);
+      expect(
+        pairingScopeSatisfiesHttpRoute('orchestration:read', needed!, {
+          method,
+          path,
+        }),
+      ).toBe(false);
+    }
+    // What a delete would do, which writes nothing.
+    for (const path of [
+      '/api/orchestration/copied-chats',
+      '/api/orchestration/conversations/chat-1/deletion',
+    ])
+      expect(requiredPairingScope('GET', path)).toBe('orchestration:read');
   });
 
   test('AC2: the seeded allowlist has no stale entry the live scan no longer discovers', () => {
@@ -2498,6 +2544,41 @@ test('Task write-back log is a declared Task read', () => {
   expect(requiredPairingScope('GET', '/api/tasks/task-a/write-back')).toBe(
     'orchestration:read',
   );
+});
+
+test('who changed a Task is read like the Task, and a read-only device removes no text', () => {
+  const read = { method: 'GET', path: '/api/tasks/task-a/history' };
+  const remove = {
+    method: 'POST',
+    path: '/api/tasks/task-a/history/change-1/remove-texts',
+  };
+  expect(isLeafScopeDeclared('GET', '/api/tasks/:taskId/history')).toBe(true);
+  expect(
+    isLeafScopeDeclared(
+      'POST',
+      '/api/tasks/:taskId/history/:changeId/remove-texts',
+    ),
+  ).toBe(true);
+  expect(requiredPairingScope(read.method, read.path)).toBe(
+    requiredPairingScope('GET', '/api/tasks/task-a'),
+  );
+  expect(requiredPairingScope(remove.method, remove.path)).toBe(
+    'orchestration:operate',
+  );
+  const passes = (
+    preset: Parameters<typeof pairingScopePresetString>[0],
+    route: typeof read,
+  ) =>
+    pairingScopeSatisfiesHttpRoute(
+      pairingScopePresetString(preset),
+      requiredPairingScope(route.method, route.path)!,
+      route,
+    );
+  // Another Station that only borrows a model reads no Task's history.
+  expect(passes('inference', read)).toBe(false);
+  expect(passes('read-only', read)).toBe(true);
+  expect(passes('read-only', remove)).toBe(false);
+  expect(passes('standard', remove)).toBe(true);
 });
 
 test('Task capture and review comments require operate scope; capture reads use read scope', () => {

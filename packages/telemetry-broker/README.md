@@ -422,6 +422,7 @@ The sender build needs the managed dependencies already installed in that lane.
 
 The runner boots a real built Station twice in an isolated home and instance.
 It stops the first process before moving its generated accumulator to yesterday
+and the start of sharing to the day before that
 and marking that prior build's channel unavailable (`unknown`). The next real
 sender serializes it; invalid build version maps to `custom`, while distribution
 and layouts retain `unknown`. A loopback relay captures exact request/response

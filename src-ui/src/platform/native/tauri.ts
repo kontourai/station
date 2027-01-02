@@ -10,6 +10,7 @@ import type {
   BundledServerPhase,
   BundledServerStatus,
   HapticFeedbackKind,
+  NativeAgentActivityAlertToken,
   NativeAgentActivityLaunchRoute,
   NativeAgentActivityPhoneStatus,
   NativeAgentActivityPushToken,
@@ -701,6 +702,20 @@ function parseAgentActivityPushToken(
   return null;
 }
 
+function parseAgentActivityAlertToken(
+  value: unknown,
+): NativeAgentActivityAlertToken | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { state, token, apnsEnvironment } = value as Record<string, unknown>;
+  if (state === 'unconfigured' || state === 'denied') return { state };
+  return state === 'available' &&
+    typeof token === 'string' &&
+    token.length > 0 &&
+    isApnsEnvironment(apnsEnvironment)
+    ? { state, token, apnsEnvironment }
+    : null;
+}
+
 /**
  * The plugin's `take_launch_route` reply: `{ route: null }`, or a route of
  * non-empty strings. Only the shape is checked here; whether it may be
@@ -741,6 +756,9 @@ function parseAgentActivityLaunchRoute(
 export class TauriNativePlatformAdapter implements NativePlatformAdapter {
   readonly platform = 'tauri' as const;
   private capabilityReportReadFailed = false;
+  // The plugin retains its last URL across subscriptions. Remember only
+  // whether launch discovery is over, never an offer or its payload.
+  private pairingLaunchHandled = false;
   /** The compile target the host last reported; null until a report is read. */
   private reportedTarget: NativeCapabilityReport['platform'] | null = null;
   private capabilities = Object.fromEntries(
@@ -882,6 +900,7 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
     let unlisten: UnlistenFn | undefined;
     const emit = (urls: string[]) => {
       if (disposed) return;
+      this.pairingLaunchHandled = true;
       for (const url of urls) {
         try {
           if (new URL(url).hostname === 'open-browser') continue;
@@ -903,7 +922,11 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
         // Register the active listener first so a link cannot fall between
         // launch discovery and subscription. If launch discovery then fails,
         // the shared rejection path below tears this successful listener down.
-        return this.deepLinkBridge.getCurrent().then(emit);
+        if (this.pairingLaunchHandled) return;
+        return this.deepLinkBridge.getCurrent().then((urls) => {
+          // A deliberate open while the read was pending takes precedence.
+          if (!this.pairingLaunchHandled) emit(urls);
+        });
       })
       .catch((error) => {
         if (disposed) return;
@@ -1401,10 +1424,12 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       }
       return { status: 'ok', value: { status } };
     } catch (error) {
+      const { code, message } = readNativeCommandError(error);
       return {
         status: 'error',
         command: 'review-consent-natively',
-        message: errorMessage(error),
+        message: message.slice(0, 500),
+        ...(code ? { code } : {}),
       };
     }
   }
@@ -1427,6 +1452,17 @@ export class TauriNativePlatformAdapter implements NativePlatformAdapter {
       'push_token',
       undefined,
       parseAgentActivityPushToken,
+    );
+  }
+
+  async agentActivityAlertToken(): Promise<
+    NativeCommandResult<NativeAgentActivityAlertToken>
+  > {
+    return this.agentActivityCommand(
+      'agent-activity-alert-token',
+      'alert_token',
+      undefined,
+      parseAgentActivityAlertToken,
     );
   }
 

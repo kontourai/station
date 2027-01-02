@@ -184,6 +184,9 @@ vi.mock('../hooks/useActiveProject', () => ({
   useActiveProject: () => ({ projectSlug: undefined }),
 }));
 
+vi.mock('../hooks/useChatAgentCounts', () => ({
+  useChatAgentCounts: () => ({ running: 0, waiting: 0, finished: 0 }),
+}));
 vi.mock('../hooks/useBackgroundTasks', () => ({
   useChatBackgroundTasksLimited: () => false,
   useChatBackgroundTasksRunningCount: () => 0,
@@ -652,10 +655,9 @@ test('phone Chats Back returns to the existing list entry and Forward reopens it
 // The report: on a phone, Back to chats showed the list and then the Open
 // chat dialog over it. The bar's drag gesture answers a tap by clicking the
 // control, the list replaces the chat, and the browser sends the tap's own
-// click to what is under the finger by then: Search chats, which the list
-// draws in its own toolbar until its bar has loaded. jsdom sends no click of
-// its own, so this one is fired where Chromium sends it
-// (`phone-bar-tap-once.browser.test.tsx`).
+// click to what is under the finger by then. The list's tools come with its
+// bar and never stand in the list meanwhile, so that click meets none of them
+// (`phone-bar-tap-once.browser.test.tsx` has the real touch).
 test('a phone tap on Back to chats shows the Chats list and opens no dialog over it', async () => {
   // Nothing behind the chat, so Back replaces the entry in the same commit.
   mountExistingRouteChat({ mobile: true, listBehind: false });
@@ -665,20 +667,21 @@ test('a phone tap on Back to chats shows the Chats list and opens no dialog over
   await waitFor(() =>
     expect(document.querySelector('.mobile-inbox')).not.toBeNull(),
   );
-  const searchChats = () =>
-    screen.getByRole('button', { name: 'Search chats' });
 
   fireEvent.pointerDown(back, { pointerId: 1, clientY: 80 });
   fireEvent.pointerUp(window, { pointerId: 1, clientY: 80 });
   expect(window.location.pathname).toBe('/chats');
-  fireEvent.click(searchChats(), { detail: 1 });
+  expect(screen.queryByRole('button', { name: 'Search chats' })).toBeNull();
 
-  expect(searchChats().getAttribute('aria-expanded')).toBe('false');
+  const searchChats = await screen.findByRole('button', {
+    name: 'Search chats',
+  });
+  expect(searchChats.getAttribute('aria-expanded')).toBe('false');
   expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
 
   // The person's own tap on Search chats is what opens that dialog.
-  fireEvent.pointerDown(searchChats(), { pointerId: 2, clientY: 80 });
-  fireEvent.click(searchChats(), { detail: 1 });
+  fireEvent.pointerDown(searchChats, { pointerId: 2, clientY: 80 });
+  fireEvent.click(searchChats, { detail: 1 });
   expect(await screen.findByRole('dialog', { name: 'Open chat' })).toBeTruthy();
 });
 
@@ -687,21 +690,20 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
   await act(async () => {
     await vi.dynamicImportSettled();
   });
-  expect(screen.queryByRole('combobox', { name: 'Chat inspector' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: /^Chat inspector, / }),
+  ).toBeNull();
   const list = await screen.findByRole('complementary', { name: 'Chats' });
   const workspace = list.closest('.chat-dock__workspace');
   expect(workspace?.contains(screen.getByTestId('reader'))).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
   fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-  const picker = await screen.findByRole('combobox', {
-    name: 'Chat inspector',
-  });
   expect(
-    within(picker).getByRole('option', { name: 'Details', selected: true }),
+    await screen.findByRole('button', { name: 'Chat inspector, Details' }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Changes: 1 file' }));
   expect(
-    within(picker).getByRole('option', { name: 'Changes (1)', selected: true }),
+    screen.getByRole('button', { name: 'Chat inspector, Changes (1)' }),
   ).toBeTruthy();
 
   fetchConversationById.mockResolvedValue(null);
@@ -713,7 +715,7 @@ test('the Chats inspector opens Changes and clears the prior chip on a failed ro
 });
 
 test.each([false, true])(
-  'the Usage route selects the inspector section with Chat workspace %s',
+  'the Usage route opens this chat’s usage in the inspector with Chat workspace %s',
   async (chatWorkspace) => {
     mountExistingRouteChat({ chatWorkspace });
     if (chatWorkspace) {
@@ -721,25 +723,31 @@ test.each([false, true])(
         await vi.dynamicImportSettled();
       });
       expect(
-        screen.queryByRole('combobox', { name: 'Chat inspector' }),
+        screen.queryByRole('button', { name: /^Chat inspector, / }),
       ).toBeNull();
     } else {
       expect(
-        await screen.findByRole('option', { name: 'Details', selected: true }),
+        await screen.findByRole('button', { name: 'Chat inspector, Details' }),
       ).toBeTruthy();
     }
     act(() => navigationStore.navigate('/usage/conversation-original'));
-    const picker = within(
-      await screen.findByRole('combobox', { name: 'Chat inspector' }),
-    );
+    // With Chat workspace, Usage is a section of Details: the route opens
+    // Details with that section expanded. Without it, Usage is its own view.
+    // The inspector's views are a menu beside its close button, not tabs.
+    const view = chatWorkspace ? 'Details' : 'Usage';
     expect(
-      await picker.findByRole('option', { name: 'Usage', selected: true }),
+      await screen.findByRole('button', { name: `Chat inspector, ${view}` }),
     ).toBeTruthy();
-    expect(Boolean(picker.queryByRole('option', { name: 'Delegated' }))).toBe(
-      chatWorkspace,
-    );
-    const tab = within(screen.getByRole('region', { name: 'Usage' }));
-    expect(tab.getByText('1,200')).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'Usage' })).toBeNull();
+    const panel = await screen.findByRole('region', { name: view });
+    const usage = chatWorkspace
+      ? panel.querySelector<HTMLElement>(
+          '[data-chat-details-section="usage"] > .session-context-card__section-body',
+        )!
+      : panel;
+    expect(usage.hidden).toBe(false);
+    const tab = within(usage);
+    expect(await tab.findByText('1,200')).toBeTruthy();
     expect(tab.getByText('Tool calls').nextElementSibling?.textContent).toBe(
       '4',
     );
@@ -792,17 +800,20 @@ test.each([false, true])(
         name: /^Show chats\b/,
       });
       expect(
-        screen.queryByRole('button', { name: 'Chat settings' }),
+        screen.queryByRole('button', { name: 'Open chat details' }),
       ).toBeNull();
       expect(chats.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(chats);
       expect(chats.getAttribute('aria-expanded')).toBe('true');
     } else {
+      // The classic bar is known by its More dock actions menu. With no chat
+      // open there is nothing for Details to describe, so its gear is absent.
       expect(
-        await screen.findByRole('button', {
-          name: 'Chat settings',
-        }),
+        await screen.findByRole('button', { name: /^More dock actions/ }),
       ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Open chat details' }),
+      ).toBeNull();
       expect(screen.queryByRole('button', { name: 'More' })).toBeNull();
     }
   },
@@ -875,8 +886,11 @@ test('a built-in Chat render error in the hydrated dock offers kernel recovery a
   }
 });
 
+// The connection quota route serves account usage at the read tier (lane O,
+// SS-O1): Details reads account limits only through the scoped account-usage
+// route, so the quota snapshot below must never be read or shown.
 test.each([10080, 300])(
-  'Details shows a limit only for a weekly account window (%s minutes)',
+  'Details never reads the connection quota for account limits (%s minutes)',
   async (windowDurationMins) => {
     accountRead.scope = {
       apiBase: 'http://test.local',
@@ -913,13 +927,19 @@ test.each([10080, 300])(
     // The chat header loads lazily.
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
-    const usage = within(await screen.findByRole('region', { name: 'Usage' }));
+    const region = await screen.findByRole('region', { name: 'Usage' });
+    // Details opens short; Usage is unfolded to show the account's limits.
+    const toggle = within(region).getByRole('button', { name: 'Usage' });
+    if (toggle.getAttribute('aria-expanded') === 'false')
+      fireEvent.click(toggle);
+    const usage = within(region);
     await waitFor(() =>
       expect(usage.queryByText('Loading engine account')).toBeNull(),
     );
-    expect(accountRead.quotaReads).toBe(1);
+    // The account block loads with Usage; its one read lands after that.
+    await waitFor(() => expect(accountRead.quotaReads).toBe(1));
     if (windowDurationMins === 10080) {
-      expect(usage.getByText('62% week left')).toBeTruthy();
+      expect(usage.getByText('62% left')).toBeTruthy();
     } else {
       expect(usage.queryByText('Weekly limit')).toBeNull();
     }

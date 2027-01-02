@@ -1,6 +1,5 @@
 import { BUILTIN_REVIEW_LAYOUT } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
-import { lazy } from 'react';
 import { InlineLink } from '../components/InlineLink';
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { useScopedProjectPageViewQuery } from '../contexts/ProjectsContext';
@@ -13,39 +12,34 @@ import {
 } from '../views/project-page/ProjectLoadState';
 import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneHostActions';
 import '../views/ProjectPage.css';
+import { routeLazy } from './route-lazy';
 
-const ChatsRoute = lazy(() => import('./ChatsRoute'));
-const ProjectPage = lazy(() =>
-  import('../views/ProjectPage').then(({ ProjectPage }) => ({
-    default: ProjectPage,
-  })),
-);
-const ProjectAdminRoute = lazy(() =>
+const ProjectAdminRoute = routeLazy(() =>
   import('./ProjectAdminRoute').then(({ ProjectAdminRoute }) => ({
     default: ProjectAdminRoute,
   })),
 );
-const ProjectLayoutRenderer = lazy(() =>
+const ProjectLayoutRenderer = routeLazy(() =>
   import('./ProjectLayoutRenderer').then(({ ProjectLayoutRenderer }) => ({
     default: ProjectLayoutRenderer,
   })),
 );
-const WorkspacePaneRouteView = lazy(() =>
+const WorkspacePaneRouteView = routeLazy(() =>
   import('../workspace-panes/WorkspacePaneRouteView').then(
     ({ WorkspacePaneRouteView }) => ({ default: WorkspacePaneRouteView }),
   ),
 );
-const ProjectFlowConsoleView = lazy(() =>
+const ProjectFlowConsoleView = routeLazy(() =>
   import('../views/ProjectFlowConsoleView').then(
     ({ ProjectFlowConsoleView }) => ({ default: ProjectFlowConsoleView }),
   ),
 );
-const ConsoleBoardView = lazy(() =>
+const ConsoleBoardView = routeLazy(() =>
   import('../views/ConsoleBoardView').then(({ ConsoleBoardView }) => ({
     default: ConsoleBoardView,
   })),
 );
-const ReviewLayout = lazy(() =>
+const ReviewLayout = routeLazy(() =>
   import('../components/review/ReviewLayout').then(({ ReviewLayout }) => ({
     default: ReviewLayout,
   })),
@@ -55,9 +49,6 @@ export type WorkspaceProjectView = Extract<
   NavigationView,
   {
     type:
-      | 'chats'
-      | 'project'
-      | 'project-files'
       | 'project-edit'
       | 'layout'
       | 'workspace-pane'
@@ -73,29 +64,6 @@ export function WorkspaceProjectRoute({
   route: WorkspaceProjectView;
   onReturnToOutlet?: () => void;
 }) {
-  if (route.type === 'chats')
-    return <ChatsRoute chatId={route.chatId ?? null} usage={route.usage} />;
-  if (route.type === 'project' || route.type === 'project-files') {
-    return (
-      <ProjectPage
-        slug={route.slug}
-        page={route.type === 'project-files' ? 'files' : 'overview'}
-      />
-    );
-  }
-  return <ProjectSubpage route={route} onReturnToOutlet={onReturnToOutlet} />;
-}
-
-function ProjectSubpage({
-  route,
-  onReturnToOutlet,
-}: {
-  route: Exclude<
-    WorkspaceProjectView,
-    { type: 'chats' | 'project' | 'project-files' }
-  >;
-  onReturnToOutlet?: () => void;
-}) {
   const slug = 'slug' in route ? route.slug : route.projectSlug;
   const query = useScopedProjectPageViewQuery(slug);
   const selectedNativeRelay = useSelectedNativeRelay();
@@ -106,7 +74,7 @@ function ProjectSubpage({
     query.isPending ||
     !query.data
   ) {
-    return <ProjectLoadState query={query} />;
+    return <ProjectLoadState slug={slug} query={query} />;
   }
   if (query.isMemberProject) {
     return (

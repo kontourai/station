@@ -1,0 +1,11 @@
+{
+  "revision": "bf569e85e8ea0a93e7563b78b68ff69b4f70981c",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"One test now waits for the chat list itself (not Home behind it) to show \"Working\" before it freezes the page's clock. What the composer spec covers is as listed.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"One test now waits for the chat list itself (not Home behind it) to show \"Working\" before it freezes the page's clock. Nothing this page says about pictures depends on it.","inputs":["docs/guides/visual-assistance.md","tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"One test now waits for the chat list itself (not Home behind it) to show \"Working\" before it freezes the page's clock. The passages on drafts and switching chats still match what it checks.","inputs":["docs/user/getting-started.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

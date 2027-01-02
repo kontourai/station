@@ -68,6 +68,42 @@ describe('plugin-public-server helpers', () => {
     );
   });
 
+  test('gives up on a server module that never finishes loading', async () => {
+    const pluginsDir = join(makeTempDir('station-plugin-server-'), 'plugins');
+    const pluginDir = join(pluginsDir, 'demo-plugin');
+    mkdirSync(pluginDir, { recursive: true });
+    const manifest = {
+      name: 'demo-plugin',
+      version: '1.0.0',
+      serverModule: 'server.mjs',
+    };
+    writeFileSync(join(pluginDir, 'plugin.json'), JSON.stringify(manifest));
+    writeFileSync(
+      join(pluginDir, 'server.mjs'),
+      `globalThis.__stationHangingServerModule();
+      await new Promise(() => {});
+      export function register() {}`,
+    );
+    const globals = globalThis as Record<string, unknown>;
+    const started = new Promise<void>((resolve) => {
+      globals.__stationHangingServerModule = resolve;
+    });
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const loading = expect(
+        loadPluginPublicServerModule(pluginsDir, 'demo-plugin', manifest, {
+          warn: vi.fn(),
+        } as any),
+      ).rejects.toThrow('did not finish loading within 15 seconds');
+      await started;
+      await vi.advanceTimersByTimeAsync(15_000);
+      await loading;
+    } finally {
+      vi.useRealTimers();
+      delete globals.__stationHangingServerModule;
+    }
+  });
+
   test('rejects server modules that escape the plugin root', async () => {
     const root = mkdtempSync(join(tmpdir(), 'station-plugin-server-'));
     cleanupDirs.push(root);

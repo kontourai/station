@@ -3,20 +3,22 @@ import { CheckboxGlyph } from './Checkbox';
 import './DecisionChoices.css';
 
 /** Native choices inside the caller's labelled fieldset. The caller owns the answer and submission. */
-export function DecisionChoices({
+export function DecisionChoices<T extends string>({
   name,
   options,
   multiple = false,
+  disabled,
   selected,
   onChoose,
   firstInputRef,
   invalid,
 }: {
   name: string;
-  options: readonly { value: string; label: string; description?: string }[];
+  options: readonly { value: T; label: string; description?: string }[];
   multiple?: boolean;
-  selected: (value: string) => boolean;
-  onChoose: (value: string) => void;
+  disabled?: boolean;
+  selected: (value: T) => boolean;
+  onChoose: (value: T) => void;
   firstInputRef?: Ref<HTMLInputElement>;
   invalid?: boolean;
 }) {
@@ -31,6 +33,7 @@ export function DecisionChoices({
               type={multiple ? 'checkbox' : 'radio'}
               name={name}
               checked={checked}
+              disabled={disabled}
               aria-invalid={invalid}
               onChange={() => onChoose(option.value)}
             />

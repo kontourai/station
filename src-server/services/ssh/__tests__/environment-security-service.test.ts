@@ -82,6 +82,7 @@ interface EnvironmentSecurityServiceConstructor {
     staleLockAgeMs?: number;
     isProcessAlive?: (pid: number) => boolean;
     hostIdentity?: string;
+    soleStation?: boolean;
   }): EnvironmentSecurityServiceInstance;
 }
 
@@ -904,7 +905,7 @@ describe('EnvironmentSecurityService', () => {
     const initial = await new EnvironmentSecurityService({
       homeDir,
     }).initialize();
-    const lockPath = writeLock(homeDir, { pid: process.pid });
+    const lockPath = writeLock(homeDir, { pid: process.ppid });
     const originalLock = readFileSync(lockPath, 'utf8');
 
     await expect(
@@ -927,6 +928,86 @@ describe('EnvironmentSecurityService', () => {
         ),
       ),
     ).toEqual(initial);
+  });
+
+  test('recovers a lock left by a former process that had this one’s pid', async () => {
+    const homeDir = makeHome();
+    const EnvironmentSecurityService = await loadEnvironmentSecurityService();
+    const initial = await new EnvironmentSecurityService({
+      homeDir,
+    }).initialize();
+    const lockPath = writeLock(homeDir, { pid: process.pid });
+
+    const recovered = await new EnvironmentSecurityService({
+      homeDir,
+      staleLockAgeMs: 1,
+      hostIdentity: 'test-host',
+    }).initialize();
+
+    expect(recovered).toEqual(initial);
+    expect(() => statSync(lockPath)).toThrow();
+  });
+
+  test.each([
+    ['another container', { host: 'former-container' }],
+    ['a process number that is used again', { pid: process.ppid }],
+    ['nobody it names', undefined],
+  ])(
+    'the running Station clears a leftover lock of %s; a command on the same home does not',
+    async (_, owner) => {
+      const homeDir = makeHome();
+      const EnvironmentSecurityService = await loadEnvironmentSecurityService();
+      const initial = await new EnvironmentSecurityService({
+        homeDir,
+      }).initialize();
+      const lockPath = writeLock(homeDir, owner);
+      if (!owner) writeFileSync(lockPath, '', { mode: 0o600 });
+      const options = {
+        homeDir,
+        hostIdentity: 'test-host',
+        staleLockAgeMs: 30,
+      };
+      // What else lies there stays, however much it looks like a lock.
+      for (const name of ['.environment.lock.mine', 'other.lock', 'notes.txt'])
+        writeFileSync(join(homeDir, 'security', name), name, { mode: 0o600 });
+      const files = () => readdirSync(join(homeDir, 'security')).sort();
+      const before = files();
+      await expect(
+        new EnvironmentSecurityService({
+          ...options,
+          lockTimeoutMs: 60,
+        }).initialize(),
+      ).rejects.toThrow(/lock/i);
+      expect(existsSync(lockPath)).toBe(true);
+
+      expect(
+        await new EnvironmentSecurityService({
+          ...options,
+          soleStation: true,
+        }).initialize(),
+      ).toEqual(initial);
+      expect(files()).toEqual(
+        before.filter((name) => name !== '.environment.lock'),
+      );
+    },
+  );
+
+  test('the running Station waits for a command that holds the lock now', async () => {
+    const homeDir = makeHome();
+    const EnvironmentSecurityService = await loadEnvironmentSecurityService();
+    await new EnvironmentSecurityService({ homeDir }).initialize();
+    const lockPath = writeLock(homeDir, { host: 'a-command' });
+    let kept = true;
+    setTimeout(() => {
+      kept = existsSync(lockPath);
+      rmSync(lockPath, { force: true });
+    }, 150);
+    await new EnvironmentSecurityService({
+      homeDir,
+      soleStation: true,
+      staleLockAgeMs: 1_000,
+    }).initialize();
+    expect(kept).toBe(true);
   });
 
   test('rejects a symlink lock instead of following or stealing it', async () => {

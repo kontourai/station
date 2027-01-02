@@ -1,0 +1,57 @@
+{
+  "revision": "fc63e151a04f3ce730a7f789023fe15c44630025",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed Fleet placement and the checked Station list. The test now also checks system contrast while preserving keyboard selection and the unsent draft.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/FleetPlacement.browser.test.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked Claude cumulative receipt handling, missing price snapshots, explicit zero and mixed currencies. The guide explains the separate provider account and estimate sources.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the shared checkbox recipe against the existing high contrast tokens. It no longer introduces a page media rule. The responsive CSS check passed without a new exception.","inputs":["docs/guides/code-hygiene.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed provider address wrapping and connection actions. The new page layout rules select only the opt-in data table and leave those rows unchanged.","inputs":["docs/guides/connections.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the record list and selected detail against the narrow layout. Neither uses the new data table class, so the Knowledge navigation and indexing guidance are unchanged.","inputs":["docs/guides/knowledge.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the five-row breakdown, reported amounts, current plan attribution and optional estimates. Empty cost and cache columns collapse while measured zero stays visible. Receipts preserve the rate source.","inputs":["docs/guides/monitoring.md","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked first-use Project and Task choices. The page stylesheet adds only scoped data table rules and does not change the starter actions.","inputs":["docs/guides/starter-work.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Project, Task, provider, Inbox and Knowledge walkthroughs and sampled their dated media. These views do not opt into the new data table layout.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed named container layout and forced-colors behavior in the shared control recipe. The table retains column headers and displays cell labels in narrow panes. Checkbox semantics remain native.","inputs":["docs/patterns/frontend.md","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the scope of the smoke outcome and identifiers. The new table selectors do not match smoke results or change the conditions for recording a completed turn.","inputs":["docs/reference/agent-smoke-confidence.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the sharing and invitation steps. The responsive rules apply only inside the data table container and leave invitation focus and acceptance unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed first Project and Task navigation. The page data table selectors do not change the Overview or Plan layout or entry actions.","inputs":["docs/user/getting-started.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Reviewed the Knowledge Library record list and detail example. It uses its existing split panes, outside the added named table container.","inputs":["examples/knowledge-library/README.md","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The dated Project capture shows a Backlog card. The Board uses no page data table and the Task location is unchanged.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The saved Brief, checklist and blockers in the Plan capture are outside the new table layout. The example retains its original provenance.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The provider card and model list in this image use their own layout. The new table rules do not apply to those elements.","inputs":["docs/learn/media/connections-models.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the recorded Inbox request and its decision controls. They use no data table and the read-before-answering workflow is unchanged.","inputs":["docs/learn/media/inspect-request.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the recorded Inbox request and its decision controls. They use no data table and the read-before-answering workflow is unchanged.","inputs":["docs/learn/media/inspect-request.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Sampled the provider tour and checked its navigation steps. The provider list uses no data table and the recorded route remains applicable.","inputs":["docs/learn/media/connections-tour.webm","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The desktop record list and selected KnowledgeStoreProvider detail are outside the data table container. The recorded example still applies.","inputs":["docs/learn/media/repository-knowledge.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The narrow record list uses the existing Knowledge layout. The new container query only affects data tables, leaving this recorded selection path unchanged.","inputs":["docs/learn/media/repository-knowledge-narrow.png","src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"Inspected the older partial coverage capture. Its billing placeholders are historical. The guide explains current receipt and rate handling, and the latest narrow view was inspected separately.","inputs":["docs/learn/media/agent-efficiency-usage.png","src-ui/src/components/usage-stats/UsageRollupPanel.tsx"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"Checked updates-after-390-dark against the shared contrast change. The update preference is a switch, excluded from checkbox styling. The recorded release and actions remain unchanged.","inputs":["docs/learn/media/updates-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"Checked updates-after-1440-light against the shared contrast change. The update preference is a switch, excluded from checkbox styling. The recorded release and actions remain unchanged.","inputs":["docs/learn/media/updates-after-1440-light.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"Checked updates-history-after-390-dark against the shared contrast change. The update preference is a switch, excluded from checkbox styling. The recorded release and actions remain unchanged.","inputs":["docs/learn/media/updates-history-after-390-dark.png","src-ui/src/styles/control-recipes.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"Checked updates-notes-after-390-light against the shared contrast change. The update preference is a switch, excluded from checkbox styling. The recorded release and actions remain unchanged.","inputs":["docs/learn/media/updates-notes-after-390-light.png","src-ui/src/styles/control-recipes.css"]}
+  ]
+}

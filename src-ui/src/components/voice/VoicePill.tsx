@@ -1,5 +1,5 @@
 import { fetchVoicePort } from '@kontourai/station-sdk';
-import { useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useVoiceSession } from '../../hooks/useVoiceSession';
 import {
@@ -90,36 +90,70 @@ function getIcon(state: string) {
   }
 }
 
+interface VoiceClosed {
+  message: string;
+  /** The Station keeps trying to open its port, so this can end by itself. */
+  mayEnd: boolean;
+}
+
+/** How often a control that is closed for now asks whether it still is. */
+const RECHECK_MS = 15_000;
+
 /**
  * Why voice is closed from this page, when it is: a page on an address the
- * Station only has on its list of allowed addresses is told so by the
- * Station, and never offered a control that would fail without saying why.
+ * Station only has on its list of allowed addresses, or a Station whose voice
+ * port another program uses. The Station says which, so the control never
+ * fails without saying why. `check` asks again and answers whether it is open.
  */
-function useVoiceClosedReason(): string | null {
+function useVoiceClosed(): {
+  closed: VoiceClosed | null;
+  check: () => Promise<boolean>;
+} {
   const { apiBase } = useApiBase();
-  const [reason, setReason] = useState<string | null>(null);
-  useEffect(() => {
-    let current = true;
-    fetchVoicePort(apiBase).catch((error: unknown) => {
-      if (
-        current &&
-        (error as { code?: unknown } | null)?.code ===
-          'voice_unavailable_from_address'
-      )
-        setReason((error as Error).message);
-    });
-    return () => {
-      current = false;
+  const [closed, setClosed] = useState<VoiceClosed | null>(null);
+  const latest = useRef(0);
+  const check = useCallback(async () => {
+    latest.current += 1;
+    const asked = latest.current;
+    const settle = (next: VoiceClosed | null) => {
+      if (asked === latest.current) setClosed(next);
+      return next === null;
     };
+    try {
+      await fetchVoicePort(apiBase);
+      return settle(null);
+    } catch (error) {
+      const code = (error as { code?: unknown } | null)?.code;
+      const { message } = error as Error;
+      if (code === 'voice_unavailable_from_address')
+        return settle({ message, mayEnd: false });
+      if (code === 'voice_port_unavailable')
+        return settle({ message, mayEnd: true });
+      // No answer says nothing about voice; starting it will.
+      return true;
+    }
   }, [apiBase]);
-  return reason;
+  useEffect(() => {
+    void check();
+    return () => {
+      latest.current += 1;
+    };
+  }, [check]);
+  const mayEnd = closed?.mayEnd === true;
+  useEffect(() => {
+    if (!mayEnd) return;
+    const timer = setInterval(() => void check(), RECHECK_MS);
+    return () => clearInterval(timer);
+  }, [mayEnd, check]);
+  return { closed, check };
 }
 
 /** How long the reason stays up after a tap, unless it is dismissed first. */
 const REASON_SHOWN_MS = 6000;
 
 export function VoicePill() {
-  const closedReason = useVoiceClosedReason();
+  const { closed, check } = useVoiceClosed();
+  const closedReason = closed?.message;
   const reasonId = useId();
   // A hover title never appears on a touch screen, so the reason is also shown
   // when the closed control is activated: in the pill's own bubble, until
@@ -159,7 +193,16 @@ export function VoicePill() {
           aria-disabled="true"
           aria-describedby={reasonId}
           title={closedReason}
-          onClick={() => setReasonShown(true)}
+          onClick={() => {
+            if (!closed?.mayEnd) {
+              setReasonShown(true);
+              return;
+            }
+            void check().then((open) => {
+              if (open) connect();
+              else setReasonShown(true);
+            });
+          }}
           onBlur={() => setReasonShown(false)}
           onKeyDown={(event) => {
             if (event.key === 'Escape') setReasonShown(false);

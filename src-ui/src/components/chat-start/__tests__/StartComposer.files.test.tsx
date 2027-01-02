@@ -5,6 +5,7 @@
  * text, and each file can be removed before Start.
  */
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -15,6 +16,8 @@ import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
+import { MOBILE_MEDIA_QUERY } from '../../../hooks/useIsMobile';
+import { recoverLazyBoundaries } from '../../recoverLazyBoundaries';
 import { StartComposer, type StartComposerFiles } from '../StartComposer';
 
 afterEach(cleanup);
@@ -175,11 +178,13 @@ describe('StartComposer file drops', () => {
       };
       expect(fireEvent.dragOver(field, { dataTransfer })).toBe(false);
       fireEvent.dragEnter(field, { dataTransfer });
-      expect(screen.getByRole('status').textContent).toContain('Drop images');
+      expect(screen.getByText(/^Drop images/).getAttribute('role')).toBe(
+        'status',
+      );
       expect(fireEvent.drop(field, { dataTransfer })).toBe(false);
       expect(onAdd).toHaveBeenCalledExactlyOnceWith([image]);
       expect(parent).not.toHaveBeenCalled();
-      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByText(/^Drop images/)).toBeNull();
       expect(field).toHaveProperty('value', 'Keep this draft');
       expect(document.activeElement).toBe(field);
     },
@@ -286,5 +291,47 @@ test('a touch browser with clipboard image support has Attach but no paste butto
     if (priorClipboard)
       Object.defineProperty(navigator, 'clipboard', priorClipboard);
     else Reflect.deleteProperty(navigator, 'clipboard');
+  }
+});
+
+test('a failed phone actions import recovers on the same draft', async () => {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === MOBILE_MEDIA_QUERY,
+    media: query,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  vi.doMock('../StartActions', () => {
+    throw new TypeError('Failed to fetch dynamically imported module');
+  });
+  try {
+    const field = renderComposer({
+      list: [],
+      onAdd: vi.fn(),
+      onRemove: vi.fn(),
+    });
+    const add = screen.getByRole('button', { name: 'Composer actions' });
+    fireEvent.click(add);
+    const notice = await screen.findByText("Couldn't load this. Trying again.");
+    const waiting = screen.getByRole('dialog', { name: 'Composer actions' });
+    expect(waiting.contains(notice)).toBe(true);
+    expect(
+      within(waiting).getByRole('button', { name: 'Close actions menu' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('menu')).toBeNull();
+
+    // The connection returns. Ask the same boundary to import the real menu.
+    vi.doUnmock('../StartActions');
+    await act(async () => recoverLazyBoundaries());
+    const menu = await screen.findByRole('menu', { name: 'Composer actions' });
+    const attach = within(menu).getByRole('menuitem', { name: 'Attach files' });
+    expect(within(menu).getAllByRole('menuitem')[0]).toBe(attach);
+    expect(notice.isConnected).toBe(false);
+    expect(screen.getByDisplayValue('look')).toBe(field);
+    fireEvent.click(screen.getByRole('button', { name: 'Close actions menu' }));
+    expect(add.getAttribute('aria-expanded')).toBe('false');
+  } finally {
+    vi.doUnmock('../StartActions');
+    vi.unstubAllGlobals();
   }
 });

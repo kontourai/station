@@ -263,3 +263,41 @@ export function useBackgroundStatusReconciliation({
 
   return { checking, exhausted, checkNow };
 }
+
+/**
+ * Looks once when the person comes back from a place this part sent them to,
+ * such as an install guide, a terminal or a sign-in page.
+ *
+ * For reads that look at an engine's sign-in. On a Mac that can open a
+ * Keychain question, which takes the focus and gives it back, so a look on
+ * every return to the window would ask in a circle. After its one look this
+ * waits until the person leaves from here again.
+ */
+export function useLookAfterLeaving({
+  look,
+  busy = false,
+  left: startsLeft = false,
+  resetKey,
+}: {
+  look: () => void;
+  /** A look is running already. The return is not used up by it. */
+  busy?: boolean;
+  /** The part itself sends the person away, with words instead of a button. */
+  left?: boolean;
+  resetKey?: unknown;
+}): () => void {
+  const [left, setLeft] = useState(startsLeft);
+  useBackgroundStatusReconciliation({
+    active: left && !busy,
+    resetKey,
+    initialDelayMs: null,
+    recheckOnFocus: true,
+    recheckOnOnline: false,
+    eventDebounceMs: 1_500,
+    check: () => {
+      setLeft(false);
+      look();
+    },
+  });
+  return useCallback(() => setLeft(true), []);
+}

@@ -51,8 +51,9 @@ import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy'
 import { isHostedSessionReadAuthority } from '@kontourai/station-contracts/tenancy';
 import type { OrchestrationService } from '../services/orchestration/orchestration-service.js';
 import type { SessionOwnerStamp } from '../services/orchestration/session-owner-attribution.js';
-import type { TaskDispatcher } from '../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../services/projects/task-graph-service.js';
+import type { ChangeAuthor } from '../services/projects/task-change-author.js';
+import type { AuthoredTaskDispatcher } from '../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../services/projects/task-graph-service.js';
 import type { TaskWorktreeRefusal } from '../services/projects/worktree-provisioning-service.js';
 import {
   STATION_HOST_COMMAND_CATALOG,
@@ -101,8 +102,8 @@ function validatedSubjectId(
 }
 
 export interface StationIntentBindingDeps {
-  taskGraphService: Pick<TaskGraphService, 'readTaskView' | 'updateTaskStatus'>;
-  taskDispatcher: TaskDispatcher;
+  taskGraphService: Pick<AuthoredTaskGraph, 'readTaskView' | 'by'>;
+  taskDispatcher: AuthoredTaskDispatcher;
   orchestrationService: Pick<OrchestrationService, 'dispatch' | 'readSession'>;
   /**
    * Resolved while the intent is executing, never while bindings are built.
@@ -116,6 +117,8 @@ export interface StationIntentBindingDeps {
    * Absent, the authority's principal owns it.
    */
   getDispatchOwner?: () => SessionOwnerStamp | undefined;
+  /** Who the board request's change is recorded for, resolved per request. */
+  getChangeAuthor: () => ChangeAuthor;
   /**
    * Lets runtime composition explicitly identify hosted execution while it
    * wires request context into board dispatch. A hosted authority remains the
@@ -177,6 +180,7 @@ function taskDispatchExecute(deps: StationIntentBindingDeps) {
     const input: TaskDispatchInput = { sourceSurface: 'console-board' };
     const outcome = await deps.taskDispatcher.dispatch(taskId, {
       ...input,
+      author: deps.getChangeAuthor(),
       fullAccessGrant: null,
       ownerUserId: owner.ownerUserId,
       ...(owner.ownerAttribution
@@ -200,7 +204,9 @@ function taskUpdateStatusExecute(
     if (hostedExecution(deps)) return;
     const taskId = validatedSubjectId(intent, TASK_SUBJECT);
     if (!taskId) return;
-    await deps.taskGraphService.updateTaskStatus(taskId, status);
+    await deps.taskGraphService
+      .by(deps.getChangeAuthor())
+      .updateTaskStatus(taskId, status);
   };
 }
 

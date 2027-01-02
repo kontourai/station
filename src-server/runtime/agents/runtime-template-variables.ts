@@ -7,6 +7,19 @@ import { createLogger } from '../../utils/logger.js';
 
 const logger = createLogger({ name: 'runtime-template-variables' });
 
+// The Assistant still has a name when someone removes the AGENT_NAME
+// variable. Never add it back to their settings or alter their own templates.
+export function assistantTemplate(
+  prompt: string,
+  config: Pick<AppConfig, 'templateVariables'>,
+) {
+  return config.templateVariables?.some(
+    (variable) => variable.key === 'AGENT_NAME',
+  )
+    ? prompt
+    : prompt.replaceAll('{{AGENT_NAME}}', 'Station');
+}
+
 export function replaceRuntimeTemplateVariables(
   text: string,
   // May be undefined when called before the runtime has assigned its appConfig

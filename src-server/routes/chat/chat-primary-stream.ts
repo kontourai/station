@@ -6,6 +6,7 @@ import { SpanStatusCode } from '@opentelemetry/api';
 import type { Context } from 'hono';
 import { stream } from 'hono/streaming';
 import { STATION_ENGINE_PROVIDER } from '../../../src-shared/monitoring-keys.js';
+import { ConversationNumberInUseError } from '../../adapters/file/memory-adapter-conversations.js';
 import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
 import { withMemoryPitfallCheck } from '../../knowledge-store/memory-pitfall.js';
 import {
@@ -125,7 +126,7 @@ interface StreamPrimaryAgentChatArgs {
   plugin: string;
   input: string | ChatMessage[];
   /**
-   * Ambient, model-facing context (timezone, geolocation, …) sent
+   * Ambient, model-facing context (timezone, attached files, …) sent
    * out-of-band by the UI (archive#685). Composed into the model input only; the
    * persistence seams below keep receiving the typed `input`.
    */
@@ -134,6 +135,8 @@ interface StreamPrimaryAgentChatArgs {
   skillExperienceContext?: string;
   restOptions: Record<string, unknown>;
   fileConversationOwnerId?: string;
+  /** Station's own relay for this very Session (`ensureChatConversation`). */
+  forSession?: boolean;
   injectContext: string | null;
   ragContext: string | null;
   /**
@@ -219,6 +222,7 @@ export function streamPrimaryAgentChat({
   skillExperienceContext,
   restOptions,
   fileConversationOwnerId,
+  forSession,
   injectContext,
   ragContext,
   contextInjection,
@@ -542,7 +546,10 @@ export function streamPrimaryAgentChat({
       await ensureChatConversation({
         conversationStorage,
         conversationId: operationContext.conversationId,
-        userId: (memoryAdapter && newFileOwnerId) || operationContext.userId,
+        // Also under a number the caller chose: a new chat is the caller's own.
+        userId:
+          (memoryAdapter && fileConversationOwnerId) || operationContext.userId,
+        forSession,
         slug: memoryAdapter ? storageSlug : slug,
         input,
         title: operationContext.title,
@@ -550,6 +557,13 @@ export function streamPrimaryAgentChat({
         metadata: requestedDelegation
           ? { delegation: requestedDelegation }
           : undefined,
+      }).catch((error: unknown) => {
+        // Somebody else's chat keeps nothing of this turn, its failure included.
+        if (error instanceof ConversationNumberInUseError) {
+          memoryAdapter = undefined;
+          conversationStorage = null;
+        }
+        throw error;
       });
       const persistedConversation =
         conversationStorage && operationContext.conversationId
@@ -721,7 +735,8 @@ export function streamPrimaryAgentChat({
               },
               isCurrent: () =>
                 runtimeConfigurationLeaseIsCurrent(ctx, configurationLease) &&
-                ctx.activeAgents.get(slug) === nativeRuntimeAgent,
+                (ctx.isRuntimeAgentCurrent?.(slug, nativeRuntimeAgent) ??
+                  ctx.activeAgents.get(slug) === nativeRuntimeAgent),
             },
             invokeAgent,
           )

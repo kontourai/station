@@ -32,8 +32,8 @@ import {
 } from '../../services/projects/project-room-coordinator.js';
 import { openProjectRoomCoordinatorStore } from '../../services/projects/project-room-coordinator-store.js';
 import type { ProjectRoomStore } from '../../services/projects/project-room-store.js';
-import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { AuthoredTaskDispatcher } from '../../services/projects/task-dispatcher.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import { readStoredScheduledTurnTerminal } from '../../services/scheduling/scheduled-conversation-runs.js';
 import type { Logger } from '../../utils/logger.js';
 
@@ -43,17 +43,21 @@ const RECONCILE_INTERVAL_MS = 60_000;
 export interface ProjectRoomCoordinatorRuntimeDeps {
   home: string;
   preview: FeaturePreviewSelector;
-  rooms: Pick<ProjectRoomStore, 'append' | 'lookupRoom'>;
+  rooms: Pick<ProjectRoomStore, 'appendAnswer' | 'lookupRoom'>;
+  /** This Station's owner, whose Agents run here. */
+  owner?(): { id: string };
   getProject(slug: string): ProjectConfig | undefined;
   currentScope(slug: string): ProjectMembershipScope | undefined;
   mayStart(userId: string, localProjectId: string): boolean;
   agentName(agentId: string): Promise<string | undefined>;
-  taskGraph: Pick<TaskGraphService, 'createTaskIdempotent' | 'readTaskView'>;
-  dispatcher: TaskDispatcher;
+  taskGraph: Pick<AuthoredTaskGraph, 'by' | 'readTaskView'>;
+  dispatcher: AuthoredTaskDispatcher;
   inbox: Pick<ThreadInboxDelivery, 'submit' | 'entry'>;
   eventStore: Pick<
     EventStore,
-    'conversationForSession' | 'listTurnEventsByMethods'
+    | 'conversationForSession'
+    | 'listEventsByMethodsAfterSequence'
+    | 'listTurnEventsByMethods'
   >;
   sessions: Pick<OrchestrationService, 'readSession' | 'sessionQueries'>;
   authorityFor(userId: string): SessionReadAuthority;
@@ -80,7 +84,7 @@ function sameScope(a: ProjectMembershipScope, b: ProjectMembershipScope) {
 export function coordinatorRoomPublisher(
   deps: Pick<
     ProjectRoomCoordinatorRuntimeDeps,
-    'rooms' | 'currentScope' | 'mayStart'
+    'rooms' | 'currentScope' | 'mayStart' | 'owner'
   >,
 ) {
   return (input: {
@@ -101,10 +105,20 @@ export function coordinatorRoomPublisher(
         throw new CoordinatorResultWithheld('The starter lost access.');
     };
     current();
-    return deps.rooms.append(
+    const { stationId } = scope;
+    const owner = deps.owner?.();
+    return deps.rooms.appendAnswer(
       scope,
       COORDINATOR_ACTOR,
       { intentId: input.intentId, text: input.text },
+      {
+        // Nobody asked for this post: Station makes it when a Task settles.
+        origin: {
+          kind: 'self_started',
+          switchedOnBy: { id: starterId, stationId },
+        },
+        ...(owner ? { agentOwner: { id: owner.id, stationId } } : {}),
+      },
       current,
     ).messageId;
   };
@@ -161,17 +175,21 @@ export function composeProjectRoomCoordinatorRuntime(
     agentLabel: deps.agentName,
     currentScope: deps.currentScope,
     mayStart: deps.mayStart,
-    createTask: (input, key, authorize) =>
-      deps.taskGraph.createTaskIdempotent(
-        { ...input, createdBy: 'project-room-coordinator' },
-        'project-room-coordinator',
-        key,
-        undefined,
-        authorize,
-      ),
+    // A person pressed Start on what the lead proposed.
+    createTask: (input, key, authorize, startedBy) =>
+      deps.taskGraph
+        .by({ kind: 'person', person: { id: startedBy } })
+        .createTaskIdempotent(
+          { ...input, createdBy: 'project-room-coordinator' },
+          'project-room-coordinator',
+          key,
+          undefined,
+          authorize,
+        ),
     dispatchTask: ({ taskId, agentId, ownerUserId }) =>
       deps.dispatcher.dispatch(taskId, {
         agentId,
+        author: { kind: 'person', person: { id: ownerUserId } },
         sourceSurface: 'project-room-coordinator',
         // Started by a person's Start, never with full access.
         fullAccessGrant: null,
@@ -203,11 +221,10 @@ export function composeProjectRoomCoordinatorRuntime(
         sessionId,
         turnId,
       );
-      return terminal?.kind === 'failed'
-        ? { kind: 'failed', reason: terminal.reason }
-        : terminal
-          ? { kind: 'completed' }
-          : undefined;
+      if (terminal?.kind === 'failed')
+        return { kind: 'failed', reason: terminal.reason };
+      // An ending Station could not store is not a result to report.
+      return terminal?.kind === 'completed' ? { kind: 'completed' } : undefined;
     },
     assistantText,
     publishForStarter: coordinatorRoomPublisher(deps),
@@ -240,6 +257,7 @@ export function composeProjectRoomCoordinatorRuntime(
   interval.unref();
   return {
     coordinator,
+    store: opened.store,
     enabled,
     async close(): Promise<void> {
       clearInterval(interval);

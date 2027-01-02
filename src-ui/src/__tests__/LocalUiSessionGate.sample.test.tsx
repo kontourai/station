@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { LocalUiSessionGate } from '../components/LocalUiSessionGate';
 import { resetLocalUiBootstrapForTests } from '../lib/local-ui-bootstrap';
+import { accessRequests } from './accessRequests';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
 vi.mock('../lib/serverHealth', () => ({
@@ -48,7 +49,7 @@ describe('LocalUiSessionGate unpaired browser', () => {
       screen.queryByRole('button', { name: 'look around a sample' }),
     ).toBeNull();
     expect(protectedMount).not.toHaveBeenCalled();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(accessRequests(fetchMock)).toHaveLength(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe(
       'http://127.0.0.1:42693/api/system/identity',
     );

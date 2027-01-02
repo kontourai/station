@@ -19,7 +19,6 @@
     "scripts/__tests__/accepted-release-parity.test.ts": 2,
     "scripts/__tests__/content-integrity-gate.test.ts": 1,
     "scripts/__tests__/desktop-build-manifest.test.ts": 2,
-    "scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts": 1,
     "scripts/__tests__/e2e-coverage.test.ts": 2,
     "scripts/__tests__/e2e-manifest.test.ts": 6,
     "scripts/__tests__/ecosystem-manifest.test.ts": 8,

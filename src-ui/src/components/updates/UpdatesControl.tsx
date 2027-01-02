@@ -9,8 +9,8 @@ import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Dialog } from '../Dialog';
 import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
-import { LazyBoundary } from '../LazyBoundary';
-import { ErrorState, SkeletonBlock } from '../state';
+import { LazyBoundary, MissingPart } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import { PostUpdateChangelog } from './PostUpdateChangelog';
 import { UpdateDownloadIcon } from './UpdateDownloadIcon';
 import {
@@ -89,8 +89,9 @@ export function UpdatesControl({
       setOpen(true);
     }
   }, [request.sequence]);
+  // Keep the label with the download ring when the app only has an offer.
   const status =
-    desktop.status ??
+    (desktop.offerOnly && progress ? null : desktop.status) ??
     (progress
       ? `Server downloading ${progress.text}`
       : notices.some((notice) => notice.updateAvailable)
@@ -156,13 +157,13 @@ export function UpdatesControl({
                 )
               : null
           }
-          unavailable={(retry) =>
+          unavailable={(action) =>
             open
               ? loadingDialog(
-                  <ErrorState
+                  <MissingPart
                     variant="compact"
                     title="Couldn't load updates"
-                    onRetry={retry}
+                    action={action}
                   />,
                 )
               : null

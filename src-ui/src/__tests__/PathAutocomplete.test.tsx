@@ -395,6 +395,32 @@ describe('PathAutocomplete', () => {
     expect(onChange).toHaveBeenCalledWith('/tmp/project/');
   });
 
+  test('lists the typed folder once, whatever way its path is written', () => {
+    browseMock.mockReturnValue({
+      data: {
+        path: '/home/robin/work',
+        entries: [
+          {
+            name: 'harbor',
+            isDirectory: true,
+            path: '/home/robin/work/harbor',
+          },
+          {
+            name: 'harbor-map',
+            isDirectory: true,
+            path: '/home/robin/work/harbor-map',
+          },
+        ],
+      },
+    });
+    render(
+      <PathAutocomplete gitTags value="~/work/harbor" onChange={vi.fn()} />,
+    );
+    expect(
+      screen.getAllByRole('button').map((option) => option.textContent),
+    ).toEqual(['harbor~/work/harbor', 'harbor-map/home/robin/work/harbor-map']);
+  });
+
   test('enter accepts the exact typed directory and appends a trailing slash', () => {
     browseMock.mockImplementation((path?: string) => {
       if (path === '/tmp/project') {
@@ -602,6 +628,24 @@ describe('PathAutocomplete', () => {
       </>,
     );
     expect(screen.queryByText('prototype')).toBeNull();
+  });
+
+  test('Escape dismisses pending suggestions once and keeps focus inside the dialog', () => {
+    browseMock.mockReturnValue({ data: undefined });
+    render(
+      <div role="dialog" aria-label="Choose folder">
+        <ControlledPathAutocomplete initial="/tmp/pro" />
+      </div>,
+    );
+    const input = screen.getByRole('textbox');
+    act(() => input.focus());
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+    expect(document.activeElement).toBe(input);
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
+    fireEvent.change(input, { target: { value: '/tmp/new' } });
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(false);
+    fireEvent.change(input, { target: { value: '' } });
+    expect(fireEvent.keyDown(input, { key: 'Escape' })).toBe(true);
   });
 
   test('Escape before browse resolves keeps late suggestions dismissed', () => {

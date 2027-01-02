@@ -41,6 +41,7 @@ import {
   type AttachedSessionContinuationRead,
   browserAttachedSessionContinuationStore,
 } from '../../lib/attached-session-continuation-store';
+import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { displayProvider, sessionTitle } from '../../utils/sessionDisplay';
 import { isStationTransportFailure } from '../../utils/stationTransportFailure';
 import { sessionProjectKeys } from '../../views/sessions/sessions-lane-model';
@@ -220,6 +221,12 @@ export function AttachedSessionDetail({
       : '',
   );
   const draft = draftScope !== undefined ? savedDraft : localDraft;
+  const draftHasNoRoom = useSyncExternalStore(
+    chatDraftsStore.subscribe,
+    () =>
+      draftScope !== undefined &&
+      chatDraftsStore.activityDraftHasNoRoom(draftScope, session.threadId),
+  );
   const currentDraft = useRef(draft);
   useLayoutEffect(() => {
     currentDraft.current = draft;
@@ -344,7 +351,7 @@ export function AttachedSessionDetail({
           if (clearance.state !== 'cleared') {
             showToast(
               'Session continued, but its saved continuation request could not be cleared. Future retries may reuse it.',
-              outcome.session.threadId,
+              { tone: 'warning', sessionId: outcome.session.threadId },
             );
           }
           if (outcome.correlation.state !== 'bound')
@@ -352,7 +359,7 @@ export function AttachedSessionDetail({
             // what happened, not with the name of the check that didn't pass.
             showToast(
               `Continued. We couldn’t confirm this links back to your first-task step (${outcome.correlation.reason}).`,
-              outcome.session.threadId,
+              { tone: 'warning', sessionId: outcome.session.threadId },
             );
           return outcome.session;
         }
@@ -481,7 +488,7 @@ export function AttachedSessionDetail({
     serverRejectedRetry;
   // archive#3227 C3: this was an inline copy of `sessionTitle`'s first and
   // last branches with its delegation branch missing, so an attached session
-  // that DID carry a delegated task id read "Claude Code session" here and
+  // that DID carry a delegated task id lost it here and read
   // "Worker task · <id>" in the list it was opened from.
   const title = sessionTitle(session);
 
@@ -573,7 +580,7 @@ export function AttachedSessionDetail({
         if (held.alive)
           showToast(
             'Could not open this conversation. Your message is still here.',
-            session.threadId,
+            { tone: 'error', sessionId: session.threadId },
           );
       } finally {
         if (held.alive) setHandoffPending(false);
@@ -743,7 +750,9 @@ export function AttachedSessionDetail({
             <h2>{title}</h2>
             <p className="sessions-detail__meta-line">
               <span>Started in {displayProvider(session)} · Read only</span>
-              {session.model && <span> · {session.model}</span>}
+              {session.model && (
+                <span> · {modelIdentityLabel(session.model)}</span>
+              )}
             </p>
           </div>
           {!continued && continueAction}
@@ -844,6 +853,7 @@ export function AttachedSessionDetail({
           submitAction: { label: 'Send', placeholder: 'Message…' },
           input: draft,
           onInputChange: setDraft,
+          hasNoRoom: draftHasNoRoom,
           disabled: composerDisabled,
           onSubmit: () => requestSend(),
           textareaRef: composerRef,

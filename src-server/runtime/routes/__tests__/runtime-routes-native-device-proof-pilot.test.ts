@@ -101,6 +101,26 @@ import {
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
+/**
+ * Another Station is stopped at the gate, before these routes. Opened here to
+ * show that they refuse it by themselves too.
+ */
+const stationGate = vi.hoisted(() => ({ open: false }));
+vi.mock('../../../security/station-connection-calls.js', async (original) => {
+  const actual =
+    await original<
+      typeof import('../../../security/station-connection-calls.js')
+    >();
+  return {
+    ...actual,
+    stationMayCall: (call: Parameters<typeof actual.stationMayCall>[0]) =>
+      stationGate.open || actual.stationMayCall(call),
+  };
+});
+afterEach(() => {
+  stationGate.open = false;
+});
+
 vi.mock('../runtime-route-support.js', () => {
   const runtimeSupportStub = new Proxy({}, { get: () => () => undefined });
   return {
@@ -1289,6 +1309,7 @@ describe('native Device request-proof pilot over the production composition', ()
       proof: offer.challenge,
       requestId: pending.requestId,
     });
+    stationGate.open = true;
     const delegation = await h.request(path, {
       headers: { Authorization: `Bearer ${delegated.credential}` },
     });

@@ -1,19 +1,26 @@
+import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type {
   TokenReports,
   UsageStats,
 } from '@kontourai/station-contracts/usage-stats';
 import { StationHttpError } from '@kontourai/station-sdk';
 import { useStationUsageQuery } from '@kontourai/station-sdk/station-usage-query';
-import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import {
-  formatUsdBreakdown,
+  formatMeasuredCostUsd,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
-import { ArrowDownGlyph } from '../icons/Glyph';
+import { ChoiceMenu } from '../ChoiceMenu';
+import { BrandIcon } from '../icons/BrandIcon';
+import { ArrowDownGlyph, ArrowUpGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { TokenCostDetails, UsageDetails } from './UsageDetails';
+import { UsageProvider } from './UsageRecords';
+import { UsageTable } from './UsageTable';
+import { UsageViewChart } from './UsageViewChart';
 import './UsageRollupPanel.css';
 import './StationUsagePanel.css';
 
@@ -21,6 +28,7 @@ type Group = 'provider' | 'model' | 'principal' | 'date';
 interface Row {
   id: string;
   label: string;
+  provider?: string;
   messages: number;
   inputTokens: number;
   outputTokens: number;
@@ -45,7 +53,12 @@ function rowsFor(stats: UsageStats, group: Group): Row[] {
             : group === 'model'
               ? stats.byModel
               : stats.byDate,
-        ).map(([id, usage]) => ({ id: `${group}:${id}`, label: id, ...usage }));
+        ).map(([id, usage]) => ({
+          id: `${group}:${id}`,
+          label: group === 'provider' ? (engineDisplayLabel(id) ?? id) : id,
+          provider: group === 'provider' ? id : undefined,
+          ...usage,
+        }));
   const unknown = stats.unallocated?.[group];
   if (unknown)
     rows.push({
@@ -58,8 +71,10 @@ function rowsFor(stats: UsageStats, group: Group): Row[] {
   );
 }
 
-const amount = (value: number | undefined) =>
-  value === undefined ? '—' : `${value.toFixed(4)} USD`;
+function tokenCount(row: Row, type: keyof TokenReports) {
+  if (!row.tokenReports?.[type]) return undefined;
+  return row[`${type}Tokens` as const]?.toLocaleString();
+}
 
 export function StationUsagePanel({
   initiallyExpanded = false,
@@ -79,33 +94,41 @@ export function StationUsagePanel({
   const overview = scope?.isCurrent() && !query.error ? query.data : undefined;
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('Messages');
-  const rows = overview
-    ? rowsFor(overview.stats, group).filter((row) =>
-        row.label
-          .toLocaleLowerCase()
-          .includes(search.trim().toLocaleLowerCase()),
-      )
-    : [];
-  if (sort === 'Name') rows.sort((a, b) => a.label.localeCompare(b.label));
-  if (sort === 'Reported cost')
+  const groups = overview ? rowsFor(overview.stats, group) : [];
+  const filter = search.trim().toLocaleLowerCase();
+  const rows = groups.filter(
+    (row) =>
+      row.label.toLocaleLowerCase().includes(filter) ||
+      row.provider?.toLocaleLowerCase().includes(filter),
+  );
+  const canSortCost = groups.some((row) => row.reportedCostUsd !== undefined);
+  const activeSort =
+    sort === 'Reported cost' && !canSortCost ? 'Messages' : sort;
+  if (activeSort === 'Name')
+    rows.sort((a, b) => a.label.localeCompare(b.label));
+  if (activeSort === 'Reported cost')
     rows.sort((a, b) => (b.reportedCostUsd ?? -1) - (a.reportedCostUsd ?? -1));
-  const peak = rows.reduce((max, row) => Math.max(max, row.messages), 1);
+  const hasCost = rows.some((row) => row.reportedCostUsd !== undefined);
+  const lifetime = overview?.stats.lifetime;
+  const preview = rows.slice(0, 5);
   return (
     <section
       className="usage-rollup station-usage"
       aria-labelledby="station-usage-title"
     >
-      <div className="usage-rollup__header">
+      <div className="usage-rollup__header station-usage__header">
         <div>
           <h3 id="station-usage-title">This Station</h3>
-          <p>Operator view · local usage only</p>
+          <p>Local usage · Operator only</p>
         </div>
         <Button
-          size="sm"
+          variant="ghost"
+          aria-label={expanded ? 'Hide overview' : 'View station usage'}
+          title={expanded ? 'Hide overview' : 'View station usage'}
           aria-expanded={expanded}
           onClick={() => setExpanded(!expanded)}
         >
-          {expanded ? 'Hide overview' : 'View station usage'}
+          {expanded ? <ArrowUpGlyph /> : <ArrowDownGlyph />}
         </Button>
       </div>
       {expanded &&
@@ -144,96 +167,101 @@ export function StationUsagePanel({
                   {overview.stats.lifetime.totalConversations.toLocaleString()}
                 </dd>
               </div>
-              <div>
-                <dt>Reported cost</dt>
-                <dd>{amount(overview.stats.lifetime.reportedCostUsd)}</dd>
-              </div>
-              {showEstimates && (
+              {lifetime?.reportedCostUsd !== undefined && (
+                <div>
+                  <dt>Reported cost</dt>
+                  <dd>
+                    {formatMeasuredCostUsd(
+                      lifetime.reportedCostUsd,
+                      'reported',
+                    )}
+                  </dd>
+                </div>
+              )}
+              {showEstimates && lifetime?.estimatedCostUsd !== undefined && (
                 <div>
                   <dt>Estimate</dt>
                   <dd>
-                    {formatUsdBreakdown(
-                      undefined,
-                      overview.stats.lifetime.estimatedCostUsd,
+                    {formatMeasuredCostUsd(
+                      lifetime.estimatedCostUsd,
+                      'estimated',
                       showEstimates,
-                      4,
-                    ) ?? '—'}
+                    )}
                   </dd>
                 </div>
               )}
             </dl>
-            <div className="usage-rollup__controls">
-              <label className="station-usage__filter">
-                <span>Breakdown</span>
-                <span className="station-usage__picker">
-                  <select
-                    className="choice-trigger"
-                    value={group}
-                    onChange={(event) => {
-                      setSearch('');
-                      setGroup(event.target.value as Group);
-                    }}
-                  >
-                    <option value="provider">Provider / engine</option>
-                    <option value="model">Model</option>
-                    <option value="principal">Person</option>
-                    <option value="date">UTC day</option>
-                  </select>
-                  <ArrowDownGlyph className="choice-caret" />
-                </span>
-              </label>
-            </div>
-            {explorer && (
-              <div className="account-line">
-                <label>
-                  Filter rows{' '}
+            <div className="station-usage__filters">
+              <ChoiceMenu<Group>
+                showLabel
+                label="Breakdown"
+                value={group}
+                onChange={(value) => {
+                  setSearch('');
+                  setGroup(value);
+                }}
+                options={[
+                  { id: 'provider', label: 'Provider / engine' },
+                  { id: 'model', label: 'Model' },
+                  { id: 'principal', label: 'Person' },
+                  { id: 'date', label: 'UTC day' },
+                ]}
+              />
+              {explorer && (
+                <>
+                  <ChoiceMenu
+                    showLabel
+                    label="Sort by"
+                    value={activeSort}
+                    onChange={setSort}
+                    options={(canSortCost
+                      ? ['Messages', 'Name', 'Reported cost']
+                      : ['Messages', 'Name']
+                    ).map((id) => ({ id, label: id }))}
+                  />
                   <input
+                    className="control control--input"
                     type="search"
+                    aria-label="Filter rows"
+                    placeholder="Filter rows"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                   />
-                </label>
-                <label htmlFor="breakdown-sort">
-                  Sort by{' '}
-                  <Select
-                    id="breakdown-sort"
-                    value={sort}
-                    onChange={(event) => setSort(event.target.value)}
-                  >
-                    {['Messages', 'Name', 'Reported cost'].map((option) => (
-                      <option key={option}>{option}</option>
-                    ))}
-                  </Select>
-                </label>
-                {search && <small>Totals above include all rows.</small>}
-              </div>
-            )}
+                </>
+              )}
+            </div>
+            {filter && <small>Totals above include all rows.</small>}
             {rows.length > 0 ? (
-              <ol
-                className="station-usage__ranking"
-                aria-label="Recorded activity breakdown"
-              >
-                {rows.map((row) => (
-                  <li
-                    key={row.id}
-                    className={
-                      row.id === 'unallocated'
-                        ? 'station-usage__unknown'
-                        : undefined
-                    }
-                  >
-                    <div className="station-usage__rank-label">
-                      <span>{row.label}</span>
-                      <strong>{row.messages.toLocaleString()}</strong>
-                    </div>
-                    <div className="station-usage__track" aria-hidden="true">
-                      <span
-                        style={{ width: `${(row.messages / peak) * 100}%` }}
+              <div className="usage-rollup__comparison">
+                <h4>Messages / turns</h4>
+                <UsageViewChart
+                  label="Recorded activity breakdown"
+                  showValues
+                  hint={
+                    rows.length > preview.length
+                      ? `Showing ${preview.length} of ${rows.length} groups. See all in Tokens & costs.`
+                      : 'Select a bar for token counts.'
+                  }
+                  marks={preview.map((row) => ({
+                    key: row.id,
+                    label: row.label,
+                    icon: row.provider ? (
+                      <BrandIcon
+                        size={20}
+                        name={row.label}
+                        engineId={parseEngineId(row.provider) ?? undefined}
                       />
-                    </div>
-                  </li>
-                ))}
-              </ol>
+                    ) : undefined,
+                    value: row.messages,
+                    segments: row.provider
+                      ? [{ key: row.provider, value: row.messages }]
+                      : undefined,
+                    measurement: row.messages.toLocaleString(),
+                    muted: row.id === 'unallocated',
+                    detail: `Input ${tokenCount(row, 'input') ?? 'not reported'} · Output ${tokenCount(row, 'output') ?? 'not reported'}`,
+                  }))}
+                />
+              </div>
             ) : (
               <Empty
                 variant="compact"
@@ -244,75 +272,86 @@ export function StationUsagePanel({
                 }
               />
             )}
-            <details className="station-usage__details">
-              <summary>Tokens & costs</summary>
-              <div className="usage-rollup__table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Group</th>
-                      <th>Messages / turns</th>
-                      <th>Input</th>
-                      <th>Output</th>
-                      <th>Cache read</th>
-                      <th>Cache write</th>
-                      <th>Reported cost</th>
-                      {showEstimates && <th>Estimate</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.id}>
-                        <th scope="row">{row.label}</th>
-                        <td>{row.messages.toLocaleString()}</td>
-                        <td>
-                          {row.tokenReports?.input
-                            ? row.inputTokens.toLocaleString()
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.tokenReports?.output
-                            ? row.outputTokens.toLocaleString()
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.tokenReports?.cacheRead
-                            ? (row.cacheReadTokens?.toLocaleString() ?? '—')
-                            : '—'}
-                        </td>
-                        <td>
-                          {row.tokenReports?.cacheWrite
-                            ? (row.cacheWriteTokens?.toLocaleString() ?? '—')
-                            : '—'}
-                        </td>
-                        <td>{amount(row.reportedCostUsd)}</td>
-                        {showEstimates && (
-                          <td>
-                            {formatUsdBreakdown(
-                              undefined,
+            {rows.length > 0 && (
+              <TokenCostDetails hasCost={hasCost}>
+                <UsageTable
+                  key={JSON.stringify([group, search, sort])}
+                  label="Tokens & costs"
+                  rows={rows}
+                  rowKey={(row) => row.id}
+                  heading={{
+                    label: 'Group',
+                    cell: (row) =>
+                      row.provider ? (
+                        <UsageProvider provider={row.provider} />
+                      ) : (
+                        row.label
+                      ),
+                  }}
+                  missingMeasurements={{
+                    after: 1,
+                    label: 'No tokens or costs reported',
+                  }}
+                  columns={[
+                    {
+                      label: 'Messages / turns',
+                      cell: (row) => row.messages.toLocaleString(),
+                    },
+                    ...(
+                      ['input', 'output', 'cacheRead', 'cacheWrite'] as const
+                    ).map((type) => ({
+                      label: {
+                        input: 'Input',
+                        output: 'Output',
+                        cacheRead: 'Cache read',
+                        cacheWrite: 'Cache write',
+                      }[type],
+                      hidden:
+                        type !== 'input' &&
+                        type !== 'output' &&
+                        !rows.some(
+                          (row) => tokenCount(row, type) !== undefined,
+                        ),
+                      cell: (row: Row) => tokenCount(row, type),
+                    })),
+                    {
+                      label: 'Reported cost',
+                      hidden: !hasCost,
+                      cell: (row) =>
+                        row.reportedCostUsd === undefined
+                          ? undefined
+                          : formatMeasuredCostUsd(
+                              row.reportedCostUsd,
+                              'reported',
+                            ),
+                    },
+                    {
+                      label: 'Estimate',
+                      hidden:
+                        !showEstimates ||
+                        !rows.some((row) => row.estimatedCostUsd !== undefined),
+                      cell: (row) =>
+                        row.estimatedCostUsd === undefined
+                          ? undefined
+                          : formatMeasuredCostUsd(
                               row.estimatedCostUsd,
+                              'estimated',
                               showEstimates,
-                              4,
-                            ) ?? '—'}
-                          </td>
-                        )}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </details>
-            <details className="station-usage__details">
-              <summary>Coverage & sources</summary>
+                            ),
+                    },
+                  ]}
+                />
+              </TokenCostDetails>
+            )}
+            <UsageDetails label="Coverage & sources">
               <p>
                 Counts saved chats and engine sessions only, with fleet usage
                 counted once. Direct calls, peer serving, voice, realtime and
                 embeddings aren't included.
               </p>
               <p>
-                A dash (—) means not reported. Context size isn't token use, and
-                dates are UTC. Usage without a recorded person stays unassigned.
-                Costs are partial totals and estimates, not a bill.
+                Context size isn't token use, and dates are UTC. Usage without a
+                recorded person stays unassigned.
               </p>
               <dl className="station-usage__sources">
                 <div>
@@ -342,7 +381,7 @@ export function StationUsagePanel({
                   </dd>
                 </div>
               </dl>
-            </details>
+            </UsageDetails>
             {overview.stats.snapshot?.mirroredEngineActivity && (
               <p>{overview.stats.snapshot.mirroredEngineActivity.reason}</p>
             )}

@@ -13,6 +13,10 @@ import {
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
+import {
+  setPageChat,
+  setTerminalProject,
+} from '../../../workspace-panes/page-chat';
 import { CodingTerminalPane } from '../CodingTerminalPane';
 import {
   consumeProjectShellRequest,
@@ -198,7 +202,15 @@ vi.mock('../TerminalPanel', async () => {
   };
 });
 vi.mock('../../../contexts/ProjectsContext', () => ({
-  useProject: (slug: string) => ({ project: { id: `${slug}-id` } }),
+  useProject: (slug: string) => ({ project: { id: `${slug}-id`, name: slug } }),
+}));
+/** The open chat's Project, which the panel beside it works for. */
+vi.mock('../../../workspace-panes/useDockProject', () => ({
+  useDockProject: () => ({
+    projectId: 'project-b-id',
+    projectSlug: 'project-b',
+    pending: false,
+  }),
 }));
 vi.mock('../terminalSessionStore', () => ({
   useTerminalSessionStore: () => server,
@@ -384,7 +396,7 @@ test('an open, empty terminal opens a shell when the shell is the only kind; "+"
 test('with an agent kind as well, nothing opens by itself and "+" is the picker', async () => {
   connections.data = [agentConnection];
   renderPane([]);
-  const empty = await screen.findByRole('button', { name: '+ New Terminal' });
+  const empty = await screen.findByRole('button', { name: 'New terminal' });
   expect(screen.queryByRole('tab')).toBeNull();
   fireEvent.click(empty);
   expect(screen.getByRole('dialog', { name: 'New terminal' })).toBeTruthy();
@@ -393,7 +405,7 @@ test('with an agent kind as well, nothing opens by itself and "+" is the picker'
 test('an explicit Open terminal opens a shell even where the pane would show its picker, into a mounted pane, once', async () => {
   connections.data = [agentConnection];
   renderPane([]);
-  await screen.findByRole('button', { name: '+ New Terminal' });
+  await screen.findByRole('button', { name: 'New terminal' });
   expect(screen.queryByRole('tab')).toBeNull();
   // Asked for by name while the pane is already on screen.
   act(() => requestProjectShell('project-a'));
@@ -407,7 +419,7 @@ test('an explicit Open terminal opens a shell even where the pane would show its
 test('a request for another Project leaves this pane alone', async () => {
   connections.data = [agentConnection];
   renderPane([]);
-  await screen.findByRole('button', { name: '+ New Terminal' });
+  await screen.findByRole('button', { name: 'New terminal' });
   act(() => requestProjectShell('project-b'));
   await act(async () => undefined);
   expect(screen.queryByRole('tab')).toBeNull();
@@ -478,7 +490,7 @@ test('closing the last terminal is remembered: a remount opens no shell, and ope
   );
   await act(async () => undefined);
   expect(screen.queryByRole('tab')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: '+ New Terminal' }));
+  fireEvent.click(screen.getByRole('button', { name: 'New terminal' }));
   // The binding's second shell, though the first has ended.
   expect(screen.getByRole('tab', { name: 'Shell 2' })).toBeTruthy();
   second.unmount();
@@ -854,4 +866,24 @@ test("a script's earlier ended runs do not pile up: only its newest run has a ta
     await screen.findByRole('tab', { name: 'check, Exit 0' }),
   ).toBeTruthy();
   expect(screen.queryByRole('tab', { name: 'check, Exit 3' })).toBeNull();
+});
+
+test('a terminal beside a chat of another Project says where it runs', async () => {
+  server.records = [running(SHELL_ONE, { ordinal: 1 })];
+  setTerminalProject({ projectId: 'project-a-id', projectSlug: 'project-a' });
+  renderPane([]);
+  await screen.findByRole('tab', { name: 'Shell 1' });
+  // Not beside a chat that is the page: the page brings its own Project.
+  expect(screen.queryByText(/This terminal runs in/)).toBeNull();
+  act(() => setPageChat({ id: 'chat', projectSlug: 'project-b' }));
+  expect(screen.getByText(/This terminal runs in/).textContent).toBe(
+    'This terminal runs in project-a.',
+  );
+  expect(
+    screen.getByRole('button', { name: 'Open one in project-b' }),
+  ).toBeTruthy();
+  act(() => {
+    setPageChat(null);
+    setTerminalProject(null);
+  });
 });

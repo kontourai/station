@@ -5,7 +5,9 @@
 import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { HeldReadNote, ReadFailure } from '../ReadFailure';
+import { publishStationAnswers } from '../../../lib/stationOnline';
+import { HeldReadNote } from '../AttachedNotice';
+import { ReadFailure } from '../ReadFailure';
 
 const failure = {
   retrying: false,
@@ -76,7 +78,10 @@ describe('HeldReadNote', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    act(() => onlineManager.setOnline(true));
+    act(() => {
+      onlineManager.setOnline(true);
+      publishStationAnswers(true);
+    });
   });
   const at = new Date(2026, 11, 5, 16, 52).getTime();
 
@@ -85,51 +90,58 @@ describe('HeldReadNote', () => {
     expect(container.textContent).toBe('');
   });
 
-  test('a failed refresh says "From {time}" with Refresh', () => {
+  const note = () => screen.queryByRole('status');
+  const refresh = () => screen.queryByRole('button', { name: 'Refresh' });
+
+  test('a failed refresh says "As of {time}" with Refresh', () => {
     const onRefresh = vi.fn();
     render(<HeldReadNote since={at} failed onRefresh={onRefresh} />);
-    expect(screen.getByRole('status').textContent).toContain('From 4:52');
+    expect(note()?.textContent).toBe('As of 4:52 PM ·Refresh');
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(onRefresh).toHaveBeenCalledOnce();
   });
 
-  test('offline it says "Offline · from {time}" and offers no Refresh', () => {
+  test('without a network it says the time alone: no "Offline", no Refresh', () => {
     act(() => onlineManager.setOnline(false));
     render(<HeldReadNote since={at} failed onRefresh={vi.fn()} />);
-    expect(screen.getByRole('status').textContent).toContain(
-      'Offline · from 4:52',
-    );
-    expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    expect(note()?.textContent).toBe('As of 4:52 PM');
   });
 
-  test('a held row reads by shape: a clock when held, a different mark when offline', () => {
-    const shape = () => {
-      const slot = screen
-        .getByRole('status')
-        .querySelector('.held-read-note__glyph');
-      expect(slot, 'the note draws no mark').not.toBeNull();
-      expect(slot?.getAttribute('aria-hidden')).toBe('true');
-      return slot?.querySelector('path')?.getAttribute('d');
-    };
-
-    const held = render(<HeldReadNote since={at} failed onRefresh={vi.fn()} />);
-    const clock = shape();
-    expect(clock).toBeTruthy();
-    held.unmount();
-
-    act(() => onlineManager.setOnline(false));
-    render(<HeldReadNote since={at} failed />);
-    const offline = shape();
-    expect(offline).toBeTruthy();
-    expect(offline).not.toBe(clock);
+  test('it says the same while the Station can’t be reached, and stops when it answers', () => {
+    render(<HeldReadNote since={at} onRefresh={vi.fn()} />);
+    expect(note()).toBeNull();
+    act(() => publishStationAnswers(false));
+    expect(note()?.textContent).toBe('As of 4:52 PM');
+    act(() => publishStationAnswers(true));
+    expect(note()).toBeNull();
   });
 
-  test('offline with nothing held still draws the offline mark, and no time', () => {
+  test('a list that never loaded says nothing', () => {
     act(() => onlineManager.setOnline(false));
     render(<HeldReadNote since={0} />);
-    expect(screen.getByRole('status').textContent).toBe('Offline');
-    expect(
-      screen.getByRole('status').querySelector('.held-read-note__glyph svg'),
-    ).not.toBeNull();
+    expect(note()).toBeNull();
+  });
+
+  test('the time the note above says is not said again', () => {
+    act(() => onlineManager.setOnline(false));
+    const { rerender } = render(
+      <HeldReadNote since={at + 20_000} above={{ since: at }} />,
+    );
+    expect(note()).toBeNull();
+    rerender(<HeldReadNote since={at + 60_000} above={{ since: at }} />);
+    expect(note()?.textContent).toBe('As of 4:53 PM');
+    // The one above has no rows, so it says nothing.
+    rerender(<HeldReadNote since={at} above={{ since: 0 }} />);
+    expect(note()?.textContent).toBe('As of 4:52 PM');
+  });
+
+  test('its own failure is said even where the note above has the same time and is fresh', () => {
+    const props = { since: at, failed: true, onRefresh: vi.fn() };
+    const { rerender } = render(
+      <HeldReadNote {...props} above={{ since: at }} />,
+    );
+    expect(refresh()).not.toBeNull();
+    rerender(<HeldReadNote {...props} above={{ since: at, failed: true }} />);
+    expect(note()).toBeNull();
   });
 });

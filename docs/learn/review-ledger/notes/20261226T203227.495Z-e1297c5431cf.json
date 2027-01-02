@@ -1,0 +1,7 @@
+{
+  "revision": "953e12e81a7a0c4cc52d1f32926deca165be7fb8",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"It sends readers to the SDK reference for the published surface. That page only gained when an account session names the Station; the rules here are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

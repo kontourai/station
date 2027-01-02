@@ -11,10 +11,12 @@ import {
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
+import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { wantsNativeContextMenu } from '../../lib/native-context-menu';
 import { regionLabel } from '../../regions/region-model';
 import type { DockMode } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -304,23 +306,7 @@ export default function ProjectSidebarBoards({
     setMode((current) => (isRowMenu(current) ? { kind: 'rest' } : current));
   }, [collapsed]);
 
-  /**
-   * Focuses the rename input WHEN IT MOUNTS.
-   *
-   * Not an effect keyed on `mode`, which is what this was and which never
-   * fired for the `+` gesture: the create mutation's `onSuccess` runs in the
-   * same commit as `invalidateQueries`, which only SCHEDULES a refetch
-   * (`packages/sdk/src/query-domains/personalLayouts.ts`), so the new Board is
-   * not in `rows` yet, no row renders, there is no input to focus — and the
-   * effect does not run again when the row arrives, because `mode` has not
-   * changed. A callback ref is called by React at the moment the node enters
-   * the tree, whenever that turns out to be, which is the only event that
-   * actually answers "the input exists now".
-   *
-   * Stable identity on purpose: a ref recreated each render would be detached
-   * and reattached on every keystroke, re-selecting the text the user is
-   * trying to edit.
-   */
+  // A stable ref avoids reselecting text on each keystroke.
   const focusRenameInput = useCallback((node: HTMLInputElement | null) => {
     if (!node) return;
     node.focus();
@@ -329,6 +315,7 @@ export default function ProjectSidebarBoards({
 
   const renameBoard = useUpdatePersonalLayoutMutation();
   const deleteBoard = useDeletePersonalLayoutMutation();
+  const requestScope = useHostRequestAuthorityScope() ?? undefined;
   const promoteBoard = usePromotePersonalLayoutMutation();
 
   /**
@@ -336,7 +323,7 @@ export default function ProjectSidebarBoards({
    * the notice closes, so Undo cancels it rather than recreating the Board.
    * The list is re-read before the row is released, so it does not flash
    * back between the write and the refetch. The notice is scoped to the
-   * connected Station, so switching Station drops the write unsent.
+   * connected Station, so switching Station cancels a pending write.
    *
    * Leaving the open Board when it is deleted or moved (#4458): its address
    * is about to stop naming a personal Board. Undo returns to it only if the
@@ -360,15 +347,38 @@ export default function ProjectSidebarBoards({
     reorderApps.mutate(order);
   };
 
+  // The Station these rows came from, for a write sent seconds later.
+  const isCurrent = () => !requestScope || requestScope.isCurrent();
+
   const deleteWithUndo = (board: { slug: string; name: string }) => {
     offerUndoableAction({
       key: boardUndoKey(board.slug),
+      pendingMessage: `Deleting ${board.name}…`,
       message: `Deleted ${board.name}`,
-      restoredMessage: `Restored ${board.name}`,
-      failureMessage: `Could not delete ${board.name}.`,
+      restoredMessage: `Kept ${board.name}`,
+      failureMessage: `${board.name} was not deleted.`,
+      isCurrent,
       commit: async () => {
-        await deleteBoard.mutateAsync(board.slug);
-        await refetch();
+        await deleteBoard
+          .mutateAsync({
+            layoutSlug: board.slug,
+            requestScope,
+            // Closing the page while this is being sent must not lose it.
+            keepalive: true,
+          })
+          .catch((error: unknown) => {
+            // Already gone is what was asked for.
+            if (
+              !(
+                error instanceof Error &&
+                'status' in error &&
+                error.status === 404 &&
+                error.message === 'Board not found'
+              )
+            )
+              throw error;
+          });
+        if (isCurrent()) await refetch();
       },
       onUndo: leaveIfOpen(board.slug),
     });
@@ -379,15 +389,19 @@ export default function ProjectSidebarBoards({
   ) => {
     offerUndoableAction({
       key: boardUndoKey(board.slug),
+      pendingMessage: `Moving ${board.name} to ${project.name}…`,
       message: `Moved ${board.name} to ${project.name}`,
       restoredMessage: `Kept ${board.name} in Apps`,
-      failureMessage: `Could not move ${board.name} to ${project.name}.`,
+      failureMessage: `${board.name} was not moved to ${project.name}.`,
+      isCurrent,
       commit: async () => {
         await promoteBoard.mutateAsync({
           layoutSlug: board.slug,
           projectSlug: project.slug,
+          requestScope,
+          keepalive: true,
         });
-        await refetch();
+        if (isCurrent()) await refetch();
       },
       onUndo: leaveIfOpen(board.slug),
     });
@@ -489,7 +503,7 @@ export default function ProjectSidebarBoards({
                   // `preventDefault` stops is the PLATFORM menu opening over
                   // this one.
                   onContextMenu={(event) => {
-                    if (collapsed) return;
+                    if (collapsed || wantsNativeContextMenu(event)) return;
                     event.preventDefault();
                     // Focus the pill first so the menu's return focus
                     // (`useMenuFocus`, which captures whatever is focused
@@ -585,7 +599,7 @@ export default function ProjectSidebarBoards({
                     Add to a project as a view…
                   </button>
                 )}
-                {!board.plugin && (
+                {!board.plugin && !board.personalOnly && (
                   <button
                     type="button"
                     className="menu-row"
@@ -673,16 +687,18 @@ export default function ProjectSidebarBoards({
                 >
                   Rename
                 </button>
-                <button
-                  type="button"
-                  className="menu-row"
-                  role="menuitem"
-                  onClick={() =>
-                    setMode({ kind: 'pick-project', slug: board.slug })
-                  }
-                >
-                  Move to project…
-                </button>
+                {!board.personalOnly && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-project', slug: board.slug })
+                    }
+                  >
+                    Move to project…
+                  </button>
+                )}
                 {/* WHERE this Board can go: after the row that already
                     answers "where does this live" and BEFORE the destructive
                     one, which stays last.
@@ -795,6 +811,7 @@ export default function ProjectSidebarBoards({
                             onSuccess: () =>
                               toast?.showToast(
                                 `Added ${board.name} to ${project.name}`,
+                                { tone: 'success' },
                               ),
                             onError: (error) =>
                               toast?.showToast(
@@ -838,7 +855,7 @@ export default function ProjectSidebarBoards({
                   // would pull the primitive into the panel's eager bundle to
                   // say less.
                   <p className="sidebar__board-confirm">
-                    Create a project to move this Board into one.
+                    Create a project to move this view into one.
                   </p>
                 ) : (
                   projects.map((project) => (

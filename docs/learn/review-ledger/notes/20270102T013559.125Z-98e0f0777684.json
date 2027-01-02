@@ -1,0 +1,9 @@
+{
+  "revision": "d93b565984d422031cbb4f996aae7c507b6cc690",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced ChatDock's Chat workspace preview through ChatWorkspaceLists, ChatPalette and WorkspaceChatRow. Memoizing a chat option changes redraws during selection only. The module map's navigation ownership and the composer guide's shared Inbox search and activation rules still apply. Task channel sharing and access remain outside this row. Focused tests covered keyboard and pointer selection, filtering, side chat order and opening. Chromium fixture checks covered scrolling and focus, with no live Station or native device qualification.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced ChatDock's Chat workspace preview through ChatWorkspaceLists, ChatPalette and WorkspaceChatRow. Memoizing a chat option changes redraws during selection only. The module map's navigation ownership and the composer guide's shared Inbox search and activation rules still apply. Task channel sharing and access remain outside this row. Focused tests covered keyboard and pointer selection, filtering, side chat order and opening. Chromium fixture checks covered scrolling and focus, with no live Station or native device qualification.","inputs":["src-ui/src/components/chat-dock/ChatPalette.tsx"]}
+  ]
+}

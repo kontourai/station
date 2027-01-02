@@ -1,0 +1,7 @@
+{
+  "revision": "e4d54189c0f5f4d21f294dda4031bf33aae264ea",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Train 9 join: the session failure banner test (#6208, ErrorState and its own guidance line) beside train 9's cases; the composer claims hold.","inputs":["docs/design/chat-composer.md","packages/contracts/src/engine-capability-matrix.ts","src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx","src-ui/src/components/ModelRuntimeOptionFields.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/status/chatStatus.ts","src-ui/src/contexts/active-chats-state.ts","src-ui/src/hooks/useDerivedSessions.ts","tests/cross-runtime-chat-switching.spec.ts","tests/message-delivery-recovery.spec.ts"]}
+  ]
+}

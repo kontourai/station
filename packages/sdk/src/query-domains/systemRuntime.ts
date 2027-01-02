@@ -1,10 +1,12 @@
 import type {
+  AppSignInWait,
   AuthStatus,
   UserIdentity,
 } from '@kontourai/station-contracts/auth';
 import { isTerminalConnectionStatus } from '@kontourai/station-contracts/http';
 import type {
   CliPresenceEvidence,
+  DataFolderDisclosure,
   DevicePresentation,
   ExternalEngineReadinessProjection,
   HomeRecoveryDisclosure,
@@ -115,6 +117,8 @@ export interface SystemBuildProvenance {
 
 export interface SystemStatus {
   homeRecovery?: HomeRecoveryDisclosure;
+  /** Told to the owner only. */
+  dataFolder?: DataFolderDisclosure;
   build?: SystemBuildProvenance;
   /**
    * The answering instance's own endpoint identity (#2551): bound listen
@@ -196,9 +200,9 @@ export interface SystemStatus {
   ready: boolean;
 }
 
-export interface AuthStatusData extends AuthStatus {
+export type AuthStatusData = (AuthStatus | AppSignInWait) & {
   user: UserIdentity | null;
-}
+};
 
 export interface MonitoringAgentStat {
   slug: string;
@@ -351,6 +355,11 @@ export interface CoreUpdateStatus {
    * older servers, which keep the one-click update.
    */
   stagedUpdates?: true;
+  /**
+   * Copies of the server's data that failed updates left on its computer.
+   * Station never deletes them itself. Absent when there are none.
+   */
+  keptHomeData?: { path: string; bytes: number };
   /**
    * The channel remote could not be queried. A disclosed warning state, not
    * an `error`: `error` makes the request throw and would hide the install

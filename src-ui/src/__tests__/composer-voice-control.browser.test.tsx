@@ -34,7 +34,7 @@ const stubs: Plugin = {
       KeyboardShortcutsContext:
         'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
-        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
+        'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscard=()=>({});',
       ModelSelector: 'export const ModelSelectorAutocomplete=()=>null;',
       useFeatureSettings:
         'const value={settings:{}}; export const useFeatureSettings=()=>value;',
@@ -54,7 +54,7 @@ const stubs: Plugin = {
           stopListening(){ready.transcript=window.voiceWords??'';ready.state='idle';tell()},
           cancelListening(){ready.transcript='';ready.errorMessage=undefined;ready.state='idle';tell()}};
         const output={id:'output',name:'Browser voice',isSupported:window.voiceCase!=='no-playback',speaking:false,subscribe,speak(){},cancel(){}};
-        const value={activeSTT: window.voiceCase==='insecure' ? webSpeechSTTProvider : ready, activeTTS: output};
+        const value={activeSTT: window.voiceCase==='insecure' ? webSpeechSTTProvider : ready, activeTTS: output, dictationStatus:'ready', stationName:'Studio'};
         export const useVoiceProviderContext=()=>value;
         export const useOptionalVoiceProviderContext=()=>value;
       `,
@@ -71,6 +71,8 @@ const stubs: Plugin = {
       'ContextPercentage',
     ])
       modules[name] = `export const ${name}=()=>null;`;
+    modules.ComposerIconAction +=
+      ' export const PortableDraftsTrigger=()=>null;';
     // The Agent & model picker reads the context window label from here.
     modules.SessionModelPicker +=
       ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
@@ -113,7 +115,7 @@ const composer = (width: number) => `
         agentLabel="Claude Code" agentIcon={<svg width="24" height="24"/>}
         voiceCall={<ChatVoiceCall agent={agent} busy={false} blocked={false} messages={[]} send={async()=>undefined} onActive={setCalling}/>}
         voiceState={calling ? undefined : stt.state} voiceSupported={stt.supported} voiceUnsupportedReason={stt.unsupportedReason} voiceError={stt.errorMessage}
-        onVoiceStart={()=>{window.dictations=(window.dictations??0)+1;stt.startListening()}} onVoiceStop={()=>stt.stopListening()}
+        onVoiceStart={()=>{window.dictations=(window.dictations??0)+1;stt.startListening()}} onVoiceStop={()=>stt.stopListening()} onVoiceCancel={()=>stt.cancelListening()}
         secondaryActions={{triggerRef: actionsTrigger, commandLauncherDisabled: false, commandLauncherShortcut: '', onOpenDelegation: noop, onOpenCommandLauncher: noop}}
         onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
     </div>;
@@ -307,7 +309,10 @@ test('a 390px composer shows one voice control whose menu tells Dictate from Tal
       }),
     );
     expect(rows.map((item) => item.text)).toEqual([
-      ['Dictate', 'Your words go into the message.'],
+      [
+        'Dictate',
+        'Your words go into the message. An extension provides this service and decides where audio goes.',
+      ],
       ['Talk with Claude Code', 'Speak, then hear the reply.'],
     ]);
     for (const item of rows) {
@@ -437,7 +442,7 @@ test('over plain HTTP at 390px, one dimmed microphone says Station needs HTTPS',
 
 const REPORTED = [
   { kind: 'lan', url: 'http://192.168.50.16:3774' },
-  { kind: 'tailscale-https', url: 'https://kontour.python-smelt.ts.net' },
+  { kind: 'tailscale-https', url: 'https://kontour.example.ts.net' },
 ];
 
 test('over plain HTTP at 390px with an HTTPS address reported, the microphone offers the way there', async () => {
@@ -455,7 +460,7 @@ test('over plain HTTP at 390px with an HTTPS address reported, the microphone of
     await open.waitFor();
     await settle(page);
     expect(await open.getAttribute('href')).toBe(
-      'https://kontour.python-smelt.ts.net/projects/demo?chat=conv-1',
+      'https://kontour.example.ts.net/projects/demo?chat=conv-1',
     );
     expect(
       await reason
@@ -494,7 +499,7 @@ test('over plain HTTP at 1440px with an HTTPS address reported, Talk offers the 
     await open.waitFor();
     await settle(page);
     expect(await open.getAttribute('href')).toBe(
-      'https://kontour.python-smelt.ts.net/',
+      'https://kontour.example.ts.net/',
     );
     expect(await call.getByRole('link').count()).toBe(1);
     await eachTheme(page, async (theme) => {
@@ -714,8 +719,7 @@ test('dictating at 390px fills the microphone and keeps the composer where it wa
     await voice.waitFor();
     await settle(page);
     const resting = (await capsule.boundingBox())!;
-    const setup = page.locator('.agent-model-trigger');
-    const neighbour = (await setup.boundingBox())!;
+    const pressed = await box(page, 'Voice');
     await voice.tap();
     await page.getByRole('menuitem', { name: 'Dictate' }).tap();
     const mic = page.getByRole('button', { name: 'Dictate message' });
@@ -728,13 +732,27 @@ test('dictating at 390px fills the microphone and keeps the composer where it wa
       // A filled disc under a mark that shows on it, in each theme.
       expect(await recordingMark(page), theme).toEqual(RECORDING);
     });
-    // The draft and the controls beside the microphone do not move.
+    // The draft does not move, and neither does the microphone: a second
+    // press where the first one landed stops the recording. Discard comes
+    // before it, whole and apart, and the row still fits.
     expect(await capsule.boundingBox()).toEqual(resting);
-    expect(await setup.boundingBox()).toEqual(neighbour);
     const orb = (await mic.boundingBox())!;
+    expect(orb).toEqual(pressed);
+    const discard = await box(page, 'Discard recording');
+    expect(discard.x + discard.width).toBeLessThanOrEqual(orb.x);
+    expect(discard.width).toBe(44);
+    expect(discard.height).toBe(44);
+    expect(
+      await page
+        .locator('.chat-controls-row')
+        .evaluate((element) => element.scrollWidth > element.clientWidth),
+    ).toBe(false);
     expect(orb.width).toBe(44);
     expect(orb.height).toBe(44);
     expect(await mic.getAttribute('title')).toBe('Stop dictating');
+    await page.getByRole('button', { name: 'Discard recording' }).tap();
+    await voice.waitFor();
+    expect(await capsule.boundingBox()).toEqual(resting);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -830,6 +848,70 @@ test('a call at 390px keeps its controls whole when minimized over the composer'
     await browser.close();
   }
 });
+
+/** The composer's controls a call's card or strip lies over, by name. */
+function coveredControls(page: Page, selector: string) {
+  return page.evaluate((cardSelector) => {
+    const card = document.querySelector(cardSelector)!.getBoundingClientRect();
+    const composer = document.querySelector('[data-surface="composer"]')!;
+    return [...composer.querySelectorAll('button, textarea')].flatMap(
+      (control) => {
+        const box = control.getBoundingClientRect();
+        return box.width > 0 &&
+          box.left < card.right &&
+          box.right > card.left &&
+          box.top < card.bottom &&
+          box.bottom > card.top
+          ? [control.getAttribute('aria-label') ?? control.tagName]
+          : [];
+      },
+    );
+  }, selector);
+}
+
+test.each([1440, 1024])(
+  'a call at %ipx stands clear of the composer’s controls, before it starts, once started and minimized',
+  async (width) => {
+    const { browser, page, errors } = await mount(width, 'ready');
+    try {
+      const talk = page.getByRole('button', { name: 'Talk with Claude Code' });
+      await talk.waitFor();
+      await talk.click();
+      const call = page.getByRole('dialog', { name: 'Voice with Claude Code' });
+      await call.getByRole('button', { name: 'Start call' }).waitFor();
+      await settle(page);
+      // The fixture's composer holds the controls a card could cover.
+      const field = (await page
+        .locator('[data-surface="composer"] textarea')
+        .boundingBox())!;
+      expect(field.width).toBeGreaterThan(0);
+      const card = '.chat-voice-call:not(.chat-voice-call--compact)';
+      expect(await coveredControls(page, card), 'before the call').toEqual([]);
+      await page.screenshot({ path: `${OUT}/call-card-${width}.png` });
+
+      await call.getByRole('button', { name: 'Start call' }).click();
+      await call.getByText('Listening').waitFor();
+      await settle(page);
+      expect(await coveredControls(page, card), 'started').toEqual([]);
+      await page.screenshot({ path: `${OUT}/call-started-${width}.png` });
+
+      await call.getByRole('button', { name: 'Minimize' }).click();
+      const strip = page.getByRole('region', {
+        name: 'Voice with Claude Code',
+      });
+      await strip.waitFor();
+      await settle(page);
+      expect(
+        await coveredControls(page, '.chat-voice-call--compact'),
+        'minimized',
+      ).toEqual([]);
+      await page.screenshot({ path: `${OUT}/call-minimized-${width}.png` });
+      expect(errors).toEqual([]);
+    } finally {
+      await browser.close();
+    }
+  },
+);
 
 test('a refused microphone at 390px says why beside the draft until the next attempt', async () => {
   const { browser, page, errors } = await mount(390, 'denied');

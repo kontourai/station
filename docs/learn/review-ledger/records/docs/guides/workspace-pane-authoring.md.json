@@ -30,7 +30,13 @@
 
     "src-ui/src/workspace-panes/WorkspacePaneStandardDataView.tsx",
 
-    "src-ui/src/workspace-panes/layoutContributionIdentity.ts"
+    "src-ui/src/workspace-panes/layoutContributionIdentity.ts",
+
+    "src-ui/src/views/task-workspace/TaskApps.tsx",
+
+    "examples/related-reports/plugin.json",
+
+    "examples/related-reports/src/index.tsx"
   ],
 
   "checks": [

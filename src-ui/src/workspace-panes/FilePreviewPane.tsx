@@ -16,9 +16,7 @@ import {
 import {
   createContext,
   type FormEvent,
-  lazy,
   type KeyboardEvent as ReactKeyboardEvent,
-  Suspense,
   useCallback,
   useContext,
   useEffect,
@@ -33,7 +31,8 @@ import { Button } from '../components/Button';
 import { IconButton } from '../components/IconButton';
 import { ImageInspector } from '../components/ImageInspector';
 import { CheckGlyph, CopyGlyph } from '../components/icons/Glyph';
-import { LazyBoundary } from '../components/LazyBoundary';
+import { inItsPlace, LazyBoundary, latePart } from '../components/LazyBoundary';
+import { PageCallout } from '../components/PageCallout';
 import { RenderedSourceToggle } from '../components/RenderedSourceToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
 import { ToolControls } from '../components/ToolControls';
@@ -43,6 +42,7 @@ import {
   isPreviewSyntaxRole,
   type PreviewTokenLine,
 } from '../highlight/preview-tokens';
+import { dismissOnEscape } from '../hooks/useMenuFocus';
 import { copyToClipboard } from '../lib/clipboard';
 import {
   browserEpochMs,
@@ -75,10 +75,18 @@ const MAX_RENDERED_MARKDOWN_SYNTAX_TOKENS = 4_096;
 const MAX_RENDERED_MARKDOWN_NESTING = 64;
 const MAX_RENDERED_MARKDOWN_DELIMITER_RUN = 128;
 const MARKDOWN_LIST_MARKER = /(?:[-+*]|\d{1,9}[.)])(?=\s)/y;
-const LazyInertRenderedMarkdown = lazy(() =>
-  import('./InertRenderedMarkdown').then(({ InertRenderedMarkdown }) => ({
-    default: InertRenderedMarkdown,
-  })),
+const LazyInertRenderedMarkdown = latePart(
+  () =>
+    import('./InertRenderedMarkdown').then(({ InertRenderedMarkdown }) => ({
+      default: InertRenderedMarkdown,
+    })),
+  inItsPlace(
+    'the preview',
+    <SkeletonBlock
+      count={3}
+      label="Loading bounded rendered Markdown preview"
+    />,
+  ),
 );
 const MARKDOWN_SYNTAX_CHARACTERS = new Set([
   '#',
@@ -697,6 +705,21 @@ function FilePreviewSourceLines({
     preview.renderKind === 'source' ||
       (preview.renderKind === 'markdown' && !!preview.content),
   );
+  const code = useMemo(
+    () => (
+      <code>
+        {lines.map((line, index) => (
+          <FilePreviewLine
+            key={line.number}
+            line={line}
+            stateKey={stateKey}
+            tokens={syntax.status === 'ready' ? syntax.lines[index] : undefined}
+          />
+        ))}
+      </code>
+    ),
+    [lines, stateKey, syntax],
+  );
   useLayoutEffect(() => {
     if (revealLine === undefined) return;
     const target = document.getElementById(lineId(stateKey, revealLine));
@@ -735,18 +758,7 @@ function FilePreviewSourceLines({
           className="workspace-file-preview__code"
           style={{ whiteSpace: wrap ? 'pre-wrap' : 'pre' }}
         >
-          <code>
-            {lines.map((line, index) => (
-              <FilePreviewLine
-                key={line.number}
-                line={line}
-                stateKey={stateKey}
-                tokens={
-                  syntax.status === 'ready' ? syntax.lines[index] : undefined
-                }
-              />
-            ))}
-          </code>
+          {code}
         </pre>
       </section>
     </>
@@ -867,18 +879,7 @@ function InertRenderedMarkdown({ content }: { content: string }) {
         to inspect it safely.
       </p>
     );
-  return (
-    <Suspense
-      fallback={
-        <SkeletonBlock
-          count={3}
-          label="Loading bounded rendered Markdown preview"
-        />
-      }
-    >
-      <LazyInertRenderedMarkdown content={content} />
-    </Suspense>
-  );
+  return <LazyInertRenderedMarkdown content={content} />;
 }
 
 function ReadyMarkdownPreview(props: {
@@ -1164,6 +1165,7 @@ function FilePreviewBreadcrumb({
 
 /** A data-only, project-bound source/text renderer. Host chrome owns close and tabs. */
 export function FilePreviewPane({
+  chatPreview,
   projectSlug,
   stateKey,
   state,
@@ -1171,6 +1173,11 @@ export function FilePreviewPane({
   projectSlug: string;
   stateKey: string;
   state: WorkspaceFilePreviewPaneState;
+  chatPreview?: {
+    origin: { refuse?: (reason: string) => void };
+    close: () => void;
+    phone: { keep?: () => void } | null;
+  } | null;
 }) {
   const performanceSurfaceRef = useRef<HTMLDivElement | null>(null);
   const [completedRefresh, setCompletedRefresh] =
@@ -1221,11 +1228,41 @@ export function FilePreviewPane({
     query.data?.status === 'ready' &&
     ['source', 'text', 'markdown'].includes(query.data.renderKind);
   // The Changes toggle's pip needs the answer before the view is opened; the
-  // Changes view reads the same cached query.
+  // Changes view reads the same cached query. A file that is gone may have
+  // been deleted since the last commit, which still has what it held.
+  const missing = query.data?.status === 'missing';
+  const chip = chatPreview?.origin;
+  const closePreview = chatPreview?.close;
+  const onKeepOpen = chatPreview?.phone?.keep;
+  useLayoutEffect(() => {
+    if (chip) performanceSurfaceRef.current?.focus({ preventScroll: true });
+  }, [chip]);
+  // An initial read failure belongs beside the link. Keep the pane and its
+  // recovery actions if a later refresh fails after a successful read.
+  const settledChip = useRef<typeof chip>(undefined);
+  const failure = missing
+    ? 'This file is no longer in the Project.'
+    : query.isError || query.data?.status === 'unreadable'
+      ? 'Station could not read this file.'
+      : null;
+  useEffect(() => {
+    if (
+      !chip?.refuse ||
+      settledChip.current === chip ||
+      !closePreview ||
+      query.isFetching ||
+      query.isLoading
+    )
+      return;
+    settledChip.current = chip;
+    if (!failure) return;
+    chip.refuse(failure);
+    closePreview();
+  }, [chip, closePreview, failure, query.isFetching, query.isLoading]);
   const changesQuery = useProjectWorkspaceFileChangesQuery(
     projectSlug,
     { path: state.path, ...(state.thread ? { thread: state.thread } : {}) },
-    { enabled: textual, staleTime: 15_000 },
+    { enabled: textual || missing, staleTime: 15_000 },
   );
   const changedLines =
     changesQuery.data?.state === 'changed'
@@ -1255,10 +1292,10 @@ export function FilePreviewPane({
   const directLink = intent
     ? openFilePreviewDirectLink(intent, selectedProjectLayout)
     : null;
-  const attachedToConversation = intent ? has(intent) : false;
+  const attachedToConversation = intent ? has(intent, state.thread) : false;
 
   const addToConversation = () => {
-    if (!intent || !query.data || !addFile(intent, query.data)) {
+    if (!intent || !query.data || !addFile(intent, query.data, state.thread)) {
       setContextNotice(
         'This preview cannot be added to the active conversation.',
       );
@@ -1269,7 +1306,7 @@ export function FilePreviewPane({
 
   const removeFromConversation = () => {
     if (!intent) return;
-    removeFile(intent);
+    removeFile(intent, state.thread);
     setContextNotice('Removed from the active conversation.');
   };
 
@@ -1381,20 +1418,40 @@ export function FilePreviewPane({
       </button>
     </fieldset>
   ) : null;
+  // A phone's head has room for the view toggle and one control beside the
+  // name: Copy path is the first row of the ⋯ there, which is a sheet.
+  const compactHead = Boolean(headSlots?.compact);
   const barActions = (
     <>
-      <IconButton
-        className="workspace-file-preview__icon"
-        aria-label={copied ? 'Path copied' : 'Copy path'}
-        title={copied ? 'Copied' : `Copy path (${state.path})`}
-        onClick={copyPath}
-      >
-        {copied ? <CheckGlyph /> : <CopyGlyph />}
-      </IconButton>
+      {compactHead ? null : (
+        <IconButton
+          className="workspace-file-preview__icon"
+          aria-label={copied ? 'Path copied' : 'Copy path'}
+          title={copied ? 'Copied' : `Copy path (${state.path})`}
+          onClick={copyPath}
+        >
+          {copied ? <CheckGlyph /> : <CopyGlyph />}
+        </IconButton>
+      )}
       <ActionOverflowMenu
         label="More file actions"
         triggerClassName="icon-button workspace-file-preview__icon"
+        presentation={compactHead ? 'sheet' : 'menu'}
+        sheetTitle={state.path.split('/').at(-1)}
         actions={[
+          ...(onKeepOpen
+            ? [
+                {
+                  key: 'keep-open',
+                  heading: 'Preview',
+                  label: 'Keep open',
+                  onSelect: onKeepOpen,
+                },
+              ]
+            : []),
+          ...(compactHead
+            ? [{ key: 'copy-path', label: 'Copy path', onSelect: copyPath }]
+            : []),
           {
             key: 'reveal',
             label: 'Reveal in Files',
@@ -1455,6 +1512,7 @@ export function FilePreviewPane({
     <div
       className="workspace-file-preview"
       onKeyDown={(event: ReactKeyboardEvent) => {
+        if (closePreview && dismissOnEscape(event, closePreview)) return;
         if (
           (event.metaKey || event.ctrlKey) &&
           !event.altKey &&
@@ -1512,6 +1570,7 @@ export function FilePreviewPane({
       )}
       <div
         ref={performanceSurfaceRef}
+        tabIndex={chip ? -1 : undefined}
         data-station-performance-surface="workspace-file-preview"
         data-station-project-slug={state.projectSlug}
         data-station-file-path={state.path}
@@ -1561,6 +1620,24 @@ export function FilePreviewPane({
               Retry preview
             </button>
           </div>
+        ) : missing && changesQuery.isLoading ? (
+          // Said once, when it is known whether the last commit still has it.
+          <SkeletonBlock count={3} label="Loading preview" />
+        ) : missing && changesQuery.data?.state === 'changed' ? (
+          <PaneHeadSlotsContext.Provider value={null}>
+            <PageCallout
+              calloutId="file-deleted"
+              ariaLabel="Deleted file"
+              title="This file was deleted"
+            >
+              Below is what it held at the last commit.
+            </PageCallout>
+            <FilePreviewChanges
+              projectSlug={projectSlug}
+              path={state.path}
+              thread={state.thread}
+            />
+          </PaneHeadSlotsContext.Provider>
         ) : query.data && view === 'changes' ? (
           <PaneHeadSlotsContext.Provider value={null}>
             <FilePreviewChanges

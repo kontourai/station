@@ -7,7 +7,10 @@ import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { SSE_KEEPALIVE_INTERVAL_MS } from '../../../constants.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { SchedulerJobConflictError } from '../../../services/scheduling/builtin-scheduler.js';
+import {
+  SchedulerJobConflictError,
+  SchedulerJobRunningError,
+} from '../../../services/scheduling/builtin-scheduler.js';
 import {
   SchedulerStorageCorruptError,
   SchedulerStorageUnavailableError,
@@ -104,6 +107,9 @@ function createMockService() {
     enableJob: vi.fn().mockResolvedValue(undefined),
     disableJob: vi.fn().mockResolvedValue(undefined),
     removeJob: vi.fn().mockResolvedValue(undefined),
+    takeOverJob: vi.fn().mockResolvedValue(undefined),
+    restartMonitor: vi.fn().mockResolvedValue('restarted'),
+    resolveIndeterminateMonitor: vi.fn().mockResolvedValue('resolved'),
     subscribe: vi.fn().mockReturnValue(() => {}),
     broadcast: vi.fn(),
   };
@@ -732,6 +738,46 @@ describe('Scheduler Routes', () => {
     expect(svc.removeJob).not.toHaveBeenCalled();
   });
 
+  test.each([
+    ['restart', undefined],
+    ['resolve', { triggerId: 'trigger-1', action: 'resolve' }],
+  ])(
+    'POST /jobs/:target/monitor/%s answers a Project job exactly like an absent one',
+    async (action, sent) => {
+      const svc = createMockService();
+      const admitAutomationJob = vi.fn(() => ({
+        ok: false as const,
+        status: 404 as const,
+        code: 'automation_not_found',
+        error: 'Automation not found.',
+      }));
+      svc.listJobs.mockResolvedValue([
+        {
+          ...mockJob,
+          projectId: 'project-1',
+          createdBy: { userId: 'human:local:person-a' },
+        },
+      ]);
+      const app = createSchedulerRoutes(svc as any, logger as any, {
+        admitAutomationJob,
+      });
+      for (const name of ['daily-report', 'absent']) {
+        const response = await app.request(`/jobs/${name}/monitor/${action}`, {
+          method: 'POST',
+          ...(sent ? { body: JSON.stringify(sent) } : {}),
+        });
+        expect(response.status).toBe(404);
+        expect(await json(response)).toEqual({
+          success: false,
+          error: 'Job not found',
+        });
+      }
+      expect(admitAutomationJob).not.toHaveBeenCalled();
+      expect(svc.restartMonitor).not.toHaveBeenCalled();
+      expect(svc.resolveIndeterminateMonitor).not.toHaveBeenCalled();
+    },
+  );
+
   test('POST /jobs/:target/run triggers a run', async () => {
     const { app, svc } = setup();
     const body = await json(
@@ -831,6 +877,50 @@ describe('Scheduler Routes', () => {
     expect(svc.disableJob).toHaveBeenCalledWith('daily-report', mockJob);
   });
 
+  test.each([
+    ['PUT', '/jobs/daily-report/disable', 'disableJob'],
+    ['DELETE', '/jobs/daily-report', 'removeJob'],
+  ] as const)(
+    '%s %s puts away what a restart cut off in its chats, once it is done',
+    async (method, path, done) => {
+      const svc = createMockService();
+      const job = {
+        ...mockJob,
+        unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
+      };
+      svc.listJobs.mockResolvedValue([job] as never);
+      const chatsCutOffBy = vi.fn(() => ['chat-1']);
+      const order: string[] = [];
+      svc[done].mockImplementation(async () => void order.push(done));
+      const putAwayCutOffChats = vi.fn(
+        async (_c: unknown, chats: readonly string[]) => {
+          order.push(...chats);
+        },
+      );
+      const app = createSchedulerRoutes(
+        { ...svc, chatsCutOffBy } as never,
+        logger as never,
+        { putAwayCutOffChats },
+      );
+      expect((await app.request(path, { method })).status).toBe(200);
+      expect(chatsCutOffBy).toHaveBeenCalledWith('job-1');
+      expect(order).toEqual([done, 'chat-1']);
+
+      // Nothing cut off: nobody's list is read. A list that can't be written
+      // doesn't make a done pause or deletion fail.
+      chatsCutOffBy.mockReturnValueOnce([]);
+      expect((await app.request(path, { method })).status).toBe(200);
+      expect(putAwayCutOffChats).toHaveBeenCalledOnce();
+      putAwayCutOffChats.mockRejectedValueOnce(new Error('list is damaged'));
+      expect((await app.request(path, { method })).status).toBe(200);
+      // One that was not paused or deleted puts nothing away.
+      svc[done].mockRejectedValueOnce(new Error('no'));
+      putAwayCutOffChats.mockClear();
+      expect((await app.request(path, { method })).status).not.toBe(200);
+      expect(putAwayCutOffChats).not.toHaveBeenCalled();
+    },
+  );
+
   test('DELETE /jobs/:target returns { success: true }', async () => {
     const { app, svc } = setup();
     const body = await json(
@@ -875,6 +965,51 @@ describe('Scheduler Routes', () => {
       vi.useRealTimers();
     }
   });
+
+  test.each(['keepalive', 'pending event'])(
+    'stale /events closes at the next %s and unsubscribes',
+    async (boundary) => {
+      vi.useFakeTimers();
+      const svc = createMockService();
+      const unsubscribe = vi.fn();
+      svc.subscribe.mockReturnValue(unsubscribe);
+      let current = true;
+      const app = createSchedulerRoutes(svc as never, logger as never, {
+        isRequestPrincipalCurrent: () => current,
+      });
+      const reader = (await app.request('/events')).body!.getReader();
+      try {
+        if (boundary === 'pending event') {
+          const send = svc.subscribe.mock.calls[0]![0] as (
+            data: string,
+          ) => void;
+          send(
+            JSON.stringify({ job: mockJob.name, provider: mockJob.provider }),
+          );
+          expect(svc.listJobs).toHaveBeenCalledOnce();
+        }
+        current = false;
+        await vi.advanceTimersByTimeAsync(SSE_KEEPALIVE_INTERVAL_MS);
+        expect((await reader.read()).done).toBe(true);
+        expect(unsubscribe).toHaveBeenCalledOnce();
+      } finally {
+        await reader.cancel();
+        vi.useRealTimers();
+      }
+    },
+  );
+
+  // GHSA-mw99-gmf7-9h45: Hono runs the GET handler for HEAD and must cancel
+  // its body, or the handler never learns that nobody is reading.
+  test('a HEAD request to /events releases its subscription', async () => {
+    const { app, svc } = setup();
+    const unsubscribe = vi.fn();
+    svc.subscribe.mockReturnValue(unsubscribe);
+    const response = await app.request('/events', { method: 'HEAD' });
+    expect(response.status).toBe(200);
+    expect(svc.subscribe).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(unsubscribe).toHaveBeenCalledOnce());
+  });
 });
 
 // #2377 slice D (owner decision 2026-11-16): an untargeted job records the
@@ -916,5 +1051,131 @@ describe('untargeted job owner', () => {
       body: JSON.stringify({ name: 'n', cron: '0 9 * * *', prompt: 'p' }),
     });
     expect(svc.createJob.mock.calls[0]?.[0]).not.toHaveProperty('createdBy');
+  });
+});
+
+describe('only the owner’s automations run', () => {
+  const HELD = {
+    ...mockJob,
+    wontRun: 'another-person',
+    unattendedPrincipal: { kind: 'scheduled-job', jobId: 'job-1' },
+  };
+  function held(owner: boolean, job: object = HELD) {
+    const svc = createMockService();
+    svc.listJobs.mockResolvedValue([job]);
+    const takeOver = vi.fn(async () =>
+      owner
+        ? { owner: { userId: 'human:local:operator' } }
+        : { refused: 'not-the-owner' as const },
+    );
+    const app = createSchedulerRoutes(svc as any, logger as any, {
+      actsForOwner: () => owner,
+      mayReadAutomationJob: () => true,
+      admitAutomationJob: () => ({ ok: true }),
+      takeOver,
+    });
+    const send = (method: string, path: string, body?: object) =>
+      app.request(path, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    return { svc, send, takeOver };
+  }
+  const STARTS = [
+    ['PUT', '/jobs/daily-report', { prompt: 'x' }],
+    ['POST', '/jobs/daily-report/run', undefined],
+    ['PUT', '/jobs/daily-report/enable', undefined],
+    ['POST', '/jobs/daily-report/monitor/restart', undefined],
+  ] as const;
+  const started = (svc: ReturnType<typeof createMockService>) =>
+    [svc.editJob, svc.runJob, svc.enableJob, svc.restartMonitor].flatMap(
+      (call) => call.mock.calls,
+    );
+
+  test('somebody else sets up none, and changes or starts none', async () => {
+    const { svc, send } = held(false, mockJob);
+    const refused = { success: false, code: 'automation_owner_only' };
+    const create = await send('POST', '/jobs', {
+      name: 'mine-too',
+      cron: '0 9 * * *',
+      prompt: 'x',
+    });
+    expect(create.status).toBe(403);
+    expect(await json(create)).toMatchObject({ ...refused, persisted: false });
+    expect(svc.createJob).not.toHaveBeenCalled();
+    for (const [method, path, body] of STARTS) {
+      const response = await send(method, path, body);
+      expect(response.status, path).toBe(403);
+      expect(await json(response), path).toMatchObject(refused);
+    }
+    expect(started(svc)).toEqual([]);
+    // Stopping one starts nothing.
+    expect((await send('PUT', '/jobs/daily-report/disable')).status).toBe(200);
+    expect((await send('DELETE', '/jobs/daily-report')).status).toBe(200);
+  });
+
+  test('the owner takes one over before they change or start it', async () => {
+    const { svc, send } = held(true);
+    for (const [method, path, body] of STARTS) {
+      const response = await send(method, path, body);
+      expect(response.status, path).toBe(409);
+      expect(await json(response), path).toMatchObject({
+        code: 'automation_wont_run',
+        error: expect.stringContaining('Take it over first.'),
+      });
+    }
+    expect(started(svc)).toEqual([]);
+  });
+
+  test('taking over names the very job that was seen', async () => {
+    const { svc, send } = held(true);
+    for (const body of [undefined, {}, { jobId: 'another-one' }])
+      expect(
+        (await send('POST', '/jobs/daily-report/take-over', body)).status,
+      ).toBe(404);
+    expect(svc.takeOverJob).not.toHaveBeenCalled();
+    const taken = await send('POST', '/jobs/daily-report/take-over', {
+      jobId: 'job-1',
+    });
+    expect(taken.status).toBe(200);
+    expect(svc.takeOverJob).toHaveBeenCalledWith('daily-report', {
+      jobId: 'job-1',
+      owner: { userId: 'human:local:operator' },
+    });
+  });
+
+  test('one that is running says so', async () => {
+    const { svc, send } = held(true);
+    svc.takeOverJob.mockRejectedValueOnce(
+      new SchedulerJobRunningError('daily-report'),
+    );
+    const refused = await send('POST', '/jobs/daily-report/take-over', {
+      jobId: 'job-1',
+    });
+    expect(refused.status).toBe(409);
+    expect(await json(refused)).toMatchObject({ code: 'automation_running' });
+  });
+
+  test('somebody else is refused alike, whether there is such a job or not', async () => {
+    const { svc, send } = held(false);
+    const answers = await Promise.all(
+      ['daily-report', 'absent'].map(async (name) => {
+        const response = await send('POST', `/jobs/${name}/take-over`, {
+          jobId: 'job-1',
+        });
+        return [response.status, await json(response)];
+      }),
+    );
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]![0]).toBe(403);
+    expect(svc.takeOverJob).not.toHaveBeenCalled();
+  });
+
+  test('the app learns whether to offer a new one', async () => {
+    for (const owner of [true, false])
+      expect(
+        (await json(await held(owner).send('GET', '/status'))).data.maySetUp,
+      ).toBe(owner);
   });
 });

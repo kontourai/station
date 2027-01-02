@@ -1,0 +1,7 @@
+{
+  "revision": "7a741c97352b82f80c2453e5b1a5ac59a6075f97",
+
+  "notes": [
+    {"path":"scripts/__tests__/station-dogfood-reconcile/README.md","note":"Removed the retired dogfood-reconcile-scenario-parity.test.ts and scenario-names.json parity instructions from README.md and its review record; the six Vitest shard entry points, lazy shared dispatcher, and fixture architecture claims remain accurate.","inputs":["scripts/__tests__/station-dogfood-reconcile/README.md","scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts"]}
+  ]
+}

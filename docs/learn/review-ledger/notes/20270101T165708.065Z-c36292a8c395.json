@@ -1,0 +1,7 @@
+{
+  "revision": "34a2e9dcd28aa021cb5270ec1fa0065e4cd40c19",
+
+  "notes": [
+    {"path":"packages/basis-pane/README.md","note":"Checked the Basis README against Chat Details Work, ConnectedSessionInventory and the portable App. Load more still appends unseen rows in arrival order, retains other groups and rejects changed rows with an existing key. The portable App still clears the projection on failure. The missing-group fallback displays the same gap. Focused tests covered retries and conflicts. No live MCP host or provider run.","inputs":["packages/basis-pane/src/session-inventory-view.ts"]}
+  ]
+}

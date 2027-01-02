@@ -1,0 +1,7 @@
+{
+  "revision": "d53541b56849ed9d57edf6d8c00c9bb65d3be27b",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"api.md change only adds Project delete Library refusals and cleanup; checked that 'Deleting a Project ends its running sessions' still holds (the route ends terminals after the record and Library removal) and the terminal socket transport claims are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

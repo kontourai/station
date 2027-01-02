@@ -1,7 +1,7 @@
 /**
  * Ambient chat context composition (archive#685).
  *
- * The UI sends ambient, model-facing context (timezone, geolocation, …)
+ * The UI sends ambient, model-facing context (timezone, attached files, …)
  * out-of-band via an optional `ambientContext` field instead of splicing it
  * into the typed message. This is the single composition rule both server
  * send pipelines apply at their model-facing choke point:

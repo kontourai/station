@@ -3,12 +3,29 @@
   overflow-wrap: anywhere;
 }
 
+/* Below the card's own title in rank, and on the folder field's edge. */
 .project-kept-worktrees :is(h3, h4) {
-  margin-block: var(--k-space-3) var(--k-space-2);
+  margin-block: var(--k-space-5) var(--k-space-2);
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+
+.project-kept-worktrees .empty.empty--compact {
+  padding-inline: 0;
 }
 
 .project-kept-worktrees .page-row__status {
   flex-wrap: wrap;
+  min-inline-size: 0;
+}
+
+/* Why a copy is kept is a sentence. On a phone it takes two lines. */
+.project-kept-worktrees .status-pill {
+  height: auto;
+  min-height: var(--st-chip-h);
+  padding-block: calc(var(--k-space-1) * 0.75);
+  line-height: 1.3;
+  white-space: normal;
 }
 
 .project-kept-worktrees__notice {
@@ -17,7 +34,7 @@
 }
 
 .project-kept-worktrees__row-actions .page-row__link {
-  min-block-size: 44px;
+  min-block-size: var(--touch-target-min, 0px);
 }
 
 .project-kept-worktrees__measure {
@@ -28,7 +45,7 @@
 }
 
 .project-kept-worktrees__measure > .status-pill {
-  height: 1.5em;
+  min-height: 1.5em;
 }
 
 .project-kept-worktrees__size {

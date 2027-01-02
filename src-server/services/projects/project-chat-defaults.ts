@@ -10,6 +10,7 @@
  *
  *   <home>/project-chat-last-used.json
  *   { "version": 1, "entries": [ { "projectId", "projectSlug", "userId",
+ *     "agent": { "agentSlug", "startedAt" },
  *     "models": [{ "agentSlug", "modelId", "startedAt" }],
  *     "approval": { "approvalMode", "startedAt" }, "updatedAt" } ] }
  *
@@ -21,7 +22,7 @@
  * A delegation, a webhook, an automatic replay or an agent's start neither
  * records a value nor inherits one.
  */
-import { renameSync, statSync } from 'node:fs';
+import { existsSync, renameSync, statSync } from 'node:fs';
 import { realpath } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import type { ClientOrigin } from '@kontourai/station-contracts/client-origin';
@@ -48,6 +49,7 @@ import {
   readProjectRepository,
   repositoryHasHeadCommit,
 } from './git-read-repository.js';
+import { usesJj } from './version-control.js';
 
 const logger = createLogger({ name: 'project-chat-defaults' });
 
@@ -95,12 +97,17 @@ async function checkWorktreeBase(
       signal: readDeadline,
       timeoutMs: WORKTREE_BASE_GIT_TIMEOUT_MS,
     },
-    (repo) => repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
+    async (repo) =>
+      (await usesJj(repo.top))
+        ? ('jj' as const)
+        : repositoryHasHeadCommit(repo, WORKTREE_BASE_GIT_TIMEOUT_MS),
   )
     .then<WorktreeBase>((result) => {
       if (readDeadline.aborted) return 'unchecked';
       let value: WorktreeBase = 'unchecked';
-      if (result.ok) value = result.value ? 'commit' : 'no-commits';
+      if (result.ok)
+        value =
+          result.value === 'jj' ? 'jj' : result.value ? 'commit' : 'no-commits';
       else if (result.state === 'not-a-repository') value = 'not-git';
       worktreeBaseAnswers.set(root, {
         value,
@@ -141,6 +148,8 @@ export interface LastUsedEntry {
   projectId: string;
   projectSlug: string;
   userId: string;
+  /** The Agent of the latest start, also when it named no model. */
+  agent?: { agentSlug: string; startedAt: string };
   models: ProjectChatLastUsedModel[];
   approval?: ProjectChatLastUsedApproval;
   updatedAt: string;
@@ -200,10 +209,18 @@ function parseDocument(value: unknown): LastUsedDocument {
             startedAt: entry.approval.startedAt,
           }
         : undefined;
+    const agent =
+      nonEmpty(entry.agent?.agentSlug) && nonEmpty(entry.agent?.startedAt)
+        ? {
+            agentSlug: entry.agent.agentSlug,
+            startedAt: entry.agent.startedAt,
+          }
+        : undefined;
     parsed.push({
       projectId: entry.projectId,
       projectSlug: entry.projectSlug,
       userId: entry.userId,
+      ...(agent ? { agent } : {}),
       models,
       ...(approval ? { approval } : {}),
       updatedAt: entry.updatedAt,
@@ -418,6 +435,7 @@ export class ProjectChatDefaultsService {
     project: Pick<ProjectConfig, 'id' | 'slug'>,
     userId: string,
   ): {
+    agentSlug?: string;
     models: ProjectChatLastUsedModel[];
     approval?: ProjectChatLastUsedApproval;
   } {
@@ -429,6 +447,7 @@ export class ProjectChatDefaultsService {
     );
     return entry
       ? {
+          ...(entry.agent ? { agentSlug: entry.agent.agentSlug } : {}),
           models: entry.models,
           ...(entry.approval ? { approval: entry.approval } : {}),
         }
@@ -453,6 +472,7 @@ export class ProjectChatDefaultsService {
     return {
       version: 'station.project-chat-defaults/v1',
       projectSlug: project.slug,
+      ...(recorded.agentSlug ? { lastAgent: recorded.agentSlug } : {}),
       model: {
         selection: isProjectChatDefaultSelection(project.defaultModelSelection)
           ? project.defaultModelSelection
@@ -518,7 +538,10 @@ export class ProjectChatDefaultsService {
     const approval = isProjectChatApprovalPosture(start.approvalMode)
       ? { approvalMode: start.approvalMode, startedAt: start.startedAt }
       : undefined;
-    if (!model && !approval) return;
+    const agent = nonEmpty(start.agentSlug)
+      ? { agentSlug: start.agentSlug, startedAt: start.startedAt }
+      : undefined;
+    if (!agent && !approval) return;
     await mutateJsonFileWithGuardedRead<unknown>(
       this.path,
       EMPTY_DOCUMENT,
@@ -555,10 +578,15 @@ export class ProjectChatDefaultsService {
           approval && newer(approval, existing?.approval?.startedAt)
             ? approval
             : existing?.approval;
+        const nextAgent =
+          agent && newer(agent, existing?.agent?.startedAt)
+            ? agent
+            : existing?.agent;
         const next: LastUsedEntry = {
           projectId: project.id,
           projectSlug: project.slug,
           userId: start.userId,
+          ...(nextAgent ? { agent: nextAgent } : {}),
           models: [...models]
             .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
             .slice(0, MAX_MODELS_PER_ENTRY),
@@ -576,6 +604,31 @@ export class ProjectChatDefaultsService {
       { maxBytes: MAX_DOCUMENT_BYTES, label: LABEL },
     );
   }
+}
+
+/** The Project is gone, and with it who used which model and access there. */
+export async function forgetProjectChatDefaults(
+  homeDir: string,
+  projectId: string,
+): Promise<void> {
+  const path = join(homeDir, LAST_USED_FILE);
+  if (!existsSync(path)) return;
+  await mutateJsonFileWithGuardedRead<unknown>(
+    path,
+    EMPTY_DOCUMENT,
+    async () =>
+      JSON.parse(readTextFileBounded(path, MAX_DOCUMENT_BYTES, LABEL)),
+    (current) => {
+      const document = parseDocument(current);
+      return {
+        ...document,
+        entries: document.entries.filter(
+          (entry) => entry.projectId !== projectId,
+        ),
+      };
+    },
+    { maxBytes: MAX_DOCUMENT_BYTES, label: LABEL },
+  );
 }
 
 /**

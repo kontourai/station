@@ -22,10 +22,8 @@ import {
 import { DownloadPolicyOptions } from '../../views/settings/DownloadPolicyOptions';
 import { Button } from '../Button';
 import { DesktopUpdateRestartDialog } from '../desktop-update/DesktopUpdateRestartDialog';
-import {
-  desktopInstallFailureMessage,
-  downloadPercent,
-} from '../desktop-update/desktopUpdatePresentation';
+import { downloadPercent } from '../desktop-update/desktopUpdatePresentation';
+import { InstallFailureText } from '../desktop-update/InstallFailureText';
 import type { DesktopUpdateRead } from '../desktop-update/useDesktopUpdateState';
 import { StatusSummary } from '../StatusSummary';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -228,9 +226,11 @@ export function DesktopAppUpdateRow({
       {error && (
         <>
           <p role="alert">
-            {error.context === 'install'
-              ? desktopInstallFailureMessage(error.reason)
-              : ERROR_LEADS[error.context]}
+            {error.context === 'install' ? (
+              <InstallFailureText error={error} />
+            ) : (
+              ERROR_LEADS[error.context]
+            )}
           </p>
           <TechnicalDetails detail={error.message} />
         </>

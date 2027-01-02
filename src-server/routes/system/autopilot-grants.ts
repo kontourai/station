@@ -20,6 +20,11 @@ import {
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  type GrantMakerPorts,
+  grantMakerView,
+  recordGrantMaker,
+} from './grant-makers.js';
 
 class AutopilotGrantWriteRefused extends Error {}
 
@@ -45,6 +50,7 @@ export function createAutopilotGrantRoutes(
   isRequestPrincipalCurrent: (request: Request) => boolean,
   ownerPrincipalId: string,
   postureOf?: (sessionId: string) => unknown,
+  makers?: GrantMakerPorts,
 ) {
   const app = new Hono();
 
@@ -107,7 +113,10 @@ export function createAutopilotGrantRoutes(
       success: true,
       managedBlocked: managedCeilingRefuses('never'),
       ignoredEntries: store.ignoredEntries(),
-      data: grants,
+      data: grants.map((grant) => ({
+        ...grant,
+        ...grantMakerView(makers, grant.id),
+      })),
     });
   });
 
@@ -149,6 +158,7 @@ export function createAutopilotGrantRoutes(
     const data = await store.create(settings.data, ownerPrincipalId, () =>
       assertCreateAllowed(c.req.raw),
     );
+    recordGrantMaker(makers, c.req.raw, data.id);
     return c.json({ success: true, data }, 201);
   });
 

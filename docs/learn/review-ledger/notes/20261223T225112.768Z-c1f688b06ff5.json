@@ -1,0 +1,19 @@
+{
+  "revision": "3ac900296b5a899a1d606498b92aa1d8e0b633f6",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the description of attachedSessionsOutsideProjects changed. Validation is the same.","inputs":["schemas/app.schema.json"]}
+  ]
+}

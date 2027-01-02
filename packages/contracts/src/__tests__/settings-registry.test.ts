@@ -313,15 +313,11 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // 'connection-default' is that behavior's name rather than a guess.
         'defaultApprovalMode',
         // #3386: confirmed against `attachedSessionsOutsideProjectsEnabled`
-        // (`!== false`) — absent follows them.
+        // (`=== true`) — absent does not follow them.
         'attachedSessionsOutsideProjects',
         // Confirmed against `requestChatLogRead` in runtime-routes.ts
         // (`=== true`) — absent is off.
         'chatServerLogApproval',
-        // Confirmed against `resolveProjectCheckoutStaleThresholds`, which
-        // falls through to 50 commits and 3 days.
-        'checkoutStaleAfterCommits',
-        'checkoutStaleAfterDays',
         // Confirmed against `claudeArtifactsSpawnEnv` (`=== true`) in
         // claude-adapter.ts — absent is off.
         'claudeArtifactsEnabled',
@@ -334,10 +330,11 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // absent value as an open network.
         'confinedNetwork',
         'defaultChatFontSize',
-        'defaultMaxTurns',
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`
         // — every reader falls through to 'shared'.
         'defaultWorkspaceIsolation',
+        // Confirmed against `KeepAwake.configure` (`!== false`): absent is on.
+        'keepAwakeWhileAgentsWork',
         'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —
@@ -355,6 +352,8 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // which falls through to 'after-24h'.
         'serverUpdateDownloadPolicy',
         'surfaceTrustFromVeritasEvidence',
+        // An absent shared prompt adds no instructions to the agent's own.
+        'systemPrompt',
         'telemetryEnabled',
         'telemetryTier',
         // #3994: confirmed against `resolveTerminalRetention`, which falls

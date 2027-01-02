@@ -27,8 +27,6 @@
   border-color: var(--accent-primary);
 }
 
-.dialog-prompt__error {
-  margin: 8px 0 0;
-  font-size: var(--st-meta);
-  color: var(--error-text);
+.dialog-prompt__answer {
+  margin-block-start: var(--k-space-1);
 }

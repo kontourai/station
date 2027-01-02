@@ -24,13 +24,18 @@ only while that tab is selected; its other tabs do not mount that subtree.
 [Logs](../../src-ui/src/views/developer/LogsTab.tsx) exposes optional five-second
 refresh, text/level filters, explicit time bounds, structured records, and scan
 coverage. Refresh is off initially. Records retain the server's redaction policy.
+On Windows, a supervised server that could not record its start because
+another account or the Administrators group owns the lifecycle journal
+shows a separate warning. The startup message names the file to rename.
+The Logs response carries only the warning flag. The daily server log can
+still be available. A new start that records successfully clears the warning.
 
 [System](../../src-ui/src/views/developer/SystemTab.tsx) separates instance and
 restart facts from [Performance](../../src-ui/src/views/developer/SystemPerformance.tsx)
 and [Services](../../src-ui/src/views/developer/SystemServices.tsx). Performance
 plots up to 60 received host CPU/memory samples while mounted and reports Station
 process RSS/heap separately. It is diagnostic only. Services displays the
-existing engine, capability, developer-service and ACP projections, including
+engine, capability and ACP connection status, including
 unavailable reasons and discovery freshness. Ready means the projection's
 readiness observation, not successful execution of a turn.
 
@@ -64,7 +69,7 @@ Activity keeps the event explorer and adds expandable current session diagnostic
 Tool latency uses only measured result events in the loaded, filtered window;
 truncated or unreadable history is marked partial. Usage reads the receipt
 rollup and operator Station overview. The **Usage views** Feature Preview
-adds charts and saved views of the selected Station's usage. Context reads
+adds charts and tables of the selected Station's usage. Context reads
 the selected conversation's statistics, reporting missing
 occupancy explicitly and distinguishing engine observations from Station estimates.
 Missing-conversation placeholders do not produce an occupancy figure. Performance

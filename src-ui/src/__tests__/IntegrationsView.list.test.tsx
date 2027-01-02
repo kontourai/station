@@ -15,13 +15,16 @@ import { NavigationProvider } from '../contexts/NavigationContext';
 import { IntegrationsView } from '../views/IntegrationsView';
 
 vi.mock('../contexts/AgentsContext', () => ({ useAgents: () => [] }));
+const connection = vi.hoisted(() => ({ current: false }));
 vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../contexts/ApiBaseContext')>()),
-  useHostRequestAuthorityScope: () => null,
+  useHostRequestAuthorityScope: () =>
+    connection.current ? { isCurrent: () => true } : null,
 }));
 
 const clients: QueryClient[] = [];
 afterEach(() => {
+  connection.current = false;
   cleanup();
   for (const client of clients.splice(0)) client.clear();
   vi.unstubAllGlobals();
@@ -56,8 +59,15 @@ function mount(
     'fetch',
     vi.fn(async (input: string, init?: RequestInit) => {
       const path = new URL(input, 'http://station.test').pathname;
-      if (init?.body && write)
-        return write(path, JSON.parse(String(init.body)));
+      if (
+        (init?.body ||
+          (init?.method === 'POST' && path.endsWith('/reconnect'))) &&
+        write
+      )
+        return write(
+          path,
+          init?.body ? JSON.parse(String(init.body)) : undefined,
+        );
       if (
         path.endsWith('/integrations') &&
         (!init?.method || init.method === 'GET')
@@ -504,4 +514,20 @@ test('Advanced Save confirms when a stored variable removal turns the server off
     '/integrations/reports',
     expect.objectContaining({ removeSecretEnvKeys: ['REPORT_TOKEN'] }),
   );
+});
+
+test('a lost check reply reads the new probe without running a second check', async () => {
+  connection.current = true;
+  const servers: IntegrationViewModel[] = [{ ...fixture[1], enabled: true }];
+  const check = vi.fn(() => {
+    servers[0] = {
+      ...servers[0],
+      probe: { ok: true, toolCount: 2, checkedAt: '2026-12-27T20:00:00Z' },
+    };
+    return Response.json({ success: false }, { status: 503 });
+  });
+  mount(servers, undefined, null, check);
+  fireEvent.click(await screen.findByRole('button', { name: 'Check now' }));
+  await screen.findByText('Connected · 2 tools');
+  expect(check).toHaveBeenCalledTimes(1);
 });

@@ -15,10 +15,197 @@
 | [ProjectTaskRoom](#projecttaskroom) | Present one Task's shared text document, presence, and cursors through the server-owned task room. | `src-server/services/orchestration/project-task-room-runtime.ts` |
 | [BrowserSessionService](#browsersessionservice) | Own browser acquisition, profile-scoped sessions and authorized automation independently of viewers. | `src-server/services/browser/browser-service.ts` |
 | [Shared live surface](#shared-live-surface) | Fan out current frames and arbitrate input through producer-owned authorization and a fenced lease. | `src-server/services/live-surface/registry.ts` |
-| [Personal Board authoring](#personal-board-authoring) | Preview, edit and publish personal dashboards through user and chat authoring. | `src-server/services/layouts/personal-board-authoring.ts` |
+| [Personal layouts](#personal-layouts) | Open private views and installed apps, inspect saved content and manage placement. | `src-server/services/layouts/personal-layout-service.ts` |
 | [Custom appearance](#custom-appearance) | Let a person, or an agent proposing for them, restyle Station with a palette and sandboxed CSS. | `src-server/services/identity/custom-appearance.ts` |
 | [Personal Work Board](#personal-work-board) | Arrange exact work references without copying their owners' state. | `src-server/services/spatial-board/spatial-board-store.ts` |
 | [TerminalView](#terminalview) | Render a terminal session with Station's surface over Ghostty's libghostty-vt WebAssembly. | `packages/sdk/src/terminal-view/TerminalView.tsx` |
+
+## Regions, Panes and hosts
+
+How the app arranges work on screen. The [glossary](../../glossary.md#placement-region-surface-layout-pane-pane-host-arrangement-panel)
+defines Region, Surface, Layout, Pane, Pane host and Arrangement.
+
+| Question | Code owner |
+| --- | --- |
+| What can the shell navigate to? | [Destination registry](../../../src-ui/src/app-shell/destination-registry.ts) and [navigation store](../../../src-ui/src/contexts/navigation-store.ts) |
+| Which region holds each tab? | [Region model](../../../src-ui/src/regions/region-model.ts), [saved arrangement](../../../src-ui/src/regions/region-arrangement-record.ts), and [RegionPaneHost](../../../src-ui/src/workspace-panes/RegionPaneHost.tsx) |
+| What may be placed and rendered? | [Pane contract](../../../packages/contracts/src/workspace-pane.ts), [catalog](../../../src-server/services/projects/workspace-pane-catalog.ts), and [built-in renderer registry](../../../src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx) |
+| What survives a reload? | [Host storage](../../../src-ui/src/workspace-panes/workspacePaneHostStorage.ts) and each Pane's separate state owner; [runtime callbacks](../../../src-ui/src/workspace-panes/workspacePaneHostRuntime.ts) remain ephemeral |
+| Where does Task collaboration run? | [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx), [TaskRoomEditorPane](../../../src-ui/src/workspace-panes/TaskRoomEditorPane.tsx), and [ProjectTaskRoomRuntime](../../../src-server/services/orchestration/project-task-room-runtime.ts) |
+
+[ProjectTaskRoom](#projecttaskroom) documents that mounted Task path; the
+unmounted pure editor controller was deleted. Browser, Device, Work Board and
+host actions have their own sections in this guide; sharing a Pane host does not give them the same persistence or authority.
+
+The data contract of a Workspace Pane:
+
+- **Workspace Pane descriptor.** The versioned (`1.0`) data-only declaration of one workspace pane: its renderer reference, bounded placement, one or more modes with their context requirements, actions, provenance, lifecycle, and optional alternative renderer. A descriptor does not prove availability, installation, authorization or renderer execution.
+- **Workspace Pane renderer reference.** A Pane descriptor's pointer to its rendering implementation: a built-in component, a trusted plugin component, or a sandboxed MCP App. Reuses the existing Layout component reference vocabulary and its security classes rather than replacing them. It is independent of the application host (Web, Tauri, Electron, or a future native shell).
+- **Workspace Pane host adapter.** The edge that translates a Workspace Pane's host-neutral identity, lifecycle, availability, and requested placement into capabilities supplied by the current application shell. Native window/webview handles and geometry remain ephemeral adapter state and never enter the descriptor, instance, catalog, or persisted adaptation contract.
+- **Workspace Pane host document.** The versioned, data-only Station shell record for an ambient device scope, an exact Project/Layout scope, or Task-owned Project/Task/Layout scope. It owns bounded tab/split placement, exact instances, active/maximized/collapsed selection and restoration. Ambient hosts do not borrow a synthetic Project. The document contains no renderer callbacks, browser/native handles or authorization grants.
+- **Workspace Pane runtime.** UI-local mount, suspend, resume, dispose, failure, and close-arbitration state for placed Pane instances. It is ephemeral and never persisted in a host document or storage adapter.
+- **Workspace Pane instance.** One placed occurrence of a Pane descriptor, carrying its own `instanceId` and `stateKey` independent of the descriptor and of any other instance of the same descriptor.
+- **Workspace Pane provenance.** The declared contributor (`builtin`, `plugin`, or direct `mcp`) of a Pane descriptor. Security-sensitive renderer class remains on the renderer reference: a plugin can contribute a sandboxed MCP App while retaining its `pluginId` alongside the MCP server attribution.
+
+Rules that hold between them:
+
+- A project owns layouts, knowledge configuration, agent scope, and working directory.
+- A project owns durable Tasks; each Task remains distinct from the Sessions that may execute it.
+- A Task workspace composes references and local inspection without owning Flow, Builder, Knowledge, or Console semantics. It can hold several Panes; it is not itself one Pane.
+- [Task apps](../../../src-ui/src/views/task-workspace/TaskApps.tsx) use installed Workspace Pane contributions. A Task reference or manifest capability cannot supply a renderer, establish publisher identity or grant access.
+- Only an `available` revalidated Task workspace binding permits local file or diff inspection. An `ambiguous` or `unavailable` snapshot remains visible for identity and recovery.
+- The shell owns regions. Each dock region retains ordered surface tabs and a selected occupant; the main region holds at most one. A region or Layout composition mounts a Pane host, whose document arranges exact Pane instances in tabs and splits. The current move operation removes a surface from its previous region. The saved-record parser's tolerance for future duplicate instance placements does not mean this build offers copy-to-region behavior.
+- A Workspace Pane descriptor owns identity, renderer reference, supported placement, mode-specific context requirements, actions, provenance, lifecycle and an optional alternative renderer. Each mode says which Project, Task, Session, run, workspace and source identities it needs; the instance records the exact bound identities. Neither replaces `LayoutDefinition`/`LayoutTab` persistence or render dispatch. The dock chooser enables a surface only when its code-owned instance factory can bind the current context; projectless Device and Project-bound coding panes therefore differ.
+- Existing Layout tabs remain the baseline data — the additive Layout-to-Workspace-Pane adapter reads `LayoutTab.component`'s string and structured `LayoutComponentRef` shapes into a lossless retained-Layout record and writes the original tab shape back, never migrating or executing it. The current catalog read seam uses that adapter for built-ins, trusted plugin Layouts, and MCP Apps; it does not install, authorize, probe, or claim renderer availability.
+- A Workspace Pane host document is an additive, bounded persistence layer for exact existing instances. Its parser rejects unsafe/version-mismatched/duplicate/orphan data; restoration quarantines a malformed child where valid siblings remain and reconstructs a bounded recovery document rather than trusting raw storage.
+- Tab-group selection is local persisted presentation state. `activeInstanceId` remains the exact navigation/focus identity, while desktop visibility reconciles one selected occurrence per uncollapsed group (or the maximized occurrence); compact presentation still mounts only its active occurrence.
+- Compact/mobile host presentation is a projection of host data, not hidden desktop geometry. It retains stable tab order and selection as data but mounts at most the active compatible Pane; inactive compact Pane renderers are suspended rather than left in the DOM.
+- The host selection bridge writes only through the existing navigation store. URL/popstate/back-forward remains the navigation authority, while persisted host selection is merely a restoration candidate.
+- Runtime callbacks, dirty or pending close arbitration, and renderer-failure isolation stay UI-local per instance. A renderer failure cannot dispose or reset its siblings.
+- Portable Workspace Pane parsers accept already-deserialized plain data. They reject accessor-bearing data without evaluating getters, but browser JavaScript cannot prove an arbitrary object is not a Proxy without invoking Proxy meta traps. The Node catalog/plugin ingestion edge rejects Proxies before values enter the portable contract or adapter.
+- A Workspace Pane renderer reference is the same three-way `builtin-component`/`plugin-component`/`mcp-tool-ui` vocabulary as a Layout component reference; trusted plugin React and sandboxed MCP Apps remain distinct security classes at every layer. Contributor provenance remains separate, so a plugin-declared MCP pane retains both contributor and MCP renderer attribution.
+- Workspace Pane data is application-host neutral. The current Web/Tauri UI consumes it through adapters; this does not establish an Electron implementation. Native handles, APIs and geometry stay adapter-local. Unsupported behavior is expressed as typed availability.
+- Availability combines rollout, installation/distribution, renderer presence, exact context, permission/configuration, deployment and host facts. The server catalog supplies only facts it owns; the [UI adapter](../../../src-ui/src/workspace-panes/workspacePaneAvailabilityAdapters.ts) adds renderer/native/client-observed facts and reruns the shared resolver. Missing required facts refuse availability. Catalog, add menu, launcher and route share this resolver rather than treating a saved descriptor as permission to render. Plugin visibility is supplied by the server's caller-bound grant policy and cannot be overridden by a plugin declaration.
+- Availability telemetry is a bounded projection: built-in descriptor ID (or the single `contributed` category), state, and reason code only. Instance IDs, contributed raw IDs, paths, URLs, credentials, content, and arbitrary reasons never become metric attributes.
+- Navigation restore depends on persisting project-layout selection, not just changing URL.
+
+## Coding, File Preview and Changes
+
+**Coding pane.** The built-in `coding` occurrence. It gates the built-in Coding layout's host,
+but that layout no longer places it: its Chat position is the Chat page of the
+layout's navigation stack (`CodingWorkbench`, see
+[placement](../../design/placement.md)). A host that does render the
+occurrence gets `CodingChatPane`: the Chat position's effects and the Browser
+launcher. Files, diff, terminal, plan, readiness, trust and Flow run console
+are separate registered Pane renderers that a workspace can compose; they are
+not all children of one monolithic Coding pane. Plan/Flow delivery, Veritas
+readiness and Trust UI are independent, default-off device previews under
+Settings → Advanced → Developer tools; Coding, files, diff, terminal and chat
+remain available without them. See [Settings](../../design/settings-architecture.md#experimental-project-tools).
+
+**File Preview pane.** A code-owned, read-only Workspace Pane occurrence for one workspace-relative
+file. Its versioned state contains Project slug, relative path, optional bounded
+line range, wrap and Markdown mode preferences, and an optional Session `thread`.
+Without a thread it reads the Project checkout; with one, the route resolves
+that readable Session's directory and refuses an unavailable or unauthorized
+Session instead of falling back to the Project directory. The Session must
+belong to the Project its start recorded, whatever its engine; a read-only
+attached Session records none there and is refused. Its opaque
+instance and state keys never encode a path, and host geometry never contains
+file intent. The host restores it only when the builtin descriptor, renderer,
+provenance, bound Project/source context, and separately validated state all
+match the exact built-in contract. Source is coloured by the shared Shiki
+highlighter (the chat highlight worker) and rendered as text, never markup; the
+2,000-line render cap and any refusal to colour are stated in the pane. Its
+Changes view reads that one file against HEAD through the preview route's own
+path and Session rules (`file-preview/changes`), through the same confined
+repository read as the coding diff (the Project's own repository, a judged
+copy of its config, the output discarded when the repository changed under
+the read; a repository being written answers busy, which the pane offers to
+ask again), and refuses an oversized patch. A preview opened from a
+conversation, or from a docked Files pane, while the Station is verified is a
+related occurrence ([pane relationships](../../design/pane-relationships.md)):
+it also carries its own Station fence, and it renders, reading nothing before,
+only while the verified Station is exactly that one. Without a verified
+Station such an open is refused rather than minting an unfenced preview.
+
+**Worktree diff.** The shared diff pane, including a Task's **Inspect worktree diff** action,
+reads tracked changes, staged or not, against the last commit plus non-ignored
+untracked regular file additions: what **Commit** can record. It is not a
+per-turn baseline. New empty files remain file entries and binary additions
+have a binary marker, without invented text hunks. File Preview's separate
+per-file Changes view retains its explicit `untracked` state.
+
+The [reader](../../../src-server/services/projects/workspace-diff-service.ts)
+uses the coding route's confined repository/config snapshot and never stages
+files or writes the member's index or objects. A new file that is a symlink, a
+hardlink, credential-like, unreadable or beyond a limit is never drawn. The
+pane asks for those files by name (`undrawn=named`) and lists them under the
+patch; a reader that does not ask gets a refusal, never an unmarked partial
+patch. The same goes for changed files: what fits is drawn, whole files only, and
+the rest is named, each with its reason. Git's own list of changes is read
+before the patch and after it. If the two differ, or a drawn file changed,
+Station reads again, up to three times within the deadline; if files still change,
+the pane shows the last reading, says so, and reads again five seconds later while
+it is on screen. Every file of the list is in the patch or named. Names are
+compared as the bytes Git has them in, never as text, so two names that differ
+in any byte stay two; those that are no text are counted. Limits are 128 untracked files, 256 KiB per new file, 2 MiB of new
+contents, 4 MiB of patch output and a 30-second service deadline. How many files
+or folders a repository holds is no limit: Git's own lists name every ordinary
+file, also beside a broken `.git` marker, a pipe or a socket, so nothing walks
+through the folders. A folder Git may not open is named with the others.
+A refusal reaches the pane
+as an error; Retry shows only when reading again could help. Path/descriptor
+identity checks detect observed races; they are not an atomic filesystem
+snapshot. These are source and focused-test contracts, not installed-release
+qualification.
+
+**Commit chooser.** The list above the diff of every file a commit would record, each ticked or not.
+Credential-like new files start unticked. Station commits exactly the ticked
+files as they were listed, through a private index, and refuses with the new
+list when the folder changed since. Files left out keep their staged state,
+and stay unticked until the page is reloaded.
+
+- A coding workspace composes separate file, diff, terminal, chat and evidence
+  panes. The built-in Coding layout shows Chat on its stack's Chat page and
+  each pane as a drill-in of a chromeless host whose selection is
+  `navigationSelection="explicit"` below the wide fold and `"replace"` past
+  it, where the pane is a side panel beside Chat (#3040); the Chat
+  position's effects (the phone's maximized dock, the File Preview deep
+  link — skipped for the intent the Files pane wrote itself) are
+  `useCodingChatPositionEffects` in
+  [CodingChatPane](../../../src-ui/src/workspace-panes/CodingChatPane.tsx),
+  run by the stack while its Chat page is on screen. Neither owns the pane
+  renderers or their state.
+- In a layout stack, File Tree opens File Preview through the Workspace Pane
+  host. A direct Files route keeps its layout identity and reuses a
+  preview for that pane route. Docked Files reuses a preview for its
+  Project. Up returns to the original tree in either case.
+  The Project picker can open docked Files, Changes and Terminal when no
+  Coding layout exists.
+  A missing workspace leads to Project settings. Preview state is separately bounded and keyed by opaque
+  `stateKey`; corrupt and unreferenced interrupted state records are reclaimed
+  without evicting state referenced by another live or persisted host. Source
+  and plain-text content remains inert React text. The initial image allowlist
+  is static PNG-only: the project-bound service checks signature, chunk
+  framing/CRC, a narrow chunk allowlist/count, IHDR fields/dimensions, and byte
+  and pixel caps before returning a bounded data URL. The UI revalidates its
+  MIME and shape. SVG, APNG, compressed metadata, and other image formats
+  remain unsupported rather than entering Station's trusted origin. Markdown
+  keeps a persisted rendered/source preference, forces line reveals to the
+  exact source projection, bounds rendered complexity, skips raw HTML, and
+  replaces links/images with inert text. The bounded renderer is CommonMark;
+  GFM remains disabled until a true pre-parse/AST budget can constrain bare
+  autolinks and other extensions. HTML, PDF, browser handoff, editing, and
+  native surfaces are separate increments.
+- File Preview supplies a typed prepare/rollback pair. After preparing the host
+  document, prepare writes one bounded state record; a failed preparation attempts
+  rollback before the occurrence can become live authority. Storage failure can
+  also defeat durable rollback. A retained host superset protects prior state
+  references, and hydration quarantines an occurrence whose required state was
+  never written. This is not a multi-record storage transaction or a guarantee
+  that removal succeeded.
+- File Preview open/rollback durability currently assumes one writer in the
+  renderer context. Multi-tab or cross-context host single-writer coordination
+  is `NOT_VERIFIED` and belongs to #1371; this slice does not claim distributed
+  serialization through browser storage. The one exception is the pane
+  relations record related previews share: it is written under an exclusive
+  Web Lock over a fresh read, and a contended or unavailable lock refuses the
+  open rather than writing ([pane relationships](../../design/pane-relationships.md)).
+- Proposed changes retain Session/Project correlations and a persisted decision
+  history. [ProposedChangeService](../../../src-server/services/projects/proposed-change-service.ts)
+  records approval/rejection/supersession; that decision store does not itself
+  apply a filesystem patch. Tool execution approval is a separate authority.
+
+**Task experiences.** [Task workspace](../../../src-ui/src/views/TaskWorkspaceView.tsx)
+keeps Direct inspection in Details. The **Plugin apps** preview adds optional
+[Task destinations](../../guides/workspace-pane-authoring.md#task-destinations)
+there. The Project catalog supplies a Project-bound instance, source and
+availability facts. Station supplies the selected Task, checks the mode and
+installed renderer, then mounts the chosen pane in its own error boundary.
+The SDK target is a selector. Data reads still need authorization. Losing
+the app discards its selection. Overview, Chat, Plan and the optional
+[Review tab](../../user/settings.md#feature-previews) remain independent.
 
 ## Local speech and media tools
 
@@ -86,8 +273,10 @@ names the item a view belongs to, from the same management ownership, so the pag
 list and the sidebar's Customize button cannot disagree about it. Composition and
 filtering do not invoke labels or badges; Customize projection resolves its optional
 label/route overrides. A flag-gated surface stays registered while
-`getAdvertised` hides it. The Chats registry entry advertises `/chats` in the
-sidebar when the Chat workspace preview is on.
+`getAdvertised` hides it. The Chats registry entry always has a sidebar row.
+`App.tsx` serves its page, `/chats`, only with the Chat workspace preview on; with
+it off, `ProjectSidebar` opens the dock instead and
+asks a phone's dock for its list (`app-shell/chat-placement.ts`).
 [`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
 [`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
 opening Chats. Retired Project Coding links carry their selected conversation
@@ -294,7 +483,10 @@ the Project filter and checks access to the whole conversation before one
 batch of linked observations. It reads existing snapshots without scheduling
 forge requests. A number can match an unobserved link. Title words require a
 current snapshot. The source reports partial results when history or the
-eight-chat result window is truncated. The palette keeps loaded matches,
+eight-chat result window is truncated. Each result carries the matched
+link's forge as `provider`, so Search heads these rows "Linked pull
+request(s)", "Linked merge request(s)" or, when they mix, "Linked pull and
+merge requests". The palette keeps loaded matches,
 combines duplicates by conversation ID and resolves the chat again on open.
 
 The current Task and message providers return bounded result windows and do
@@ -313,11 +505,14 @@ from the whole authorized file before that window and ranks above title and
 message matches. Description snippets center on the match when one exists.
 A larger scope still reports a partial window; only a bounded provider page
 crosses the port.
-One request may execute per reader; there is no queue. The runtime warms both
-workers at composition and awaits the readers needed by each operation before
-starting its read deadlines. Readiness is bounded by the worker's own deadline;
-a cold or replacement worker can therefore add wait time outside the read
-budget. Deadline/cancellation fences result acceptance and retains the
+Each reader executes one request at a time and has no queue. The runtime
+warms both readers during composition. When running from source on Windows,
+it schedules that work for the next event loop turn so route setup can finish
+protecting the per-boot secret file and its directory before the TypeScript
+loaders start their helper processes. Each operation waits for the readers it needs
+before starting its read deadlines. The worker's own deadline bounds this
+wait, so a cold or replacement worker can add time outside the read budget.
+Deadline/cancellation fences result acceptance and retains the
 exact worker until exit/termination is confirmed. An uncertain or rejected
 cleanup occupies the slot; `inspect()` reports retiring/incomplete and bounded
 `close()` reports winding-down/incomplete. Repeated close joins pending cleanup
@@ -353,9 +548,10 @@ supports exact Session metadata and indexed-message event point reads. Hosted
 Task authority is rejected before worker admission. The search route resolves
 a Project filter against the caller's readable Projects. An unreadable id or
 slug returns the same response as a missing Project. The personal Task worker
-receives the bounded id and slug references for the allowed Projects. A member
-with no readable Projects receives no Task hits. An exact Task open checks
-Project membership again and hides a denied Task behind the missing result.
+receives the allowed Project references and, for a member, the IDs of Tasks
+shared with them. A member with no shared Tasks gets no Task hits. An exact
+Task open rechecks both Project membership and the Task share. A denied Task
+looks like a missing one.
 Transcript owner/tenant and
 optional project filtering happen in SQL before the search limit; parent
 SessionAuthorization, principal currentness, cancellation and runtime generation
@@ -557,7 +753,8 @@ reference cannot be known fails the release closed. Every upload re-derives
 the store's health under the lock with the same scan (no cached state), and
 any unknown record or unreadable or linked `bindings/` level refuses it with
 `project_room_files_unavailable`, as does a failed write (typed as
-`RoomStorageFailure`); the marker is a diagnostic only. Repair is offline
+`RoomStorageFailure`); the marker is a diagnostic only. An almost full disk
+answers `409 project_room_disk_low` before anything is written. Repair is offline
 only: with every Station process stopped, fix or remove the damaged record
 under `bindings/`. A non-empty, linked or unreadable `repair/` (an earlier
 build's inbox) blocks uploads and releases and is never applied or deleted. The store never
@@ -580,6 +777,20 @@ Run one Station per home on local storage. Stop the old version before upgrading
 Version 4 adds [Project-wide fences](../../../src-server/services/projects/project-room-replica.ts).
 Older servers reject that version. Every local writer must see the same file
 and host process identities. A copied database cannot establish a second writer.
+
+Two [side tables](../../../src-server/services/projects/project-room-facts.ts)
+record what cannot be worked out later. An Agent's answer keeps who asked, who
+wrote the question and whose Agent it is, each by ID with the Station that
+issued it. No name is stored; it's looked up when shown, so a later change of
+name applies everywhere. An answer the coordinator began by itself names who
+switched it on instead. The record is saved in the transaction that saves the
+answer and never changes.
+A channel keeps who it is for; `project` is the only audience, and a channel
+with any other is withheld. The tables sit outside the versioned migration, so
+an older server ignores them and still opens the file. Each start fills in what
+an older server left out: a missing audience, and who asked for an answer from
+its stored request. Whose Agent it was is then unknown and stays out. No route
+returns these records yet.
 
 The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
 adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
@@ -647,7 +858,10 @@ reach those retained rows. In-flight reads retain ordering and retry if a
 live row they needed fell out of the merge journal.
 
 [ProjectRoomAgentModule](../../../src-server/services/projects/project-room-agent-module.ts)
-journals explicit requests before canonical Session launch. It captures a bounded
+journals explicit requests before canonical Session launch. On a personal
+Station only the Station owner may ask an Agent in a Project channel. The
+[access adapter](../../../src-server/runtime/routes/project-room-access.ts)
+checks this separately from Project roles. The module captures a bounded
 shared context and selected execution directory; membership, compute and workspace
 admission remain the production caller's responsibility. Ambiguous launch is not
 automatically repeated. Completed answers publish through a stable intent;
@@ -762,28 +976,45 @@ per second. Hiding the tab or leaving the room cancels the pending mark.
 
 **Mounted Task path.** [TaskWorkspaceView](../../../src-ui/src/views/TaskWorkspaceView.tsx)
 mounts one `ProjectTaskRoomProvider` across Overview, Chat, Plan and Details.
-Overview shows status, completion criteria, subtasks, decisions, blockers and
-kept deliverables. The Linked chats section on Overview checks access to
+Overview shows the goal, completion criteria, decisions, blockers, subtasks and,
+in [TaskNext](../../../src-ui/src/views/task-workspace/TaskNext.tsx), what is
+next: an agent to ask, its run, its question or the kept deliverables. The
+Chats section on Overview checks access to
 each Agent conversation separately. Chat shows the Task room. Plan owns the
 autosaved document.
+
+[TaskRelationshipsProvider](../../../src-ui/src/views/task-workspace/TaskRelationships.tsx)
+keeps one subtask title, creation request and unsaved-changes guard across
+views. Overview and Details read the child list while visible. An unsent
+title lives in memory for the current Station authority, Project and Task
+incarnation. Only a submitted request can be restored from session storage
+for retry with its original operation ID.
+
 The UI-only, default-off `task-capabilities` preview mounts
 [TaskCapabilityPath](../../../src-ui/src/views/task-workspace/TaskCapabilityPath.tsx)
-only in Overview. Its links use the existing Task view selector. Opening tool
+only in Details. Its links use the existing Task view selector. Opening tool
 inspection reads the SDK tool library's access projection, then the exact
 Project catalog only for a person who can manage its Agents. Reads are bound to
 the current Station authority and Task incarnation; mismatched Project or
 principal data and failed refreshes remain unavailable. Catalog setup is never
 execution admission or verification evidence. Collapsing inspection, leaving
-Overview or disabling the preview unmounts the readers. It adds no engine,
+Details or disabling the preview unmounts the readers. It adds no engine,
 installer, execution journal or receipt store.
-`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown;
+`ProjectTaskRoomProvider` joins and publishes on mount and departs on teardown.
+It names its browser tab (`X-Station-Client-Session`), so the runtime takes a
+departure as a heartbeat while another of the person's tabs shows the Task.
+In a hidden tab it only stops its heartbeats, and the runtime records that lapse
+after 12 hours. Every live read drops people whose latest request is no longer
+current, and a membership change sends the new list to everyone watching.
 `TaskRoomEditorPane` stays mounted across tabs and autosaves through edit plans.
 `ProjectTaskRoomConversation` shows named, timed messages and agent threads.
 The provider serializes join, announce and departure across mount replacement.
 A new live room generation after restart triggers one fresh join and announcement
-for the same previously published viewer. A refusal leaves **Retry** available.
+for the same previously published viewer. After a refusal it
+tries again by itself, and **Try now** does so at once.
 Reannouncing an already-published viewer refreshes it. Expired departures settle before a renewed join replaces their handles. Legacy checkpoints can recover a retired handle only from a retained principal whose original announcement receipt matches; a different policy remains unavailable. Browser message history
-filters human presence lifecycle facts separately from the internal history.
+filters human presence lifecycle facts separately from the internal history, and
+reads on until a page is at least half full.
 Shared history pages retain their continuation cursor and human-only filter.
 Room dispatch records a human-authored title separately from the provider prompt
 that includes the brief. Failed runs retain retry and inspection controls.
@@ -875,7 +1106,10 @@ Final coalescer disposal cancels retry timers and reports undelivered text;
 parking or recovery failures do not skip provider cleanup. History paging waits
 for query refreshes rather than canceling them to fetch another page.
 The request journal refreshes before fresh submissions and after acknowledgements.
-Live presence and history use room SSE. Publication reconciliation is coalesced
+Live presence and history use room SSE. A tab hidden for a while closes that
+stream and lapses from the room until it is shown
+([ADR 0018](../../adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md)).
+Publication reconciliation is coalesced
 and scheduled after HTTP responses. A bounded proposal cache and durable lookup
 skip duplicate writes and history notifications, including after restart. Only
 room-origin turns publish answers; private dock follow-ups stay private. Reply
@@ -1008,7 +1242,14 @@ adapter are not implemented by naming them in the contract.
 records, browser generations and bounded action history. Profiles are keyed by
 canonical Project ID and principal under `browser/profiles/`, with separate
 cookie jars/processes for the operator and each Project admin.
-`browser-access.ts` admits the operator or active Project admins/owners for drive, and the operator’s own current paired Device for scoped view;
+`BrowserService.removeProject` ends those processes, then deletes the profiles,
+session records, local addresses and settings; `projectExists` keeps a deleted
+Project's agents from opening a new one.
+The [personal Station gate](../../../src-server/runtime/bootstrap/account-bound-device-gate.ts)
+reserves Browser routes for the Station owner. A Project role alone cannot
+reach them. Within the service, `browser-access.ts` checks drive rights for
+the operator and active Project admins or owners, and scoped view rights for
+the operator’s own current paired Device.
 `actorOwnsSessionProfile` lets the operator see all profiles and restricts other
 callers to their own. The personal-host gate is necessary, not authority by
 itself. Internal credentials do not become human Pane authority.
@@ -1057,7 +1298,9 @@ search inference remains in the UI; history/title observations are generation
 scoped and do not confer authority. The built-in
 `station-browser-mcp-server.ts` registers `station-control-browser-tools.ts`;
 `browser-agent.ts` re-derives the verified caller, and
-`browser-agent-authority.ts` mints the exact Project/profile grant consumed by
+`browserAgentMayUse` in `browser-agent-authority.ts` is the one check of which
+sessions an Agent may use, for its tools, captures and recordings: those of its
+own chat. The same file mints the exact Project/profile grant consumed by
 `BrowserAutomation`. Hover, pointer drag, native select and color-scheme
 emulation use that same authority path and record attributable actions. Select
 runs prototype-based DOM access in an isolated world; it does not grant general
@@ -1086,7 +1329,7 @@ dialog opened while a person holds the lease is held in
 `dialog-open` meanwhile); dialogs under an Agent or no holder are answered
 automatically, and a held dialog is dismissed when the person's control
 ends. `browser-console-log.ts` keeps a bounded in-memory console per browser
-generation (agent-capable requests read it only under `browserEvaluate`), and
+generation (a person's to read; agents have no route or tool for it), and
 the registry's `captureScreenshot` serves the pane's screenshot, one capture
 in flight per session.
 
@@ -1145,7 +1388,10 @@ command palette share action records and retire their scope when focus leaves.
 
 **State and ordering.** `surface-hub.ts` fans one producer out to viewers with
 one pending frame per viewer, latest-frame replacement, acknowledgments and
-adaptive delivery. Those rules are for images. An `h264` viewer (#4418) takes
+adaptive delivery. Those rules are for images. A producer may follow a picture
+with one sharp still of it: same header, more pixels. The hub offers it only to
+viewers that take stills (screens, not recorders), ask for more pixels, aren't
+saving data and aren't behind; the next picture replaces it. An `h264` viewer (#4418) takes
 access units in order from a bounded queue (32 units or 4 MiB), starts at a
 keyframe, and on overflow drops the queue and waits for the next one. It never
 receives a delta before a keyframe. The hub asks the producer for a keyframe
@@ -1313,9 +1559,10 @@ transport merely because the resolver is extensible.
 
 [Mobile-device routes](../../../src-server/routes/mobile-device.ts) check current
 request authority and device access before calling the helper, then recheck
-currentness before publishing. The operator can use all devices; active admins
-or owners use devices explicitly shared with their Project. Inventory is
-filtered. Capture, start and open require device `drive` access. Power-off and
+currentness before publishing. The operator can use all devices. The service
+can filter devices shared with a Project for admins and owners, but the
+personal Station gate reserves `/api/mobile-devices` for the Station owner.
+Capture, start and open require device `drive` access. Power-off and
 ending the session for everyone require operator authority. The outer pairing
 scope gate separately requires terminal authority for mutation routes.
 
@@ -1349,6 +1596,9 @@ holds must finish within one input batch; incomplete gestures and unsupported
 kinds are refused before delivery. Input batches are serialized; observations
 may overlap. Failed dispatch cancels held input by releasing its fence.
 Input reports the post-completion lease.
+Between calls an in-memory record keeps each device with the chat that last used
+it; `chatState` says whether that chat's Agent is replying, silent or deleted.
+Another chat's Agent is refused `device-in-use`, a person never is.
 Live device tools require the operator Agent access opt-in;
 closing for everyone additionally requires operator standing and creator identity.
 Open observes without claiming input. Its optional reveal intent is scoped to
@@ -1401,7 +1651,7 @@ nothing is persisted except the opt-in.
 scripted driver. They do not establish behavior against a real desktop; see
 the [operator guide](../../guides/computer-access.md).
 
-## Personal Board authoring
+## Personal layouts
 
 The same personal Layout route family also serves subject-bound Project layouts
 (#2996). `layoutSubject` derives Project subjects, including implicit subjects on
@@ -1413,54 +1663,35 @@ template opening binds a response only. Shared layout writes and promotion use
 `manage-layouts`, while policy changes use `manage-extensions`. See the
 [contract and evidence owners](../../reference/contracts.md#personal-project-layouts-2996).
 
-Personal Boards are principal-owned Layouts. The [authoring service](../../../src-server/services/layouts/personal-board-authoring.ts)
-uses the existing owned Layout store and a [shared operation queue](../../../src-server/services/layouts/personal-layout-operation.ts)
-for edits, proposals, deletion and promotion. Queue identity uses principal ID,
-not display name. Saved definitions and pending proposals occupy separate config
-fields; a whole-record revision precondition is checked inside the storage
-mutation. Apply saves exactly the reviewed definition and clears the proposal.
-This serializes one running Station process over its store; it is not a claim
-of cross-process coordination.
+The [personal layout service](../../../src-server/services/layouts/personal-layout-service.ts)
+serializes writes by owner and slug. It refuses to copy or promote saved
+dashboards and proposals. Metadata edits leave those values untouched.
+[Startup recovery](../../guides/deployment.md#personal-board-recovery-before-launch)
+stages private copies without changing the live record or its audience.
 
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
 request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
-that needs no project as one such Board, idempotently, recording
+that needs no project as a personal layout, idempotently, recording
 `config.paneApp`.
 `POST /api/me/layouts/from-plugin-layout` does the same for an installed plugin
 layout that needs no repository (#5462), and `POST /api/me/layouts/reorder`
-stores the order the caller's Boards list in, per person, beside them (#5463).
+stores each person’s layout order (#5463).
 `GET .../from-plugin-pane/boards` and `POST .../from-plugin-pane/remove` name
 and delete the caller's unchanged pane apps after the plugin is removed
 ([helper](../../../src-server/services/layouts/plugin-pane-app-boards.ts)).
-Agent tools can list,
-read and propose through
-[dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
-and the canonical SDK transport. Agent-originated requests cannot publish.
-The [runtime schema](../../../packages/sdk/src/personal-board.ts) bounds section
-kinds, count, sizing, text and URL schemes. Generic Layout writes cannot replace
-reserved dashboard fields. Promotion refuses unpublished proposals.
+Agent requests cannot mutate personal layouts.
 
-The [visual authoring host](../../../src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx)
-and [shared dashboard renderer](../../../src-ui/src/views/personal-board/PersonalBoardDashboard.tsx)
-serve editing and preview in Main, while `LayoutRenderer` supports the same saved
-content in docked Boards and promoted Project Layouts. Legacy Layout tabs are
-retained. Live sections read scoped Task, attention, recent-work and Project
-queries; the Board persists configuration rather than copies of their records.
+The [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx) preview adds
+search and editing of name, icon and description. The [shared inspection control](../../../src-ui/src/views/apps/SavedLayoutContent.tsx)
+rechecks the current layout on open. It displays saved content and drafts as
+read-only JSON without interpreting sections or running a query for each one.
+The [original route](../../../src-ui/src/views/PersonalBoardView.tsx), Project
+layout host and dock keep their tabs, including unavailable references.
 
-The preview-gated [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
-is a discovery and metadata surface over the existing personal-layout queries
-and mutations. The sidebar owns its entry and canonical Board navigation;
-[details editing](../../../src-ui/src/views/apps/AppDetailsDialog.tsx) sends only
-name, icon and description. It does not replace dashboard configuration or plugin
-hosting. The existing layout routes retain owner and plugin authority.
-
-See [Personal Boards](../../user/personal-boards.md) and the
-[SDK contract](../../reference/sdk.md#personal-board-authoring). Route tests cover
-ownership, revision conflicts, publication, rename and move. Browser journeys
-cover desktop/phone authoring, live Task visibility, persistence and explicit
-proposal Apply. These are controlled runtime journeys, not physical multi-device
-or external Agent-provider evidence.
+See [personal views](../../user/personal-boards.md), the [SDK changes](../../reference/sdk.md#personal-layouts),
+[upgrade tests](../../../src-server/domain/__tests__/personal-board-recovery.test.ts)
+and [managed browser journeys](../../../tests/personal-layouts.spec.ts).
 
 ## Custom appearance
 

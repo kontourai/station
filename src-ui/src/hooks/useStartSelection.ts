@@ -1,6 +1,13 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 import { agentRunnability } from '../components/agent-runnability';
-import { GLOBAL_CONTEXT } from '../components/modals/new-chat-modal-utils';
+import {
+  type SettledAgent,
+  startAgentProblem,
+} from '../components/chat-start/start-agent-problem';
+import {
+  agentIsUpdating,
+  GLOBAL_CONTEXT,
+} from '../components/modals/new-chat-modal-utils';
 import type { AgentData } from '../contexts/AgentsContext';
 import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext';
 import { useDeviceSettingsActions } from '../contexts/DeviceSettingsContext';
@@ -19,10 +26,26 @@ import {
   clearLastChosenModel,
   trackLastChosenModel,
 } from './lastChosenModel';
+import { effectiveExecutionStationId } from './useExecutionStationCatalog';
 import type { useNewChatSelectionModel } from './useNewChatSelectionModel';
 import { trackContextAgent, useContextAgent } from './useRecentAgents';
 
 type SelectionModel = ReturnType<typeof useNewChatSelectionModel>;
+
+/** A paired chat runs the verified counterpart, even if this engine is unavailable here. */
+export function canStartAgent(
+  agent: AgentData,
+  choice: NewChatModelChoice | undefined,
+  pairedChat: boolean,
+) {
+  return pairedChat
+    ? Boolean(
+        choice?.executionAgentId &&
+          choice.expectedDefinitionFingerprint &&
+          choice.expectedDefinitionFingerprint === agent.definitionFingerprint,
+      )
+    : agentRunnability(agent).runnable;
+}
 
 /**
  * This tab's start choices, shared by every mounted composer: the Agent
@@ -39,6 +62,8 @@ type SelectionModel = ReturnType<typeof useNewChatSelectionModel>;
  */
 type StartAgentChoice = {
   slug: string;
+  /** What it was called then, should the list lose it. */
+  name?: string;
   /**
    * Picked as a step toward setup (or handed over with one), not picked to
    * start with: shown only once it can start.
@@ -85,9 +110,10 @@ export function resetStartChoicesForTests() {
  * so a chip means the same thing on either:
  *
  * - **Agent**: this tab's choice for the context (shared, see
- *   `startChoices`), else the remembered one (`useContextAgent`, live), else
- *   the selection model's default. Only a pick from the Agent menu may be an
- *   Agent that cannot start; the remembered one and the default always can.
+ *   `startChoices`), else without a Project the remembered one
+ *   (`useContextAgent`, live), else the selection model's default, which in a
+ *   Project is the same on every device. All of these stay while they cannot
+ *   start (`problem`): the chat never moves to another Agent by itself.
  *   Choosing an Agent that can start also remembers it.
  * - **Model**: this tab's choice for the Agent (provider and runtime
  *   options included), else the default, which already reads the
@@ -98,7 +124,12 @@ export function resetStartChoicesForTests() {
  * The project is the context itself: the dock's draft remembers it with
  * `useBindStartProject`, Home keeps its own (`useHomeStartProject`).
  */
-export function useStartSelection(selection: SelectionModel, context: string) {
+export function useStartSelection(
+  selection: SelectionModel,
+  context: string,
+  /** A message stands in the box: whom it goes to changes only by a pick. */
+  holding = false,
+) {
   const { namespace } = useAuthorityPersistence();
   useSyncExternalStore(
     subscribeStartChoices,
@@ -115,7 +146,9 @@ export function useStartSelection(selection: SelectionModel, context: string) {
   const flatList = viewModel.flatList;
   const scopedAgents = viewModel.scopedAgents ?? [];
   const agentKey = JSON.stringify([namespace, context]);
-  const remembered = useContextAgent(namespace, context);
+  // In a Project, Station remembers it for every device (`projectAgentOrder`).
+  const inBrowser = useContextAgent(namespace, context);
+  const remembered = context === GLOBAL_CONTEXT ? inBrowser : undefined;
   const tabChoice = startChoices.agents.get(agentKey);
   const modelKey = (target: AgentData) =>
     JSON.stringify([namespace, modelChoiceKey(target)]);
@@ -123,35 +156,88 @@ export function useStartSelection(selection: SelectionModel, context: string) {
     startChoices.models.get(modelKey(target));
   const findAgent = (slug: string) =>
     scopedAgents.find((candidate) => candidate.slug === slug) ??
-    flatList.find((candidate) => candidate.slug === slug);
+    flatList.find((candidate) => candidate.slug === slug) ??
+    selection.knownAgents?.find((candidate) => candidate.slug === slug);
   /** It runs, or this tab picked a Model that runs it through another engine. */
   const canStart = (target: AgentData) =>
     agentRunnability(target).runnable ||
     Boolean(modelChoiceFor(target)?.executionAgentId);
   // An Agent picked from the menu in this tab is shown even when it cannot
   // start here: the person can still run it on another Station or fix it.
-  // Every other source (a choice made on the way to setup, the remembered
-  // Agent, the default) yields only an Agent that can start, so a broken or
+  // So are the one used last and a default somebody saved: the chat never moves
+  // to another Agent by itself. Every other source (a choice made on the way to
+  // setup, the only one ready) yields only an Agent that can start, so a
   // never-set-up Agent is never selected for the person. Searched by scope,
   // not by the Agent list's search box, so typing a search never empties the
   // chip.
   const picked = tabChoice ? findAgent(tabChoice.slug) : undefined;
-  const rememberedAgent = remembered ? findAgent(remembered) : undefined;
   const pickedHere = Boolean(
-    picked && (!tabChoice?.untilReady || canStart(picked)),
+    tabChoice && (!tabChoice.untilReady || (picked && canStart(picked))),
   );
+  const rememberedAgent = remembered ? findAgent(remembered) : undefined;
   const rememberedHere = Boolean(rememberedAgent && canStart(rememberedAgent));
+  const offered = rememberedHere ? rememberedAgent : defaultSelection?.agent;
+  const expected: SettledAgent | undefined =
+    rememberedHere && rememberedAgent
+      ? { slug: rememberedAgent.slug, by: 'last' }
+      : selection.settledAgent;
+  const nowSettled: SettledAgent | undefined = expected && {
+    ...expected,
+    ...(findAgent(expected.slug) && { name: findAgent(expected.slug)?.name }),
+  };
+  const known = selection.agentsRead && selection.selectedContextResolved;
+  // The one the message was begun for, until the box is empty again.
+  const [held, setHeld] = useState<{ key: string; agent: SettledAgent }>();
+  if (held && (!holding || held.key !== agentKey)) setHeld(undefined);
+  else if (!held && holding && known && nowSettled)
+    setHeld({ key: agentKey, agent: nowSettled });
+  const counted = holding && held?.key === agentKey ? held.agent : nowSettled;
+  /** Whom the person counts on; also while the list is still being read. */
+  const settled: SettledAgent | undefined =
+    pickedHere && tabChoice
+      ? {
+          slug: tabChoice.slug,
+          name: picked?.name ?? tabChoice.name,
+          by: 'picked',
+        }
+      : counted;
+  const settledHere = settled && findAgent(settled.slug);
+  // Not whole yet, or its own engine is still being looked at.
+  const waiting = Boolean(
+    settled &&
+      (settledHere ? agentIsUpdating(settledHere) : !selection.agentsConfirmed),
+  );
   const agent: AgentData | undefined = pickedHere
     ? picked
-    : rememberedHere
-      ? rememberedAgent
-      : defaultSelection?.agent;
+    : held && counted
+      ? waiting
+        ? undefined
+        : settledHere
+      : offered;
   /** Whose choice the chip shows: the person's, their last one, or Station's default. */
   const agentSource: 'picked' | 'remembered' | 'default' = pickedHere
     ? 'picked'
-    : rememberedHere
+    : agent && agent.slug === remembered && canStart(agent)
       ? 'remembered'
       : 'default';
+  // Another Station runs its own engines, so this one can't say it is missing.
+  const runsElsewhere =
+    settledHere !== undefined &&
+    effectiveExecutionStationId(
+      modelChoiceFor(settledHere)?.environmentId,
+      viewModel.selectedProject?.defaultEnvironment,
+    ) !== 'current';
+  /**
+   * The box's line when the Agent it names can't start. A start then opens the
+   * list and sends nothing. Absent while that isn't known yet.
+   */
+  const problem =
+    settled &&
+    !waiting &&
+    !runsElsewhere &&
+    !(settledHere && canStart(settledHere))
+      ? startAgentProblem(settled, !selection.onStation(settled.slug))
+      : undefined;
 
   // This tab keeps the choice, but only an Agent that can start becomes the
   // next session's default: opening setup and backing out must not leave a
@@ -160,11 +246,12 @@ export function useStartSelection(selection: SelectionModel, context: string) {
     changeStartChoices(() =>
       startChoices.agents.set(agentKey, {
         slug,
+        name: findAgent(slug)?.name,
         ...(options?.untilReady ? { untilReady: true } : {}),
       }),
     );
     const target = findAgent(slug);
-    if (!target || !canStart(target)) return;
+    if (context !== GLOBAL_CONTEXT || !target || !canStart(target)) return;
     try {
       trackContextAgent(namespace, context, slug);
     } catch {
@@ -249,10 +336,24 @@ export function useStartSelection(selection: SelectionModel, context: string) {
   return {
     agent,
     agentSource,
+    settled,
+    waiting,
+    problem,
     chooseAgent,
     modelFor,
     modelChoiceFor,
     chooseModel,
+    // Home and the dock may receive the same catalog. Only fill the choice
+    // while the draft still needs a model on that Station.
+    chooseOnlyModel(target: AgentData, model: SelectableModel) {
+      const current = modelChoiceFor(target);
+      if (
+        current &&
+        current.environmentId === model.environmentId &&
+        !current.executionAgentId
+      )
+        chooseModel(target, model);
+    },
     seedModelChoice,
     resetModel,
     setRuntimeOption,

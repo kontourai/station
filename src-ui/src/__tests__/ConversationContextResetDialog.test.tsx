@@ -182,6 +182,42 @@ describe('ConversationContextResetDialog', () => {
     );
   });
 
+  test("in a chat with a part of somebody else's, a refused reset says why and asks for no check", async () => {
+    const words =
+      'Somebody else started all or part of this chat, so you can’t write in it. Start a new one instead.';
+    reserve.mockRejectedValue(
+      new ChatHttpError(403, words, 'chat-part-somebody-elses'),
+    );
+    renderDialog();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset agent context' }),
+    );
+    await vi.waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toBe(words),
+    );
+    expect(localStorage.length).toBe(0);
+  });
+
+  test('sends a new reset refused before reservation back to the composer', async () => {
+    reserve.mockRejectedValueOnce(
+      new ChatHttpError(409, 'Not started', 'conversation_start_unconfirmed'),
+    );
+    const onContinuationRefused = vi.fn();
+    renderDialog(reserveEligibility, { onContinuationRefused });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Reset agent context' }),
+    );
+    await vi.waitFor(() =>
+      expect(onContinuationRefused).toHaveBeenCalledWith(
+        expect.objectContaining({
+          continueInNewChat: {},
+          content: "Station can't tell if this chat is still starting.",
+        }),
+      ),
+    );
+    expect(reserve).toHaveBeenCalledOnce();
+  });
+
   test.each([403, 409])(
     'keeps the original key after a first-attempt HTTP %s with no confirmed reservation',
     async (httpStatus) => {
@@ -396,6 +432,19 @@ describe('ConversationContextResetDialog', () => {
     fireEvent.click(close);
     expect(onClose).toHaveBeenCalledOnce();
   });
+
+  test.each([
+    [false, 'Reset agent context', 'Reset agent context'],
+    [true, 'Start fresh context', 'Start fresh'],
+  ])(
+    'with Chat workspace %s the dialog is named %s',
+    (redesigned, name, action) => {
+      renderDialog(reserveEligibility, { redesigned });
+      expect(screen.getByRole('dialog', { name })).toBeTruthy();
+      expect(screen.getByRole('heading', { name })).toBeTruthy();
+      expect(screen.getByRole('button', { name: action })).toBeTruthy();
+    },
+  );
 });
 
 describe('conversationContextBoundaryEligibility', () => {

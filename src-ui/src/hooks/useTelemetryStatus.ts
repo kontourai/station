@@ -30,14 +30,8 @@ export interface TelemetryStatus {
    * older host, which would save the choice and drop the receipts.
    */
   bundledConsent?: boolean;
-}
-
-export function telemetryPublisherLabel(publisher: string): string {
-  return publisher === 'kontour'
-    ? 'Kontour'
-    : publisher === 'operator'
-      ? 'Operator'
-      : publisher.replace(/^publisher:/, '');
+  /** An earlier yes was taken back because its words changed. */
+  askedAgain?: boolean;
 }
 
 export function useTelemetryStatus(enabled = true) {

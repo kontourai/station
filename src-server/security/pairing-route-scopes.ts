@@ -151,9 +151,14 @@ export function isDeviceAccessManagementLeaf(request: {
     // Reading the allowed addresses only: changing them stays with the operator.
     (method === 'GET' && path === '/api/pairing/allowed-addresses') ||
     (method === 'POST' &&
-      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name)$/u.test(
+      /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}\/(?:scope|name|owner|machine-load)$/u.test(
         path,
       )) ||
+    // The owner's answer for a Tailscale login, beside the one for a device:
+    // the handler admits only the owner in person (`ownerAnswerAccess`).
+    (method === 'POST' &&
+      (path === '/api/pairing/logins/owner' ||
+        path === '/api/pairing/logins/remove')) ||
     (method === 'DELETE' &&
       /^\/api\/pairing\/devices\/[A-Za-z0-9._~-]{1,128}(?:\/record)?$/u.test(
         path,
@@ -324,7 +329,27 @@ export function pairingScopeSatisfiesHttpRoute(
       pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_APPROVE)) ||
     (requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
       isDeviceAccessManagementLeaf(request) &&
-      pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_DEVICES))
+      pairingScopeIncludes(grantedScope, PAIRING_SCOPE_ACCESS_DEVICES)) ||
+    // "This is my device" from the operator's own surface on this computer
+    // (the Station app's local-grant session), on this one leaf: it holds no
+    // `access:devices`, and the handler admits it only as the local grant.
+    (verifiedHomeOperator &&
+      requiredScope === PAIRING_SCOPE_ACCESS_MANAGE &&
+      isDeviceOwnerAnswerLeaf(request))
+  );
+}
+
+/** The RD-2 owner answer, for a device or for a Tailscale login. */
+function isDeviceOwnerAnswerLeaf(request: {
+  method: string;
+  path: string;
+}): boolean {
+  const path = request.path.split('?')[0] ?? request.path;
+  return (
+    request.method.toUpperCase() === 'POST' &&
+    /^\/api\/pairing\/(?:devices\/[A-Za-z0-9._~-]{1,128}\/owner|logins\/(?:owner|remove))$/u.test(
+      path,
+    )
   );
 }
 
@@ -2136,6 +2161,8 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     [
       '/acp/setup',
       '/acp/registry/:id/install-terminal',
+      '/acp/installation',
+      '/api/github-tool',
       '/acp/connections/:id/station-tools',
     ] as const
   ).map(
@@ -2149,12 +2176,21 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
     }),
   ),
   // Preserve the ACP operate tier. Handlers additionally require terminal and
-  // host-command authority, a current personal-owner device, and the attempt id.
-  ...(['POST', 'DELETE'] as const).map(
-    (method): PairingScopeRouteRule => ({
-      id: `/acp/registry/:id/install-terminal:${method.toLowerCase()}`,
+  // host-command authority, and a current personal-owner device.
+  ...(
+    [
+      ['POST', '/acp/installation'],
+      ['DELETE', '/acp/installation'],
+      ['POST', '/acp/installation/check'],
+      ['POST', '/acp/installation/clear'],
+      ['POST', '/api/github-tool'],
+      ['DELETE', '/api/github-tool'],
+    ] as const
+  ).map(
+    ([method, prefix]): PairingScopeRouteRule => ({
+      id: `${prefix}:${method.toLowerCase()}`,
       method,
-      prefix: '/acp/registry/:id/install-terminal',
+      prefix,
       exact: true,
       scope: PAIRING_SCOPE_ORCHESTRATION_OPERATE,
       origin: 'explicit',
@@ -2294,6 +2330,13 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
   // the fleet receipt leaves below and require the scope that owns peer
   // relationship disclosure. `localOnly=1` is a request option, not a second
   // route capability, so it cannot lower the route's pairing floor.
+  {
+    id: '/api/analytics/landing-tax:manage',
+    method: 'GET',
+    prefix: '/api/analytics/landing-tax',
+    scope: PAIRING_SCOPE_ACCESS_MANAGE,
+    origin: 'explicit',
+  },
   {
     id: '/api/analytics/usage-rollup:manage',
     method: 'GET',
@@ -2986,6 +3029,7 @@ export interface PairingScopeCredentialResolver {
   /** The paired device (or personal token) a credential identifies, if any. */
   identifyDevice(credential: string):
     | {
+        kind?: string;
         principalBinding?: { readonly kind?: string } | object;
         credentialKind?: string;
       }
@@ -3001,12 +3045,16 @@ export interface PairingScopeCredentialResolver {
  * session runs outside the HTTP gates (no account check, Project membership
  * or Agent audience), so admitting either would bypass them. The terminal
  * socket ticket mint applies the same refusal on every check (#3994).
+ *
+ * Another Station's connection opens none either, for the same reason: what it
+ * may call is a list of HTTP routes, so a socket stays closed to it by default.
  */
 export function refusedOnWebSocket(
   device: ReturnType<PairingScopeCredentialResolver['identifyDevice']>,
 ): boolean {
   if (!device) return false;
   if (device.credentialKind === 'personal-token') return true;
+  if (device.kind === 'delegation') return true;
   const binding = device.principalBinding;
   return (
     binding !== undefined &&
@@ -3667,6 +3715,17 @@ export const EXTERNAL_SURFACE_CAPABILITY_TABLE: readonly ExternalSurfaceCapabili
       reason: 'named HMAC inbound webhook token',
     },
     {
+      // Native GitHub push webhook intake (`X-Hub-Signature-256` verified by
+      // `@kontourai/telltale` per-source secret + replay + flood budget).
+      id: 'webhook-token:github',
+      transport: 'http',
+      method: 'POST',
+      prefix: '/api/webhooks/github/:sourceId',
+      match: 'exact',
+      capability: 'webhook-token',
+      reason: 'GitHub X-Hub-Signature-256 webhook delivery',
+    },
+    {
       // The stage grant is complete authority for exactly one short-lived
       // upload. This leaf deliberately bypasses durable Station credentials;
       // its handler validates the stage/method/expiry-bound bearer itself.
@@ -4083,6 +4142,16 @@ export interface PairingScopeFamilyInheritedLeaf {
 
 export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyInheritedLeaf[] =
   [
+    // Deleting a chat, and what the question before it says. The generic split
+    // lets a device in; each route then answers only a person in one of
+    // Station's apps for a chat of their own, and the copied chats only the
+    // operator.
+    {
+      method: 'GET',
+      path: '/api/orchestration/conversations/:conversationId/deletion',
+    },
+    { method: 'GET', path: '/api/orchestration/copied-chats' },
+    { method: 'DELETE', path: '/api/orchestration/copied-chats' },
     // The staging control leaves require the authenticated current owner and
     // expose only that owner's opaque stage metadata. The PUT leaf is NOT in
     // this family list: it has the explicit stage-grant capability above.
@@ -4186,6 +4255,22 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     {
       method: 'POST',
       path: '/api/orchestration/station-control/declare-pull-request',
+    },
+    // `declare_file`: the same record for a file, by the same rule.
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/declare-file',
+    },
+    // Reactive event-driven watches (`watch_pull_request`, `watch_workflow_run`).
+    // Internal-only at the route (404 otherwise) and bound to the verified
+    // station-control caller's own conversation.
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/watch-pull-request',
+    },
+    {
+      method: 'POST',
+      path: '/api/orchestration/station-control/watch-workflow-run',
     },
     // Epic #4003 `get_task_brief`'s REST side. Internal-only at the route
     // (404 otherwise) and keyed on the verified station-control caller's own
@@ -4387,10 +4472,6 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/me/notifications' },
     { method: 'POST', path: '/api/me/notifications/:id/read' },
     { method: 'DELETE', path: '/api/me/notifications/:id' },
-    { method: 'GET', path: '/api/me/boards/:layoutSlug' },
-    { method: 'POST', path: '/api/me/boards/:layoutSlug/proposal' },
-    { method: 'PUT', path: '/api/me/boards/:layoutSlug' },
-    { method: 'DELETE', path: '/api/me/boards/:layoutSlug/proposal' },
     { method: 'GET', path: '/api/me/layouts' },
     { method: 'POST', path: '/api/me/layouts' },
     { method: 'GET', path: '/api/me/layouts/:layoutSlug' },
@@ -4468,6 +4549,18 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/tasks/:taskId/work-chats' },
     { method: 'DELETE', path: '/api/tasks/:taskId/work-chats' },
     { method: 'GET', path: '/api/tasks/:taskId/kept-pull-requests' },
+    // Who changed a Task and when, for whoever may read that Task: the read
+    // tier, like the Task itself, and the handler checks the reader and the
+    // Plan's own reading rule again. Removing a text for good takes the
+    // operate tier, which a read-only device doesn't have. That is necessary,
+    // never sufficient: the handler also wants the right to change this Task,
+    // and a person in Station's own window (`personInStationClientRequest`),
+    // never an agent. No station-control tool names either leaf.
+    { method: 'GET', path: '/api/tasks/:taskId/history' },
+    {
+      method: 'POST',
+      path: '/api/tasks/:taskId/history/:changeId/remove-texts',
+    },
     // Derived Task lanes: the same kept pull requests for a Project's live
     // Tasks, filtered by the same per-keep session read check, with each
     // read at its exact identity through the host's own forge login (as the
@@ -4799,6 +4892,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'POST', path: '/api/tool-library/projects/:slug/agents' },
     { method: 'PUT', path: '/api/tool-library/projects/:slug/agents/:agent' },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/stewardship' },
+    {
+      method: 'POST',
+      path: '/api/tool-library/projects/:slug/agents/:agent/stewardship',
+    },
+    { method: 'GET', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'POST', path: '/api/tool-library/projects/:slug/teams' },
+    { method: 'DELETE', path: '/api/tool-library/projects/:slug/teams/:team' },
     { method: 'GET', path: '/agents' },
     { method: 'POST', path: '/agents' },
     // Find-or-create the ONE Agent definition bound to a locally-detected
@@ -5005,7 +5106,11 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/coding/git/diff' },
     { method: 'GET', path: '/api/coding/git/log' },
     { method: 'POST', path: '/api/coding/git/push' },
+    { method: 'GET', path: '/api/coding/git/ready' },
     { method: 'GET', path: '/api/coding/git/status' },
+    { method: 'DELETE', path: '/api/coding/git/track-changes' },
+    { method: 'GET', path: '/api/coding/git/track-changes' },
+    { method: 'POST', path: '/api/coding/git/track-changes' },
     { method: 'GET', path: '/api/coding/repos' },
     { method: 'GET', path: '/api/connections' },
     { method: 'POST', path: '/api/connections' },
@@ -5169,7 +5274,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'PUT', path: '/api/knowledge/memory/chats/:conversationId' },
     { method: 'POST', path: '/api/knowledge/memory/root' },
-    { method: 'GET', path: '/api/knowledge/memory/erasure-preview' },
+    { method: 'GET', path: '/api/knowledge/memory/proposals/:id/deletion' },
+    { method: 'DELETE', path: '/api/knowledge/memory/proposals/:id' },
     { method: 'POST', path: '/api/knowledge/memory/proposals' },
     { method: 'GET', path: '/api/knowledge/memory/proposals' },
     { method: 'GET', path: '/api/knowledge/memory/queue' },
@@ -6053,6 +6159,26 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'POST', path: '/api/projects/:slug/identity/repositories' },
     { method: 'POST', path: '/api/projects/repository-acquisitions/:id/reuse' },
     { method: 'GET', path: '/api/projects/repository-providers/:provider' },
+    {
+      method: 'GET',
+      path: '/api/projects/repository-providers/github/sign-in',
+    },
+    {
+      method: 'POST',
+      path: '/api/projects/repository-providers/github/sign-in',
+    },
+    {
+      method: 'DELETE',
+      path: '/api/projects/repository-providers/github/sign-in',
+    },
+    {
+      method: 'POST',
+      path: '/api/projects/repository-providers/github/sign-out',
+    },
+    {
+      method: 'GET',
+      path: '/api/projects/repository-providers/github/account',
+    },
     { method: 'GET', path: '/api/projects/repository-acquisitions/:id' },
     { method: 'POST', path: '/api/projects/repository-acquisitions/:id/retry' },
     {
@@ -6069,7 +6195,6 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/proposed-changes/:id' },
     { method: 'POST', path: '/api/proposed-changes/:id/approve' },
     { method: 'POST', path: '/api/proposed-changes/:id/reject' },
-    { method: 'POST', path: '/api/proposed-changes/bulk/approve' },
     { method: 'POST', path: '/api/proposed-changes/bulk/reject' },
     { method: 'GET', path: '/api/providers' },
     { method: 'POST', path: '/api/providers' },
@@ -6176,6 +6301,15 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     // data, no mutation — no more sensitive than the surrounding `/api/system`
     // reads it inherits the family tier from.
     { method: 'GET', path: '/api/system/resource-posture' },
+    // How this machine is coping, for a connected Station. The read tier
+    // admits it; the owner's own choice for that connection decides.
+    { method: 'GET', path: '/api/system/machine-load' },
+    // Stable OS, architecture, total memory and CPU count of this Station's
+    // own computer: less than the resource-posture read above reports.
+    { method: 'GET', path: '/api/system/machine' },
+    // Whether this Station's computer is kept awake, and how many chats,
+    // automations and jobs it runs: counts only, no names.
+    { method: 'GET', path: '/api/system/keep-awake' },
     { method: 'GET', path: '/api/system/runtime' },
     { method: 'GET', path: '/api/system/skills' },
     { method: 'GET', path: '/api/system/status' },
@@ -6353,6 +6487,8 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'PUT', path: '/scheduler/jobs/:target/enable' },
     { method: 'GET', path: '/scheduler/jobs/:target/logs' },
     { method: 'POST', path: '/scheduler/jobs/:target/run' },
+    // The handler takes it from the Station's owner in person alone.
+    { method: 'POST', path: '/scheduler/jobs/:target/take-over' },
     // Restarting or resolving a monitor changes this Station's scheduler
     // lifecycle/evidence state; neither crosses an Environment boundary, so
     // both retain the scheduler family's ordinary operate tier.
@@ -6510,6 +6646,14 @@ export const PAIRING_SCOPE_FAMILY_INHERITED_LEAVES: readonly PairingScopeFamilyI
     { method: 'GET', path: '/api/plugins/:name/retained-generations' },
     { method: 'GET', path: '/api/plugins/:name/recovery-preview' },
     { method: 'POST', path: '/api/plugins/:name/recover' },
+    // Operator-only in-handler, like the visibility leaves above. It records
+    // in memory that no other Station uses this home; it changes no plugin.
+    {
+      method: 'POST',
+      path: '/api/plugins/:name/confirm-interrupted-change',
+    },
+    // Operator-only in-handler as well: it deletes files Station put aside.
+    { method: 'DELETE', path: '/api/plugins/:name/files-put-aside' },
     { method: 'GET', path: '/api/plugins/check-updates' },
     // POST /api/plugins/:name/fetch is currently a stub that always 403s
     // ("Plugin fetch proxy is disabled until plugin execution identity is

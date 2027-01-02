@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import type { ChatChannelBinding } from '@kontourai/station-contracts/chat-app';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { afterEach, expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
@@ -116,8 +117,9 @@ function fixture(bootRequested = false) {
       caller = { id: 'member', display: 'Member', kind: 'human' };
     },
     setPreview: (enabled: boolean) => previews.setEnabled(previewId, enabled),
+    // Turn off is the operator's: this call carries the operator credential.
     setPluginEnabled: (enabled: boolean) =>
-      app.request('/safe-mode', {
+      withOperatorPrincipal(app).request('/safe-mode', {
         method: 'PUT',
         body: JSON.stringify({ name, enabled }),
         headers: { 'Content-Type': 'application/json' },

@@ -13,6 +13,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { RegionSurfaceHost } from '../../__tests__/fixtures/RegionSurfaceHost';
 import { InboxLinkedPullRequest } from '../../components/chat-dock/InboxLinkedPullRequest';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import {
@@ -73,6 +74,7 @@ async function mount(innerWidth = 1024, children?: React.ReactNode) {
     <KeyboardShortcutsProvider>
       <NavigationProvider>
         <RegionModelProvider>
+          <RegionSurfaceHost />
           <Probe />
           {children}
         </RegionModelProvider>

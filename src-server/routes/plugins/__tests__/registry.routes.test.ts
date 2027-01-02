@@ -16,8 +16,11 @@ import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runti
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import { readIntegrationOrigin } from '../../../services/plugins/integration-origin.js';
 import { PluginContentLockCycleError } from '../../../services/plugins/plugin-content-integrity.js';
+import {
+  readPluginInstallAttributions,
+  recordPluginInstallAttribution,
+} from '../../../services/plugins/plugin-install-attribution.js';
 import { PluginConsentRefusedError } from '../../../services/plugins/plugin-install-consent.js';
-
 import { PluginInstallTrustRefused } from '../../../services/plugins/plugin-install-trust-recording.js';
 import {
   PluginTrustRecordNewerError,
@@ -79,36 +82,42 @@ vi.mock('../../../providers/registries/registry.js', () => {
   };
 });
 
-vi.mock('../../../services/plugins/plugin-install-transaction.js', () => ({
-  installPluginFromSource: vi.fn().mockResolvedValue({
-    success: true,
-    plugin: {
-      name: 'p1',
-      displayName: 'Plugin 1',
-      version: '1.0.0',
-      hasBundle: true,
-      agents: [],
-    },
-    tools: [],
-    dependencies: [],
-    permissions: { autoGranted: [], pendingConsent: [] },
+vi.mock(
+  '../../../services/plugins/plugin-install-transaction.js',
+  async (original) => ({
+    ...(await original<
+      typeof import('../../../services/plugins/plugin-install-transaction.js')
+    >()),
+    installPluginFromSource: vi.fn().mockResolvedValue({
+      success: true,
+      plugin: {
+        name: 'p1',
+        displayName: 'Plugin 1',
+        version: '1.0.0',
+        hasBundle: true,
+        agents: [],
+      },
+      tools: [],
+      dependencies: [],
+      permissions: { autoGranted: [], pendingConsent: [] },
+    }),
+    readRegistryPluginAvailability: vi.fn().mockResolvedValue([
+      {
+        id: 'p1',
+        displayName: 'Plugin 1',
+        version: '1.0.0',
+        source: 'test',
+        installed: true,
+      },
+    ]),
+    resolvePluginRegistryInstall: vi.fn().mockResolvedValue({
+      source: '/tmp/registry/plugin-one',
+      registryKey: 'test-registry',
+    }),
+    isRegistryPluginRemovalTarget: vi.fn().mockResolvedValue(true),
+    uninstallInstalledPlugin: vi.fn().mockResolvedValue({ success: true }),
   }),
-  readRegistryPluginAvailability: vi.fn().mockResolvedValue([
-    {
-      id: 'p1',
-      displayName: 'Plugin 1',
-      version: '1.0.0',
-      source: 'test',
-      installed: true,
-    },
-  ]),
-  resolvePluginRegistryInstall: vi.fn().mockResolvedValue({
-    source: '/tmp/registry/plugin-one',
-    registryKey: 'test-registry',
-  }),
-  isRegistryPluginRemovalTarget: vi.fn().mockResolvedValue(true),
-  uninstallInstalledPlugin: vi.fn().mockResolvedValue({ success: true }),
-}));
+);
 
 vi.mock('../../../services/agents/skill-service.js', () => ({
   SkillService: vi.fn(),
@@ -559,6 +568,30 @@ describe('Registry Routes', () => {
     expect(await request).toHaveProperty('status', 409);
   });
 
+  test('a missing catalog entry refuses before installation, unlike a failure inside the installer', async () => {
+    const { app } = setup();
+    const install = () =>
+      app.request('/plugins/install', {
+        method: 'POST',
+        body: JSON.stringify({ id: 'p1' }),
+      });
+    vi.mocked(installPluginFromSource).mockClear();
+    vi.mocked(resolvePluginRegistryInstall).mockResolvedValueOnce(null);
+    const missing = await install();
+    expect(missing.status).toBe(404);
+    expect(await json(missing)).toMatchObject({
+      persisted: false,
+      message: "Plugin 'p1' not found in registry",
+    });
+    expect(installPluginFromSource).not.toHaveBeenCalled();
+    vi.mocked(installPluginFromSource).mockRejectedValueOnce(
+      new Error('interrupted'),
+    );
+    const interrupted = await install();
+    expect(interrupted.status).toBe(500);
+    expect(await json(interrupted)).not.toHaveProperty('persisted');
+  });
+
   test('POST /plugins/install resolves the source and passes the registry id into the install pipeline', async () => {
     const { app } = setup();
     const body = await json(
@@ -717,7 +750,9 @@ describe('Registry Routes', () => {
           method,
           status: 403,
         });
-        expect((await json(response)).code).toBe('person-approval-required');
+        const refusal = await json(response);
+        expect(refusal.code).toBe('person-approval-required');
+        if (path.startsWith('/plugins/')) expect(refusal.persisted).toBe(false);
       }
       expect(installPluginFromSource).not.toHaveBeenCalled();
       expect(uninstallInstalledPlugin).not.toHaveBeenCalled();
@@ -741,6 +776,59 @@ describe('Registry Routes', () => {
       'p1',
       expect.any(Object),
     );
+  });
+
+  /**
+   * Authority model v2 §4.3: every removal path forgets the installation's
+   * attribution, so a later install starts clean.
+   */
+  test('removing a plugin through its layout or its agent id clears its install attribution', async () => {
+    const pluginLayoutCatalog = {
+      getLayout: (id: string) =>
+        id === 'plugin-layout'
+          ? { id, source: 'plugin', plugin: 'p1' }
+          : undefined,
+    } as never;
+    const { app } = setup(pluginLayoutCatalog);
+    // Each path is checked and reported, so a removal path that forgets to
+    // clear the attribution shows by name.
+    const outcomes: string[] = [];
+    for (const path of ['/layouts/plugin-layout', '/agents/p1']) {
+      await recordPluginInstallAttribution(
+        registryHome,
+        ['p1'],
+        LOCAL_OPERATOR_PRINCIPAL_ID,
+      );
+      const response = await app.request(path, { method: 'DELETE' });
+      outcomes.push(
+        `${path} ${response.status} ${readPluginInstallAttributions(registryHome)('p1').installedBy}`,
+      );
+    }
+    expect(outcomes).toEqual([
+      '/layouts/plugin-layout 200 null',
+      '/agents/p1 200 null',
+    ]);
+  });
+
+  test('a missing installation is refused before removal, even when a later error has the same wording', async () => {
+    const { app } = setup();
+    const actual = await vi.importActual<
+      typeof import('../../../services/plugins/plugin-install-transaction.js')
+    >('../../../services/plugins/plugin-install-transaction.js');
+    const remove = () => app.request('/plugins/missing', { method: 'DELETE' });
+    vi.mocked(uninstallInstalledPlugin).mockImplementationOnce(
+      actual.uninstallInstalledPlugin,
+    );
+    const missing = await remove();
+    expect(missing.status).toBe(404);
+    expect(await json(missing)).toMatchObject({
+      persisted: false,
+      message: 'Plugin not found',
+    });
+    vi.mocked(uninstallInstalledPlugin).mockRejectedValueOnce(
+      new Error('Plugin not found'),
+    );
+    expect(await json(await remove())).not.toHaveProperty('persisted');
   });
 
   test('DELETE /plugins/:id removes the installed plugin through the shared lifecycle path', async () => {
@@ -902,7 +990,29 @@ describe('Registry Routes', () => {
       expect(body.success).toBe(false);
       expect(body.message).toContain('getting-started-starter');
       expect(body.consent.reason).toBe('undisclosed-contributions');
+      expect(body.persisted).toBe(false);
     }
+  });
+
+  test('a trust refusal after a dependency mutation makes no claim about what was stored', async () => {
+    const { app } = setup();
+    const install = () =>
+      app.request('/plugins/install', {
+        method: 'POST',
+        body: JSON.stringify({ id: 'p1' }),
+      });
+    const refusal = new PluginInstallTrustRefused('missing-inclusion-proof');
+    vi.mocked(installPluginFromSource).mockRejectedValueOnce(refusal);
+    expect(await json(await install())).toMatchObject({ persisted: false });
+    vi.mocked(installPluginFromSource).mockImplementationOnce(
+      async (_source, _skip, deps) => {
+        deps.beginConfigurationMutation?.();
+        throw refusal;
+      },
+    );
+    const after = await install();
+    expect(after.status).toBe(409);
+    expect(await json(after)).not.toHaveProperty('persisted');
   });
 
   test('#2998: install trust refusals keep their status and code on both catalog faces', async () => {
@@ -939,6 +1049,7 @@ describe('Registry Routes', () => {
         });
         expect(body.success).toBe(false);
         expect(JSON.stringify(body)).not.toContain('/tmp/home');
+        expect(body.persisted).toBe(false);
       }
   });
 

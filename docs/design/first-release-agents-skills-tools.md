@@ -44,10 +44,10 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 ### `agents-skills-tools-01` Agents list
 
-On a phone: A "‹ Customize" back link, then list rows with "Runs on" as one truncated line, and "New" next to the title.
+On a phone, show “Customize” above the title and “New” beside it. Show the engine and model below the agent’s name. Let long names wrap so the model stays readable.
 
 1. **A one-line definition of an Agent: instructions plus skills plus tools, running on an engine, provider, account and model.** The old screen never says what an agent is. This uses the agreed vocabulary. _(copy; slice 5.1)_
-2. **Your agents come first, with a "Runs on" column showing engine, provider and model.** Today the engines bury the user's own agents. _(layout; slice 5.1)_
+2. **Your agents come first.** Keep readiness with the agent’s name. Use the same icon and text alignment for your agents and ready-made agents. On wide screens, align the engine and model in separate columns so people can compare agents. Show the provider and account when available. _(layout; slice 5.1)_
 3. **"Linear needs sign-in" appears under the agent.** It is worked out from the agent's tool servers and the server's check state. It surfaces a broken dependency before a run fails. _(new screen state; slice 5.1)_
 4. **Engines are shown as "Ready-made", with the same honest statuses as Customize › Engines.** Station Assistant reads "Ready" with its real route, which fixes the "Not set up" contradiction. There is no blanket READY. _(copy, layout; slice 5.1)_
 5. **A ready-made agent offers "Copy to customize".** Station's engine agents are editable, so this is a shortcut, not a lock. _(copy; slice 5.1)_

@@ -63,32 +63,38 @@ type OpenAutomation = (job: SchedulerJob) => void;
 
 function RunChip({
   run,
-  zone,
+  time,
+  showTime,
   day,
   onOpen,
 }: {
   run: UpcomingRun;
-  zone: string;
+  time: string;
+  /** The first of those at this time says it for all of them. */
+  showTime: boolean;
   /** The day it is on, said before the time so each chip's name is unique. */
   day: string;
   onOpen: OpenAutomation;
 }) {
-  const time = shortTime(run.at, zone);
   const label = jobLabel(run.job);
   return (
     <li>
-      {/* The chip truncates the name; the title carries the whole of it for
-          a pointer, and the button's own text is its full accessible name. */}
+      {showTime && (
+        <span className="automations-week__time" aria-hidden="true">
+          {time}
+        </span>
+      )}
+      {/* Two lines of the name; the title carries the whole of it for a
+          pointer, and the button's own text is its full accessible name. */}
       <button
         type="button"
         className="automations-week__run"
         title={`${time} ${label}`}
         onClick={() => onOpen(run.job)}
       >
-        <span className="sr-only">{day}, </span>
-        <time dateTime={run.time} className="automations-week__time">
-          {time}
-        </time>{' '}
+        <span className="sr-only">
+          {day}, <time dateTime={run.time}>{time}</time>{' '}
+        </span>
         <span className="automations-week__name">{label}</span>
       </button>
     </li>
@@ -105,12 +111,19 @@ function DayCell({
   onOpen: OpenAutomation;
 }) {
   const parts = dayParts(day.key);
-  const shown = day.runs.slice(0, RUNS_PER_DAY);
+  // "1 more" would take the line that the one run itself fits on.
+  const shown =
+    day.runs.length === RUNS_PER_DAY + 1
+      ? day.runs
+      : day.runs.slice(0, RUNS_PER_DAY);
+  const times = shown.map((run) => shortTime(run.at, zone));
   const more = moreText(day.runs.length - shown.length, day.moreUncounted);
+  const empty = shown.length === 0 && !more;
+  const label = day.isToday ? `Today, ${parts.long}` : parts.long;
   return (
     <li
       className={`automations-week__day${day.isToday ? ' automations-week__day--today' : ''}`}
-      aria-label={day.isToday ? `Today, ${parts.long}` : parts.long}
+      aria-label={empty ? `${label}, Nothing scheduled` : label}
     >
       <div className="automations-week__day-head" aria-hidden="true">
         <span>{day.isToday ? 'Today' : parts.weekday}</span>
@@ -118,15 +131,14 @@ function DayCell({
           {day.isToday ? `${parts.weekday} ${parts.day}` : parts.day}
         </span>
       </div>
-      {shown.length === 0 && !more ? (
-        <p className="automations-week__none">Nothing scheduled</p>
-      ) : (
+      {!empty && (
         <ul className="automations-week__runs">
-          {shown.map((run) => (
+          {shown.map((run, index) => (
             <RunChip
               key={`${run.job.provider}:${run.job.name}:${run.time}`}
               run={run}
-              zone={zone}
+              time={times[index]}
+              showTime={times[index] !== times[index - 1]}
               day={day.isToday ? 'Today' : parts.long}
               onOpen={onOpen}
             />
@@ -141,13 +153,17 @@ function DayCell({
 /**
  * The section's title: "Next 7 days" over the strip on a desktop, "Next up"
  * over the three rows on a phone. CSS shows one; the hidden one is out of
- * the accessibility tree too.
+ * the accessibility tree too. `yourTime` says whose clock the times are on,
+ * for when a rule in the list below is written in another zone.
  */
-export function NextDaysTitle() {
+export function NextDaysTitle({ yourTime = false }: { yourTime?: boolean }) {
   return (
     <>
       <span className="automations-title--wide">Next 7 days</span>
       <span className="automations-title--narrow">Next up</span>
+      {yourTime && (
+        <span className="automations-title__clock"> · your time</span>
+      )}
     </>
   );
 }
@@ -211,6 +227,12 @@ export function ScheduleNextDays({
     upcoming.length - nextUp.length,
     forecast.days.some((day) => day.moreUncounted),
   );
+  if (nextUp.length === 0 && !nextUpMore)
+    return (
+      <p className="automations-week__none">
+        Nothing scheduled in the next 7 days
+      </p>
+    );
   return (
     <>
       <ol className="automations-week" aria-label="Next 7 days">
@@ -219,39 +241,30 @@ export function ScheduleNextDays({
         ))}
       </ol>
       <div className="automations-next-up">
-        {nextUp.length === 0 && !nextUpMore ? (
-          <p className="automations-next-up__none">
-            Nothing scheduled in the next 7 days
-          </p>
-        ) : (
-          <ol className="automations-next-up__list" aria-label="Next up">
-            {nextUp.map(({ run, day }) => (
-              <li key={`${run.job.provider}:${run.job.name}:${run.time}`}>
-                <button
-                  type="button"
-                  className="automations-next-up__row"
-                  onClick={() => onOpen(run.job)}
-                >
-                  <time
-                    dateTime={run.time}
-                    className="automations-next-up__when"
-                  >
-                    {day.isToday ? 'Today' : dayParts(day.key).weekday}{' '}
-                    {shortTime(run.at, zone)}
-                  </time>
-                  <span className="automations-next-up__name">
-                    {jobLabel(run.job)}
-                  </span>
-                </button>
-              </li>
-            ))}
-            {nextUpMore && (
-              <li className="automations-next-up__more">
-                {nextUpMore} in the next 7 days
-              </li>
-            )}
-          </ol>
-        )}
+        <ol className="automations-next-up__list" aria-label="Next up">
+          {nextUp.map(({ run, day }) => (
+            <li key={`${run.job.provider}:${run.job.name}:${run.time}`}>
+              <button
+                type="button"
+                className="automations-next-up__row"
+                onClick={() => onOpen(run.job)}
+              >
+                <time dateTime={run.time} className="automations-next-up__when">
+                  {day.isToday ? 'Today' : dayParts(day.key).weekday}{' '}
+                  {shortTime(run.at, zone)}
+                </time>
+                <span className="automations-next-up__name">
+                  {jobLabel(run.job)}
+                </span>
+              </button>
+            </li>
+          ))}
+          {nextUpMore && (
+            <li className="automations-next-up__more">
+              {nextUpMore} in the next 7 days
+            </li>
+          )}
+        </ol>
       </div>
     </>
   );

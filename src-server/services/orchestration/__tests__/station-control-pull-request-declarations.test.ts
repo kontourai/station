@@ -10,6 +10,7 @@
  * authority this suite exercises, and what lands it is the same terminal
  * savepoint a native declaration lands in.
  */
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type {
   IPullRequestProvider,
@@ -27,9 +28,9 @@ import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
 import {
-  createStationControlPullRequestDeclarations,
-  StationControlPullRequestUnavailableError,
-} from '../station-control-pull-request-declarations.js';
+  createStationControlDeclarations,
+  StationControlDeclarationUnavailableError,
+} from '../station-control-declarations.js';
 
 const makeTempDir = trackTempDirs();
 const THREAD = 'codex-thread';
@@ -190,6 +191,7 @@ function harness() {
     store,
     adapter,
     engineEvents,
+    workspace,
     getPullRequestByIdentity,
     startTurn: (turnId: string) =>
       emit({ method: 'turn.started', turnId, prompt: 'open a pull request' }),
@@ -235,6 +237,106 @@ afterEach(async () => {
     await made.service.shutdown();
     made.store.close();
   }
+});
+
+describe('declare_file for an external engine session', () => {
+  const REPORT = '<p>The third quarter was good.</p>';
+  function withReport() {
+    const h = harness();
+    mkdirSync(join(h.workspace, 'out'));
+    const file = join(h.workspace, 'out', 'report.html');
+    writeFileSync(file, REPORT);
+    const hand = (path: string, label?: string) =>
+      h.service.declareStationControlFile({
+        sessionId: THREAD,
+        path,
+        ...(label === undefined ? {} : { label }),
+      });
+    const refusal = (path: string) =>
+      hand(path).then(
+        (status) => status,
+        (error) => (error as { reason?: string }).reason,
+      );
+    return { ...h, file, hand, refusal };
+  }
+  const digestOf = (descriptor: unknown) =>
+    (descriptor as { digest: string }).digest;
+
+  test('lands with its turn and stays with the chat when the folder is gone', async () => {
+    const h = withReport();
+    h.startTurn('turn-1');
+    await expect(h.hand(h.file, 'Quarterly report')).resolves.toBe('declared');
+    expect(h.declared()).toEqual([]);
+    h.completeTurn('turn-1');
+    const [row] = h.declared();
+    expect(row).toMatchObject({
+      turnId: 'turn-1',
+      label: 'Quarterly report',
+      descriptor: {
+        kind: 'workspace-file',
+        relativePath: join('out', 'report.html'),
+        length: REPORT.length,
+      },
+    });
+    rmSync(h.workspace, { recursive: true });
+    expect(
+      h.store.readDeliveredFile(THREAD, digestOf(row!.descriptor))?.toString(),
+    ).toBe(REPORT);
+  });
+
+  test('an aborted turn, or none, hands over nothing', async () => {
+    const h = withReport();
+    await expect(h.hand(h.file)).resolves.toBe('no-active-turn');
+    h.startTurn('turn-1');
+    await expect(h.hand(h.file)).resolves.toBe('declared');
+    h.abortTurn('turn-1');
+    expect(h.declared()).toEqual([]);
+  });
+
+  test('the same version is one hand-over in a turn, a changed one is another', async () => {
+    const h = withReport();
+    h.startTurn('turn-1');
+    await expect(h.hand('out/report.html')).resolves.toBe('declared');
+    await expect(h.hand(h.file)).resolves.toBe('already-declared');
+    writeFileSync(h.file, `${REPORT}<p>More.</p>`);
+    await expect(h.hand(h.file)).resolves.toBe('declared');
+    h.completeTurn('turn-1');
+    const digests = h.declared().map((row) => digestOf(row.descriptor));
+    expect(new Set(digests).size).toBe(2);
+    for (const digest of digests)
+      expect(h.store.readDeliveredFile(THREAD, digest)?.toString()).toContain(
+        REPORT,
+      );
+  });
+
+  test('takes nothing from outside the folder, and says no more about it', async () => {
+    const h = withReport();
+    h.startTurn('turn-1');
+    const elsewhere = makeTempDir('station-control-declare-elsewhere-');
+    const secret = join(elsewhere, 'secret.txt');
+    writeFileSync(secret, 'secret');
+    symlinkSync(elsewhere, join(h.workspace, 'way-out'), 'junction');
+    for (const path of [
+      secret,
+      join(elsewhere, 'missing.txt'),
+      '../secret.txt',
+      h.workspace,
+      '.',
+    ])
+      expect(await h.refusal(path)).toBe('outside-folder');
+    // Through a link the answer is the same whether the file is there or not.
+    for (const path of [
+      'way-out/secret.txt',
+      'way-out/missing.txt',
+      'missing.txt',
+      'out',
+    ])
+      expect(await h.refusal(path)).toBe('not-a-file');
+    writeFileSync(h.file, Buffer.alloc(5 * 1024 * 1024 + 1));
+    expect(await h.refusal(h.file)).toBe('too-large');
+    h.completeTurn('turn-1');
+    expect(h.declared()).toEqual([]);
+  });
 });
 
 describe('declare_pull_request admission for an external engine session', () => {
@@ -369,7 +471,7 @@ describe('declare_pull_request admission for an external engine session', () => 
     // The workspace is `station`, so `station-2#44` is refused rather than
     // taken for the pull request already declared...
     await expect(h.declare(named('station-2', '44'))).rejects.toBeInstanceOf(
-      StationControlPullRequestUnavailableError,
+      StationControlDeclarationUnavailableError,
     );
     // ...and it never reached the forge: the workspace repository was
     // compared first, as owner and name.
@@ -387,7 +489,7 @@ describe('declare_pull_request admission for an external engine session', () => 
     const h = harness();
     h.startTurn('turn-1');
     await expect(h.declare(named('station', '999'))).rejects.toBeInstanceOf(
-      StationControlPullRequestUnavailableError,
+      StationControlDeclarationUnavailableError,
     );
     h.completeTurn('turn-1');
     expect(h.declared()).toEqual([]);
@@ -454,7 +556,7 @@ describe('declare_pull_request admission for an external engine session', () => 
     expect(stopped).toMatchObject({ outcome: 'cooperative' });
     // A declaration made after the stop is refused...
     await expect(h.declare(named('station', '45'))).rejects.toBeInstanceOf(
-      StationControlPullRequestUnavailableError,
+      StationControlDeclarationUnavailableError,
     );
     // ...and the engine completing the turn anyway admits neither.
     h.completeTurn('turn-1');
@@ -503,7 +605,7 @@ describe('declare_pull_request admission for an external engine session', () => 
     h.startTurn('turn-1');
     await h.declare(named('station', '44'));
     const retire = vi.spyOn(
-      (h.service as any).stationControlPullRequests,
+      (h.service as any).stationControlDeclarations,
       'retireSession',
     );
     h.exitSession();
@@ -557,7 +659,7 @@ describe('declaration grants of turns that are no longer live', () => {
       ref,
       nativeId: ref,
     });
-    const declarations = createStationControlPullRequestDeclarations({
+    const declarations = createStationControlDeclarations({
       activeTurn: () => {
         if (current.size === 0) {
           issued += 1;

@@ -1,0 +1,399 @@
+{
+  "revision": "2bc075b1dc0ff7454ec20679b549db53d92b6601",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/motion.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/placement.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/connections.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/guides/theming.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-compaction.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-learning-390-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-usage.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-after-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/child-tool-text-before-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-picker-comparison.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/oauth-mcp-sign-in-comparison.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-consent-sign-in.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-other-browser-refused.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-after-sign-in.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s3-paired-before-sign-in.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-after-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-1440-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-before-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-history-after-390-dark.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/media/updates-notes-after-390-light.png","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"src-desktop/icons/README.md","note":"The only change is the frame Home's restore placeholder draws (.home-route-skeleton*): the message box at rest, one line or two, in place of a title and a box. Searched this item for that placeholder and its measures: it states and shows none of them. No token, control or shared rule changed.","inputs":["src-ui/src/index.css"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Read the change: readTurnFilesChanged is added and the turn digest now shares its SQL, which also counts notebook_path and every entry of Codex's changes. No table, migration, append path or retention rule changed. Searched this page for the digest, file counts and tool kinds; what it says still holds.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Read the change: Home now shows a Member the lazy InvitedHome and everybody else the former component, renamed OwnerHome; the role status, required slot, recovery and lapsed notice are unchanged inside it. What this page says about Home is about the owner's Station and still holds; plugins.md now says so for a plugin's Home.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The fixture now supplies the authority observation Home reads; the assertions this page relies on are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The fixture now supplies the authority observation Home reads; the assertions this page relies on are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The fixture now supplies the authority observation Home reads; the assertions this page relies on are unchanged.","inputs":["src-ui/src/__tests__/HomeView.test.tsx"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Read the change: only the Home refresh and mixed-age paragraphs of the journey profile. The sections this page links to are unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The turn-completion options get one more reader, readTurnFilesChanged, from the event store. No route, schedule, task or push rule changed, and this page describes none of it.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The turn-completion options get one more reader, readTurnFilesChanged, from the event store. No route, schedule, task or push rule changed, and this page describes none of it.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The turn-completion options get one more reader, readTurnFilesChanged, from the event store. No route, schedule, task or push rule changed, and this page describes none of it.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The turn-completion options get one more reader, readTurnFilesChanged, from the event store. No route, schedule, task or push rule changed, and this page describes none of it.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The turn-completion options get one more reader, readTurnFilesChanged, from the event store. No route, schedule, task or push rule changed, and this page describes none of it.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The turn-completion options get one more reader, readTurnFilesChanged, from the event store. No route, schedule, task or push rule changed, and this page describes none of it.","inputs":["src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"One added fact, startedByAutomation, copied from the conversation inventory so Home keeps an automation's chats out of Finished. No existing fact, run grouping or status changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"One added fact, startedByAutomation, copied from the conversation inventory so Home keeps an automation's chats out of Finished. No existing fact, run grouping or status changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"One added fact, startedByAutomation, copied from the conversation inventory so Home keeps an automation's chats out of Finished. No existing fact, run grouping or status changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"One added fact, startedByAutomation, copied from the conversation inventory so Home keeps an automation's chats out of Finished. No existing fact, run grouping or status changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"One added fact, startedByAutomation, copied from the conversation inventory so Home keeps an automation's chats out of Finished. No existing fact, run grouping or status changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"One added fact, startedByAutomation, copied from the conversation inventory so Home keeps an automation's chats out of Finished. No existing fact, run grouping or status changed.","inputs":["src-ui/src/views/home/work-facts.ts"]},
+
+    {"path":"README.md","note":"One added clause: a plugin's Home stands for the Station's owner, an invited person has the built-in page. Nothing this page takes from the plugin guide changed.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"One added clause: a plugin's Home stands for the Station's owner, an invited person has the built-in page. Nothing this page takes from the plugin guide changed.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"One added clause: a plugin's Home stands for the Station's owner, an invited person has the built-in page. Nothing this page takes from the plugin guide changed.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"One added clause: a plugin's Home stands for the Station's owner, an invited person has the built-in page. Nothing this page takes from the plugin guide changed.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"A replay no longer counts as a chat with an unsent draft; it is still never durable and never serialized. Checked against the lifecycle rules here.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A replay no longer counts as a chat with an unsent draft; it is still never durable and never serialized. Checked against the lifecycle rules here.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"A replay no longer counts as a chat with an unsent draft; it is still never durable and never serialized. Checked against the lifecycle rules here.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A replay no longer counts as a chat with an unsent draft; it is still never durable and never serialized. Checked against the lifecycle rules here.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A replay no longer counts as a chat with an unsent draft; it is still never durable and never serialized. Checked against the lifecycle rules here.","inputs":["src-ui/src/contexts/active-chats-state.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Claude's file-editing tools now carry toolKind edit on tool.started and tool.completed; name, arguments, status and approval handling are unchanged. This page's claims about those events hold.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Claude's file-editing tools now carry toolKind edit on tool.started and tool.completed; name, arguments, status and approval handling are unchanged. This page's claims about those events hold.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Claude's file-editing tools now carry toolKind edit on tool.started and tool.completed; name, arguments, status and approval handling are unchanged. This page's claims about those events hold.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Claude's file-editing tools now carry toolKind edit on tool.started and tool.completed; name, arguments, status and approval handling are unchanged. This page's claims about those events hold.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Claude's file-editing tools now carry toolKind edit on tool.started and tool.completed; name, arguments, status and approval handling are unchanged. This page's claims about those events hold.","inputs":["src-server/providers/adapters/claude-adapter-events.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Added cases for the edit kind on file tools and its absence on commands. The captures and mappings this page cites are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Added cases for the edit kind on file tools and its absence on commands. The captures and mappings this page cites are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Added cases for the edit kind on file tools and its absence on commands. The captures and mappings this page cites are unchanged.","inputs":["src-server/providers/__tests__/claude-adapter-events.test.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"A fileChange item now carries toolKind edit when it starts and completes. The approval preview and the diff in tool.started, which this page describes, are unchanged.","inputs":["src-server/providers/adapters/codex-adapter-notifications.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"A fileChange item now carries toolKind edit when it starts and completes. The approval preview and the diff in tool.started, which this page describes, are unchanged.","inputs":["src-server/providers/adapters/codex-adapter-notifications.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The set of Claude file-editing tools is now exported so the adapter can reuse it. Its members and the preview are unchanged.","inputs":["packages/shared/src/tool-request-preview.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added TURN_FILES_CHANGED_METADATA_KEY and turnFilesChanged, an optional count in a finished turn's metadata; absent means unknown. Existing notification fields are unchanged.","inputs":["packages/contracts/src/notification.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Added TURN_FILES_CHANGED_METADATA_KEY and turnFilesChanged, an optional count in a finished turn's metadata; absent means unknown. Existing notification fields are unchanged.","inputs":["packages/contracts/src/notification.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The record of a finished turn may carry filesChanged in its metadata. A failed read leaves it out. Envelope, audience, category and delivery are unchanged.","inputs":["src-server/services/orchestration/turn-completion-notifications.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Two added entries, home-dashboard and home-invited, both extended. No existing entry, bucket or tier changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Two added entries, home-dashboard and home-invited, both extended. No existing entry, bucket or tier changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Two added entries, home-dashboard and home-invited, both extended. No existing entry, bucket or tier changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Two added entries, home-dashboard and home-invited, both extended. No existing entry, bucket or tier changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Two added entries, home-dashboard and home-invited, both extended. No existing entry, bucket or tier changed.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only its way back into a chat changed: from Home's Your projects instead of the former Continue and Recent work. The switching it proves is unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only its way back into a chat changed: from Home's Your projects instead of the former Continue and Recent work. The switching it proves is unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only its way back into a chat changed: from Home's Your projects instead of the former Continue and Recent work. The switching it proves is unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only its way back into a chat changed: from Home's Your projects instead of the former Continue and Recent work. The switching it proves is unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only its way back into a chat changed: from Home's Your projects instead of the former Continue and Recent work. The switching it proves is unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"One reason text shortened, because the desktop chat list of the preview is gone. No surface, owner or publisher changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/station-connection.md","note":"One reason text shortened, because the desktop chat list of the preview is gone. No surface, owner or publisher changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/guides/testing.md","note":"One reason text shortened, because the desktop chat list of the preview is gone. No surface, owner or publisher changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"src-ui/AGENTS.md","note":"One reason text shortened, because the desktop chat list of the preview is gone. No surface, owner or publisher changed.","inputs":["scripts/conversation-surfaces.json"]},
+
+    {"path":"docs/design/motion.md","note":"The Home scenes wait for a row of Your projects instead of Last project, and the scene of the usage sharing card with Do Not Track is gone. No other scene changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The Home scenes wait for a row of Your projects instead of Last project, and the scene of the usage sharing card with Do Not Track is gone. No other scene changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The Home scenes wait for a row of Your projects instead of Last project, and the scene of the usage sharing card with Do Not Track is gone. No other scene changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Home scenes wait for a row of Your projects instead of Last project, and the scene of the usage sharing card with Do Not Track is gone. No other scene changed.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Two captures are gone, the usage sharing card with Do Not Track on at 1440 and 390, because Home does not show the card then.","inputs":["tests/screenshots.baseline.json"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Home's entries now name HomeListCard and HomeStats, covered by home-dashboard at 390px, in place of the deleted HomeActionSection. The rules here are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Home's entries now name HomeListCard and HomeStats, covered by home-dashboard at 390px, in place of the deleted HomeActionSection. The rules here are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Home's entries now name HomeListCard and HomeStats, covered by home-dashboard at 390px, in place of the deleted HomeActionSection. The rules here are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Home's entries now name HomeListCard and HomeStats, covered by home-dashboard at 390px, in place of the deleted HomeActionSection. The rules here are unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Two helpers are exported for Home's rows and an unused class is gone. The row's anatomy, times and actions are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Two helpers are exported for Home's rows and an unused class is gone. The row's anatomy, times and actions are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Two helpers are exported for Home's rows and an unused class is gone. The row's anatomy, times and actions are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Changed only the entries on Run and Just finished, for what Home lists. Nothing this page takes from the glossary changed.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Changed only the entries on Run and Just finished, for what Home lists. Nothing this page takes from the glossary changed.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Changed only the entries on Run and Just finished, for what Home lists. Nothing this page takes from the glossary changed.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"One added sentence: an invited person finds the Project on their Home. Nothing this page takes from the settings guide changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"One added sentence: an invited person finds the Project on their Home. Nothing this page takes from the settings guide changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"One added sentence: an invited person finds the Project on their Home. Nothing this page takes from the settings guide changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/first-release.md","note":"The usage sharing card is asked for only where something can be sent. The other steps and decisions are unchanged.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"The usage sharing card is asked for only where something can be sent. The other steps and decisions are unchanged.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"One added clause: Home lists an invited person's shared work as the member Project page does. Nothing this page takes from the guide changed.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"One added clause: Home lists an invited person's shared work as the member Project page does. Nothing this page takes from the guide changed.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/motion.md","note":"It waits for the heading Your projects instead of Recent work. What it measures is unchanged.","inputs":["tests/boot-stability.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"It waits for the heading Your projects instead of Recent work. What it measures is unchanged.","inputs":["tests/boot-stability.spec.ts"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"The card on Home is not shown where nothing can be sent, which now includes Do Not Track. What is collected, sent and stored is unchanged.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Overview stops being current as soon as the same page shows the channels. The rows and what they lead to are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Overview stops being current as soon as the same page shows the channels. The rows and what they lead to are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The section-title row now names the parts of Home. No token or role changed.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"A link may name one shared Task with ?share=; one no longer in the list opens nothing. The reads and what the page shows are unchanged.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"A link may name one shared Task with ?share=; one no longer in the list opens nothing. The reads and what the page shows are unchanged.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"The query options are shared with Home. Address, scope, cache key and validation are unchanged.","inputs":["src-ui/src/views/project-page/useMemberProjectSharedWork.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The query options are shared with Home. Address, scope, cache key and validation are unchanged.","inputs":["src-ui/src/views/project-page/useMemberProjectSharedWork.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Home row now names home-dashboard and home-invited. No other row changed.","inputs":["docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the change: it finds Home's new parts and no longer checks lists Home does not have. The page's statement about it holds.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the change: it finds Home's new parts and no longer checks lists Home does not have. The page's statement about it holds.","inputs":["tests/task-first-home.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The fixture declares Home's automations read and moves one state to another history chat. The scenarios described here are unchanged.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The fixture declares Home's automations read and moves one state to another history chat. The scenarios described here are unchanged.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"It waits for Home's new heading. What it owns is unchanged.","inputs":["tests/home-font-swap.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"It waits for Home's new heading. What it owns is unchanged.","inputs":["tests/home-font-swap.spec.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Claude Code and Codex now have a tool kind for the calls that edit files; the session API's own text does not depend on the former sentence.","inputs":["docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"The comparison of colours no longer includes Home's former list.","inputs":["src-ui/src/__tests__/ProjectSidebar.test.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"One added case for Overview and the channels.","inputs":["src-ui/src/__tests__/ProjectSidebarRow.test.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"A fourth exception, InvitedHome.tsx, is now named in this page.","inputs":["scripts/shell-conformance-ratchet.mjs"]},
+
+    {"path":"docs/glossary.md","note":"The scan now covers components/needs instead of the deleted Recent work list. The status words in the glossary are unchanged.","inputs":["src-ui/src/__tests__/session-state-word-consistency.test.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"It finds the way back through Your projects. The restore rules named here are unchanged.","inputs":["tests/root-route-restore.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The icon box now covers layout icons, the channel add button and the narrow panel's popover. Touch sizes and widths named here are unchanged.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.css"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"It can hold a placeholder until the first view has painted. When its children load is unchanged.","inputs":["src-ui/src/app-shell/AfterFirstView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"askable now needs a destination that can be sent to; this page says so.","inputs":["src-ui/src/components/UsageTelemetryDisclosure.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The card no longer has lines for Do Not Track or no destination, because it is not shown then; this page says so.","inputs":["src-ui/src/components/UsageSharingPrompt.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"The outcome strip moved to its own file; what the list shows is unchanged.","inputs":["src-ui/src/views/schedule/ScheduleAutomationList.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"It imports the strip and legend from their new file; what it shows is unchanged.","inputs":["src-ui/src/views/schedule/AutomationRunsSection.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "a180114b8c762c40c7bfa60b3075c1707d216725",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Merged main; deriveTaskLane still derives activity, status word and next action; GitLab kept requests are named !n with no change to placement or partitions.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-lane.ts","packages/contracts/src/__tests__/task-lane.test.ts"]}
+  ]
+}

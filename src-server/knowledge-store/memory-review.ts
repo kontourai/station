@@ -40,6 +40,7 @@ import { type ChatDraftSource, resolveMemoryDraft } from './memory-draft.js';
 import {
   decodeMemoryEnvelope,
   MEMORY_CLAIM_CATEGORY,
+  namedInEnvelope,
   ROUTING_POLICY,
 } from './memory-envelope.js';
 import {
@@ -106,9 +107,13 @@ interface Snapshot extends MemoryReviewProjection {
 }
 
 function truncateUtf8(text: string, maxBytes: number): string {
-  if (Buffer.byteLength(text) <= maxBytes) return text;
+  if (text.length <= maxBytes && Buffer.byteLength(text) <= maxBytes)
+    return text;
+  // Each UTF-16 code unit costs at least one UTF-8 byte, even in a pair.
+  const prefixBytes = maxBytes - 3;
   let end = text.length;
-  while (end > 0 && Buffer.byteLength(text.slice(0, end)) > maxBytes - 3)
+  if (end > prefixBytes) end = Math.max(0, Math.floor(prefixBytes));
+  while (end > 0 && Buffer.byteLength(text.slice(0, end)) > prefixBytes)
     end -= 1;
   return `${text.slice(0, end)}...`;
 }
@@ -240,9 +245,10 @@ export class MemoryReviewService {
 
   /** Pending and applied proposals only: rejected and erased ones never reach a reader. */
   private readable(proposals: readonly KitCreateProposal[]) {
-    const seen = new Set<string>();
+    const seen = new Map<string, LoadedClaim>();
     const claims: LoadedClaim[] = [];
     const notes: { proposalId: string; title: string }[] = [];
+    const unreadable: string[] = [];
     const ordered = [...proposals].sort(
       (a, b) =>
         instant(a.proposed_at) - instant(b.proposed_at) ||
@@ -258,19 +264,35 @@ export class MemoryReviewService {
         continue;
       }
       const decoded = decodeMemoryEnvelope(proposal.candidate.body);
-      if (!decoded || seen.has(decoded.claim.id)) continue;
-      seen.add(decoded.claim.id);
-      claims.push({
+      if (!decoded) {
+        const id = namedInEnvelope(proposal.candidate.body);
+        if (id) unreadable.push(memoryReviewItemName(id));
+        continue;
+      }
+      const { session_id, source_refs } = proposal.candidate.provenance;
+      const sessionIds = [
+        session_id,
+        ...(source_refs ?? []).map((source) => source.session_id),
+      ].filter((id) => typeof id === 'string');
+      const known = seen.get(decoded.claim.id);
+      if (known) {
+        known.sessionIds.push(...sessionIds);
+        continue;
+      }
+      const entry: LoadedClaim = {
         proposalId: proposal.id,
         claim: decoded.claim,
         agreement: decoded.agreement,
         proposedAt: proposal.proposed_at,
         itemName: memoryReviewItemName(decoded.claim.id),
         sittingId: decoded.sittingId,
+        sessionIds,
         decision: null,
-      });
+      };
+      seen.set(decoded.claim.id, entry);
+      claims.push(entry);
     }
-    return { claims, notes };
+    return { claims, notes, unreadable };
   }
 
   private correctionTargets(snapshot: Snapshot) {
@@ -313,7 +335,7 @@ export class MemoryReviewService {
         if (snapshot.state.repeatedRoutines?.[itemName] !== decisionId) {
           const next = this.pruned(
             snapshot.state,
-            new Set(snapshot.claims.map((item) => item.itemName)),
+            await this.liveItemNames(authority, root, assertCurrent),
           );
           next.repeatedRoutines ??= {};
           next.repeatedRoutines[itemName] = decisionId;
@@ -347,6 +369,30 @@ export class MemoryReviewService {
         ? { repeated, current: this.correctionTargets(snapshot) }
         : undefined,
     );
+  }
+
+  /**
+   * The memories that came from these Sessions, reviewed ones and ones that
+   * still wait, by review item. A rejected one is not in Memory.
+   */
+  async fromSessions(
+    authority: SessionReadAuthority,
+    root: KnowledgeStoreRoot,
+    assertCurrent: () => void,
+    sessionIds: readonly string[],
+  ): Promise<string[]> {
+    const { claims, decisions } = await this.load(
+      authority,
+      root,
+      assertCurrent,
+    );
+    return claims.flatMap(({ itemName, sessionIds: from }) => {
+      const standing = standingHumanDecision(decisions, itemName);
+      return from.some((id) => sessionIds.includes(id)) &&
+        !(standing && memoryReviewOutcome(standing, itemName) === 'rejected')
+        ? [itemName]
+        : [];
+    });
   }
 
   /** Marks the moment a reviewer opened an item: the start of its measured review time. */
@@ -561,7 +607,7 @@ export class MemoryReviewService {
     };
   }
 
-  /** The review items whose memory is readable right now, read fresh (under the review lock). */
+  /** The review items whose memory exists right now, read fresh (under the review lock). */
   private async liveItemNames(
     authority: SessionReadAuthority,
     root: KnowledgeStoreRoot,
@@ -572,7 +618,28 @@ export class MemoryReviewService {
       root,
       assertCurrent,
     );
-    return new Set(this.readable(proposals).claims.map((e) => e.itemName));
+    return this.liveNames(proposals);
+  }
+
+  /**
+   * A memory this Station can't read, such as one a newer version wrote, is
+   * shown nowhere, but it is not deleted: it still names its item.
+   */
+  private liveNames(proposals: readonly KitCreateProposal[]): Set<string> {
+    const { claims, unreadable } = this.readable(proposals);
+    return new Set([...claims.map((entry) => entry.itemName), ...unreadable]);
+  }
+
+  /** After a deletion: a correction holds the person's own words for it. */
+  async forgetDeleted(
+    owner: string,
+    proposals: readonly KitCreateProposal[],
+  ): Promise<void> {
+    const live = this.liveNames(proposals);
+    await new MemoryReviewStore(
+      this.deps.home,
+      memoryOwnerHash(owner),
+    ).dropForGood((state) => this.pruned(state, live));
   }
 
   /** Records and events for memory that still exists; the rest were erased and are dropped. */

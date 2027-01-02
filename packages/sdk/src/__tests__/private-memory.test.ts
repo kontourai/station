@@ -127,6 +127,41 @@ describe('private memory client', () => {
     });
   });
 
+  test('only confirms removal with a valid cleanup result and identifies a changed revision', async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(ok({ cleaned: false }))
+      .mockResolvedValueOnce(ok({ cleaned: 'true' }))
+      .mockResolvedValueOnce(
+        Response.json({ success: false, data: { cleaned: true } }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ code: 'memory_changed' }, { status: 409 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json(
+          { success: false, code: 'memory_changed' },
+          { status: 409 },
+        ),
+      );
+    vi.stubGlobal('fetch', fetch);
+    const client = createPrivateMemoryClient({
+      apiBase: 'http://station.test',
+    });
+    const remove = () => client.remove('id', 'rev');
+    await expect(remove()).resolves.toEqual({ cleaned: false });
+    await expect(remove()).rejects.toMatchObject({ failure: 'unavailable' });
+    await expect(remove()).rejects.toMatchObject({ failure: 'unavailable' });
+    await expect(remove()).rejects.toMatchObject({
+      status: 409,
+      code: undefined,
+    });
+    await expect(remove()).rejects.toMatchObject({
+      status: 409,
+      code: 'memory_changed',
+    });
+  });
+
   test('maps refusals to a failure the screen can explain', async () => {
     vi.stubGlobal(
       'fetch',

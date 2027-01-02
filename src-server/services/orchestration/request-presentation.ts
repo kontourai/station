@@ -5,7 +5,13 @@ import {
   displayMultilineText,
   truncateDisplay,
 } from '@kontourai/station-shared/display-text';
-import { inputRequestFromRequestEvent } from '@kontourai/station-shared/input-request';
+import {
+  inputRequestFieldLabel,
+  inputRequestFromRequestEvent,
+  inputRequestQuestionContext,
+  inputRequestUrlFromRequestEvent,
+  isInputRequestEvent,
+} from '@kontourai/station-shared/input-request';
 import { redactSecrets } from '@kontourai/station-shared/redaction';
 import {
   toolRequestFromPayload,
@@ -27,6 +33,36 @@ export type PresentableOpenRequest = Pick<
   'requestType' | 'title' | 'description' | 'payload'
 >;
 
+/**
+ * An engine's question as an entry of its own shows it: the question, and how
+ * many more came with it. `isInputRequestEvent` decides what is one, as it
+ * does for the chat and its row, so a link to open is one too and a plan to
+ * review is not. Undefined for anything that is allowed or denied.
+ */
+export function presentQuestion(
+  request: PresentableOpenRequest,
+): { title: string; body?: string; asksQuestion: true } | undefined {
+  if (!isInputRequestEvent(request)) return undefined;
+  const form = inputRequestFromRequestEvent(request);
+  const asked = form ?? inputRequestUrlFromRequestEvent(request);
+  if (!asked?.source.startsWith('harness:'))
+    return { ...presentOpenRequest(request), asksQuestion: true };
+  const more = (form?.body.fields.length ?? 1) - 1;
+  return {
+    asksQuestion: true,
+    title: displayRequestText(
+      request.title?.trim() || form?.body.fields[0]?.title || asked.message,
+      MAX_RAW_TITLE_LENGTH,
+    ),
+    ...(more > 0
+      ? {
+          body:
+            more === 1 ? 'And one more question' : `And ${more} more questions`,
+        }
+      : {}),
+  };
+}
+
 export function presentOpenRequest(request: PresentableOpenRequest): {
   title: string;
   body?: string;
@@ -43,15 +79,24 @@ export function presentOpenRequest(request: PresentableOpenRequest): {
         ? displayRequestText(rawTitle, MAX_RAW_TITLE_LENGTH)
         : `${inputRequest.requester} wants you to review a plan`,
     };
-  if (inputRequest?.source.startsWith('harness:'))
-    return presentAskRequest(
-      'The agent asked questions',
-      rawTitle,
-      inputRequest.body.fields[0]
-        ? (inputRequest.body.fields[0].title ??
-            inputRequest.body.fields[0].name)
-        : inputRequest.message,
-    );
+  if (inputRequest?.source.startsWith('harness:')) {
+    const fields = inputRequest.body.fields;
+    const first = fields[0]
+      ? inputRequestFieldLabel(fields[0])
+      : inputRequest.message;
+    const more = fields.length > 1 ? ` and ${fields.length - 1} more` : '';
+    const title =
+      displayRequestText(first, MAX_RAW_TITLE_LENGTH - more.length) + more;
+    const context = fields.length
+      ? inputRequestQuestionContext(inputRequest)
+      : undefined;
+    return {
+      title,
+      ...(context
+        ? { body: displayRequestMultilineText(context, MAX_DESCRIPTION_LENGTH) }
+        : {}),
+    };
+  }
   if (inputRequest)
     return presentAskRequest(
       'A tool server needs your input',

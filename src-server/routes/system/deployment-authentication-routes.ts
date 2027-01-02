@@ -13,6 +13,8 @@ import type {
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod/v3';
+import { accountCheckNetworkKey } from '../../security/account-session-checks.js';
+import { changesSignedInAccount } from '../../security/device-person.js';
 import {
   attestedProxyPeerAddress,
   getDirectSocketAddress,
@@ -35,6 +37,8 @@ export function createDeploymentAuthenticationRoutes(
   ) => Promise<ProjectMembershipScope>,
   previewInvitation?: (token: string) => Promise<ProjectInvitationPreview>,
   signOutBrowserOrigins: readonly string[] = [],
+  /** Somebody signed in or out where this request came from. */
+  signedInOrOut?: (request: Request) => void,
 ) {
   const app = new Hono();
   const attempts = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
@@ -137,27 +141,48 @@ export function createDeploymentAuthenticationRoutes(
       return c.json({ error: { code: 'origin_required' } }, 403);
     const peer = nativeDeviceId
       ? `native-device:${nativeDeviceId}`
-      : (attestedProxyPeerAddress({
-          environment: c.env,
-          header: (name) => c.req.header(name),
-        }) ??
-        getDirectSocketAddress(c.env) ??
-        '<absent>');
+      : accountCheckNetworkKey(
+          attestedProxyPeerAddress({
+            environment: c.env,
+            header: (name) => c.req.header(name),
+          }) ??
+            getDirectSocketAddress(c.env) ??
+            '<absent>',
+        );
+    const sessionRead =
+      c.req.method === 'GET' &&
+      c.req.path === `${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/session`;
+    // The page's own description is answered from memory and costs nothing, so
+    // other people's failed sign-ins never keep someone from the sign-in page.
+    // Everything else here, reads included, can reach the provider: it spends
+    // the address's allowance (a session read, its own below).
+    const description =
+      c.req.method === 'GET' &&
+      c.req.path === DEPLOYMENT_AUTHENTICATION_BASE_PATH;
+    const charged = !sessionRead && !description;
     const retryAfter = attempts.retryAfterSeconds(peer);
-    if (retryAfter !== undefined) {
+    if (sessionRead && retryAfter !== undefined) {
+      // A session that verifies is answered even over the address's limit. A
+      // provider that cannot answer is 503, so the account page keeps retrying
+      // rather than reading the limit as a refusal.
+      const result = await authentication.service.authenticate(c.req.raw);
+      if (result.kind === 'unavailable')
+        return c.json({ error: { code: 'authentication_unavailable' } }, 503);
+      if (result.kind !== 'authenticated') {
+        c.header('Retry-After', String(retryAfter));
+        return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+      }
+    } else if (charged && retryAfter !== undefined) {
       c.header('Retry-After', String(retryAfter));
       return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
     }
     // Reserve before the asynchronous adapter so concurrent attempts are bounded.
-    if (
-      c.req.method === 'GET' &&
-      c.req.path === `${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/session`
-    ) {
+    if (sessionRead) {
       sessionReservations.set(c.req.raw, {
         peer,
         release: attempts.reserveAttempt(peer),
       });
-    } else {
+    } else if (charged) {
       attempts.recordFailure(peer);
     }
     await next();
@@ -197,6 +222,7 @@ export function createDeploymentAuthenticationRoutes(
         issuer: result.issuer,
         expiresAt: result.session.expiresAt,
         contacts: result.session.contacts,
+        stationName: authentication!.stationName?.(),
       },
     });
   });
@@ -246,12 +272,24 @@ export function createDeploymentAuthenticationRoutes(
         : undefined,
     ),
   );
-  const forward = (c: Context) => {
+  const forward = async (c: Context) => {
     // The mounted route path is stripped only at its fixed, Station-owned base.
     const path = new URL(c.req.url).pathname.slice(
       DEPLOYMENT_AUTHENTICATION_BASE_PATH.length,
     );
-    return authentication!.service.handle(c.req.raw, path);
+    const { service } = authentication!;
+    const request = c.req.raw;
+    const response = await service.handle(request, path);
+    const { sessionCookies, endpoints } = service.describe();
+    const signsOut = endpoints.some(
+      (endpoint) => endpoint.path === path && endpoint.operation === 'logout',
+    );
+    if (
+      (signsOut && response.ok) ||
+      changesSignedInAccount(request, response, sessionCookies)
+    )
+      signedInOrOut?.(request);
+    return response;
   };
   app.get('/*', forward);
   app.post('/*', forward);

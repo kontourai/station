@@ -1,0 +1,15 @@
+{
+  "revision": "f57d6c0a84467c6d4b2fcdf7113a14dc451f6c6f",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"main-health.yml only had a comment moved back above its job; the tracker statements here are unaffected.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"main-health.yml only had a comment moved back above its job; reporter, tracker and write-scope statements still hold.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml"]},
+
+    {"path":"docs/guides/development.md","note":"The 30, 60 and 90 second checks still describe a new removal. A retry that already waits now looks once per event, as mobile-release.md says; nothing here contradicts it.","inputs":["docs/guides/development.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"The delays and shared three-minute budget still describe a new removal; later departures check a waiting retry again, now without delays of their own.","inputs":["docs/guides/releasing.md","scripts/__tests__/merge-queue-dequeue.test.ts","scripts/merge-queue-dequeue.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Now says that a later departure checks a waiting retry once and without a delay; checked against iosQueueGuard and resumeOne.","inputs":["docs/guides/mobile-release.md"]}
+  ]
+}

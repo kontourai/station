@@ -1,0 +1,15 @@
+{
+  "revision": "deba2bc0ffb6e7b3ae28ecf952a5213af1d7dd76",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the page's screenshot coverage. The gallery now expects the current words for a Project that can't be opened; no motion, timing or captured region changed.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared the Projects row with project-lifecycle. The spec still covers phone Project tabs and the page of a missing Project; only the sentence it expects there is the current one.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the passages on the gallery: choosing screens, the Chromium flags and the wait before a shot are as described. Only the words expected on the two screens of a missing Project changed.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Gallery's use of the shared seed. The screens of a missing Project expect the current words; the seed and the shared helpers are unchanged.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the three gallery scenes the page names: Home's question, Privacy & sharing and the usage numbers. They are unchanged; the changed words belong to the screens of a missing Project.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "144bf22eef02c1c91ce1ed82b9ef34ab4c66eed5",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the attention contract, SDK reader, Home targets and Inbox counts. A Task question without its source can arrive through the permissive SDK reader. It stays visible and supplies no Task ID for a row match. A session ID alone never gives it a Task owner. The focused regression failed on the unguarded read and passed with the fix. Valid request references, permission checks and wire fields are unchanged.","inputs":["packages/contracts/src/attention.ts"]}
+  ]
+}

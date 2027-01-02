@@ -1,6 +1,11 @@
 // @vitest-environment jsdom
 import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
-import { _setApiBase } from '@kontourai/station-sdk';
+import { humanPrincipal } from '@kontourai/station-contracts/principal';
+import {
+  _setApiBase,
+  personalLayoutKey,
+  personalLayoutsKey,
+} from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
@@ -16,6 +21,12 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { navigationStore } from '../../../contexts/navigation-store';
 import { AppsLibrary } from '../AppsLibrary';
 
+const owner = {
+  kind: 'principal',
+  principal: humanPrincipal('oidc', 'me', 'Me'),
+} as const;
+let saved: Record<string, unknown>;
+let replacement: Partial<LayoutMetadata>;
 let boards: LayoutMetadata[];
 let enabled: boolean;
 let denied: boolean;
@@ -31,8 +42,11 @@ beforeEach(() => {
   readFailed = false;
   deleteResponse = undefined;
   requests = [];
+  saved = {};
+  replacement = {};
   boards = [
     {
+      owner,
       id: 'daily',
       slug: 'daily',
       type: 'custom',
@@ -70,12 +84,11 @@ beforeEach(() => {
         return reply([{ id: 'apps-library', enabled }]);
       if (path === '/api/me/layouts' && method === 'GET')
         return reply(boards, readFailed ? 403 : 200);
-      if (path === '/api/me/layouts' && method === 'POST') {
-        if (denied) return reply(null, 403);
-        const created = { ...body, id: body.slug, type: 'custom' };
-        boards.push(created);
-        return reply(created, 201);
-      }
+      if (path === '/api/me/layouts/daily' && method === 'GET')
+        return reply(
+          { ...boards[0], ...replacement, config: saved },
+          denied ? 404 : 200,
+        );
       const slug = path.split('/').at(-1);
       if (method === 'PUT') {
         if (denied) return reply(null, 403);
@@ -127,7 +140,7 @@ test('a disabled preview cannot mount the launcher or read personal layouts', as
 test('searches the owned inventory, distinguishes plugin layouts and opens the exact Board', async () => {
   mount();
   await screen.findByRole('button', {
-    name: 'Daily brief Personal Board Morning decisions',
+    name: 'Daily brief Personal view Morning decisions',
   });
   expect(
     within(screen.getByRole('region', { name: 'Plugin layouts' })).getByText(
@@ -139,7 +152,7 @@ test('searches the owned inventory, distinguishes plugin layouts and opens the e
   });
   expect(
     screen.queryByRole('button', {
-      name: 'Daily brief Personal Board Morning decisions',
+      name: 'Daily brief Personal view Morning decisions',
     }),
   ).toBeNull();
   fireEvent.click(
@@ -154,44 +167,103 @@ test('searches the owned inventory, distinguishes plugin layouts and opens the e
   fireEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
   expect(
     screen.getByRole('button', {
-      name: 'Daily brief Personal Board Morning decisions',
+      name: 'Daily brief Personal view Morning decisions',
     }),
   ).toBeTruthy();
 });
 
-test('creates a named Board at a free address and opens it after the form closes', async () => {
+test('reads saved work only on demand, keeps a proposal separate and hides cached text after refusal', async () => {
+  saved = {
+    dashboard: { sections: [{ body: 'Private reminder' }] },
+    dashboardProposal: { sections: [{ projectSlug: 'web' }] },
+  };
   mount();
-  await screen.findByRole('button', {
-    name: 'Daily brief Personal Board Morning decisions',
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit Daily brief details' }),
+  );
+  const inspect = screen.getByRole('button', { name: 'Inspect saved content' });
+  expect(requests.some((r) => r.path === '/api/me/layouts/daily')).toBe(false);
+  fireEvent.click(inspect);
+  const published = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Saved dashboard',
   });
-  fireEvent.click(screen.getByRole('button', { name: 'New Board' }));
-  fireEvent.change(screen.getByLabelText('Name'), {
-    target: { value: 'Daily' },
+  expect(published.readOnly).toBe(true);
+  expect(JSON.parse(published.value)).toEqual(saved.dashboard);
+  const proposal = screen.getByRole<HTMLTextAreaElement>('textbox', {
+    name: 'Unpublished proposal',
   });
-  fireEvent.change(screen.getByLabelText('Icon'), { target: { value: '☀️' } });
-  fireEvent.change(screen.getByLabelText('Description'), {
-    target: { value: 'Release watch' },
+  expect(proposal.readOnly).toBe(true);
+  expect(JSON.parse(proposal.value)).toEqual(saved.dashboardProposal);
+  fireEvent.click(inspect);
+  expect(clients[0].getQueryData(personalLayoutKey('daily'))).toMatchObject({
+    config: saved,
   });
   denied = true;
-  fireEvent.click(screen.getByRole('button', { name: 'Create Board' }));
-  await screen.findByText(/Station refused to create the board\./);
-  expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
-  expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
-    'Daily',
-  );
-  expect(open).not.toHaveBeenCalled();
-  expect(boards).toHaveLength(2);
+  fireEvent.click(inspect);
+  expect(screen.queryByDisplayValue(/Private reminder/)).toBeNull();
+  await screen.findByText('Could not read saved content');
+  expect(
+    screen.queryByRole('textbox', { name: 'Unpublished proposal' }),
+  ).toBeNull();
+  expect(screen.queryByDisplayValue(/Private reminder/)).toBeNull();
+  saved = { dashboardProposal: { name: 'Only a draft' } };
   denied = false;
-  fireEvent.click(screen.getByRole('button', { name: 'Create Board' }));
-  await waitFor(() => expect(open).toHaveBeenCalledWith('daily-2'));
-  expect(requests.find((entry) => entry.method === 'POST')?.body).toEqual({
-    slug: 'daily-2',
-    name: 'Daily',
-    icon: '☀️',
-    description: 'Release watch',
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await screen.findByDisplayValue(/Only a draft/);
+  expect(screen.queryByRole('textbox', { name: 'Saved dashboard' })).toBeNull();
+  expect(requests.every((r) => r.method === 'GET')).toBe(true);
+});
+
+test.each([
+  [
+    'principal',
+    {
+      owner: {
+        kind: 'principal',
+        principal: humanPrincipal('oidc', 'peer', 'Peer'),
+      },
+    },
+  ],
+  ['Project owner', { owner: undefined, projectSlug: 'web' }],
+  ['Project subject', { subject: { kind: 'project', projectSlug: 'web' } }],
+  ['identity', { id: 'new-view' }],
+] as const)(
+  'refuses recovery when the %s changed after listing',
+  async (_, changed) => {
+    saved = { dashboard: { name: 'Hidden content' } };
+    replacement = changed;
+    mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Edit Daily brief details' }),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inspect saved content' }),
+    );
+    await screen.findByText('This view changed');
+    expect(screen.queryByDisplayValue(/Hidden content/)).toBeNull();
+  },
+);
+
+test('a refreshed library removes visible private text when a Project subject becomes inaccessible', async () => {
+  boards[0].subject = { kind: 'project', projectSlug: 'web' };
+  saved = { dashboard: { name: 'Before revocation' } };
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Edit Daily brief details' }),
+  );
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Inspect saved content' }),
+  );
+  await screen.findByDisplayValue(/Before revocation/);
+  boards = [];
+  await act(async () => {
+    await clients[0].refetchQueries({
+      queryKey: personalLayoutsKey(),
+      exact: true,
+    });
   });
-  expect(screen.queryByRole('dialog', { name: 'New Board' })).toBeNull();
-  expect(screen.queryByRole('dialog', { name: 'Unsaved Changes' })).toBeNull();
+  await screen.findByText('This view changed');
+  expect(screen.queryByDisplayValue(/Before revocation/)).toBeNull();
 });
 
 test('edits metadata without replacing the layout config or changing its address', async () => {
@@ -217,7 +289,7 @@ test('edits metadata without replacing the layout config or changing its address
   denied = false;
   fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
   await screen.findByRole('button', {
-    name: 'Release desk Personal Board Release watch',
+    name: 'Release desk Personal view Release watch',
   });
   expect(requests.find((entry) => entry.method === 'PUT')).toEqual({
     path: '/api/me/layouts/daily',
@@ -238,17 +310,17 @@ test('requires deletion confirmation and retains the Board when authority refuse
     await screen.findByRole('button', { name: 'Delete Daily brief' }),
   );
   expect(requests.some((entry) => entry.method === 'DELETE')).toBe(false);
-  fireEvent.click(screen.getByRole('button', { name: 'Delete Board' }));
-  await screen.findByText('Station refused to delete the board.');
+  fireEvent.click(screen.getByRole('button', { name: 'Delete view' }));
+  await screen.findByText('Station refused to delete the view.');
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect(boards.some((board) => board.slug === 'daily')).toBe(true);
   denied = false;
-  fireEvent.click(screen.getByRole('button', { name: 'Delete Board' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Delete view' }));
   await screen.findByRole('dialog', { name: 'Apps' });
   await waitFor(() =>
     expect(
       screen.queryByRole('button', {
-        name: 'Daily brief Personal Board Morning decisions',
+        name: 'Daily brief Personal view Morning decisions',
       }),
     ).toBeNull(),
   );
@@ -265,7 +337,7 @@ test('successful deletion closes its confirmation after newer navigation superse
     fireEvent.click(
       await screen.findByRole('button', { name: 'Delete Daily brief' }),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete view' }));
     await waitFor(() =>
       expect(
         requests.filter((entry) => entry.method === 'DELETE'),
@@ -279,11 +351,11 @@ test('successful deletion closes its confirmation after newer navigation superse
     });
     await screen.findByRole('dialog', { name: 'Apps' });
     expect(
-      screen.queryByRole('alertdialog', { name: 'Delete Board?' }),
+      screen.queryByRole('alertdialog', { name: 'Delete view?' }),
     ).toBeNull();
     expect(
       screen.queryByRole('button', {
-        name: 'Daily brief Personal Board Morning decisions',
+        name: 'Daily brief Personal view Morning decisions',
       }),
     ).toBeNull();
     expect(window.location.pathname).toBe('/newer-destination');
@@ -295,21 +367,15 @@ test('successful deletion closes its confirmation after newer navigation superse
   }
 });
 
-test('a failed list cannot create and recovers through Retry apps', async () => {
+test('a failed list recovers through Retry apps', async () => {
   readFailed = true;
   mount();
   await screen.findByRole('button', { name: 'Retry apps' });
-  expect(
-    screen.getByRole('button', { name: 'New Board' }).hasAttribute('disabled'),
-  ).toBe(true);
   readFailed = false;
   fireEvent.click(screen.getByRole('button', { name: 'Retry apps' }));
   await screen.findByRole('button', {
-    name: 'Daily brief Personal Board Morning decisions',
+    name: 'Daily brief Personal view Morning decisions',
   });
-  expect(
-    screen.getByRole('button', { name: 'New Board' }).hasAttribute('disabled'),
-  ).toBe(false);
 });
 
 test('route cancellation preserves metadata and discard closes the editor and releases its guard', async () => {
@@ -368,16 +434,18 @@ test('returns focus to Browse apps when both dialogs close before the next frame
   trigger.focus();
   fireEvent.click(trigger);
   await screen.findByRole('button', {
-    name: 'Daily brief Personal Board Morning decisions',
+    name: 'Daily brief Personal view Morning decisions',
   });
-  const create = screen.getByRole('button', { name: 'New Board' });
-  create.focus();
+  const details = screen.getByRole('button', {
+    name: 'Edit Daily brief details',
+  });
+  details.focus();
   vi.useFakeTimers({
     toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
   });
   try {
-    fireEvent.click(create);
-    const editor = screen.getByRole('dialog', { name: 'New Board' });
+    fireEvent.click(details);
+    const editor = screen.getByRole('dialog', { name: 'Edit app details' });
     fireEvent.keyDown(editor, { key: 'Escape' });
     const library = screen.getByRole('dialog', { name: 'Apps' });
     expect(document.activeElement).toBe(library);

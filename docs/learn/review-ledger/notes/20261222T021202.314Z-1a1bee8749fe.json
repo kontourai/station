@@ -1,0 +1,7 @@
+{
+  "revision": "d4dbc9365a88fddadc6590c43ac7cf9a7cd30a3c",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"station-docs-content.ts is regenerated output: the shipped copy of the plugins module section now carries the Agent catalog install rule and the browser withdrawal-tracking sentence. The station_docs tool contract this reference describes (bundle shape, lookup, guidance) is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

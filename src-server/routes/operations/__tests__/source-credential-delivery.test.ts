@@ -7,12 +7,16 @@ import {
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
 import {
+  type DnsAddress,
+  resolvePublicAddress,
+} from '@kontourai/station-shared/public-network';
+import {
   createStationHomeBackup,
   createStationHomeUpdateBackup,
   restoreStationHomeBackup,
-  restoreStationHomeUpdateBackup,
 } from '@kontourai/station-shared/station-home-archive';
 import { ensureStationHomeSchemaSync } from '@kontourai/station-shared/station-home-schema';
+import { restoreStationHomeUpdateBackup } from '@kontourai/station-shared/station-home-update-restore';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { z } from 'zod/v3';
@@ -27,6 +31,7 @@ import { privateUsageFixture } from '../../../../packages/telemetry-broker/src/_
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { captureAnalyticsHomeActivation } from '../../../analytics/analytics-activation.js';
 import type { PrivateUsageTarget } from '../../../analytics/private-usage-client.js';
+import { RECIPIENT_SOURCE_PRIVATE_ADDRESS_REASON } from '../../../analytics/recipient-source-read.js';
 import { RecipientStore } from '../../../analytics/recipient-store.js';
 import {
   sourceCredentialDeliverySchema,
@@ -115,6 +120,13 @@ async function fixture(
     'normal';
   let canceledBodies = 0;
   const networkRequests: Array<{ path: string; authenticated: boolean }> = [];
+  // Every address check, and the address each connection went to. The
+  // fixture's sources answer as a public address unless a test says not.
+  const addressChecks: string[] = [];
+  const connectedTo: Array<DnsAddress | undefined> = [];
+  const PUBLIC_SOURCE: DnsAddress = { address: '203.0.113.10', family: 4 };
+  let sourceAddress = async (_hostname: string): Promise<DnsAddress> =>
+    PUBLIC_SOURCE;
   let exportOwnerCheck = async () => {};
   let preparationOperatorAllowed = true;
   let afterSourceHead = async () => {};
@@ -178,7 +190,12 @@ async function fixture(
   const recipients = new RecipientStore(
     receivingHome,
     () => now,
-    async (input, init) => {
+    async (
+      input: string | URL | Request,
+      init?: RequestInit,
+      selected?: DnsAddress,
+    ) => {
+      connectedTo.push(selected);
       const url = new URL(input instanceof Request ? input.url : String(input));
       if (!options.sources) expect(url.origin).toBe(sourceOrigin);
       expect(init?.redirect).toBe('error');
@@ -243,6 +260,10 @@ async function fixture(
       }
       Object.defineProperty(response, 'url', { value: url.href });
       return response;
+    },
+    async (hostname) => {
+      addressChecks.push(hostname);
+      return sourceAddress(hostname);
     },
   );
   const recipient = await recipients.prepare(actor('receiving-station'), {
@@ -571,6 +592,13 @@ async function fixture(
       };
     },
     networkRequests,
+    addressChecks,
+    connectedTo,
+    PUBLIC_SOURCE,
+    /** How the source's name resolves from now on. */
+    sourceAddress(next: (hostname: string) => Promise<DnsAddress>) {
+      sourceAddress = next;
+    },
     afterSourceHead(check: () => Promise<void>) {
       afterSourceHead = check;
     },
@@ -3231,4 +3259,125 @@ test('changed receiving credential generation during a target probe prevents emp
     finish();
     await storage.close();
   }
+});
+
+/** A receiving person with a confirmed source, ready to read. */
+async function confirmedSourceRead() {
+  const h = await fixture();
+  const time = new Date().toISOString();
+  const day = time.slice(0, 10);
+  h.facts.upsertSession({
+    threadId: 'receiving-read',
+    provider: 'claude',
+    status: 'ready',
+    createdAt: time,
+    updatedAt: time,
+    tenantExecutionContext: {
+      tenantId: tenantId('tenant-a'),
+      source: 'session',
+    },
+  });
+  h.facts.appendEvent({
+    eventId: 'receiving-read:start',
+    threadId: 'receiving-read',
+    sessionId: 'receiving-read',
+    provider: 'claude',
+    method: 'session.started',
+    createdAt: time,
+    metadata: { userId: 'human:tailscale:alice' },
+  });
+  await h.approve();
+  const delivery = z
+    .object({ data: sourceCredentialDeliverySchema })
+    .parse(await (await h.delivery()).json()).data;
+  expect((await h.materialize(delivery)).status).toBe(200);
+  await h.confirmSource();
+  return { h, query: { from: day, to: day } };
+}
+
+// The owner's computer reaches a source address a person names only when
+// that address is public, checked right before every connection, and each
+// connection goes to the address that was checked.
+test('a source name that resolves into a private network gets nothing sent, and the refusal says so in words', async () => {
+  const { h, query } = await confirmedSourceRead();
+  const before = h.networkRequests.length;
+  h.sourceAddress(async () => {
+    throw new Error('disallowed_target');
+  });
+  const refused = await h.readSource(query);
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toEqual({
+    error: {
+      code: 'recipient_source_private_address',
+      message: RECIPIENT_SOURCE_PRIVATE_ADDRESS_REASON,
+    },
+  });
+  expect(h.networkRequests).toHaveLength(before);
+});
+
+test('the address is checked again right before each connection: a name that turns private stops the next one', async () => {
+  const { h, query } = await confirmedSourceRead();
+  const before = h.networkRequests.length;
+  let checks = 0;
+  h.sourceAddress(async () => {
+    checks += 1;
+    if (checks > 1) throw new Error('disallowed_target');
+    return h.PUBLIC_SOURCE;
+  });
+  expect((await h.readSource(query)).status).toBe(403);
+  // Only the first connection (the public handshake) was made; the
+  // credential never went out.
+  const made = h.networkRequests.slice(before);
+  expect(made).toHaveLength(1);
+  expect(made.some((request) => request.authenticated)).toBe(false);
+  expect(checks).toBe(2);
+});
+
+test('each connection goes to the address that was checked, not to the name again', async () => {
+  const { h, query } = await confirmedSourceRead();
+  const checked: DnsAddress = { address: '198.51.100.7', family: 4 };
+  h.sourceAddress(async () => checked);
+  const connections = h.connectedTo.length;
+  const checks = h.addressChecks.length;
+  expect((await h.readSource(query)).status).toBe(200);
+  const made = h.connectedTo.slice(connections);
+  expect(made.length).toBeGreaterThan(0);
+  expect(made.every((selected) => selected === checked)).toBe(true);
+  // One check per connection, each for the source's own name.
+  expect(h.addressChecks.slice(checks)).toEqual(
+    made.map(() => 'source.example.test'),
+  );
+});
+
+// The real address check, with the name's answers given: every answer must
+// be public, the Tailscale range, IPv4 inside IPv6 and loopback included.
+test.each([
+  [
+    'one public and one private answer',
+    [
+      { address: '203.0.113.10', family: 4 },
+      { address: '192.168.0.1', family: 4 },
+    ],
+  ],
+  ['a Tailscale address', [{ address: '100.100.1.2', family: 4 }]],
+  ['IPv4 inside IPv6', [{ address: '::ffff:192.168.0.1', family: 6 }]],
+  [
+    'link-local, the cloud metadata address',
+    [{ address: '169.254.169.254', family: 4 }],
+  ],
+  ['loopback over IPv6', [{ address: '::1', family: 6 }]],
+] as const)('%s: nothing is sent', async (_name, answers) => {
+  const { h, query } = await confirmedSourceRead();
+  const before = h.networkRequests.length;
+  h.sourceAddress((hostname) =>
+    resolvePublicAddress(hostname, {
+      lookup: async () => answers.map((answer) => ({ ...answer })),
+    }),
+  );
+  const refused = await h.readSource(query);
+  expect(refused.status).toBe(403);
+  expect(await refused.json()).toMatchObject({
+    error: { code: 'recipient_source_private_address' },
+  });
+  expect(h.networkRequests).toHaveLength(before);
 });

@@ -1,5 +1,6 @@
 import type {
   PermissionTier,
+  PluginInstallAttribution,
   PluginInstallationReadiness,
   PluginInstallationRevision,
   PluginPreview,
@@ -7,13 +8,26 @@ import type {
   RejectedInstalledPluginRecord,
 } from '@kontourai/station-contracts/plugin';
 import type { PluginRegistryTrust } from '@kontourai/station-contracts/registry-trust';
+import type { PluginFilesPutAside } from '@kontourai/station-sdk/client';
 
 export interface ReadyPlugin {
   installationReadiness?: PluginInstallationReadiness;
   /** The server is still activating this plugin; see `InstalledPluginRecord`. */
   activationInFlight?: true;
+  /** Station ended while changing this plugin; see `InstalledPluginRecord`. */
+  changeInterrupted?: true;
+  /** The same, when only a person can say that no other Station is involved. */
+  changeUnconfirmed?: string;
+  /** The installation this row shows; a removal is bound to it. */
+  removalRevision?: string;
+  /** Station's data folder, shown with the question about another Station. */
+  dataFolder?: string;
+  /** An older version Station kept, for a person to decide about. */
+  filesPutAside?: PluginFilesPutAside;
   /** Server-persisted registry verification; absent from an older server. */
   registryTrust?: PluginRegistryTrust;
+  /** Who installed it, and its scope; absent from an older server. */
+  installAttribution?: PluginInstallAttribution;
   retainedOnRemoval?: boolean;
   name: string;
   displayName: string;
@@ -78,11 +92,17 @@ export interface ReadyPlugin {
   };
 }
 
-export type Plugin = ReadyPlugin | RejectedInstalledPluginRecord;
+/** The two facts Station sends beside the list; see `InstalledPluginRecord`. */
+type RejectedPlugin = RejectedInstalledPluginRecord &
+  Pick<
+    ReadyPlugin,
+    'changeUnconfirmed' | 'removalRevision' | 'dataFolder' | 'filesPutAside'
+  > & {
+    installBlocked?: true;
+  };
+export type Plugin = ReadyPlugin | RejectedPlugin;
 
-export function isRejectedPlugin(
-  plugin: Plugin,
-): plugin is RejectedInstalledPluginRecord {
+export function isRejectedPlugin(plugin: Plugin): plugin is RejectedPlugin {
   return 'status' in plugin && plugin.status === 'rejected';
 }
 

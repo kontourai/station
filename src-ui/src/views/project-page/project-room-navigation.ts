@@ -15,6 +15,17 @@ export function useProjectSearch() {
   return useSyncExternalStore(subscribeSearch, () => window.location.search);
 }
 
+/**
+ * Whether the page is a Project's channels. Each Project's row in the sidebar
+ * asks, so only the answer draws it again, not every change of the address.
+ */
+export function useInProjectRoom() {
+  return useSyncExternalStore(
+    subscribeSearch,
+    () => new URLSearchParams(window.location.search).get('section') === 'room',
+  );
+}
+
 export function projectPath(slug: string) {
   return `/projects/${encodeURIComponent(slug)}`;
 }
@@ -29,6 +40,17 @@ export function openProjectRoom(slug: string, channelId: string | undefined) {
     navigationStore.navigate(projectPath(slug), {
       section: 'room',
       channel: channelId ?? null,
+      thread: null,
+    }),
+  );
+}
+
+/** The Project's settings, from a room that may stand outside the app's shell. */
+export function openProjectSettings(slug: string, section: string) {
+  navigationStore.runNavigationGuards(() =>
+    navigationStore.navigate(`${projectPath(slug)}/settings`, {
+      section,
+      channel: null,
       thread: null,
     }),
   );

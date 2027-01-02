@@ -1,0 +1,31 @@
+{
+  "revision": "ed3b17a5e5ed79b506a86f3dc332ab224e0a50b7",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The one line that names design/station-connection.md still says what that page is; the page only gained how relayed chats are followed.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The connection budget said that any number of open chats share one stream. Chats on a paired Station now have one stream each while on screen (relayedChatFeed.ts); corrected the paragraph. Resume by Last-Event-ID is unchanged: each of those streams keeps its own cursor in fetchSSE.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Read the entries that own chat streams, connections and child work: no module moved. relayedChatFeed.ts and relayedChatViews.ts sit beside the stream owner under the same hooks/orchestration entry.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the passages on reconnecting, Refresh in the inbox menu, held approvals during catch-up and queued messages. They speak of the Station's stream state, which the relayed feed reports in the same phases. For chats on this Station nothing changes: the new branch runs only for a relayed connection, and a snapshot without a named chat is applied as before.","inputs":["docs/design/chat-composer.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts","tests/helpers/peer-chat-stations.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Read the paragraph on child work and its window-wide registry (child-work-global-store.ts). It is still fed before the chat guard. Only a snapshot about one relayed chat now ends no reporter but the session it was asked for.","inputs":["docs/design/placement.md","src-ui/src/hooks/orchestration/childWorkHandlers.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Added how a relay is followed: one stream for each chat on screen, a question every ten seconds about others that are running, none while the page is hidden, at once when it is seen again (relayedChatFeed.ts and its tests). Checked the partition table: planSnapshot still exits chats only in the stream's Station.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/connections/__tests__/station-state-partitions.test.ts","src-ui/src/hooks/orchestration/childWorkHandlers.ts","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"It cites the principal route test. That file gained one test about reading a request from another Station and one more real method behind its stub; the monitoring tests in it and the claims here are untouched.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Read the runtime-events entry and the paragraph on stream epochs: no payload changed. The epoch is still named on snapshots and caught-up markers, which the relayed feed passes on.","inputs":["docs/reference/contracts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Read the read-marker refresh through the shared stream and the reconnect rules of fetchSSE: unchanged, the SDK has no change here. The automation-hold read keeps its meaning; the app no longer makes it for a relayed chat.","inputs":["docs/reference/sdk.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Read the request inspection route: it requires eventId, as written, and rechecks read authority. A paired chat can now make this call; the route itself is unchanged.","inputs":["docs/reference/session-api.md","src-ui/src/hooks/orchestration/snapshotHandlers.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Searched it for live updates, reconnecting and paired Stations: it describes chats and their Station in general, and nothing in it names how events arrive.","inputs":["docs/user/concepts.md","src-ui/src/hooks/orchestration/ensureOrchestrationEventStream.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the passages on subagents and on connecting another Station: the cards, Stop and what a paired chat offers are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/hooks/orchestration/childWorkHandlers.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Routing rules only. The change keeps to them: one owner of the stream, no new control or layout.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationConnectionContext.tsx"]}
+  ]
+}

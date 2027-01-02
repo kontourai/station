@@ -124,7 +124,7 @@ export function GuestReviewSelection({
         return;
       }
       if (await agent.send({ prompt: prompt.trim(), review: items })) close();
-      else setMessage('Check the Task brief and agent before sending.');
+      else setMessage('Check the plan and agent before sending.');
     } finally {
       sending.current = false;
       setPending(false);
@@ -188,10 +188,10 @@ export function GuestReviewSelection({
           {preview ? (
             <>
               <details>
-                <summary>Task brief and selected answer</summary>
+                <summary>Plan and selected answer</summary>
                 <figure>
                   <figcaption>
-                    <DocumentGlyph /> Task brief
+                    <DocumentGlyph /> Plan
                   </figcaption>
                   <strong>{brief.title}</strong>
                   {brief.description && <p>{brief.description}</p>}

@@ -3,9 +3,12 @@ import {
   type ApiRequestScope,
   StationHttpError,
 } from '@kontourai/station-sdk/client';
+import { useState } from 'react';
 import { useActiveStationName } from '../../hooks/useActiveStationName';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { Button } from '../Button';
+import { GitHubSignInCard } from '../GitHubSignInCard';
+import { GitHubToolSetup } from '../github-tool/GitHubToolSetup';
 import { TerminalCommandAction } from '../TerminalCommandAction';
 
 const setup = {
@@ -31,13 +34,14 @@ export function RepositoryProviderRecovery({
   onRetry: () => void;
 }) {
   const stationName = useActiveStationName() ?? 'the connected Station';
+  const [toolReady, setToolReady] = useState(false);
   const providerSetup = setup[provider];
   const code = error instanceof StationHttpError ? error.code : undefined;
   if (error instanceof StationHttpError && error.status === 403)
     return (
       <p role="alert">Ask this Station’s operator to add the repository.</p>
     );
-  return (
+  const steps = (
     <div className="content-stack">
       {code === 'repository_cli_missing' ? (
         <>
@@ -60,7 +64,6 @@ export function RepositoryProviderRecovery({
           </p>
           {code === 'repository_sign_in_required' && (
             <TerminalCommandAction
-              provider={provider}
               authority={authority}
               stationName={stationName}
             />
@@ -72,4 +75,29 @@ export function RepositoryProviderRecovery({
       </Button>
     </div>
   );
+  const missing = code === 'repository_cli_missing';
+  if (provider === 'github' && missing && !toolReady)
+    return (
+      <GitHubToolSetup
+        authority={authority}
+        stationName={stationName}
+        title="Your GitHub repositories"
+        onReady={() => setToolReady(true)}
+        fallback={steps}
+      />
+    );
+  if (
+    provider === 'github' &&
+    (missing || code === 'repository_sign_in_required')
+  )
+    return (
+      <GitHubSignInCard
+        authority={authority}
+        stationName={stationName}
+        title="Your GitHub repositories"
+        startNow={toolReady}
+        onSignedIn={onRetry}
+      />
+    );
+  return steps;
 }

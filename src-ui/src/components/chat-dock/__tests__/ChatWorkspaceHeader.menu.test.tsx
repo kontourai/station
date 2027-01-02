@@ -42,6 +42,8 @@ interface ChatState {
   project?: boolean;
   developer?: boolean;
   held?: boolean;
+  /** The dock's clipboard rows are handed to the menu. */
+  copy?: boolean;
 }
 
 function dockMenu(
@@ -98,6 +100,22 @@ function dockMenu(
         : undefined,
     onOpenInChats: on('chats'),
     onChatSettings: vi.fn(),
+    ...(state.copy
+      ? {
+          copy: [
+            {
+              key: 'copy-thread-id',
+              label: 'Copy chat ID',
+              onSelect: on('copy-id'),
+            },
+            {
+              key: 'copy-project-path',
+              label: 'Copy folder path',
+              onSelect: on('copy-path'),
+            },
+          ],
+        }
+      : {}),
   };
   const rows: ChatWorkspaceAction[] = [
     ...(surface === 'desktop'
@@ -194,6 +212,33 @@ function mount(
     : screen.getByRole('menu', { name: 'More' });
 }
 
+test('the desktop title opens the same actions as More, except on Shift or touch', () => {
+  const menu = mount({ answered: true, working: false }, 'desktop');
+  const rows = shown(menu);
+  fireEvent.keyDown(group(menu, 'Rename'), { key: 'Escape' });
+  const title = screen.getByText('Tidy the inbox');
+  expect(fireEvent.contextMenu(title, { button: 2, shiftKey: true })).toBe(
+    true,
+  );
+  fireEvent.pointerDown(title, { button: 0, pointerType: 'touch' });
+  expect(fireEvent.contextMenu(title)).toBe(true);
+  fireEvent.pointerUp(title, { pointerType: 'touch' });
+  expect(screen.queryByRole('menu')).toBeNull();
+  fireEvent.contextMenu(title, { button: 2, clientX: 42, clientY: 33 });
+  const fromTitle = screen.getByRole('menu', { name: 'More' });
+  expect(fromTitle.style.left).toBe('42px');
+  expect(shown(fromTitle)).toEqual(rows);
+});
+
+test('a phone title keeps its existing gestures', () => {
+  const sheet = mount({ answered: true, working: false }, 'phone');
+  fireEvent.click(
+    within(sheet).getByRole('button', { name: 'Close actions menu' }),
+  );
+  expect(fireEvent.contextMenu(screen.getByText('Tidy the inbox'))).toBe(true);
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
 /** A row's name: its label, without the value or mark drawn beside it. */
 function nameOf(row: Element): string {
   const label = row.getAttribute('aria-label');
@@ -238,19 +283,21 @@ beforeEach(() => {
 });
 
 describe('the phone chat menu opens on a short first screen', () => {
-  test('a chat whose first turn is running shows four chat rows, three folded groups, New chat and Close chat', () => {
+  test('a chat whose first turn is running shows what it can do now, two folded groups, New chat and Close chat', () => {
     const sheet = mount({ answered: false, working: true }, 'phone');
     expect(shown(sheet)).toEqual([
       'Details',
       'Rename',
       'Jump to a turn…',
+      'Make this a Task',
       'Agent',
-      'Continue elsewhere',
+      // Without a finished reply this is the one way on, so it stands alone.
+      'Put in Orbit…',
       'View',
       'New chat',
       'Close chat',
     ]);
-    for (const name of ['Agent', 'Continue elsewhere', 'View'])
+    for (const name of ['Agent', 'View'])
       expect(group(sheet, name).getAttribute('aria-expanded')).toBe('false');
     // The sheet is titled with the chat, so no heading repeats "This chat".
     expect(within(sheet).queryByText('This chat')).toBeNull();
@@ -261,10 +308,11 @@ describe('the phone chat menu opens on a short first screen', () => {
       { answered: true, working: false, settlement: 'open' },
       'phone',
     );
-    expect(shown(open).slice(0, 4)).toEqual([
+    expect(shown(open).slice(0, 5)).toEqual([
       'Details',
       'Rename',
       'Jump to a turn…',
+      'Make this a Task',
       'Mark done',
     ]);
     cleanup();
@@ -272,10 +320,11 @@ describe('the phone chat menu opens on a short first screen', () => {
       { answered: true, working: true, settlement: 'settled' },
       'phone',
     );
-    expect(shown(settled).slice(0, 4)).toEqual([
+    expect(shown(settled).slice(0, 5)).toEqual([
       'Details',
       'Rename',
       'Jump to a turn…',
+      'Make this a Task',
       'Reopen',
     ]);
   });
@@ -313,7 +362,6 @@ describe('each folded group holds its own rows, one group open at a time', () =>
     expect(unfold(sheet, 'Continue elsewhere')).toEqual([
       'Open a side chat',
       'New chat from here',
-      'Turn into Task',
       'Put in Orbit…',
     ]);
     // Opening one group folds the last one.
@@ -332,10 +380,9 @@ describe('each folded group holds its own rows, one group open at a time', () =>
 
   test('a chat with no finished reply leaves out the side chat and the fork, and explains Switch agent', () => {
     const sheet = mount({ answered: false, working: true }, 'phone');
-    expect(unfold(sheet, 'Continue elsewhere')).toEqual([
-      'Turn into Task',
-      'Put in Orbit…',
-    ]);
+    expect(shown(sheet)).toContain('Put in Orbit…');
+    for (const name of ['Open a side chat', 'New chat from here'])
+      expect(shown(sheet)).not.toContain(name);
     unfold(sheet, 'Agent');
     const blocked = within(sheet).getByRole('menuitem', {
       name: 'Switch agent…',
@@ -437,6 +484,29 @@ describe('the desktop menu lists the same groups under their names', () => {
     // A phone alone opens the project from here; the wider bar has its own way.
     expect(phone.filter((name) => name !== 'Open project')).toEqual(desktop);
     expect(desktop.slice(-2)).toEqual(['New chat', 'Close chat']);
+  });
+});
+
+describe('the Copy group', () => {
+  test('the phone sheet folds the clipboard rows into Copy', () => {
+    const sheet = mount(
+      { answered: true, working: false, copy: true },
+      'phone',
+    );
+    expect(unfold(sheet, 'Copy')).toEqual(['Copy chat ID', 'Copy folder path']);
+  });
+
+  test('the desktop menu lists the clipboard rows under a Copy heading', () => {
+    const menu = mount(
+      { answered: true, working: false, copy: true },
+      'desktop',
+    );
+    expect(
+      Array.from(menu.querySelectorAll('.action-overflow__heading')).map(
+        (heading) => heading.textContent,
+      ),
+    ).toContain('Copy');
+    expect(menu.textContent).toContain('Copy chat ID');
   });
 });
 

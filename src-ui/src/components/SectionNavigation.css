@@ -3,20 +3,27 @@
   flex-direction: column;
 }
 
+/* A group's name belongs to the rows below it and starts where they start. */
+.section-navigation__list .section-nav__group-label {
+  margin: var(--k-space-5) var(--k-space-3) 0;
+}
+
 .section-navigation__row.inline-link {
   align-items: center;
   color: var(--k-text);
   text-decoration: none;
   padding-inline: var(--k-space-3);
   border-block-end: var(--k-border-thin) solid var(--k-line);
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--k-space-2);
   min-block-size: 3.5rem;
 }
 
 .section-navigation__row-copy {
   display: grid;
   text-align: start;
+  overflow-wrap: anywhere;
 }
 
 .section-navigation__row-value {

@@ -38,6 +38,7 @@ import type {
   S2SToolDefinition,
 } from './s2s-types.js';
 import { supportsS2SCorrelatedTurnsV1 } from './s2s-types.js';
+import { VoiceTickets } from './voice-tickets.js';
 
 type S2SProviderFactory = (config?: any) => IS2SProvider;
 
@@ -190,6 +191,8 @@ interface VoiceSessionOptions {
   onFirstSession?: () => Promise<void>;
   /** Private EventStore-owned run authority; absent custom providers remain compatible but unattributed. */
   voiceTurnRuns?: VoiceTurnRuns;
+  /** #6397: the sentence a held Agent answers with. Voice skips turn admission. */
+  agentHoldReason?: (agentSlug: string) => string | undefined;
 }
 
 class VoiceSession {
@@ -213,7 +216,7 @@ class VoiceSession {
     providerFactory: S2SProviderFactory,
     tools: any[],
     private readonly hooks: IAgentHooks | undefined,
-    private readonly agentSlug: string,
+    readonly agentSlug: string,
     private readonly hasResolvedAgentSpec: boolean,
     config: S2SSessionConfig,
     private readonly voiceTurnRuns: VoiceTurnRuns | undefined,
@@ -759,6 +762,8 @@ class VoiceSession {
 }
 
 export class VoiceSessionService {
+  /** Handed out by the session request, presented by the connection. */
+  readonly tickets = new VoiceTickets();
   private sessions = new Map<string, VoiceSession>();
   private slug: string;
   private bootstrapped = false;
@@ -777,10 +782,17 @@ export class VoiceSessionService {
        * the session's Station tools. Absent: credential-free, no Station tools.
        */
       principalId?: string;
+      /** RD-1: the socket's credential is a device without owner standing. */
+      narrowed?: boolean;
     },
   ): string {
     const id = randomUUID();
-    const { agentSlug: requestedSlug, principalId, ...config } = options ?? {};
+    const {
+      agentSlug: requestedSlug,
+      principalId,
+      narrowed,
+      ...config
+    } = options ?? {};
     const agentSlug = requestedSlug ?? this.slug;
 
     const startSession = () => {
@@ -788,6 +800,29 @@ export class VoiceSessionService {
       // still loading tools. Never allocate provider resources for a dead
       // control connection.
       if (ws.readyState !== ws.OPEN) return;
+      let held: string | undefined;
+      let unread = false;
+      try {
+        held = this.opts.agentHoldReason?.(agentSlug);
+      } catch (error) {
+        // A hold that cannot be read refuses, without saying it is suspended.
+        unread = true;
+        logger.error('Voice agent hold could not be read', {
+          sessionId: id,
+          error: sanitizedTransportError(error),
+        });
+      }
+      if (held || unread) {
+        ws.send(
+          JSON.stringify({
+            type: 'error',
+            ...outwardTransportFailure('voiceWebSocket'),
+            ...(held ? { message: held } : {}),
+          }),
+        );
+        ws.close(1008, held ? 'agent_held' : 'agent_unavailable');
+        return;
+      }
       const agentTools = this.opts.agentTools.get(agentSlug) ?? [];
       // #2377 slice D: without a person, Station's own tools are left out.
       const tools = principalId
@@ -803,7 +838,7 @@ export class VoiceSessionService {
         (principalId ? '' : VOICE_NO_STATION_TOOLS_NOTE) +
         (spec?.systemPrompt ?? '');
       const stationControl = principalId
-        ? openNativeStationControlRequestRun({ principalId })
+        ? openNativeStationControlRequestRun({ principalId, narrowed })
         : undefined;
       const fullConfig: S2SSessionConfig = {
         systemPrompt,
@@ -906,6 +941,17 @@ export class VoiceSessionService {
       (result): result is PromiseRejectedResult => result.status === 'rejected',
     );
     if (rejected) throw rejected.reason;
+  }
+
+  /** #6397: end every conversation with one Agent, once it is held. */
+  async endAgentSessions(agentSlug: string): Promise<number> {
+    const open = [...this.sessions.values()].filter(
+      (session) => session.agentSlug === agentSlug,
+    );
+    await Promise.allSettled(
+      open.map((session) => this.destroySession(session.id)),
+    );
+    return open.length;
   }
 
   getActiveCount(): number {

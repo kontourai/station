@@ -6,20 +6,25 @@ import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { settledRows } from '../../../__test-utils__/settled-rows.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   adoptNativeEngineConnection,
   loadOrCreateAgentRegistry,
+  materializeEngineAgent,
   registerEngineConnection,
   saveNativeEngineConnection,
   unregisterEngineConnection,
 } from '../../../domain/agent-registry.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
+import { OllamaLLMProvider } from '../../../providers/llm/ollama-provider.js';
 import { installManagedEngineLimits } from '../../../security/managed-engine-limits.js';
 import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
@@ -27,6 +32,7 @@ import { createConnectionServiceForTest } from '../../../services/connections/__
 import { browserCodeLoginManager } from '../../../services/connections/browser-code-login.js';
 import { ModelSelectionRequiredError } from '../../../services/connections/connection-service.js';
 import { deviceCodeLoginManager } from '../../../services/connections/device-code-login.js';
+import { ProviderService } from '../../../services/connections/provider-service.js';
 import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createConfigRoutes } from '../../system/config.js';
@@ -50,8 +56,8 @@ function createMockConnectionService() {
       lastCheckedAt: null,
     },
     {
-      id: 'claude',
-      kind: 'agent' as const,
+      id: engineConnectionId('claude'),
+      kind: 'agent',
       type: 'claude',
       name: 'Claude Runtime',
       enabled: true,
@@ -61,19 +67,20 @@ function createMockConnectionService() {
       status: 'ready' as const,
       prerequisites: [],
       lastCheckedAt: null,
-    },
+      setup: { state: 'ready', detected: true, configured: true },
+    } satisfies AgentConnectionView,
   ];
 
   return {
     listConnections: vi.fn().mockResolvedValue(connections),
     listModelConnections: vi.fn().mockResolvedValue([connections[0]]),
-    listModelConnectionInventory: vi
-      .fn()
-      .mockResolvedValue({ connections: [connections[0]], failures: [] }),
+    savedModelProviders: vi.fn(() => [
+      { id: connections[0]!.id, settings: 'saved' },
+    ]),
+    askModelProvider: vi.fn().mockResolvedValue({}),
+    describeModelProvider: vi.fn(() => connections[0]),
+    accountsInUse: vi.fn().mockResolvedValue(new Map()),
     listRuntimeConnections: vi.fn().mockResolvedValue([connections[1]]),
-    listRuntimeConnectionInventory: vi
-      .fn()
-      .mockResolvedValue({ connections: [connections[1]], failures: [] }),
     listRuntimeConnectionCatalog: vi.fn().mockResolvedValue([connections[1]]),
     listLaunchableModelInventory: vi.fn().mockResolvedValue({
       schemaVersion: 'station.model-inventory/v2',
@@ -159,7 +166,7 @@ describe('Connection Routes', () => {
       },
     );
     const app = createConnectionRoutes(service);
-    const rows = (await json(await app.request('/agents'))).data;
+    const rows = (await settledRows(app, '/agents')).data;
     expect(rows).toHaveLength(2);
     expect(rows.find((row: { id: string }) => row.id === 'muse')).toMatchObject(
       {
@@ -170,6 +177,8 @@ describe('Connection Routes', () => {
     expect(
       rows.find((row: { id: string }) => row.id === 'codex'),
     ).not.toHaveProperty('addedBy');
+    load.mockClear();
+    await app.request('/agents');
     expect(load).toHaveBeenCalledTimes(1);
 
     const removed = await app.request('/muse', { method: 'DELETE' });
@@ -1047,16 +1056,23 @@ describe('Connection Routes', () => {
     const app = createConnectionRoutes(createMockConnectionService() as any);
     const models = await json(await app.request('/models'));
     const runtimes = await json(await app.request('/agents'));
-    expect(models.data[0].kind).toBe('model');
-    expect(runtimes.data[0].kind).toBe('agent');
+    expect(models.success).toBe(true);
+    expect(models.data).toEqual([
+      expect.objectContaining({ id: 'bedrock-model', kind: 'model' }),
+    ]);
+    expect(runtimes.success).toBe(true);
+    expect(runtimes.data).toEqual([
+      expect.objectContaining({
+        id: 'claude',
+        kind: 'agent',
+        setup: expect.objectContaining({ configured: true }),
+      }),
+    ]);
   });
 
   test('GET /agents/catalog exposes onboarding candidates independently of configured identities', async () => {
     const service = createMockConnectionService();
-    service.listRuntimeConnectionInventory.mockResolvedValue({
-      connections: [],
-      failures: [],
-    });
+    service.listRuntimeConnections.mockResolvedValue([]);
     const app = createConnectionRoutes(service as any);
 
     const configured = await json(await app.request('/agents'));
@@ -1069,29 +1085,17 @@ describe('Connection Routes', () => {
     expect(service.listRuntimeConnectionCatalog).toHaveBeenCalledOnce();
   });
 
-  test('GET /models and /agents carry the rows they could not read (station#3748)', async () => {
+  test('GET /models carries the rows it could not read (station#3748)', async () => {
     const service = createMockConnectionService();
     const failures = [
       { connectionId: 'broken-1', name: 'Broken', reason: 'bad capabilities' },
     ];
-    service.listModelConnectionInventory.mockResolvedValue({
-      connections: [],
-      failures,
-    });
-    service.listRuntimeConnectionInventory.mockResolvedValue({
-      connections: [],
-      failures,
-    });
+    service.askModelProvider.mockResolvedValue({ failure: failures[0] });
     const app = createConnectionRoutes(service as any);
 
     // An empty `data` with a non-empty `failures` is what tells a consumer
     // this is an error and not "you have no connections".
-    expect(await json(await app.request('/models'))).toMatchObject({
-      success: true,
-      data: [],
-      failures,
-    });
-    expect(await json(await app.request('/agents'))).toMatchObject({
+    expect(await settledRows(app, '/models')).toMatchObject({
       success: true,
       data: [],
       failures,
@@ -1211,6 +1215,157 @@ describe('Connection Routes', () => {
     expect(service.saveConnection).toHaveBeenCalled();
     expect(mutationObserved).toHaveBeenCalledOnce();
   });
+
+  test.each([
+    { change: 'native adoption', status: 201, reads: 1 },
+    { change: 'new engine default', status: 201, reads: 2 },
+    { change: 'provider replaced', status: 500, reads: 1 },
+    { change: 'default changed twice', status: 500, reads: 2 },
+  ])(
+    'model POST writes once during $change and returns $status',
+    async ({ change, status, reads }) => {
+      const home = makeTempDir('station-provider-adoption-');
+      const loader = new ConfigLoader({
+        projectHomeDir: home,
+        watchFiles: false,
+      });
+      const load = () => loader.loadAppConfig();
+      const providers = new ProviderService(new FileStorageAdapter(home), load);
+      const write = vi.spyOn(providers, 'saveProviderConnection');
+      const service = createConnectionServiceForTest(
+        providers,
+        () => [],
+        async () => [],
+        () => ({}),
+        load,
+        (updates: Parameters<ConfigLoader['updateAppConfig']>[0]) =>
+          loader.updateAppConfig(updates),
+        undefined,
+        undefined,
+        [providers, loader],
+      );
+      const catalog = vi
+        .spyOn(OllamaLLMProvider.prototype, 'listModelCatalog')
+        .mockResolvedValue({
+          source: 'live',
+          models: [{ id: 'local:latest', name: 'Local' }],
+        });
+      // Health is checked while the saved model row is being read back.
+      // Hold that observation until the other configuration writer commits.
+      let release!: () => void;
+      const pause = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const health = vi
+        .spyOn(OllamaLLMProvider.prototype, 'healthCheck')
+        .mockResolvedValue(true)
+        .mockImplementationOnce(async () => {
+          await pause;
+          return true;
+        });
+      const activated = vi.fn();
+      const app = createConnectionRoutes(service, {
+        applyConfigurationMutation: async (operation) => operation(activated),
+      });
+      const post = () =>
+        app.request('/', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            id: 'local-model',
+            kind: 'model',
+            type: 'ollama',
+            name: 'Local model',
+            enabled: true,
+            capabilities: ['llm'],
+            config: {
+              baseUrl: 'http://127.0.0.1:11434',
+              defaultModel: 'local:latest',
+            },
+          }),
+        });
+      try {
+        await loadOrCreateAgentRegistry(loader);
+        const pending = post();
+        try {
+          await vi.waitFor(() => expect(health).toHaveBeenCalled());
+          expect(write).toHaveBeenCalledTimes(1);
+          expect(await adoptNativeEngineConnection(loader, 'codex')).toBe(
+            'adopted',
+          );
+          expect(
+            await materializeEngineAgent(loader, 'codex', 'Codex'),
+          ).toMatchObject({ slug: 'codex' });
+          if (change === 'provider replaced') {
+            expect(
+              await providers.updateProviderConnection(
+                'local-model',
+                (current) => current && { ...current, name: 'Peer edit' },
+              ),
+            ).toBe(true);
+          }
+          if (
+            change === 'new engine default' ||
+            change === 'default changed twice'
+          )
+            await loader.updateAppConfig({
+              builtinAgentEngineConnectionId: engineConnectionId('codex'),
+            });
+          if (change === 'default changed twice') {
+            health.mockImplementationOnce(async () => {
+              await loader.updateAppConfig({
+                builtinAgentEngineConnectionId: null,
+              });
+              return true;
+            });
+          }
+        } finally {
+          release();
+          await pending;
+        }
+        const response = await pending;
+        expect(
+          new FileStorageAdapter(home).listProviderConnections(),
+        ).toMatchObject([
+          {
+            id: 'local-model',
+            name: change === 'provider replaced' ? 'Peer edit' : 'Local model',
+            config: { defaultModel: 'local:latest' },
+          },
+        ]);
+        expect(await loader.loadAgent('codex')).toMatchObject({
+          execution: { agentConnectionId: 'codex' },
+        });
+        if (change === 'new engine default')
+          expect((await load()).builtinAgentEngineConnectionId).toBe('codex');
+        if (change === 'default changed twice')
+          expect((await load()).builtinAgentEngineConnectionId).toBeNull();
+        const body = await json(response);
+        expect(response.status, JSON.stringify(body)).toBe(status);
+        if (status === 201) {
+          expect(body).toMatchObject({
+            success: true,
+            data: { id: 'local-model', status: 'ready' },
+          });
+        } else {
+          expect(body).toMatchObject({
+            success: false,
+            code: 'connection_save_outcome_unknown',
+          });
+          expect(body).not.toHaveProperty('persisted');
+        }
+        expect(health).toHaveBeenCalledTimes(reads);
+        expect((await post()).status).toBe(409);
+        expect(write).toHaveBeenCalledTimes(1);
+        expect(activated).toHaveBeenCalledTimes(status === 201 ? 1 : 0);
+      } finally {
+        catalog.mockRestore();
+        health.mockRestore();
+        service.dispose();
+        loader.dispose();
+      }
+    },
+  );
 
   test('POST / returns installed model choices when Ollama selection is ambiguous', async () => {
     const service = createMockConnectionService();

@@ -10,7 +10,7 @@
  * by a principal this device may not read.
  */
 import { createDecipheriv } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NATIVE_PUSH_SEALED_AAD_PREFIX } from '@kontourai/station-contracts/native-push';
@@ -21,15 +21,19 @@ import { createOrchestrationRoutes } from '../../../routes/orchestration/orchest
 import { getCachedUser } from '../../../routes/system/auth.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
+import { JsonFileStoreCorruptionError } from '../../../services/infra/json-store.js';
 import {
   resolvePushGatewayConfig,
   wireAgentActivityPublisher,
 } from '../../../services/notifications/agent-activity-publisher.js';
 import type { NativePushRegistration } from '../../../services/notifications/native-push-registration-store.js';
 import { PushSigningKeyStore } from '../../../services/notifications/push-signing-key-store.js';
+import { ownerDevicePredicate } from '../../../services/orchestration/conversation-acknowledgement-store.js';
+import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
+import { PersonalSnoozes } from '../../../services/projects/personal-snoozes.js';
 import { DevicePairingService } from '../../../services/ssh/device-pairing-service.js';
 import { createOrchestrationRequestPrincipalResolver } from '../../bootstrap/orchestration-request-principal.js';
 import { createAgentActivitySessionReader } from '../agent-activity-session-reader.js';
@@ -255,11 +259,17 @@ async function fixture() {
     );
     registrations.set(registration.registrationId, registration);
   }
+  const workState = new ConversationWorkStateStore(home);
+  const snoozes = new PersonalSnoozes(
+    workState,
+    undefined,
+    ownerDevicePredicate(() => pairing.listDevices()),
+  );
   const reader = createAgentActivitySessionReader({
     listDevices: () => pairing.listDevices(),
     deviceLocality: (deviceId) => pairing.deviceLocality(deviceId),
-    listSessionReadModel: (authority) =>
-      service.listSessionReadModel(authority, { purpose: 'session-list' }),
+    listSessionReadModel: (authority, options) =>
+      service.listSessionReadModel(authority, options),
     listProjectionEvents: (threadIds) =>
       new Map(
         [...store.listSessionProjectionEventsForThreads(threadIds)].map(
@@ -270,6 +280,10 @@ async function fixture() {
         ),
       ),
     projectNames: () => new Map(),
+    snoozesForRead: (authority) => {
+      const holds = snoozes.holdsForRead(authority);
+      return (id, since) => holds(id, since, Date.now());
+    },
   });
   /** Cards delivered, by device id. */
   const cards = new Map<string, Array<Record<string, string>>>();
@@ -314,6 +328,8 @@ async function fixture() {
     ownList,
     whoami,
     reader,
+    workState,
+    home,
     flush,
     cards,
     advance: (ms: number) => {
@@ -331,9 +347,9 @@ const cardTitles = (card: Record<string, string> | undefined) =>
 test('each phone reads as the principal its own requests resolve to', async () => {
   const f = await fixture();
   // Literal expectations, then parity with the runtime's resolver.
-  expect(await f.whoami(f.phone.credential)).toBe(
-    `human:device:${f.phone.device.id}`,
-  );
+  // RD-2 (inverted): a phone the operator paired without naming a person is
+  // the operator's.
+  expect(await f.whoami(f.phone.credential)).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
   expect(await f.whoami(f.alicePhone.credential)).toBe(
     'human:tailscale-serve:alice@example.com',
   );
@@ -348,18 +364,69 @@ test('each phone reads as the principal its own requests resolve to', async () =
 test("each phone's card lists exactly the sessions that phone's own session list returns", async () => {
   const f = await fixture();
   await f.flush();
-  for (const paired of [f.phone, f.alicePhone]) {
+  // Alice's phone is tied to Alice, another person, so it lists only her
+  // own conversations, never the operator's. The operator's own phone reads the
+  // operator's personal account, including the history of every device and
+  // requester the operator approved.
+  for (const [paired, expected] of [
+    [
+      f.phone,
+      ['Operator CLI task', 'Task Alice started', 'Task started on the phone'],
+    ],
+    [f.alicePhone, ['Task Alice started']],
+  ] as const) {
     const listed = await f.ownList(paired.credential);
-    expect(listed).toEqual([
-      'Operator CLI task',
-      'Task Alice started',
-      'Task started on the phone',
-    ]);
+    expect(listed).toEqual(expected);
     const delivered = f.cards.get(paired.device.id) ?? [];
     expect(delivered).toHaveLength(1);
     expect(cardTitles(delivered[0])).toEqual(listed);
     expect(JSON.stringify(delivered[0])).not.toContain('Someone else');
   }
+});
+
+test('a chat one person snoozed is off their card only', async () => {
+  const f = await fixture();
+  expect(
+    f.workState.setSnooze('personal:owner', 'alice', Date.now() + 60_000, 0),
+  ).toBe(true);
+  await f.flush();
+  const titles = (device: string) => cardTitles(f.cards.get(device)?.at(-1));
+  expect(titles(f.phone.device.id)).toEqual([
+    'Operator CLI task',
+    'Task started on the phone',
+  ]);
+  expect(titles(f.alicePhone.device.id)).toEqual(['Task Alice started']);
+});
+
+test('one snooze read per visible list, refreshed after a write or a failed read', async () => {
+  const f = await fixture();
+  const reader = f.reader(f.phone.device.id)!;
+  const reads = vi.spyOn(f.workState, 'readSnoozes');
+  const visible = async () =>
+    (await reader.listSessions()).map((row) => row.sessionId).sort();
+  const all = ['alice', 'cli', 'phone'];
+  expect(await visible()).toEqual(all);
+  expect(reads).toHaveBeenCalledTimes(1);
+
+  // A write while the read model is pending must reach this same list.
+  const pending = visible();
+  expect(
+    f.workState.setSnooze('personal:owner', 'cli', Date.now() + 60_000, 0),
+  ).toBe(true);
+  expect(await pending).toEqual(['alice', 'phone']);
+  expect(reads).toHaveBeenCalledTimes(2);
+
+  const file = join(f.home, 'conversation-work-state.json');
+  writeFileSync(file, '{');
+  // No visible sessions means no need to read even a broken snooze file.
+  const guest = pair(f.pairing, 'Guest', 'guest@example.com');
+  expect(await f.reader(guest.device.id)!.listSessions()).toEqual([]);
+  expect(reads).toHaveBeenCalledTimes(2);
+  await expect(reader.listSessions()).rejects.toBeInstanceOf(
+    JsonFileStoreCorruptionError,
+  );
+  writeFileSync(file, JSON.stringify({ version: 1, settled: {} }));
+  expect(await visible()).toEqual(all);
 });
 
 test('a phone narrowed below orchestration:read gets one final empty card, then nothing', async () => {

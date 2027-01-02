@@ -229,9 +229,13 @@ describe('starting a login', () => {
     expect(spawned).toHaveLength(1);
     expect(spawned[0].command).toBe('codex');
     expect(spawned[0].args).toEqual(['login', '--device-auth']);
-    // The child's environment is the base environment plus exactly one key.
-    expect(spawned[0].env).toEqual({ ...BASE_ENV, CODEX_HOME: PROFILE_DIR });
-    expect(JSON.stringify(spawned[0].env)).not.toMatch(
+    // The base environment, the home, and no login Station inherited (#6857).
+    expect(spawned[0].env).toEqual({
+      ...BASE_ENV,
+      CODEX_HOME: PROFILE_DIR,
+      CODEX_ACCESS_TOKEN: '',
+    });
+    expect(JSON.stringify(Object.values(spawned[0].env))).not.toMatch(
       /token|secret|password/i,
     );
   });
@@ -854,6 +858,73 @@ describe('a login starts only when it can be bounded and believed', () => {
     expect(spawnLogin).not.toHaveBeenCalled();
     expect(manager.status(PROFILE_DIR)).toBeUndefined();
   });
+
+  test.each([
+    [0, 'completed'],
+    [1, 'failed'],
+  ])(
+    'a profile the engine refused signs in again; exit %s means %s',
+    async (exit, phase) => {
+      const { manager, children } = harness({ preAuthState: 'authenticated' });
+      const onSignedIn = vi.fn();
+      const result = await manager.start(
+        'codex',
+        PROFILE_DIR,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { refused: true, onSignedIn },
+      );
+      expect(result.kind).toBe('started');
+      children[0]!.stdout.write(CODEX_DEVICE_CODE_STDOUT);
+      children[0]!.emitExit(exit);
+      await vi.waitFor(() =>
+        expect(manager.status(PROFILE_DIR)?.phase).toBe(phase),
+      );
+      expect(onSignedIn).toHaveBeenCalledTimes(exit === 0 ? 1 : 0);
+    },
+  );
+
+  test.each([
+    ['works', () => undefined],
+    [
+      'fails',
+      () => {
+        throw new Error('The Agent could not be saved.');
+      },
+    ],
+  ])(
+    'a sign-in reads as done only after what follows it %s',
+    async (_name, settle) => {
+      const { manager, children } = harness();
+      let finish = () => {};
+      const following = new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      const onSignedIn = vi.fn(async () => {
+        await following;
+        settle();
+      });
+      await manager.start(
+        'codex',
+        PROFILE_DIR,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        { refused: false, onSignedIn },
+      );
+      children[0]!.stdout.write(CODEX_DEVICE_CODE_STDOUT);
+      children[0]!.emitExit(0);
+      await vi.waitFor(() => expect(onSignedIn).toHaveBeenCalledOnce());
+      expect(manager.status(PROFILE_DIR)?.phase).toBe('verifying');
+      finish();
+      await vi.waitFor(() =>
+        expect(manager.status(PROFILE_DIR)?.phase).toBe('completed'),
+      );
+    },
+  );
 
   test('a profile whose sign-in state the engine cannot report is refused', async () => {
     const { manager, spawnLogin } = harness({ preAuthState: 'unknown' });

@@ -717,28 +717,39 @@ test('CLI requires exact mode-specific arguments and only asks each mode for the
 });
 
 test('both macOS release paths retain the required signing-readiness topology and leave iOS untouched', () => {
-  for (const { file, jobName, deadline, combinedStep } of [
-    {
-      file: '.github/workflows/nightly-native-stage.yml',
-      jobName: 'stage-macos',
+  const nightly = load(
+    readFileSync('.github/workflows/nightly-native-stage.yml', 'utf8'),
+  );
+  const release = load(readFileSync('.github/workflows/release.yml', 'utf8'));
+  const nightlySigningJobs = ['stage-macos', 'stage-macos-2', 'stage-macos-3'];
+  for (const { workflow, jobName, deadline, combinedStep } of [
+    ...nightlySigningJobs.map((jobName) => ({
+      workflow: nightly,
+      jobName,
       deadline: 'macos_cohort_deadline',
       combinedStep:
         'Fail closed and build/sign/notarize macOS staging artifacts',
-    },
+    })),
     {
-      file: '.github/workflows/release.yml',
+      workflow: release,
       jobName: 'desktop-macos',
       deadline: 'macos_release_deadline',
       combinedStep: null,
     },
   ]) {
-    const workflow = load(readFileSync(file, 'utf8'));
     const job = workflow.jobs[jobName];
-    expect(job, `${file} must retain ${jobName}`).toBeDefined();
+    expect(job, `Missing signing job ${jobName}`).toBeDefined();
     const indexOfStep = (name) =>
       job.steps.findIndex((step) => step.name === name);
     const cleanup = indexOfStep('Cleanup macOS Developer ID keychain');
-    expect(job.steps[0]).toMatchObject({ id: deadline });
+    expect(cleanup, `${jobName} missing keychain cleanup`).toBeGreaterThan(-1);
+    // Only the shell-only advisory check may run before the clock starts.
+    const clock = job.steps.findIndex((step) => step.id === deadline);
+    expect(clock).toBeGreaterThan(-1);
+    for (const step of job.steps.slice(0, clock)) {
+      expect(step.name).toBe('Require current release advisory decisions');
+      expect(step.uses).toBeUndefined();
+    }
     if (combinedStep) {
       const combined = indexOfStep(combinedStep);
       expect(combined).toBeGreaterThan(-1);
@@ -808,15 +819,12 @@ test('both macOS release paths retain the required signing-readiness topology an
   }
   // Signing lives in the staging phase only; the publishing cohort never
   // touches a Developer ID keychain (#1453).
-  const nightly = load(
-    readFileSync('.github/workflows/nightly-native-stage.yml', 'utf8'),
-  );
   const nightlyHelperJobs = Object.entries(nightly.jobs)
     .filter(([, job]) =>
       JSON.stringify(job).includes('macos-signing-readiness.mjs'),
     )
     .map(([name]) => name);
-  expect(nightlyHelperJobs).toEqual(['stage-macos']);
+  expect(nightlyHelperJobs.sort()).toEqual(nightlySigningJobs);
   const cohort = load(
     readFileSync('.github/workflows/nightly-native-cohort.yml', 'utf8'),
   );
@@ -825,7 +833,6 @@ test('both macOS release paths retain the required signing-readiness topology an
       JSON.stringify(job).includes('macos-signing-readiness.mjs'),
     ),
   ).toBe(false);
-  const release = load(readFileSync('.github/workflows/release.yml', 'utf8'));
   const helperJobs = Object.entries(release.jobs)
     .filter(([, job]) =>
       JSON.stringify(job).includes('macos-signing-readiness.mjs'),

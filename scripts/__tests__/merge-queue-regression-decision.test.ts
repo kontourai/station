@@ -355,26 +355,25 @@ describe('same-run merge integration wiring', () => {
     expect(planners.map(([id]) => id)).toEqual(['fast-checks-plan']);
     const steps = jobs['fast-checks-plan'].steps ?? [];
     const decision = steps.find((step) => step.id === 'merge-decision');
+    // The plan is judged on every heavy run, against that run's own range.
     expect(decision?.env).toEqual({
-      HEAD_SHA: expr('github.sha'),
-      PLAN_BASE: expr('github.event.merge_group.base_sha'),
+      HEAD_SHA: expr(
+        "github.event_name == 'pull_request_target' && github.event.pull_request.head.sha || github.sha",
+      ),
+      PLAN_BASE: expr(
+        "github.event_name == 'pull_request_target' && github.event.pull_request.base.sha || github.event_name == 'merge_group' && github.event.merge_group.base_sha || needs.classify.outputs.base || 'origin/main'",
+      ),
     });
     expect(decision?.run).toContain(`node ${DECISION} --plan=`);
     expect(decision?.if).toBe(
-      expr("always() && !cancelled() && github.event_name == 'merge_group'"),
+      expr(
+        "always() && !cancelled() && needs.pr-admission.outputs.heavy != 'false'",
+      ),
     );
     expect(jobs['fast-checks-plan'].outputs?.['integration-ready']).toBe(
       expr('steps.merge-decision.outputs.integration-ready'),
     );
     expect(jobs['merge-queue-regression'].needs).toContain('fast-checks');
-    const diagnostic = load(
-      readFileSync(
-        join(root, '.github/workflows/merge-queue-regression.yml'),
-        'utf8',
-      ),
-      { schema: JSON_SCHEMA },
-    ) as { on: Record<string, unknown> };
-    expect(Object.keys(diagnostic.on)).toEqual(['workflow_dispatch']);
   });
 
   test('an old candidate without the decision CLI cannot gain bounded admission', () => {
@@ -412,6 +411,7 @@ describe('same-run merge integration wiring', () => {
       'diff',
       'fast-checks-plan',
       'fast-checks',
+      'repo-scans',
     ]);
     // The remaining canonical full call is a manual diagnostic only.
     expect(jobs['full-regression'].if).toContain(
@@ -434,6 +434,7 @@ describe('the required aggregate over job results (bash and jq child process)', 
         NEEDS: JSON.stringify({
           diff: job('success'),
           'fast-checks': job('success'),
+          'repo-scans': job('success'),
           'fast-checks-plan': job('success', {
             'integration-ready': 'true',
             'full-regression': 'true',
@@ -454,7 +455,7 @@ describe('the required aggregate over job results (bash and jq child process)', 
     );
   });
 
-  test.each(['diff', 'fast-checks-plan', 'fast-checks'])(
+  test.each(['diff', 'fast-checks-plan', 'fast-checks', 'repo-scans'])(
     '%s must succeed even when other evidence is green',
     (part) => {
       for (const result of ['failure', 'cancelled', 'skipped', 'in_progress']) {

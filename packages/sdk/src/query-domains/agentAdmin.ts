@@ -11,10 +11,14 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
-import type { ApiRequestScope } from '../client/http';
+import {
+  type ApiRequestScope,
+  StationRequestAuthorityError,
+} from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   captureConnectionReadTarget,
+  captureConnectionWriteScope,
   connectionQueryKey,
 } from '../connection-read-target';
 
@@ -42,21 +46,9 @@ import {
   useApiQueryRefetchingInvalidatedOnMount,
 } from '../query-core';
 import { agentQueries, isAgentToolsActivatingError } from '../queryFactories';
-import {
-  connectAndMaterializeACPRegistryEngine,
-  useTemplatesQuery as useWorkspaceTemplatesQuery,
-} from './acpWorkspace';
+import { connectAndMaterializeACPRegistryEngine } from './acpWorkspace';
 
 export type { AgentCreateResult } from '../client/agents';
-
-export interface AgentTemplate {
-  id: string;
-  label: string;
-  description?: string;
-  icon?: string;
-  source?: string;
-  form?: Record<string, unknown>;
-}
 
 export async function createAgent(
   agent: Record<string, unknown>,
@@ -74,9 +66,10 @@ export async function createAgent(
  */
 export async function createAgentDetailed(
   agent: Record<string, unknown>,
+  requestScope?: ApiRequestScope,
 ): Promise<AgentCreateResult> {
-  const apiBase = await _getApiBase();
-  return createAgentDetailedRaw(apiBase, agent);
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return createAgentDetailedRaw(apiBase, agent, { requestScope });
 }
 
 /**
@@ -86,9 +79,9 @@ export async function createAgentDetailed(
  */
 export async function materializeEngineAgent(
   engineId: string,
-  options?: { explicitAdd?: true },
+  options?: { explicitAdd?: true; requestScope?: ApiRequestScope },
 ): Promise<{ data: unknown; created: boolean; warnings?: string[] }> {
-  const apiBase = await _getApiBase();
+  const apiBase = options?.requestScope?.apiBase ?? (await _getApiBase());
   return materializeEngineAgentRaw(apiBase, engineId, options);
 }
 
@@ -101,9 +94,12 @@ export async function updateAgent(
   return updateAgentRaw(apiBase, slug, agent, { requestScope });
 }
 
-export async function deleteAgent(slug: string): Promise<unknown> {
-  const apiBase = await _getApiBase();
-  return deleteAgentRaw(apiBase, slug);
+export async function deleteAgent(
+  slug: string,
+  requestScope?: ApiRequestScope,
+): Promise<unknown> {
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return deleteAgentRaw(apiBase, slug, { requestScope });
 }
 
 export async function submitToolApproval(
@@ -140,6 +136,9 @@ export function useUserQuery(alias: string, config?: QueryConfig<any>) {
   );
 }
 
+/** An engine is asked for twelve seconds at most, so this ends by itself. */
+const CHECKING_AGENTS_RECHECK_MS = 5_000;
+
 /**
  * The agent catalog, WITH the envelope's own account of itself (station#3751).
  *
@@ -163,7 +162,15 @@ export function useAgentsQuery(config?: QueryConfig<AgentCatalogProjection>) {
         readTarget ? { requestScope: readTarget.requestScope } : undefined,
       );
     },
-    config,
+    {
+      ...config,
+      // `agents:changed` says when an engine has answered. One that answers
+      // before this page listens is found by looking again.
+      refetchIntervalForData: (catalog) =>
+        catalog?.agents.some(({ readiness }) => readiness === 'checking')
+          ? CHECKING_AGENTS_RECHECK_MS
+          : false,
+    },
   );
   return {
     ...query,
@@ -189,14 +196,20 @@ export function useCreateAgentMutation(
   });
 }
 
+type AgentWriteOptions<Data, Input> = MutationOptions<Data, Input> & {
+  requestScope?: ApiRequestScope;
+};
+
 /** `useCreateAgentMutation` resolving `AgentCreateResult` (see `createAgentDetailed`). */
 export function useCreateAgentDetailedMutation(
-  options?: MutationOptions<AgentCreateResult, Record<string, unknown>>,
+  options?: AgentWriteOptions<AgentCreateResult, Record<string, unknown>>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['agent-create', requestScope],
     mutationFn: async (agent: Record<string, unknown>) =>
-      createAgentDetailed(agent),
+      createAgentDetailed(agent, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       options?.onSuccess?.(data, variables);
@@ -212,20 +225,23 @@ export function useCreateAgentDetailedMutation(
  * the newly-materialized row appears without a reload.
  */
 export function useMaterializeEngineAgentMutation(
-  options?: MutationOptions<
+  options?: AgentWriteOptions<
     { data: unknown; created: boolean; warnings?: string[] },
     string | { engineId: string; explicitAdd: true }
   >,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
+    mutationKey: ['agent-enable', requestScope],
     mutationFn: async (
       input: string | { engineId: string; explicitAdd: true },
     ) =>
       typeof input === 'string'
-        ? materializeEngineAgent(input)
+        ? materializeEngineAgent(input, { requestScope })
         : materializeEngineAgent(input.engineId, {
             explicitAdd: input.explicitAdd,
+            requestScope,
           }),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
@@ -246,12 +262,13 @@ export function useMaterializeEngineAgentMutation(
  * know the saved record is there.
  */
 export function useConnectAndMaterializeEngineMutation(
-  options?: MutationOptions<
+  options?: AgentWriteOptions<
     { data: unknown; created: boolean; warnings?: string[] },
     string
   >,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   const refreshInventory = () => {
     for (const key of [
       'agents',
@@ -263,13 +280,16 @@ export function useConnectAndMaterializeEngineMutation(
       void queryClient.invalidateQueries({ queryKey: [key] });
   };
   return useMutation({
-    mutationFn: connectAndMaterializeACPRegistryEngine,
+    mutationKey: ['agent-connect', requestScope],
+    mutationFn: (id: string) =>
+      connectAndMaterializeACPRegistryEngine(id, requestScope),
     onSuccess: (data, variables) => {
       refreshInventory();
       options?.onSuccess?.(data, variables);
     },
     onError: (error, variables) => {
-      refreshInventory();
+      if (!requestScope || !(error instanceof StationRequestAuthorityError))
+        refreshInventory();
       options?.onError?.(error as Error, variables);
     },
   });
@@ -311,11 +331,13 @@ export function useUpdateAgentMutation(
 }
 
 export function useDeleteAgentMutation(
-  options?: MutationOptions<unknown, string>,
+  options?: AgentWriteOptions<unknown, string>,
 ) {
   const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
   return useMutation({
-    mutationFn: async (slug: string) => deleteAgent(slug),
+    mutationKey: ['agent-delete', requestScope],
+    mutationFn: async (slug: string) => deleteAgent(slug, requestScope),
     onSuccess: (data, slug) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({ queryKey: ['agent', slug] });
@@ -339,16 +361,20 @@ export function useAgentQuery(
   });
 }
 
-export function useAgentTemplatesQuery(config?: QueryConfig<AgentTemplate[]>) {
-  return useWorkspaceTemplatesQuery<AgentTemplate>('agent', config);
-}
+/**
+ * How often an open page asks again while Bedrock's models are unknown. A
+ * sign-in with the AWS tools happens outside Station, and nothing reports it.
+ */
+const UNKNOWN_MODELS_RECHECK_MS = 5 * 60 * 1000;
 
 export function useModelsQuery(config?: QueryConfig<any>) {
   const readTarget = captureConnectionReadTarget(config?.readTarget);
+  // Dedicated safe catalog key: the broader `models` prefix also owns AWS
+  // profile and pricing queries and therefore must not be persisted wholesale.
+  const queryKey = connectionQueryKey('model-catalog', readTarget);
+  const known = useQueryClient().getQueryData<unknown[]>(queryKey);
   return useApiQuery(
-    // Dedicated safe catalog key: the broader `models` prefix also owns AWS
-    // profile and pricing queries and therefore must not be persisted wholesale.
-    connectionQueryKey('model-catalog', readTarget),
+    queryKey,
     async () => {
       const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
       const response = await authenticatedFetch(
@@ -361,7 +387,14 @@ export function useModelsQuery(config?: QueryConfig<any>) {
       }
       return result.data;
     },
-    config,
+    {
+      // The list is kept between two openings, so an old one is read again.
+      refetchOnMount: true,
+      ...(known?.length === 0
+        ? { refetchInterval: UNKNOWN_MODELS_RECHECK_MS }
+        : {}),
+      ...config,
+    },
   );
 }
 
@@ -511,11 +544,15 @@ async function fetchModelCapabilitiesEnvelope(): Promise<ModelCapabilitiesEnvelo
 }
 
 export function useModelCapabilitiesEnvelopeQuery(config?: QueryConfig<any>) {
-  return useApiQuery(
-    ['modelCapabilities'],
-    fetchModelCapabilitiesEnvelope,
-    config,
-  );
+  const known = useQueryClient().getQueryData<ModelCapabilitiesEnvelope>([
+    'modelCapabilities',
+  ]);
+  return useApiQuery(['modelCapabilities'], fetchModelCapabilitiesEnvelope, {
+    ...(known?.complete === false
+      ? { refetchInterval: UNKNOWN_MODELS_RECHECK_MS }
+      : {}),
+    ...config,
+  });
 }
 
 /**
@@ -529,11 +566,15 @@ export function useModelCapabilitiesQuery(config?: QueryConfig<any>) {
 }
 
 export function useConfigQuery(config?: QueryConfig<any>) {
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['config'],
+    connectionQueryKey('config', readTarget),
     async () => {
-      const apiBase = await _getApiBase();
-      const response = await authenticatedFetch(`${apiBase}/config/app`);
+      const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
+      const response = await authenticatedFetch(
+        `${apiBase}/config/app`,
+        ...(readTarget ? [{ requestScope: readTarget.requestScope }] : []),
+      );
       const result = await response.json();
       if (!result.success) {
         throw new Error(result.error);
@@ -564,6 +605,10 @@ export function useConfigQuery(config?: QueryConfig<any>) {
  * The no-argument call is unchanged in every respect a caller can observe:
  * same URL, and `['config', 'provenance', null]` still invalidates under the
  * `['config']` prefix the save path already uses.
+ *
+ * This read is restored after a reload and does not refetch on mount by
+ * default. A page that must show what is stored now passes
+ * `{ refetchOnMount: true }`, which rereads out-of-date data.
  */
 export function useConfigProvenanceQuery(
   slug?: string,
@@ -612,9 +657,11 @@ export interface UpdateAppConfigResult {
  */
 export async function updateAppConfig(
   config: Partial<AppConfig>,
+  requestScope?: ApiRequestScope,
 ): Promise<UpdateAppConfigResult> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(`${apiBase}/config/app`, {
+    requestScope,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
@@ -634,16 +681,23 @@ export async function updateAppConfig(
 }
 
 export function useUpdateConfigMutation(
-  options?: MutationOptions<UpdateAppConfigResult, Partial<AppConfig>>,
+  options?: AgentWriteOptions<UpdateAppConfigResult, Partial<AppConfig>>,
 ) {
-  return useApiMutation<UpdateAppConfigResult, Partial<AppConfig>>(
-    (config) => updateAppConfig(config),
-    {
-      invalidateKeys: [['config']],
-      onSuccess: options?.onSuccess,
-      onError: options?.onError,
+  const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
+  return useMutation({
+    mutationKey: ['config-update', requestScope],
+    mutationFn: (config: Partial<AppConfig>) =>
+      updateAppConfig(config, requestScope),
+    onSuccess: (data, variables) => {
+      try {
+        options?.onSuccess?.(data, variables);
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: ['config'] });
+      }
     },
-  );
+    onError: (error, variables) => options?.onError?.(error, variables),
+  });
 }
 
 /**

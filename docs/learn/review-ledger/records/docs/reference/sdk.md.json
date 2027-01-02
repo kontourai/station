@@ -500,6 +500,8 @@
 
     "src-ui/src/contexts/VoiceProviderContext.tsx",
 
+    "src-ui/src/providers/voice/VoiceRuntime.tsx",
+
     "src-ui/src/contexts/chat-drafts-store.ts",
 
     "src-ui/src/core/PluginRegistry.ts",
@@ -639,14 +641,6 @@
     "packages/sdk/package.json#/scripts",
 
     "packages/sdk/src/client/http.ts",
-
-    "packages/contracts/src/personal-board.ts",
-
-    "packages/sdk/src/personal-board.ts",
-
-    "packages/sdk/src/client/personal-boards.ts",
-
-    "packages/sdk/src/query-domains/personalBoards.ts",
 
     "packages/contracts/src/tool.ts",
 
@@ -1004,7 +998,31 @@
 
     "packages/sdk/src/query-domains/coding-write-response.ts",
 
-    "packages/sdk/src/query-domains/gitStatus.ts"
+    "packages/sdk/src/query-domains/gitStatus.ts",
+
+    "packages/sdk/src/query-domains/plugin-home-role.ts",
+
+    "packages/sdk/src/query-domains/plugins.ts",
+
+    "packages/sdk/src/__tests__/analytics-refresh.test.tsx",
+
+    "src-ui/src/__tests__/action-control-focus.browser.test.tsx",
+
+    "packages/sdk/src/client/project-work-facts.ts",
+
+    "packages/sdk/src/__tests__/project-work-facts.test.ts",
+
+    "src-server/routes/agents/templates.ts",
+
+    "src-server/routes/agents/__tests__/templates.routes.test.ts",
+
+    "packages/sdk/src/client/conversation-open-parser.ts",
+
+    "packages/sdk/src/client/conversation-open.ts",
+
+    "packages/sdk/src/client/conversation-envelope.ts",
+
+    "packages/sdk/src/client/personal-layouts.ts"
   ],
 
   "checks": [

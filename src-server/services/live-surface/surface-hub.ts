@@ -1,6 +1,7 @@
 import {
   LIVE_SURFACE_AGENT_ACTION_LIMIT,
   LIVE_SURFACE_RECORD_MAX_BODY_BYTES,
+  LIVE_SURFACE_SAVING_QUALITY,
   LIVE_SURFACE_STREAM_PARAM_BOUNDS,
   type LiveSurfaceAgentAction,
   type LiveSurfaceAgentActivity,
@@ -147,9 +148,15 @@ class HubViewer implements LiveSurfaceViewer {
   closed = false;
   /** The viewer asked for fold state and display-tagged frames. */
   fold = false;
+  /** The viewer shows sharp stills; a recording needs pictures of one size. */
+  stills = false;
   /** True between handing out a record and the next `next()` call. */
   busy = false;
   consecutiveSlowOverwrites = 0;
+  /** It is still sending the picture before, or lately skipped some. */
+  get behind(): boolean {
+    return this.busy || this.consecutiveSlowOverwrites > 0;
+  }
   readonly stats: LiveSurfaceViewerStats = { delivered: 0, overwritten: 0 };
   private wake: (() => void) | null = null;
 
@@ -326,6 +333,8 @@ export class LiveSurfaceHub {
   private pending: HubFrame | null = null;
   private pendingTimer: ReturnType<typeof setTimeout> | null = null;
   private lastPublished: HubFrame | null = null;
+  /** The sharp still of `lastPublished`, while nothing has moved since. */
+  private lastStill: HubFrame | null = null;
   private lastPublishedAt = Number.NEGATIVE_INFINITY;
   private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private disposed = false;
@@ -360,6 +369,15 @@ export class LiveSurfaceHub {
     return this.viewers.size;
   }
 
+  /** Whether this person's device has a picture of the surface open. */
+  isWatchedBy(viewer: { principal: string; device?: string }): boolean {
+    return [...this.viewers].some(
+      ({ identity }) =>
+        identity?.principal === viewer.principal &&
+        identity.device === viewer.device,
+    );
+  }
+
   get isRunning(): boolean {
     return this.running;
   }
@@ -384,6 +402,8 @@ export class LiveSurfaceHub {
        * the records are the ones an earlier client validates.
        */
       fold?: boolean;
+      /** A picture may have more pixels than its header says: a sharp still. */
+      stills?: boolean;
     },
   ): LiveSurfaceViewer {
     if (this.disposed) throw new Error('live surface hub is disposed');
@@ -401,13 +421,17 @@ export class LiveSurfaceHub {
     );
     if (options?.freshOnly) viewer.skipFrame = this.pending;
     viewer.fold = options?.fold === true;
+    viewer.stills = options?.stills === true;
     if (
       codec === 'image' &&
       !options?.freshOnly &&
       this.running &&
       this.lastPublished
     )
-      viewer.slot = this.lastPublished;
+      viewer.slot =
+        this.lastStill && this.takesStill(viewer)
+          ? this.lastStill
+          : this.lastPublished;
     this.viewers.add(viewer);
     if (this.idleTimer) {
       clearTimeout(this.idleTimer);
@@ -759,8 +783,8 @@ export class LiveSurfaceHub {
         this.running = true;
         this.pushCodecDemand();
         try {
-          await this.producer.start(params, (header, body) =>
-            this.onFrame(generation, header, body),
+          await this.producer.start(params, (header, body, still) =>
+            this.onFrame(generation, header, body, still),
           );
         } catch (error) {
           this.running = false;
@@ -775,6 +799,7 @@ export class LiveSurfaceHub {
         this.runGeneration += 1;
         this.clearPending();
         this.lastPublished = null;
+        this.lastStill = null;
         this.adaptiveFps = FPS_CEILING;
         try {
           await this.producer.stop();
@@ -795,6 +820,7 @@ export class LiveSurfaceHub {
     generation: number,
     header: LiveSurfaceFrameHeader,
     body: Uint8Array,
+    still?: true,
   ): void {
     if (!this.running || generation !== this.runGeneration) return;
     const valid = parseLiveSurfaceFrameHeader(header);
@@ -827,6 +853,10 @@ export class LiveSurfaceHub {
       }
       return;
     }
+    if (still) {
+      this.publishStill(frame);
+      return;
+    }
     // Trailing-edge throttle with a single slot: a newer frame supersedes
     // the held one (acking it), and the held frame is published when the
     // interval opens — so the LAST frame of a burst is never lost, which
@@ -845,12 +875,41 @@ export class LiveSurfaceHub {
     }
   }
 
+  /**
+   * A sharp still of what the viewers already see. It goes only to a viewer
+   * whose screen shows more pixels than the live picture has, whose connection
+   * isn't saving data, and who has taken everything before it: whoever is
+   * behind would wait longer for the next change.
+   */
+  private publishStill(frame: HubFrame): void {
+    frame.acked = true;
+    // Something newer is about to go out.
+    if (this.pending) return;
+    this.lastStill = frame;
+    for (const viewer of this.viewers) {
+      if (!this.takesStill(viewer) || viewer.slot || viewer.behind) continue;
+      viewer.slot = frame;
+      viewer.notify();
+    }
+  }
+
+  private takesStill(viewer: HubViewer): boolean {
+    return (
+      viewer.stills &&
+      viewer.codec === 'image' &&
+      viewer.requested.quality > LIVE_SURFACE_SAVING_QUALITY &&
+      viewer.requested.maxWidth > (this.lastPublished?.header.width ?? 0) &&
+      this.adaptiveFps >= viewer.requested.maxFps
+    );
+  }
+
   private publishPending(): void {
     const frame = this.pending;
     this.pending = null;
     if (!frame || !this.running) return;
     this.lastPublishedAt = this.now();
     this.lastPublished = frame;
+    this.lastStill = null;
     for (const viewer of this.viewers) {
       if (viewer.codec !== 'image') continue;
       if (viewer.skipFrame === frame) {

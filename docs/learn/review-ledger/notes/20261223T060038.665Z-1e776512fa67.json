@@ -1,0 +1,15 @@
+{
+  "revision": "75310144cca16d3411decaa8c23b5673d55e632e",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Only the Task review rationale changed. Bucket, tier and membership claims on the citing pages still hold.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Only the Task review rationale changed. Bucket, tier and membership claims on the citing pages still hold.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Only the Task review rationale changed. Bucket, tier and membership claims on the citing pages still hold.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Only the Task review rationale changed. Bucket, tier and membership claims on the citing pages still hold.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"Only the Task review rationale changed. Bucket, tier and membership claims on the citing pages still hold.","inputs":["tests/e2e-manifest.mjs"]}
+  ]
+}

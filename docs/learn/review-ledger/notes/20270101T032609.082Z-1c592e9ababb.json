@@ -1,0 +1,13 @@
+{
+  "revision": "b8c589f8df888da4a2ca66853fc802d506f6cfb1",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Task apps link against the author guide heading and its public-site admission. It now points to the repository. The preview still opens Task apps in Details. Public documentation hygiene passes and the generated topic digest is unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the Task apps author link target changed to the repository URL. Reviewed the references from shared channels, efficiency and preview policy. Their settings and behaviors are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Only the Task apps author link target changed to the repository URL. Reviewed the references from shared channels, efficiency and preview policy. Their settings and behaviors are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the Task apps author link target changed to the repository URL. Reviewed the references from shared channels, efficiency and preview policy. Their settings and behaviors are unchanged.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -266,6 +266,54 @@ test('ordinary paired authority and inherited manage access refuse; an explicit 
   expect(f.issue).not.toHaveBeenCalled();
 });
 
+test('RD-2: the operator’s own device manages the relay with relay:manage alone, no host shell needed', async () => {
+  const f = await fixture();
+  // "This is my device": approved without a person binding, so it acts as
+  // the operator, narrowed to what its scope allows.
+  const offer = f.security.devicePairing.createOffer({
+    endpoint: 'https://station.example',
+    scope: 'orchestration:read',
+  });
+  const request = f.security.devicePairing.requestPairing({
+    requesterPosition: 'off-box',
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    deviceName: 'Operator tablet',
+  });
+  f.security.devicePairing.confirmRequest(
+    request.requestId,
+    { kind: 'presented-credential' },
+    undefined,
+    { matchNumber: request.matchNumber, mayDeny: true },
+  );
+  const paired = f.security.devicePairing.exchange({
+    offerId: offer.offerId,
+    proof: offer.challenge,
+    requestId: request.requestId,
+  });
+  expect(paired.device.principalBinding).toBeUndefined();
+  expect(
+    (await f.send('/approvals', { prepare: {} }, paired.credential)).status,
+  ).toBe(403);
+  f.security.devicePairing.setDeviceScope(
+    paired.device.id,
+    ['orchestration:read', 'relay:manage'],
+    { kind: 'presented-credential' },
+  );
+  expect(
+    f.security.devicePairing.deviceHasOwnerStanding(paired.device.id),
+  ).toBe(false);
+  const approved = await f.send(
+    '/approvals',
+    { prepare: {} },
+    paired.credential,
+  );
+  expect(approved.status, await approved.clone().text()).toBe(200);
+  expect(f.registry.approvedSurfaces()[0]?.approvedBy).toBe(
+    'human:local:operator',
+  );
+});
+
 test('revoking an approval during invitation issuance suppresses its secret link', async () => {
   const f = await fixture();
   await f.send('/approvals', { prepare: {} });

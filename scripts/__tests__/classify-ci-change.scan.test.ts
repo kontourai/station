@@ -64,6 +64,8 @@ describe('desktop Rust relevance for the Windows PR floor', () => {
       'package.json',
       'packages/cli/src/commands/profile-store.ts',
       'packages/cli/src/commands/service-smappservice.ts',
+      'packages/shared/src/data-folder-wait.ts',
+      'packages/shared/src/installer/private-folder.ps1',
       'patches/android-native-keyring-store/Cargo.toml',
       'schemas/resource',
       'src-ui/public/favicon-dev.png',

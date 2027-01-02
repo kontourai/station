@@ -1,8 +1,8 @@
-import { existsSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import { join } from 'node:path';
-import { monitorEventLoopDelay } from 'node:perf_hooks';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout } from 'node:timers/promises';
+import { Worker } from 'node:worker_threads';
 import { agentWire } from '@kontourai/agent-runtime/internal';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -25,7 +25,6 @@ it('the production owner checkpoints active-turn WAL through a responsive worker
   owner.registerAgent('assistant', 'definition/1', async () => {
     throw new Error('No model invocation expected');
   });
-  const histogram = monitorEventLoopDelay({ resolution: 1 });
   try {
     const lease = await owner.runtime.start({
       key: {
@@ -52,62 +51,29 @@ it('the production owner checkpoints active-turn WAL through a responsive worker
       writer.close();
     }
     expect(statSync(`${path}-wal`).size).toBeGreaterThan(4 * 1024 * 1024);
-    let maxSyncReadMs = 0;
-    let readFailures = 0;
-    const reads = setInterval(() => {
-      const started = performance.now();
-      try {
-        owner.read('conversation', 'turn');
-      } catch {
-        readFailures++;
-      } finally {
-        maxSyncReadMs = Math.max(maxSyncReadMs, performance.now() - started);
-      }
-    }, 2);
-    histogram.enable();
-    await setTimeout(5);
-    const started = performance.now();
-    let busyWhilePolling = false;
-    try {
-      await lease.assertCurrent();
-    } catch (error) {
-      if (
-        !(
-          error instanceof Error &&
-          error.message === 'DURABLE_AGENT_CHECKPOINT_BUSY'
-        )
-      )
-        throw error;
-      busyWhilePolling = true;
-    } finally {
-      clearInterval(reads);
+    // Counted, not timed: a busy computer makes every read slow. A checkpoint
+    // on this thread has emptied the log before the loop below reads again.
+    let settled = false;
+    const checkpoint = lease.assertCurrent().finally(() => {
+      settled = true;
+    });
+    checkpoint.catch(() => {});
+    let readsBeforeItWasDone = 0;
+    while (!settled) {
+      expect(owner.read('conversation', 'turn')?.turn.state).toBe('running');
+      if (statSync(`${path}-wal`).size > 0) readsBeforeItWasDone++;
+      await setTimeout(2);
     }
-    if (busyWhilePolling) await lease.assertCurrent();
-    const checkpointReadMs = performance.now() - started;
-    await setTimeout(5);
-    histogram.disable();
-    const metrics = {
-      checkpointReadMs,
-      busyWhilePolling,
-      maxSyncReadMs,
-      readFailures,
-      eventLoopMaxMs: histogram.max / 1e6,
-      walBytes: statSync(`${path}-wal`).size,
-    };
-    if (process.env.STATION_AGENT_RUNTIME_HOST_CHECKPOINT_REPORT)
-      writeFileSync(
-        process.env.STATION_AGENT_RUNTIME_HOST_CHECKPOINT_REPORT,
-        JSON.stringify(metrics),
-      );
-    console.info('Station checkpoint worker', JSON.stringify(metrics));
+    expect(readsBeforeItWasDone).toBeGreaterThan(1);
+    await checkpoint.catch((error) => {
+      // A read held the file at the moment the worker wanted it.
+      if (error?.message !== 'DURABLE_AGENT_CHECKPOINT_BUSY') throw error;
+      return lease.assertCurrent();
+    });
     expect(statSync(`${path}-wal`).size).toBe(0);
-    expect(histogram.max / 1e6).toBeLessThan(50);
-    expect(maxSyncReadMs).toBeLessThan(50);
-    expect(readFailures).toBe(0);
     await lease.run(async () => {});
     expect(owner.read('conversation', 'turn')?.turn.state).toBe('completed');
   } finally {
-    histogram.disable();
     await owner.pause();
   }
 });
@@ -140,7 +106,6 @@ it('closing an in-flight checkpoint reaps the worker and retains committed data'
 
 it('a reentrant final-checkpoint failure closes SQLite and releases the owner without losing committed data', async () => {
   const home = temp('durable-checkpoint-close-failure-');
-  const path = join(home, 'data', 'agent-runtime', 'steps.sqlite');
   const owner = stationAgentRuntimeOwner(home);
   owner.configure({
     preview: { select: (branches) => branches.enabled() },
@@ -176,16 +141,35 @@ it('a reentrant final-checkpoint failure closes SQLite and releases the owner wi
     { once: true },
   );
   const close = vi.spyOn(DatabaseSync.prototype, 'close');
+  // The final checkpoint's real worker ends before it has done anything. The
+  // database file stays where it is: Windows can't rename an open one.
+  let stopped = false;
+  const listen = Worker.prototype.once;
+  const once = vi.spyOn(Worker.prototype, 'once').mockImplementation(function (
+    this: Worker,
+    event,
+    listener,
+  ) {
+    listen.call(this, event, listener);
+    if (event === 'exit') {
+      // `terminate` listens for the exit too.
+      once.mockRestore();
+      stopped = true;
+      void this.terminate();
+    }
+    return this;
+  });
   try {
     const closing = owner.pause();
-    queueMicrotask(() => renameSync(path, `${path}.held`));
     await Promise.allSettled([closing, reentered]);
-    await expect(closing).rejects.toThrow('ENOENT');
+    await expect(closing).rejects.toThrow('DURABLE_AGENT_CHECKPOINT_CLOSED');
     expect(reentered).toBe(closing);
-    renameSync(`${path}.held`, path);
+    expect(stopped).toBe(true);
     expect(close).toHaveBeenCalledOnce();
     expect(close.mock.contexts[0]).toHaveProperty('isOpen', false);
-    await expect(owner.pause()).rejects.toThrow('ENOENT');
+    await expect(owner.pause()).rejects.toThrow(
+      'DURABLE_AGENT_CHECKPOINT_CLOSED',
+    );
     const replacement = stationAgentRuntimeOwner(home);
     try {
       expect(replacement).not.toBe(owner);
@@ -202,13 +186,15 @@ it('a reentrant final-checkpoint failure closes SQLite and releases the owner wi
           () => true,
         ),
       ).resolves.toMatchObject({ key: { invocationId: 'turn' } });
-      await expect(owner.pause()).rejects.toThrow('ENOENT');
+      await expect(owner.pause()).rejects.toThrow(
+        'DURABLE_AGENT_CHECKPOINT_CLOSED',
+      );
       expect(stationAgentRuntimeOwner(home)).toBe(replacement);
     } finally {
       await replacement.pause();
     }
   } finally {
-    if (existsSync(`${path}.held`)) renameSync(`${path}.held`, path);
+    once.mockRestore();
     close.mockRestore();
     await owner.pause().catch(() => {});
   }

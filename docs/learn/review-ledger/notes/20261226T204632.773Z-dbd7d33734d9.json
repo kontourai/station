@@ -1,0 +1,23 @@
+{
+  "revision": "e0b86ff86cec51cc6a736bd8ab163a9dd530412d",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"The scope of offline reading moved from the entry to the scope table and stays \"device\"; none of the citing pages states another scope.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"The scope of offline reading moved from the entry to the scope table and stays \"device\"; none of the citing pages states another scope.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The scope of offline reading moved from the entry to the scope table and stays \"device\"; none of the citing pages states another scope.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The scope of offline reading moved from the entry to the scope table and stays \"device\"; none of the citing pages states another scope.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Regenerated: offline reading is listed as a device setting, no longer as a Station one; ids and links on the citing page are unchanged.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only a type gained the optional destination; what is sent and when is unchanged.","inputs":["src-ui/src/hooks/useUsageSharing.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Another array method for the same newest-first order.","inputs":["src-ui/src/views/settings/privacy/SentReports.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The test uses the standard device's own scope; the described permissions are unchanged.","inputs":["src-ui/src/__tests__/authorityRecoveryScope.test.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The test follows the new order of the reset; the page's description of the choices holds.","inputs":["src-ui/src/views/settings/privacy/__tests__/usage-choices.routes.test.tsx"]}
+  ]
+}

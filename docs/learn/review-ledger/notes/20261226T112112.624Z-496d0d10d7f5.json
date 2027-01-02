@@ -1,0 +1,7 @@
+{
+  "revision": "481aae6bbe805f06ee187de03ae771a823b82843",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the passages on focused runs and on which checks run where. REPO_SCAN_SUITES gained one suite, the look at every place that can call a paired Station; the guide names no suite of that list and no count of it.","inputs":["docs/guides/testing.md","scripts/test-impact-manifest.mjs"]}
+  ]
+}

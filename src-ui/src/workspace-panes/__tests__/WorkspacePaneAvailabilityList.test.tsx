@@ -12,6 +12,7 @@ import {
 } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { captureTroubleshootSeeds } from '../../components/troubleshoot/__tests__/captureTroubleshootSeeds';
+import { TurnOnLayout } from '../TurnOnLayout';
 import { WorkspacePaneAvailabilityList } from '../WorkspacePaneAvailabilityList';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspacePaneAvailabilityPresentation';
 import { presentWorkspacePaneAvailability } from '../workspacePaneAvailabilityPresentation';
@@ -23,6 +24,23 @@ const extensionLoadStatus = vi.hoisted(() => ({
   state: 'degraded',
   failedPluginNames: [],
   failure: 'remote-isolation',
+}));
+const layoutAction = vi.hoisted(() => ({
+  mutate: vi.fn(),
+  isPending: false,
+  error: null as Error | null,
+}));
+/** The server's operator answer, which the shell has already read. */
+const operator = vi.hoisted(() => ({ canManage: true as boolean | undefined }));
+vi.mock('../../views/plugin-management/usePluginManagementAuthority', () => ({
+  usePluginManagementAuthority: () => operator.canManage,
+}));
+vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useRegistryLayoutActionMutation: () => layoutAction,
+}));
+vi.mock('../../contexts/NavigationContext', () => ({
+  useNavigation: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../../core/PluginRegistry', () => ({
   pluginRegistry: {
@@ -259,6 +277,90 @@ describe('WorkspacePaneAvailabilityList', () => {
     ).toBe(true);
   });
 
+  test('a pane someone turned off says so with its reason, and turns its layout on when it has one', () => {
+    const off = {
+      state: 'not-configured' as const,
+      reason: {
+        code: 'distribution-disabled' as const,
+        source: 'distribution-policy' as const,
+      },
+      action: { type: 'setup' as const, code: 'enable-distribution' as const },
+    };
+    const layout = { id: 'plugin:review:parity', name: 'Stack Parity' };
+    const props = {
+      onSelect: vi.fn(),
+      onAction: vi.fn(() => ''),
+      canExecuteAction: () => true,
+    };
+    const { rerender } = render(
+      <WorkspacePaneAvailabilityList
+        entries={[{ ...entry('Notes', off), layout }]}
+        {...props}
+      />,
+    );
+    expect(screen.queryByText('Setup needed')).toBeNull();
+    expect(screen.getByText('Turned off')).toBeTruthy();
+    // In plain sight: nothing to unfold.
+    expect(
+      screen.getByText('It comes with the layout Stack Parity.'),
+    ).toBeTruthy();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Turn on Stack Parity' }),
+    );
+    expect(layoutAction.mutate).toHaveBeenCalledWith({
+      id: 'plugin:review:parity',
+      action: 'enable',
+    });
+
+    // Its plugin or Kit declares it: there is no layout to turn on.
+    rerender(
+      <WorkspacePaneAvailabilityList
+        entries={[entry('Alone', off)]}
+        {...props}
+      />,
+    );
+    expect(screen.getByText('Turned off')).toBeTruthy();
+    expect(
+      screen.getByText('That applies to this whole Station.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  test.each([
+    ['someone who is not the operator', false],
+    ['anyone while the operator answer is unknown', undefined],
+  ] as const)(
+    '%s is not offered Turn on, which only the operator may do',
+    (_who, canManage) => {
+      operator.canManage = canManage;
+      try {
+        render(
+          <TurnOnLayout
+            layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
+          >
+            It comes with a layout.
+          </TurnOnLayout>,
+        );
+        expect(screen.queryByRole('button')).toBeNull();
+      } finally {
+        operator.canManage = true;
+      }
+    },
+  );
+
+  test('says why a layout could not be turned on', () => {
+    layoutAction.error = new Error('offline');
+    render(
+      <TurnOnLayout
+        layout={{ id: 'plugin:review:parity', name: 'Stack Parity' }}
+      >
+        It comes with a layout.
+      </TurnOnLayout>,
+    );
+    expect(screen.getByRole('status').textContent).not.toBe('');
+    layoutAction.error = null;
+  });
+
   test('maps bounded state, reason, and action codes without host diagnostics', () => {
     expect(presentWorkspacePaneAvailability(unavailable.availability)).toEqual({
       state: 'not-configured',
@@ -444,6 +546,37 @@ describe('WorkspacePaneAvailabilityList', () => {
           .getByText('Choose a Project before opening this pane.')
           .closest('[hidden]'),
       ).toBeNull();
+    }
+  });
+
+  test('a pane whose app is turned off links to the app, for whoever can turn it on', () => {
+    const off = {
+      ...entry('Reports', {
+        state: 'temporarily-unavailable' as const,
+        reason: { code: 'renderer-missing' as const, source: 'renderer' },
+      }),
+      rendererGate: 'app-off' as const,
+      app: 'related reports',
+    };
+    const list = () => (
+      <WorkspacePaneAvailabilityList entries={[off]} onSelect={vi.fn()} />
+    );
+    const { container, rerender } = render(list());
+    expect(container.textContent).toContain(
+      'Reports: Turned offYou can turn it on in Apps › Library.',
+    );
+    expect(
+      screen.getByRole('link', { name: 'Apps › Library' }).getAttribute('href'),
+    ).toBe('/apps/library/related%20reports');
+    operator.canManage = false;
+    try {
+      rerender(list());
+      expect(container.textContent).toContain(
+        'Reports: Turned offThe operator of this Station can turn it on.',
+      );
+      expect(screen.queryByRole('link')).toBeNull();
+    } finally {
+      operator.canManage = true;
     }
   });
 

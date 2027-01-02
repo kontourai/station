@@ -144,9 +144,8 @@ Reasons:
   orphans possible are rows left by a downgrade that deleted a thread with an
   older Station; a startup sweep removes them (see
   [Retention](#retention-deletion-and-migration)). A file store cannot give that: attachment blobs are
-  written before the append and rely on retention to reclaim orphans
-  ("server-only blob writes, unreferenced if the append fails and bounded by
-  retention", `orchestration-service.ts:12627-12630`).
+  written before the append and rely on a daily check
+  (`EventStore.removeUnusedAttachments`) to remove orphans.
 - **Backup and move.** `STATION_HOME_SQLITE_STORES` lists
   `data/orchestration.sqlite` (`packages/shared/src/station-home-store-registry.ts:266`),
   so home archives and cloud moves carry content with its events.
@@ -556,7 +555,7 @@ so it can never be attributed to, or decline, an unrelated request.
 ## Removing #4118
 
 Delete `codex-adapter-transport.ts:932-965` and its warning code. Update
-`codex-approval-delivery.test.ts` and `docs/reference/session-api.md:563-566`.
+`codex-approval-delivery.test.ts` and `docs/reference/session-api.md:564-567`.
 This lands with the gate and the residual decline, never before.
 
 ## Retention, deletion and migration

@@ -106,6 +106,11 @@
   line-height: var(--k-leading-normal);
   overflow-wrap: anywhere;
 }
+/* This saved refusal belongs to the row. Let it wrap above the actions
+   without covering them or the next message. */
+.queued-message__delivery-note > .attached-notice__strip {
+  position: static;
+}
 .queued-message__actions > .queued-message__delivery-note {
   order: 1;
 }
@@ -291,6 +296,7 @@
 }
 
 .queued-messages--pending .queued-message__status {
+  overflow-wrap: anywhere;
   margin-top: var(--k-space-1);
   line-height: var(--k-leading-normal);
 }
@@ -482,9 +488,8 @@
   }
 }
 
-/* A message Station holds reads like a queued one but has only Remove. */
-.queued-message--held .queued-message__status + .queued-message__status {
-  margin-top: 0;
+.queued-message--held .queued-message__status > span {
+  display: block;
 }
 
 .queued-messages[data-next-first] .queued-messages__toggle {
@@ -632,9 +637,15 @@
   max-height: min(42dvh, 24rem);
 }
 
-.chat-queue-popover [data-queue-head] {
-  background: color-mix(in srgb, var(--k-caution) 9%, var(--k-panel));
-  box-shadow: inset 2px 0 var(--k-caution);
+/* The one that goes next, and the ones that need the person. */
+.chat-queue-popover :is([data-queue-head], [data-unsent] .queued-message) {
+  --queue-mark: var(--k-caution);
+  background: color-mix(in srgb, var(--queue-mark) 9%, var(--k-panel));
+  box-shadow: inset 2px 0 var(--queue-mark);
+}
+
+.chat-queue-popover [data-unsent] .queued-message.queued-message {
+  --queue-mark: var(--k-negative);
 }
 
 .queue-move {
@@ -685,6 +696,9 @@
   display: inline-grid;
   flex: none;
   place-items: center;
+  /* Reserve the whole touch target while keeping the visible frame compact. */
+  min-width: max(var(--k-space-6), var(--touch-target-min, 0px));
+  min-height: max(var(--k-space-6), var(--touch-target-min, 0px));
   padding: var(--k-space-1);
   color: var(--k-text-muted);
   opacity: 1;
@@ -839,4 +853,216 @@
 .queued-messages[data-next-first] .queue-swipe-row .queued-message__utilities {
   flex: none;
   margin-inline-start: 0;
+}
+
+/* The messages wait for a model: the question stands above them, in the same
+   list the status and the count open. */
+.held-model {
+  display: grid;
+  gap: var(--k-space-3);
+  min-width: 0;
+  margin: 0 0 var(--k-space-2);
+  padding: var(--k-space-3);
+  border: 0;
+  border-bottom: 1px solid var(--k-line);
+}
+
+/* The same line without a question under it. */
+.held-model > .held-model__silent {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: flex-start;
+  color: var(--k-text);
+  overflow-wrap: anywhere;
+}
+
+.held-model > legend {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: flex-start;
+  /* In the grid's own rows, not in the border's gap. */
+  float: inline-start;
+  width: 100%;
+  padding: 0;
+  color: var(--k-text);
+  font-size: var(--st-body);
+  overflow-wrap: anywhere;
+}
+
+:is(.held-model > legend, .held-model__silent) > svg {
+  flex: none;
+  margin-block-start: 2px;
+  color: var(--k-caution);
+}
+
+.held-model > p {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+
+.held-model__offers {
+  max-height: min(32dvh, 15rem);
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+  list-style: none;
+}
+
+.held-model__offers > li + li {
+  border-top: 1px solid var(--k-line);
+}
+
+.held-model__offers label {
+  display: flex;
+  gap: var(--k-space-3);
+  align-items: center;
+  min-height: max(var(--k-space-6), var(--touch-target-min, 0px));
+  padding: var(--k-space-1) var(--k-space-3);
+  color: var(--k-text);
+  font-size: var(--st-body);
+  cursor: pointer;
+}
+
+.held-model__offers label:has(input:checked) {
+  background: color-mix(in srgb, var(--st-accent) 10%, transparent);
+}
+
+.held-model__offers input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--k-action);
+}
+
+.held-model__offers label > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.held-model__offers small {
+  flex: none;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.held-model__answer {
+  display: flex;
+  gap: var(--k-space-2);
+}
+
+.held-model__answer > :first-child {
+  flex: 1;
+}
+
+.chat-input .chat-input__submit-controls[hidden] {
+  display: none;
+}
+
+.chat-input .chat-queue-trigger[data-refused],
+.chat-queue-heading > strong {
+  color: var(--k-negative);
+}
+
+.queued-messages__list[data-unsent]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.queued-messages__list[data-unsent] .queued-message__status {
+  color: var(--k-negative);
+}
+
+.queued-messages[data-next-first] .queued-message--held {
+  padding: var(--k-space-2);
+  align-items: center;
+}
+
+.queued-messages[data-next-first] .queue-more::before {
+  background: transparent;
+  border-color: transparent;
+}
+
+.queued-messages[data-next-first]
+  .queued-message--held
+  .queue-card-text:has(+ .queued-message__status) {
+  min-height: 0;
+  position: relative;
+}
+
+.queued-message--held .queue-card-text:has(+ .queued-message__status)::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  min-height: 44px;
+}
+
+.queued-message__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-1);
+  margin-block-start: var(--k-space-1);
+}
+
+.queued-message__actions .button,
+.queue-edit-bar .button,
+.chat-input .queue-edit-submit {
+  min-height: 44px;
+}
+
+/* The notice replaces the reason above the buttons. Keep two lines clear
+   for it even when the reason fits on one. */
+.queued-message__status:has(+ .queued-message__recovery) {
+  min-block-size: calc(
+    2.6 *
+    var(--st-body) +
+    2 *
+    (var(--k-space-1) + var(--k-border-thin))
+  );
+}
+
+.queued-message__status:has(
+  + .queued-message__recovery .attached-notice__strip[data-tone]
+) {
+  visibility: hidden;
+}
+
+.queued-message__recovery > .attached-notice--top {
+  margin-block-end: var(--k-space-1);
+}
+
+.queued-message__recovery {
+  position: relative;
+}
+
+.queued-message__recovery .action-row {
+  flex-wrap: nowrap;
+}
+
+.queued-message__recovery .action-row > button {
+  min-height: 44px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.queued-message__recovery .action-overflow__trigger {
+  margin-inline-start: auto;
+}
+
+.queue-edit-bar > span {
+  min-width: 0;
+  text-align: start;
+}
+
+.queue-edit-files {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-input .queue-edit-submit {
+  margin-inline-start: var(--k-space-2);
 }

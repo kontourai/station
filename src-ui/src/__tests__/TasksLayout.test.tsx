@@ -113,7 +113,7 @@ test('creates a Starter Task from the board with the Project workspace and git b
   fireEvent.change(await screen.findByRole('textbox', { name: 'Task title' }), {
     target: { value: 'Board Task' },
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Add task' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Create' }));
   await waitFor(() =>
     expect(launchStarterTask).toHaveBeenCalledExactlyOnceWith({
       starterId: 'start-task',

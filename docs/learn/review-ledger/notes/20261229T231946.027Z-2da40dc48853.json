@@ -1,0 +1,19 @@
+{
+  "revision": "b8f2b8ec2e8df262fd0d996c3914aabf97ed8434",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Checked the startup order against START_PACKS, App, useFocusReporter and VoiceProviderContext. The separate start-after file follows the voice and focus requests. The event stream, outbound queue, launch checks and independent Safe mode retain their owners. The startup budget and seven-pair comparison are unchanged. The pack tests exercise a forbidden early dependency.","inputs":["docs/guides/development.md","scripts/vite-start-packs.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the updated pack description against the startup code and linked guidance. The Cold Home budget, command, process supervision, development lifecycle and Linux workload budgets linked by the guides and package instructions are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked the updated pack description against the startup code and linked guidance. The Cold Home budget, command, process supervision, development lifecycle and Linux workload budgets linked by the guides and package instructions are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the updated pack description against the startup code and linked guidance. The Cold Home budget, command, process supervision, development lifecycle and Linux workload budgets linked by the guides and package instructions are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the updated pack description against the startup code and linked guidance. The Cold Home budget, command, process supervision, development lifecycle and Linux workload budgets linked by the guides and package instructions are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the updated pack description against the startup code and linked guidance. The Cold Home budget, command, process supervision, development lifecycle and Linux workload budgets linked by the guides and package instructions are unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the updated pack description against the startup code and linked guidance. The Cold Home budget, command, process supervision, development lifecycle and Linux workload budgets linked by the guides and package instructions are unchanged.","inputs":["docs/guides/development.md"]}
+  ]
+}

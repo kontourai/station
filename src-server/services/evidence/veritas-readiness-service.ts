@@ -41,9 +41,10 @@ import {
   veritasReadinessRuns,
 } from '../../telemetry/metrics.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
+import { createKeyedSerialQueue } from '../../utils/keyed-serial-queue.js';
+import { readPackageScripts } from '../terminal/terminal-command-programs.js';
 import {
   remapGeneratedArtifactReference,
-  resolveGeneratedArtifactReference,
   workspaceRelativePath,
 } from './local-artifact-paths.js';
 
@@ -337,8 +338,12 @@ function governanceStatus(state: string | undefined): ReadinessStatus {
 
 export class VeritasReadinessService {
   private readonly runCli: VeritasCliRunner;
-  private readonly cache = new Map<string, ReadinessSnapshot>();
+  private readonly cache = new Map<
+    string,
+    { check: GetReadinessOptions['check']; snapshot: ReadinessSnapshot }
+  >();
   private readonly inflight = new Map<string, Promise<ReadinessSnapshot>>();
+  private readonly runs = createKeyedSerialQueue();
 
   constructor(options: VeritasReadinessServiceOptions = {}) {
     this.runCli =
@@ -364,24 +369,26 @@ export class VeritasReadinessService {
 
   /**
    * Scaffold a Veritas workspace via `veritas init --root <cwd> --non-interactive`.
-   * Safe + idempotent: if `.veritas/` is already present we short-circuit to
-   * `already-initialized` without shelling out. If no veritas CLI is resolvable
-   * from the workspace we report `no-cli` so the caller can degrade to a
-   * copyable command + docs link rather than faking a one-click. Never throws
-   * for the not-configured cases — only a hard CLI failure throws (VeritasCliError).
+   * A local CLI is also required to read an existing workspace. Offer the
+   * Project's install command when it is missing, never a temporary npx run.
    */
   async initWorkspace(cwd: string): Promise<ReadinessInitResult> {
-    if (existsSync(join(cwd, '.veritas'))) {
-      veritasReadinessInits.add(1, { outcome: 'already-initialized' });
-      return { outcome: 'already-initialized' };
-    }
     const cliPath = resolveVeritasBin(cwd);
     if (!cliPath) {
       veritasReadinessInits.add(1, { outcome: 'no-cli' });
+      const { packageManager } = await readPackageScripts(cwd);
+      const install = packageManager === 'npm' ? 'install' : 'add';
+      const root =
+        packageManager === 'pnpm' &&
+        existsSync(join(cwd, 'pnpm-workspace.yaml'));
       return {
         outcome: 'no-cli',
-        command: 'npx veritas init --non-interactive',
+        command: `${packageManager} ${install} ${root ? '-w ' : ''}-D @kontourai/veritas`,
       };
+    }
+    if (existsSync(join(cwd, '.veritas'))) {
+      veritasReadinessInits.add(1, { outcome: 'already-initialized' });
+      return { outcome: 'already-initialized' };
     }
     const args = ['init', '--root', cwd, '--non-interactive'];
     let result: VeritasCliResult;
@@ -399,38 +406,44 @@ export class VeritasReadinessService {
         result.stderr.slice(-STDERR_TAIL_CHARS),
       );
     }
-    // Drop any cached "not configured" snapshot so the next read re-detects.
     this.cache.delete(resolve(cwd));
     veritasReadinessInits.add(1, { outcome: 'created' });
     return { outcome: 'created' };
   }
 
   /**
-   * Cached-or-run readiness. Concurrent callers for the same workspace share
-   * a single CLI run (readiness runs can take a while); `refresh` forces a
-   * re-run but still joins an already in-flight run.
+   * Only matching checks can share a result. Serialize different checks because
+   * they write to the same workspace and can run expensive evidence commands.
    */
   async getReadiness(
     cwd: string,
     options: GetReadinessOptions = {},
   ): Promise<ReadinessSnapshot> {
-    const key = resolve(cwd);
-    if (!options.refresh) {
-      const cached = this.cache.get(key);
-      if (cached) {
-        veritasReadinessRuns.add(1, {
-          status: cached.overall,
-          source: 'cache',
-        });
-        return cached;
-      }
-    }
+    const workspace = resolve(cwd);
+    const { check, refresh } = options;
+    const key = JSON.stringify([workspace, check]);
     const existing = this.inflight.get(key);
     if (existing) return existing;
 
-    const run = this.runReadiness(key, options).finally(() => {
-      this.inflight.delete(key);
-    });
+    const cached = this.cache.get(workspace);
+    if (!refresh && cached && cached.check === check) {
+      veritasReadinessRuns.add(1, {
+        status: cached.snapshot.overall,
+        source: 'cache',
+      });
+      return cached.snapshot;
+    }
+
+    const run = this.runs
+      .run(workspace, async () => {
+        this.cache.delete(workspace);
+        const snapshot = await this.runReadiness(workspace, { check });
+        this.cache.set(workspace, { check, snapshot });
+        return snapshot;
+      })
+      .finally(() => {
+        this.inflight.delete(key);
+      });
     this.inflight.set(key, run);
     return run;
   }
@@ -455,68 +468,71 @@ export class VeritasReadinessService {
     args.push('--working-tree', '--format', 'json');
 
     const startedAt = Date.now();
-    let result: VeritasCliResult;
+    let status: ReadinessSnapshot['overall'] | 'error' = 'error';
     try {
-      result = await this.runCli(cwd, workspace.cliPath, args);
-    } catch (error: unknown) {
-      veritasReadinessRuns.add(1, { status: 'error', source: 'cli' });
-      veritasReadinessDuration.record(Date.now() - startedAt, {
-        status: 'error',
-      });
-      throw error;
-    }
+      const result = await this.runCli(cwd, workspace.cliPath, args);
+      const cliJson = parseTrailingJson(result.stdout);
+      if (!cliJson || (result.exitCode !== 0 && result.exitCode !== 1)) {
+        throw new VeritasCliError(
+          cliJson
+            ? `veritas readiness exited with code ${result.exitCode}`
+            : 'veritas readiness produced no JSON summary',
+          result.exitCode,
+          result.stderr.slice(-STDERR_TAIL_CHARS),
+        );
+      }
 
-    const cliJson = parseTrailingJson(result.stdout);
-    if (!cliJson || (result.exitCode !== 0 && result.exitCode !== 1)) {
-      veritasReadinessRuns.add(1, { status: 'error', source: 'cli' });
-      veritasReadinessDuration.record(Date.now() - startedAt, {
-        status: 'error',
-      });
-      throw new VeritasCliError(
-        cliJson
-          ? `veritas readiness exited with code ${result.exitCode}`
-          : 'veritas readiness produced no JSON summary',
-        result.exitCode,
-        result.stderr.slice(-STDERR_TAIL_CHARS),
-      );
+      // Individual checks such as coverage have their own summary format.
+      if (
+        !options.check &&
+        (!cliJson.reportArtifactPath || !cliJson.reportRunId)
+      ) {
+        throw new VeritasCliError(
+          'Full Veritas readiness requires an evidence record path and run ID.',
+          result.exitCode,
+          '',
+        );
+      }
+      const snapshot = await this.buildSnapshot(cwd, cliJson, result.exitCode);
+      status = snapshot.overall;
+      return snapshot;
+    } finally {
+      veritasReadinessRuns.add(1, { status, source: 'cli' });
+      veritasReadinessDuration.record(Date.now() - startedAt, { status });
     }
-
-    const snapshot = await this.buildSnapshot(cwd, cliJson, result.exitCode);
-    this.cache.set(cwd, snapshot);
-    veritasReadinessRuns.add(1, { status: snapshot.overall, source: 'cli' });
-    veritasReadinessDuration.record(Date.now() - startedAt, {
-      status: snapshot.overall,
-    });
-    return snapshot;
   }
 
   private async buildSnapshot(
     cwd: string,
     cliJson: ReadinessCliJson,
-    exitCode: number | null,
+    exitCode: number,
   ): Promise<ReadinessSnapshot> {
     let record: VeritasEvidenceRecord = {};
-    let reportArtifactPath = cliJson.reportArtifactPath ?? '';
+    let reportArtifactPath = '';
     if (cliJson.reportArtifactPath) {
-      const recordPath = isAbsolute(cliJson.reportArtifactPath)
-        ? cliJson.reportArtifactPath
-        : resolveGeneratedArtifactReference(cwd, cliJson.reportArtifactPath);
+      // A previous mirror is historical evidence, not the current CLI output.
+      const recordPath = resolve(cwd, cliJson.reportArtifactPath);
       try {
-        record = JSON.parse(
-          await readFile(recordPath, 'utf8'),
-        ) as VeritasEvidenceRecord;
-        reportArtifactPath = await this.mirrorGeneratedEvidencePath(
-          cwd,
-          cliJson.reportArtifactPath,
-          recordPath,
-        );
+        record = JSON.parse(await readFile(recordPath, 'utf8'));
       } catch {
-        // Record unreadable — snapshot degrades to the CLI summary only.
-        record = {};
-        reportArtifactPath = remapGeneratedArtifactReference(
-          cliJson.reportArtifactPath,
+        throw new VeritasCliError(
+          'Could not read the Veritas readiness evidence record.',
+          exitCode,
+          '',
         );
       }
+      if (!record?.run_id || record.run_id !== cliJson.reportRunId) {
+        throw new VeritasCliError(
+          'The Veritas evidence record does not match this readiness run.',
+          exitCode,
+          '',
+        );
+      }
+      reportArtifactPath = await this.mirrorGeneratedEvidencePath(
+        cwd,
+        cliJson.reportArtifactPath,
+        recordPath,
+      );
     }
 
     const bundle = record.trust?.bundle;

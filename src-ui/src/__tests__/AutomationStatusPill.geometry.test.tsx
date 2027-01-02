@@ -23,6 +23,7 @@ const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
   '../components/StatusChip.css',
+  '../components/status/live-status.css',
   '../views/schedule/automation-page.css',
   '../views/schedule/automations-list.css',
 ]
@@ -30,13 +31,20 @@ const css = [
   .join('\n');
 assertNoImportsSurvive(css);
 
-function page(theme: 'light' | 'dark', status: AutomationStatus): string {
-  const pill = renderToStaticMarkup(<AutomationStatusPill status={status} />);
+function page(
+  theme: 'light' | 'dark',
+  status: AutomationStatus,
+  waiting: boolean,
+): string {
+  const pill = renderToStaticMarkup(
+    <AutomationStatusPill status={status} waiting={waiting} />,
+  );
   return `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1" /><style>${css}</style></head><body>
     <h1>Daily repo digest${pill}</h1>
     <i id="space-2" style="display:block;width:var(--k-space-2)"></i>
     <i id="gap" style="display:block;width:calc(var(--k-space-1) * 1.5)"></i>
     <i id="positive" style="color:var(--st-success)">x</i>
+    <i id="accent" style="color:var(--accent-primary)">x</i>
     <i id="positive-ink" style="color:var(--st-success-ink)">x</i>
   </body></html>`;
 }
@@ -64,6 +72,9 @@ async function measure(pg: Page) {
       positiveInk: getComputedStyle(document.getElementById('positive-ink')!)
         .color,
       positive: getComputedStyle(document.getElementById('positive')!).color,
+      accent: getComputedStyle(document.getElementById('accent')!).color,
+      mark: dot.getAttribute('data-kind'),
+      markColor: dotStyle.color,
       dotBorderStyle: dotStyle.borderTopStyle,
       dotBackground: dotStyle.backgroundColor,
     };
@@ -90,10 +101,11 @@ describe.skipIf(!chromiumAvailable)(
       theme: 'light' | 'dark',
       status: AutomationStatus,
       width: number,
+      waiting = false,
     ) {
       const pg = await browser.newPage({ viewport: { width, height: 800 } });
       try {
-        await pg.setContent(page(theme, status));
+        await pg.setContent(page(theme, status, waiting));
         return await measure(pg);
       } finally {
         await pg.close();
@@ -115,6 +127,17 @@ describe.skipIf(!chromiumAvailable)(
           // Active draws the filled success dot.
           expect(m.dotBorderStyle).toBe('none');
           expect(m.dotBackground).toBe(m.positive);
+        });
+
+        test(`what waits for the person takes the accent and the "!" (${theme}, ${width}px)`, async () => {
+          for (const m of [
+            await measured(theme, 'Needs a decision', width),
+            await measured(theme, 'Running', width, true),
+          ]) {
+            expect(m.mark).toBe('needs-you');
+            expect(m.markColor).toBe(m.accent);
+            expect(m.paddingLeft).toBe(m.paddingRight);
+          }
         });
 
         test(`Paused draws a solid ring and Missed a dashed one (${theme}, ${width}px)`, async () => {

@@ -18,11 +18,10 @@ Station is an agent workspace for directing work, following execution, and
 inspecting its results and available evidence.
 
 An Agent's completion message is not proof that the requested outcome was
-achieved. A Session or turn can complete without an evidence-gated workflow.
-Flow gating is optional: the current start caller requires a Flow service, a
-working directory, and an explicit non-retired `metadata.flowDefinition` before
-attempting to attach a run. For attached work, inspect the actual gate verdicts,
-evidence, exceptions, and unresolved checks. Report unverified claims plainly.
+achieved. A chat or Task cannot be started with a Flow yet: Flow runs are started
+in a Project's folder, with the Station CLI or another tool. For such a run,
+inspect the actual gate verdicts, evidence, exceptions, and unresolved checks.
+Report unverified claims plainly.
 
 Station is local-first and does not require a cloud account for local operation. The Station-owned root defaults to `~/.station`; `STATION_HOME` selects one runtime home, such as `~/.station/instances/stable`. Persistence includes files and databases. Use the documented archive and recovery operations when moving a home; a directory copy is not automatically a consistent backup.
 
@@ -99,7 +98,7 @@ selection. A missing owner can be surfaced as an orphan finding instead of
 deleting the Agent; if the Project inventory could not be read, the catalog
 omits that finding rather than treating an unknown inventory as empty.
 
-Projects present themselves as layouts — arrangements of panels for a particular way of working. Layouts can come from Station or from plugins, so a project page can be a chat surface, a review workbench, a readiness console, or a domain-specific vertical.
+A Project opens on its Overview. Files is built in too, and named views such as Tasks sit beside them. A view comes from Station or from an installed app; its stored record is called a layout. Order and hide views under **Project settings → Views**.
 
 Open a Project's **Room** for shared discussion, notes, presence and explicit Agent requests. It is separate from a Task's **Chat** tab and private Agent chats. Reading, discussion, note editing and execution require their respective current Project permissions and transport grants; Agent execution also needs host execution permission.
 
@@ -109,16 +108,15 @@ limits. Preparing it does not execute work or replace an existing draft.
 
 Open the Project’s **Files** tab. Under **Folder and repositories**, check the
 project folder, manage repositories and connections, review learning, and
-inspect any enabled S3 prefixes. Use **Knowledge libraries** to register or
-attach a library and import documents. Use **Knowledge** for document
+inspect any enabled S3 prefixes. Use **Knowledge libraries** to create,
+register or attach a library and import documents. Use **Knowledge** for document
 categories and project rules.
 
 Repositories appear as provider and owner/repository links. Used for new chats names the selected repository; checkout details name the owning Station beside local paths. Source and Station access can show bounded operator-only GitHub CLI observations with the Repository sign-in details preview enabled. CLI sign-in and scopes do not prove repository permissions. Source registration does not grant execution or expose connector credentials. Project Knowledge registrations bind to the durable Project ID; an older unbound registration needs explicit operator attachment. Experimental S3 sources remain disabled by default pending AWS acceptance. See the [Knowledge guide](../guides/knowledge.md) and [Project membership](../design/project-membership.md).
 
 Project resource resolution and a Task's captured workspace are different
 records. The Task topic below describes the latter. See the
-[system overview](../architecture.md) and [work board](../user/work-board.md)
-for their ownership and navigation boundaries.
+[system overview](../architecture.md) for their owners.
 
 ## Agents and engines
 
@@ -177,7 +175,7 @@ their own loops and may expose their own model catalogs. Their usable choices
 come from the engine's capabilities and inventory, not the provider
 list.
 
-A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; inspect the Connections surface before assuming a detected service is ready for a conversation.
+A configured, reachable local model is one credential-free option. Discovery, configuration, and readiness are different facts; open **Customize → Providers** or **Customize → Engines** to see what was checked before assuming a detected service is ready for a chat.
 
 Startup adopts Claude Code, Codex and Muse with their default Agents when it
 finds both the command and a local sign-in. With the `copilot-sdk-engine`
@@ -215,7 +213,7 @@ its required control tools.
 
 ## Sessions, turns, and runs
 
-A session is a bounded episode of agent work. It can be associated with a project, a layout, an agent, and an evidence-gated Flow run. Starting a direct chat creates a session; it does not silently create a durable Task.
+A session is a bounded episode of agent work. It can be associated with a project, a layout, and an agent. Starting a direct chat creates a session; it does not silently create a durable Task.
 
 A turn is one user-to-agent interaction inside a session. A turn may stream text, reasoning, tool calls, approval requests, and terminal or artifact events.
 
@@ -224,40 +222,44 @@ A run is the execution accounting: status, attempt count, retry eligibility, out
 Adapters project reported engine events into a shared canonical model.
 Capabilities and available evidence still differ: an absent event, usage value,
 or terminal result must not be invented to make engines look uniform. An idle
-turn is not necessarily a terminal Session, and optional Flow gating must not
-be inferred from ordinary execution completion.
+turn is not necessarily a terminal Session, and a finished turn says nothing
+about a Flow run's gates.
 
 ## Tasks and the task workspace
 
 A Task is a durable, user-addressable work identity belonging to a Project. It survives restarts and can span execution episodes. Sessions also retain persisted history; their purpose is to record an execution episode rather than own the durable work identity. A Task may correlate an exact Session, or none at all.
 
-**New Task** on a Project, its Tasks layout, or Home starts a shaping
-chat in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
-Agent can ask questions or return a proposal with a title, goal, **Done when**
-checklist and suggested first step. Only **Create Task** on that card accepts
-it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the shaping Session without assigning an Agent or execution Session. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
+**New task** in the Project sidebar or Tasks layout opens a title field.
+**Create** saves the Task in the Project without dispatching work. The title field clears for the next Task.
+**More** offers a Plan and the Project’s agents. The Plan supplies the initial
+Task description. In **Task options** (⋯), choose **Plan in chat** to copy
+the title and Plan into an unsent draft.
 
-Choose **New Task from this** in a chat's More menu to prepare a shaping request
+The shaping chat opens in the normal composer, with a compact, removable **Shaping a Task** chip and the existing Project and Agent choices. Describe a rough idea or a clear one-liner. The
+Agent can ask questions or return a proposal with a title, goal, **Done when**
+checklist and, more quietly, what it would start with. **Not now** folds the card to one line on this device, with **Show
+again**. Only **Create Task** on that card accepts it: Station saves the Goal sentence as the description, seeds the complete brief into the shared Task document with the accepting person's document authority, and links the chat, without assigning an Agent or execution Session. The person stays in the chat, and the card becomes **Task created** with **Open Task**. A chat of the Task's own Project also appears under **Chats** on the Task's Overview, where **Unlink** takes it out again. After Start, the conversation keeps the full chat height; **Stop shaping this Task** in More removes the mode. Shaping mode persists through clarifying questions until acceptance or mode removal. A reloaded accepted card offers **Open Task**. A failed seed shows a recovery error; retrying acceptance reuses the same Task and preserves subsequent document edits. Ordinary direct chat creates no Task.
+
+Choose **Make this a Task** in a chat's More menu to prepare a shaping request
 in that conversation. Station keeps your unsent draft and staged files; if a
 turn is running, the request waits as a follow-up rather than steering it.
 Navigating away or changing Station while preparation is pending cancels the
 entry. Add any focus as your next chat message.
-**Add to Task** offers **New Task from this** even when no Tasks exist;
+**Add to Task** offers **Make this a Task** even when no Tasks exist;
 it shapes the selected answer or input in the same conversation. The chat and
 its existing answers remain available. An unavailable engine or malformed
 proposal remains a chat, without an accepted Task.
 
 This path currently uses Station's prompt/proposal format. It does not claim
 to invoke Builder Kit, pass its breakdown gate, or file a provider work item.
-Builder skills are discoverable from the installed Flow Agents package;
-selected-agent delivery and a published structured shaping-result contract
-are separate integration requirements.
+Builder skills require an explicit source. Installing Flow Agents alone
+leaves them out of the Skills catalog.
 
 A task carries typed references — to files, artifacts, receipts, sessions, runs, or external work items — and those references preserve exact identity. Similar titles or paths are not treated as correlation.
 
 The Inbox groups a Task's authorized work chats beneath its outcome, including independent Task-room Agent requests and linked conversations. A chat associated with several Tasks stays separate. Selecting a Task reveals Overview; selecting a work chat opens that conversation. Running counts reflect actual chats rather than Task status.
 
-The Task workspace opens on **Overview**, with status, completion criteria, recent Activity, Linked chats and subtasks. **Chat** is the shared Task discussion. **Plan** holds the autosaved document. **Linked chats** opens separately authorized Agent conversations. **Details** retains workspace bindings, changed files, on-demand Basis, receipts and exact Session correlation. Opening the Task makes the viewer present. Explicit Agent requests can publish answers into the personal Task conversation. The Project shared-work projection includes human messages and the document, not Agent answers. An admitted member of the exact shared Task can also read the personal Task room's published history, including room-published Agent answers; private Session access remains separately authorized. Linking a child Task or work chat does not publish it, grant access or complete its parent.
+The Task workspace opens on **Overview**, with the goal, completion criteria, what is next, chats and subtasks. **Chat** is the shared Task discussion. **Plan** holds the autosaved document. **Chats** on Overview opens separately authorized Agent conversations. **Details** retains workspace bindings, changed files, on-demand Basis, receipts and exact Session correlation. Opening the Task makes the viewer present. Explicit Agent requests can publish answers into the personal Task conversation. The Project shared-work projection includes human messages and the document, not Agent answers. An admitted member of the exact shared Task can also read the personal Task room's published history, including room-published Agent answers; private Session access remains separately authorized. Linking a child Task or work chat does not publish it, grant access or complete its parent.
 
 Expand **Details → Written to the issue** on a verified GitHub issue Task
 with **GitHub Task updates** enabled or on a Task imported with [Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear).
@@ -271,11 +273,11 @@ inspection paths; changed or missing bindings preserve the recorded identity
 without treating an old path as current authority. Dispatch has its own
 readiness, ownership, admission, and durable reservation checks; an uncertain
 remote start is not automatically safe to retry. See the
-[work board](../user/work-board.md) and [Session API](session-api.md).
+[Session API](session-api.md).
 
 A task can also be dispatched: assign an agent or a skill to it and send it into a session. A Session dispatched for a Task receives a Task brief with its first turn: the Task, its linked tracker item, any GitHub follow-ups recorded while the Task tracker follow-ups Feature Preview is on, the Task summary, standing decisions, open questions, recent dead ends and a line per Session of the Task that its owner may read, with what it has claimed, pinned by a digest. What agents, people or the tracker wrote is quoted, as data rather than instructions. With Task answer handoff enabled, a person answering an open question can include that answer in new Task sessions. While that preview is on, switching engines gives the successor the current Task brief on its first turn. A Session re-reads the brief with the Station Control `get_task_brief` tool. While it leads the Task, or was requested from the Task room, it rewrites the Task summary with `task_summary_update` and records a keyed decision, question or dead end with `task_record`. Every earlier revision is kept, and neither tool changes Task status or the Task document. An open question adds the Waiting on you flag until a person answers it. The Task stays in the group for its stored status. Opening a question as a non-lead Session, or answering one, also sends one message to the Task's lead Session through its conversation inbox: a new turn when it is idle, after its turn when it is busy, and nothing when the lead asked or answered it itself or has stopped. With the Task tracker follow-ups Feature Preview on, a GitHub comment or review by a repository owner, member or collaborator on the Task's followed items, or a failing check, sends the lead one such inbox message too; bots, other authors and comments made with the same GitHub account Station's `gh` uses never do (so on a single-user Station your own GitHub comments do not wake the lead; steer it in Station), with that account unknown only failing checks do, and a done or canceled Task wakes no one. A person can also start a Task from a GitHub issue on the Project's board; Station copies the issue's description and latest comments into the Task document. Task statuses follow a neutral work-item vocabulary (todo, ready, triage, in progress, blocked, review, verification, done), plus a canceled state for work abandoned before completion.
 
-An agent on any engine can declare a pull request it opened with the Station Control `declare_pull_request` tool; a person keeps the declared pull request onto a Task. A person can also opt a Task in to closing when its pull requests merge: with that opt-in, the Task moves to done once every pull request kept on it is merged at its provider. A pull request closed without merging does not complete the Task, a Task in todo, ready, triage or blocked never closes by itself, and no agent tool sets the opt-in. Station checks when someone with permission to change Task status refreshes the conversation's pull request links; nothing polls. A declaration is recorded when the turn completes and is lost if Station restarts first.
+An agent on any engine can hand over a finished file, such as a report, with the Station Control `declare_file` tool. Station keeps a copy with the chat when attachment storage allows. In Details, expand Work and choose Open from the file’s actions under Produced. An agent on any engine can declare a pull request it opened with the Station Control `declare_pull_request` tool; a person keeps the declared pull request onto a Task. A person can also opt a Task in to closing when its pull requests merge: with that opt-in, the Task moves to done once every pull request kept on it is merged at its provider. A pull request closed without merging does not complete the Task, a Task in todo, ready, triage or blocked never closes by itself, and no agent tool sets the opt-in. Station checks when someone with permission to change Task status refreshes the conversation's pull request links; nothing polls. A declaration is recorded when the turn completes and is lost if Station restarts first.
 
 ## Scheduled jobs and notifications
 
@@ -284,9 +286,11 @@ one-time timestamp (`at`); manual runs are also supported. The product calls
 these Automations. The form starts with instructions, then offers wall-clock
 presets and exact intervals with a schedule read-back. A job with a `target` runs each time as a turn in its
 conversation, on that conversation's engine and approval mode, and its result
-is in the chat; a job without one invokes a Station-engine Agent with
-unattended-deny approval policy and writes its output to a file. Either way
-the scheduler records its outcome. `add_job` can create a paused built-in
+is in the chat. A Project schedule starts a Task in that Project under the
+creator's current permissions. An external monitor observes its source and
+can start a bounded Task. Other jobs without a target invoke a Station-engine
+Agent with unattended-deny approval policy and write output to a file.
+The scheduler records each outcome. `add_job` can create a paused built-in
 automation with `enabled: false`. `propose_job` accepts a readable
 `displayName` on its own and Station derives the stored slug on approval.
 Approval creates the exact proposed job. Editing makes a separate automation
@@ -309,12 +313,23 @@ Notifications are provider-based: subsystems and plugins contribute notification
 
 A skill is a reusable bundle of instructions and behavior that an agent adopts — a way to give several agents the same competence without duplicating a prompt.
 
+New agents start with no Station skills. In **Customize › Agents › Skills**,
+select individual skills or inherit the current list on Station’s engine.
+Later installs stay off. An unavailable source stays unavailable until you
+restore it or explicitly choose another. Global slash commands and the
+engine’s own capabilities are separate.
+
 Skills are a capability Station owns for agents it runs. For an agent bound to an external engine, whether the skill reaches the engine depends on that engine having a delivery channel for skills. Some engines do; others do not.
 
-When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor shows the authored content read-only with a diagnostic naming the engine that cannot deliver it.
+When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor says that the engine cannot look up skills by itself. The agent's skills stay editable there: a skill you call with `/` still works, because Station sends its text as your message.
 
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
+
+Station lists local and Project skills, installed skills, and skills from an
+operator-selected package directory. Flow and Knowledge work without adding
+their instruction files to this list. Removing an app withdraws its skills.
+Check affected agents and Task references before choosing a replacement.
 
 Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
 shows published skills from the same sources as **Apps › Discover**.
@@ -382,20 +397,15 @@ Third-party MCP servers are configured as integrations and can be attached to an
 
 ### Tool selection and approval
 
-Open an Agent's **Tools → Add tools** list. Each source shows where it came
+Open an Agent's **Tools** tab and choose **Add tool server**. Each source shows where it came
 from. Choose **Add**, or open a source to select individual actions. Click an
 action name for its description; approvals sit beside selected actions.
 **About this source** holds provenance and **Share with Projects**, which
 controls source availability across all Projects on this Station. External sources
 also offer **Check for new tools** and **Edit connection**; built-in sources do not. Station-classified reads
 default to Always allow; changes and unknown actions default to Ask me on
-Station and Claude. **Tool settings** holds harness options. **Browser access** is separate;
-**Workflow files** holds workflow editing. Browser delivery currently connects
-Claude Code to Station's Project browser; other engines show its unavailability. Changes apply to new chats.
-Claude and Codex can keep their configured harness MCP integrations while adding
-Station's selections. Claude also offers native on-demand tool loading. Generic
-connected engines receive whole integrations and disclose unsupported restrictions.
-The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
+Station and Claude: the action waits for your approval.
+Changes apply to new chats.
 
 Mutating tools remain subject to their authorization and approval rules.
 Inspect the specific tool result and the approval or execution evidence
@@ -403,6 +413,16 @@ available for that operation. A successful tool response alone does not prove
 that a Flow receipt was persisted or that a gate passed. See the
 [Session API](session-api.md) for the current request, decision, and evidence
 surfaces.
+
+### What each engine receives
+
+An engine's own tool servers have their own section, as do
+**Station's instructions** and **Browser tools**. Browser delivery currently connects
+Claude Code to Station's Project browser; other engines show its unavailability.
+Claude and Codex can keep their configured harness MCP integrations while adding
+Station's selections. Claude also offers native on-demand tool loading. Generic
+connected engines receive whole integrations and disclose unsupported restrictions.
+The [Agent guide](../guides/agent-configuration.md#mcp-tool-configuration) owns setup and limits.
 
 ## Trust, gates, evidence, and receipts
 
@@ -420,7 +440,7 @@ Flow process verdicts, Veritas readiness, and Surface trust-bundle semantics
 belong to their respective owners. Station consumes their published contracts
 alongside its own Session, Task, approval, and execution records. Keep those
 authorities distinct and report missing or stale evidence. See the
-[evidence context](../contexts/evidence-governance/CONTEXT.md).
+[evidence guide](../architecture/modules/verification-and-evidence.md#evidence-reviews-and-gates).
 
 ## Fleet inference across Stations
 
@@ -431,8 +451,8 @@ Contributing capacity is opt-in and off by default. A Station that opts in publi
 Fleet-enabled routing produces receipts describing considered candidates,
 exclusions, and observed outcomes; serving has a separate receipt owner.
 Snapshot loss or a receipt-write failure can leave a completed turn without a
-routing receipt, with a diagnostic naming the gap. The Monitoring surface
-renders retained routing and serving receipts. Their absence is not evidence
+routing receipt, with a diagnostic naming the gap. **Developer → Monitoring**
+shows retained routing and serving receipts. Their absence is not evidence
 that nothing ran. See the [Fleet API](api.md#fleet-inference) for authorization,
 request bounds, and serving limitations.
 
@@ -444,9 +464,9 @@ Station's core owns durable product and authorization behavior as well as runtim
 
 A plugin is manifest-driven and can declare layouts, Agents, MCP integrations, providers, knowledge namespaces, engine connections, branding, and settings. Declaring a contribution is not authority to activate it: validation, permissions, grants, and host admission apply. Plugin authors build on core capabilities through the public SDK and extension contracts. The default in-process host connects configuration, models, conversation lists and chat state to their core owners; host bindings do not grant extra authority. See the SDK reference for exact bindings, remaining gaps and isolated-frame limits.
 
-The registry is the unified place to browse and install agents, skills, integrations, and plugins (a plugin only with a person’s approval of its preview), with an install lifecycle that includes updates and removal. Installs can route through approval, because installing something is a platform mutation like any other.
+The registry is the catalogue behind the sources a Station uses, not a page of its own. People find apps in **Apps → Discover** and manage them in **Apps → Library**, browse skills in **Customize → Skills → Browse**, and add tool servers in **Customize → Tools**. There is no agent catalogue. Installing a plugin always needs a person who has approved its preview. Other additions can need approval too, because they change the Station.
 
-In Plugins, a partial update check lists the updates it found and offers a
+In **Apps → Library**, a partial update check lists the updates it found and offers a
 retry. An unavailable check gives no confirmation that updates are absent.
 Install previews and recovery reviews show the registry claim and pin for
 each dependency when Station has verified them. The installed view shows the
@@ -592,7 +612,7 @@ SDK HOOKS A PANE CAN USE (all imported from "@kontourai/station-sdk"):
 - useLaunchChat() → an async function that opens a chat and optionally sends an initial message; accepts Agent identity and optional Project/execution context. Use the SDK signature for the complete argument list.
 - useNavigation() → `setDockState(open)` to open or close the chat dock, plus the current navigation state. useDockState() wraps just the dock.
 - useToast() → `{ showToast }`; call `showToast({ type: "info" | "success" | "warning" | "error", message })`.
-- useAuth() → the signed-in person and auth status.
+- useAuth() → the sign-in an installed app shows (person and status), for showing only; Station's own access decides who may see what.
 - useServerFetch() → a function that fetches a URL through Station's server; it needs the "network.fetch" permission.
 - useHost() → `clipboard.writeText(text)`, `openExternal(url)` (http and https only), and Station's `prompt({ title, label, initial })` and `confirm({ title, message })` dialogs. Each returns a promise that resolves with the outcome and never rejects.
 - useHostFacts() → `{ device: { isMobile } }`, re-rendering when it changes.
@@ -620,7 +640,7 @@ disabled. Do not run a plain npm install inside a managed Station workspace.
 Follow the [build instructions](../guides/plugins.md) for the exact package
 layout and commands rather than treating a dependency list as a complete build.
 
-VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the absolute path of the plugin folder. It checks local folders only: it refuses git URLs and network paths (UNC or /net/…), so copy a plugin to a local folder first. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors, an io.kontourai.station extension Station would disable (which silently drops every pane), unsafe prompt files, pane ids already taken by another plugin, and a missing entrypoint. It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
+VALIDATE BEFORE ASKING FOR AN INSTALL. If you have `station-control`, call `validate_plugin` with the full text of the plugin.json you wrote as `manifest`. Station reads nothing from disk for an agent: reading a folder on the Station's computer needs its operator or a device allowed to run commands. It runs part of what the install preview checks and reports each problem as a diagnostic: manifest errors and an io.kontourai.station extension Station would disable (which silently drops every pane). Prompt files, the entrypoint and conflicts with installed apps are checked when the operator previews the install (`folder-not-checked` and `conflicts-not-checked` say so). It does not resolve plugin dependencies (it warns `dependencies-not-checked` when you declare any) and it does not build the bundle, so a TypeScript or import error only shows at install; typecheck locally first. `valid: true` means no error-level diagnostic, not a guaranteed install. Fix every error and validate again before handing the plugin over.
 
 INSTALL IS A PERSON'S DECISION. Agents must not install plugins, and `install_plugin` refuses. What an agent can do is propose: call `propose_plugin_install` with the absolute folder path (or a git URL: https://host/path or git@host:path, with no credentials, port, query or fragment) and a rationale. Station records a proposal and changes nothing else. The person sees it in Needs attention, and opening it takes them to the ordinary preview, which names the agent that proposed it and warns when the folder changed after you proposed it; the person then decides. Updates and removals work the same way: `update_plugin` and `remove_plugin` record proposals the person completes from Apps › Library, and Station refuses the update and removal requests themselves from agent tools. Those refusals cover Station's agent tools only. They are not a sandbox: code with a shell that runs as the same operating-system user as Station is not stopped by them, and must not use that to act for the person. A person installs from Apps › Library → Install plugin, entering the folder path or git URL, or runs `station plugin install <path-or-url>` in a terminal. Station shows what the plugin contributes and the permissions it asks for, and installs only after the person consents. `station plugin install --yes` is that consent typed by the person, so never run it on their behalf. After installing, the person adds the pane to a Project with Add pane. When you finish a plugin, validate it, propose it, and tell the person the folder path and what you proposed.
 

@@ -46,6 +46,7 @@ import {
 } from '@kontourai/station-contracts/principal';
 import type { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   registryOps: { add: vi.fn() },
@@ -471,6 +472,22 @@ const DRIVERS: Record<
     driver: FACTORY_SPIES.registerPluginLifecycleRoutes,
     mount: (dir, principal) => {
       const app = new HonoApp();
+      // Reload also refuses the internal token (RD-10), reading what the auth
+      // boundary bound: the operator's credential, or a collaborator's device.
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+          credential: `credential-${principal.id}`,
+          source: 'bearer',
+          ...(principal.id === LOCAL_OPERATOR_PRINCIPAL_ID
+            ? { authority: 'operator-credential' as const }
+            : {
+                authority: 'device-credential' as const,
+                deviceId: principal.id,
+                deviceKind: 'device' as const,
+              }),
+        });
+        await next();
+      });
       FACTORY_SPIES.registerPluginLifecycleRoutes(app, {
         pluginsDir: join(dir, 'plugins'),
         projectHomeDir: dir,
@@ -546,6 +563,23 @@ const request = async (
  * version of this list named a test file that was never written.
  */
 const ELSEWHERE = new Map<string, string>([
+  // Hidden equals absent on every per-plugin read (authority model sweep):
+  // literal member requests in the composition suite, beside the
+  // byte-for-byte hidden-versus-absent comparison.
+  [
+    'GET /api/plugins/:name/permissions',
+    'src-server/routes/plugins/__tests__/plugin-operator-lifecycle.routes.test.ts',
+  ],
+  [
+    // Real composition behind the real auth boundary: a hidden plugin's
+    // bundle answers a member byte-for-byte as an absent one (E-6).
+    'GET /api/plugins/:name/bundle.js',
+    'src-server/routes/plugins/__tests__/plugin-operator-lifecycle.routes.test.ts',
+  ],
+  [
+    'GET /api/plugins/:name/bundle.css',
+    'src-server/routes/plugins/__tests__/plugin-operator-lifecycle.routes.test.ts',
+  ],
   [
     'POST /api/plugins/:name/releases',
     'src-server/routes/plugins/__tests__/plugin-rollouts.test.ts',

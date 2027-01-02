@@ -211,6 +211,10 @@ describe('gate-for report', () => {
         'node scripts/lib/prepush-pass-record.mjs --record',
         'records that the hook reached its end (#6676); never refuses',
       ],
+      [
+        'node scripts/lib/local-verified-sha.mjs --check',
+        'reuses a verified local exact-SHA Veritas readiness receipt for overlapping checks when HEAD, tree, base and working tree match; fails closed otherwise',
+      ],
     ]);
     const hookCommands = hookChecks();
     for (const step of SETUP_STEPS.keys())
@@ -259,6 +263,20 @@ describe('gate-for report', () => {
     expect(run.stdout).toBe('');
   });
 
+  it.each(['-h', '-j'])(
+    'refuses the short flag %s the Veritas plan refuses',
+    (flag) => {
+      const run = spawnSync('node', ['scripts/gate-for.mjs', '--json', flag], {
+        encoding: 'utf8',
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      expect(run.status).toBe(2);
+      expect(run.stderr).toContain(flag);
+      expect(run.stdout).toBe('');
+    },
+  );
+
   it('the npm entry point exists and reports on the explicit paths', () => {
     expect(SCRIPTS['gate:for']).toBe('node scripts/gate-for.mjs');
     const { status, plan } = runJson(['docs/guides/testing.md']);
@@ -266,6 +284,31 @@ describe('gate-for report', () => {
     expect(plan.changedPaths).toEqual(['docs/guides/testing.md']);
     expect(plan.guidance.map((rule: { id: string }) => rule.id)).toContain(
       'documentation-source-currentness',
+    );
+  });
+
+  it('computes Veritas guidance in-process without npm on PATH and still rejects escaping paths', () => {
+    const run = spawnSync(
+      process.execPath,
+      [
+        'scripts/gate-for.mjs',
+        '--json',
+        'src-server/services/orchestration/session-turn-boundary-binding.ts',
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, PATH: '' },
+        windowsHide: true,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      },
+    );
+    expect(run.status, run.stderr).toBe(0);
+    const plan = JSON.parse(run.stdout);
+    expect(plan.guidance.map((rule: { id: string }) => rule.id)).toContain(
+      'session-lifecycle-recovery-contract',
+    );
+    expect(() => veritasGuidanceRules(['../outside-repo.ts'])).toThrow(
+      'Plan paths must stay inside the repository',
     );
   });
 });

@@ -1,0 +1,17 @@
+{
+  "revision": "b8591439ce4e2b98bc0fd276c747e0efd34ee87b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked: the card shows two lines of a long first step with Show all, and Show again got the small size; what this page says about creating a Task from a chat is unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked: the card shows two lines of a long first step with Show all, and Show again got the small size; what this page says about creating a Task from a chat is unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked: the card shows two lines of a long first step with Show all, and Show again got the small size; what this page says about creating a Task from a chat is unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked: the card shows two lines of a long first step with Show all, and Show again got the small size; what this page says about creating a Task from a chat is unchanged.","inputs":["docs/reference/station-docs.md","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked: the card shows two lines of a long first step with Show all, and Show again got the small size; what this page says about creating a Task from a chat is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/TaskProposalFlow.test.tsx","src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Updated: a long first step shows two lines and Show all. Compared with TaskProposalDetails.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/TaskProposalCard.tsx","src-ui/src/components/chat/TaskProposalDetails.tsx"]}
+  ]
+}

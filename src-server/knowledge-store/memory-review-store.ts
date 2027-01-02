@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { ReviewDecision, ReviewSessionEvent } from '@kontourai/survey';
@@ -117,6 +117,29 @@ export class MemoryReviewStore {
     } finally {
       await release();
     }
+  }
+
+  /**
+   * Drops what `change` leaves out, also from the version kept before this one.
+   * Writes nothing when neither holds anything more.
+   */
+  async dropForGood(
+    change: (state: MemoryReviewState) => MemoryReviewState,
+  ): Promise<void> {
+    if (!existsSync(this.file)) return;
+    await this.withLock(
+      () => {},
+      async () => {
+        const next = change(this.read());
+        const text = JSON.stringify(next);
+        const holdsMore = [this.file, `${this.file}.previous`].some(
+          (path) =>
+            existsSync(path) &&
+            JSON.stringify(decode(readFileSync(path, 'utf8'))) !== text,
+        );
+        if (holdsMore) this.json.writeForGood(next);
+      },
+    );
   }
 
   /** Runs `change` on the current state under the lock and writes the state it returns. `change` may read other stores: the lock is held across it. */

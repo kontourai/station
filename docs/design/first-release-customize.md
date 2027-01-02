@@ -154,7 +154,7 @@ On a phone: Selects stack and the feature list is one column.
 2. **A warning that the change affects every Claude Code chat.** This is the existing behaviour of the apply action. _(copy; slice 2.9)_
 3. **The in-use account's limits.** The existing account overview, moved up. _(layout; slice 2.9)_
 4. **An "About Claude Code · 5 of 6 features · 2 safety notes" disclosure, its toggle the card's heading, with a feature checklist and two plain safety sentences.** The content comes from Station's own capability summary. Recovery and durability stay one click deeper. _(layout; slice 2.9)_
-5. **A details aside: version, sign-in owner, models, last check, and where it is the default.** _(layout; slice 2.9)_ Amended while building: Version shows where the engine reports one (an engine added from the public registry, while its saved connection still matches the listing). Claude Code and Codex do not report a version to Station yet. Default for shows New chats; project defaults come later.
+5. **A details aside: version, sign-in owner, models, last check, and where it is the default.** _(layout; slice 2.9)_ Amended while building: Version shows where the engine reports one (an engine added from the public registry, while its saved connection still matches the listing). Claude Code and Codex do not report a version to Station yet. Default for names New chats, then every Project whose saved default Agent runs on the engine (`New chats · Acme Web`), and is omitted when nothing starts on it (#5873).
 6. **No list of which agent new chats start on is shown on the engine page.** The owner decided against it. _(unclassified; slice 2.9)_
 
 ### `customize-12b` Engine route picker

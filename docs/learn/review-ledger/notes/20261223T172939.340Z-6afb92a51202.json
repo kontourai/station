@@ -1,0 +1,11 @@
+{
+  "revision": "06eadd296c97ee3b86b5993d45d77a73568221fa",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Read both passages on the start composer's Agent & model control against the change and added what it now shows for an Agent someone made: its initials and name first, the model after it, and the location line naming a model that does not fit. The one-row order, seven-digit floor and marks-only step are unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"StartComposer keeps its place and its callers. The change only chooses which name its Agent & model control leads with, which this map does not describe.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The steps say to open the Agent/model control beside Start. It stays in the same place with the same accessible name; an Agent someone made now shows its name before the model, which these steps do not contradict.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

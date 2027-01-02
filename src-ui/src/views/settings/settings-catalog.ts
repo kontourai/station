@@ -26,7 +26,10 @@ export type SettingsSectionId =
   | 'device-hosts'
   | 'host-runtime'
   | 'sources'
+  // Privacy: one row for each receiver, and the pages behind those rows.
   | 'telemetry'
+  | 'usage-numbers'
+  | 'own-monitoring'
   | 'permissions'
   | 'diagnostics'
   // #2182: renamed from 'agent-defaults'. "Defaults" named a precedence
@@ -136,8 +139,26 @@ export const SETTINGS_SECTIONS = [
     synonyms: ['beta', 'experiments', 'early access'],
   },
   {
+    id: 'telemetry',
+    title: 'Privacy & sharing',
+    group: 'this-station',
+    synonyms: ['analytics', 'data collection', 'privacy'],
+  },
+  {
+    id: 'usage-numbers',
+    title: 'Usage numbers',
+    group: 'this-station',
+    synonyms: ['usage sharing', 'telemetry', 'daily report'],
+  },
+  {
+    id: 'own-monitoring',
+    title: 'Your own monitoring',
+    group: 'this-station',
+    synonyms: ['collector', 'otel', 'metrics and traces'],
+  },
+  {
     id: 'answer-shares',
-    title: 'Shared answers',
+    title: 'Links to your answers',
     group: 'this-station',
     synonyms: ['published replies', 'public links'],
   },
@@ -199,12 +220,6 @@ export const SETTINGS_SECTIONS = [
   // the two were the same words, so the nav offered a destination whose only
   // apparent content was itself, and the card's heading restated its first
   // row. The id stays `telemetry`.
-  {
-    id: 'telemetry',
-    title: 'Privacy & sharing',
-    group: 'this-station',
-    synonyms: ['analytics', 'data collection', 'privacy'],
-  },
   {
     id: 'diagnostics',
     title: 'Diagnostics',
@@ -307,6 +322,13 @@ export const SETTINGS_SECTIONS = [
 }[];
 
 const SETTINGS_CATALOG_SOURCE = [
+  {
+    id: 'your-profile',
+    title: 'You',
+    section: 'account-preferences',
+    keywords: ['display name', 'picture', 'avatar', 'profile', 'initials'],
+    configKeys: ['accountDisplay'],
+  },
   {
     id: 'account-status',
     title: 'Account status',
@@ -487,7 +509,7 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Account and usage preview',
     section: 'developer-tools',
     conditional: 'developer',
-    configKeys: ['experimentalAccountEnabled', 'accountDisplay'],
+    configKeys: ['experimentalAccountEnabled'],
   },
   {
     id: 'experimental-flow',
@@ -549,10 +571,77 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['experimentalLinkedPullRequestsEnabled'],
   },
   {
+    id: 'offline-reading',
+    title: 'Read chats without a connection',
+    section: 'telemetry',
+    help: 'Keeps a copy of recent chats on this device for 24 hours.',
+    keywords: ['offline', 'saved copies'],
+  },
+  {
+    id: 'usage-telemetry',
+    title: 'Usage numbers',
+    section: 'usage-numbers',
+    configKeys: ['telemetryTier'],
+    keywords: ['usage sharing', 'telemetry', 'privacy', 'kontour'],
+  },
+  {
+    id: 'usage-disclosure',
+    title: 'Everything a report can hold',
+    section: 'usage-numbers',
+    help: 'The list of what a daily report can hold.',
+    keywords: [
+      'usage disclosure',
+      'telemetry disclosure',
+      'counts',
+      'events',
+      'privacy',
+    ],
+  },
+  {
+    id: 'otel-delivery',
+    title: 'Request times and results',
+    section: 'own-monitoring',
+    keywords: ['collector', 'otel', 'export', 'metrics', 'traces'],
+  },
+  {
+    id: 'otelTelemetryEndpoint',
+    title: 'Address',
+    section: 'own-monitoring',
+    configKeys: ['otelTelemetryEndpoint'],
+    keywords: ['collector address', 'OTLP', 'destination', 'restart'],
+  },
+  {
+    id: 'otelTelemetryKeyRef',
+    title: 'Key',
+    section: 'own-monitoring',
+    configKeys: ['otelTelemetryKeyRef'],
+    keywords: ['collector key', 'secret binding', 'credential', 'restart'],
+  },
+  {
+    id: 'own-usage-numbers',
+    title: 'Usage numbers to your own receiver',
+    section: 'own-monitoring',
+    keywords: ['product receiver', 'telemetry destination', 'delivery'],
+  },
+  {
+    id: 'productTelemetryEndpoint',
+    title: 'Address of your own receiver',
+    section: 'own-monitoring',
+    configKeys: ['productTelemetryEndpoint'],
+    keywords: ['product', 'receiver', 'destination', 'endpoint'],
+  },
+  {
+    id: 'productTelemetryKeyRef',
+    title: 'Key of your own receiver',
+    section: 'own-monitoring',
+    configKeys: ['productTelemetryKeyRef'],
+    keywords: ['receiver', 'secret binding', 'credential', 'key'],
+  },
+  {
     id: 'shared-answers',
-    title: 'Shared answers',
+    title: 'Links to your answers',
     section: 'answer-shares',
-    keywords: ['permalink revoke expire'],
+    keywords: ['permalink revoke expire', 'shared answers'],
   },
   {
     id: 'github-automations',
@@ -620,41 +709,12 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'host-runtime',
     configKeys: ['terminalShell'],
   },
-  // #3994: terminal history retention, one row per setting.
   {
     id: 'terminal-history',
     title: 'Keep terminal history',
     section: 'host-runtime',
     keywords: ['retention journal scrollback disk usage clear'],
     configKeys: ['terminalHistoryEnabled'],
-  },
-  {
-    id: 'terminal-history-location',
-    title: 'Terminal history location',
-    section: 'host-runtime',
-    keywords: ['retention journal directory folder move'],
-    configKeys: ['terminalHistoryDirectory'],
-  },
-  {
-    id: 'terminal-history-max-age',
-    title: 'Terminal history maximum age',
-    section: 'host-runtime',
-    keywords: ['retention journal days expire'],
-    configKeys: ['terminalHistoryMaxAgeDays'],
-  },
-  {
-    id: 'terminal-history-per-terminal',
-    title: 'Maximum history per terminal',
-    section: 'host-runtime',
-    keywords: ['retention journal size limit mib'],
-    configKeys: ['terminalHistoryMaxTerminalMiB'],
-  },
-  {
-    id: 'terminal-history-total',
-    title: 'Maximum total history',
-    section: 'host-runtime',
-    keywords: ['retention journal size limit mib budget'],
-    configKeys: ['terminalHistoryMaxTotalMiB'],
   },
   {
     id: 'mcp-ui-host',
@@ -729,79 +789,8 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'sources',
     configKeys: ['distributionProfile'],
   },
-  // ── Usage telemetry (#2182) ─────────────────────────────────────────────
-  // Whether anything is sent, and whether there is anywhere to send it.
-  {
-    id: 'usage-telemetry',
-    title: 'Usage sharing',
-    section: 'telemetry',
-    configKeys: ['telemetryTier'],
-  },
-  {
-    id: 'usage-disclosure',
-    title: 'What usage sharing includes',
-    section: 'telemetry',
-    help: 'Review the fields this Station reports for each usage sharing choice.',
-    keywords: [
-      'usage disclosure',
-      'telemetry disclosure',
-      'counts',
-      'events',
-      'privacy',
-    ],
-  },
-  {
-    id: 'telemetry-destination',
-    title: 'Telemetry destination',
-    section: 'telemetry',
-    keywords: ['endpoint', 'where telemetry goes', 'otel'],
-  },
-  {
-    id: 'product-telemetry-delivery',
-    title: 'Product delivery',
-    section: 'telemetry',
-    keywords: [
-      'receiver',
-      'acknowledgement',
-      'queue',
-      'dropped',
-      'connection check',
-    ],
-  },
-  {
-    id: 'productTelemetryEndpoint',
-    title: 'Product receiver address',
-    section: 'telemetry',
-    configKeys: ['productTelemetryEndpoint'],
-    keywords: ['product', 'receiver', 'destination', 'endpoint'],
-  },
-  {
-    id: 'productTelemetryKeyRef',
-    title: 'Product receiver key reference',
-    section: 'telemetry',
-    configKeys: ['productTelemetryKeyRef'],
-    keywords: ['receiver', 'secret binding', 'credential', 'key'],
-  },
-  {
-    id: 'otel-delivery',
-    title: 'Metrics and traces',
-    section: 'telemetry',
-    keywords: ['collector', 'otel', 'export', 'connection check'],
-  },
-  {
-    id: 'otelTelemetryEndpoint',
-    title: 'Collector address',
-    section: 'telemetry',
-    configKeys: ['otelTelemetryEndpoint'],
-    keywords: ['collector', 'OTLP', 'destination', 'restart'],
-  },
-  {
-    id: 'otelTelemetryKeyRef',
-    title: 'Collector key reference',
-    section: 'telemetry',
-    configKeys: ['otelTelemetryKeyRef'],
-    keywords: ['collector', 'secret binding', 'credential', 'restart'],
-  },
+  // ── Privacy ─────────────────────────────────────────────────────────────
+  // Whether anything leaves this computer, to whom, and what it holds.
   {
     id: 'diagnostics-bundle',
     title: 'Diagnostics bundle',
@@ -845,6 +834,13 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['chatServerLogApproval'],
   },
   {
+    id: 'keep-awake',
+    title: 'Keep this computer awake while agents work',
+    section: 'agent-runs',
+    configKeys: ['keepAwakeWhileAgentsWork'],
+    keywords: ['sleep', 'awake', 'battery', 'energy', 'lid', 'overnight'],
+  },
+  {
     id: 'default-model',
     title: 'Default model',
     section: 'agent-runs',
@@ -858,7 +854,7 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'default-agent-instructions',
-    title: 'Default Agent Instructions',
+    title: "Instructions for Station's own agents",
     section: 'agent-runs',
     configKeys: ['systemPrompt'],
   },
@@ -882,18 +878,6 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['builtinAgentEngineConnectionId'],
   },
   {
-    id: 'default-max-turns',
-    title: 'Default max turns',
-    section: 'agent-runs',
-    configKeys: ['defaultMaxTurns'],
-  },
-  {
-    id: 'default-max-output-tokens',
-    title: 'Default max output tokens',
-    section: 'agent-runs',
-    configKeys: ['defaultMaxOutputTokens'],
-  },
-  {
     id: 'default-workspace-isolation',
     title: 'New chat workspace',
     section: 'agent-runs',
@@ -911,20 +895,6 @@ const SETTINGS_CATALOG_SOURCE = [
     title: 'Workspace checkpoints',
     section: 'agent-runs',
     configKeys: ['workspaceCheckpoints'],
-  },
-  {
-    id: 'checkout-stale-after-commits',
-    title: 'Stale checkout after commits',
-    section: 'agent-runs',
-    keywords: ['git', 'behind', 'upstream', 'pull'],
-    configKeys: ['checkoutStaleAfterCommits'],
-  },
-  {
-    id: 'checkout-stale-after-days',
-    title: 'Stale checkout after days',
-    section: 'agent-runs',
-    keywords: ['git', 'behind', 'upstream', 'pull'],
-    configKeys: ['checkoutStaleAfterDays'],
   },
   {
     id: 'usage-limit-auto-resume',
@@ -996,16 +966,22 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'chat-return-behavior',
     title: 'Return in chat',
     section: 'chat',
-    conditional: 'chat-workspace',
     keywords: ['enter key', 'send message', 'newline'],
     configKeys: ['chatReturnBehavior'],
   },
   {
-    id: 'reply-signature',
-    title: 'Reply signature',
+    id: 'under-each-answer',
+    title: 'Under each answer',
     section: 'chat',
-    conditional: 'chat-workspace',
-    keywords: ['reply fields'],
+    keywords: [
+      'reply fields',
+      'usage',
+      'show estimated costs',
+      'cost estimates',
+      'pricing',
+      'est.',
+      'reply signature',
+    ],
     configKeys: ['replySignature'],
   },
   {
@@ -1039,34 +1015,33 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['chat streaming steady cadence', 'smooth reveal'],
     configKeys: ['featureSettings'],
   },
-  // The rows below had a device-settings contract row and no catalog row, so
-  // Settings' own search could not find them at all. Where they COULD be
-  // changed splits: the in-chat gear panel was the only surface for
-  // `chat-dock-auto-hide` (`components/chat/ChatSettingsPanel.tsx` renders it
-  // alongside font size and answer delivery; its other controls act on the
-  // session rather than setting a device key). `diff-style` and `diff-wrap`
-  // were never on that panel at all — they were reachable only from
-  // `DiffPanel`'s own toolbar, whose style toggle and Wrap button write these
-  // same two device keys, and had no Settings home.
-  {
-    id: 'show-estimated-costs',
-    title: 'Show estimated costs',
-    section: 'chat',
-    keywords: ['usage', 'cost estimates', 'pricing', 'est.'],
-    configKeys: ['showEstimatedCosts'],
-  },
   {
     id: 'chat-dock-position',
-    title: 'Dock position',
+    title: 'Chat panel position',
     section: 'chat',
-    keywords: ['chat layout', 'layout and panes', 'left', 'right', 'bottom'],
+    keywords: [
+      'chat layout',
+      'layout and panes',
+      'dock position',
+      'left',
+      'right',
+      'bottom',
+    ],
     configKeys: ['dockSlotPlacement'],
   },
   {
-    id: 'chat-dock-auto-hide',
-    title: 'Auto-hide chat dock',
+    id: 'closed-panel-bar',
+    title: 'Show a bar for the closed bottom panel',
     section: 'chat',
-    keywords: ['collapse idle dock'],
+    keywords: ['chat layout', 'layout and panes', 'hide bar', 'tabs', 'dock'],
+    configKeys: ['closedPanelBar'],
+    conditional: 'chat-workspace',
+  },
+  {
+    id: 'chat-dock-auto-hide',
+    title: 'Auto-hide the chat panel',
+    section: 'chat',
+    keywords: ['collapse idle dock', 'chat dock', 'close panel'],
     configKeys: ['chatDockAutoHide'],
   },
   // #90 D9: the float-over-chat's auto-show preference, also in the in-chat
@@ -1077,32 +1052,6 @@ const SETTINGS_CATALOG_SOURCE = [
     section: 'chat',
     keywords: ['float over chat', 'mini player', 'browser', 'agent browser'],
     configKeys: ['featureSettings'],
-  },
-  {
-    id: 'diff-style',
-    title: 'Diff view style',
-    section: 'chat',
-    keywords: ['unified', 'split', 'side by side', 'changed files'],
-    configKeys: ['diffStyle'],
-  },
-  {
-    id: 'diff-wrap',
-    title: 'Diff line wrap',
-    section: 'chat',
-    keywords: ['wrap long lines', 'changed files'],
-    configKeys: ['diffWrap'],
-  },
-  {
-    id: 'confirm-conversation-delete',
-    title: 'Ask before deleting a conversation',
-    // #2182: moved from `appearance`. Whether deleting a conversation asks
-    // first is a fact about conversations, not about how the app looks; it
-    // sat under Appearance only because Appearance was where the device
-    // toggles happened to live before Chat existed. Its id is unchanged, so
-    // every `highlight=` link still resolves and heals to the new view.
-    section: 'chat',
-    keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
-    configKeys: ['confirmConversationDelete'],
   },
   // Theme and accent keep their recorded deep links. Only keys written
   // by each row belong in configKeys. Other Appearance choices are searchable.
@@ -1186,8 +1135,17 @@ const SETTINGS_CATALOG_SOURCE = [
   },
   {
     id: 'speech-to-text',
-    title: 'Speech-to-text (microphone input)',
+    title: 'Dictation',
     section: 'voice',
+    keywords: [
+      'speech-to-text',
+      'stt',
+      'microphone',
+      'mic',
+      'transcribe',
+      'transcription',
+      'voice input',
+    ],
     configKeys: ['sttProvider'],
   },
   {
@@ -1196,20 +1154,34 @@ const SETTINGS_CATALOG_SOURCE = [
     // said "text to speech" and both parenthesised the other's job. This one
     // picks WHICH service speaks; that one decides WHETHER anything is read
     // without being asked.
-    title: 'Text-to-speech service',
+    title: 'Read aloud',
     section: 'voice',
+    keywords: ['text-to-speech', 'tts', 'playback', 'speaking voice', 'speed'],
     configKeys: ['ttsProvider'],
+  },
+  {
+    id: 'voice-tests',
+    title: 'Test microphone and transcription',
+    section: 'voice',
+    keywords: ['mic test', 'input level', 'muted', 'dictation problem'],
+  },
+  {
+    id: 'talk',
+    title: 'Talk',
+    section: 'voice',
+    keywords: ['call', 'conversation', 'station voice', 'hands-free'],
   },
   {
     id: 'message-context',
     title: 'Message context',
-    section: 'voice',
+    section: 'chat',
     keywords: ['context providers'],
   },
   {
     id: 'voice-pill',
-    title: 'Voice pill (speech-to-speech)',
+    title: 'Voice pill',
     section: 'voice',
+    keywords: ['speech-to-speech', 's2s', 'realtime', 'nova'],
     configKeys: ['featureSettings'],
   },
   {
@@ -1366,13 +1338,17 @@ const SETTING_SCOPE_OVERRIDES: Readonly<
   'reset-device-defaults': 'device',
   // #2144 slice 6 item D: a derived status line with no writer, inside a
   // section whose other rows are all Station-scope writes.
-  'telemetry-destination': 'informational',
+  'offline-reading': 'device',
   'usage-disclosure': 'informational',
   'personal-knowledge-store': 'personal',
   'deployed-build': 'informational',
   'message-context': 'temporary',
+  'voice-tests': 'informational',
+  // Says what a call needs; each call asks for its own choices.
+  talk: 'informational',
   // Stored in `AppConfig.userProfile`, which is Station-wide, although the row
   // sits on the account preferences page until Settings › Account exists.
+  'your-profile': 'device',
   'about-you': 'station',
   // A way to the Station page; it writes nothing.
   'station-page': 'informational',
@@ -1630,7 +1606,7 @@ export function matchingSettingsRows(
     }
     // `help` is the sentence the row renders beside its control, so it is the
     // phrasing somebody who remembers the CONSEQUENCE rather than the name
-    // will type ("agent run steps", not "defaultMaxTurns"). Searching the
+    // will type ("after a restart" for workspace checkpoints). Searching the
     // label and description but not the help text made the one sentence the
     // UI actually shows the one sentence search could not find.
     const registryText = registryDefinitionsFor(entry).flatMap((definition) => [

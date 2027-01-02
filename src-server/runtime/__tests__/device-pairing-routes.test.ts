@@ -5,6 +5,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from 'node:fs';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -16,6 +17,7 @@ import {
   type DevicePairingOffer,
   PAIRING_SCOPE_HOME_CONTROL,
   type PairedDevice,
+  type PairingScope,
   PUBLIC_DEVICE_PAIRING_ACCESS_REQUEST_PATH,
   PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH,
   PUBLIC_DEVICE_PAIRING_LOCAL_ACCESS_PATH,
@@ -34,24 +36,47 @@ import { Hono } from 'hono';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { openOutsideHostChannel } from '../../../packages/cli/src/commands/outside-host-channel.js';
 import type { ProfileCredentialStore } from '../../../packages/cli/src/commands/profile-credentials.js';
+import { pairingReplies } from '../../../packages/connect/src/__tests__/fixtures/pairing-replies.js';
+import { missingLoginAnswer } from '../../../tests/helpers/pairing-replies.js';
+import {
+  insufficientScope,
+  operatorRequired,
+} from '../../../tests/helpers/people-replies.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs';
+import { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import { PairingFailureLimiter } from '../../security/pairing-failure-limiter.js';
 import {
   getRuntimeAuthenticatedRequestPrincipal,
   runtimeRequestPrincipalMayAccessHttpRoute,
 } from '../../security/runtime-request-security.js';
+import { ownerWhileAlone } from '../../services/access/owner-while-alone.js';
+import { localAccountPeople } from '../../services/access/station-people.js';
+import { DeploymentAuthenticationService } from '../../services/identity/deployment-authentication-service.js';
+import {
+  createLocalAccountProvider,
+  type LocalAccountEmail,
+} from '../../services/identity/local-account-provider.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { OperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import { RelayEnrollmentService } from '../../services/identity/relay-enrollment-service.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
+import { ProjectManifestStore } from '../../services/projects/project-manifest-store.js';
+import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
+import { ProjectService } from '../../services/projects/project-service.js';
 import { openRelayEnrollmentJournal } from '../../services/relay/relay-enrollment-journal.js';
 import { ClientConnectionPresence } from '../../services/ssh/client-connection-presence.js';
+import { DEVICE_OWNER_REVIEW_FILE } from '../../services/ssh/device-owner-review.js';
 import { DevicePairingNotificationProvider } from '../../services/ssh/device-pairing-notifications.js';
 import { DevicePairingService } from '../../services/ssh/device-pairing-service.js';
 import {
   devicePairingRequests,
   deviceSessionExchanges,
 } from '../../telemetry/metrics.js';
+import {
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../tools/station-control-shared.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -61,6 +86,11 @@ import {
   INTERNAL_PROXY_PEER_HEADER,
 } from '../../utils/internal-api-token.js';
 import type { Logger } from '../../utils/logger.js';
+import {
+  ownLoginReader,
+  runDeviceOwnerMigration,
+  settleDeviceOwnersAtStartup,
+} from '../bootstrap/device-owner-migration.js';
 import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
 import {
   configureDevicePairingHostRoutes,
@@ -159,6 +189,15 @@ vi.mock(
   },
 );
 
+/** The people facts of a Station that never had anybody but its owner. */
+const NOBODY_ELSE = {
+  memberPrincipalIds: (): string[] => [],
+  groupPrincipalIds: (): string[] => [],
+  earlierGuests: () => false,
+  recordedLogins: (): string[] => [],
+  localAccounts: () => 0,
+};
+
 const MASTER_CREDENTIAL = 'master-credential';
 const ENVIRONMENT_ID = '11111111-1111-4111-8111-111111111111';
 const REMOTE_PEER = '100.96.12.7';
@@ -222,6 +261,11 @@ function createHarness(
     operatorCli?: string;
     /** Reopen an earlier harness's home, as a restart does. */
     homeDir?: string;
+    /** A personal Station: its own devices may hold owner standing. */
+    ownerDeviceStanding?: boolean;
+    /** The membership and group facts, as the runtime composition passes. */
+    /** This computer's own Tailscale login, for when a request comes in. */
+    ownLogin?: string;
     /** #4519: the managed limit without remote clients, and its organization. */
     managedLocalClientsOnly?: string;
   } = {},
@@ -241,6 +285,9 @@ function createHarness(
       : {}),
     homeDir,
     environmentId: options.environmentId ?? ENVIRONMENT_ID,
+    // A home nobody has used yet: no list of devices was lost with it.
+    newHome: !options.homeDir,
+    ...(options.ownerDeviceStanding ? { ownerDeviceStanding: true } : {}),
     maxActiveOffers: options.maxActiveOffers,
     maxActiveCredentialsWithoutVerifiedIdentity:
       options.maxActiveCredentialsWithoutVerifiedIdentity,
@@ -320,6 +367,8 @@ function createHarness(
             : undefined,
       resolveCredentialLocality: (credential) =>
         pairing.credentialLocality(credential),
+      resolveCredentialMintKind: (credential) =>
+        pairing.credentialMintKind(credential),
       allowedOrigins: ['https://station.example.test'],
     },
   });
@@ -334,6 +383,11 @@ function createHarness(
   };
   configureDevicePairingHostRoutes(app as never, pairing, {
     ...(operatorCli ? { operatorCli: () => operatorCli } : {}),
+    ...(options.ownLogin
+      ? {
+          readOwnLogin: ownLoginReader(pairing, async () => options.ownLogin),
+        }
+      : {}),
     audit: (record) => auditRecords.push(record),
     verifyOperatorCredential: (credential) => credential === MASTER_CREDENTIAL,
     isApprovalCurrent: (request) =>
@@ -4335,6 +4389,1837 @@ describe('pairing approval requires a runtime credential (station#1490)', () => 
       const approval = await approve(harness, access, MASTER_CREDENTIAL);
       expect(approval.status).toBe(200);
       expect(await approval.json()).toMatchObject({ status: 'confirmed' });
+    });
+
+    /**
+     * RD-2 (E-21): approving without naming a person binds the device to the
+     * operator ("This is my device"), so only the operator may do it. An
+     * administrator acting for a person (`access:approve` on their own
+     * person-bound device) approves only by binding the new device to the
+     * requester's verified identity. Before the fix the administrator's
+     * bodyless approval minted an unbound device, which met every owner
+     * standing condition, and binding a person was operator-only.
+     */
+    describe('whose device an approval makes it (RD-2)', () => {
+      const serveRequest = (
+        harness: ReturnType<typeof createHarness>,
+        login: string,
+        name: string,
+        scope?: string,
+      ) =>
+        accessRequest(
+          harness,
+          nextLoopbackPeer(),
+          name,
+          {
+            [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+            [INTERNAL_INGRESS_IDENTITY_HEADER]: serveIdentity(login),
+            [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK_PEER,
+          },
+          scope ? { scope } : {},
+        );
+      const exchangeReceipt = async (
+        harness: ReturnType<typeof createHarness>,
+        receipt: { offerId: string; proof: string; requestId: string },
+      ) => {
+        const response = await harness.request(
+          '/.well-known/station/v1/pairing/exchange',
+          harness.json({
+            offerId: receipt.offerId,
+            proof: receipt.proof,
+            requestId: receipt.requestId,
+          }),
+        );
+        expect(response.status).toBe(200);
+        return (await response.json()) as {
+          device: PairedDevice;
+          credential: string;
+        };
+      };
+      /** A person-bound administrator: their own phone, bound to them by
+       * the operator, then given `access:approve`. */
+      const administrator = async (
+        harness: ReturnType<typeof createHarness>,
+      ) => {
+        const own = await serveRequest(
+          harness,
+          'admin@example.test',
+          'Admin phone',
+        );
+        const bound = await harness.request(
+          `/api/pairing/requests/${own.requestId}/confirm`,
+          harness.json(
+            { bindVerifiedIdentity: true, matchNumber: own.matchNumber },
+            MASTER_CREDENTIAL,
+          ),
+          LOOPBACK_PEER,
+        );
+        expect(bound.status, await bound.clone().text()).toBe(200);
+        const paired = await exchangeReceipt(harness, own);
+        expect(paired.device.principalBinding).toMatchObject({
+          provider: 'tailscale-serve',
+          subject: 'admin@example.test',
+        });
+        harness.pairing.setDeviceApprovalAuthority(paired.device.id, true, {
+          kind: 'presented-credential',
+        });
+        return paired;
+      };
+
+      test('an administrator acting for a person cannot bind a device to the operator', async () => {
+        const harness = createHarness({ devicesReachPairingRoutes: true });
+        const admin = await administrator(harness);
+        const erin = await serveRequest(
+          harness,
+          'erin@example.test',
+          'Erin phone',
+        );
+        const refused = await approve(harness, erin, admin.credential);
+        expect(refused.status, await refused.clone().text()).toBe(403);
+        await expect(refused.json()).resolves.toMatchObject({
+          error: 'approval_requires_operator',
+        });
+        // Still pending, so no unbound device was minted.
+        expect(
+          harness.pairing
+            .listRequests()
+            .find((entry) => entry.requestId === erin.requestId)?.status,
+        ).toBe('pending');
+      });
+
+      test('an administrator binds the device to the requester, never to the operator', async () => {
+        const harness = createHarness({
+          devicesReachPairingRoutes: true,
+          isRequestPrincipalCurrent: () => true,
+        });
+        const admin = await administrator(harness);
+        const erin = await serveRequest(
+          harness,
+          'erin@example.test',
+          'Erin phone',
+        );
+        const inbox = await harness.request(
+          '/api/pairing/requests',
+          { headers: { Authorization: `Bearer ${admin.credential}` } },
+          LOOPBACK_PEER,
+        );
+        expect(await inbox.json()).toMatchObject({
+          requests: [
+            expect.objectContaining({
+              requestId: erin.requestId,
+              deviceOwner: 'person',
+            }),
+          ],
+        });
+        const approved = await harness.request(
+          `/api/pairing/requests/${erin.requestId}/confirm`,
+          harness.json(
+            { bindVerifiedIdentity: true, matchNumber: erin.matchNumber },
+            admin.credential,
+          ),
+          LOOPBACK_PEER,
+        );
+        expect(approved.status, await approved.clone().text()).toBe(200);
+        await expect(approved.json()).resolves.toMatchObject({
+          personBindingApproved: true,
+        });
+        const paired = await exchangeReceipt(harness, erin);
+        expect(paired.device.principalBinding).toMatchObject({
+          provider: 'tailscale-serve',
+          subject: 'erin@example.test',
+          approvedBy: 'human:tailscale-serve:admin@example.test',
+        });
+        harness.pairing.setDeviceScope(
+          admin.device.id,
+          [
+            ...(admin.device.scope.split(' ') as PairingScope[]),
+            'access:devices',
+          ],
+          { kind: 'presented-credential' },
+        );
+        const changed = await harness.request(
+          `/api/pairing/devices/${paired.device.id}/scope`,
+          harness.json({ scope: ['orchestration:read'] }, admin.credential),
+          LOOPBACK_PEER,
+        );
+        expect(changed.status, await changed.text()).toBe(200);
+        expect(harness.pairing.deviceHasOwnerStanding(paired.device.id)).toBe(
+          false,
+        );
+      });
+
+      test('an administrator cannot approve a request with no verified identity', async () => {
+        const harness = createHarness({ devicesReachPairingRoutes: true });
+        const admin = await administrator(harness);
+        const unverified = await accessRequest(
+          harness,
+          DEVICE_PEER,
+          'Unverified browser',
+        );
+        const inbox = await harness.request(
+          '/api/pairing/requests',
+          { headers: { Authorization: `Bearer ${admin.credential}` } },
+          LOOPBACK_PEER,
+        );
+        expect(await inbox.json()).toMatchObject({
+          requests: [
+            expect.objectContaining({
+              requestId: unverified.requestId,
+              deviceOwner: 'operator-required',
+            }),
+          ],
+        });
+        expect(
+          (await approve(harness, unverified, admin.credential)).status,
+        ).toBe(403);
+      });
+
+      test('an administrator cannot rescope a device bound to the operator into owner standing', async () => {
+        const harness = createHarness({ devicesReachPairingRoutes: true });
+        const admin = await administrator(harness);
+        // The operator lets the administrator manage devices.
+        harness.pairing.setDeviceScope(
+          admin.device.id,
+          [
+            ...(admin.device.scope.split(' ') as PairingScope[]),
+            'access:devices',
+          ],
+          { kind: 'presented-credential' },
+        );
+        const display = await pairDevice(
+          harness,
+          'Kitchen display',
+          undefined,
+          'orchestration:read',
+        );
+        expect(display.device.principalBinding).toBeUndefined();
+        expect(() =>
+          harness.pairing.setDeviceScope(
+            display.device.id,
+            ['orchestration:read', 'orchestration:operate', 'terminal:operate'],
+            { kind: 'device-access', credential: admin.credential },
+          ),
+        ).toThrow(/approval_requires_operator/);
+      });
+
+      /**
+       * RD-1 with RD-2: the operator's narrower-paired phone (approve, no
+       * host shell) approves as the operator, narrowed by its scope. It may
+       * approve a device without a host shell, never one that would get owner
+       * standing (a host shell and orchestration, no person binding): that
+       * would widen what its own preset can do.
+       */
+      test('on a one-person Station a narrowed phone approves devices without a host shell, never one with owner standing', async () => {
+        const harness = createHarness({
+          devicesReachPairingRoutes: true,
+          ownerDeviceStanding: true,
+          isRequestPrincipalCurrent: () => true,
+        });
+        const phone = await pairDevice(
+          harness,
+          'Operator phone',
+          undefined,
+          'orchestration:read access:approve',
+        );
+        expect(phone.device.principalBinding).toBeUndefined();
+        const approveWith = async (scope: string, name: string) => {
+          const request = await accessRequest(harness, DEVICE_PEER, name);
+          const response = await harness.request(
+            `/api/pairing/requests/${request.requestId}/confirm`,
+            harness.json(
+              { matchNumber: request.matchNumber, scope },
+              phone.credential,
+            ),
+            LOOPBACK_PEER,
+          );
+          return { request, response };
+        };
+        const reader = await approveWith('orchestration:read', 'Reader');
+        expect(
+          reader.response.status,
+          await reader.response.clone().text(),
+        ).toBe(200);
+        // A device can't hand out what it doesn't hold: driving work is
+        // more than this phone's own scope, with no host shell involved.
+        const driver = await approveWith(
+          'orchestration:read orchestration:operate',
+          'Driver',
+        );
+        expect(driver.response.status).toBe(403);
+        await expect(driver.response.json()).resolves.toMatchObject({
+          error: 'approval_requires_operator',
+        });
+        expect(
+          harness.pairing
+            .listRequests()
+            .find((entry) => entry.requestId === driver.request.requestId)
+            ?.status,
+        ).toBe('pending');
+        const shell = await approveWith(
+          'orchestration:read orchestration:operate terminal:operate',
+          'Laptop',
+        );
+        expect(shell.response.status).toBe(403);
+        await expect(shell.response.json()).resolves.toMatchObject({
+          error: 'approval_requires_operator',
+        });
+        expect(
+          harness.pairing
+            .listRequests()
+            .find((entry) => entry.requestId === shell.request.requestId)
+            ?.status,
+        ).toBe('pending');
+        // The operator still approves it.
+        const operator = await harness.request(
+          `/api/pairing/requests/${shell.request.requestId}/confirm`,
+          harness.json(
+            {
+              matchNumber: shell.request.matchNumber,
+              scope:
+                'orchestration:read orchestration:operate terminal:operate',
+            },
+            MASTER_CREDENTIAL,
+          ),
+          LOOPBACK_PEER,
+        );
+        expect(operator.status, await operator.clone().text()).toBe(200);
+      });
+
+      test('a narrowed phone that administers devices cannot give another of the operator’s devices owner standing', async () => {
+        const harness = createHarness({ ownerDeviceStanding: true });
+        const phone = await pairDevice(
+          harness,
+          'Operator phone',
+          undefined,
+          'orchestration:read access:approve',
+        );
+        harness.pairing.setDeviceScope(
+          phone.device.id,
+          ['orchestration:read', 'access:approve', 'access:devices'],
+          { kind: 'presented-credential' },
+        );
+        const tablet = await pairDevice(
+          harness,
+          'Kitchen tablet',
+          undefined,
+          'orchestration:read',
+        );
+        const asPhone = {
+          kind: 'device-access' as const,
+          credential: phone.credential,
+        };
+        // Narrowing or widening short of a host shell is fine.
+        harness.pairing.setDeviceScope(
+          tablet.device.id,
+          ['orchestration:read', 'orchestration:operate'],
+          asPhone,
+        );
+        expect(() =>
+          harness.pairing.setDeviceScope(
+            tablet.device.id,
+            ['orchestration:read', 'orchestration:operate', 'terminal:operate'],
+            asPhone,
+          ),
+        ).toThrow(/approval_requires_operator/);
+        expect(harness.pairing.deviceHasOwnerStanding(tablet.device.id)).toBe(
+          false,
+        );
+        // The operator still may.
+        harness.pairing.setDeviceScope(
+          tablet.device.id,
+          ['orchestration:read', 'orchestration:operate', 'terminal:operate'],
+          { kind: 'presented-credential' },
+        );
+        expect(harness.pairing.deviceHasOwnerStanding(tablet.device.id)).toBe(
+          true,
+        );
+      });
+
+      test('an administrator cannot mint an operator device or a remote Station through an offer', async () => {
+        const harness = createHarness({ devicesReachPairingRoutes: true });
+        const admin = await administrator(harness);
+        // The operator lets the administrator open pairing offers.
+        harness.pairing.setDeviceScope(
+          admin.device.id,
+          [
+            ...(harness.pairing
+              .identifyDevice(admin.credential)!
+              .scope.split(' ') as PairingScope[]),
+            'access:manage',
+          ],
+          { kind: 'presented-credential' },
+        );
+        const offer = (body: object, credential: string) =>
+          harness.request(
+            '/api/pairing/offers',
+            harness.json(
+              { endpoint: 'https://station.example.test', ...body },
+              credential,
+            ),
+            LOOPBACK_PEER,
+          );
+        const devicesBefore = harness.pairing.listDevices().length;
+        // A preapproved offer redeems into an unbound device: the operator's.
+        // A delegation offer redeems into another Station's grant.
+        for (const body of [
+          { approval: 'on-create', scope: 'orchestration:read' },
+          { kind: 'delegation' },
+        ]) {
+          const refused = await offer(body, admin.credential);
+          expect(refused.status, JSON.stringify(body)).toBe(403);
+          await expect(refused.json()).resolves.toMatchObject({
+            error: 'approval_requires_operator',
+          });
+        }
+        expect(harness.pairing.listDevices()).toHaveLength(devicesBefore);
+        // An ordinary offer still opens: its request waits for an approval,
+        // which binds the requester.
+        for (const body of [{}, { approval: 'on-request' }]) {
+          const opened = await offer(body, admin.credential);
+          expect(opened.status, await opened.text()).toBe(201);
+        }
+        // The operator's own preapproved offer is unchanged.
+        const own = await offer(
+          { approval: 'on-create', scope: 'orchestration:read' },
+          MASTER_CREDENTIAL,
+        );
+        expect(own.status, await own.text()).toBe(201);
+      });
+
+      test.each(['open', 'owners', 'anothers', 'no login'] as const)(
+        'a code approved in advance checks the verified login at redemption (%s)',
+        async (whose) => {
+          const harness = createHarness({ ownerDeviceStanding: true });
+          const login = 'casey@example.test';
+          if (whose === 'owners' || whose === 'anothers') {
+            const first = await serveRequest(harness, login, 'First phone');
+            const approved = await harness.request(
+              `/api/pairing/requests/${first.requestId}/confirm`,
+              harness.json(
+                {
+                  matchNumber: first.matchNumber,
+                  bindVerifiedIdentity: whose === 'anothers',
+                },
+                MASTER_CREDENTIAL,
+              ),
+              LOOPBACK_PEER,
+            );
+            expect(approved.status).toBe(200);
+            await exchangeReceipt(harness, first);
+            expect(harness.pairing.whoseLogin(login)).toBe(whose);
+          }
+          const offer = harness.pairing.createOffer({
+            endpoint: 'https://station.example.test',
+            approval: 'on-create',
+            scope: 'orchestration:read',
+          });
+          const code = { offerId: offer.offerId, proof: offer.challenge };
+          const init = harness.json({
+            ...code,
+            deviceName: 'Scanned phone',
+            showsMatchNumber: true,
+          });
+          const response = await harness.request(
+            '/.well-known/station/v1/pairing/request',
+            {
+              ...init,
+              headers: {
+                ...init.headers,
+                ...(whose !== 'no login'
+                  ? {
+                      [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+                      [INTERNAL_INGRESS_IDENTITY_HEADER]: serveIdentity(login),
+                      [INTERNAL_PROXY_PEER_HEADER]: LOOPBACK_PEER,
+                    }
+                  : {}),
+              },
+            },
+            nextLoopbackPeer(),
+          );
+          expect(response.status).toBe(202);
+          const receipt =
+            (await response.json()) as DevicePairingCodeRequestResponse;
+          if (whose === 'owners' || whose === 'no login') {
+            expect(receipt.status).toBe('confirmed');
+          } else {
+            expect(receipt).toMatchObject({
+              status: 'pending',
+              matchNumber: expect.stringMatching(/^\d{6}$/),
+            });
+            expect(() =>
+              harness.pairing.exchange({
+                ...code,
+                requestId: receipt.requestId,
+              }),
+            ).toThrow('request_not_confirmed');
+            const reply = await harness.request(
+              `/api/pairing/requests/${receipt.requestId}/confirm`,
+              harness.json(
+                {
+                  matchNumber: receipt.matchNumber,
+                  bindVerifiedIdentity: true,
+                },
+                MASTER_CREDENTIAL,
+              ),
+              LOOPBACK_PEER,
+            );
+            expect(reply.status).toBe(200);
+          }
+          const { device } = await exchangeReceipt(harness, {
+            ...code,
+            requestId: receipt.requestId,
+          });
+          if (whose === 'open' || whose === 'anothers')
+            expect(device.principalBinding).toBeDefined();
+          else expect(device.principalBinding).toBeUndefined();
+        },
+      );
+
+      test('the operator is asked whose device it is for every login that isn’t theirs, also while alone, and once per login', async () => {
+        const harness = createHarness({
+          ownerDeviceStanding: true,
+          ownLogin: 'Owner@Example.test',
+        });
+        harness.pairing.setOwnerWhileAlone(
+          ownerWhileAlone({ pairing: harness.pairing, people: NOBODY_ELSE }),
+        );
+        const choice = async (
+          login: string,
+          name: string,
+          expected: 'operator' | 'person' | 'ask',
+        ) => {
+          const request = await serveRequest(harness, login, name);
+          const response = await harness.request(
+            '/api/pairing/requests',
+            { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
+            LOOPBACK_PEER,
+          );
+          const replies = pairingReplies(
+            login,
+            name,
+            expected,
+            'operator',
+            {
+              requestId: request.requestId,
+              offerId: request.offerId,
+              createdAt: expect.any(Number),
+              expiresAt: expect.any(Number),
+            },
+            // This Station gives the owner's devices their standing.
+            { ownDeviceActsAsOwner: true },
+          );
+          expect({
+            status: response.status,
+            body: await response.json(),
+          }).toEqual(replies.list);
+          return { request, replies };
+        };
+        const say = async (
+          { request, replies }: Awaited<ReturnType<typeof choice>>,
+          bindVerifiedIdentity?: boolean,
+        ) => {
+          const response = await harness.request(
+            `/api/pairing/requests/${request.requestId}/confirm`,
+            harness.json(
+              { bindVerifiedIdentity, matchNumber: request.matchNumber },
+              MASTER_CREDENTIAL,
+            ),
+            LOOPBACK_PEER,
+          );
+          expect({
+            status: response.status,
+            body: await response.json(),
+          }).toEqual(
+            replies.confirmed(
+              bindVerifiedIdentity === true,
+              expect.any(String),
+              expect.any(Number),
+            ),
+          );
+          return (await exchangeReceipt(harness, request)).device;
+        };
+        // This computer's own login, and nobody else here: nothing to ask.
+        const own = await choice(
+          'owner@example.test',
+          'Owner phone',
+          'operator',
+        );
+        expect((await say(own)).principalBinding).toBeUndefined();
+
+        // The first guest, and a second login of the owner's.
+        const guest = await choice('guest@example.test', 'Guest phone', 'ask');
+        expect((await say(guest, true)).principalBinding).toMatchObject({
+          subject: 'guest@example.test',
+        });
+        const work = await choice(
+          'owner@work.example.test',
+          'Work phone',
+          'ask',
+        );
+        expect((await say(work, false)).principalBinding).toBeUndefined();
+        expect(harness.pairing.whoseLogin('guest@example.test')).toBe(
+          'anothers',
+        );
+        expect(harness.pairing.whoseLogin('owner@work.example.test')).toBe(
+          'owners',
+        );
+        // The answer applies to later devices on either login.
+        const tablet = await choice('guest@example.test', 'Tablet 2', 'person');
+        expect((await say(tablet, true)).principalBinding).toMatchObject({
+          subject: 'guest@example.test',
+        });
+        await choice('owner@work.example.test', 'Tablet', 'operator');
+        expect(harness.pairing.openLogins()).toEqual([]);
+      });
+
+      test.each([
+        ['gives its owner’s devices no standing', false, undefined],
+        ['is asked for reading only', true, 'orchestration:read'],
+      ])(
+        'a request does not say it would act as the owner where the Station %s',
+        async (_case, ownerDeviceStanding, scope) => {
+          const harness = createHarness({ ownerDeviceStanding });
+          const request = await serveRequest(
+            harness,
+            'owner@example.test',
+            'Owner phone',
+            scope,
+          );
+          const response = await harness.request(
+            '/api/pairing/requests',
+            { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
+            LOOPBACK_PEER,
+          );
+          const { requests } = (await response.json()) as {
+            requests: Record<string, unknown>[];
+          };
+          expect(requests).toHaveLength(1);
+          expect(requests[0]).toMatchObject({ requestId: request.requestId });
+          expect(requests[0]).not.toHaveProperty('ownDeviceActsAsOwner');
+        },
+      );
+
+      const answerRequest = (
+        harness: ReturnType<typeof createHarness>,
+        request: Awaited<ReturnType<typeof serveRequest>>,
+        bindVerifiedIdentity?: boolean,
+      ) =>
+        harness.request(
+          `/api/pairing/requests/${request.requestId}/confirm`,
+          harness.json(
+            { bindVerifiedIdentity, matchNumber: request.matchNumber },
+            MASTER_CREDENTIAL,
+          ),
+          LOOPBACK_PEER,
+        );
+
+      test('a missing answer is refused before checking the number and leaves it usable', async () => {
+        const harness = createHarness({ ownerDeviceStanding: true });
+        const login = 'guest@example.test';
+        const request = await serveRequest(harness, login, 'Guest phone');
+        const wrong = request.matchNumber === '111111' ? '222222' : '111111';
+        const response = await approve(
+          harness,
+          { ...request, matchNumber: wrong },
+          MASTER_CREDENTIAL,
+        );
+        expect(response.status).toBe(403);
+        expect({
+          status: response.status,
+          body: await response.json(),
+        }).toEqual(missingLoginAnswer);
+        expect((await answerRequest(harness, request)).status).toBe(403);
+        expect(harness.pairing.listRequests()).toContainEqual(
+          expect.objectContaining({
+            requestId: request.requestId,
+            status: 'pending',
+          }),
+        );
+        expect(harness.pairing.whoseLogin(login)).toBe('open');
+        expect((await answerRequest(harness, request, false)).status).toBe(200);
+        expect(
+          (await exchangeReceipt(harness, request)).device.principalBinding,
+        ).toBeUndefined();
+        expect(harness.pairing.whoseLogin(login)).toBe('owners');
+      });
+
+      test.each([true, false])(
+        'a second card cannot reverse a saved answer (bind = %s)',
+        async (bind) => {
+          const harness = createHarness({ ownerDeviceStanding: true });
+          const login = 'shared@example.test';
+          const first = await serveRequest(harness, login, 'Phone');
+          const second = await serveRequest(harness, login, 'Tablet');
+          expect((await answerRequest(harness, first, bind)).status).toBe(200);
+          await exchangeReceipt(harness, first);
+          const stale = await answerRequest(harness, second, !bind);
+          expect(stale.status).toBe(403);
+          expect(await stale.json()).toMatchObject({
+            error: bind ? 'login_is_anothers' : 'login_is_owners',
+            message: expect.stringMatching(
+              bind ? /someone else/ : /already yours/,
+            ),
+          });
+          if (bind)
+            expect((await answerRequest(harness, second)).status).toBe(403);
+          expect(harness.pairing.whoseLogin(login)).toBe(
+            bind ? 'anothers' : 'owners',
+          );
+          expect(
+            (await answerRequest(harness, second, bind || undefined)).status,
+          ).toBe(200);
+          expect(
+            Boolean(
+              (await exchangeReceipt(harness, second)).device.principalBinding,
+            ),
+          ).toBe(bind);
+        },
+      );
+
+      test('a passkey commit checks the current login answer after review', async () => {
+        const harness = createHarness({ ownerDeviceStanding: true });
+        const login = 'shared@example.test';
+        const first = await serveRequest(harness, login, 'Phone');
+        const request = await serveRequest(harness, login, 'Watch');
+        const commit = () =>
+          harness.pairing.confirmRequest(
+            request.requestId,
+            {
+              kind: 'operator-passkey',
+              passkeyId: 'key',
+              sessionId: 'session',
+            },
+            undefined,
+            { mayDeny: true, matchNumber: request.matchNumber },
+          );
+        expect(commit).toThrow('login_answer_required');
+        expect((await answerRequest(harness, first, false)).status).toBe(200);
+        await exchangeReceipt(harness, first);
+        expect(harness.pairing.whoseLogin(login)).toBe('owners');
+        harness.pairing.answerLogin(login, 'anothers');
+        expect(commit).toThrow('login_is_anothers');
+        harness.pairing.answerLogin(login, 'owners');
+        expect(commit().status).toBe('confirmed');
+      });
+
+      test('a failed login save leaves nothing to exchange and a retry survives restart', async () => {
+        const harness = createHarness({ ownerDeviceStanding: true });
+        const login = 'mine@example.test';
+        const request = await serveRequest(harness, login, 'Phone');
+        const path = join(
+          harness.homeDir,
+          'security',
+          DEVICE_OWNER_REVIEW_FILE,
+        );
+        const previous = readFileSync(path);
+        rmSync(path);
+        mkdirSync(path);
+        try {
+          expect((await answerRequest(harness, request, false)).ok).toBe(false);
+          expect.soft(harness.pairing.whoseLogin(login)).toBe('open');
+          expect
+            .soft(harness.pairing.listRequests()[0]?.status)
+            .toBe('pending');
+          expect(() => harness.pairing.exchange(request)).toThrow(
+            'request_not_confirmed',
+          );
+        } finally {
+          rmSync(path, { recursive: true });
+          writeFileSync(path, previous);
+        }
+        expect((await answerRequest(harness, request, false)).status).toBe(200);
+        const { credential } = await exchangeReceipt(harness, request);
+        const again = createHarness({
+          homeDir: harness.homeDir,
+          ownerDeviceStanding: true,
+        });
+        expect(again.pairing.whoseLogin(login)).toBe('owners');
+        expect(again.pairing.credentialHasOwnerStanding(credential)).toBe(true);
+      });
+
+      /**
+       * RD-2 migration: devices paired before every device was bound to a
+       * principal. An older Station wrote them with no binding; this version
+       * reads an unbound device as the operator's, which is right only when
+       * nobody else uses the Station. The review sidecar does not exist in an
+       * older home, so each test pairs devices, removes it (the home as an
+       * older Station left it) and reopens the home, as an upgrade does.
+       */
+      describe('devices paired before every device had a principal', () => {
+        const upgrade = (home: string) => {
+          rmSync(join(home, 'security', DEVICE_OWNER_REVIEW_FILE));
+          return createHarness({
+            homeDir: home,
+            ownerDeviceStanding: true,
+            devicesReachPairingRoutes: true,
+            // Every credential is current here, so a refusal below is the
+            // device's standing, never a stale request.
+            isRequestPrincipalCurrent: () => true,
+          });
+        };
+        const migrate = async (
+          harness: ReturnType<typeof createHarness>,
+          facts: {
+            members?: string[];
+            hostLogin?: string;
+            accounts?: number;
+          } = {},
+        ) => {
+          const { pairing } = harness;
+          const people = {
+            ...NOBODY_ELSE,
+            memberPrincipalIds: () => facts.members ?? [],
+            earlierGuests: (isOwner: (id: string) => boolean) =>
+              (facts.members ?? []).some((id) => !isOwner(id)),
+            localAccounts: () => facts.accounts ?? 0,
+          };
+          const tied = () =>
+            pairing
+              .listDevices()
+              .filter(({ principalBinding }) => principalBinding)
+              .map(({ id }) => id);
+          const before = tied();
+          await runDeviceOwnerMigration({
+            devicePairing: pairing,
+            ...people,
+            localAccountList: () =>
+              Array.from({ length: facts.accounts ?? 0 }, () => ({
+                disabled: false,
+              })),
+            hostTailnetLogin: async () => facts.hostLogin,
+          });
+          // As the routes do, before anything is served.
+          pairing.setOwnerWhileAlone(ownerWhileAlone({ pairing, people }));
+          return {
+            converted: before.filter((id) => !tied().includes(id)),
+            review: pairing
+              .listDevices()
+              .filter(
+                ({ ownerConfirmation }) =>
+                  ownerConfirmation === 'self-binding-review',
+              )
+              .map(({ id }) => id),
+          };
+        };
+        const devices = async (
+          harness: ReturnType<typeof createHarness>,
+          credential = MASTER_CREDENTIAL,
+        ) => {
+          const response = await harness.request(
+            '/api/pairing/devices',
+            { headers: { Authorization: `Bearer ${credential}` } },
+            LOOPBACK_PEER,
+          );
+          expect(response.status).toBe(200);
+          return ((await response.json()) as { devices: PairedDevice[] })
+            .devices;
+        };
+        const owner = (
+          harness: ReturnType<typeof createHarness>,
+          deviceId: string,
+          decision: string,
+          credential: string,
+        ) =>
+          harness.request(
+            `/api/pairing/devices/${deviceId}/owner`,
+            harness.json({ decision }, credential),
+            LOOPBACK_PEER,
+          );
+        const reviewState = (home: string) =>
+          JSON.parse(
+            readFileSync(
+              join(home, 'security', DEVICE_OWNER_REVIEW_FILE),
+              'utf8',
+            ),
+          ) as {
+            audit: {
+              deviceId?: string;
+              login?: string;
+              action: string;
+              by: string;
+            }[];
+          };
+
+        test('on a Station with another person an unbound device waits for the operator', async () => {
+          const before = createHarness({
+            devicesReachPairingRoutes: true,
+            ownerDeviceStanding: true,
+          });
+          const tablet = await pairDevice(
+            before,
+            'Shared tablet',
+            undefined,
+            'orchestration:read access:approve',
+          );
+          before.pairing.setDeviceScope(
+            tablet.device.id,
+            ['orchestration:read', 'access:approve', 'access:devices'],
+            { kind: 'presented-credential' },
+          );
+          const admin = await administrator(before);
+          const harness = upgrade(before.homeDir);
+          // Tailscale names this computer's own login, so the administrator's
+          // is somebody else's, or may be.
+          await migrate(harness, { hostLogin: 'owner@example.test' });
+          const listed = await devices(harness);
+          expect(
+            listed.find((device) => device.id === tablet.device.id),
+          ).toMatchObject({
+            ownerConfirmation: 'unconfirmed',
+            viewerCanAnswerOwner: true,
+          });
+          // Until confirmed it is not the operator: it approves no pairing
+          // and administers no device, whatever its scope says.
+          const erin = await serveRequest(
+            harness,
+            'erin@example.test',
+            'Erin phone',
+          );
+          expect((await approve(harness, erin, tablet.credential)).status).toBe(
+            403,
+          );
+          expect(
+            (await owner(harness, tablet.device.id, 'mine', tablet.credential))
+              .status,
+          ).toBe(401);
+          // A person never answers for it either, even one who administers
+          // devices.
+          harness.pairing.setDeviceScope(
+            admin.device.id,
+            [
+              ...(harness.pairing
+                .identifyDevice(admin.credential)!
+                .scope.split(' ') as PairingScope[]),
+              'access:devices',
+            ],
+            { kind: 'presented-credential' },
+          );
+          expect(
+            (await devices(harness, admin.credential)).find(
+              (device) => device.id === tablet.device.id,
+            ),
+          ).toMatchObject({
+            ownerConfirmation: 'unconfirmed',
+            viewerCanAnswerOwner: false,
+          });
+          const byAdmin = await owner(
+            harness,
+            tablet.device.id,
+            'mine',
+            admin.credential,
+          );
+          expect(byAdmin.status).toBe(403);
+          await expect(byAdmin.json()).resolves.toMatchObject({
+            error: 'approval_requires_operator',
+          });
+          // Its own history stays its own, never the operator's.
+          const tabletPrincipal = `human:device:${tablet.device.id}`;
+          expect(
+            harness.pairing.isOperatorOwnedPrincipalId(tabletPrincipal),
+          ).toBe(false);
+          // The operator says "This is my device".
+          const confirmed = await owner(
+            harness,
+            tablet.device.id,
+            'mine',
+            MASTER_CREDENTIAL,
+          );
+          expect(confirmed.status, await confirmed.clone().text()).toBe(200);
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === tablet.device.id,
+            )?.ownerConfirmation,
+          ).toBeUndefined();
+          expect(
+            harness.pairing.isOperatorOwnedPrincipalId(tabletPrincipal),
+          ).toBe(true);
+          expect(
+            reviewState(before.homeDir).audit.filter(
+              (entry) => entry.deviceId === tablet.device.id,
+            ),
+          ).toEqual([
+            expect.objectContaining({
+              deviceId: tablet.device.id,
+              action: 'marked-unconfirmed',
+              by: 'startup-migration',
+            }),
+            expect.objectContaining({
+              deviceId: tablet.device.id,
+              action: 'operator-confirmed',
+              by: 'operator',
+            }),
+          ]);
+        });
+
+        test('the Station app on this computer says “This is my device”, and administers no device', async () => {
+          const before = createHarness({
+            devicesReachPairingRoutes: true,
+            ownerDeviceStanding: true,
+          });
+          const tablet = await pairDevice(
+            before,
+            'Shared tablet',
+            undefined,
+            'orchestration:read',
+          );
+          const harness = upgrade(before.homeDir);
+          await migrate(harness, {
+            members: ['human:tailscale-serve:bob@example.test'],
+          });
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === tablet.device.id,
+            )?.ownerConfirmation,
+          ).toBe('unconfirmed');
+          // The Station app's own session, as the local grant mints it.
+          const app = harness.pairing.mintDeviceSession({
+            endpoint: 'https://station.example.test',
+            deviceName: 'Station app',
+            locality: 'home-possession',
+            mintKind: 'local-grant',
+          });
+          expect(
+            (await devices(harness, app.credential)).find(
+              (device) => device.id === tablet.device.id,
+            ),
+          ).toMatchObject({
+            ownerConfirmation: 'unconfirmed',
+            viewerCanAnswerOwner: true,
+          });
+          const mine = await owner(
+            harness,
+            tablet.device.id,
+            'mine',
+            app.credential,
+          );
+          expect(mine.status, await mine.clone().text()).toBe(200);
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === tablet.device.id,
+            )?.ownerConfirmation,
+          ).toBeUndefined();
+          // That route only: it holds no device administration.
+          const rescope = await harness.request(
+            `/api/pairing/devices/${tablet.device.id}/scope`,
+            harness.json(
+              { scope: ['orchestration:read', 'orchestration:operate'] },
+              app.credential,
+            ),
+            LOOPBACK_PEER,
+          );
+          // Refused for authority, not for the request's shape.
+          expect([401, 403]).toContain(rescope.status);
+          const revoke = await harness.request(
+            `/api/pairing/devices/${tablet.device.id}`,
+            {
+              method: 'DELETE',
+              headers: { Authorization: `Bearer ${app.credential}` },
+            },
+            LOOPBACK_PEER,
+          );
+          expect([401, 403]).toContain(revoke.status);
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === tablet.device.id,
+            ),
+          ).toMatchObject({ scope: 'orchestration:read', revokedAt: null });
+        });
+
+        describe('access tokens that wait for the owner', () => {
+          const OWNER = 'human:tailscale-serve:admin@example.test';
+          /** Three waiting tokens of a person here, and one that works. */
+          async function waitingTokens() {
+            const before = createHarness({ ownerDeviceStanding: true });
+            const ada = await administrator(before);
+            const mint = async (from: typeof before, name: string) =>
+              (await from.pairing.mintPersonalToken({
+                name,
+                ownerPrincipalId: OWNER,
+                binding: ada.device.principalBinding!,
+                scope: 'orchestration:read',
+                expiresAt: null,
+              }))!;
+            const secrets: Record<string, string> = {};
+            const ids: Record<string, string> = {};
+            for (const name of ['Backup', 'Deploy', 'Old']) {
+              const { secret, token } = await mint(before, name);
+              secrets[name] = secret;
+              ids[name] = token.id;
+            }
+            // As an older Station left them: nothing says which device made them.
+            const path = join(
+              before.homeDir,
+              'security',
+              'personal-tokens.json',
+            );
+            const saved = JSON.parse(readFileSync(path, 'utf8')) as {
+              tokens: Record<string, unknown>[];
+            };
+            for (const token of saved.tokens) {
+              delete token.settled;
+              delete token.madeByDevice;
+            }
+            writeFileSync(
+              path,
+              JSON.stringify({ version: 1, tokens: saved.tokens }),
+            );
+            const harness = createHarness({
+              homeDir: before.homeDir,
+              ownerDeviceStanding: true,
+              devicesReachPairingRoutes: true,
+              // Every credential is current here, so a refusal below is the
+              // caller's standing, never a stale request.
+              isRequestPrincipalCurrent: () => true,
+            });
+            harness.pairing.setOwnerWhileAlone({ aloneSoFar: () => false });
+            ids.Works = (await mint(harness, 'Works')).token.id;
+            const session = (
+              mintKind: 'local-grant' | 'ui-bootstrap',
+              here = true,
+            ) =>
+              harness.pairing.mintDeviceSession({
+                endpoint: 'https://station.example.test',
+                deviceName: 'Station app',
+                ...(here ? { locality: 'home-possession' as const } : {}),
+                mintKind,
+              });
+            const call = (
+              method: 'POST' | 'DELETE',
+              url: string,
+              credential: string,
+              body?: unknown,
+              headers: Record<string, string> = {},
+            ) =>
+              harness.request(
+                url,
+                {
+                  method,
+                  headers: {
+                    Authorization: `Bearer ${credential}`,
+                    ...(body ? { 'Content-Type': 'application/json' } : {}),
+                    ...headers,
+                  },
+                  ...(body ? { body: JSON.stringify(body) } : {}),
+                },
+                LOOPBACK_PEER,
+              );
+            const one = `/api/pairing/people/${encodeURIComponent(OWNER)}/tokens`;
+            /** Every way to settle a token, by one caller. */
+            const attempts = (
+              name: string,
+              credential: string,
+              headers?: Record<string, string>,
+            ) => [
+              () =>
+                call(
+                  'POST',
+                  `${one}/${ids[name]}/keep`,
+                  credential,
+                  undefined,
+                  headers,
+                ),
+              () =>
+                call(
+                  'DELETE',
+                  `${one}/${ids[name]}`,
+                  credential,
+                  undefined,
+                  headers,
+                ),
+            ];
+            return { ada, harness, secrets, ids, session, call, attempts };
+          }
+          type World = Awaited<ReturnType<typeof waitingTokens>>;
+          const refusedEverywhere = async (
+            world: World,
+            credential: string,
+            headers?: Record<string, string>,
+            expected?: typeof operatorRequired | typeof insufficientScope,
+          ) => {
+            for (const attempt of world.attempts(
+              'Backup',
+              credential,
+              headers,
+            )) {
+              const response = await attempt();
+              expect([401, 403]).toContain(response.status);
+              if (expected)
+                expect({
+                  status: response.status,
+                  body: await response.json(),
+                }).toEqual(expected);
+            }
+            expect(world.harness.pairing.tokensWaitingForOwner()).toHaveLength(
+              3,
+            );
+          };
+
+          test('the Station app on this computer keeps one at a time, or revokes one; no address keeps several', async () => {
+            const world = await waitingTokens();
+            const { pairing } = world.harness;
+            const app = world.session('local-grant').credential;
+            const several = await world.call(
+              'POST',
+              '/api/pairing/waiting-tokens/keep',
+              app,
+              { tokenIds: [world.ids.Backup, world.ids.Deploy] },
+            );
+            // Gone: whatever refuses it, nothing is kept.
+            expect([403, 404]).toContain(several.status);
+            expect(pairing.tokensWaitingForOwner()).toHaveLength(3);
+            const [keepOne] = world.attempts('Backup', app);
+            expect((await keepOne!()).status).toBe(200);
+            const [keepNext] = world.attempts('Deploy', app);
+            expect((await keepNext!()).status).toBe(200);
+            const [, revoke] = world.attempts('Old', app);
+            expect((await revoke!()).status).toBe(200);
+            expect(pairing.tokensWaitingForOwner()).toEqual([]);
+            expect(pairing.verifyCredential(world.secrets.Backup!)).toBe(true);
+            expect(pairing.verifyCredential(world.secrets.Deploy!)).toBe(true);
+            expect(pairing.verifyCredential(world.secrets.Old!)).toBe(false);
+          });
+
+          test('a token that doesn’t wait is not touched there', async () => {
+            const world = await waitingTokens();
+            const { pairing } = world.harness;
+            const app = world.session('local-grant').credential;
+            const [keepOne, revoke] = world.attempts('Works', app);
+            expect((await keepOne!()).status).toBe(404);
+            expect((await revoke!()).status).toBe(403);
+            expect(
+              pairing.listPersonalTokens().find(({ name }) => name === 'Works'),
+            ).toMatchObject({
+              id: world.ids.Works,
+              scope: 'orchestration:read',
+            });
+            expect(pairing.tokensWaitingForOwner()).toHaveLength(3);
+          });
+
+          // An agent's shell holds the owner's own credentials; its mark joins
+          // `requestMayBeAnAgent`, which each of these ways asks first.
+          test('no agent answers, not even with the Station app’s session or the operator credential', async () => {
+            const world = await waitingTokens();
+            const marked = {
+              [STATION_CONTROL_ORIGIN_HEADER]:
+                STATION_CONTROL_ORIGIN_AGENT_TOOL,
+            };
+            await refusedEverywhere(
+              world,
+              world.session('local-grant').credential,
+              marked,
+            );
+            await refusedEverywhere(world, MASTER_CREDENTIAL, marked);
+            // The same call without the mark is the owner's.
+            const [keepOne] = world.attempts('Backup', MASTER_CREDENTIAL);
+            expect((await keepOne!()).status).toBe(200);
+          });
+
+          test('no other person answers: not from their device, nor with a token', async () => {
+            const world = await waitingTokens();
+            await refusedEverywhere(world, world.ada.credential);
+            await refusedEverywhere(world, world.secrets.Backup!);
+          });
+
+          test('no other device or browser answers, only the Station app on this computer', async () => {
+            const world = await waitingTokens();
+            await refusedEverywhere(
+              world,
+              world.session('local-grant', false).credential,
+            );
+            await refusedEverywhere(
+              world,
+              world.session('ui-bootstrap').credential,
+            );
+          });
+
+          test.each([
+            ['read only', ['orchestration:read'], insufficientScope],
+            [
+              'no commands',
+              ['orchestration:read', 'orchestration:operate', 'access:manage'],
+              operatorRequired,
+            ],
+          ] as const)(
+            'no app whose access was reduced answers: %s',
+            async (_, scope, expected) => {
+              const world = await waitingTokens();
+              const app = world.session('local-grant');
+              world.harness.pairing.setDeviceScope(app.device.id, [...scope], {
+                kind: 'presented-credential',
+              });
+              await refusedEverywhere(
+                world,
+                app.credential,
+                undefined,
+                expected,
+              );
+            },
+          );
+        });
+
+        test('a Project member counts as another person', async () => {
+          const before = createHarness({ ownerDeviceStanding: true });
+          const tablet = await pairDevice(
+            before,
+            'Shared tablet',
+            undefined,
+            'orchestration:read',
+          );
+          const harness = upgrade(before.homeDir);
+          await migrate(harness, {
+            members: ['human:tailscale-serve:bob@example.test'],
+          });
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === tablet.device.id,
+            )?.ownerConfirmation,
+          ).toBe('unconfirmed');
+        });
+
+        test('on a one-person Station every unbound device stays the operator’s, silently', async () => {
+          const before = createHarness({ ownerDeviceStanding: true });
+          const phone = await pairDevice(
+            before,
+            'Operator phone',
+            undefined,
+            'orchestration:read access:approve',
+          );
+          const harness = upgrade(before.homeDir);
+          await migrate(harness, { members: [LOCAL_OPERATOR_PRINCIPAL_ID] });
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === phone.device.id,
+            )?.ownerConfirmation,
+          ).toBeUndefined();
+          // It approves pairings as before, with no new prompt. RD-1
+          // (inverted, Lane C review): it keeps no host shell for the new
+          // device, which would give that device owner standing, more than
+          // the phone itself holds.
+          const next = await accessRequest(harness, DEVICE_PEER, 'Laptop');
+          const approved = await harness.request(
+            `/api/pairing/requests/${next.requestId}/confirm`,
+            harness.json(
+              { matchNumber: next.matchNumber, scope: 'orchestration:read' },
+              phone.credential,
+            ),
+            LOOPBACK_PEER,
+          );
+          expect(approved.status, await approved.clone().text()).toBe(200);
+          expect(reviewState(before.homeDir).audit).toEqual([
+            expect.objectContaining({
+              deviceId: phone.device.id,
+              action: 'confirmed-single-person',
+            }),
+          ]);
+          // The decision is made once: a later person changes nothing.
+          await migrate(harness, {
+            members: ['human:tailscale-serve:bob@example.test'],
+          });
+          expect(
+            (await devices(harness)).find(
+              (device) => device.id === phone.device.id,
+            )?.ownerConfirmation,
+          ).toBeUndefined();
+        });
+
+        /** A device an older Station bound to a tailnet login (the operator
+         * approving it, as it recorded for every binding). */
+        const bindTailnet = async (
+          harness: ReturnType<typeof createHarness>,
+          login: string,
+          name: string,
+        ) => {
+          const request = await serveRequest(harness, login, name);
+          expect(
+            (
+              await harness.request(
+                `/api/pairing/requests/${request.requestId}/confirm`,
+                harness.json(
+                  {
+                    bindVerifiedIdentity: true,
+                    matchNumber: request.matchNumber,
+                  },
+                  MASTER_CREDENTIAL,
+                ),
+                LOOPBACK_PEER,
+              )
+            ).status,
+          ).toBe(200);
+          return exchangeReceipt(harness, request);
+        };
+        /** What the inbox offers the operator for that login's next device. */
+        const nextChoice = async (
+          harness: ReturnType<typeof createHarness>,
+          login: string,
+        ) => {
+          const next = await serveRequest(harness, login, `${login} laptop`);
+          const inbox = (await (
+            await harness.request(
+              '/api/pairing/requests',
+              { headers: { Authorization: `Bearer ${MASTER_CREDENTIAL}` } },
+              LOOPBACK_PEER,
+            )
+          ).json()) as {
+            requests: Array<{ requestId: string; deviceOwner?: string }>;
+          };
+          return inbox.requests.find(
+            (entry) => entry.requestId === next.requestId,
+          )?.deviceOwner;
+        };
+        /** The operator paired their own phone through a person binding to
+         * their tailnet login, before "This is my device" existed. */
+        const selfBound = async () => {
+          const before = createHarness({ ownerDeviceStanding: true });
+          const own = await serveRequest(
+            before,
+            'owner@example.test',
+            'Owner phone',
+          );
+          expect(
+            (
+              await before.request(
+                `/api/pairing/requests/${own.requestId}/confirm`,
+                before.json(
+                  { bindVerifiedIdentity: true, matchNumber: own.matchNumber },
+                  MASTER_CREDENTIAL,
+                ),
+                LOOPBACK_PEER,
+              )
+            ).status,
+          ).toBe(200);
+          const paired = await exchangeReceipt(before, own);
+          return { before, paired, harness: upgrade(before.homeDir) };
+        };
+
+        test('a self-binding to the host’s own login becomes the operator’s, audited', async () => {
+          const { before, paired, harness } = await selfBound();
+          const result = await migrate(harness, {
+            hostLogin: 'Owner@Example.test',
+          });
+          expect(result).toEqual({ converted: [paired.device.id], review: [] });
+          const device = (await devices(harness)).find(
+            (entry) => entry.id === paired.device.id,
+          );
+          expect(device?.principalBinding).toBeUndefined();
+          expect(device?.ownerConfirmation).toBeUndefined();
+          expect(reviewState(before.homeDir).audit).toEqual([
+            expect.objectContaining({
+              login: 'owner@example.test',
+              action: 'login-is-owners',
+              by: 'startup-migration',
+            }),
+          ]);
+        });
+
+        test('a self-binding the migration cannot prove waits for the operator, and pairing asks unless the host login proves it', async () => {
+          for (const facts of [
+            {},
+            { hostLogin: 'someone-else@example.test' },
+            {
+              hostLogin: 'owner@example.test',
+              members: ['human:tailscale-serve:owner@example.test'],
+            },
+          ]) {
+            const { paired, harness } = await selfBound();
+            expect(await migrate(harness, facts)).toEqual({
+              converted: [],
+              review: [paired.device.id],
+            });
+            const device = (await devices(harness)).find(
+              (entry) => entry.id === paired.device.id,
+            );
+            expect(device?.ownerConfirmation, JSON.stringify(facts)).toBe(
+              'self-binding-review',
+            );
+            expect(device?.principalBinding).toMatchObject({
+              subject: 'owner@example.test',
+            });
+          }
+          // Without the host login proof the
+          // binding may be anyone's, so the next tailnet approval asks.
+          const unproven = await selfBound();
+          await migrate(unproven.harness);
+          expect(
+            (await devices(unproven.harness)).find(
+              (entry) => entry.id === unproven.paired.device.id,
+            )?.ownerHostLogin,
+          ).toBeUndefined();
+          expect(await nextChoice(unproven.harness, 'owner@example.test')).toBe(
+            'ask',
+          );
+          // This computer's own login, held back only by a membership under it:
+          // nobody has said whose it is, so the next device asks too.
+          const proven = await selfBound();
+          await migrate(proven.harness, {
+            hostLogin: 'owner@example.test',
+            members: ['human:tailscale-serve:owner@example.test'],
+          });
+          expect(
+            (await devices(proven.harness)).find(
+              (entry) => entry.id === proven.paired.device.id,
+            )?.ownerHostLogin,
+          ).toBe(true);
+          expect(await nextChoice(proven.harness, 'owner@example.test')).toBe(
+            'ask',
+          );
+        });
+
+        test('a housemate an older Station bound is another person to the pairing inbox, whoever approved it', async () => {
+          // The older Station recorded the operator as the approver of both
+          // bindings: the operator's own phone and a housemate's.
+          const before = createHarness({ ownerDeviceStanding: true });
+          await bindTailnet(before, 'owner@example.test', 'Owner phone');
+          const bob = await bindTailnet(
+            before,
+            'bob@example.test',
+            'Bob phone',
+          );
+          const harness = upgrade(before.homeDir);
+          expect(
+            await migrate(harness, { hostLogin: 'owner@example.test' }),
+          ).toMatchObject({ converted: [] });
+          const listed = (await devices(harness)).find(
+            (entry) => entry.id === bob.device.id,
+          );
+          expect(listed?.ownerConfirmation).toBe('self-binding-review');
+          expect(listed?.ownerHostLogin).toBeUndefined();
+          // Bob's next device is a person's question, not the operator's.
+          expect(await nextChoice(harness, 'bob@example.test')).toBe('ask');
+        });
+
+        test('a later start proves nothing with a login other than the first one read', async () => {
+          // Only a housemate's binding: bob is another person at the first
+          // decision, so his phone waits for the operator's answer.
+          const firstDecision = async (hostLogin: string | undefined) => {
+            const before = createHarness({ ownerDeviceStanding: true });
+            const bob = await bindTailnet(
+              before,
+              'bob@example.test',
+              'Bob phone',
+            );
+            const harness = upgrade(before.homeDir);
+            expect(
+              await migrate(harness, hostLogin ? { hostLogin } : {}),
+            ).toEqual({ converted: [], review: [bob.device.id] });
+            return { bob, harness };
+          };
+          const reviewOf = async (
+            harness: ReturnType<typeof createHarness>,
+            deviceId: string,
+          ) => (await devices(harness)).find((entry) => entry.id === deviceId);
+          // Recorded owner@; tailscaled is later signed in as bob@.
+          const switched = await firstDecision('owner@example.test');
+          expect(switched.harness.pairing.ownLogin()).toBe(
+            'owner@example.test',
+          );
+          expect(
+            await migrate(switched.harness, { hostLogin: 'bob@example.test' }),
+          ).toEqual({ converted: [], review: [switched.bob.device.id] });
+          expect(
+            (await reviewOf(switched.harness, switched.bob.device.id))
+              ?.principalBinding,
+          ).toMatchObject({ subject: 'bob@example.test' });
+          // Tailscale gave no answer at the first start. The first one it gives
+          // counts, while nothing else says that anybody was here.
+          const later = await selfBound();
+          expect(await migrate(later.harness)).toEqual({
+            converted: [],
+            review: [later.paired.device.id],
+          });
+          expect(later.harness.pairing.ownLogin()).toBeUndefined();
+          expect(
+            await migrate(later.harness, { hostLogin: 'owner@example.test' }),
+          ).toEqual({ converted: [later.paired.device.id], review: [] });
+          // The recorded login itself still converts once nothing else holds
+          // it back (here a membership that is gone on the later start).
+          const own = await selfBound();
+          await migrate(own.harness, {
+            hostLogin: 'owner@example.test',
+            members: ['human:tailscale-serve:owner@example.test'],
+          });
+          expect(
+            await migrate(own.harness, { hostLogin: 'owner@example.test' }),
+          ).toEqual({ converted: [own.paired.device.id], review: [] });
+        });
+
+        test('every local account is another person at the startup decision', async () => {
+          const before = createHarness({ ownerDeviceStanding: true });
+          const tablet = await pairDevice(
+            before,
+            'Shared tablet',
+            undefined,
+            'orchestration:read',
+          );
+          const upgraded = upgrade(before.homeDir);
+          await migrate(upgraded, { accounts: 1 });
+          expect(
+            (await devices(upgraded)).find(
+              (entry) => entry.id === tablet.device.id,
+            )?.ownerConfirmation,
+          ).toBe('unconfirmed');
+        });
+
+        /**
+         * Round-4 review: a guest must not be able to opt out of being a
+         * person. A real open invitation (`email: null`) lets anyone sign up
+         * under any email, including the host's own Tailscale login.
+         */
+        test('a guest who signs up under the host login through an open invitation is still another person at startup, and settles nothing', async () => {
+          // The operator's own phone, bound to the host login: the startup
+          // review proves owner@example.test and records it.
+          const own = await selfBound();
+          await migrate(own.harness, { hostLogin: 'owner@example.test' });
+          expect(own.harness.pairing.ownLogin()).toBe('owner@example.test');
+
+          // Project sharing with an open invitation, and the account owner
+          // that checks it, as the runtime composes them.
+          // Inside the harness home, which the suite removes afterwards.
+          const home = join(own.before.homeDir, 'sharing');
+          mkdirSync(home, { recursive: true, mode: 0o700 });
+          const storage = new FileStorageAdapter(home);
+          const projects = new ProjectService(
+            storage,
+            new ProjectManifestStore(home, storage),
+          );
+          const project = await projects.createProject({
+            name: 'Shared',
+            slug: 'shared',
+          });
+          const membership = createProjectMembershipRuntime(
+            home,
+            'environment-local',
+            storage,
+          );
+          const operatorAuthority = {
+            current: async () => ({
+              principal: {
+                id: LOCAL_OPERATOR_PRINCIPAL_ID,
+                kind: 'human' as const,
+                display: 'Operator',
+              },
+              verifiedEmails: [],
+            }),
+            operator: async () => {},
+          };
+          const { scope } = await membership.service.enable(
+            project.slug,
+            project.id,
+            operatorAuthority,
+          );
+          const invitation = await membership.service.invite(
+            scope,
+            {
+              email: null,
+              role: 'viewer',
+              expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+            },
+            operatorAuthority,
+          );
+          const mail: LocalAccountEmail[] = [];
+          const origin = 'https://station.example.test';
+          const provider = await createLocalAccountProvider(
+            {
+              stationId: 'environment-local',
+              publicOrigin: origin,
+              stateDirectory: home,
+              basePath: '/api/account-auth',
+            },
+            'g'.repeat(64),
+            {
+              mayRegister: (value) => membership.service.mayRegister(value),
+              deliver: async (message) => {
+                mail.push(message);
+              },
+            },
+          );
+          const accounts = new DeploymentAuthenticationService(provider);
+          try {
+            const signUp = await accounts.handle(
+              new Request(`${origin}/api/account-auth/sign-up/email`, {
+                method: 'POST',
+                headers: {
+                  Origin: origin,
+                  'Content-Type': 'application/json',
+                  'x-station-invitation': invitation.token,
+                },
+                body: JSON.stringify({
+                  email: 'Owner@Example.TEST',
+                  name: 'Housemate',
+                  password: 'A housemate password 12345',
+                }),
+              }),
+              '/sign-up/email',
+            );
+            expect(signUp.status, await signUp.clone().text()).toBe(200);
+            const [guest] = provider.administration.list();
+            expect(guest).toMatchObject({
+              email: 'owner@example.test',
+              emailVerified: false,
+              disabled: false,
+            });
+
+            // Whoever is here now, as the runtime reads it: this guest is
+            // somebody, verified address or not.
+            const people = {
+              ...NOBODY_ELSE,
+              memberPrincipalIds: () =>
+                membership.service.activeMemberPrincipalIds(),
+              localAccounts: localAccountPeople(
+                () => provider.administration.list(),
+                { includeDisabled: false },
+              ),
+            };
+            const { alone } = ownerWhileAlone({
+              pairing: own.harness.pairing,
+              people,
+            });
+            expect(alone()).toBe(false);
+            expect(
+              (
+                await accounts.handle(
+                  new Request(mail[0]!.url),
+                  '/verify-email',
+                )
+              ).status,
+            ).toBeLessThan(400);
+            expect(provider.administration.list()[0]?.emailVerified).toBe(true);
+            expect(alone()).toBe(false);
+
+            // Startup: the guest is disabled, but their older phone may still
+            // be in the registry, so the one-time decision still counts them.
+            provider.administration.setDisabled(guest!.accountId, true);
+            const before = createHarness({ ownerDeviceStanding: true });
+            const tablet = await pairDevice(
+              before,
+              'Shared tablet',
+              undefined,
+              'orchestration:read',
+            );
+            const upgraded = upgrade(before.homeDir);
+            await settleDeviceOwnersAtStartup({
+              devicePairing: upgraded.pairing,
+              memberPrincipalIds: () =>
+                membership.service.activeMemberPrincipalIds(),
+              groupPrincipalIds: () => [],
+              earlierGuests: () => false,
+              recordedLogins: () => [],
+              localAccountList: () => provider.administration.list(),
+              hostTailnetLogin: async () => 'owner@example.test',
+            });
+            expect(
+              (await devices(upgraded)).find(
+                (entry) => entry.id === tablet.device.id,
+              )?.ownerConfirmation,
+            ).toBe('unconfirmed');
+          } finally {
+            await accounts.close();
+            membership.close();
+          }
+        });
+
+        test('a review that cannot read the Station decides as if another person exists', async () => {
+          // One person, so a review that read its facts would confirm the
+          // device silently; one whose reads fail must not.
+          for (const failure of ['devices', 'reconcile'] as const) {
+            const before = createHarness({ ownerDeviceStanding: true });
+            const tablet = await pairDevice(
+              before,
+              'Shared tablet',
+              undefined,
+              'orchestration:read',
+            );
+            const harness = upgrade(before.homeDir);
+            let failed = false;
+            const devicePairing = new Proxy(harness.pairing, {
+              get(target, key, receiver) {
+                const value = Reflect.get(target, key, receiver);
+                if (typeof value !== 'function') return value;
+                if (
+                  !failed &&
+                  ((failure === 'devices' && key === 'listDevices') ||
+                    (failure === 'reconcile' &&
+                      key === 'reconcileDeviceOwners'))
+                )
+                  return () => {
+                    failed = true;
+                    throw new Error(`${failure} unavailable`);
+                  };
+                return value.bind(target);
+              },
+            });
+            await settleDeviceOwnersAtStartup({
+              devicePairing,
+              memberPrincipalIds: () => [],
+              groupPrincipalIds: () => [],
+              earlierGuests: () => false,
+              recordedLogins: () => [],
+              localAccountList: () => [],
+              hostTailnetLogin: async () => undefined,
+            });
+            expect(failed, failure).toBe(true);
+            expect(
+              (await devices(harness)).find(
+                (entry) => entry.id === tablet.device.id,
+              )?.ownerConfirmation,
+              failure,
+            ).toBe('unconfirmed');
+          }
+        });
+
+        test('the operator answers a self-binding: “This is mine” or keep it as that person', async () => {
+          const mine = await selfBound();
+          await migrate(mine.harness);
+          expect(
+            (
+              await owner(
+                mine.harness,
+                mine.paired.device.id,
+                'mine',
+                MASTER_CREDENTIAL,
+              )
+            ).status,
+          ).toBe(200);
+          expect(
+            (await devices(mine.harness)).find(
+              (entry) => entry.id === mine.paired.device.id,
+            )?.principalBinding,
+          ).toBeUndefined();
+
+          const keep = await selfBound();
+          await migrate(keep.harness);
+          expect(
+            (
+              await owner(
+                keep.harness,
+                keep.paired.device.id,
+                'keep',
+                MASTER_CREDENTIAL,
+              )
+            ).status,
+          ).toBe(200);
+          const kept = (await devices(keep.harness)).find(
+            (entry) => entry.id === keep.paired.device.id,
+          );
+          expect(kept?.principalBinding).toMatchObject({
+            subject: 'owner@example.test',
+          });
+          expect(kept?.ownerConfirmation).toBeUndefined();
+          // The answer can be given again, and the later one counts.
+          expect(
+            (
+              await owner(
+                keep.harness,
+                keep.paired.device.id,
+                'mine',
+                MASTER_CREDENTIAL,
+              )
+            ).status,
+          ).toBe(200);
+          expect(
+            keep.harness.pairing.deviceOwner(keep.paired.device.id)?.kind,
+          ).toBe('operator');
+        });
+      });
     });
 
     test('refuses an identity claim that is not backed by the internal token', async () => {

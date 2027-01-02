@@ -8,7 +8,7 @@
  * real Hono app and a real (temp-file) `EventStore`, never a hand-built
  * `requestAuthority` stub that only encodes the intended behavior.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -17,6 +17,7 @@ import type { TaskRoomContextSnapshot } from '@kontourai/station-contracts/task-
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
+import { removeTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import * as auth from '../../../routes/system/auth.js';
 import { getCachedUser } from '../../../routes/system/auth.js';
 import {
@@ -139,8 +140,7 @@ const shapingAnswer = {
 describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', () => {
   const directories: string[] = [];
   afterEach(() => {
-    for (const directory of directories.splice(0))
-      rmSync(directory, { recursive: true, force: true });
+    removeTempDirs(directories.splice(0));
   });
 
   /**
@@ -208,6 +208,9 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
         // the cutover never fires during these tests.
         legacyAccessRetired: () => false,
         onLegacyAccessRetired: () => () => {},
+        // Device X is one the owner has said is theirs.
+        isOperatorOwnedPrincipalId: (id: string) =>
+          id === 'human:device:device-x',
       },
     });
     const context = deepStub({
@@ -232,6 +235,9 @@ describe('Task-room requestAuthority principal (station#4075 stage 3 slice 1)', 
       orchestrationEventStore: withEventStore ? store : undefined,
       taskGraphService: {
         ...routeTaskGraphStub(),
+        by() {
+          return this;
+        },
         readTaskView: (id: string) =>
           id === taskRecord.id ? taskRecord : null,
         readSessionRelations: (sessionId: string) => ({ sessionId, links: [] }),

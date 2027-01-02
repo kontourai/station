@@ -23,7 +23,12 @@ import {
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 type Account = { ref: string | null; label: string; authState: string };
-type Window = { id: string; label: string; usedPercent: number };
+type Window = {
+  scope?: 'account';
+  id: string;
+  label: string;
+  usedPercent: number;
+};
 
 const state: {
   models: unknown[] | undefined;
@@ -174,6 +179,7 @@ const ok = (windows: Window[]) => ({
 
 const week = (usedPercent: number): Window => ({
   id: 'weekly',
+  scope: 'account',
   label: 'Weekly limit',
   usedPercent,
 });
@@ -320,7 +326,13 @@ describe('Providers: subscriptions', () => {
     signedInClaude();
     state.usage['claude:personal'] = ok([
       week(20),
-      { id: 'five-hour', label: '5-hour limit', usedPercent: 90 },
+      {
+        id: 'five-hour',
+        scope: 'account',
+        label: '5-hour limit',
+        usedPercent: 90,
+      },
+      { id: 'seven_day_sonnet', label: 'Sonnet only', usedPercent: 100 },
     ]);
     state.usage['claude:work'] = ok([week(9)]);
     await renderPage();
@@ -475,6 +487,27 @@ describe('Providers: keys and local models', () => {
     expect(keys.getByText('1 model')).toBeTruthy();
     // No account is invented under a key.
     expect(screen.queryAllByRole('meter')).toHaveLength(0);
+  });
+
+  test('two hubs on one computer are told apart by name and port', async () => {
+    const hub = (id: string, name: string, port: number) =>
+      keyProvider({
+        id,
+        name,
+        config: {
+          baseUrl: `http://localhost:${port}`,
+          apiKeyConfigured: true,
+          isProxy: true,
+        },
+      });
+    state.models = [hub('a', 'Hub', 8317), hub('b', 'Hub 2', 4000)];
+    await renderPage();
+
+    const rowOf = (name: string) =>
+      screen.getByRole('link', { name }).closest('.page-row') as HTMLElement;
+    expect(rowOf('Hub').textContent).toContain('localhost:8317 · 1 key');
+    expect(rowOf('Hub 2').textContent).toContain('localhost:4000 · 1 key');
+    expect(rowOf('Hub 2').querySelector('.hub-icon svg')).toBeTruthy();
   });
 
   test('a provider added as a proxy is tagged Proxy before anything uses it', async () => {

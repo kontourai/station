@@ -15,7 +15,10 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import { STATION_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
-import { environmentId } from '@kontourai/station-contracts/execution-target';
+import {
+  AGENTS_REFRESHING_CODE,
+  environmentId,
+} from '@kontourai/station-contracts/execution-target';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { describe, expect, test, vi } from 'vitest';
@@ -34,6 +37,13 @@ import {
   ForegroundMessageIndeterminateError,
   ForegroundMessageTurnIdentityUnavailableError,
 } from '../execution-target-execution.js';
+import { CATALOG_REFRESHING_REASON } from '../execution-target-resolver.js';
+import {
+  remainingStartMs,
+  START_REMAINING_HEADER,
+  startWaitHeaders,
+  withStartDeadline,
+} from '../start-deadline.js';
 
 function createRepo() {
   const path = mkdtempSync(join(tmpdir(), 'station-execution-worktree-'));
@@ -91,6 +101,217 @@ function dependencies(): ExecutionTargetExecutionDependencies {
 const makeCreateHome = trackTempDirs();
 
 describe('executeForegroundMessage', () => {
+  /**
+   * How long to wait for a question about the Agents. It ends as soon as the
+   * question comes; one second, the default, is too short where a claim is
+   * taken on a slow disk first.
+   */
+  const SOON = { timeout: 10_000 };
+  /** Its Agents are being read again until `done` is called. */
+  function whileAgentsAreReadAgain() {
+    const deps = dependencies();
+    const read = deps.getAgent;
+    let reading = true;
+    const getAgent = vi.fn<typeof read>(async (...asked) =>
+      reading
+        ? {
+            slug: 'station',
+            available: false,
+            unavailableReason: CATALOG_REFRESHING_REASON,
+          }
+        : read(...asked),
+    );
+    return {
+      deps: { ...deps, getAgent },
+      getAgent,
+      done: () => {
+        reading = false;
+      },
+    };
+  }
+  const hello = {
+    target: {
+      environment: { kind: 'current' as const },
+      agent: agentId('station'),
+    },
+    message: 'Hello',
+    clientTurnId: 'first-message',
+    userId: 'person',
+  };
+
+  test.each([
+    ['the first message of a new chat', {}],
+    ['a follow-up', { conversationId: 'conversation:known' }],
+  ])(
+    '%s waits while Station reads its Agents again, and goes out once',
+    async (_which, message) => {
+      const { deps, getAgent, done } = whileAgentsAreReadAgain();
+      const sent = executeForegroundMessage({ ...hello, ...message }, deps);
+      await vi.waitFor(
+        () => expect(getAgent.mock.calls.length).toBeGreaterThan(2),
+        SOON,
+      );
+      expect(deps.readSessionBinding).not.toHaveBeenCalled();
+      expect(deps.startSession).not.toHaveBeenCalled();
+      done();
+      await expect(sent).resolves.toMatchObject({
+        providerTurnId: 'provider-turn-1',
+      });
+      expect(deps.startSession).toHaveBeenCalledTimes(1);
+      expect(deps.sendTurn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('leaving during the first Assistant lookup ends only that start', async () => {
+    const deps = dependencies();
+    const page = new AbortController();
+    let release!: () => void;
+    const lookup = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = deps.getAgent;
+    const getAgent = vi.fn<typeof read>(async (...args) => {
+      await lookup;
+      return read(...args);
+    });
+    const sent = executeForegroundMessage(
+      { ...hello, joinWaitSignal: page.signal },
+      { ...deps, getAgent },
+    );
+    try {
+      await vi.waitFor(() => expect(getAgent).toHaveBeenCalledOnce(), SOON);
+      page.abort(new Error('Page left'));
+      await expect(sent).rejects.toThrow('Page left');
+      expect(deps.readSessionBinding).not.toHaveBeenCalled();
+      expect(deps.startSession).not.toHaveBeenCalled();
+      expect(deps.sendTurn).not.toHaveBeenCalled();
+    } finally {
+      release();
+    }
+    await expect(
+      executeForegroundMessage(hello, { ...deps, getAgent }),
+    ).resolves.toMatchObject({
+      providerTurnId: 'provider-turn-1',
+    });
+    expect(deps.sendTurn).toHaveBeenCalledOnce();
+  });
+
+  test('nothing is sent when its sender goes away during that wait', async () => {
+    const { deps, getAgent, done } = whileAgentsAreReadAgain();
+    const page = new AbortController();
+    const sent = executeForegroundMessage(
+      { ...hello, joinWaitSignal: page.signal },
+      deps,
+    );
+    const refused = expect(sent).rejects.toThrow();
+    await vi.waitFor(() => expect(getAgent).toHaveBeenCalled(), SOON);
+    page.abort();
+    done();
+    await refused;
+    const asked = getAgent.mock.calls.length;
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    expect(getAgent).toHaveBeenCalledTimes(asked);
+    expect(deps.startSession).not.toHaveBeenCalled();
+    expect(deps.sendTurn).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['its page was reloaded', true],
+    ['its page only lost sight of it', false],
+  ])(
+    'the same message sent again goes out once: %s',
+    async (_why, firstLeaves) => {
+      const { deps, getAgent, done } = whileAgentsAreReadAgain();
+      const claims = new CreateRequestClaims(makeCreateHome('agents-read-'));
+      const page = new AbortController();
+      const send = (signal?: AbortSignal) =>
+        runForegroundCreateClaim(
+          claims,
+          { ...hello, ...(signal ? { joinWaitSignal: signal } : {}) },
+          sessionReadAuthorityFromRequest('person', undefined, undefined),
+          { message: hello.message },
+          (input) => executeForegroundMessage(input, deps),
+          async () => false,
+        );
+      const first = send(page.signal).catch((error: unknown) => error);
+      await vi.waitFor(() => expect(getAgent).toHaveBeenCalled(), SOON);
+      if (firstLeaves) page.abort();
+      const second = send();
+      await vi.waitFor(
+        () => expect(getAgent.mock.calls.length).toBeGreaterThan(2),
+        SOON,
+      );
+      done();
+      const sent = await second;
+      expect(sent).toMatchObject({ providerTurnId: 'provider-turn-1' });
+      if (firstLeaves) expect(await first).toBeInstanceOf(Error);
+      else expect(await first).toEqual(sent);
+      expect(deps.startSession).toHaveBeenCalledTimes(1);
+      expect(deps.sendTurn).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test('the wait ends with the reason, before a proxy in between gives up', async () => {
+    const { deps } = whileAgentsAreReadAgain();
+    const now = Date.now;
+    let later = 0;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now() + later);
+    try {
+      const sent = executeForegroundMessage(hello, deps);
+      const refused = expect(sent).rejects.toMatchObject({
+        code: AGENTS_REFRESHING_CODE,
+      });
+      later = 29_000;
+      await refused;
+      expect(deps.sendTurn).not.toHaveBeenCalled();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test('resolving the Agent and starting the Session spend the same allowance as the turn', async () => {
+    const deps = dependencies();
+    let now = Date.now();
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const getAgent = deps.getAgent;
+    deps.getAgent = async (...args) => {
+      now += 16_000;
+      return getAgent(...args);
+    };
+    const waits: number[] = [];
+    deps.startSession = async () => {
+      waits.push(remainingStartMs());
+      now += 7_000;
+      return undefined;
+    };
+    deps.sendTurn = async () => {
+      waits.push(Number(startWaitHeaders()[START_REMAINING_HEADER]));
+      return { turnId: 'sent' };
+    };
+    try {
+      await expect(
+        withStartDeadline(() => executeForegroundMessage(hello, deps), '24000'),
+      ).resolves.toMatchObject({ providerTurnId: 'sent' });
+      expect(waits).toEqual([8_000, 1_000]);
+      expect(remainingStartMs()).toBe(25_000);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  test('any other reason is still told at once', async () => {
+    const { deps, getAgent } = whileAgentsAreReadAgain();
+    getAgent.mockResolvedValue({
+      slug: 'station',
+      available: false,
+      unavailableReason: 'It is turned off.',
+    });
+    await expect(executeForegroundMessage(hello, deps)).rejects.toThrow(
+      'It is turned off.',
+    );
+    expect(getAgent).toHaveBeenCalledTimes(1);
+  });
+
   test.each([
     {
       name: 'missing local allowlist',

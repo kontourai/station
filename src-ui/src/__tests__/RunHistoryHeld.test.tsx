@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * Run history held from an earlier answer, after a refresh that failed and
- * while offline: the runs stay under the one held note ("From {time} ·
- * Refresh", or "Offline · from {time}" with no action). "Couldn't load run
+ * while offline: the runs stay, and one line says how old they are ("As of
+ * {time} · Refresh", or "As of {time}" alone while offline). "Couldn't load run
  * history" and its Retry are for a read with nothing to show.
  *
  * Each case seeds the run history the way an earlier answer would have, then
@@ -103,8 +103,6 @@ beforeEach(() => {
           status,
           headers: { 'Content-Type': 'application/json' },
         });
-      if (url.pathname === '/scheduler/jobs')
-        return json({ success: true, data: [] });
       if (url.pathname === '/api/runs') {
         reads += 1;
         return json({ success: false, error: 'Refresh refused' }, 503);
@@ -164,11 +162,11 @@ for (const [label, ui] of [
         </QueryClientProvider>,
       );
 
-    test('cached runs and a refused refresh read From {time} · Refresh, never "Couldn\'t refresh run history"', async () => {
+    test('cached runs and a refused refresh read As of {time} · Refresh, never "Couldn\'t refresh run history"', async () => {
       seedHeld();
       mount();
       await waitFor(() => expect(notes()).toHaveLength(1));
-      expect(notes()[0].textContent).toMatch(/^From .+·Refresh$/);
+      expect(notes()[0].textContent).toMatch(/^As of .+·Refresh$/);
       expect(
         screen.queryByText(/couldn.t (refresh|load) run history/i),
       ).toBeNull();
@@ -184,12 +182,12 @@ for (const [label, ui] of [
       await waitFor(() => expect(reads).toBeGreaterThan(before));
     });
 
-    test('offline it reads Offline · from {time}, with no Refresh and no Retry', async () => {
+    test('offline it reads As of {time}, with no Refresh and no Retry', async () => {
       seedHeld();
       await act(async () => onlineManager.setOnline(false));
       mount();
       await waitFor(() => expect(notes()).toHaveLength(1));
-      expect(notes()[0].textContent).toMatch(/^Offline · from /);
+      expect(notes()[0].textContent).toMatch(/^As of [^·]+$/);
       expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
       expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
       expect(

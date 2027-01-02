@@ -36,6 +36,7 @@ import {
 import { join } from 'node:path';
 import type {
   ServiceStagePhase,
+  ServiceUpdateAttempt,
   ServiceUpdateIntent,
   ServiceUpdatePhase,
   ServiceUpdateProgress,
@@ -48,6 +49,11 @@ import type {
  */
 export const SERVICE_LAUNCHER_ENV = 'STATION_SERVICE_LAUNCHER';
 export const SERVICE_LAUNCHER_PROTOCOL = 1;
+/**
+ * The record's protocol while a person's choice is applied: every launcher
+ * refuses it (`parseServiceState`), so none restores in between.
+ */
+export const SERVICE_LAUNCHER_SETTLING = 0;
 
 export interface ServiceLauncherContext {
   protocol: typeof SERVICE_LAUNCHER_PROTOCOL;
@@ -174,7 +180,15 @@ export class ServiceUpdateAlreadyRequestedError extends Error {
 export function writeServiceUpdateRequest(
   installRoot: string,
   targetVersion?: string,
-  options: { mode?: ServiceUpdateRequestMode } = {},
+  options: {
+    mode?: ServiceUpdateRequestMode;
+    /**
+     * The request, complete and on the disk, before the service can see it: to
+     * say its id first. It can still fail to be published after this, and a
+     * throw here publishes nothing.
+     */
+    beforePublish?: (request: ServiceUpdateRequest) => void;
+  } = {},
 ): ServiceUpdateRequest {
   if (targetVersion !== undefined && !VERSION.test(targetVersion))
     throw new Error(`Not an exact Station version: ${targetVersion}`);
@@ -194,6 +208,7 @@ export function writeServiceUpdateRequest(
   const temp = temporaryPath(paths.request);
   writeTemporaryFile(temp, `${JSON.stringify(request)}\n`);
   try {
+    options.beforePublish?.(request);
     linkSync(temp, paths.request);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'EEXIST')
@@ -320,6 +335,24 @@ export function serviceVersionIsStaged(
   }
 }
 
+/**
+ * Whether the installed version has `station service recover`. Every version
+ * ships the launcher it installs, and the first launcher that names the
+ * command came with it. An older one's advice is to restart the service,
+ * which puts the earlier data back over the home, so nothing may send a
+ * person to its commands.
+ */
+export function installedVersionCanRecover(installRoot: string): boolean {
+  try {
+    return readFileSync(
+      join(installRoot, 'current', 'bin', 'station-launcher.mjs'),
+      'utf8',
+    ).includes('station service recover');
+  } catch {
+    return false;
+  }
+}
+
 type ReadResult<T> = { kind: 'absent' } | { kind: 'invalid' } | T;
 
 function readJson(path: string): ReadResult<{ kind: 'ok'; value: unknown }> {
@@ -353,6 +386,19 @@ const PHASES: readonly ServiceUpdatePhase[] = [
 
 function isVersion(value: unknown): value is string {
   return typeof value === 'string' && VERSION.test(value);
+}
+
+const RESTORED = ['yes', 'not-needed', 'no'] as const;
+
+/** Those of the record's times that are there and can be read. */
+function times(
+  update: Record<string, unknown>,
+): Pick<ServiceUpdateAttempt, 'startedAt' | 'backedUpAt' | 'trialStartedAt'> {
+  return Object.fromEntries(
+    (['startedAt', 'backedUpAt', 'trialStartedAt'] as const).flatMap((key) =>
+      isTimestamp(update[key]) ? [[key, update[key]]] : [],
+    ),
+  );
 }
 
 function isTimestamp(value: unknown): value is string {
@@ -405,7 +451,12 @@ function launcherUpdateProgress(
   value: unknown,
 ): ServiceUpdateProgress | null | undefined {
   const state = record(value);
-  if (!state || state.protocol !== SERVICE_LAUNCHER_PROTOCOL) return null;
+  if (
+    !state ||
+    (state.protocol !== SERVICE_LAUNCHER_PROTOCOL &&
+      state.protocol !== SERVICE_LAUNCHER_SETTLING)
+  )
+    return null;
   if (!isVersion(state.activeVersion)) return null;
   if (state.update === undefined) return undefined;
   const update = record(state.update);
@@ -426,7 +477,13 @@ function launcherUpdateProgress(
     requestId,
     fromVersion: update.fromVersion,
     targetVersion: update.targetVersion,
+    ...times(update),
+    // Only an update with a start that failed carries it.
+    ...(typeof update.lastStart === 'string' && update.status !== 'committed'
+      ? { lastStart: update.lastStart }
+      : {}),
   };
+  const restored = RESTORED.find((known) => known === update.restored);
   if (update.status === 'pending') {
     if (!PHASES.includes(update.phase as ServiceUpdatePhase)) return null;
     return {
@@ -434,6 +491,9 @@ function launcherUpdateProgress(
       ...base,
       phase: update.phase as ServiceUpdatePhase,
       attempts: update.attempts as number,
+      ...(record(update.at) && typeof record(update.at)?.step === 'string'
+        ? { at: update.at as { step: string } }
+        : {}),
     };
   }
   if (!isTimestamp(update.finishedAt)) return null;
@@ -449,6 +509,7 @@ function launcherUpdateProgress(
       state: 'needs-operator',
       ...base,
       reason: update.reason,
+      ...(restored ? { restored } : {}),
       restoreAttempts: update.restoreAttempts as number,
       finishedAt: update.finishedAt,
     };
@@ -461,6 +522,7 @@ function launcherUpdateProgress(
       state: update.status,
       ...base,
       reason: update.reason,
+      ...(restored ? { restored } : {}),
       finishedAt: update.finishedAt,
     };
   return null;

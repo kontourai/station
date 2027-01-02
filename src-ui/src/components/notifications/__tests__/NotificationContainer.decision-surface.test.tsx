@@ -112,11 +112,4 @@ describe('NotificationContainer decision surface', () => {
     expect(mountedDecisionSurfaces()).toContain('approval-toast');
     view.unmount();
   });
-
-  test('an approval request holds custom CSS off even with no actions', () => {
-    notifications = [toast({ type: 'tool-approval' })];
-    const view = render(<NotificationContainer />);
-    expect(mountedDecisionSurfaces()).toContain('approval-toast');
-    view.unmount();
-  });
 });

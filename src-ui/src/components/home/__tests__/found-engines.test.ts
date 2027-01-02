@@ -4,11 +4,11 @@ import type {
   Prerequisite,
 } from '@kontourai/station-contracts/tool';
 import { describe, expect, test } from 'vitest';
+import { weeklyAllowanceLeft } from '../../../lib/accountAllowance';
 import {
   buildFoundEngines,
   engineSignInVerified,
   foundEnginesLede,
-  weeklyAllowanceLeft,
 } from '../found-engines';
 
 function prerequisite(
@@ -443,18 +443,50 @@ describe('foundEnginesLede', () => {
 });
 
 describe('weeklyAllowanceLeft', () => {
-  test('reads the week-long window and rounds what is left', () => {
+  test('keeps the week-long window’s remaining balance for the meter', () => {
     expect(
       weeklyAllowanceLeft([
-        { usedPercent: 10, durationSeconds: 18_000 },
-        { usedPercent: 37.6, durationSeconds: 604_800 },
+        {
+          id: 'primary',
+          scope: 'account',
+          usedPercent: 10,
+          durationSeconds: 18_000,
+        },
+        {
+          id: 'secondary',
+          scope: 'account',
+          usedPercent: 37.6,
+          durationSeconds: 604_800,
+        },
       ]),
-    ).toBe(62);
+    ).toBeCloseTo(62.4);
+  });
+
+  test('uses the account week even when a model limit has a duration and the account does not', () => {
+    const model = {
+      id: 'seven_day_sonnet',
+      durationSeconds: 604_800,
+      usedPercent: 70,
+    };
+    expect(weeklyAllowanceLeft([model])).toBeUndefined();
+    expect(
+      weeklyAllowanceLeft([
+        model,
+        { id: 'seven-day', scope: 'account', usedPercent: 100 },
+      ]),
+    ).toBe(0);
   });
 
   test('claims no number when the provider reported no weekly window', () => {
     expect(
-      weeklyAllowanceLeft([{ usedPercent: 10, durationSeconds: 18_000 }]),
+      weeklyAllowanceLeft([
+        {
+          id: 'primary',
+          scope: 'account',
+          usedPercent: 10,
+          durationSeconds: 18_000,
+        },
+      ]),
     ).toBeUndefined();
     expect(weeklyAllowanceLeft([])).toBeUndefined();
   });

@@ -6,14 +6,19 @@ import { nextTabIndex } from '../../utils/tab-navigation';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { usePaneHeadSlots } from '../../workspace-panes/PaneHeadSlots';
 import { ACPChatPanel } from '../acp-connections/ACPChatPanel';
+import { Button } from '../Button';
+import { IconButton } from '../IconButton';
 import {
   AgentGlyph,
   ArrowDownGlyph,
   ArrowUpGlyph,
+  CloseGlyph,
   MessageGlyph,
   PlayGlyph,
+  PlusGlyph,
 } from '../icons/Glyph';
 import { StatusChip } from '../StatusChip';
+import { Empty } from '../state';
 import { TerminalPanel } from './TerminalPanel';
 import type { TerminalTab } from './types';
 
@@ -67,6 +72,9 @@ export function CodingTerminalPanel({
   onTerminalOpened,
   projectSlug,
   projectId,
+  bindingKey = 'project',
+  stripAction,
+  place,
   workingDir,
   emptyStatus,
 }: {
@@ -104,6 +112,11 @@ export function CodingTerminalPanel({
   projectSlug: string;
   /** Absent while the Project is loading; terminals wait for it. */
   projectId?: string;
+  /** The server scope these tabs run in. */
+  bindingKey?: string;
+  stripAction?: ReactNode;
+  /** A line between the strip and the shell. */
+  place?: ReactNode;
   workingDir: string;
   /** Shown instead of the empty state while there are no tabs to show. */
   emptyStatus?: ReactNode;
@@ -237,26 +250,25 @@ export function CodingTerminalPanel({
                 disabled={isClosing}
                 onClick={() => onCloseTab(tab.id)}
               >
-                ×
+                <CloseGlyph />
               </button>
             </div>
           );
         })}
       </div>
-      {headSlots && tabs.length === 0 ? null : (
-        // In a host's head with no terminal yet, the empty state's own
-        // "New Terminal" says it; a second "+" would say it twice. Outside
-        // the scrolling strip, so it stays in reach with many tabs.
-        <button
-          type="button"
+      {tabs.length === 0 ? null : (
+        // With no terminal yet, the empty state's own "New terminal" says
+        // it; a second "+" would say it twice. Outside the scrolling strip,
+        // so it stays in reach with many tabs.
+        <IconButton
           className="coding-layout__terminal-tab-add"
           onClick={onOpenNewTerminal}
-          title="New terminal"
           aria-label="New terminal"
         >
-          +
-        </button>
+          <PlusGlyph />
+        </IconButton>
       )}
+      {stripAction}
       {presentation === 'layout' && (
         <button
           type="button"
@@ -306,6 +318,7 @@ export function CodingTerminalPanel({
           ? createPortal(bar, headSlots.leading)
           : null
         : bar}
+      {place}
       {notice ? (
         <div className="coding-layout__terminal-close-error" role="alert">
           <span>{notice}</span>
@@ -335,13 +348,10 @@ export function CodingTerminalPanel({
           emptyStatus
         ) : tabs.length === 0 ? (
           <div className="coding-layout__terminal-empty">
-            <div className="coding-layout__terminal-empty-content">
-              <span className="coding-layout__terminal-empty-icon">{'>_'}</span>
-              <p>No active terminals</p>
-              <button type="button" onClick={onOpenNewTerminal}>
-                + New Terminal
-              </button>
-            </div>
+            <Empty
+              label="No terminals open"
+              action={<Button onClick={onOpenNewTerminal}>New terminal</Button>}
+            />
           </div>
         ) : (
           tabs.map((tab) => (
@@ -365,9 +375,7 @@ export function CodingTerminalPanel({
                 <TerminalPanel
                   projectSlug={projectSlug}
                   workingDir={workingDir}
-                  target={
-                    projectId ? { projectId, bindingKey: 'project' } : undefined
-                  }
+                  target={projectId ? { projectId, bindingKey } : undefined}
                   viewKey={tab.id}
                   terminalId={tab.terminalId}
                   {...(tab.type === 'script' && {

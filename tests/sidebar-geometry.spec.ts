@@ -1,6 +1,7 @@
 import type { ProjectChatDefaultsView } from '@kontourai/station-contracts/project-chat-defaults';
 import { expect, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { openProjectForFirstTime } from './helpers/open-project';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 
 // Browser geometry and keyboard proof for the Quiet tree workspace map.
@@ -45,11 +46,11 @@ async function seedManyLayouts(page: Page) {
 
 async function openDevProject(page: Page) {
   await seedManyLayouts(page);
-  await page.goto('/projects/dev');
   const views = page.getByRole('toolbar', {
     name: 'Dev views in sidebar',
     exact: true,
   });
+  await openProjectForFirstTime('/projects/dev', views);
   await expect(views).toHaveAttribute('aria-orientation', 'vertical');
   // Overview precedes configured views. A retained Coding layout stays out of navigation.
   const buttons = views.getByRole('button');

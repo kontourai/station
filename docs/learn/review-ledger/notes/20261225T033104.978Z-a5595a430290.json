@@ -1,0 +1,29 @@
+{
+  "revision": "eaaf52e801d61a302b4e703dd425ed49af63321e",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the changed section against fresh-home-walkthrough.yml, usability-feedback.mjs (interfaceTestsCheck) and RELEASE_PREVIEWS in tests/live/helpers/station-instance.mjs.","inputs":["docs/guides/testing.md","package.json#/scripts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more. No statement on this page names it.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more. No statement on this page names it.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only the script sweep:src-ui was removed; nothing calls it any more. No statement on this page names it.","inputs":["package.json"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Only the section on the nightly walkthrough's report changed. This page links to the guide or names other parts of it.","inputs":["docs/guides/testing.md"]}
+  ]
+}

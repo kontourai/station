@@ -1,8 +1,9 @@
 # Pull request guides
 
-A guide is an AI-written reading tour of a pull request, shared by everyone
-using the same Station server. It explains the change in stops, with code
-excerpts, files, questions, and occasional **Look closely** decisions.
+A guide is an AI-written reading tour of a pull request. On a personal
+Station, you need the Station owner's access to open pull requests and
+their guides. Each guide explains the change in stops, with code excerpts,
+files, questions, and occasional **Look closely** decisions.
 
 In **Settings → Agent runs**, enable **Review guides** and choose a **Review
 guide model**. An empty model uses the server's structure model. The configured
@@ -24,8 +25,14 @@ the diff for approval or merge. **Checks** has its own tab. **Head review**
 has one when Pull request agent feedback and Pull request head review are
 on. An older server may load all sections together.
 
-In Coding, open **Diff → Pull requests**. On GitHub, Station can show the
-last Open list while it asks for a fresh one. The list names the repository and
+If a comment, approval or merge is refused, choose **Refresh review** beside
+the reason. Refresh keeps your draft without repeating the action. Check the
+revision before trying again. If Station lost the acknowledgement, use
+**Refresh** and check the discussion or merge status before choosing
+**Review again** to avoid a duplicate.
+
+In a Project, open **Changes**, then choose **Pull requests**. On GitHub,
+Station can show the last Open list while it asks for a fresh one. The list names the repository and
 shows when the saved rows were read. With the **Pull request workspace**
 preview enabled, use **Load more** to read the next page. A background refresh
 keeps loaded pages for the same repository.

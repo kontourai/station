@@ -10,6 +10,7 @@ import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import org.json.JSONObject
@@ -25,6 +26,22 @@ class StationAndroidInsetsBridge(private val webView: WebView, private val activ
 
   @JavascriptInterface
   fun networkCost(): String = networkCostSnapshot
+
+  /**
+   * Dark or light status- and navigation-bar icons, for the theme the page
+   * resolved. `enableEdgeToEdge()` picks them once, from the system at
+   * launch: a theme change in Station, or the system's own while the app
+   * runs (the manifest keeps `uiMode`, so the activity is not recreated),
+   * left dark icons on a dark page. Appearance only.
+   */
+  @JavascriptInterface
+  fun setLightSystemBars(light: Boolean) {
+    activity.runOnUiThread {
+      val controller = WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+      controller.isAppearanceLightStatusBars = light
+      controller.isAppearanceLightNavigationBars = light
+    }
+  }
 
   private fun observeNetwork() {
     val manager = activity.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager

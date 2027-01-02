@@ -1,0 +1,9 @@
+{
+  "revision": "c28d6279c99e16de52cb331185cfc3f88f08e6e2",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the connection coverage and daily-driver selection. All five affected Chromium cases passed locally, including offline and restored inbox controls, saved provider checks and the engine readiness failure with and without a Station notice. The timed reconnect probe, boot identity and original-document checks did not change. Fixture responses do not measure live engine access.","inputs":["tests/connect-reconnect-banner.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the connection coverage and daily-driver selection. All five affected Chromium cases passed locally, including offline and restored inbox controls, saved provider checks and the engine readiness failure with and without a Station notice. The timed reconnect probe, boot identity and original-document checks did not change. Fixture responses do not measure live engine access.","inputs":["tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

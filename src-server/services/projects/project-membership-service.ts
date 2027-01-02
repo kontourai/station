@@ -10,11 +10,13 @@ import type {
 import {
   FileStorageConflictError,
   FileStorageNotFoundError,
+  ProjectNotFoundError,
 } from '../../domain/project-file-transactions.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
 import { assertSafeLayoutPathSegment } from '../../domain/storage-adapter.js';
 import type { ProjectManifestStore } from './project-manifest-store.js';
+import type { ChannelHead } from './project-member-joins.js';
 import {
   ProjectMembershipRefusal,
   ProjectMembershipStore,
@@ -60,19 +62,48 @@ export interface ProjectMembershipChange {
   readonly revision: number;
 }
 
+/** Somebody came in with an invitation. */
+export interface ProjectMemberJoined {
+  readonly scope: ProjectMembershipScope;
+  readonly projectName: string;
+  readonly member: PrincipalRef;
+  readonly invitedBy: PrincipalRef;
+  readonly invitationId: string;
+  readonly ownerIds: readonly string[];
+}
+
 /** Couples membership transactions to the selected Project's current incarnation. */
 export class ProjectMembershipService {
   private readonly listeners = new Set<
     (change: ProjectMembershipChange) => void
+  >();
+  private readonly joinListeners = new Set<
+    (joined: ProjectMemberJoined) => void
   >();
 
   constructor(
     private readonly stationId: string,
     private readonly storage: IStorageAdapter,
     private readonly manifests: Pick<ProjectManifestStore, 'readRecord'> &
-      Partial<Pick<ProjectManifestStore, 'ensureProjectManifest'>>,
+      Partial<Pick<ProjectManifestStore, 'completeProjectManifest'>>,
     private readonly members: ProjectMembershipStore,
   ) {}
+
+  private channelHeads: (
+    scope: ProjectMembershipScope,
+  ) => readonly ChannelHead[] | undefined = () => undefined;
+
+  /** The channels live in a store of their own, opened after this one. */
+  readChannelsFrom(heads: (scope: ProjectMembershipScope) => ChannelHead[]) {
+    this.channelHeads = (scope) => {
+      try {
+        return heads(scope);
+      } catch {
+        // Joining doesn't wait for the channels; the time is recorded alone.
+        return undefined;
+      }
+    };
+  }
 
   isSharedForCatalogue(slug: string): boolean {
     return this.members.isSharedSlug(slug);
@@ -81,6 +112,11 @@ export class ProjectMembershipService {
   subscribe(listener: (change: ProjectMembershipChange) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  subscribeJoined(listener: (joined: ProjectMemberJoined) => void): () => void {
+    this.joinListeners.add(listener);
+    return () => this.joinListeners.delete(listener);
   }
 
   private emitChange(projectId: string, principalId: string, revision: number) {
@@ -92,6 +128,36 @@ export class ProjectMembershipService {
         /* A listener cannot undo a committed mutation. */
       }
     }
+  }
+
+  /** Everybody who ever was a member, for cleaning up after a deletion. */
+  everMembers(localProjectId: string): string[] {
+    return this.members.everMembers(localProjectId);
+  }
+
+  /**
+   * Forgets who could see a Project that is gone. The last step of a deletion:
+   * what comes before it still needs to know the members. Safe to run again.
+   *
+   * It refuses while that Project exists, whoever asks: this would take away
+   * everybody's access to a living one.
+   */
+  deleteProject(localProjectId: string): boolean {
+    // By id among all of them, since a slug can be used again. A Project whose
+    // record can't be read makes this throw: unreadable is not gone.
+    if (this.storage.listProjects().some(({ id }) => id === localProjectId))
+      throw new ProjectMembershipRefusal('conflict');
+    const people = this.members.everMembers(localProjectId);
+    const complete = this.members.deleteProject(localProjectId);
+    // Whoever is still connected is asked again, and finds nothing.
+    for (const principalId of people)
+      this.emitChange(localProjectId, principalId, Number.MAX_SAFE_INTEGER);
+    return complete;
+  }
+
+  /** For the question before Delete, which only the operator is asked. */
+  countMembers(localProjectId: string, ownerId: string): number {
+    return this.members.countMembers(localProjectId, ownerId);
   }
 
   async enable(
@@ -132,20 +198,18 @@ export class ProjectMembershipService {
     expectedActorId: string,
     authority: ProjectMembershipAuthority,
     operation: (scope: ProjectMembershipScope) => Promise<T>,
+    /** `view` only for an operation that decides its own authority (#6397). */
+    action: 'manage-members' | 'view' = 'manage-members',
   ): Promise<T> {
     const actor = await authority.current();
     if (actor.principal.id !== expectedActorId)
       throw new ProjectMembershipRefusal('forbidden');
-    const scope = this.members.scopeForMember(
-      slug,
-      actor.principal,
-      'manage-members',
-    );
+    const scope = this.members.scopeForMember(slug, actor.principal, action);
     if (scope.localProjectId !== expectedProjectId)
       throw new ProjectMembershipRefusal('conflict');
     return this.withProject(slug, scope, async () => {
       const current = await this.currentActor(authority, expectedActorId);
-      this.members.require(scope, current.principal, 'manage-members');
+      this.members.require(scope, current.principal, action);
       return operation(scope);
     });
   }
@@ -222,7 +286,12 @@ export class ProjectMembershipService {
         });
         admitted.push(scope);
       } catch (error) {
-        if (!(error instanceof ProjectMembershipRefusal)) throw error;
+        // A Project deleted just now can still have its members on record.
+        if (
+          !(error instanceof ProjectMembershipRefusal) &&
+          !(error instanceof ProjectNotFoundError)
+        )
+          throw error;
       }
     }
     const final = await this.currentActor(authority, actor.principal.id);
@@ -303,9 +372,24 @@ export class ProjectMembershipService {
     return owner && reviewer ? { owner, reviewer } : undefined;
   }
 
+  /** See the store. */
+  everShared(isOwner: (principalId: string) => boolean): boolean {
+    return this.members.everShared(isOwner);
+  }
+
+  /** RD-2 startup migration only; see the store. */
+  activeMemberPrincipalIds(): string[] {
+    return this.members.activeMemberPrincipalIds();
+  }
+
   /** Only inside an operation the caller was admitted to on this exact scope. */
   viewingMembers(scope: ProjectMembershipScope) {
     return this.members.viewingMembers(scope);
+  }
+
+  /** Discloses names: only for a caller admitted to administer the Project. */
+  peopleHolding(localProjectId: string, action: ProjectMemberAction) {
+    return this.members.peopleHolding(localProjectId, action);
   }
 
   /** Only for attribution after the caller has authorized this exact scope. */
@@ -314,6 +398,14 @@ export class ProjectMembershipService {
     principalId: string,
   ): string | undefined {
     return this.members.memberDisplayName(scope, principalId);
+  }
+
+  /** The name of somebody who is in the Project now, not of who has left. */
+  activeMemberName(
+    scope: ProjectMembershipScope,
+    principalId: string,
+  ): string | undefined {
+    return this.members.activeMemberName(scope, principalId);
   }
 
   async requireProjectRead(
@@ -364,7 +456,10 @@ export class ProjectMembershipService {
     });
   }
 
-  /** Re-authorize a delayed response or stream item, without retaining a lease. */
+  /**
+   * Re-authorize a delayed response or stream item, without retaining a lease.
+   * Throws when access could not be checked, which is not a refusal.
+   */
   async currentActionAdmission(
     scope: ProjectMembershipScope,
     action: ProjectMemberAction,
@@ -383,7 +478,11 @@ export class ProjectMembershipService {
       );
       return true;
     } catch (error) {
-      if (error instanceof ProjectMembershipRefusal) return false;
+      if (
+        error instanceof ProjectMembershipRefusal &&
+        error.code !== 'unavailable'
+      )
+        return false;
       throw error;
     }
   }
@@ -442,20 +541,39 @@ export class ProjectMembershipService {
     )
       throw new ProjectMembershipRefusal('invitation_invalid');
     const scope = this.members.invitationScope(token);
-    return this.withProject(scope.localProjectSlug, scope, async () => {
-      const actor = await this.currentActor(authority, initial.principal.id);
-      const accepted = this.members.accept(
-        token,
-        actor.principal,
-        actor.verifiedEmails,
-      );
-      this.emitChange(
-        scope.localProjectId,
-        actor.principal.id,
-        accepted.revision,
-      );
-      return accepted.scope;
-    });
+    return this.withProject(
+      scope.localProjectSlug,
+      scope,
+      async (_scope, projectName) => {
+        const actor = await this.currentActor(authority, initial.principal.id);
+        const accepted = this.members.accept(
+          token,
+          actor.principal,
+          actor.verifiedEmails,
+          this.channelHeads(scope),
+        );
+        this.emitChange(
+          scope.localProjectId,
+          actor.principal.id,
+          accepted.revision,
+        );
+        for (const listener of [...this.joinListeners]) {
+          try {
+            listener({
+              scope: accepted.scope,
+              projectName,
+              member: actor.principal,
+              invitedBy: accepted.invitation.invitedBy,
+              invitationId: accepted.invitation.id,
+              ownerIds: accepted.ownerIds,
+            });
+          } catch {
+            /* A listener cannot undo a committed entry. */
+          }
+        }
+        return accepted.scope;
+      },
+    );
   }
 
   async previewInvitation(token: string): Promise<ProjectInvitationPreview> {
@@ -484,6 +602,7 @@ export class ProjectMembershipService {
     change: {
       role: Exclude<ProjectMemberRole, 'owner'>;
       status: 'active' | 'revoked';
+      cancelInvitations?: boolean;
     },
     authority: ProjectMembershipAuthority,
     intent?: ProjectMembershipMutationIntent,
@@ -501,6 +620,7 @@ export class ProjectMembershipService {
           targetId,
           revision,
           capturedChange,
+          this.channelHeads(capturedScope),
         );
         this.emitChange(capturedScope.localProjectId, targetId, revision + 1);
         return { changed: true as const };
@@ -676,9 +796,12 @@ export class ProjectMembershipService {
         if (!manifest && prepare) {
           await prepare(project.id);
           const prepared =
-            await this.manifests.ensureProjectManifest?.(project);
+            await this.manifests.completeProjectManifest?.(project);
           if (!prepared || prepared.outcome === 'unavailable')
-            throw new ProjectMembershipRefusal('unavailable');
+            throw new ProjectMembershipRefusal(
+              'unavailable',
+              prepared?.obstacle,
+            );
           manifest = this.manifests.readRecord(slug);
         }
         if (!manifest) throw new ProjectMembershipRefusal('conflict');

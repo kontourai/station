@@ -3,6 +3,7 @@ import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
+import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { replacePluginProviders } from '../../../providers/registries/registry.js';
 import { createConsentApp } from '../../../runtime/consent/consent-listener.js';
 import { ConsentChannelService } from '../../../services/consent/consent-channel.js';
@@ -86,11 +87,18 @@ test('trusted approval retains an independent content lease through a real delay
   );
   let updating: Promise<void> | undefined;
   try {
-    const opening = await app.request('/host-approvals', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', host: 'localhost:3141' },
-      body: JSON.stringify({ pluginName, permissions: ['providers.register'] }),
-    });
+    // Opening a trusted approval is the operator's.
+    const opening = await withOperatorPrincipal(app).request(
+      '/host-approvals',
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', host: 'localhost:3141' },
+        body: JSON.stringify({
+          pluginName,
+          permissions: ['providers.register'],
+        }),
+      },
+    );
     const opened = (await opening.json()) as { approval: { id: string } };
     expect(opening.status, JSON.stringify(opened)).toBe(200);
     const review = await consent.request(`/consent/${opened.approval.id}`, {
@@ -153,11 +161,15 @@ test('trusted approval retains an independent content lease through a real delay
     await vi.waitFor(() => expect(probe.observed).toHaveLength(1));
     // The public revoke joins the retained reconciliation chain, so teardown
     // waits for that original background work, not just its bounded response.
-    const revoked = await app.request(`/${pluginName}/grant`, {
-      method: 'DELETE',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ permissions: ['providers.register'] }),
-    });
+    // Withdrawing is the operator's: this call carries the operator credential.
+    const revoked = await withOperatorPrincipal(app).request(
+      `/${pluginName}/grant`,
+      {
+        method: 'DELETE',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ permissions: ['providers.register'] }),
+      },
+    );
     expect(revoked.status).toBe(200);
     expect({ updateWaited, executed: probe.observed }).toEqual({
       updateWaited: true,

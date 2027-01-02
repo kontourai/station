@@ -48,7 +48,6 @@ import { primeNativeNotifications } from '../platform/native/notify';
 import { isPinnedConnection } from '../platform/native/pinnedConnection';
 import {
   nativeProfileBootstrapRecoveryError,
-  nativeProfileRepository,
   usePlatformProfile,
 } from '../platform/PlatformProfileContext';
 import {
@@ -106,6 +105,7 @@ export function pairingAppChannel(
  * app shell from here (archive#2773).
  */
 const loadPendingPairingReconciler = () => import('./PendingPairingReconciler');
+const loadPinnedReconnectBanner = () => import('./PinnedReconnectBanner');
 const loadBundledServiceBanner = () => import('./BundledServiceBanner');
 
 export function OnboardingGate({ children }: { children: ReactNode }) {
@@ -294,7 +294,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       return;
     }
     reportedBootstrapRecoveryError.current = bootstrapRecoveryError;
-    showToast(bootstrapRecoveryError);
+    showToast(bootstrapRecoveryError, { tone: 'error' });
   }, [bootstrapRecoveryError, profile.isDesktop, profile.isMobile, showToast]);
 
   const restartNoticeId = useRef<string | null>(null);
@@ -316,7 +316,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           "Couldn't restart the local Station. Check the connection, then try again.",
         tone: 'error',
         duration: 0,
-        recallText: 'The local Station could not restart.',
         actions: [
           {
             label: 'Retry',
@@ -349,7 +348,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       // without one, retain the normal visible toast for malformed launch,
       // listener, and initialization failures.
       if (showModalRef.current) setPairingLinkError(message);
-      else showToast(message);
+      else showToast(message, { tone: 'error' });
     },
     [showToast],
   );
@@ -568,44 +567,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // archive#3297: one line, with the remedy behind the banner's disclosure —
   // the same policy ConnectionBannerSource follows. This is the banner a phone
   // actually meets for a stale credential, and it was three lines of prose.
-  // #6019: a Station on this computer reached through the pinned listener is
-  // not re-paired. The shell reconnects it on the person's click, and asks
-  // natively before trusting a changed identity; nothing reconnects on its own.
-  const pinnedLocal = profile.isDesktop && isPinnedConnection(activeConnection);
-  const pinnedConnectionId = pinnedLocal ? activeConnection?.id : undefined;
-  const [pinnedReconnecting, setPinnedReconnecting] = useState(false);
-  const pinnedReconnectInFlight = useRef(false);
-  const reconnectPinned = useCallback(async () => {
-    // One reconnect at a time: a second click joins nothing and starts nothing.
-    if (!pinnedConnectionId || pinnedReconnectInFlight.current) return;
-    pinnedReconnectInFlight.current = true;
-    setPinnedReconnecting(true);
-    try {
-      // Loaded on the click, so Home's startup does not carry it.
-      const { reconnectPinnedStation } = await import(
-        '../platform/native/pinnedReconnect'
-      );
-      const outcome = await reconnectPinnedStation(pinnedConnectionId);
-      if (outcome === 'reconnected') await nativeProfileRepository().refresh();
-    } catch (reason) {
-      showToast(
-        typeof reason === 'string'
-          ? reason
-          : 'Station could not reconnect. Try again.',
-      );
-    } finally {
-      pinnedReconnectInFlight.current = false;
-      setPinnedReconnecting(false);
-    }
-  }, [pinnedConnectionId, showToast]);
-  const credentialMessage = pinnedLocal
-    ? `This app’s access to ${serverLabel} was removed.`
-    : credentialFailure
-      ? credentialFailure.summary
-      : `Request access to reconnect to ${serverLabel}.`;
-  const credentialDetail = pinnedLocal
-    ? 'Reconnect to give this app access again. If the Station’s identity changed, Station asks you to confirm first.'
-    : credentialFailure?.action;
+  const credentialMessage = credentialFailure
+    ? credentialFailure.summary
+    : `Request access to reconnect to ${serverLabel}.`;
+  const credentialDetail = credentialFailure?.action;
   // A live approval request is the current credential recovery, so do not
   // stack an instruction to begin pairing again underneath it. A terminal
   // pairing failure is the same thing one step later — it carries its own
@@ -613,7 +578,16 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const showCredentialChrome =
     credentialRequired && !pendingApproval && !pairingFailure;
 
+  // A host-enrolled Station needs a native reconnect, never another pairing.
+  const pinnedConnectionId =
+    showCredentialChrome &&
+    profile.isDesktop &&
+    isPinnedConnection(activeConnection)
+      ? activeConnection?.id
+      : undefined;
+
   useEffect(() => {
+    if (pinnedConnectionId) return;
     if (showCredentialChrome) {
       bannerStore.present({
         id: BANNER_IDS.credential,
@@ -623,23 +597,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
         message: credentialMessage,
         detail: credentialDetail,
         dismissible: false,
-        actions: pinnedConnectionId
-          ? [
-              {
-                label: pinnedReconnecting ? 'Reconnecting…' : 'Reconnect',
-                closesDetails: true,
-                onClick: () => void reconnectPinned(),
-                variant: 'secondary',
-              },
-            ]
-          : [
-              {
-                label: 'Request access',
-                closesDetails: true,
-                onClick: () => setConnectionModalMode('request-access'),
-                variant: 'secondary',
-              },
-            ],
+        actions: [
+          {
+            label: 'Request access',
+            closesDetails: true,
+            onClick: () => setConnectionModalMode('request-access'),
+            variant: 'secondary',
+          },
+        ],
       });
     } else {
       bannerStore.dismiss(BANNER_IDS.credential);
@@ -650,12 +615,10 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     };
   }, [
     showCredentialChrome,
+    pinnedConnectionId,
     credentialMessage,
     credentialDetail,
     connectionEvidence,
-    pinnedConnectionId,
-    pinnedReconnecting,
-    reconnectPinned,
     setConnectionModalMode,
   ]);
 
@@ -702,10 +665,21 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // local, cached, settings, or connection-management affordances.
   return (
     <>
+      {pinnedConnectionId && (
+        <LazyBoundary
+          load={loadPinnedReconnectBanner}
+          quiet
+          componentProps={{
+            connectionId: pinnedConnectionId,
+            serverLabel,
+            connectionEvidence,
+          }}
+        />
+      )}
       {profile.isDesktop && (
         <LazyBoundary
           load={loadDesktopConnectionStartup}
-          pending={null}
+          quiet
           componentProps={{
             requested: setupRequested,
             covered:
@@ -719,7 +693,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {profile.supervisesBundledServer && !setup && (
         <LazyBoundary
           load={loadBundledServiceBanner}
-          pending={null}
+          quiet
           componentProps={{
             status: bundledStatus,
             onRestart: handleRestartBundledServer,
@@ -730,7 +704,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       {effectivePendingExchange && (
         <LazyBoundary
           load={loadPendingPairingReconciler}
-          pending={null}
+          quiet
           componentProps={{
             pending: effectivePendingExchange,
             onCompleted: () => {
@@ -825,7 +799,14 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
               awaitApproval(pending);
             },
           }}
-          pending={null}
+          opens={
+            stationSetupOpen
+              ? {
+                  title: 'Connect a Station',
+                  closeLabel: 'Close Station setup',
+                }
+              : null
+          }
         />
       ) : null}
       {showModal && !focusedPairingChangedStation && (

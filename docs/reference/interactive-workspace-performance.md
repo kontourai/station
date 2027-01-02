@@ -116,7 +116,7 @@ route returns a content-free typed receipt with server ingress and acceptance
 epochs. The local-input fixture consumes marks emitted at the actual Task input
 handler and its revision/text-bound React layout commit, then waits for the real
 parsed worktree-diff surface layout commit. Remote-apply uses the same product
-input/commit marks, visible Plan → Edit brief → keyboard input, the real
+input/commit marks, visible Plan → Edit plan → keyboard input, the real
 autosave and opaque server plan/batch, and the server receipt; browser fetch invocation or RTT is never labeled server
 ingress. Missing or cross-epoch receipts make only that fixture
 `NOT_VERIFIED`. The bridge returns raw marks only; the adapter passes the

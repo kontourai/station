@@ -3,7 +3,14 @@
   display: grid;
   gap: var(--k-space-4);
 }
+/* Unavailable, but still focusable: a disabled button would drop focus. */
+.project-sources__refresh[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
 /* The panel's prose is body type, not the page's inherited size. */
+.project-sources > p,
+.project-sources__diagnostics,
 .project-sources__form {
   font-size: var(--st-body);
 }
@@ -140,6 +147,9 @@
   cursor: pointer;
   min-height: 44px;
   align-content: center;
+  /* Review checkout scrolls this summary to the scroller's top and focuses
+     it; the margin keeps it and its focus ring clear of that edge. */
+  scroll-margin-block-start: var(--k-space-3);
 }
 .project-sources__diagnostics summary:focus-visible {
   outline: 2px solid var(--k-focus);
@@ -149,6 +159,22 @@
 .project-sources__group {
   padding-block: var(--k-space-4);
   border-top: 1px solid var(--k-line);
+  font-size: var(--st-body);
+}
+/* The card's header already draws the line above its first part. */
+.project-sources > .project-sources__group:first-child {
+  padding-block-start: 0;
+  border-top: 0;
+}
+/* A part's name is as large as any group heading in a card, never larger than
+   the card's title; a name inside a part is body size. */
+.project-sources :is(h3, h4) {
+  margin: 0;
+  font-size: var(--st-heading);
+  font-weight: var(--st-w-strong);
+}
+.project-sources h4 {
+  font-size: var(--st-body);
 }
 .project-sources__group > summary {
   min-height: 44px;
@@ -211,6 +237,13 @@
 .project-repositories__details dd {
   margin: 0 0 var(--k-space-2);
   overflow-wrap: anywhere;
+}
+.project-repositories__access dd > .inline-link {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: var(--touch-target-min, auto);
+  min-block-size: var(--touch-target-min, auto);
+  vertical-align: middle;
 }
 
 .project-repositories__identity {

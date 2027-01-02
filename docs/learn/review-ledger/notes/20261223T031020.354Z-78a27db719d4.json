@@ -1,0 +1,7 @@
+{
+  "revision": "82bdbc5bdb04b4092a9bd3fae78fdfc7c75721f2",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"Completed plan. The channel port guide it cites gained only a pointer to the Nightly channel decision; the Windows installer behaviour it records is unchanged.","inputs":["docs/plans/2675-slice-w-install-ps1.md","docs/guides/release-channel-ports.md"]}
+  ]
+}

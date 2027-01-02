@@ -107,7 +107,7 @@ function clip(id: string, title: string): Walkthrough {
 }
 
 function setup(
-  replied = false,
+  history: boolean | Parameters<typeof thread>[2] = false,
   sessionUrls = ['https://example.test/preview'],
   clips?: Record<string, Walkthrough[]>,
   strict = false,
@@ -139,7 +139,11 @@ function setup(
     thread(
       'one',
       1,
-      replied ? ['comment', 'sent', 'agent-reply'] : ['comment'],
+      typeof history === 'object'
+        ? history
+        : history
+          ? ['comment', 'sent', 'agent-reply']
+          : ['comment'],
     ),
   ];
   const writes: Array<{ path: string; body: Record<string, unknown> }> = [];
@@ -537,6 +541,26 @@ test('renders summary identities and delivery previews, expands history on deman
     'disabled',
     true,
   );
+});
+
+test('opens a resolved thread in one press, and still folds it on Collapse', async () => {
+  setup(['comment', 'sent', 'agent-reply', 'resolved']);
+  fireEvent.click(await screen.findByRole('button', { name: 'Resolved 1' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Expand thread 1' }),
+  );
+  await screen.findByRole('button', { name: 'Write reply to thread 1' });
+  expect(
+    screen.getByText(
+      'Keeps every exact tie, drops float error. Added a property test.',
+    ),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Thread 1 actions' }));
+  fireEvent.click(await screen.findByRole('menuitem', { name: 'Collapse' }));
+  await screen.findByRole('button', { name: 'Expand resolved thread 1' });
+  expect(
+    screen.queryByRole('button', { name: 'Write reply to thread 1' }),
+  ).toBeNull();
 });
 
 test('keeps a saved reply behind expansion until full thread detail is loaded', async () => {
@@ -1052,4 +1076,140 @@ test('Inbox focuses only the requested open review version without writing to it
   );
   expect(screen.queryByText(/That review thread changed/)).toBeNull();
   expect(writes).toEqual([]);
+});
+
+const missingScreen = 'Capture a Browser Screen to add region comments.';
+const openScreens = () =>
+  act(() =>
+    navigationStore.navigate(window.location.pathname, {
+      taskView: 'review',
+      reviewKind: 'capture',
+      reviewItem: null,
+    }),
+  );
+
+/** Answers matching reads in turn; `undefined` passes one to the fixture. */
+function answerReads(
+  path: string,
+  ...answers: (Promise<Response | undefined> | Response | undefined)[]
+) {
+  const fixture = globalThis.fetch;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn<typeof fetch>(async (input, init) => {
+      const matches =
+        init?.method !== 'POST' &&
+        new URL(String(input)).pathname.includes(path);
+      const answer = matches ? await answers.shift() : undefined;
+      return answer ?? fixture(input, init);
+    }),
+  );
+}
+const refusedRead = () =>
+  new Response(JSON.stringify({ success: false, error: 'Unavailable' }), {
+    status: 503,
+  });
+function heldRead() {
+  let release = () => {};
+  const read = new Promise<undefined>((resolve) => {
+    release = () => resolve(undefined);
+  });
+  return { read, release };
+}
+
+test('a saved Screen loads, fails with Retry and recovers without reading as missing', async () => {
+  vi.stubGlobal(
+    'URL',
+    class extends URL {
+      static createObjectURL = () => 'blob:review-screen';
+      static revokeObjectURL = () => {};
+    },
+  );
+  setup();
+  const held = heldRead();
+  answerReads('/items/capture/', held.read.then(refusedRead));
+  fireEvent.click(await screen.findByRole('button', { name: 'Capture' }));
+  await screen.findByRole('option', { name: 'example.test · /preview' });
+  fireEvent.click(screen.getByRole('button', { name: 'Capture Screen' }));
+  await screen.findByRole('button', { name: 'Screen' });
+  expect(await screen.findByLabelText('Loading Review')).toBeTruthy();
+  expect(screen.queryByText(missingScreen)).toBeNull();
+
+  held.release();
+  const retry = await screen.findByRole('button', { name: 'Retry item' });
+  expect(screen.getByRole('alert').textContent).toContain(
+    "Couldn't load this item.",
+  );
+  expect(screen.queryByText(missingScreen)).toBeNull();
+
+  fireEvent.click(retry);
+  expect(
+    await screen.findByRole('button', { name: 'Place region pin' }),
+  ).toBeTruthy();
+});
+
+test('the first capture never reads as missing while the list catches up', async () => {
+  setup();
+  openScreens();
+  await screen.findByText(missingScreen);
+  fireEvent.click(screen.getByRole('button', { name: 'Capture' }));
+  await screen.findByRole('option', { name: 'example.test · /preview' });
+  const list = heldRead();
+  answerReads('/tasks/task-1/review', list.read);
+  fireEvent.click(screen.getByRole('button', { name: 'Capture Screen' }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('dialog', { name: 'Capture a Screen' }),
+    ).toBeNull(),
+  );
+  expect(screen.getByLabelText('Loading Review')).toBeTruthy();
+  expect(screen.queryByText(missingScreen)).toBeNull();
+
+  list.release();
+  expect(await screen.findByRole('button', { name: 'Screen' })).toBeTruthy();
+  await waitFor(() =>
+    expect(screen.queryByLabelText('Loading Review')).toBeNull(),
+  );
+  expect(screen.queryByText(missingScreen)).toBeNull();
+});
+
+test('a Review that has not loaded claims no missing Screen or empty threads', async () => {
+  const { client } = setup();
+  await screen.findByRole('button', { name: 'Expand thread 1' });
+  openScreens();
+  await screen.findByText(missingScreen);
+  const held = heldRead();
+  answerReads('/tasks/task-1/review', held.read.then(refusedRead));
+  act(() => void client.resetQueries());
+
+  expect(await screen.findByLabelText('Loading Review')).toBeTruthy();
+  expect(screen.getByLabelText('Loading comments')).toBeTruthy();
+  const claims = [
+    missingScreen,
+    'No open threads',
+    'This item is unavailable.',
+  ];
+  for (const claim of claims) expect(screen.queryByText(claim)).toBeNull();
+
+  held.release();
+  const retry = await screen.findByRole('button', { name: 'Retry Review' });
+  for (const claim of claims) expect(screen.queryByText(claim)).toBeNull();
+  expect(screen.queryByLabelText('Loading Review')).toBeNull();
+
+  fireEvent.click(retry);
+  expect(await screen.findByText(missingScreen)).toBeTruthy();
+});
+
+test('the capture picker asks for a session only when every read found none', async () => {
+  setup(false, []);
+  answerReads('/device-capture-sessions', refusedRead());
+  fireEvent.click(screen.getByRole('button', { name: 'Capture' }));
+  const alert = await screen.findByRole('alert');
+  expect(alert.textContent).toContain("Couldn't load some capture sessions.");
+  const openFirst = /^Open a Browser or Device session/;
+  expect(screen.queryByText(openFirst)).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh sessions' }));
+  expect(await screen.findByText(openFirst)).toBeTruthy();
+  expect(screen.queryByRole('alert')).toBeNull();
 });

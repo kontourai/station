@@ -154,7 +154,7 @@ test.each([
   ['desktop', { width: 1280, height: 800 }],
   ['phone-width', { width: 390, height: 844 }],
 ] as const)(
-  'linked pull request facts preserve inbox row height at %s',
+  'a linked pull request joins the row’s facts and moves nothing above them at %s',
   async (size, viewport) => {
     const { browser, page, errors } = await scrollBrowserFixture(
       linkedPullRequestFixture,
@@ -170,15 +170,16 @@ test.each([
       mkdirSync(out, { recursive: true });
       const row = page.getByTestId('inbox-row');
       const chip = row.getByRole('button', {
-        name: 'Open pull request #5582 · Failing',
+        name: /^Open pull request #5582/,
       });
       await row.waitFor();
       await page.evaluate(() => document.fonts.ready.then(() => undefined));
       expect(await chip.count()).toBe(0);
-      const before = await row.evaluate(
-        (element) => element.getBoundingClientRect().height,
-      );
-      expect(before).toBeGreaterThan(0);
+      const nameTop = () =>
+        row
+          .locator('.inbox-row__title')
+          .evaluate((element) => element.getBoundingClientRect().top);
+      const before = await nameTop();
 
       await page.evaluate(() =>
         (
@@ -194,9 +195,7 @@ test.each([
           { cause: error },
         );
       });
-      expect(
-        await row.evaluate((element) => element.getBoundingClientRect().height),
-      ).toBe(before);
+      expect(await nameTop()).toBe(before);
 
       for (const theme of ['light', 'dark']) {
         await page.evaluate((value) => {

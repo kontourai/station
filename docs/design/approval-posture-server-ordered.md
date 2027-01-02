@@ -501,8 +501,8 @@ A session spawned before this change has nothing recorded.
   - The operator grants it once per device: when approving a pairing
     request that asked for it (the Station app asks for it; only the operator
     credential, the desktop's local grant, the host browser session or one of
-    the owner's own devices with owner-device standing may keep it, and **Limit access**
-    leaves it out), in the device access editor (**Paired devices** → the
+    the owner's own devices with owner-device standing may keep it, and it stays
+    off unless they tick it under **Change**), in the device access editor (**Paired devices** → the
     device → **Change access** → "Skip approval prompts"), or on the Station
     host with `station environment access scope <device> --add
     approval:full-access` (#1796).
@@ -1268,6 +1268,8 @@ A `spawn-wrapper` `os-profile` provider for Claude only. Mechanism `seatbelt`.
   non-empty `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or
   `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) in its environment,
   or an OAuth credential file in its Station-owned configuration directory.
+  For a selected credential profile only a value in the connection's own
+  environment counts, not one Station inherited from its shell.
   That directory is always under `<home>/confined-homes`, which no
   unconfined spawn uses, so a `settings.json` hook planted there never runs
   in an operator's unconfined session: `confined-homes/claude` by default,
@@ -1473,10 +1475,16 @@ allowlist and credential check as for Seatbelt (`claude-seatbelt.ts`).
     shadowed only on the way to a hidden path. Each entry mounted back costs
     three bubblewrap arguments (it accepts at most 9,000) and setup time
     that grows faster than the count (measured in review: 1,000 entries
-    1.5 s, 2,000 entries 6 s, against the probe's 8 s), so more than 1,000
-    entries across the shadows is refused by name: "too many entries to
-    shadow: N (at most 1000); <directory> holds M". The mechanism is then
-    reported unavailable, and a requiring start is refused.
+    1.5 s, 2,000 entries 6 s, against the probe's 8 s), so at most 1,000
+    entries across the shadows come back. Folders and links always do.
+    Single files fill what is left, those in or behind a dot first, because
+    tools read them; the others stay out, which is stricter and never
+    looser. The start's confinement record holds how many (`leftOutFiles`).
+    Only more than 1,000 folders and links are refused by name: "too many
+    folders and links to shadow: N (at most 1000); <directory> holds M". The
+    mechanism is then reported unavailable, and a requiring start is refused.
+    A probe that runs out of time is tried once more, and asked again five
+    minutes later: a busy host is not a host without a sandbox.
   - Station's installs re-opened read-only, then the write grants bound
     writable. Each shadow is made read-only last.
   - The workspace's `.git` read-only whenever it exists, even when its

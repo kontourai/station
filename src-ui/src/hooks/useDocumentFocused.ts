@@ -1,3 +1,4 @@
+import { noopSubscribe } from '@kontourai/station-sdk';
 import { useSyncExternalStore } from 'react';
 
 /**
@@ -20,10 +21,13 @@ function subscribe(onChange: () => void): () => void {
   };
 }
 
-export function useDocumentFocused(): boolean {
+const unfocused = () => false;
+
+/** Disabled readers return false without listening for document events. */
+export function useDocumentFocused(enabled = true): boolean {
   return useSyncExternalStore(
-    subscribe,
-    () => isDocumentFocused(),
-    () => false,
+    enabled ? subscribe : noopSubscribe,
+    enabled ? isDocumentFocused : unfocused,
+    unfocused,
   );
 }

@@ -225,16 +225,20 @@ test.describe('MCP UI layout tabs', () => {
 
     await page.goto('/projects/mcp-proof/layouts/mixed');
 
-    await expect(page.getByRole('button', { name: 'Overview' })).toBeVisible({
-      timeout: FIRST_RENDER_TIMEOUT_MS,
+    const layout = page.getByRole('main');
+    const overview = layout.getByRole('button', {
+      name: 'Overview',
+      exact: true,
     });
-    await expect(page.getByRole('button', { name: 'Tool UI' })).toBeVisible();
+    const tool = layout.getByRole('button', { name: 'Tool UI', exact: true });
+    await expect(overview).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    await expect(tool).toBeVisible();
     await expect(page.getByText('Mixed MCP Layout')).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Open Chat', exact: true }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'Tool UI' }).click();
+    await tool.click();
 
     await expect(page.getByText('MCP UI resource missing')).toBeVisible();
     await expect(
@@ -254,7 +258,7 @@ test.describe('MCP UI layout tabs', () => {
       details.getByText('Tool: visual-tool', { exact: true }),
     ).toBeVisible();
 
-    await page.getByRole('button', { name: 'Overview' }).click();
+    await overview.click();
     await expect(
       page.getByRole('button', { name: 'Open Chat', exact: true }),
     ).toBeVisible();

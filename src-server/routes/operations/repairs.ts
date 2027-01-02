@@ -1,8 +1,12 @@
 import { AUTOMATION_RULE_MODES } from '@kontourai/station-contracts/automation';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
-import type { IsolatedRepairController } from '../../services/automation/repair-controller.js';
+import {
+  type IsolatedRepairController,
+  RepairsUnavailableHereError,
+} from '../../services/automation/repair-controller.js';
 import type { RepairOperator } from '../../services/automation/repair-store.js';
 import { automationPollSourceSchema } from './automations.js';
 
@@ -82,7 +86,9 @@ export function createIsolatedRepairRoutes(options: {
         error:
           error instanceof z.ZodError
             ? 'Invalid isolated repair request'
-            : 'Isolated repair operation refused or unavailable',
+            : error instanceof RepairsUnavailableHereError
+              ? DOCKER_REPAIRS_ON_WINDOWS
+              : 'Isolated repair operation refused or unavailable',
       },
       error instanceof z.ZodError ? 400 : 409,
     ),
@@ -218,7 +224,7 @@ export function createIsolatedRepairRoutes(options: {
       })
       .strict()
       .parse(await body(c.req.raw));
-    await options.controller!.store.setEnabled(
+    await options.controller!.setProfileEnabled(
       id.parse(c.req.param('id')),
       input.expectedRevision,
       input.enabled,

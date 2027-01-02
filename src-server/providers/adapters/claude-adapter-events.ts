@@ -7,6 +7,7 @@ import type {
   TerminalReason,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { ChatAttachmentInput } from '@kontourai/station-contracts/chat-attachment';
+import { isReportableChildWorkModelId } from '@kontourai/station-contracts/child-work';
 import {
   CLAUDE_ARTIFACT_TOOL_NAME,
   parseClaudeArtifactPublish,
@@ -15,6 +16,7 @@ import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/conne
 import { sanitizeUntrustedDisplayText } from '@kontourai/station-contracts/orchestration';
 import {
   ENGINE_SESSION_BINDING_DEAD_CODE,
+  ENGINE_SIGN_IN_REQUIRED_CODE,
   ENGINE_TURN_FAILED_CODE,
   NATIVE_RESUME_IDENTITY_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
@@ -23,6 +25,7 @@ import type {
   ProviderRuntimeErrorEvent,
   ToolOutputReceipt,
 } from '@kontourai/station-contracts/runtime-events';
+import { CLAUDE_FILE_EDIT_TOOLS } from '@kontourai/station-shared/tool-request-preview';
 import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import type { ProviderSession } from '../adapter-shape.js';
 import { reportedModelMetadata } from '../llm/effective-model-metadata.js';
@@ -64,6 +67,7 @@ import {
   observeClaudeEmptyResult,
   observeClaudeInit,
   observeClaudeReplyFrame,
+  observeClaudeToolRoundBoundary,
   readClaudeCommandLifecycle,
   resolveClaudeResultTarget,
   settleClaudeResultTarget,
@@ -71,6 +75,7 @@ import {
 import {
   type ClaudeUsageLimitState,
   observeClaudeRateLimit,
+  takeClaudeSignInRefusal,
   takeClaudeUsageLimitDetails,
 } from './claude-usage-limit.js';
 import {
@@ -82,6 +87,13 @@ import {
   withParagraphBreak,
 } from './paragraph-boundary.js';
 import { UNRESOLVED_TOOL_OUTPUT } from './unresolved-tool-output.js';
+
+/**
+ * Claude Code names no kind for a call, but these built-in tools only ever
+ * write files. Its other tools stay without one: a command may write too.
+ */
+const claudeToolKind = (toolName: string) =>
+  CLAUDE_FILE_EDIT_TOOLS.has(toolName) ? { toolKind: 'edit' as const } : {};
 
 /** A token figure is only usable when it is a finite, non-negative count. */
 function tokenCount(value: unknown): number | undefined {
@@ -722,6 +734,10 @@ export function mapClaudeSdkMessage({
     }
     const toolCallId = message.tool_use_id ?? message.task_id;
     const toolName = claudeTaskToolName(message);
+    if (message.is_backgrounded === true)
+      markClaudeToolCallBackgrounded(record, toolCallId);
+    const startedCall = record.activeToolCalls?.get(toolCallId);
+    if (startedCall) startedCall.registeredAsTask = true;
     if (!record.activeTasks) {
       record.activeTasks = new Map();
     }
@@ -790,6 +806,8 @@ export function mapClaudeSdkMessage({
     }
     const tracked = record.activeTasks?.get(message.task_id);
     if (!tracked) return;
+    if (message.patch?.is_backgrounded === true)
+      markClaudeToolCallBackgrounded(record, tracked.toolCallId);
     if (terminal) {
       settleClaudeTask({
         provider,
@@ -1012,6 +1030,7 @@ export function mapClaudeSdkMessage({
       return;
     }
     const usageLimit = takeClaudeUsageLimitDetails(record, message);
+    const signInRefused = takeClaudeSignInRefusal(record, message);
     const resultTurn =
       target.kind === 'turn' && target.turn.kind !== 'untracked'
         ? target.turn
@@ -1113,7 +1132,9 @@ export function mapClaudeSdkMessage({
             ? 'quota_exhausted'
             : outcome === 'binding-dead'
               ? 'session_gone'
-              : 'provider_error',
+              : signInRefused
+                ? 'auth'
+                : 'provider_error',
           'failed',
           usageLimit?.resetAt,
         ),
@@ -1121,7 +1142,9 @@ export function mapClaudeSdkMessage({
         code:
           outcome === 'binding-dead'
             ? ENGINE_SESSION_BINDING_DEAD_CODE
-            : ENGINE_TURN_FAILED_CODE,
+            : signInRefused
+              ? ENGINE_SIGN_IN_REQUIRED_CODE
+              : ENGINE_TURN_FAILED_CODE,
         retriable: false,
         message: proxyVersionFailure
           ? CLAUDE_PROXY_VERSION_FAILURE
@@ -1295,6 +1318,11 @@ export function mapClaudeSdkMessage({
       return;
     if (message.parent_tool_use_id === null && message.error === 'rate_limit')
       record.usageLimitReply = true;
+    if (
+      message.parent_tool_use_id === null &&
+      message.error === 'authentication_failed'
+    )
+      record.signInReply = true;
     // #2324: before the model capture below — a frame that starts a turn
     // resets the previous turn's reported model.
     if (message.parent_tool_use_id === null) {
@@ -1311,7 +1339,8 @@ export function mapClaudeSdkMessage({
     if (
       message.parent_tool_use_id === null &&
       typeof message.message?.model === 'string' &&
-      message.message.model.trim()
+      // `<synthetic>` text (an API error, a usage limit) names no model.
+      isReportableChildWorkModelId(message.message.model)
     ) {
       record.lastReportedModel = message.message.model.trim();
     }
@@ -1343,6 +1372,11 @@ export function mapClaudeSdkMessage({
       record.activeToolCalls.set(toolUse.id, {
         toolName: toolUse.name,
         turnId: record.activeTurnId,
+        startedAtMs: Date.now(),
+        ...((toolUse.input as { run_in_background?: unknown } | undefined)
+          ?.run_in_background === true
+          ? { backgrounded: true as const }
+          : {}),
       });
       publish({
         eventId: crypto.randomUUID(),
@@ -1354,6 +1388,7 @@ export function mapClaudeSdkMessage({
         method: 'tool.started',
         toolCallId: toolUse.id,
         toolName: toolUse.name,
+        ...claudeToolKind(toolUse.name),
         ...toolTitles.get(toolUse.id),
         arguments: toolUse.input,
       });
@@ -1412,6 +1447,11 @@ export function mapClaudeSdkMessage({
       const toolName = entry.toolName;
       if (tracked) {
         record.activeToolCalls?.delete(toolCallId);
+        // Parallel calls report one by one; the round ends with the last.
+        const roundOpen = [...(record.activeToolCalls?.values() ?? [])].some(
+          (call) => call.turnId === tracked.turnId && !call.backgrounded,
+        );
+        if (!roundOpen) observeClaudeToolRoundBoundary(record, tracked.turnId);
       } else {
         record.settledToolCalls?.delete(toolCallId);
         logInfo?.('Claude tool result arrived after the session-end settle', {
@@ -1460,6 +1500,7 @@ export function mapClaudeSdkMessage({
         method: 'tool.completed',
         toolCallId,
         toolName,
+        ...claudeToolKind(toolName),
         status: toolResult.is_error === true ? 'error' : 'success',
         output: withImageOmissions(
           summarizeClaudeToolResult(toolResult.content),
@@ -1488,9 +1529,23 @@ export function mapClaudeSdkMessage({
   }
 }
 
+/** #6859: the call no longer blocks its turn, so a steer need not move it. */
+function markClaudeToolCallBackgrounded(
+  record: ClaudeMessageState,
+  toolCallId: string | undefined,
+): void {
+  const call = toolCallId && record.activeToolCalls?.get(toolCallId);
+  if (call) call.backgrounded = true;
+}
+
 interface ClaudeActiveToolCall {
   toolName: string;
   turnId?: string;
+  /** #6859: when the call was seen, and whether it blocks its turn. */
+  startedAtMs?: number;
+  backgrounded?: true;
+  /** Claude registered it as a task, so it can be moved now. */
+  registeredAsTask?: true;
   /**
    * station#1558 (fix round, H1): a terminal `tool.completed` has already
    * been published for this call id by a path that does NOT remove the entry

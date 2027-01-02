@@ -9,6 +9,10 @@ import {
 } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
+import {
+  backgroundPaint,
+  contrastRatio,
+} from '../../../tests/helpers/color-contrast';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
@@ -23,6 +27,7 @@ const fixture = `
   import {useListRefresh} from './src-ui/src/components/refresh/ListRefresh';
   import {deviceSettingsStore} from './src-ui/src/lib/device-settings-store';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {KeyboardShortcutsProvider} from './src-ui/src/contexts/KeyboardShortcutsContext';
   import {ToastProvider} from './src-ui/src/contexts/ToastContext';
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
   const items = [
@@ -58,10 +63,10 @@ const fixture = `
     const props = { agents:[{slug:'codex',name:'Codex',engineId:'codex'},{slug:'claude',name:'Claude',engineId:'claude'}], projectIconBySlug:new Map([['station',${JSON.stringify(projectArtwork)}]]), activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>window.opens++, onOpenConversation:()=>{window.opens++;return true}, onOpenSession:()=>window.opens++, onCloseChat:()=>window.closes++ };
     root = createRoot(document.getElementById('root'));
     // Dismissal Undo is a toast action (#4377), so the host renders toasts.
-    root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
+    root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><KeyboardShortcutsProvider><ToastProvider>
       <NotificationContainer/>
-      <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}>{mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} maxWidth={340} onOpenHistory={()=>{}} /></div>}</ChatWorkspacePreviewContext.Provider>
-    </ToastProvider></NavigationProvider></QueryClientProvider>);
+      <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:preview}}>{mobile ? <RefreshableInbox {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} /> : <div style={{width:340}}><ChatDockInboxPanel {...props} items={items} maxWidth={340} /></div>}</ChatWorkspacePreviewContext.Provider>
+    </ToastProvider></KeyboardShortcutsProvider></NavigationProvider></QueryClientProvider>);
   };
 `;
 
@@ -353,6 +358,56 @@ test('Inbox pulls and its menu join one refresh while keeping rows usable', asyn
   }
 }, 30_000);
 
+test('a phone hold selects just that chat even after other chats were selected', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(
+    fixture,
+    [scopeStub],
+    { hasTouch: true, isMobile: true },
+  );
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    await mount(page, true);
+    const cdp = await page.context().newCDPSession(page);
+    const first = chatRow(page);
+    const second = chatRow(page, /\bPlan the next release\b/);
+    const hold = async (row: Locator, other: Locator) => {
+      const box = await row.boundingBox();
+      if (!box) throw new Error('Inbox row did not render');
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }],
+      });
+      try {
+        await expectBrowser(row).toHaveAttribute('aria-pressed', 'true');
+        await expectBrowser(other).toHaveAttribute('aria-pressed', 'false');
+      } finally {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      }
+      await expectBrowser(
+        page.getByText('1 selected', { exact: true }),
+      ).toBeVisible();
+    };
+    await hold(first, second);
+    await hold(second, first);
+    await first.tap();
+    await expectBrowser(
+      page.getByText('2 selected', { exact: true }),
+    ).toBeVisible();
+    await hold(first, second);
+    await expectBrowser(first).toHaveAttribute('aria-pressed', 'true');
+    await expectBrowser(second).toHaveAttribute('aria-pressed', 'false');
+    expect(await page.evaluate(() => Reflect.get(window, 'opens'))).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 30_000);
+
 test('cold Inbox swipes and popovers retain actions without opening or stopping a conversation', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(fixture, [
     scopeStub,
@@ -516,7 +571,10 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await swipe(cdp, page, -90);
     expect(await page.locator('.inbox-row__swipe-actions').count()).toBe(0);
     await chatRow(page).click({ button: 'right' });
-    await page.getByRole('button', { name: 'Details', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'More for selected conversations' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
     const detailsPanel = page.getByRole('dialog', {
       name: 'Details for Review the inbox',
     });
@@ -541,7 +599,10 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await page.getByRole('searchbox').fill('Review the inbox');
     await page.getByRole('region', { name: /Marked done/ }).waitFor();
     await chatRow(page).click({ button: 'right' });
-    await page.getByRole('button', { name: 'Details', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'More for selected conversations' })
+      .click();
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click();
     await page.getByRole('button', { name: 'Reopen', exact: true }).click();
     await chatRow(page).waitFor();
 
@@ -556,10 +617,35 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
           document.documentElement.dataset.theme = theme;
         }, theme);
         await mount(page, true, mobile);
+        // The desktop list's low rows name no engine.
         await page
-          .locator('[data-testid="identity-marks"] svg')
+          .locator(
+            mobile ? '[data-testid="identity-marks"] svg' : '.inbox-row__open',
+          )
           .first()
           .waitFor();
+        if (mobile) {
+          const idle = chatRow(page, /\bPlan the next release\b/);
+          await expectBrowser(idle).toHaveAccessibleName(/\bIdle\b/);
+          const status = idle.getByTestId('inbox-row-status');
+          await expectBrowser(status).toHaveCSS('clip-path', 'inset(50%)');
+          await expectBrowser(status.locator('[data-kind="idle"]')).toHaveCount(
+            1,
+          );
+          const time = idle.locator('.inbox-row__time');
+          await expectBrowser(time).toBeVisible();
+          expect(await contrastRatio(time)).toBeGreaterThanOrEqual(4.5);
+          const panel = page.getByRole('region', {
+            name: 'Chats',
+            exact: true,
+          });
+          expect(await backgroundPaint(idle)).toEqual(
+            await backgroundPaint(panel),
+          );
+          expect(
+            await contrastRatio(idle.locator('.inbox-row__title-text')),
+          ).toBeGreaterThanOrEqual(4.5);
+        }
         await page.screenshot({
           path: resolve(artifacts, `inbox-${width}-${theme}.png`),
           fullPage: true,
@@ -612,6 +698,52 @@ test('cold Inbox swipes and popovers retain actions without opening or stopping 
     await browser.close();
   }
 }, 90_000);
+
+// Somebody presses "Open chat" in the Inbox and the list opens where the pointer
+// rests: the row's card must not cover the chat they came for.
+test('a list that opens under a resting mouse shows no card until the mouse moves', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture, [
+    scopeStub,
+  ]);
+  try {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await mount(page, true, false);
+    const card = page.getByTestId('inbox-row-hover-card');
+    await chatRow(page).hover();
+    await card.waitFor();
+
+    // A press, and a new list opens under the mouse where it is. Chromium
+    // finds the mouse in it by its own next look at what stands there, so the
+    // list opens again until it has; the mouse never moves.
+    await chatRow(page).click();
+    await mount(page, true, false);
+    await expect
+      .poll(
+        () =>
+          page.evaluate(() => {
+            const root = document.getElementById('root')!;
+            const row = () => document.querySelector('.inbox-row:hover');
+            if (!row()) {
+              root.style.display = 'none';
+              void root.offsetHeight;
+              root.style.display = '';
+            }
+            return row() !== null;
+          }),
+        { timeout: 10_000, interval: 250 },
+      )
+      .toBe(true);
+    await page.waitForTimeout(800);
+    expect(await card.count()).toBe(0);
+
+    const box = (await chatRow(page).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2 + 4, box.y + box.height / 2);
+    await card.waitFor();
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);
 
 test('draft discard offers a reachable Undo without overflow in touch rows and details sheets', async () => {
   const { page, browser, errors } = await scrollBrowserFixture(discardFixture, [
@@ -909,7 +1041,7 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
         .map((path) => resolveCssImports(resolve(path)))
         .join('\n'),
     });
-    await page.getByRole('button', { name: 'Queue · 2 pending' }).tap();
+    await page.getByRole('button', { name: 'Waiting · 2' }).tap();
     const cardName = 'Edit message: First follow-up';
     const message = page.getByRole('button', { name: cardName });
     const position = await message.boundingBox();
@@ -932,11 +1064,11 @@ test('a queued message swipes like an Inbox row and cancels only from its tray',
       page.getByRole('status').filter({ hasText: 'First follow-up' }),
     ).toHaveCount(0);
     await expectBrowser(
-      page.getByRole('button', { name: 'Queue · 2 pending' }),
+      page.getByRole('button', { name: 'Waiting · 2' }),
     ).toBeVisible();
     await cancel.tap();
     await expectBrowser(
-      page.getByRole('button', { name: 'Queue · 1 pending' }),
+      page.getByRole('button', { name: 'Waiting · 1' }),
     ).toBeVisible();
     await expectBrowser(
       page.getByRole('button', { name: 'Edit message: Second follow-up' }),
@@ -994,9 +1126,9 @@ const taskFixture = `
   import {ConversationWorkStateProvider} from './src-ui/src/components/chat-dock/useConversationWorkState';
   import {AuthorityPersistenceContext} from './src-ui/src/contexts/AuthorityPersistenceContext';
   import {NavigationProvider} from './src-ui/src/contexts/NavigationContext';
+  import {KeyboardShortcutsProvider} from './src-ui/src/contexts/KeyboardShortcutsContext';
   import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
-  import {useInboxNeedsYouCount} from './src-ui/src/components/chat-dock/useInboxGroups';
   import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
   import {useHomeTaskStatus} from './src-ui/src/views/home/home-task-status-loader';
   import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
@@ -1013,22 +1145,20 @@ const taskFixture = `
     const {status: taskStatus} = useHomeTaskStatus(tasks);
     const items = buildHomeWorkItems({tasks, taskStatus, agents:[],sessions:[],chats:{}});
     const workFacts = buildWorkFacts({items,tasks});
-    const total = useInboxNeedsYouCount(items, now, workFacts);
     const props = { now, workFacts, authority:window.fixtureRequestScope, activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>{}, onOpenConversation:()=>{}, onOpenSession:()=>{}, onCloseChat:()=>{} };
     return <>
-      <output hidden data-testid="needs-count">{total}</output>
       {mobile ? <MobileInboxPanel {...props} open tasks={items} triggerRef={React.createRef()} onClose={()=>{}} />
-        : <div style={{width:350}}><ChatDockInboxPanel {...props} items={items} maxWidth={350} onOpenHistory={()=>{}} /></div>}
+        : <div style={{width:350}}><ChatDockInboxPanel {...props} items={items} maxWidth={350} /></div>}
     </>;
   }
   window.mountTasks = ({mobile,enabled=true,at=createdAt,namespace='home',count=2}) => {
     window.fixtureRequestScope = {apiBase:location.origin, authorityKey:namespace, isCurrent:()=>true};
     client.setQueryData(['feature-previews','default'], [{id:'task-inbox-actions',enabled},{id:'task-review',enabled}]);
-    root.render(<QueryClientProvider client={client}><NavigationProvider>
+    root.render(<QueryClientProvider client={client}><NavigationProvider><KeyboardShortcutsProvider>
       <AuthorityPersistenceContext.Provider value={{namespace,status:'verified'}}>
         <ConversationWorkStateProvider><Inbox mobile={mobile} at={at} count={count}/></ConversationWorkStateProvider>
       </AuthorityPersistenceContext.Provider>
-    </NavigationProvider></QueryClientProvider>);
+    </KeyboardShortcutsProvider></NavigationProvider></QueryClientProvider>);
   };
 `;
 
@@ -1151,13 +1281,15 @@ test.each([false, true])(
       });
       const button = (name: string) =>
         page.getByRole('button', { name, exact: true });
-      const count = page.getByTestId('needs-count');
+      const heading = page
+        .getByTestId('work-group-label')
+        .filter({ hasText: 'Needs you' });
       await mountTasks({ count: null });
       await expectBrowser(
         page.getByText('Some Task questions may be missing'),
       ).toHaveCount(1);
       await expectBrowser(button('Mark reviewed')).toBeVisible();
-      await expectBrowser(count).toHaveText('2');
+      await expectBrowser(heading).toHaveText('Needs you · 2');
       await mountTasks({ enabled: false });
       await expectBrowser(
         page.getByText('Some Task questions may be missing'),
@@ -1166,7 +1298,7 @@ test.each([false, true])(
       await expectBrowser(button('Mark reviewed')).toHaveCount(0);
       await mountTasks();
       await expectBrowser(button('View questions')).toBeVisible();
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       expect(reads).toBe(0);
       const out = resolve('.kontourai/task-inbox');
       await mkdir(out, { recursive: true });
@@ -1186,7 +1318,11 @@ test.each([false, true])(
           return {
             projectFirst:
               rect('.inbox-row__project').top < rect('.inbox-row__title').top,
-            trailing: rect('.tag').left > rect('.inbox-row__project').right,
+            // The row's state and time stand at the end of the Project's line.
+            trailing:
+              rect('.chat-row__timing').left >
+                rect('.inbox-row__project').right &&
+              rect('.chat-row__timing').top < rect('.inbox-row__title').top,
             overflow: row.scrollWidth - row.clientWidth,
             targets: [...row.querySelectorAll('.action-row > button')].map(
               (b) => b.getBoundingClientRect().height,
@@ -1221,7 +1357,7 @@ test.each([false, true])(
         await tray.getByText('View questions').tap();
       } else await button('View questions').press('Enter');
       await expectBrowser(button('Try again')).toBeVisible();
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       await button('Try again').click();
       await expectBrowser(button('Review choices')).toBeVisible();
       await expectBrowser(page.getByText('Teammate choice')).toHaveCount(0);
@@ -1237,7 +1373,7 @@ test.each([false, true])(
       expect(url.searchParams.get('taskQuestion')).toBe(
         JSON.stringify(['2026-12-12T00:00:00Z', 'budget', 3]),
       );
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       await button('View reviews').press('Enter');
       await expectBrowser(
         page.getByText('Check the release date'),
@@ -1252,29 +1388,29 @@ test.each([false, true])(
         JSON.stringify(['2026-12-12T00:00:00Z', 'pending', 2]),
       );
       expect(new URL(page.url()).searchParams.get('taskView')).toBe('review');
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       await button('Mark reviewed').press('Enter');
-      await expectBrowser(count).toHaveText('2');
+      await expectBrowser(heading).toHaveText('Needs you · 2');
       await expectBrowser(button('Mark reviewed')).toHaveCount(0);
       await mountTasks({ enabled: false });
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       await mountTasks();
-      await expectBrowser(count).toHaveText('2');
+      await expectBrowser(heading).toHaveText('Needs you · 2');
       await button('View questions').click();
       await expectBrowser(page.getByText('Ship the CLI?')).toBeVisible();
       await mountTasks({ namespace: 'away' });
       await expectBrowser(page.getByText('Ship the CLI?')).toHaveCount(0);
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       await mountTasks();
-      await expectBrowser(count).toHaveText('2');
+      await expectBrowser(heading).toHaveText('Needs you · 2');
       await mountTasks({ at: '2026-12-14T00:00:00Z' });
       await expectBrowser(button('Mark reviewed')).toBeVisible();
-      await expectBrowser(count).toHaveText('3');
+      await expectBrowser(heading).toHaveText('Needs you · 3');
       await button('Snooze Inspect the proposed fix').click();
       await page.getByRole('menuitem', { name: /In 1 hour/ }).click();
-      await expectBrowser(count).toHaveText('2');
+      await expectBrowser(heading).toHaveText('Needs you · 2');
       await mountTasks({ count: 0, at: '2026-12-14T00:00:00Z' });
-      await expectBrowser(count).toHaveText('1');
+      await expectBrowser(heading).toHaveText('Needs you · 1');
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

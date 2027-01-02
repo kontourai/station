@@ -1,0 +1,15 @@
+{
+  "revision": "b857c373236f3352d83e75defb826d0ee98b8e1d",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the Files hook and fetcher signatures, request prerequisites, empty or failed reads and related Diff and file content caches against the SDK exports and their consumers. The added section documents existing entry points and preserves the checkout and commit contracts.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/coding-file-mutations.test.ts","packages/sdk/src/__tests__/git-repos-domain.public.test.tsx","packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Traced file listing through the Station envelope reader, the Files panel and scoped checkout hooks. The SDK reference covers a refused or malformed listing, Project and explicit API base selection, and folder refreshes. File, Git and checkpoint actions still use folder prefixes. No new integration entry point, preview or hosting requirement.","inputs":["packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced file listing through the Station envelope reader, the Files panel and scoped checkout hooks. The SDK reference covers a refused or malformed listing, Project and explicit API base selection, and folder refreshes. File, Git and checkpoint actions still use folder prefixes. No new integration entry point, preview or hosting requirement.","inputs":["packages/sdk/src/query-domains/chatRuntimeCoding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed listing coverage against the SDK contract. A denied request keeps the Station code and status. Missing data and a non-array reject. A returned empty list remains valid. The file write interface is unchanged.","inputs":["packages/sdk/src/__tests__/coding-file-mutations.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the exported hooks with a single query client switching Projects and explicit API bases at a shared path. The test observes pending and resolved entries and revisits the initial view. Existing commit and checkout tests still cover folder-wide refresh.","inputs":["packages/sdk/src/__tests__/git-repos-domain.public.test.tsx"]}
+  ]
+}

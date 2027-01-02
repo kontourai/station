@@ -1,0 +1,23 @@
+{
+  "revision": "a76be8dc1de342c5066a506900d7e0980c083f79",
+
+  "notes": [
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Reviewed the stored-target, framed turn and no-replay rules against the dispatch fixture. The added scripted Codex case exercises a scheduler pause followed by a separate orchestration interrupt. The same failed receipt remains on reopening SQLite with a single engine prompt.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the linked shared Task agent request decision and scheduling section. The API edits describe schedule output matching and job mutation identity. They do not change Task channels, specialist offers or request delivery.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal socket, output sessions and TerminalView reference links. The changed API and SDK paragraphs apply to scheduler receipts and job identity only. Terminal transport, credit and session ownership remain unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Automations row against the existing schedule CRUD and run history specs. The CRUD fixture now checks the stored job ID on mutations and the output fixture carries the projected output kind. These are browser fixture assertions. A live provider and process restart require separate evidence.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts","tests/schedule.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the application integration table and linked API and SDK references. The additional delete argument is optional. Authenticated reads still check the recorded target, and both mismatched receipts and inaccessible targets return 404 in the focused route test.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Traced GET run detail and POST output through createRunRoutes, RunService, SchedulerService and the run projection. The SQLite-backed route fixture now rejects job, provider, artifact and kind mismatches while preserving allowed and denied reads after retargeting. Checked the jobId query on edit, enable, disable and delete against admitStoredJob and the replacement-job fixture.","inputs":["docs/reference/api.md","packages/sdk/src/client/scheduler.ts","packages/sdk/src/query-domains/scheduler.ts","src-server/services/scheduling/scheduler-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked deleteJob and useDeleteJob against their callers and the optional jobId query in the scheduler routes. The SDK test exercises both the name-only call and the URL-encoded ID. The run projection still returns the same opaque reference and malformed qualified IDs no longer throw on decode.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/scheduler.ts","src-server/services/orchestration/run-projection.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked the Runs strip, deep links and missing-run message in AutomationPage and AutomationRunsSection. Mounted tests cover a link older than 16 results and unrelated matches. A scripted Codex child with the real scheduler and inbox confirms Pause leaves an active turn running and Chat Stop settles the interrupted run as failed through scheduler reopen. No live provider qualification.","inputs":["docs/user/automations.md","src-ui/src/__tests__/AutomationPage.test.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the linked SDK contract. The optional job ID is documented in the canonical SDK reference, uses existing exports and keeps name-only clients supported. No export-map or cancellation semantics changed.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

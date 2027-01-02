@@ -14,6 +14,8 @@
 }
 
 .skill-detail__meta span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   padding: 2px 8px;
   border-radius: 4px;
   background: var(--bg-tertiary);
@@ -66,11 +68,6 @@
   /* Long filesystem paths must wrap instead of forcing horizontal scroll. */
   .skill-detail__meta {
     min-width: 0;
-  }
-
-  .skill-detail__meta span {
-    max-width: 100%;
-    overflow-wrap: anywhere;
   }
 }
 
@@ -134,7 +131,7 @@
 
 .skill-library__filters,
 .skill-browse__intro {
-  padding: var(--k-space-3);
+  padding: var(--k-space-3) var(--split-pane-edge, var(--k-space-3));
 }
 
 .skill-browse__intro p {

@@ -94,11 +94,10 @@ async function fetchReadiness(
   const response = await authenticatedFetch(
     `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/readiness${refresh ? '?refresh=true' : ''}`,
   );
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to load merge readiness'));
-  }
-  return result.data as ReadinessSnapshotVM;
+  return readEnvelopeData<ReadinessSnapshotVM>(
+    response,
+    'Failed to load merge readiness',
+  );
 }
 
 export function useReadinessQuery(
@@ -124,9 +123,18 @@ export function useReadinessQuery(
 export function useRefreshReadinessMutation(projectSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => fetchReadiness(projectSlug, true),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['veritas-readiness', projectSlug], data);
+    mutationKey: ['refresh-readiness', projectSlug],
+    mutationFn: async () => {
+      const queryKey = ['veritas-readiness', projectSlug];
+      // A forced read supersedes an ordinary read. Keep failures on the
+      // query too, so remounting a panel cannot restore a withdrawn verdict.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      return queryClient.fetchQuery({
+        queryKey,
+        queryFn: () => fetchReadiness(projectSlug, true),
+        staleTime: 0,
+        retry: false,
+      });
     },
   });
 }
@@ -140,17 +148,17 @@ export interface ReadinessInitResultVM {
 export function useInitReadinessMutation(projectSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ['init-readiness', projectSlug],
     mutationFn: async (): Promise<ReadinessInitResultVM> => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(
         `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/readiness/init`,
         { method: 'POST' },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Failed to set up readiness'));
-      }
-      return result.data as ReadinessInitResultVM;
+      return readEnvelopeData<ReadinessInitResultVM>(
+        response,
+        'Failed to set up readiness',
+      );
     },
     onSuccess: (data) => {
       // A created/already-initialized workspace becomes readable — drop the
@@ -164,5 +172,4 @@ export function useInitReadinessMutation(projectSlug: string) {
   });
 }
 
-import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import { authenticatedFetch, readEnvelopeData } from '../client/http';

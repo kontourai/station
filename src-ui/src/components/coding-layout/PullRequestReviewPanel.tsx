@@ -1,3 +1,4 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   PullRequest,
   PullRequestCheck,
@@ -46,9 +47,11 @@ import {
   ExternalLinkGlyph,
   MessageGlyph,
   RefreshGlyph,
+  WarningGlyph,
 } from '../icons/Glyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
+import { PageSection } from '../PageSection';
 import {
   PullRequestFeedbackStrip,
   usePullRequestFeedbackStrip,
@@ -69,6 +72,7 @@ import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tabs, tabElementId, tabPanelElementId } from '../Tabs';
+import { useKeptDraft, useKeptText } from './kept-text';
 import {
   checkKey,
   checkLabel,
@@ -146,7 +150,13 @@ function readiness(data: PullRequestReviewSnapshot) {
       (c) =>
         c.state === 'failure' && !c.approvalRequired && !c.blockedBy?.length,
     );
-  if (failure) return `Failed · ${failure.name}`;
+  if (failure)
+    return (
+      <span className="pull-request-review__readiness-alert">
+        <WarningGlyph />
+        {`Failed · ${failure.name}`}
+      </span>
+    );
   if (jobs.some((c) => c.approvalRequired)) return 'Checks need approval';
   if (landing?.state === 'queued')
     return (
@@ -370,22 +380,17 @@ function placedLines(patch: string): PlacedLines {
 }
 
 /**
- * Two scannable lines under the title: the state and review decision as
- * chips, the branches in monospace, the author and commit count; then the
- * repository, a short commit id (full value in its title) and how long ago
- * this was read, compact, with the absolute time in its title. The relative
- * time keeps up with the clock while the pane stays open.
+ * Keep the state and branches together. The quieter author and commit
+ * line includes the age of the observation, updated while the pane is open.
  */
 function ReviewHeader({
   pullRequest,
   headSha,
   observedAt,
-  showRepository,
 }: {
   pullRequest: PullRequest;
   headSha: string;
   observedAt: string;
-  showRepository: boolean;
 }) {
   const state = pullRequestStateChip(
     ['OPEN', 'OPENED'].includes(pullRequest.state.toUpperCase()) &&
@@ -408,17 +413,11 @@ function ReviewHeader({
           <span className="sr-only"> into </span>
           <code>{pullRequest.targetBranch}</code>
         </span>
+      </div>
+      <div className="pull-request-review__meta pull-request-review__meta--secondary">
         <span>{pullRequest.author.login}</span>
         {pullRequest.commits > 0 && (
           <span>{plural(pullRequest.commits, 'commit')}</span>
-        )}
-      </div>
-      <div className="pull-request-review__meta pull-request-review__meta--secondary">
-        {showRepository && (
-          <span title={pullRequest.host}>
-            {pullRequest.repository.owner}/{pullRequest.repository.name} #
-            {pullRequest.ref}
-          </span>
         )}
         <code title={`Head ${headSha}`}>{headSha.slice(0, 7)}</code>
         <RelativeTime iso={observedAt} now={now} />
@@ -487,6 +486,9 @@ export function PullRequestReviewPanel({
     />
   );
 }
+const lostAcknowledgement = (siteName: string) =>
+  `The acknowledgement was lost. Refresh and check the discussion on ${siteName} before submitting again.`;
+
 function ReviewOwner({
   target,
   onBack,
@@ -510,19 +512,39 @@ function ReviewOwner({
 }) {
   const activeChat = useNavigation((state) => state.activeChat);
   const { getDraft, setDraft, updateChat } = useActiveChatActions();
-  const [body, setBody] = useState('');
-  const outcomeRef = useRef<HTMLParagraphElement>(null);
+  // A GitLab target is merge request `!42`; every label names it that way.
+  const wording = pullRequestWording(target);
+  const reference = `${target.owner}/${target.repository} ${wording.reference}`;
+  const {
+    text: body,
+    write: setBody,
+    discardOnLeaving,
+  } = useKeptDraft(`review:${identity}`);
+  const outcomeRef = useRef<HTMLDivElement>(null);
   const [intent, setIntent] = useState<Intent | null>(null);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
+  // When a comment went out and nobody knows yet whether it arrived. Its text
+  // stays when the panel is drawn anew, so this has to stay too: else it could
+  // be posted twice.
+  const [sentAt, setSentAt] = useKeptText(`sent:${identity}`);
   const [outcome, setOutcome] = useState<
     PullRequestReviewOutcome | PullRequestMergeResult | null
-  >(null);
+  >(
+    sentAt
+      ? {
+          status: 'indeterminate',
+          reason: lostAcknowledgement(hostWord(`https://${target.host}`)),
+        }
+      : null,
+  );
   useEffect(() => {
     if (outcome) outcomeRef.current?.scrollIntoView({ block: 'nearest' });
   }, [outcome]);
-  const [uncertain, setUncertain] = useState<Intent['action'] | null>(null);
-  const [uncertainReadAt, setUncertainReadAt] = useState(0);
+  const [uncertain, setUncertain] = useState<Intent['action'] | null>(
+    sentAt ? 'comment' : null,
+  );
+  const [uncertainReadAt, setUncertainReadAt] = useState(Number(sentAt));
   // The handoff's live region is always mounted and usually empty; a message
   // stays ~4s, and the icon that was pressed shows a check for ~2s so the
   // feedback sits next to the press.
@@ -566,7 +588,10 @@ function ReviewOwner({
     return () => observer.disconnect();
   }, [redesigned]);
   const [method, setMethod] = useState<PullRequestMergeMethod>('merge');
-  const { guard, DiscardModal } = useUnsavedGuard(Boolean(body) || pending);
+  const { guard, DiscardModal } = useUnsavedGuard(
+    Boolean(body) || pending,
+    discardOnLeaving,
+  );
   useLayoutEffect(() => {
     if (!selectionGuard) return;
     selectionGuard.current = (next) => {
@@ -681,9 +706,22 @@ function ReviewOwner({
           pullRequest: { ...summary.pullRequest, body: extra.pullRequest.body },
         }
       : summary;
-  const refresh = () => {
-    void review.refetch();
+  const refused = outcome?.status === 'refused';
+  const refresh = async () => {
     if (loadSection) void detail.refetch();
+    const result = await review.refetch();
+    // A refusal can mean the head or permissions changed. A new observation
+    // lets the reviewer check them without resubmitting the previous action.
+    if (
+      refused &&
+      result.isSuccess &&
+      result.data.available &&
+      result.data.data &&
+      scope?.isCurrent()
+    ) {
+      setOutcome(null);
+      titleRef.current?.focus();
+    }
   };
   const selectTab = (tab: ReviewTab) => {
     if (panel.current) scroll.current.set(reviewTab, panel.current.scrollTop);
@@ -703,6 +741,7 @@ function ReviewOwner({
     (!loadSection || (!detail.isFetching && !detail.error)) &&
     !review.error &&
     !pending &&
+    !refused &&
     !uncertain;
   const methods = review.data?.effectiveMergeMethods ?? [];
   const selectedMethod = methods.includes(method) ? method : methods[0];
@@ -721,6 +760,7 @@ function ReviewOwner({
   const submit = async () => {
     if (!intent || !scope?.isCurrent() || submitting.current) return;
     submitting.current = true;
+    if (intent.action === 'comment') setSentAt(String(Date.now()));
     setPending(true);
     try {
       const result =
@@ -748,6 +788,7 @@ function ReviewOwner({
             };
       setOutcome(received);
       setUncertain(received.status === 'indeterminate' ? intent.action : null);
+      if (received.status !== 'indeterminate') setSentAt('');
       if (received.status === 'indeterminate') setUncertainReadAt(Date.now());
       if (
         ['confirmed', 'merged', 'queued-auto-merge'].includes(received.status)
@@ -769,7 +810,7 @@ function ReviewOwner({
         setUncertainReadAt(Date.now());
         setOutcome({
           status: 'indeterminate',
-          reason: `The acknowledgement was lost. Refresh and check the discussion on ${siteName} before submitting again.`,
+          reason: lostAcknowledgement(siteName),
         });
       }
     } finally {
@@ -803,18 +844,18 @@ function ReviewOwner({
     const existing = exact.input ?? getDraft(key);
     const next = existing ? `${existing}\n\n${text}` : text;
     setDraft(key, next);
-    updateChat(key, { input: getDraft(key) });
+    updateChat(key, { input: next });
     announce('Added to draft', added);
   };
   const addReviewContextToChat = () =>
     data &&
     addToChat(
-      `Review ${target.owner}/${target.repository} #${target.ref} at ${data.headSha}: ${data.pullRequest.url}`,
+      `Review ${reference} at ${data.headSha}: ${data.pullRequest.url}`,
       'review',
     );
   const addCheckToChat = (check: PullRequestCheck) =>
     addToChat(
-      `Check "${check.name}" ${checkLabel(check).toLowerCase()} on ${target.owner}/${target.repository} #${target.ref}${check.url ? `: ${check.url}` : ''}`,
+      `Check "${check.name}" ${checkLabel(check).toLowerCase()} on ${reference}${check.url ? `: ${check.url}` : ''}`,
       checkKey(check),
     );
   // Focus the title once the review is on screen, when asked (see the prop).
@@ -829,7 +870,7 @@ function ReviewOwner({
   const mergeBlocked = !writable
     ? pending
       ? 'Waiting for the last submission'
-      : uncertain
+      : uncertain || refused
         ? 'Refresh first'
         : 'Reading the review'
     : !open
@@ -898,6 +939,15 @@ function ReviewOwner({
   const decisions = data && (
     <>
       <ResponsiveSurfaceActions className="pull-request-review__actions pull-request-review__decision">
+        {open && (caps?.merge || caps?.autoMerge) && (
+          <ActionOverflowMenu
+            actions={mergeActions}
+            label="Merge options"
+            triggerText="Merge"
+            triggerClassName=""
+            reserveGlyphColumn
+          />
+        )}
         <Button
           variant="primary"
           disabled={
@@ -915,15 +965,6 @@ function ReviewOwner({
         >
           Approve
         </Button>
-        {open && (caps?.merge || caps?.autoMerge) && (
-          <ActionOverflowMenu
-            actions={mergeActions}
-            label="Merge options"
-            triggerText="Merge"
-            triggerClassName={redesigned ? '' : undefined}
-            reserveGlyphColumn
-          />
-        )}
       </ResponsiveSurfaceActions>
       {open && !caps?.merge && !caps?.autoMerge && (
         <p className="pull-request-review__muted">
@@ -936,9 +977,12 @@ function ReviewOwner({
     <section
       ref={panel}
       className={`pull-request-review${redesigned ? ' pull-request-review--preview' : ''}`}
-      aria-label="Pull request review"
+      aria-label={`${wording.headingNoun} review`}
     >
-      <div className="pull-request-review__bar">
+      <fieldset
+        className="pull-request-review__bar"
+        aria-label="Pull request tools"
+      >
         {onBack && (
           <IconButton
             className="pull-request-review__icon"
@@ -949,21 +993,10 @@ function ReviewOwner({
             <ArrowLeftGlyph />
           </IconButton>
         )}
-        {redesigned ? (
-          <span className="pull-request-review__crumb" title={target.host}>
-            {target.owner}/{target.repository} #{target.ref}
-          </span>
-        ) : (
-          <h2
-            ref={titleRef}
-            tabIndex={-1}
-            className="pull-request-review__title"
-          >
-            {data?.pullRequest.title ?? `#${target.ref}`}
-          </h2>
-        )}
-        {/* One row at every width: the title wraps its words; the icons
-            keep their place. */}
+        <span className="pull-request-review__crumb" title={target.host}>
+          {target.owner}/<wbr />
+          {target.repository} {wording.reference}
+        </span>
         <div className="pull-request-review__bar-actions">
           {data && (
             // Acts on the whole review; each check row has its own.
@@ -1005,20 +1038,18 @@ function ReviewOwner({
             </IconButton>
           ) : null}
         </div>
-      </div>
-      {redesigned && (
-        <h2 ref={titleRef} tabIndex={-1} className="pull-request-review__title">
-          {data?.pullRequest.title ?? `#${target.ref}`}
-        </h2>
-      )}
+      </fieldset>
+      <h2 ref={titleRef} tabIndex={-1} className="pull-request-review__title">
+        {data?.pullRequest.title ?? wording.reference}
+      </h2>
       {!scope?.isCurrent() ? (
         <ErrorState
           variant="compact"
           title="Station access changed"
-          description="Reconnect to inspect this pull request."
+          description={`Reconnect to inspect this ${wording.noun}.`}
         />
       ) : review.isPending ? (
-        <SkeletonBlock label="Reading pull request review" />
+        <SkeletonBlock label={`Reading ${wording.noun} review`} />
       ) : review.error && (!redesigned || !data) ? (
         <ErrorState
           variant="compact"
@@ -1045,7 +1076,6 @@ function ReviewOwner({
             pullRequest={data.pullRequest}
             headSha={data.headSha}
             observedAt={data.observedAt}
-            showRepository={!redesigned}
           />
           {redesigned && (
             <div className="pull-request-review__readiness">
@@ -1058,10 +1088,7 @@ function ReviewOwner({
               )}
             </div>
           )}
-          <PullRequestFeedbackStrip
-            strip={feedback}
-            reference={`${target.owner}/${target.repository} #${target.ref}`}
-          />
+          <PullRequestFeedbackStrip strip={feedback} reference={reference} />
           {redesigned && linkedGroups && linkedGroups.length > 0 && (
             <div className="pull-request-review__meta">
               {linkedGroups.map((group) => (
@@ -1085,7 +1112,7 @@ function ReviewOwner({
           </p>
           <Tabs
             id="pull-request-review-views"
-            aria-label="Pull request views"
+            aria-label={`${wording.headingNoun} views`}
             items={tabs}
             activeKey={reviewTab}
             activation="automatic"
@@ -1096,7 +1123,7 @@ function ReviewOwner({
           />
           <div
             role="tabpanel"
-            className={redesigned ? 'content-stack' : undefined}
+            className="content-stack content-stack--sections"
             id={tabPanelElementId('pull-request-review-views', reviewTab)}
             aria-labelledby={tabElementId(
               'pull-request-review-views',
@@ -1108,7 +1135,11 @@ function ReviewOwner({
               <div className="content-stack">
                 <ErrorState
                   variant="compact"
-                  title={extra ? 'Pull request changed' : 'Section unavailable'}
+                  title={
+                    extra
+                      ? `${wording.headingNoun} changed`
+                      : 'Section unavailable'
+                  }
                   description={
                     extra
                       ? 'Refresh to review the new revision.'
@@ -1131,8 +1162,13 @@ function ReviewOwner({
             ) : (
               <>
                 {(!redesigned || reviewTab === 'checks') && (
-                  <>
-                    <h3>Status</h3>
+                  <PageSection
+                    className="page-section--embedded"
+                    headingAs="h3"
+                    title="Status"
+                    region
+                    bodyClassName="content-stack"
+                  >
                     <p
                       className="pull-request-review__mergeability"
                       data-mergeability={data.pullRequest.mergeability}
@@ -1157,20 +1193,30 @@ function ReviewOwner({
                           : undefined
                       }
                     />
-                  </>
+                  </PageSection>
                 )}
                 {(!redesigned || reviewTab === 'review') &&
                 data.pullRequest.body?.trim() ? (
-                  <>
-                    <h3>Description</h3>
+                  <PageSection
+                    className="page-section--embedded"
+                    headingAs="h3"
+                    title="Description"
+                    region
+                    bodyClassName="content-stack"
+                  >
                     <div className="pull-request-review__body">
                       {data.pullRequest.body}
                     </div>
-                  </>
+                  </PageSection>
                 ) : null}
                 {(!redesigned || reviewTab === 'files') && (
-                  <>
-                    <h3>Changed files</h3>
+                  <PageSection
+                    className="page-section--embedded"
+                    headingAs="h3"
+                    title="Changed files"
+                    region
+                    bodyClassName="content-stack"
+                  >
                     {data.diff.state === 'available' ? (
                       <div
                         className="pull-request-review__diff"
@@ -1179,7 +1225,9 @@ function ReviewOwner({
                             480,
                             Math.max(
                               160,
-                              data.diff.patch.split('\n').length * 22 + 64,
+                              data.diff.patch.trimEnd().split('\n').length *
+                                22 +
+                                32,
                             ),
                           ),
                         }}
@@ -1219,11 +1267,16 @@ function ReviewOwner({
                       placed={placed}
                       siteName={siteName}
                     />
-                  </>
+                  </PageSection>
                 )}
                 {(!redesigned || reviewTab === 'review') && (
-                  <>
-                    <h3>Discussion</h3>
+                  <PageSection
+                    className="page-section--embedded"
+                    headingAs="h3"
+                    title="Discussion"
+                    region
+                    bodyClassName="content-stack"
+                  >
                     {data.discussionPartial && (
                       <p className="pull-request-review__muted">
                         Older comments on {siteName}
@@ -1280,26 +1333,41 @@ function ReviewOwner({
                         Post comment
                       </Button>
                     </ResponsiveSurfaceActions>
-                  </>
+                  </PageSection>
                 )}
                 {!redesigned && decisions}
               </>
             )}
           </div>
-          {outcome && (
-            <p
-              ref={outcomeRef}
-              className="pull-request-review__status"
-              role="status"
-            >
-              {outcome.status === 'confirmed'
-                ? `Confirmed by ${outcome.actor}${outcome.headSha ? ` for ${outcome.headSha}` : ''}.`
-                : outcome.status === 'merged'
-                  ? 'Merged.'
-                  : outcome.status === 'queued-auto-merge'
-                    ? 'Auto-merge enabled.'
-                    : outcome.reason}
-            </p>
+          {refused ? (
+            <div ref={outcomeRef}>
+              <ErrorState
+                variant="compact"
+                title="Change refused"
+                description={outcome.reason}
+                action={
+                  <Button disabled={review.isFetching} onClick={refresh}>
+                    Refresh review
+                  </Button>
+                }
+              />
+            </div>
+          ) : (
+            outcome && (
+              <div
+                ref={outcomeRef}
+                className="pull-request-review__status"
+                role="status"
+              >
+                {outcome.status === 'confirmed'
+                  ? `Confirmed by ${outcome.actor}${outcome.headSha ? ` for ${outcome.headSha}` : ''}.`
+                  : outcome.status === 'merged'
+                    ? 'Merged.'
+                    : outcome.status === 'queued-auto-merge'
+                      ? 'Auto-merge enabled.'
+                      : outcome.reason}
+              </div>
+            )
           )}
           {uncertain && (
             <Button
@@ -1318,6 +1386,7 @@ function ReviewOwner({
               }
               onClick={() => {
                 setUncertain(null);
+                setSentAt('');
                 setOutcome(null);
               }}
             >
@@ -1328,13 +1397,22 @@ function ReviewOwner({
       )}
       <ConfirmModal
         isOpen={!!intent}
+        overlayClassName="pull-request-review-confirmation"
+        details={
+          intent && (
+            <div className="pull-request-review__revision">
+              <span>Review commit</span>
+              <code>{intent.expectedHeadSha}</code>
+            </div>
+          )
+        }
         title={
           intent?.action === 'merge'
             ? intent.autoMerge
               ? 'Enable auto-merge'
-              : 'Merge pull request'
+              : `Merge ${wording.noun}`
             : intent?.action === 'approve'
-              ? 'Approve pull request'
+              ? `Approve ${wording.noun}`
               : 'Post review comment'
         }
         message={`${
@@ -1345,7 +1423,7 @@ function ReviewOwner({
             : intent?.action === 'approve'
               ? 'Approve'
               : 'Comment on'
-        } ${target.owner}/${target.repository} #${target.ref} at ${intent?.expectedHeadSha ?? ''}${intent?.action === 'merge' ? ` with ${(MERGE_METHOD_LABEL[intent.method] ?? humanise(intent.method)).toLowerCase()}` : ''}, as the account signed in to ${siteName}?`}
+        } ${reference} at ${intent?.expectedHeadSha.slice(0, 7) ?? ''}${intent?.action === 'merge' ? ` with ${(MERGE_METHOD_LABEL[intent.method] ?? humanise(intent.method)).toLowerCase()}` : ''}, as the account signed in to ${siteName}?`}
         confirmLabel={
           intent?.action === 'merge'
             ? intent.autoMerge

@@ -1,6 +1,6 @@
 /**
  * Identity-scoped config read for the stable recovery shell
- * (`RecoveryQueryBoundary` / `OnboardingGate` / `UsageTelemetryDisclosure`).
+ * (`RecoveryQueryBoundary` / `OnboardingGate`).
  *
  * The shared `useConfigQuery` uses the bare key `['config']` and resolves
  * its origin through a global getter at fetch time. That is correct under

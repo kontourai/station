@@ -233,6 +233,23 @@
   white-space: pre;
 }
 
+/* A new chat keeps complete names on one line. useAgentAlone measures
+   each part at its natural width before dropping the trailing words. */
+.composer-run-control__label--agent-first {
+  flex-flow: row nowrap;
+  justify-content: flex-start;
+  & > .composer-run-control__agent,
+  & > .composer-run-control__model,
+  & > .composer-run-control__effort {
+    order: 0;
+    flex: none;
+    min-width: 0;
+  }
+  & > .composer-run-control__agent {
+    color: var(--k-text);
+  }
+}
+
 /* A toolbar pill: the painted surface is quiet; the hit area remains 44px. */
 .composer-choices > .choice-trigger.composer-run-control {
   min-width: 44px;

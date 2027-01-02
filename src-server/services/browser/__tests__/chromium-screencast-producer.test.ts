@@ -124,6 +124,49 @@ function producer(
   };
 }
 
+describe('a watched page stays awake', () => {
+  const PARAMS = { maxFps: 10, quality: 50, maxWidth: 640, maxHeight: 640 };
+
+  test('it is woken before the first frame is asked for, and let go when nobody watches', async () => {
+    const order: string[] = [];
+    const release = vi.fn();
+    const { producer: p } = producer(
+      fakeCdp((call) => {
+        order.push(call.method);
+        return {};
+      }),
+      {
+        keepAwake: async () => {
+          order.push('awake');
+          return release;
+        },
+      },
+    );
+    await p.start(PARAMS, () => {});
+    expect(order).toEqual(['awake', 'Page.startScreencast']);
+    expect(release).not.toHaveBeenCalled();
+    await p.stop();
+    expect(release).toHaveBeenCalledOnce();
+    p.dispose();
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  test('it is let go when the stream cannot start, and when its page ends', async () => {
+    const failed = vi.fn();
+    const broken = producer(
+      fakeCdp(() => Promise.reject(new Error('gone'))),
+      { keepAwake: async () => failed },
+    );
+    await expect(broken.producer.start(PARAMS, () => {})).rejects.toThrow();
+    expect(failed).toHaveBeenCalledOnce();
+    const ended = vi.fn();
+    const watched = producer(fakeCdp(), { keepAwake: async () => ended });
+    await watched.producer.start(PARAMS, () => {});
+    watched.producer.dispose();
+    expect(ended).toHaveBeenCalledOnce();
+  });
+});
+
 describe('device scale factor', () => {
   test('image px per CSS px, bounded to the wire range', () => {
     expect(screencastDeviceScaleFactor(640, 1280)).toBe(0.5);
@@ -299,7 +342,7 @@ describe('ChromiumScreencastProducer input', () => {
           type: 'mouseMoved',
           x: 11,
           y: 21,
-          button: 'none',
+          button: 'left',
           buttons: 1,
           clickCount: 0,
           modifiers: 0,
@@ -1125,4 +1168,280 @@ test('registry cancels displaced touch before a replacement mouse press and reti
   } finally {
     await registry.dispose();
   }
+});
+
+describe('a page at rest comes once more, sharp', () => {
+  const PHONE = { maxFps: 10, quality: 70, maxWidth: 960, maxHeight: 960 };
+  /** A picture whose bytes differ by `mark`, padded to `bytes`. */
+  const picture = (width: number, mark: number, bytes = 200) => {
+    const image = new Uint8Array(Math.max(bytes, 60));
+    image.set(jpeg(width, Math.round(width * 0.75)));
+    image[image.length - 1] = mark;
+    return image;
+  };
+
+  async function watch(
+    options: {
+      still?: (quality: number) => Uint8Array;
+      ratio?: number;
+      params?: typeof PHONE;
+    } = {},
+  ) {
+    vi.useFakeTimers();
+    const stills: number[] = [];
+    let answer: ((image: Uint8Array) => void) | undefined;
+    const fake = fakeCdp((call) => {
+      if (call.method !== 'Page.captureScreenshot') return {};
+      const quality = call.params?.quality as number;
+      stills.push(quality);
+      if (options.still)
+        return {
+          data: Buffer.from(options.still(quality)).toString('base64'),
+        };
+      return new Promise((resolve) => {
+        answer = (image) =>
+          resolve({ data: Buffer.from(image).toString('base64') });
+      });
+    });
+    const { producer: p } = producer(fake, {
+      pixelRatio: () => options.ratio ?? 2,
+    });
+    const sent: { width: number; bytes: number; still: boolean }[] = [];
+    await p.start(options.params ?? PHONE, (header, body, still) =>
+      sent.push({
+        width: header.width,
+        bytes: body.byteLength,
+        still: still === true,
+      }),
+    );
+    return {
+      p,
+      sent,
+      stills,
+      live: (mark: number) =>
+        fake.emit('Page.screencastFrame', frameEvent(picture(350, mark), 350)),
+      /** What Chromium sends of itself around a still, seen on Chrome 158. */
+      echo: (width = 700, pageWidth = 700) =>
+        fake.emit(
+          'Page.screencastFrame',
+          frameEvent(picture(width, 5), pageWidth),
+        ),
+      resized: (width: number) =>
+        fake.emit('Page.screencastFrame', frameEvent(picture(width, 5), width)),
+      answer: async (image: Uint8Array) => {
+        answer!(image);
+        await vi.advanceTimersByTimeAsync(0);
+      },
+      pass: (ms: number) => vi.advanceTimersByTimeAsync(ms),
+      acks: () =>
+        fake.calls.filter((c) => c.method === 'Page.screencastFrameAck').length,
+      end: async () => {
+        await p.stop();
+        p.dispose();
+        vi.useRealTimers();
+      },
+    };
+  }
+  const sharp = () => picture(700, 9, 5000);
+
+  test('once, a moment after the last picture, in the same box', async () => {
+    const page = await watch({ still: sharp });
+    page.live(1);
+    await page.pass(699);
+    expect(page.stills).toEqual([]);
+    await page.pass(1);
+    // The header stays the live picture's: 350 wide, whatever the image has.
+    expect(page.sent).toEqual([
+      { width: 350, bytes: 200, still: false },
+      { width: 350, bytes: 5000, still: true },
+    ]);
+    // Chromium sends the soft picture again; it is taken, and not passed on.
+    page.live(1);
+    expect(page.acks()).toBe(1);
+    // Nothing moved, so there is no second one, not even after an input.
+    await page.p.dispatch({
+      kind: 'key',
+      type: 'down',
+      key: 'a',
+      code: 'KeyA',
+    });
+    await page.pass(60_000);
+    expect(page.stills).toHaveLength(1);
+    expect(page.sent).toHaveLength(2);
+    page.live(2);
+    await page.pass(700);
+    expect(page.sent.map(({ still }) => still)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    await page.end();
+  });
+
+  test('a live picture with the still’s own pixels is Chromium’s echo, not a change', async () => {
+    const page = await watch();
+    page.live(1);
+    await page.pass(700);
+    // While the still is taken, and right after it.
+    page.echo();
+    await page.answer(sharp());
+    // A high page is fitted: the echo then has no more pixels than before.
+    page.echo(350);
+    // Seldom it still names the page's own width.
+    page.echo(700, 350);
+    page.live(1);
+    expect(page.acks()).toBe(4);
+    await page.pass(60_000);
+    expect(page.sent.map(({ width, still }) => [width, still])).toEqual([
+      [350, false],
+      [350, true],
+    ]);
+    expect(page.stills).toHaveLength(1);
+    // Later it is a picture like any other: the view must never freeze.
+    page.echo();
+    expect(page.sent.at(-1)).toMatchObject({ width: 700, still: false });
+    await page.end();
+  });
+
+  test('the page moved while the still was taken: the echo goes, the change comes', async () => {
+    const page = await watch();
+    page.live(1);
+    await page.pass(700);
+    page.echo();
+    page.live(2);
+    await page.answer(sharp());
+    expect(page.sent.map(({ width, still }) => [width, still])).toEqual([
+      [350, false],
+      [350, false],
+    ]);
+    await page.end();
+  });
+
+  test('a page that becomes wider is shown at once, also right after a still', async () => {
+    const page = await watch({ still: sharp });
+    page.live(1);
+    await page.pass(700);
+    page.resized(360);
+    expect(page.sent.at(-1)).toMatchObject({ width: 360, still: false });
+    await page.end();
+  });
+
+  test('the soft picture that comes before the still is no movement either', async () => {
+    const page = await watch();
+    page.live(1);
+    await page.pass(700);
+    page.live(1);
+    await page.answer(sharp());
+    expect(page.sent.map(({ still }) => still)).toEqual([false, true]);
+    await page.pass(60_000);
+    expect(page.stills).toHaveLength(1);
+    await page.end();
+  });
+
+  test.each([
+    [
+      'an input',
+      (page: Awaited<ReturnType<typeof watch>>) =>
+        page.p.dispatch({ kind: 'text', text: 'a' }),
+      [false],
+    ],
+    [
+      'a new picture',
+      async (page: Awaited<ReturnType<typeof watch>>) => page.live(2),
+      [false, false],
+    ],
+  ])('%s drops a still that is on its way', async (_name, move, sent) => {
+    const page = await watch();
+    page.live(1);
+    await page.pass(700);
+    await move(page);
+    await page.answer(sharp());
+    expect(page.sent.map(({ still }) => still)).toEqual(sent);
+    await page.end();
+  });
+
+  test('scrolling starts the wait anew', async () => {
+    const page = await watch({ still: sharp });
+    page.live(1);
+    await page.pass(600);
+    await page.p.dispatch({
+      kind: 'pointer',
+      type: 'wheel',
+      x: 1,
+      y: 1,
+      deltaY: 40,
+    });
+    await page.pass(600);
+    expect(page.stills).toEqual([]);
+    await page.pass(100);
+    expect(page.stills).toHaveLength(1);
+    await page.end();
+  });
+
+  test('a page that keeps moving by itself is left alone longer each time', async () => {
+    const page = await watch({ still: sharp });
+    // A clock that ticks every second, for five minutes.
+    for (let tick = 0; tick < 300; tick++) {
+      page.live(tick % 250);
+      await page.pass(1000);
+    }
+    expect(page.stills.length).toBeLessThanOrEqual(2);
+    // Somebody touches it: from now on it is a page they work with.
+    await page.p.dispatch({ kind: 'text', text: 'a' });
+    page.live(251);
+    await page.pass(700);
+    expect(page.stills.length).toBeLessThanOrEqual(3);
+    expect(page.sent.at(-1)?.still).toBe(true);
+    await page.end();
+  });
+
+  test('a new size, or a change after a while, does not make it wait longer', async () => {
+    const page = await watch({ still: sharp });
+    // Opened, fitted, turned, full screen: a change soon after each still.
+    for (const [index, width] of [350, 400, 350, 844].entries()) {
+      if (index === 3) await page.p.updateParams({ ...PHONE, maxWidth: 1280 });
+      page.resized(width);
+      await page.pass(700);
+      expect(page.stills).toHaveLength(index + 1);
+      await page.pass(300);
+    }
+    // A list that gets a new row every ten seconds is worth a still each time.
+    for (let row = 0; row < 4; row++) {
+      page.live(row);
+      await page.pass(700);
+      expect(page.sent.at(-1)?.still).toBe(true);
+      await page.pass(9_300);
+    }
+    await page.end();
+  });
+
+  test('never more than 160 KB: lower quality first, then none', async () => {
+    const heavy = await watch({
+      still: (quality) => picture(700, 9, quality === 70 ? 170_000 : 90_000),
+    });
+    heavy.live(1);
+    await heavy.pass(700);
+    expect(heavy.stills).toEqual([70, 50]);
+    expect(heavy.sent.at(-1)).toMatchObject({ bytes: 90_000, still: true });
+    await heavy.end();
+    const huge = await watch({ still: () => picture(700, 9, 170_000) });
+    huge.live(1);
+    await huge.pass(60_000);
+    expect(huge.stills).toEqual([70, 50]);
+    expect(huge.sent).toHaveLength(1);
+    await huge.end();
+  });
+
+  test.each([
+    ['the screen has no finer pixels', { ratio: 1 }],
+    ['every connection saves data', { params: { ...PHONE, quality: 50 } }],
+    ['nobody shows more pixels', { params: { ...PHONE, maxWidth: 320 } }],
+  ])('none is taken where %s', async (_name, options) => {
+    const page = await watch({ still: sharp, ...options });
+    page.live(1);
+    await page.pass(60_000);
+    expect(page.stills).toEqual([]);
+    await page.end();
+  });
 });

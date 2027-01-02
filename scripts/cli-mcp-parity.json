@@ -5,10 +5,30 @@
       "missing": 6677,
       "want": "station conversation hide|unhide and a tool, for the third-party Sessions Mark done hides in the app"
     },
-    "engine-install-terminal": {
-      "route": "POST /acp/registry/:id/install-terminal",
+    "conversation-delete": {
+      "route": "POST /api/orchestration/commands",
       "exempt": "person-only",
-      "reason": "A person confirms the exact reviewed installer and operates its owned terminal; chat only opens the existing setup pane."
+      "reason": "Deleting a chat cannot be undone, so a person asks for it in the app after a question that names what goes and what stays; the route refuses the CLI, a tool and another Station."
+    },
+    "copied-chats-delete": {
+      "route": "DELETE /api/orchestration/copied-chats",
+      "exempt": "person-only",
+      "reason": "Deleting the chats Station copied from other tools cannot be undone, so the operator asks for it in the app after a question; the route refuses the CLI, a tool and another Station."
+    },
+    "engine-install-terminal": {
+      "route": "POST /acp/installation",
+      "exempt": "person-only",
+      "reason": "A person confirms the exact reviewed installer and follows it in its own terminal; chat only opens the existing setup pane."
+    },
+    "engine-installation-check": {
+      "route": "POST /acp/installation/check",
+      "exempt": "person-only",
+      "reason": "Asked from the installer a person follows, when Station can't tell whether it has ended."
+    },
+    "engine-installation-clear": {
+      "route": "POST /acp/installation/clear",
+      "exempt": "person-only",
+      "reason": "A person says that an installer has ended which Station can't see any more."
     },
     "engine-recommended-setup": {
       "route": "POST /acp/connections/:id/recommended-setup",
@@ -24,6 +44,11 @@
       "route": "PUT /api/orchestration/external-history/settings",
       "exempt": "person-only",
       "reason": "Whether Station may read each coding tool's local history is the owner's consent, given in Settings; the route refuses a request that may be an agent's."
+    },
+    "github-tool-fetch": {
+      "route": "POST /api/github-tool",
+      "exempt": "person-only",
+      "reason": "A person lets Station fetch GitHub's own tool where a repository list needs it; in a terminal they install it as they like."
     },
     "host-endpoint-check": {
       "route": "POST /api/pairing/endpoint-check",
@@ -239,12 +264,6 @@
     },
     "board unpin": {
       "tools": ["board_unpin"]
-    },
-    "boards get": {
-      "tools": ["get_personal_board"]
-    },
-    "boards list": {
-      "tools": ["list_personal_boards"]
     },
     "branding get": {
       "exempt": "presentation",
@@ -487,6 +506,10 @@
     "environment peers": {
       "exempt": "person-only",
       "reason": "Pairing offers, device access approval, peer credentials (/api/pairing/*)."
+    },
+    "environment people": {
+      "exempt": "person-only",
+      "reason": "Who can connect, their access tokens and Tailscale sign-ins; keeping or revoking a waiting token, or answering \"Is <sign-in> you?\", answers for the owner (/api/pairing/people/*, /api/pairing/logins/owner). Station's own agent tools can't do either, and no agent tool is offered for it."
     },
     "environment remove": {
       "tools": ["remove_ssh_environment"]
@@ -792,6 +815,18 @@
       "tools": ["remove_plugin"],
       "note": "MCP is a proposal; CLI removes directly."
     },
+    "plugin restore-review": {
+      "exempt": "local-host",
+      "reason": "Reviews a local artifact and its previous copy on the Station host before operator consent through managed installation."
+    },
+    "plugin review": {
+      "exempt": "local-host",
+      "reason": "Inspects local author files and private binding drafts. Optional catalog reads use the existing SDK."
+    },
+    "plugin share": {
+      "exempt": "local-host",
+      "reason": "Reviews private local files and writes a selected copy to a new directory on this computer."
+    },
     "plugin update": {
       "tools": ["update_plugin"],
       "note": "The tool proposes the update; the CLI applies it."
@@ -980,6 +1015,10 @@
     "service install": {
       "exempt": "local-host",
       "reason": "Launchd/systemd/Windows service management."
+    },
+    "service recover": {
+      "exempt": "person-only",
+      "reason": "A person chooses which copy of their data Station uses after a failed update; never an agent's decision."
     },
     "service run": {
       "exempt": "local-host",
@@ -1463,6 +1502,10 @@
     "create_ssh_environment": {
       "cli": ["environment add"]
     },
+    "declare_file": {
+      "exempt": "agent-self",
+      "reason": "Needs the caller's active engine turn, like declare_pull_request."
+    },
     "declare_pull_request": {
       "exempt": "agent-self",
       "reason": "Needs the caller's active engine turn (issue #3427 out of scope)."
@@ -1590,9 +1633,6 @@
     "get_knowledge_record": {
       "missing": 4283,
       "want": "Knowledge records get"
-    },
-    "get_personal_board": {
-      "cli": ["boards get"]
     },
     "get_project": {
       "cli": ["projects get"]
@@ -1728,9 +1768,6 @@
       "cli": ["connections models"],
       "note": "Different route: MCP GET /api/models, CLI GET /api/connections/models."
     },
-    "list_personal_boards": {
-      "cli": ["boards list"]
-    },
     "list_plugins": {
       "cli": ["plugin list"]
     },
@@ -1743,7 +1780,7 @@
     },
     "list_project_library": {
       "exempt": "agent-self",
-      "reason": "The caller's own Project Library (route uses authority.caller's recorded Project). People use the Project page's Files & connections."
+      "reason": "The caller's own Project Library (route uses authority.caller's recorded Project). People use the Library on the Project page's Files tab."
     },
     "list_project_notes": {
       "exempt": "agent-self",
@@ -1829,10 +1866,6 @@
     "propose_job": {
       "exempt": "agent-proposal",
       "reason": "Agent asks a person; a person creates directly with `schedule create`."
-    },
-    "propose_personal_board": {
-      "exempt": "agent-proposal",
-      "reason": "An agent proposes, the person edits the board directly in the UI."
     },
     "propose_plugin_install": {
       "exempt": "agent-proposal",
@@ -2006,9 +2039,17 @@
     "wait_session": {
       "cli": ["sessions wait"]
     },
+    "watch_pull_request": {
+      "exempt": "agent-self",
+      "reason": "Registers a durable event-driven pull request watch bound to the verified calling Session's own conversation so the agent sleeps at 0 tokens and wakes on matching Telltale webhook events."
+    },
     "watch_pull_request_status": {
       "exempt": "agent-self",
       "reason": "The verified calling Session receives status wakes for a pull request linked in its Project."
+    },
+    "watch_workflow_run": {
+      "exempt": "agent-self",
+      "reason": "Registers a durable event-driven workflow run watch bound to the verified calling Session's own conversation so the agent sleeps at 0 tokens and wakes on matching Telltale webhook events."
     },
     "workload_status": {
       "exempt": "agent-self",

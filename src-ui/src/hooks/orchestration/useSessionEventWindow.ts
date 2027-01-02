@@ -29,7 +29,6 @@ import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceCont
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useWorkObservation } from '../../contexts/work-observation';
 import { hasChatMessageHash } from '../../lib/chat-message-link';
-import { saveOfflineReading } from '../../lib/offlineReading';
 import {
   awayTrimSequence,
   type ReaderPlace,
@@ -653,14 +652,19 @@ export function useSessionEventWindow(
         keep && windowStampRef.current?.key !== stamp.key ? undefined : stamp;
       const next = page.events;
       if (namespace && (!bound || station?.binding.affinity.kind === 'host')) {
-        void saveOfflineReading(
-          namespace,
-          threadId,
-          next,
-          () =>
-            readingNamespace.current === namespace &&
-            requestGeneration === generation.current,
-        ).catch(() => {});
+        // Loaded when there is a copy to save, so startup does not carry it.
+        void import('../../lib/offlineReading')
+          .then(({ saveOfflineReading }) =>
+            saveOfflineReading(
+              namespace,
+              threadId,
+              next,
+              () =>
+                readingNamespace.current === namespace &&
+                requestGeneration === generation.current,
+            ),
+          )
+          .catch(() => {});
       }
       // The newest page is capped: a long turn can read back as its
       // `turn.started` plus its tail, and a reload after a long silence can

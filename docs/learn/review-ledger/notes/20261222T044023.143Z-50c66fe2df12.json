@@ -1,0 +1,7 @@
+{
+  "revision": "1072994254efa216bc21501045af4f4d3e487345",
+
+  "notes": [
+    {"path":"docs/guides/local-speech.md","note":"Checked the shared DictationDestination in Voice settings and microphone setup. During registration the selector describes the Station, then describes who receives audio. The loading indicator changes neither the choice nor recording consent. VoiceFeaturesSection and DictationSetup passed 42 tests with simulated services.","inputs":["docs/guides/local-speech.md","src-ui/src/components/voice/DictationDestination.tsx","src-ui/src/__tests__/VoiceFeaturesSection.test.tsx"]}
+  ]
+}

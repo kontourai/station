@@ -11,6 +11,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { TROUBLESHOOT_PLAYBOOK } from '@kontourai/station-shared/troubleshoot-playbook';
+import {
+  assertWindowsPathsTrusted,
+  runWindowsTrustCommand,
+} from '@kontourai/station-shared/windows-path-trust';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   getProfileCredentialStore,
@@ -142,10 +146,16 @@ describe('station triage', () => {
     expect(launchAgent).not.toHaveBeenCalled();
     expect(collectSourceDoctorReport).toHaveBeenCalledOnce();
     expect(existsSync(join(result.runDir, 'context.json'))).toBe(true);
-    expect(statSync(result.runDir).mode & 0o777).toBe(0o700);
-    expect(statSync(join(result.runDir, 'context.json')).mode & 0o777).toBe(
-      0o600,
-    );
+    if (process.platform === 'win32')
+      assertWindowsPathsTrusted(runWindowsTrustCommand, [
+        { kind: 'directory', path: result.runDir },
+      ]);
+    else {
+      expect(statSync(result.runDir).mode & 0o777).toBe(0o700);
+      expect(statSync(join(result.runDir, 'context.json')).mode & 0o777).toBe(
+        0o600,
+      );
+    }
     const context = JSON.parse(
       readFileSync(join(result.runDir, 'context.json'), 'utf8'),
     );
@@ -164,14 +174,16 @@ describe('station triage', () => {
     expect(context.doctor.status).toBe('available');
     expect(context.capabilities.remoteReadFacts).toBe('unavailable');
     expect(context.capabilities.recentLogs).toBe('unavailable');
-  });
+    // Windows starts PowerShell for every folder.
+  }, 60_000);
 
   test('refuses a cache symlink before creating a run', async () => {
     const outside = mkdtempSync(join(tmpdir(), 'station-triage-outside-'));
     try {
       symlinkSync(outside, join(root, 'cache'));
+      // Windows refuses any link in the path, before that question.
       await expect(runTriageCommand(['--context-only'])).rejects.toThrow(
-        'real directory',
+        process.platform === 'win32' ? 'reparse point' : 'real directory',
       );
       expect(existsSync(join(outside, 'triage'))).toBe(false);
     } finally {
@@ -179,15 +191,23 @@ describe('station triage', () => {
     }
   });
 
-  test('allows a whole Station-root alias while keeping cache leaves exact', async () => {
+  test('allows a whole Station-root alias, except on Windows, while keeping cache leaves exact', async () => {
     const actualRoot = mkdtempSync(join(tmpdir(), 'station-triage-root-'));
     const alias = join(root, 'station-root-alias');
     try {
       symlinkSync(actualRoot, alias);
       process.env.STATION_ROOT = alias;
-      const result = await runTriageCommand(['--context-only'], {
-        newRunId: () => '12121212-1212-4121-8121-121212121212',
-      });
+      const run = () =>
+        runTriageCommand(['--context-only'], {
+          newRunId: () => '12121212-1212-4121-8121-121212121212',
+        });
+      // Stricter on purpose: there a link can be changed by somebody else.
+      if (process.platform === 'win32') {
+        await expect(run()).rejects.toThrow('reparse point');
+        expect(existsSync(join(actualRoot, 'cache'))).toBe(false);
+        return;
+      }
+      const result = await run();
       expect(result.runDir).toBe(
         join(
           realpathSync(actualRoot),

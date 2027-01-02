@@ -1,0 +1,9 @@
+{
+  "revision": "5476c0671ff1ac02b19d623bcdfad5b1df58f7d4",
+
+  "notes": [
+    {"path":"docs/privacy-policy.md","note":"The lockfile moves sanitize-html from 2.18.1 to 2.18.2 with the same dependencies. No new package, collector, provider or network recipient was added.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The lockfile moves sanitize-html from 2.18.1 to 2.18.2 with the same dependencies. No new data collection or recipient was added.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]}
+  ]
+}

@@ -16,16 +16,10 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Checkbox, Field, Input, Textarea } from '@kontourai/ui/react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import {
-  type FormEvent,
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useState,
-} from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { inItsPlace, latePart } from '../../components/LazyBoundary';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -39,10 +33,15 @@ import {
 } from './taskBenchmarkRequest';
 import './TaskBenchmarkPanel.css';
 
-const TaskBenchmarkReplay = lazy(() =>
-  import('./TaskBenchmarkReplay').then(({ TaskBenchmarkReplay }) => ({
-    default: TaskBenchmarkReplay,
-  })),
+const TaskBenchmarkReplay = latePart(
+  () =>
+    import('./TaskBenchmarkReplay').then(({ TaskBenchmarkReplay }) => ({
+      default: TaskBenchmarkReplay,
+    })),
+  inItsPlace(
+    'benchmark runs',
+    <SkeletonBlock label="Loading benchmark runs" />,
+  ),
 );
 
 const UNPINNED_WORDS: Record<TaskBenchmarkUnpinnedReason, string> = {
@@ -235,20 +234,18 @@ function TaskBenchmarkForScope({
         <BenchmarkFileCheck scope={scope} task={task} replay={replay} />
       ) : null}
       {open && replay ? (
-        <Suspense fallback={<SkeletonBlock label="Loading benchmark runs" />}>
-          <TaskBenchmarkReplay
-            scope={scope}
-            task={task}
-            {...(previewedFiles
-              ? {
-                  previewedFiles: previewedFiles.map((file) => ({
-                    name: file.path,
-                    content: file.content,
-                  })),
-                }
-              : {})}
-          />
-        </Suspense>
+        <TaskBenchmarkReplay
+          scope={scope}
+          task={task}
+          {...(previewedFiles
+            ? {
+                previewedFiles: previewedFiles.map((file) => ({
+                  name: file.path,
+                  content: file.content,
+                })),
+              }
+            : {})}
+        />
       ) : null}
     </section>
   );

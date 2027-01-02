@@ -1,0 +1,35 @@
+{
+  "revision": "a6002ca0edca8b2c3b98fe9c71bade7e085fefac",
+
+  "notes": [
+    {"path":"docs/design/shared-working-state.md","note":"Wrote the recovery paragraph against the store: what is answered, when the next worker starts, the start allowance, the pause, and how the page reads again.","inputs":["docs/design/shared-working-state.md","src-server/services/orchestration/project-task-room-working-state.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked each citing page's claims on brief storage and rooms. The store now replaces a failed worker once it has ended; what is stored, its limits and its answers are unchanged.","inputs":["src-server/services/orchestration/project-task-room-working-state.ts"]},
+
+    {"path":"docs/architecture/modules/collaboration.md","note":"Checked each citing page's claims on brief storage and rooms. The store now replaces a failed worker once it has ended; what is stored, its limits and its answers are unchanged.","inputs":["src-server/services/orchestration/project-task-room-working-state.ts"]},
+
+    {"path":"docs/design/shared-working-state.md","note":"Checked each citing page's claims on brief storage and rooms. The store now replaces a failed worker once it has ended; what is stored, its limits and its answers are unchanged.","inputs":["src-server/services/orchestration/project-task-room-working-state.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the failed read changed: it offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the failed read changed: it offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Only the failed read changed: it offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only the failed read changed: it offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the failed read changed: it offers Retry and no longer asks for a goal. Editing, saving, presence and the pictured brief are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the Overview's plan after a failed read changed: it says so and offers Retry. The claims about Task tabs and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Only the Overview's plan after a failed read changed: it says so and offers Retry. The claims about Task tabs and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only the Overview's plan after a failed read changed: it says so and offers Retry. The claims about Task tabs and results are unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The brief is read again every ten seconds while Station answers 503. Agent requests and their calls are unchanged.","inputs":["packages/sdk/src/query-domains/projectTaskRooms.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"One case added for a plan that could not be read. The existing cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"One case added for a plan that could not be read. The existing cases these pages cite are unchanged.","inputs":["src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"]}
+  ]
+}

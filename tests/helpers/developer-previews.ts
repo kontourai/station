@@ -5,6 +5,7 @@ import { rejectUnexpectedFixtureRequest } from './fixture-audit';
 type DeveloperPreview =
   | 'experimentalFlowEnabled'
   | 'experimentalReadinessEnabled'
+  | 'experimentalSheetGesturesEnabled'
   | 'experimentalTrustEnabled';
 
 export async function seedDeveloperPreview(

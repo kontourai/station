@@ -1,0 +1,13 @@
+{
+  "revision": "7b66ab390ef8bc582fb5f429ae827ece796ad802",
+
+  "notes": [
+    {"path":"docs/guides/release-rings.md","note":"Added both advisory scans between choosing the reviewed commit and signing the tag. Ran the commands as written in a clean worktree at main 69a50cb0ef: the npm scan exited 1 on a real finding, and the Cargo scan exited 2 without cargo and 0 with it. No tag was created.","inputs":["docs/guides/release-rings.md"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the new scan points against release.yml, where the advisory job runs only after a tag push and before full regression, and against the immutable-tag rule in the same procedure.","inputs":["docs/guides/releasing.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Added the pre-tag section: when to scan, how to get cargo, why NOT_VERIFIED means do not tag, and the lockfile, dependency and exception routes. The exception owner matches CODEOWNERS.","inputs":["docs/guides/dependency-security.md",".github/workflows/nightly.yml"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"The release-rings change adds local scans before a tag exists. The RC provenance decision, its signed bytes and final transfer rules are unchanged.","inputs":["docs/decisions/rc-promotion-provenance.md","docs/guides/release-rings.md"]}
+  ]
+}

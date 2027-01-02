@@ -332,23 +332,34 @@ on the cover display (Closed, Tent). Those replies are the
 [test fixtures](../../src-ui/src/platform/fold/__tests__/nativeFoldFixtures.ts).
 A physical device remains **NOT_VERIFIED**.
 
-### Personal analytics requester consent
+### Requester consent for analytics and Project sharing
 
-[The requester adapter](../../src-ui/src/platform/native/requesterConsent.ts)
-selects the browser popup or native requester-session path. Browser review opens
+[The analytics requester adapter](../../src-ui/src/platform/native/requesterConsent.ts)
+and [the sharing adapter](../../src-ui/src/platform/native/accountSharingConsent.ts)
+select the browser popup or native requester-session path. Sharing presentation
+stays private to the lazy Settings feature, avoiding a shared Home preload
+with analytics; both use the same native platform adapter. Browser review opens
 from the user's action, detaches its opener, and uses the separate consent
 origin. Native review uses the host's existing consent-dialog capability; that
 capability alone grants no decision authority.
 
 [The native requester owner](../../src-desktop/src/native_requester_consent.rs)
-captures a transaction cookie only from the known analytics approval creators.
+captures a transaction cookie only from the known analytics approval creators
+and the Project sharing setting's `PUT /api/operator/account-sharing` response
+(`202 Accepted`). The sharing confirmation's browser URL can name the default
+HTTP consent listener, which is normally bound to loopback. Native review never
+navigates to that URL: it sends the captured transaction secret only to the
+active authenticated API origin's native consent routes and displays the
+canonical review in OS chrome. A different review hostname is still refused.
 Pending custody is bounded, expiring and bound to the active profile, API origin
 and request ID. The secret and render nonce remain in the host. Generic native
 HTTP cannot relay consent routes or supply the requester-secret header, and the
 requester flow cannot fall back to operator consent. The server rechecks the
 exact transaction's requester session and unchanged target. Profile switching,
 expiry or revoked authority must refuse the decision rather than substitute a
-new identity.
+new identity. The host reports `consent_decision_uncertain` when a sent decision
+has no clear answer. Settings shows only the codes it knows mean nothing was
+decided, and reconciles for any other failure.
 
 Route and adapter controls do not qualify Rust compilation, OS dialogs, physical
 mobile behavior or installed releases. See [source approval](../guides/monitoring.md#source-approval-review)
@@ -458,6 +469,17 @@ URLs without embedded credentials through the OS opener. The renderer's menu-rev
 plugin's default JavaScript link interception is disabled, and that Rust-owned
 behavior is not a reason to expose generic shell or opener commands to the
 webview.
+
+Under Chat workspace, the desktop main window can ask
+[`station_checkout_open`](../../src-desktop/src/checkout_open.rs) for file
+managers and editors at known install paths. The
+[adapter](../../src-ui/src/platform/native/checkoutOpen.ts) receives names
+and IDs. The host requires a running local Station matching the active native
+origin and asks the person to confirm the absolute folder and destination.
+It checks the origin again and verifies the directory before passing the
+folder as one argument to the selected application. The prompt authorizes
+that folder. The host does not independently verify Project membership.
+Web, mobile and remote connections keep the in-app Files action.
 
 The former external-auth command and research-window command were removed. In
 particular, Station no longer combines a user PIN and `AUTH_COMMAND` into a

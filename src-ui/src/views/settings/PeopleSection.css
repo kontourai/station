@@ -330,6 +330,22 @@
   display: none;
 }
 
+.people__waiting {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-1);
+  margin-top: var(--k-space-1);
+  color: var(--k-caution);
+  font-size: var(--k-text-sm);
+}
+
+.people__waiting svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-top: 0.15em;
+}
+
 .people__own {
   padding-bottom: var(--k-space-2);
   display: flex;
@@ -347,7 +363,7 @@
   color: var(--k-negative);
 }
 
-.button.people__revoke:hover:not(:disabled) {
+.button.people__revoke:hover:not(:disabled, .is-unavailable) {
   background: var(--k-negative-soft);
   color: var(--k-negative);
 }

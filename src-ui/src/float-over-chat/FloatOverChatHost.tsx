@@ -2,7 +2,7 @@ import type { MobileDeviceSession } from '@kontourai/station-contracts/mobile-de
 import type { BrowserSessionView } from '@kontourai/station-contracts/workspace-browser-pane';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { closeMobileDeviceSession } from '@kontourai/station-sdk/mobile-device';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -54,7 +54,6 @@ import {
   LiveSurfaceViewerControls,
   useAutoHide,
 } from '../live-surface/LiveSurfaceViewerControls';
-import { viewportToFill } from '../workspace-panes/browser-pane/browserDevicePresets';
 import {
   browserPaneApi,
   describeBrowserFailure,
@@ -71,7 +70,10 @@ import {
   deviceOsLabel,
 } from '../workspace-panes/device/deviceScreen';
 import { AgentDeviceReveal } from './AgentDeviceReveal';
-import { BrowserSessionSurface } from './BrowserSessionSurface';
+import {
+  type BrowserFitState,
+  BrowserSessionSurface,
+} from './BrowserSessionSurface';
 import { useSessionEnd } from './EndSession';
 import {
   type FloatFetch,
@@ -635,6 +637,9 @@ function MobileBrowserHandoff({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [paneError, setPaneError] = useState<string | null>(null);
   const openBrowser = useOpenBrowserSessionInRegion();
+  const shown = useSourceShown(
+    browserShownSourceKey(candidate.browserSessionId, apiBase, authorityKey),
+  );
   const selected = sessions.find(
     (session) => session.browserSessionId === selectedId,
   );
@@ -664,6 +669,8 @@ function MobileBrowserHandoff({
     else setPaneError(describeOpenInRegionRefusal(outcome.reason));
   };
 
+  // It is on the screen above the chat already: nothing to open.
+  if (shown && !selectedId) return null;
   return (
     <div className="float-over-chat__browser-handoff">
       <Button
@@ -859,6 +866,7 @@ interface Gesture {
   pointerY: number;
   frame: FloatFrame;
   direction: FloatResizeDirection | null;
+  fromDetails?: boolean;
 }
 
 /** What "Open in right panel" returns: the region model's own outcome. */
@@ -1042,29 +1050,8 @@ function BrowserFloat({
   const host = hostOf(session.url);
   const openBrowser = useOpenBrowserSessionInRegion();
   const { projectId, browserSessionId } = session;
-  const queryClient = useQueryClient();
-  const viewport = useMutation({
-    mutationFn: () => {
-      const next = viewportToFill(window.innerWidth, window.innerHeight);
-      if (!next)
-        throw new Error('The client window size could not be measured.');
-      return browserPaneApi(apiBase, transport).viewport(
-        browserSessionId,
-        next,
-        session.generation,
-      );
-    },
-    onSuccess: () =>
-      queryClient.invalidateQueries({
-        queryKey: [
-          'float-over-chat',
-          apiBase,
-          'sessions',
-          session.projectSlug,
-          authorityKey,
-        ],
-      }),
-  });
+  const [fit, setFit] = useState<BrowserFitState | null>(null);
+  const [fitting, setFitting] = useState(false);
 
   const openInPanel = useMemo(() => {
     if (!openBrowser) return null;
@@ -1100,11 +1087,14 @@ function BrowserFloat({
       agentInput={agentInputOf(session, receivedAt)}
       openInPanel={openInPanel}
       fitViewport={
-        canDrive && !viewport.isPending ? () => viewport.mutate() : null
+        canDrive && fit?.fitNow && !fitting
+          ? () => {
+              setFitting(true);
+              void fit.fitNow?.().finally(() => setFitting(false));
+            }
+          : null
       }
-      viewportNotice={
-        viewport.isError ? describeBrowserFailure(viewport.error) : null
-      }
+      viewportNotice={fit?.error ? describeBrowserFailure(fit.error) : null}
       renderSurface={(onControlState) => (
         <BrowserSessionSurface
           session={session}
@@ -1114,6 +1104,7 @@ function BrowserFloat({
           agentActionsEnabled={agentActionsEnabled}
           onControlState={onControlState}
           openInPanel={openInPanel}
+          onFit={setFit}
         />
       )}
     />
@@ -1435,6 +1426,14 @@ function FloatPlayer({
     container,
     obstacles,
   });
+  // A placed player always belongs to the transcript coordinate system.
+  const besideDetails =
+    !browser &&
+    sourceSize.height > sourceSize.width &&
+    !placement.position &&
+    !placement.width &&
+    !control?.immersive &&
+    container.height >= 540;
   const gestureRef = useRef<Gesture | null>(null);
   const bodyRef = useRef<BodyPress | null>(null);
   const pillId = useId();
@@ -1470,6 +1469,27 @@ function FloatPlayer({
     if (immersive) setPillOpen(false);
   }, [immersive]);
 
+  // The automatic preview occupies the column outside the transcript.
+  // Keep it there until the pointer enters the transcript. Translate the
+  // grab point to the normal player size before persisting a placement.
+  function grab(target: HTMLElement, x: number, y: number) {
+    const player = besideDetails
+      ? target.closest('.float-over-chat__player')
+      : null;
+    if (!player?.parentElement || getComputedStyle(player).position !== 'fixed')
+      return { frame };
+    const bounds = player.getBoundingClientRect();
+    const area = player.parentElement.getBoundingClientRect();
+    return {
+      fromDetails: true,
+      frame: {
+        ...frame,
+        x: x - area.left - ((x - bounds.left) * frame.width) / bounds.width,
+        y: y - area.top - ((y - bounds.top) * frame.height) / bounds.height,
+      },
+    };
+  }
+
   const beginGesture = (
     event: ReactPointerEvent<HTMLElement>,
     direction: FloatResizeDirection | null,
@@ -1479,7 +1499,7 @@ function FloatPlayer({
       pointerId: event.pointerId,
       pointerX: event.clientX,
       pointerY: event.clientY,
-      frame,
+      ...grab(event.currentTarget, event.clientX, event.clientY),
       direction,
     };
     event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1495,6 +1515,11 @@ function FloatPlayer({
       y: event.clientY - gesture.pointerY,
     };
     if (gesture.direction === null) {
+      if (gesture.fromDetails) {
+        const center = gesture.frame.x + delta.x + gesture.frame.width / 2;
+        if (center > container.width || center < 0) return;
+        gesture.fromDetails = false;
+      }
       setTuckHint(floatTuckSide(gesture.frame, delta.x, container));
       setFloatPlacement(
         {
@@ -1531,6 +1556,7 @@ function FloatPlayer({
     setTuckHint(null);
     if (event.currentTarget.hasPointerCapture?.(event.pointerId))
       event.currentTarget.releasePointerCapture(event.pointerId);
+    if (gesture.fromDetails && gesture.direction === null) return;
     // Carried past a side: put away into a tab there.
     const side =
       gesture.direction === null
@@ -1586,7 +1612,7 @@ function FloatPlayer({
         pointerId: event.pointerId,
         pointerX: body.x,
         pointerY: body.y,
-        frame,
+        ...grab(event.currentTarget, body.x, body.y),
         direction: null,
       };
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -1716,12 +1742,20 @@ function FloatPlayer({
       aria-label={label}
       data-float-source={sourceKey}
       data-tone={tone}
+      data-auto-device={besideDetails ? '' : undefined}
       data-tuck-hint={tuckHint ?? undefined}
       style={{
-        left: frame.x,
-        top: frame.y,
-        width: frame.width,
-        height: frame.height,
+        left: besideDetails ? `var(--device-left, ${frame.x}px)` : frame.x,
+        top: besideDetails ? `var(--device-top, ${frame.y}px)` : frame.y,
+        width: besideDetails
+          ? `var(--device-width, ${frame.width}px)`
+          : frame.width,
+        height: besideDetails
+          ? `var(--device-height, ${frame.height}px)`
+          : frame.height,
+        aspectRatio: besideDetails
+          ? `${sourceSize.width} / ${sourceSize.height}`
+          : undefined,
       }}
       onPointerDown={onBodyPointerDown}
       onPointerMove={onBodyPointerMove}
@@ -1846,8 +1880,8 @@ function FloatPlayer({
                         size="sm"
                         variant="ghost"
                         className="float-over-chat__action float-over-chat__icon"
-                        aria-label="Match my viewport"
-                        title="Match my viewport for everyone watching"
+                        aria-label="Fit to my screen"
+                        title="Fit to my screen"
                         disabled={!fitViewport}
                         onClick={fitViewport ?? undefined}
                       >

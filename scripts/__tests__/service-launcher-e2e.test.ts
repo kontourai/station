@@ -8,7 +8,9 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   statSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -75,6 +77,8 @@ async function twoArchiveInstall(
   // current schema, so an N+1 that migrated cannot back the home up for a
   // further update; a test that updates twice keeps it unmigrated.
   nextHomeSchema: number | null = 3,
+  // The launcher that `service install` put there, when not N's own.
+  installedLauncher?: string,
 ) {
   const root = makeTempDir('station-launcher-e2e-');
   const home = join(root, 'home');
@@ -161,6 +165,11 @@ async function twoArchiveInstall(
     join(installRoot, 'current', 'bin', 'station-launcher.mjs'),
     launcherPath,
   );
+  if (installedLauncher) {
+    // The copy above is read-only, as in the archive.
+    rmSync(launcherPath);
+    writeFileSync(launcherPath, installedLauncher);
+  }
   const install: LauncherInstall = {
     root,
     installRoot,
@@ -196,12 +205,19 @@ async function twoArchiveInstall(
     name: rolling,
   });
   /** Publishes another release as the rolling manifest's newest. */
-  const publish = (version: string, behavior: Record<string, unknown>) =>
+  const publish = (
+    version: string,
+    behavior: Record<string, unknown>,
+    launcherText?: string,
+  ) =>
     signArchiveManifest(
       root,
       buildPrebuiltArchive(root, version, {
         cli,
-        extraFiles: { 'fixture.json': JSON.stringify(behavior) },
+        extraFiles: {
+          'fixture.json': JSON.stringify(behavior),
+          ...(launcherText ? { 'bin/station-launcher.mjs': launcherText } : {}),
+        },
       }),
       privateKey,
       RELEASE_KEY_ID,
@@ -234,6 +250,14 @@ describe('a service updates itself across two real archives (#2675 D)', {
       targetVersion: '1.1.0',
       requestId: request.id,
     });
+    // The record tells the whole way, in its order.
+    const { startedAt, backedUpAt, trialStartedAt, finishedAt } =
+      readServiceUpdateProgress(install.installRoot) as Record<string, string>;
+    const way = [startedAt, backedUpAt, trialStartedAt, finishedAt];
+    expect(way.every((at) => Number.isFinite(Date.parse(at as string)))).toBe(
+      true,
+    );
+    expect(way).toEqual([...way].sort());
     const staged = join(install.installRoot, 'versions', '1.1.0');
     // install.sh staged it exactly as an install would: complete and sealed.
     expect(
@@ -262,6 +286,13 @@ describe('a service updates itself across two real archives (#2675 D)', {
     expect(update).toMatchObject({
       status: 'rolled-back',
       reason: 'candidate-exited:3',
+      lastStart: 'The last start ended by itself.',
+    });
+    // The page can say it once the version before serves again.
+    expect(readServiceUpdateProgress(install.installRoot)).toMatchObject({
+      state: 'rolled-back',
+      lastStart: 'The last start ended by itself.',
+      restored: 'yes',
     });
     expect(fixtureLog(install)).toContain('1.1.0 schema 3');
     await waitFor(
@@ -368,6 +399,102 @@ describe('a service updates itself across two real archives (#2675 D)', {
       requestId: apply.id,
     });
     expect(homeSchemaVersion(install)).toBe(3);
+  });
+
+  it('updates through the file that picks the launcher: killed in the middle, finished, and once more', async () => {
+    const source = readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../../packaging/portable-server/bin/station-launcher.mjs',
+      ),
+      'utf8',
+    );
+    const { install, launcher, env, publish } = await twoArchiveInstall(
+      'prepare',
+      null,
+      // The service was set up by a Station whose launcher was another one.
+      `// an earlier launcher\n${source}`,
+    );
+    const runtime = join(install.installRoot, 'runtime');
+    const choice = () =>
+      JSON.parse(readFileSync(join(runtime, 'station-launcher.json'), 'utf8'));
+    const {
+      STATION_ROOT: _root,
+      STATION_HOME: _home,
+      STATION_INSTALL_ROOT: _installRoot,
+      ...serviceEnv
+    } = env as Record<string, string>;
+    const start = (more: Record<string, string> = {}) => {
+      const next = startLauncher(install, { ...serviceEnv, ...more });
+      running.push(next);
+      return next;
+    };
+    // N serves already: it brought its launcher without any commit.
+    await waitFor('N to bring its launcher', () =>
+      existsSync(join(runtime, 'station-launcher.json')),
+    );
+    launcher.process.kill('SIGTERM');
+    await launcher.exited;
+
+    const killed = start({ STATION_LAUNCHER_TEST_CRASH_AFTER: 'backup' });
+    await waitFor(
+      'N to serve under its own launcher',
+      () => choice().proven,
+      30_000,
+      () => killed.output(),
+    );
+    writeServiceUpdateRequest(install.installRoot);
+    await killed.exited;
+    expect(readState(install)?.update).toMatchObject({ status: 'pending' });
+
+    const resumed = start();
+    const why = () => `${fixtureLog(install).join('\n')}\n${resumed.output()}`;
+    await waitFor(
+      'the update to be finished',
+      () => finished(install)?.status === 'committed',
+      120_000,
+      why,
+    );
+    await waitFor('N+1 serving', () =>
+      fixtureLog(install).includes('1.1.0 ready'),
+    );
+
+    // The next one brings a launcher of its own again.
+    publish(
+      '1.2.0',
+      { trial: 'prepare', stage: 'real' },
+      `${source}// newer\n`,
+    );
+    const before = choice().current;
+    writeServiceUpdateRequest(install.installRoot);
+    await waitFor(
+      'the next update to commit',
+      () => {
+        const update = finished(install);
+        return (
+          update?.targetVersion === '1.2.0' && update.status === 'committed'
+        );
+      },
+      120_000,
+      why,
+    );
+    await waitFor(
+      'the next launcher',
+      () => choice().current !== before,
+      30_000,
+      why,
+    );
+    expect(choice()).toMatchObject({ previous: before, proven: false });
+    resumed.process.kill('SIGTERM');
+    await resumed.exited;
+    const last = start();
+    await waitFor(
+      'the next launcher to serve',
+      () => choice().proven,
+      30_000,
+      () => last.output(),
+    );
+    expect(readState(install)?.activeVersion).toBe('1.2.0');
   });
 
   it('a stage after an earlier committed update reads staged, not the old commit, and applies (review F1)', async () => {
@@ -529,16 +656,9 @@ describe('a service updates itself across two real archives (#2675 D)', {
     expect(fixtureLog(install)).not.toContain('1.0.0 term');
   });
 
-  it.each([
-    ['pending', 'a supervised Station update is unfinished'],
-    // #2675 D review F4: the refusal names the recovery.
-    [
-      'needs-operator',
-      'Fix the cause, then retry the restore with: station service stop --instance=<name> && station service start --instance=<name>',
-    ],
-  ])(
-    'install.sh refuses to touch an install whose supervised update is %s',
-    async (status, message) => {
+  it.each(['pending', 'needs-operator'])(
+    'install.sh switches nothing under a %s update, and names a command that can settle it',
+    async (status) => {
       const { install, launcher, env, manifestPath } =
         await twoArchiveInstall('prepare');
       launcher.process.kill('SIGTERM');
@@ -561,6 +681,15 @@ describe('a service updates itself across two real archives (#2675 D)', {
           },
         }),
       );
+      mkdirSync(
+        join(
+          install.installRoot,
+          'runtime',
+          'update-backups',
+          '00000000-0000-4000-8000-000000000000',
+        ),
+        { recursive: true },
+      );
       const before = readFileSync(state, 'utf8');
       const upgraded = spawnSync('sh', [installScript], {
         encoding: 'utf8',
@@ -572,13 +701,72 @@ describe('a service updates itself across two real archives (#2675 D)', {
         },
       });
       expect(upgraded.status).not.toBe(0);
-      expect(upgraded.stderr).toContain(message);
+      // The installed version may be too old to offer the choice.
+      const unpacked = join(install.installRoot, 'versions', '1.1.0');
+      expect(upgraded.stderr).toContain(
+        `${join(realpathSync(unpacked), 'bin', 'station')} service recover --base=`,
+      );
+      expect(existsSync(join(unpacked, '.station-install-complete'))).toBe(
+        true,
+      );
+      expect(upgraded.stderr).toContain('Do not restart the service');
+      expect(upgraded.stderr).not.toMatch(/service (stop|start) /);
       expect(readFileSync(state, 'utf8')).toBe(before);
       expect(realpathSync(join(install.installRoot, 'current'))).toBe(
         realpathSync(join(install.installRoot, 'versions', '1.0.0')),
       );
     },
   );
+
+  it('install.sh leaves alone an update that a launcher is still finishing, and offers a damaged record for settling only with an earlier copy', async () => {
+    const { install, launcher, env, manifestPath } =
+      await twoArchiveInstall('prepare');
+    launcher.process.kill('SIGTERM');
+    await launcher.exited;
+    const runtime = join(install.installRoot, 'runtime');
+    const upgrade = () =>
+      spawnSync('sh', [installScript], {
+        encoding: 'utf8',
+        timeout: 120_000,
+        windowsHide: true,
+        env: {
+          ...env,
+          STATION_INSTALL_PUBLIC_MANIFEST_URL: pathToFileURL(manifestPath).href,
+        },
+      }).stderr;
+    const state = join(runtime, 'service-state.json');
+    const lock = join(runtime, 'service-state.lock');
+    const id = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+    writeFileSync(
+      state,
+      JSON.stringify({ protocol: 1, update: { id, status: 'pending' } }),
+    );
+    writeFileSync(lock, JSON.stringify({ pid: process.pid }));
+    expect(upgrade()).toContain('is still finishing its last update');
+    // Taken long before the process that has this id now was started.
+    utimesSync(lock, new Date(0), new Date(0));
+    expect(upgrade()).toContain('left no earlier data to put back');
+    writeFileSync(state, '{}');
+    expect(upgrade()).toContain('launcher state is unreadable');
+    mkdirSync(join(runtime, 'update-backups', id), { recursive: true });
+    for (const damaged of ['{}', '{"protocol":1,"act']) {
+      writeFileSync(state, damaged);
+      expect(upgrade()).toContain('service recover --base=');
+    }
+    // The record is gone, but not the earlier copy.
+    rmSync(state);
+    expect(upgrade()).toContain('service recover --base=');
+    // A choice that was cut off right before its last step.
+    rmSync(join(runtime, 'update-backups', id), { recursive: true });
+    writeFileSync(
+      state,
+      JSON.stringify({ protocol: 0, update: { id, status: 'needs-operator' } }),
+    );
+    expect(upgrade()).toContain('service recover --base=');
+    expect(realpathSync(join(install.installRoot, 'current'))).toBe(
+      realpathSync(join(install.installRoot, 'versions', '1.0.0')),
+    );
+  });
 
   it('install.sh records the version a stopped launcher service runs under the launcher lock (#2675 D review F9)', async () => {
     const { install, launcher, env, manifestPath } =

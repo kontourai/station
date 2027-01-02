@@ -24,6 +24,8 @@ const state: {
   searchModelId: string | undefined;
   chunks: number;
   rollupRows: unknown[];
+  coverage: 'partial' | 'offline' | 'stale' | 'unknown';
+  rollupState: 'loading' | 'error' | 'success';
 } = {
   routePending: false,
   routeVariables: undefined,
@@ -33,8 +35,19 @@ const state: {
   searchModelId: undefined,
   chunks: 0,
   rollupRows: [],
+  coverage: 'partial',
+  rollupState: 'success',
 };
 
+const usageRollup = vi.hoisted(() => vi.fn());
+const rollupResult = () => ({
+  data:
+    state.rollupState === 'loading'
+      ? undefined
+      : { rows: state.rollupRows, coverage: [{ state: state.coverage }] },
+  isLoading: state.rollupState === 'loading',
+  isError: state.rollupState === 'error',
+});
 const checkAsync = vi.fn();
 const saveAsync = vi.fn();
 const testAsync = vi.fn();
@@ -60,11 +73,7 @@ vi.mock('@kontourai/station-sdk', async () => ({
         }
       : undefined,
   }),
-  useUsageRollupQuery: () => ({
-    data: { rows: state.rollupRows },
-    isLoading: false,
-    isError: false,
-  }),
+  useUsageRollupQuery: usageRollup,
   useCheckModelConnectionMutation: () => ({
     mutateAsync: checkAsync,
     isPending: false,
@@ -102,10 +111,14 @@ vi.mock('@kontourai/station-sdk', async () => ({
 let authorityKey = 'test';
 
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
-    authorityKey,
-  }),
+  useHostRequestAuthorityScope: () => {
+    const captured = authorityKey;
+    return {
+      apiBase: 'http://station.test',
+      authorityKey: captured,
+      isCurrent: () => captured === authorityKey,
+    };
+  },
 }));
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -176,7 +189,11 @@ function engine(overrides: Record<string, unknown> = {}) {
 function renderPage(
   saved: ReturnType<typeof provider> | undefined = provider(),
 ) {
-  return render(
+  return render(page(saved));
+}
+
+function page(saved: ReturnType<typeof provider> | undefined) {
+  return (
     <ProviderDetail
       provider={saved as never}
       loading={false}
@@ -192,7 +209,7 @@ function renderPage(
       onDelete={vi.fn()}
       deleting={false}
       deleteError={null}
-    />,
+    />
   );
 }
 
@@ -213,6 +230,9 @@ beforeEach(() => {
   state.searchModelId = undefined;
   state.chunks = 0;
   state.rollupRows = [];
+  state.coverage = 'partial';
+  state.rollupState = 'success';
+  usageRollup.mockReset().mockImplementation(rollupResult);
   order.length = 0;
   checkAsync.mockReset();
   saveAsync.mockReset();
@@ -516,6 +536,7 @@ describe('a proxy and a local provider', () => {
     state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
     state.rollupRows = [
       {
+        modelConnectionId: 'cliproxy',
         inputTokens: 1_200_000,
         outputTokens: 600_000,
         pricingStatus: 'unpriced',
@@ -525,9 +546,109 @@ describe('a proxy and a local provider', () => {
 
     expect(screen.getByRole('heading', { name: "What's left" })).toBeTruthy();
     expect(screen.getByText('Not visible to Station')).toBeTruthy();
+    expect(screen.getByText('Last 7 days')).toBeTruthy();
     expect(screen.getByText('1.8M tokens')).toBeTruthy();
-    expect(screen.getByText('Not priced')).toBeTruthy();
+    expect(screen.getByText('Not reported')).toBeTruthy();
+    expect(usageRollup).toHaveBeenCalledWith(
+      {
+        days: 7,
+        localOnly: true,
+        modelConnectionId: 'cliproxy',
+        groupBy: 'modelConnection',
+      },
+      {
+        requireRequestScope: true,
+        requestScope: expect.objectContaining({
+          apiBase: 'http://station.test',
+          authorityKey: 'test',
+        }),
+      },
+    );
     expect(screen.queryByRole('meter')).toBeNull();
+  });
+
+  test('a proxy keeps measured zero and each reported currency, excluding estimates', () => {
+    state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+    state.rollupRows = [
+      {
+        modelConnectionId: 'cliproxy',
+        inputTokens: 0,
+        reportedCostBuckets: [
+          { amount: 0.0012, currency: 'USD' },
+          { amount: 2, currency: 'EUR' },
+        ],
+        estimatedCost: { amount: 99, currency: 'USD' },
+      },
+    ];
+    renderPage(proxy());
+    expect(screen.getByText('Usage coverage is incomplete.')).toBeTruthy();
+    expect(screen.getByText('0 tokens')).toBeTruthy();
+    expect(screen.getByText('Reported cost')).toBeTruthy();
+    expect(screen.getByText('$0.0012 · 2.0000 EUR')).toBeTruthy();
+  });
+
+  test.each([
+    ['loading', 'cliproxy', '…'],
+    ['error', 'cliproxy', 'Not available'],
+    ['success', 'another-provider', 'Not available'],
+  ] as const)(
+    'a %s read for %s cannot show stale or unrelated totals',
+    (status, modelConnectionId, expected) => {
+      state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+      state.rollupState = status;
+      state.rollupRows = [
+        {
+          modelConnectionId,
+          inputTokens: 99,
+          reportedCost: { amount: 1, currency: 'USD' },
+        },
+      ];
+      renderPage(proxy());
+      expect(screen.getAllByText(expected)).toHaveLength(2);
+    },
+  );
+
+  test.each(['offline', 'stale'] as const)(
+    'a successful read with %s coverage cannot show a cached price',
+    (coverage) => {
+      state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+      state.coverage = coverage;
+      state.rollupRows = [
+        {
+          modelConnectionId: 'cliproxy',
+          inputTokens: 1,
+          reportedCost: { amount: 2, currency: 'USD' },
+        },
+      ];
+      renderPage(proxy());
+      expect(screen.getAllByText('Not available')).toHaveLength(2);
+    },
+  );
+
+  test('partial coverage preserves a reported zero cost', () => {
+    state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+    state.rollupRows = [
+      {
+        modelConnectionId: 'cliproxy',
+        reportedCost: { amount: 0, currency: 'USD' },
+      },
+    ];
+    renderPage(proxy());
+    expect(screen.getByText('Usage coverage is incomplete.')).toBeTruthy();
+    expect(screen.getByText('$0.0000')).toBeTruthy();
+    expect(screen.getByText('Not reported')).toBeTruthy();
+  });
+
+  test('missing token counts and an estimate alone leave both measurements unreported', () => {
+    state.engines = [engine({ config: { proxyConnectionId: 'cliproxy' } })];
+    state.rollupRows = [
+      {
+        modelConnectionId: 'cliproxy',
+        estimatedCost: { amount: 1, currency: 'USD' },
+      },
+    ];
+    renderPage(proxy());
+    expect(screen.getAllByText('Not reported')).toHaveLength(2);
   });
 
   test('a local provider lists each model with its use and size, and costs nothing', () => {
@@ -538,6 +659,7 @@ describe('a proxy and a local provider', () => {
         execution: { modelConnectionId: 'ollama', modelId: 'qwen3:30b' },
       },
     ];
+    state.coverage = 'unknown';
     state.searchModelId = 'ollama';
     state.chunks = 4210;
     renderPage(
@@ -566,6 +688,11 @@ describe('a proxy and a local provider', () => {
     // A model nothing picked says so, and has no size when none was reported.
     expect(screen.getByText('Not used yet')).toBeTruthy();
     expect(screen.getByText('Free · runs locally')).toBeTruthy();
+    expect(screen.getByText('Not reported')).toBeTruthy();
+    expect(usageRollup).toHaveBeenCalledWith(
+      expect.objectContaining({ modelConnectionId: 'ollama', localOnly: true }),
+      expect.anything(),
+    );
     expect(screen.getByText('4,210 pieces')).toBeTruthy();
     expect(screen.queryByRole('meter')).toBeNull();
   });
@@ -581,7 +708,7 @@ describe('a proxy and a local provider', () => {
       }),
     );
     expect(screen.queryByText("What's left")).toBeNull();
-    expect(screen.queryByText('Sent, last 7 days')).toBeNull();
+    expect(screen.queryByText('Last 7 days')).toBeNull();
     expect(screen.queryByRole('meter')).toBeNull();
   });
 });
@@ -888,9 +1015,9 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
       screen.getByRole('region', { name: 'Engines that can use it' }),
     ).toBeTruthy();
     expect(row('Station').textContent).toContain('Needs OpenAI format');
-    expect(within(row('Station')).getByText('Answers')).toBeTruthy();
+    expect(within(row('Station')).getByText('Format supported')).toBeTruthy();
     const claudeRow = row('Claude Code');
-    expect(within(claudeRow).getByText('Answers')).toBeTruthy();
+    expect(within(claudeRow).getByText('Format supported')).toBeTruthy();
     expect(claudeRow.textContent).toMatch(/Needs Anthropic format · checked/);
     const codexRow = row('Codex');
     expect(within(codexRow).getByText("Doesn't answer")).toBeTruthy();
@@ -900,7 +1027,7 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
   });
 
   test.each([
-    ['answers', 'Answers'],
+    ['answers', 'Format supported'],
     ['does-not-answer', "Doesn't answer"],
     ['unknown', "Couldn't confirm"],
   ])('D2: an answer of %s is the pill %s', (answer, pill) => {
@@ -966,7 +1093,12 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     state.engines = [claude()];
     state.operator = false;
     renderPage(proxy(formats({})));
-    expect(within(row('Claude Code')).getByText('Answers')).toBeTruthy();
+    expect(
+      within(row('Claude Code')).getByText('Format supported'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
     expect(checkFormats).not.toHaveBeenCalled();
   });
 
@@ -1039,6 +1171,59 @@ describe('a proxy page: the engines that can use it (customize-04)', () => {
     const [input] = routeMutate.mock.calls[0] ?? [];
     expect(input.connection.config.proxyConnectionId).toBe('cliproxy');
     expect(input.isNew).toBe(false);
+  });
+
+  test('an engine that is turned off, or an address that is, is not offered a route and says which', () => {
+    state.engines = [engine({ enabled: false })];
+    const { unmount } = renderPage(proxy(formats({})));
+    expect(row('Claude Code').textContent).toContain(
+      'Claude Code is turned off. Turn it on before it can use CLIProxy.',
+    );
+    expect(
+      within(row('Claude Code')).getByRole('link', {
+        name: 'Open Claude Code',
+      }),
+    ).toBeTruthy();
+    unmount();
+
+    state.engines = [claude()];
+    renderPage({ ...proxy(formats({})), enabled: false });
+    expect(row('Claude Code').textContent).toContain(
+      'CLIProxy is turned off. Turn it on before Claude Code can use it.',
+    );
+    // This is the page where that is done.
+    expect(within(row('Claude Code')).queryByRole('link')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Route Claude Code here' }),
+    ).toBeNull();
+  });
+
+  test('a proxy confirmation cannot route another account’s chats', () => {
+    state.engines = [claude()];
+    renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    authorityKey = 'replacement';
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    expect(routeMutate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  test('the question closes unanswered when the engine is turned off under it', () => {
+    state.engines = [claude()];
+    const { rerender } = renderPage(proxy(formats({})));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Route Claude Code here' }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    state.engines = [engine({ config: {}, enabled: false })];
+    rerender(page(proxy(formats({}))));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(routeMutate).not.toHaveBeenCalled();
   });
 
   test('D3: cancelling the question saves nothing', () => {

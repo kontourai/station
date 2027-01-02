@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
-import { windowsSystemUtilityPath } from './windows-system-utility.mjs';
+import {
+  windowsPowerShellProgram,
+  windowsSystemUtilityPath,
+} from './windows-system-utility.mjs';
 
 /**
  * The one budget for a Windows trust PowerShell run (#2805). Every caller is a
@@ -74,7 +77,14 @@ const TRUST_COMMAND_OPTIONS: WindowsTrustCommandOptions = {
 
 export type WindowsTrustKind = 'directory' | 'file';
 export type WindowsTrustOperation = 'ensure' | 'verify';
-export type WindowsTrustPolicy = 'current-user-only' | 'execution-safe';
+/**
+ * `current-user-owned` asks whether the path has an owner that this process
+ * gives to its own new files. It says nothing about who else may use it.
+ */
+export type WindowsTrustPolicy =
+  | 'current-user-only'
+  | 'current-user-owned'
+  | 'execution-safe';
 
 export interface WindowsTrustTarget {
   kind: WindowsTrustKind;
@@ -152,6 +162,16 @@ function Assert-CurrentUserDacl([string]$Path, [bool]$Directory, [bool]$Executio
   }
   Assert-PrivateSecurity $acl $Path
 }
+function Assert-CurrentUserOwner([string]$Path, [bool]$Directory) {
+  Assert-NoReparse $Path
+  $item = Get-Item -LiteralPath $Path -Force
+  if ($Directory -ne $item.PSIsContainer) { throw "Station trust path kind changed: $Path" }
+  $acl = if ($Directory) { [IO.Directory]::GetAccessControl($Path) } else { [IO.File]::GetAccessControl($Path) }
+  # Windows gives new files the token's default owner, which is not the user
+  # when Station runs as administrator.
+  $owners = @($sid.Value, [Security.Principal.WindowsIdentity]::GetCurrent().Owner.Value)
+  if ($owners -notcontains $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value) { throw "Station trust path has another owner: $Path" }
+}
 function Assert-PrivateSecurity($acl, [string]$Path) {
   $ownerSid = $acl.GetOwner([Security.Principal.SecurityIdentifier]).Value
   if (-not $acl.AreAccessRulesProtected -or $ownerSid -ne $sid.Value) { throw "Station trust ACL is not current-user protected: $Path" }
@@ -171,7 +191,7 @@ foreach ($target in @($request.targets)) {
   $policy = [string]$target.policy
   $path = [string]$target.path
   if ($kind -ne 'directory' -and $kind -ne 'file') { throw 'Station trust received an invalid path kind' }
-  if ($policy -ne 'current-user-only' -and $policy -ne 'execution-safe') { throw 'Station trust received an invalid path policy' }
+  if ($policy -ne 'current-user-only' -and $policy -ne 'execution-safe' -and ($policy -ne 'current-user-owned' -or $operation -ne 'verify')) { throw 'Station trust received an invalid path policy' }
   $directory = $kind -eq 'directory'
   if ($operation -eq 'ensure') {
     Assert-NoReparse $path
@@ -182,7 +202,8 @@ foreach ($target in @($request.targets)) {
     Set-CurrentUserDacl $path $directory
   } elseif ($operation -eq 'verify') {
     if (-not (Test-Path -LiteralPath $path)) { throw "Station trust path does not exist: $path" }
-    Assert-CurrentUserDacl $path $directory ($policy -eq 'execution-safe')
+    if ($policy -eq 'current-user-owned') { Assert-CurrentUserOwner $path $directory }
+    else { Assert-CurrentUserDacl $path $directory ($policy -eq 'execution-safe') }
   } else { throw 'Station trust received an invalid operation' }
 }
 if ($operation -eq 'ensure') {
@@ -197,8 +218,11 @@ if ($operation -eq 'ensure') {
 [Console]::Out.Write('{"trusted":true}')
 `;
 
+/** `-EncodedCommand`'s argument, for a program that uses built-in modules only. */
 export function encodePowerShellCommand(program: string): string {
-  return Buffer.from(program, 'utf16le').toString('base64');
+  return Buffer.from(windowsPowerShellProgram(program), 'utf16le').toString(
+    'base64',
+  );
 }
 
 export function buildWindowsPrivateFileReadCommand(file: string): string[] {

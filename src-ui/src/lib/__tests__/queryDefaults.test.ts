@@ -5,6 +5,7 @@
  * proven is the retryer's behaviour, not the predicate in isolation.
  */
 
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { onlineManager, QueryClient } from '@tanstack/react-query';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
@@ -39,6 +40,15 @@ async function attemptsUntilSettled(error: Error): Promise<number> {
 }
 
 describe('stationQueryDefaults retry (station#2327)', () => {
+  test('keeps asking a Station too busy to check sign-ins, for a while', async () => {
+    const busy = (status: number, code: string) =>
+      new StationHttpError(status, `${status} ${code}`, { code });
+    expect(
+      await attemptsUntilSettled(busy(503, 'authentication_unavailable')),
+    ).toBe(6);
+    expect(await attemptsUntilSettled(busy(503, 'something_else'))).toBe(2);
+  });
+
   test('does not retry a transport_capacity refusal', async () => {
     expect(await attemptsUntilSettled(codedError('transport_capacity'))).toBe(
       1,

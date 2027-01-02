@@ -1,0 +1,7 @@
+{
+  "revision": "b8cd761e3d58685f48c196a878284129b121006e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The same text decides that Station sent a row itself; it is now read once per message instead of at every change of an answer. What rows show, and the composer and transcript behaviour this page describes, are unchanged.","inputs":["src-ui/src/components/chat/message-bubble/visibleContent.ts"]}
+  ]
+}

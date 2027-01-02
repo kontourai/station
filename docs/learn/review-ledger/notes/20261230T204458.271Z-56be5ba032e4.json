@@ -1,0 +1,15 @@
+{
+  "revision": "03d84d2990b1accc28121e0c9da3226daabd0af6",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed scheduler ownership, SQLite integrity and recovery, automation delivery and continuation, and Starter receipts. The optional interruption index now follows required migrations and imports, skips builds above 24 MiB and defers on writer contention. The same guarded, newest-first read works without the index. Stored runs, receipt identity, replay and chat outcomes are unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed scheduler ownership, SQLite integrity and recovery, automation delivery and continuation, and Starter receipts. The optional interruption index now follows required migrations and imports, skips builds above 24 MiB and defers on writer contention. The same guarded, newest-first read works without the index. Stored runs, receipt identity, replay and chat outcomes are unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Reviewed scheduler ownership, SQLite integrity and recovery, automation delivery and continuation, and Starter receipts. The optional interruption index now follows required migrations and imports, skips builds above 24 MiB and defers on writer contention. The same guarded, newest-first read works without the index. Stored runs, receipt identity, replay and chat outcomes are unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed scheduler ownership, SQLite integrity and recovery, automation delivery and continuation, and Starter receipts. The optional interruption index now follows required migrations and imports, skips builds above 24 MiB and defers on writer contention. The same guarded, newest-first read works without the index. Stored runs, receipt identity, replay and chat outcomes are unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed scheduler ownership, SQLite integrity and recovery, automation delivery and continuation, and Starter receipts. The optional interruption index now follows required migrations and imports, skips builds above 24 MiB and defers on writer contention. The same guarded, newest-first read works without the index. Stored runs, receipt identity, replay and chat outcomes are unchanged.","inputs":["src-server/services/scheduling/scheduler-ledger.ts"]}
+  ]
+}

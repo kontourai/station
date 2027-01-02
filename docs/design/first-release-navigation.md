@@ -21,13 +21,13 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 ## Agreed structure
 
-- New chat, Home and Automations sit above Projects. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
+- New chat, Home, Chats and Automations sit above Projects. Chats opens the Chats page. With the Chat workspace preview off there is no such page, so it opens the dock: at its chat list on a phone or in a bottom dock, or at its More menu in a side dock, which has no list. The sidebar lists no chats, and Chats counts the ones that need the person. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
 - Customize is a real page with its own URL. A grouped left list uses the groups the code already declares, renamed for people: Your agents (Agents, Skills), What they run on (Engines, Providers), What they can reach (Tools, Knowledge). Each item shows counts and dots.
 - The Customize landing shows one card per item with what is there and what needs attention, and the fix inline. A banner such as "3 things need you" names each problem.
 - The Customize dot rolls up only recorded readiness failures. Agents and Skills have no attention signal today, so they never raise it.
 - Any Customize item can be pinned to the sidebar. A pinned row can carry its own dot, and can be unpinned, moved up or moved down.
 - Installable things are Apps, found through Discover. Devices and other Stations live under the Station chip in the header.
-- The header keeps the breadcrumb, search and Cmd-K, the Station chip, the Notifications bell and the region controls. On phones the Station chip is a dot and a chevron, and the drawer header shows "● Studio Mac".
+- The header keeps the breadcrumb, search and Cmd-K, the Station chip, the Notifications bell and the region controls. On phones the Station chip is a dot and a chevron and stands before search: when the connection drops, "Offline" grows to its left into the page's name, so no button moves; and the drawer header shows "● Studio Mac".
 - Appearance moves into one Settings page, with the existing keyboard shortcut and palette command for theme. The Profile page is dissolved: account details go to Settings › Account and Usage opens from the avatar menu and the palette.
 - The command palette groups results as This chat (in a chat), Go to, Actions, Chats and Ask. About 26 fixed entries show, plus one per project, app and recent chat. Individual Settings rows, engines, providers and accounts, and apps' own commands appear only when you type.
 - On phones the drawer has the same structure, with Customize and Settings pinned to its bottom.
@@ -49,7 +49,7 @@ These observations describe the fresh install reviewed on 2026-11-21. See the [e
 
 On a phone: The menu button opens the drawer. The composer wraps so the engine picker and Start get their own row.
 
-1. **Home and Automations sit between New chat and Projects.** A sidebar listing every destination was considered and rejected as too noisy. _(layout; slice 1.5)_
+1. **Home, Chats and Automations sit between New chat and Projects.** A sidebar listing every destination was considered and rejected as too noisy. _(layout; slice 1.5)_
 2. **An APPS section replaces Boards: one row per installed app, each with its own icon, then Discover.** Apps are the word people see. An installed app's row is a Layout you own, so today's Boards are listed here too. The app names shown are placeholders. _(layout, copy; slice 1.5)_
 3. **Customize is labelled and pinned above Settings, with a dot when anything inside needs attention.** Today Customize is an unlabelled footer icon, and nothing inside it can raise attention. _(layout, new screen state; slice 1.5)_
 4. **New chat is the first row, above Home.** It makes the same request as the chat dock's own New chat, and opens Chat when no dock is showing. Its hint is the dock's New chat shortcut as bound; the render's "⌘N" waits for the palette and shortcut work, because ⌘N opens New project today. The original sidebar had no New chat. _(layout; slice 1.5)_
@@ -81,7 +81,7 @@ Appearance, Developer and Settings leave the list with Plugins, so the six
 items are the whole list, and each keeps a palette entry. Computers is not a
 Customize item; the landing links to it until the Station page replaces it.
 
-"Ask Station to set something up" in the page header opens a chat with Station's Assistant, or, when the Assistant cannot start, the Agent new chats start on (or the first Agent that can start one). The header's Ask Station prompts also start on the Assistant, but when it cannot start they use the first Agent that can start one, not the default. The request is written in the composer for the person to send. Nothing is sent until they press Send. The Assistant reads what is set up and does what its tools allow. It cannot add a provider, save a key or add a tool server (`customize-17` and `customize-18` are not in the first release), so for those it opens the page where the person finishes. With no Agent that can start a chat, the button opens Engines. Amended while building: the page names that default just above, so the draft must open on it.
+"Ask Station to set something up" in the page header opens a new chat draft on Station's Assistant. The header's Ask Station prompts start a chat on the Assistant too. When the Assistant cannot start, both open a draft on it that says what it needs, and nothing is sent to another Agent. The button fills an empty composer with the request and leaves an existing draft intact. Nothing is sent until they press Send. The Assistant reads what is set up and does what its tools allow. It cannot add a provider, save a key or add a tool server (`customize-17` and `customize-18` are not in the first release), so for those it opens the page where the person finishes. Only a Station that lists no Assistant opens Engines instead. Amended while building: an earlier version fell back to the Agent new chats start on.
 
 ### `navigation-09` Pinned items in the sidebar
 
@@ -91,7 +91,7 @@ Customize item; the landing links to it until the Station page replaces it.
 
 ### `navigation-10` Collapsed sidebar
 
-1. **The rail keeps New chat, Home, Automations, project initials, app icons, Discover, and Customize with its dot.** Today the rail keeps only Home, a plus and a grid icon. _(layout; slice 1.5)_
+1. **The rail keeps New chat, Home, Chats, Automations, project initials, app icons, Discover, and Customize with its dot.** Today the rail keeps only Home, a plus and a grid icon. _(layout; slice 1.5)_
 
 What the rail keeps beyond the render: the New Project `+` above the project initials, because the rail has no other way to make a project; Settings, Updates and the account below Customize, because the footer keeps them; and each app's own glyph without a tile, because an app's icon is whatever it stored. A rule parts the place rows from the projects and the projects from the apps. A person's pinned Customize items keep their icons under Automations, each with its own dot and its name as the tooltip. The rail offers no menu for them, so they are unpinned from the item's page header or its Customize card. Amended while building: the rail list predates pins, and the rail draws no row menus.
 
@@ -127,7 +127,7 @@ app icons. Copy link is also available with ⌘C (Ctrl+C) when no text is select
 
 | Feature | Call | Reason |
 | --- | --- | --- |
-| Sidebar navigation | Simplify | New chat, Home, Automations, Projects, Apps, Customize and Settings. Listing every destination was considered and rejected. |
+| Sidebar navigation | Simplify | New chat, Home, Chats, Automations, Projects, Apps, Customize and Settings. Listing every destination was considered and rejected. |
 | Customize dialog | Simplify | Becomes a page with its own URL, a grouped left list and an attention dot. |
 | Registry as its own page | Remove | Installable things are Apps, found through Discover. |
 | "Apps" section label | Simplify | Now means installed apps, one row each, with Discover below. |

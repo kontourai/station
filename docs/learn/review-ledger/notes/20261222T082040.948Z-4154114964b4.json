@@ -1,0 +1,7 @@
+{
+  "revision": "e81908b3b777fd7dcb034cdbd3f7d664af69eaab",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Read the campaign's link to the browser coverage guide and its Agent journeys, UX-01, UX-03 and INT-01. The Agents row gained a refreshing-list case for the first chat. The campaign uses the guide as the coverage inventory and claims no result from it, so its scope and evidence rules are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

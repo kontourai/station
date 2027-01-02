@@ -1,3 +1,4 @@
+import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
 import { Fragment } from 'react';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
@@ -5,7 +6,11 @@ import {
   agentEngineDescriptor,
   type EngineDescriptor,
 } from '../../utils/engine';
-import { MODEL_NOT_REPORTED } from '../../utils/modelCapabilities';
+import {
+  ENGINE_DEFAULT_MODEL_LABEL,
+  MODEL_NOT_REPORTED,
+} from '../../utils/modelCapabilities';
+import { waitLabel } from '../../utils/readiness-wait';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
@@ -15,8 +20,9 @@ import { agentRunnability } from '../agent-runnability';
 import { engineChipLabel } from '../badges/EngineChip';
 import { normalizedDisplayLabel } from '../chat/message-bubble/MessageAttribution';
 import { AgentIcon } from '../icons/AgentIcon';
-import { resolveNewChatAgentUnavailability } from '../modals/new-chat-modal-utils';
+import { Tag } from '../Tag';
 import { contextGlyph } from './ContextPickerOptions';
+import { resolveNewChatAgentUnavailability } from './startPickerPresentation';
 import './AgentPickerRow.css';
 
 /**
@@ -89,6 +95,12 @@ function AgentPickerRow({
   const devicePresentation = useDevicePresentation();
   const engine = agentEngineDescriptor(agent);
   const runnable = agentRunnability(agent).runnable;
+  // It may run on the engine listed right below: say what sets it apart.
+  const description =
+    agent.description ||
+    (isStationAgentIdentity(agent.slug)
+      ? 'Can set things up for you'
+      : undefined);
   const chipEngine = engineQualifiedBy(engine, agent.name);
   const repeatsAgent =
     normalizedDisplayLabel(engineChipLabel(chipEngine)) ===
@@ -107,7 +119,12 @@ function AgentPickerRow({
   // A row that cannot start keeps its trigger: a Model chosen before the
   // repair (Connect, Set up) is the intent the setup return carries back.
   const showModel = modelReported || !modelUnavailable;
-  const modelText = modelReported ? modelLabel : 'Choose model';
+  // Bare "Default" beside an Agent's name reads as the default Agent.
+  const modelText = !modelReported
+    ? 'Choose model'
+    : modelLabel === ENGINE_DEFAULT_MODEL_LABEL
+      ? 'Default model'
+      : modelLabel;
   return (
     <div
       className="new-chat-modal__agent-row"
@@ -139,36 +156,42 @@ function AgentPickerRow({
       >
         <div className="new-chat-modal__agent-header">
           <AgentIcon agent={agent} size="small" />
-          <span
-            className={`new-chat-modal__agent-name ${
-              // archive#3027(d). A row that cannot start drops its NAME
-              // a rung so absence reads as absence before the chip is read.
-              // TO REVERT: delete this conditional class — the dimming lives
-              // entirely in `.new-chat-modal__agent-name--dimmed`'s one
-              // `color:` declaration.
-              agent.available === false
-                ? 'new-chat-modal__agent-name--dimmed'
-                : ''
-            }`.trim()}
-          >
-            {agent.name}
-          </span>
-          {/* What runs it, as the quiet engine pill, right after the name. */}
-          {engineLabel && (
-            <span className="new-chat-modal__agent-engine" title={engineLabel}>
-              <span className="engine-chip__pill">{engineLabel}</span>
+          <span className="new-chat-modal__agent-title">
+            <span
+              className={`new-chat-modal__agent-name ${
+                // archive#3027(d). A row that cannot start drops its NAME
+                // a rung so absence reads as absence before the chip is read.
+                // TO REVERT: delete this conditional class — the dimming lives
+                // entirely in `.new-chat-modal__agent-name--dimmed`'s one
+                // `color:` declaration.
+                agent.available === false
+                  ? 'new-chat-modal__agent-name--dimmed'
+                  : ''
+              }`.trim()}
+            >
+              {agent.name}
             </span>
-          )}
+            {/* What runs it, as the quiet engine pill, right after the name. */}
+            {engineLabel && (
+              <span
+                className="new-chat-modal__agent-engine"
+                title={engineLabel}
+              >
+                <Tag className="engine-chip__pill">{engineLabel}</Tag>
+              </span>
+            )}
+          </span>
           {/* A state only when nothing else on the row says it. "Ready" is
               what an enabled row says by being choosable, and a row that
               cannot start is already disabled, dimmed, and carries its one
               fixing button (Enable, Connect, Set up, Edit agent) at the end.
               Only a row with no fix of its own (a policy, or no fix kind at
-              all) keeps the badge, so it is never a dead row with no reason.
+              all) keeps the badge, so it is never a dead row with no reason,
+              and one whose engine has not answered yet, which can be chosen.
               When shown it is the SHORT state (archive#4521), the Agents
               list's own word, never the server's paragraph, which stays on
               the row's title and assistive node. */}
-          {!runnable && !agentFixLabel(agent) && (
+          {(runnable ? waitLabel(agent) : !agentFixLabel(agent)) && (
             <AgentReadinessCell agent={agent} part="status" compact />
           )}
         </div>
@@ -188,12 +211,9 @@ function AgentPickerRow({
             </span>
           </div>
         )}
-        {!agent.engineDefault && agent.description && (
-          <div
-            className="new-chat-modal__agent-purpose"
-            title={agent.description}
-          >
-            {agent.description}
+        {!agent.engineDefault && description && (
+          <div className="new-chat-modal__agent-purpose" title={description}>
+            {description}
           </div>
         )}
         {unavailability && (
@@ -269,6 +289,8 @@ function AgentPickerRow({
 
 interface AgentPickerGroup {
   label: string;
+  /** What everything under this heading has in common, for a first-time reader. */
+  note?: string;
   icon?: string;
   glyph?: 'engine' | 'code' | 'globe' | 'plug' | 'time';
   agents: AgentData[];
@@ -325,7 +347,11 @@ export function AgentPickerGroups({
               gi > 0 ? 'new-chat-modal__group-label--divided' : ''
             }`.trim()}
           >
-            {group.icon || contextGlyph(group.glyph)} {group.label}
+            {group.icon || contextGlyph(group.glyph)}{' '}
+            <span className="new-chat-modal__group-name">{group.label}</span>
+            {group.note && (
+              <span className="new-chat-modal__group-note">{group.note}</span>
+            )}
           </div>
           {group.agents.map((agent) => {
             const idx = flatList.indexOf(agent);

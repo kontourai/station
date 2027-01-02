@@ -1,7 +1,9 @@
+import { WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { expect, type Page } from '@playwright/test';
 import capturedCodexEvents from '../src-ui/src/__tests__/fixtures/codex-subagent-transcript-events.json' with {
   type: 'json',
 };
+import { seedDeclaredDevStack } from './helpers/coding-stack';
 import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
@@ -337,7 +339,7 @@ test.describe('subagent transcript cards', () => {
       await card.getByRole('button', { expanded: false }).click();
       await expect(card.getByText('a.test.ts')).toHaveCount(1);
       await expect(
-        card.getByRole('button', { name: /Claude Code · Opus 5\.5/ }),
+        card.getByRole('button', { name: /Claude Code · Claude Opus 5\.5/ }),
       ).toBeVisible();
       const box = await group.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
@@ -836,6 +838,9 @@ test.describe('subagent transcript cards', () => {
         page,
       }, testInfo) => {
         await page.setViewportSize({ width: 390, height: 844 });
+        await seedDeclaredDevStack(page, [
+          WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR_ID,
+        ]);
         await page.goto(
           `/projects/dev/layouts/code?chat=${encodeURIComponent(CONVERSATION_ID)}`,
         );

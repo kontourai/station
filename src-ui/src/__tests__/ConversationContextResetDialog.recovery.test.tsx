@@ -126,7 +126,11 @@ test.each([
       return new Hono().route(
         '/api/orchestration',
         createOrchestrationRoutes(
-          {} as Parameters<typeof createOrchestrationRoutes>[0],
+          {
+            ownerWritesInSomebodyElses: () => false,
+            currentConversationSessionId: () => undefined,
+            canUserMutateSession: () => true,
+          } as unknown as Parameters<typeof createOrchestrationRoutes>[0],
           {
             eventBus: { subscribe: () => () => {} },
             logger: { debug() {} },

@@ -9,7 +9,8 @@ import { z } from 'zod/v3';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { SessionOutputsModule } from '../../services/orchestration/session-outputs-module.js';
-import type { TaskGraphService } from '../../services/projects/task-graph-service.js';
+import type { ChangeAuthor } from '../../services/projects/task-change-author.js';
+import type { AuthoredTaskGraph } from '../../services/projects/task-graph-service.js';
 import {
   TaskOutputConflictError,
   TaskOutputDeletedOperationError,
@@ -50,9 +51,10 @@ export function createTaskOutputRoutes(
   outputs: TaskOutputModule,
   options?: {
     taskGraph: Pick<
-      TaskGraphService,
-      'readTask' | 'keepDeclaredPullRequest' | 'taskWorkingDirectory'
+      AuthoredTaskGraph,
+      'readTask' | 'by' | 'taskWorkingDirectory'
     >;
+    authorOf(request: Request): ChangeAuthor;
     sessionOutputs: SessionOutputsModule;
     readAuthorityForRequest: (
       request: Request,
@@ -161,24 +163,27 @@ export function createTaskOutputRoutes(
         canKeepForTask,
         outputs,
         keepPullRequest: (candidate) =>
-          options.taskGraph.keepDeclaredPullRequest(
-            {
-              taskId,
-              operationId: (getBody(c) as { operationId: string }).operationId,
-              ...candidate,
-            },
-            {
-              expectedProjectId: originalProjectId,
-              isAuthorized: (actualTask) =>
-                canKeepForTask() &&
-                actualTask.projectId === originalProjectId &&
-                // Same witness compare as `canKeepForTask` above.
-                options.taskGraph.taskWorkingDirectory(actualTask) ===
-                  originalWorkspace &&
-                options.resolveProjectWorkspace(actualTask.projectId) ===
-                  projectWorkspace,
-            },
-          ),
+          options.taskGraph
+            .by(options.authorOf(c.req.raw))
+            .keepDeclaredPullRequest(
+              {
+                taskId,
+                operationId: (getBody(c) as { operationId: string })
+                  .operationId,
+                ...candidate,
+              },
+              {
+                expectedProjectId: originalProjectId,
+                isAuthorized: (actualTask) =>
+                  canKeepForTask() &&
+                  actualTask.projectId === originalProjectId &&
+                  // Same witness compare as `canKeepForTask` above.
+                  options.taskGraph.taskWorkingDirectory(actualTask) ===
+                    originalWorkspace &&
+                  options.resolveProjectWorkspace(actualTask.projectId) ===
+                    projectWorkspace,
+              },
+            ),
       });
       if (outcome.status === 'unavailable') return unavailable(503);
       // The classification below is sensitive too: a revocation that landed

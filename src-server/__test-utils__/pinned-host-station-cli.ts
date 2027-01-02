@@ -48,11 +48,23 @@ lines.on('line', async (line) => {
       'operator-credential',
     );
     say({ event: 'revoked', deviceId });
-  } else if (command === 'request-pairing') {
+  } else if (
+    command === 'request-pairing' ||
+    command === 'request-login-pairing'
+  ) {
     const request = station.security.devicePairing.requestAccess({
       endpoint: station.plain,
       deviceName: `Phone ${Date.now()}`,
       requesterPosition: 'off-box',
+      ...(command === 'request-login-pairing'
+        ? {
+            source: 'tailnet' as const,
+            requester: {
+              provider: 'tailscale-serve' as const,
+              login: 'collaborator@example.test',
+            },
+          }
+        : {}),
     });
     say({
       event: 'pairing-requested',

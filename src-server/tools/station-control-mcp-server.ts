@@ -18,7 +18,7 @@ import { registerBasisTools } from './station-control-basis-tools.js';
 import { registerBoardTools } from './station-control-board-tools.js';
 import { registerCatalogTools } from './station-control-catalog-tools.js';
 import { registerComputerTools } from './station-control-computer-tools.js';
-import { registerDeclarePullRequestTools } from './station-control-declare-pull-request-tools.js';
+import { registerDeclareTools } from './station-control-declare-tools.js';
 import { registerDeviceTools } from './station-control-device-tools.js';
 import {
   STATION_CONTROL_DISCOVERY_TOOL_NAMES,
@@ -28,7 +28,6 @@ import { registerHtmlReplyTools } from './station-control-html-reply-tools.js';
 import { listedForModels } from './station-control-listed-schema.js';
 import { registerNotifyTools } from './station-control-notify-tools.js';
 import { registerOperationsTools } from './station-control-operations-tools.js';
-import { registerPersonalBoardTools } from './station-control-personal-board-tools.js';
 import { registerPlatformTools } from './station-control-platform-tools.js';
 import {
   evaluateStationControlPolicy,
@@ -43,6 +42,7 @@ import {
 import { registerProjectActivityTools } from './station-control-project-activity-tools.js';
 import { registerProjectLibraryTools } from './station-control-project-library-tools.js';
 import { registerProjectMemoryTools } from './station-control-project-memory-tools.js';
+import { registerReactiveWatchTools } from './station-control-reactive-watch-tools.js';
 import { registerReviewGuideTools } from './station-control-review-guide-tools.js';
 import { registerScheduleTools } from './station-control-schedule-tools.js';
 import { registerSessionInventoryTools } from './station-control-session-inventory-tools.js';
@@ -450,7 +450,6 @@ export function createSelectedStationControlMcpServer(
   registerAgentTools(registry);
   registerWorkDiscoveryTools(registry);
   registerBoardTools(registry);
-  registerPersonalBoardTools(registry);
   registerAppearanceTools(registry);
   registerCatalogTools(registry);
   registerOperationsTools(registry);
@@ -472,7 +471,8 @@ export function createSelectedStationControlMcpServer(
   // #4470: the Station Assistant's troubleshooting playbook and report draft.
   registerTroubleshootTools(registry);
   registerStorageTools(registry);
-  registerDeclarePullRequestTools(registry);
+  registerDeclareTools(registry);
+  registerReactiveWatchTools(registry);
   // Epic #4003: the caller's own Task brief.
   registerTaskBriefTools(registry);
   // #5067: the caller's own Project Library.
@@ -487,7 +487,7 @@ export function createSelectedStationControlMcpServer(
   return server;
 }
 
-export function stationControlToolCatalog() {
+function buildStationControlToolCatalog() {
   const tools: {
     name: string;
     description: string;
@@ -496,15 +496,25 @@ export function stationControlToolCatalog() {
     title: string;
   }[] = [];
   createSelectedStationControlMcpServer(undefined, (name, description) => {
+    const metadata = stationControlToolMetadata(name);
     tools.push({
       name,
       description,
-      group: stationControlToolMetadata(name)._meta['ai.kontour/tool-group'],
-      title: stationControlToolMetadata(name).title,
+      group: metadata._meta['ai.kontour/tool-group'],
+      title: metadata.title,
       readOnly: stationControlToolPolicy(name)?.toolClass === 'read-only',
     });
   });
   return tools;
+}
+
+// Only the unfiltered Station Control descriptors are static. Knowledge tools
+// can depend on configuration, and each connection owns its policy and disclosure.
+let toolCatalog: ReturnType<typeof buildStationControlToolCatalog> | undefined;
+
+export function stationControlToolCatalog() {
+  toolCatalog ??= buildStationControlToolCatalog();
+  return toolCatalog.map((tool) => ({ ...tool }));
 }
 
 let appCatalog: StationControlAppCatalog | undefined;

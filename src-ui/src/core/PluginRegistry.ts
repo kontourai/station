@@ -25,6 +25,7 @@ import {
 import type { NativePlatformAdapter } from '../platform/native/types';
 import { log } from '../utils/logger';
 import { ensurePluginSharedRuntimeReady } from './pluginSharedRuntime';
+import type { PluginTurnOff } from './pluginTurnOff';
 import {
   isLoopbackPluginOrigin,
   remotePluginConsentRequired,
@@ -164,11 +165,13 @@ interface RegisteredPluginLayout {
   readonly component: LayoutComponent;
   readonly owner: PluginLayoutOwner;
   readonly isolated?: boolean;
-  isolatedLayouts?: WeakMap<LayoutCatalogContribution, LayoutComponent>;
+  isolatedLayout?: LayoutComponent;
   experienceLayouts?: WeakMap<
     NonNullable<PluginFrameHostProps['skillExperience']>,
     LayoutComponent
   >;
+  readonly companion?: PluginFrameHostProps['companion'];
+  readonly connectionGeneration?: number;
   readonly plugin?: {
     readonly name: string;
     readonly declaredSlug: string;
@@ -180,7 +183,8 @@ export interface PluginLayoutOwner {
   readonly pluginId: string;
   readonly source: string;
   readonly version: string;
-  readonly generation: number;
+  /** Moves on with each registry pass the app keeps running through. */
+  generation: number;
 }
 
 /** The sole authority predicate for mounting and isolated byte transfer. */
@@ -276,9 +280,15 @@ function unloadDraftBundle(registrationKey: string): void {
 }
 
 export class PluginRegistry {
-  private layouts = new Map<string, RegisteredPluginLayout>();
-  private pluginMeta = new Map<string, any>();
-  private pluginDisposers = new Map<string, PluginDisposer>();
+  /** This and `pluginMeta` are written by `turnOff`, which knows what runs. */
+  readonly layouts = new Map<string, RegisteredPluginLayout>();
+  /**
+   * What runs here and how it stops (authority model E-7), loaded the first time a Station
+   * lists a plugin, so a Station without plugins never pays for it.
+   */
+  declare turnOff?: PluginTurnOff;
+  readonly pluginMeta = new Map<string, any>();
+  readonly pluginDisposers = new Map<string, PluginDisposer>();
   private reloadInFlight: Promise<PluginRegistrySettledLoadState> | undefined;
   private reloadQueued = false;
   private apiBase = '';
@@ -288,15 +298,16 @@ export class PluginRegistry {
   private pinnedLocal = false;
   private nativeHost = false;
   private apiBaseGeneration = 0;
-  /** Every inventory pass mints records that cannot survive a later reload. */
+  /** Records of an older pass authorize nothing; an app that stays moves on. */
   private registryGeneration = 0;
   private apiBaseAbortController = new AbortController();
   private failedPluginNames: string[] = [];
   private failure: PluginRegistryFailure | undefined;
   /**
-   * Set only when the settled load failed `registry-unavailable` on a read
-   * that may succeed later (timeout, transport failure, 5xx), not on a
-   * refusal or an abort.
+   * Set only when the settled load failed for a reason that may pass: a
+   * `registry-unavailable` read (timeout, transport failure, 5xx, not a
+   * refusal or an abort), or Station's own withdrawal-tracking module that
+   * could not be fetched (`bundle-load-failure` for every plugin).
    */
   private inventoryRetryable = false;
   /** Healthy probes still to skip before the next inventory re-read. */
@@ -381,7 +392,6 @@ export class PluginRegistry {
     const apiBase = this.apiBase;
     const apiBaseGeneration = this.apiBaseGeneration;
     const signal = this.apiBaseAbortController.signal;
-    const registryGeneration = ++this.registryGeneration;
     this.failedPluginNames = [];
     this.failure = undefined;
     this.inventoryRetryable = false;
@@ -438,21 +448,44 @@ export class PluginRegistry {
       if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration)) {
         return 'ready';
       }
-
       let allBundlesLoaded = true;
       const installable = (plugin: any) =>
         plugin.hasBundle &&
         plugin.browserDisabled !== true &&
         (plugin.installationReadiness === undefined ||
           plugin.installationReadiness?.state === 'ready');
-      const prefetchedCss =
-        remoteBrowserIsolation || remoteNativeIsolation
-          ? new Map<string, PrefetchedStylesheet>()
-          : this.prefetchBundles(plugins.filter(installable), apiBase, signal);
+      try {
+        if (plugins.length)
+          this.turnOff ??= (await import('./pluginTurnOff')).default(this);
+      } catch {
+        // Fail closed: without withdrawal tracking no plugin code runs here.
+        // Name what could not load, and let a later pass try again.
+        this.failedPluginNames = plugins
+          .filter(installable)
+          .map((plugin) => plugin.name);
+        this.failure = 'bundle-load-failure';
+        this.inventoryRetryable = true;
+        return 'degraded';
+      }
+      this.turnOff?.listed(plugins, apiBase, signal);
+      const isolated = remoteBrowserIsolation || remoteNativeIsolation;
+      const registryGeneration = ++this.registryGeneration;
+      const staying = this.turnOff?.keep(plugins, registryGeneration);
+      const prefetchedCss = isolated
+        ? new Map<string, PrefetchedStylesheet>()
+        : this.prefetchBundles(
+            plugins.filter(
+              (plugin) => installable(plugin) && !staying?.has(plugin.name),
+            ),
+            apiBase,
+            signal,
+          );
       for (const plugin of plugins) {
         if (!this.admitsBundles()) break;
         if (!installable(plugin)) continue;
-        if (remoteBrowserIsolation || remoteNativeIsolation) {
+        if (staying?.has(plugin.name) && this.turnOff?.enterAgain(plugin))
+          continue;
+        if (isolated) {
           if (!this.registerIsolatedPlugin(plugin, registryGeneration)) {
             allBundlesLoaded = false;
             this.failedPluginNames.push(plugin.name);
@@ -505,7 +538,8 @@ export class PluginRegistry {
    * `loading` across attempts. Returns the status of a refused read; throws
    * when the last attempt fails or the load is aborted.
    */
-  private async readInventory(
+  /** Also how turn-off tracking re-reads the inventory on reconnect. */
+  async readInventory(
     apiBase: string,
     signal: AbortSignal,
   ): Promise<{ plugins: any[] } | { refusedStatus: number }> {
@@ -552,12 +586,22 @@ export class PluginRegistry {
     void this.startReload(true);
   }
 
+  /**
+   * For a Station that listed no plugin: one may have been installed while the
+   * event stream was closed. There is nothing to compare or dispose yet.
+   */
+  readAgainQuietly(): void {
+    if (this.loadStatus.state === 'ready' && !this.reloadInFlight)
+      void this.startReload(true);
+  }
+
   private resetHealthyProbeBackoff(): void {
     this.healthyProbesToSkip = 0;
     this.healthyProbeBackoff = 1;
   }
 
   private registerIsolatedPlugin(pluginMeta: any, generation: number): boolean {
+    const companions = new Map<string, number>();
     const names = new Set<string>();
     const legacySlug = pluginMeta?.layout?.slug;
     if (typeof legacySlug === 'string' && legacySlug) names.add(legacySlug);
@@ -569,31 +613,51 @@ export class PluginRegistry {
           descriptor?.renderer.kind === 'plugin-component' &&
           descriptor.provenance.origin === 'plugin' &&
           descriptor.provenance.pluginId === name
-        )
-          names.add(descriptor.renderer.name);
+        ) {
+          const slug = descriptor.renderer.name;
+          if (
+            this.nativeHost &&
+            this.remoteProfile &&
+            globalThis.location?.protocol === 'tauri:' &&
+            globalThis.location.host === 'localhost' &&
+            descriptor.companionPort !== undefined
+          ) {
+            if (names.has(slug)) return false;
+            companions.set(slug, descriptor.companionPort);
+          } else if (companions.has(slug)) return false;
+          names.add(slug);
+        }
       }
     }
     if (!names.size) return false;
     const component: LayoutComponent = () =>
       createElement('div', { hidden: true });
+    const layouts: [string, RegisteredPluginLayout][] = [];
     for (const declaredSlug of names) {
-      this.layouts.set(declaredSlug, {
-        component,
-        isolated: true,
-        plugin: {
-          name,
-          declaredSlug,
-          granted: pluginMeta.permissions?.granted,
+      const port = companions.get(declaredSlug);
+      layouts.push([
+        declaredSlug,
+        {
+          component,
+          isolated: true,
+          companion:
+            port === undefined ? undefined : { port, apiBase: this.apiBase },
+          connectionGeneration: this.apiBaseGeneration,
+          plugin: {
+            name,
+            declaredSlug,
+            granted: pluginMeta.permissions?.granted,
+          },
+          owner: {
+            pluginId: name,
+            source: `plugins/${name}`,
+            version: pluginMeta.version,
+            generation,
+          },
         },
-        owner: {
-          pluginId: name,
-          source: `plugins/${name}`,
-          version: pluginMeta.version,
-          generation,
-        },
-      });
+      ]);
     }
-    this.pluginMeta.set(name, pluginMeta);
+    this.turnOff?.entered(pluginMeta, layouts, this.apiBaseGeneration);
     return true;
   }
 
@@ -701,8 +765,9 @@ export class PluginRegistry {
         return `${apiBase}/api/plugins/${encodeURIComponent(name)}/${asset}`;
       };
       // Load CSS first, then JS bundle.
+      const cssUrl = await assetUrl('bundle.css');
       await this.loadCSS(
-        await assetUrl('bundle.css'),
+        cssUrl,
         apiBase,
         apiBaseGeneration,
         signal,
@@ -712,6 +777,8 @@ export class PluginRegistry {
       );
 
       const bundleUrl = await assetUrl('bundle.js');
+      // From here the browser may run it, even after this load gives up.
+      this.turnOff?.ran(pluginMeta);
 
       // Whatever is already on the window before this load begins. A bundle
       // the registry disowned (timeout, abort, error) still executes, and it
@@ -732,6 +799,7 @@ export class PluginRegistry {
       );
       if (!this.isCurrentConfiguredOrigin(apiBase, apiBaseGeneration))
         return true;
+      this.turnOff?.ran(pluginMeta, observedRegistration);
 
       // Admitted only when THIS load was observed to produce it: the value is
       // read at the instant the browser reported the script executed, and it
@@ -763,6 +831,13 @@ export class PluginRegistry {
           : pluginExports.activate?.({ apiBase });
       if (disposer) this.pluginDisposers.set(name, disposer);
 
+      const owner = () => ({
+        pluginId: name,
+        source: `plugins/${name}`,
+        version: pluginMeta.version,
+        generation: registryGeneration,
+      });
+      const layouts: [string, RegisteredPluginLayout][] = [];
       // Register named component exports
       if (
         pluginExports.components &&
@@ -771,33 +846,29 @@ export class PluginRegistry {
         for (const [id, component] of Object.entries(
           pluginExports.components,
         )) {
-          this.layouts.set(id, {
-            component: component as LayoutComponent,
-            owner: {
-              pluginId: name,
-              source: `plugins/${name}`,
-              version: pluginMeta.version,
-              generation: registryGeneration,
-            },
-          });
+          layouts.push([
+            id,
+            { component: component as LayoutComponent, owner: owner() },
+          ]);
           log.plugin(`[PluginRegistry] Registered: ${id}`);
         }
       }
 
       // Also register default export
       if (pluginExports.default) {
-        this.layouts.set(name, {
-          component: pluginExports.default as LayoutComponent,
-          owner: {
-            pluginId: name,
-            source: `plugins/${name}`,
-            version: pluginMeta.version,
-            generation: registryGeneration,
+        layouts.push([
+          name,
+          {
+            component: pluginExports.default as LayoutComponent,
+            owner: owner(),
           },
-        });
+        ]);
       }
 
-      this.pluginMeta.set(name, pluginMeta);
+      this.turnOff?.entered(pluginMeta, layouts, apiBaseGeneration, [
+        cssUrl,
+        bundleUrl,
+      ]);
       return true;
     } catch {
       this.disposePlugin(name);
@@ -1080,11 +1151,26 @@ export class PluginRegistry {
     }
   }
 
-  /** Reload — re-fetch plugin list and load any new bundles */
-  reload(): Promise<PluginRegistrySettledLoadState> {
+  /**
+   * Re-reads the inventory and starts what changed. An app whose files and
+   * permissions are the ones it runs with keeps running, and so keeps what a
+   * person typed into it. The apps `changed` names are taken down at once,
+   * before the read, because they may have lost a permission or been turned
+   * off. Null says that something changed and not what: every app is taken
+   * down, because only this window enforces some permissions
+   * (`navigation.dock`, `ui.confirm`) and the read can take a while.
+   */
+  reload(
+    changed: readonly string[] | null = [],
+    switched = false,
+  ): Promise<PluginRegistrySettledLoadState> {
     if (!this.admitsBundles()) {
       this.setLoadStatus('paused');
       return Promise.resolve('paused');
+    }
+    if (this.turnOff?.stop(changed, switched)) {
+      this.loadStatus = { ...this.loadStatus };
+      for (const listener of this.loadListeners) listener();
     }
     if (this.reloadInFlight) {
       // Every caller gets a fresh pass behind the running one: its read may
@@ -1136,29 +1222,20 @@ export class PluginRegistry {
     background = false,
   ): Promise<PluginRegistrySettledLoadState> {
     if (!background) this.setLoadStatus('loading');
-    this.disposePlugins();
-    this.layouts.clear();
-    this.pluginMeta.clear();
-    document
-      .querySelectorAll('[data-station-plugin]')
-      .forEach((node) => node.remove());
-    // A bundle that stops registering an export must not inherit its previous
-    // implementation from this window. Each reload rebuilds the registry from
-    // the currently fetched bundles only.
-    //
-    // This `delete` is tidying, not the guarantee: a bundle still in flight
-    // from the previous pass re-creates the global right after it runs
-    // (archive#4302), so the property is enforced at admission in
-    // `loadPlugin`, which requires each pass to observe its own registration
-    // rather than trusting whatever the window holds.
-    delete window.__station_ai_plugins;
+    this.turnOff?.keepCurrent(this.apiBaseGeneration, this.failedPluginNames);
+    const { registryGeneration } = this;
     const loadState = await this.initialize();
+    // No list was read, so nothing vouches for what still runs.
+    if (this.registryGeneration === registryGeneration) {
+      this.turnOff?.keepOnly(() => false);
+      this.registryGeneration += 1;
+    }
     if (!this.admitsBundles()) {
       this.setLoadStatus('paused');
       return 'paused';
     }
-    if (this.failure !== 'registry-unavailable')
-      this.resetHealthyProbeBackoff();
+    // A failure that may pass keeps its re-read backoff.
+    if (!this.inventoryRetryable) this.resetHealthyProbeBackoff();
     // A pass queued behind a background re-read reports the outcome; showing
     // this one's first would flash the old failure between two loads.
     if (background && this.reloadQueued) return loadState;
@@ -1166,13 +1243,7 @@ export class PluginRegistry {
     return loadState;
   }
 
-  private disposePlugins(): void {
-    for (const name of [...this.pluginDisposers.keys()]) {
-      this.disposePlugin(name);
-    }
-  }
-
-  private disposePlugin(name: string): void {
+  disposePlugin(name: string): void {
     const disposer = this.pluginDisposers.get(name);
     if (!disposer) return;
     this.pluginDisposers.delete(name);
@@ -1238,6 +1309,7 @@ export class PluginRegistry {
         plugin,
         ...experience,
         authorize: () =>
+          this.layouts.get(name) === registration &&
           authorizesPluginLayout(
             owner,
             this.registryGeneration,
@@ -1255,17 +1327,20 @@ export class PluginRegistry {
       return component;
     }
     if (registration.isolated && registration.plugin) {
-      // Preserve React component and callback identity across host renders.
-      // Weak keys retain the exact authority binding without keeping retired
-      // catalog contributions alive. A registry reload drops the entire map.
-      registration.isolatedLayouts ??= new WeakMap();
-      const layouts = registration.isolatedLayouts;
-      const existing = layouts.get(contribution);
-      if (existing) return existing;
+      // One component for as long as the app runs: a new one restarts its
+      // frame. Not one per contribution, which is a new object each time the
+      // catalog is read; the check above admits only this owner's.
+      if (registration.isolatedLayout) return registration.isolatedLayout;
       const plugin = registration.plugin;
       const props = {
         plugin,
+        companion: registration.companion,
         authorize: () =>
+          // Gone from here the moment the app is stopped, before the new
+          // list is read, which can take as long as Station does.
+          this.layouts.get(name) === registration &&
+          registration.connectionGeneration === this.apiBaseGeneration &&
+          this.admitsBundles() &&
           authorizesPluginLayout(
             owner,
             this.registryGeneration,
@@ -1279,9 +1354,8 @@ export class PluginRegistry {
         onFailure: () => this.markIsolatedPluginFailed(plugin.name),
       };
       // The frame remains behind the existing lazy boundary.
-      const component: LayoutComponent = () => isolatedPluginLayout(props);
-      layouts.set(contribution, component);
-      return component;
+      registration.isolatedLayout = () => isolatedPluginLayout(props);
+      return registration.isolatedLayout;
     }
     return registration.component;
   }

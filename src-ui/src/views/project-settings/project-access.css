@@ -55,6 +55,41 @@
   margin-block: var(--k-space-1);
 }
 
+/* What a removal leaves open, inside its question. */
+.project-access__open-links {
+  display: grid;
+  gap: var(--k-space-2);
+  margin-top: var(--k-space-3);
+}
+.project-access__open-links p,
+.project-access__open-links ul {
+  margin: 0;
+  padding: 0;
+}
+.project-access__open-links ul {
+  display: grid;
+  gap: var(--k-space-2);
+  list-style: none;
+}
+.project-access__open-links li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.project-access__open-links li svg {
+  flex: none;
+  color: var(--k-text-muted);
+}
+.project-access__open-links li > span {
+  display: grid;
+}
+.project-access__open-links li > span > span {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
 /* A refused enable, invite or member change, in words. Without this the
    sentence takes the body's size and reads larger than the section around it. */
 .project-access__error[role="alert"] {

@@ -281,7 +281,9 @@ test('sends only to the named child and keeps the same request after an uncertai
     turnId: 'turn',
     input: 'Please check this',
   });
-  fireEvent.click(within(transcript).getByRole('button', { name: 'Check' }));
+  fireEvent.click(
+    within(transcript).getByRole('button', { name: 'Check if it arrived' }),
+  );
   await within(transcript).findByText('Station still can’t confirm it.');
   expect(mocks.send).toHaveBeenCalledTimes(1);
   expect(mocks.history.refetch).toHaveBeenCalled();
@@ -491,7 +493,7 @@ test('an older response cannot clear a later uncertain instruction', async () =>
   expect(
     await screen.findByText('Saved instruction: Second instruction'),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Check' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Check if it arrived' }));
   await screen.findByText('Station still can’t confirm it.');
   expect(mocks.send).toHaveBeenCalledTimes(2);
   expect(
@@ -614,7 +616,9 @@ test('a remounted child keeps the exact uncertain request and shows recorded del
   };
   view('new-turn');
   expect(await screen.findByText(/Brian · mobile/)).toBeTruthy();
-  fireEvent.click(await screen.findByRole('button', { name: 'Check' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Check if it arrived' }),
+  );
   await screen.findByText('Station still can’t confirm it.');
   expect(mocks.send).toHaveBeenCalledTimes(1);
   expect(mocks.history.refetch).toHaveBeenCalled();

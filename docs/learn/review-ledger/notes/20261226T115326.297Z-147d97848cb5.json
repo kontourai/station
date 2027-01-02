@@ -1,0 +1,13 @@
+{
+  "revision": "9f3c211d6f87ac078203b38057a9ba48d390d4e4",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"The spec now sets the default theme before each screen and refuses a photograph in another theme. Each citing page speaks of coverage, viewports or fixture options, which are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The spec now sets the default theme before each screen and refuses a photograph in another theme. Each citing page speaks of coverage, viewports or fixture options, which are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The spec now sets the default theme before each screen and refuses a photograph in another theme. Each citing page speaks of coverage, viewports or fixture options, which are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The spec now sets the default theme before each screen and refuses a photograph in another theme. Each citing page speaks of coverage, viewports or fixture options, which are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

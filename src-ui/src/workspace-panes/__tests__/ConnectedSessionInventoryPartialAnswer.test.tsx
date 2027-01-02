@@ -23,7 +23,8 @@ vi.mock('@kontourai/station-sdk/session-inventory', () => ({
   useSessionInventoryQuery: (...args: unknown[]) => hooks.inventory(...args),
   useSessionInventoryGroupPage: () => ({ data: undefined }),
 }));
-vi.mock('@kontourai/station-sdk/session-outputs', () => ({
+vi.mock('@kontourai/station-sdk/session-outputs', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useSessionOutputInspection: () => ({ data: undefined, isLoading: false }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({

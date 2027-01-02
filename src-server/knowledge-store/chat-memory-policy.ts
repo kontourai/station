@@ -8,6 +8,7 @@ import {
   type InitialChatMemoryMode,
 } from '@kontourai/station-contracts/knowledge-memory';
 import { z } from 'zod/v3';
+import { ownerIdsFor } from '../services/identity/operator-owner.js';
 import { JsonFileStore } from '../services/infra/json-store.js';
 import { assertExistingPathInside } from '../utils/path-containment.js';
 import {
@@ -20,6 +21,12 @@ export const chatMemorySettings = z
   .strict();
 
 /** A durable chat can outlive its engine session. Every session resolves back to the same preference. */
+const STRICTNESS: Record<ChatMemoryMode, number> = {
+  normal: 0,
+  'read-only': 1,
+  temporary: 2,
+};
+
 export class ChatMemoryPolicy {
   constructor(
     private readonly home: string,
@@ -49,7 +56,7 @@ export class ChatMemoryPolicy {
     );
   }
 
-  read(owner: string, id: string) {
+  private readOne(owner: string, id: string) {
     const path = this.path(owner, id);
     // A previous setting can grant more access. Never recover a missing
     // primary by authorizing the older choice.
@@ -60,8 +67,28 @@ export class ChatMemoryPolicy {
     );
   }
 
+  /**
+   * RD-2: a chat one of the operator's devices set is stored under that
+   * device's id. For the operator every such setting counts, and the
+   * strictest wins, so an old temporary chat stays temporary.
+   */
+  read(owner: string, id: string) {
+    let strictest = this.readOne(owner, id);
+    for (const other of ownerIdsFor(owner)) {
+      if (other === owner || !existsSync(this.path(other, id))) continue;
+      const setting = this.readOne(other, id);
+      if (STRICTNESS[setting.mode] > STRICTNESS[strictest.mode])
+        strictest = setting;
+    }
+    return strictest;
+  }
+
   set(owner: string, id: string, mode: ChatMemoryMode) {
     this.file(this.path(owner, id)).write({ mode });
+    // The operator's older settings for this chat follow the new choice.
+    for (const other of ownerIdsFor(owner))
+      if (other !== owner && existsSync(this.path(other, id)))
+        this.file(this.path(other, id)).write({ mode });
   }
 
   /** A first send can be retried before a Session is recorded. A second

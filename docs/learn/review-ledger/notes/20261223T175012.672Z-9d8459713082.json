@@ -1,0 +1,7 @@
+{
+  "revision": "cc1c39425c1e0add35850b47b9ffaae8d87842a4",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"A deleted file is now introduced by the shared page callout, shown once the last commit has answered. The page's statements on inert Markdown, state records and the Project picker are unchanged.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/workspace-panes/FilePreviewPane.tsx"]}
+  ]
+}

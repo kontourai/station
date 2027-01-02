@@ -13,8 +13,8 @@ import { keepMeridiem } from '../utils/runTime';
  * Shell polish that only a real layout can show, measured with the real
  * stylesheets:
  *
- * - a plain toast is one line when it fits, and its actions wrap only when
- *   the message does;
+ * - a plain toast is one line when it fits, its actions wrap only when the
+ *   message does, and × stays at the top right either way;
  * - the phone dock sheet's panel takes focus from script and draws no ring.
  */
 const REPO_ROOT = resolve(import.meta.dirname, '../../..');
@@ -40,7 +40,7 @@ function toast(message: string, withActions = true) {
     <div class="toast-card" data-testid="toast-card">
       <div class="toast-card__header">
         <div class="toast-card__content">
-          <div class="toast-card__message"><span class="toast-card__repeat">!</span><span id="message">${message}</span><span class="toast-card__repeat"> ×3</span></div>
+          <div class="toast-card__message"><span class="toast-card__repeat">!</span><span class="toast-card__text" id="message">${message}</span><span class="toast-card__repeat"> ×3</span></div>
         </div>
         <button type="button" class="toast-card__dismiss" id="dismiss" aria-label="Dismiss notification">×</button>
       </div>
@@ -78,6 +78,13 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
           ? { height: Math.round(card.height), right: Math.round(card.right) }
           : null,
         message: centre('message'),
+        firstLine: (() => {
+          const line = document.getElementById('message')?.getClientRects()[0];
+          const text = document.getElementById('message');
+          if (!line || !text) return null;
+          const height = Number.parseFloat(getComputedStyle(text).lineHeight);
+          return Math.round(line.top + height / 2);
+        })(),
         link: centre('link'),
         more: centre('more'),
         dismiss: centre('dismiss'),
@@ -109,7 +116,7 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
     },
   );
 
-  test('a long message wraps first, and the actions drop under it with × still last', async () => {
+  test('a long message wraps first, the actions drop under it, and × stays level with its first line', async () => {
     const long =
       'The nightly digest failed because the connection to the engine was refused twice in a row and again';
     const m = await rows(390, toast(long));
@@ -117,7 +124,11 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       (m.message ?? 0) + 8,
     );
     expect(m.more).toBe(m.link);
-    expect(m.dismiss, 'the × left the actions line').toBe(m.link);
+    expect(
+      Math.abs((m.dismiss ?? 0) - (m.firstLine ?? 0)),
+      '× left the first line',
+    ).toBeLessThanOrEqual(3);
+    expect(m.dismissRight).toBeGreaterThan((m.card?.right ?? 0) - 24);
   });
 
   test('a toast with no actions keeps × at the right edge, level with the message', async () => {
@@ -172,7 +183,7 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
       const when = keepMeridiem('Weekdays at 8:00 AM');
       const next = keepMeridiem('Next: Mon 8:00 AM');
       await page.setContent(
-        `<!doctype html><style>${css}</style><div style="width:120px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
+        `<!doctype html><style>${css}</style><div class="automations-section" style="width:120px"><div class="automations-row__when"><span id="a">${when}</span><span class="automations-row__muted" id="b">${next}</span></div></div>`,
       );
       const split = await page.evaluate(() => {
         // The line of the last digit and of the "AM" that follows it.
@@ -224,8 +235,8 @@ describe.skipIf(!chromiumAvailable)('phone shell polish', () => {
             <div class="start-composer__box">
               <textarea class="start-composer__input"></textarea>
               <div class="start-composer__actions"><button class="start-composer__start">Start</button></div>
+              <div class="attached-notice attached-notice--line start-composer__edge"><div class="attached-notice__rest"><div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div></div></div>
             </div>
-            <div class="start-composer__location"><span class="start-composer__station">Runs on Station</span></div>
           </form>
         </div>`);
       const dock = page.locator('.new-chat-modal');

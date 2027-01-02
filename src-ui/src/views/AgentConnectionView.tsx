@@ -23,7 +23,6 @@ import {
   useAppHomeProfileQuery,
   useApplyCredentialProfileMutation,
   useClearAppHomeProfileMutation,
-  useCredentialRecoveryQuery,
   useDeleteACPConnectionMutation,
   useDeleteAgentConnectionMutation,
   useDeleteCredentialProfileMutation,
@@ -38,6 +37,7 @@ import {
   useSetCredentialRecoveryAutomaticPolicyMutation,
   useSkillsQuery,
   useSmokeAgentConnectionMutation,
+  useTestAgentConnectionMutation,
   useUpdateACPConnectionMutation,
   useUpsertCredentialProfileMutation,
 } from '@kontourai/station-sdk';
@@ -55,7 +55,13 @@ import { DisclosureToggle } from '../components/DisclosureToggle';
 import { EngineInstallTerminal } from '../components/engine-install/EngineInstallTerminal';
 import { NativeEngineInstall } from '../components/engine-install/NativeEngineInstall';
 import { PublicRegistryUpdateNotice } from '../components/engine-install/PublicRegistry';
+import { asksForSignIn } from '../components/engine-sign-in/account-sign-in-engine';
+import { EngineSignInButton } from '../components/engine-sign-in/EngineSignInButton';
 import { EngineSignInPanel } from '../components/engine-sign-in/EngineSignInPanel';
+import {
+  useMayNotSignIn,
+  useRunsOnSavedAccount,
+} from '../components/engine-sign-in/useMayNotSignIn';
 import { hostLabel } from '../components/host-action/host-action-copy';
 import { InlineLink } from '../components/InlineLink';
 import { BrandIcon } from '../components/icons/BrandIcon';
@@ -84,6 +90,11 @@ import {
   useUnregisteredACPConnections,
 } from '../hooks/useACPConnections';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
+import {
+  accountSwitchWarning,
+  useEngineAccountRead,
+  useEngineRecovery,
+} from '../hooks/useEngineRecovery';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
@@ -93,18 +104,23 @@ import { engineSettingsForSave } from '../utils/engineSettingsForSave';
 import { connectionEngineId } from '../utils/execution';
 import { formatBytes } from '../utils/formatBytes';
 import { describeStationFailure } from '../utils/stationFailure';
-import { CredentialProfileEnrolment } from './CredentialProfileEnrolment';
+import {
+  authStateLabels,
+  CredentialProfileEnrolment,
+} from './CredentialProfileEnrolment';
 import { CredentialProfileAccess } from './CredentialProfileLoginProfiles';
 import { useCustomizeDetailHeader } from './CustomizeSectionFrame';
 import {
   deriveConnectionHealth,
   engineHealthInput,
+  UNCLEAR_ANSWER,
 } from './connections-hub/connection-health';
 import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
 import { EngineAccountCard, EngineActivity } from './EngineAccountOverview';
 import { EngineAddFlow, type NotConnectedEngine } from './EngineAddFlow';
 import { EngineAbout } from './engines/EngineAbout';
 import { EngineAccountsRunOut } from './engines/EngineAccountsRunOut';
+import { EngineCheckHelp } from './engines/EngineCheckHelp';
 import { EngineDetails } from './engines/EngineDetails';
 import { EngineModels } from './engines/EngineModels';
 import { EnginePrerequisites } from './engines/EnginePrerequisites';
@@ -116,6 +132,7 @@ import {
   proxyFormatRefusalWords,
   routeConfig,
 } from './engines/engine-proxy-format';
+import { engineRepair, REPAIR_LABEL } from './engines/engine-repair';
 import { describeEngine } from './engines/engine-rows';
 import { NotConnectedEngineDetail } from './NotConnectedEngineDetail';
 import type { ProviderConnection } from './provider-settings/types';
@@ -171,12 +188,31 @@ function EngineHeader({
   return null;
 }
 
-export function AgentConnectionView({
+export function AgentConnectionView(props: AgentConnectionViewProps) {
+  const hostScope = useHostRequestAuthorityScope();
+  // A command draft, repair or confirmation belongs to one Station account.
+  return (
+    <EngineConnectionPage
+      key={JSON.stringify([
+        hostScope?.apiBase,
+        hostScope?.authorityKey,
+        props.selectedRuntimeId,
+      ])}
+      {...props}
+      hostScope={hostScope}
+    />
+  );
+}
+
+function EngineConnectionPage({
+  hostScope,
   selectedRuntimeId,
   addChoiceId,
   agents = [],
   onNavigate,
-}: AgentConnectionViewProps) {
+}: AgentConnectionViewProps & {
+  hostScope: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
   const [error, setError] = useState<string | null>(null);
   /**
    * The section frame owns this section's single add action (design P3), and
@@ -296,14 +332,17 @@ export function AgentConnectionView({
   } | null>(null);
 
   function finishRemove(id: string) {
+    if (!hostScope?.isCurrent()) return;
     setRemoving(null);
     if (id === selectedRuntimeId) onNavigate({ type: 'connections-engines' });
   }
 
   const removeAgent = useDeleteAgentConnectionMutation({
+    requestScope: hostScope,
     onSuccess: (_result, id) => finishRemove(id),
   });
   const removeAcp = useDeleteACPConnectionMutation({
+    requestScope: hostScope,
     onSuccess: (_result, id) => finishRemove(id),
   });
   const removePending = removeAcp.isPending || removeAgent.isPending;
@@ -312,19 +351,40 @@ export function AgentConnectionView({
     (agent) => form !== null && agent.execution?.agentConnectionId === form.id,
   );
 
-  const testMutation = useSmokeAgentConnectionMutation();
+  const testMutation = useSmokeAgentConnectionMutation({
+    requestScope: hostScope,
+  });
+  const connectMutation = useTestAgentConnectionMutation({
+    requestScope: hostScope,
+  });
+  // Two presses before the button is drawn as busy would send two messages.
+  const checkRunning = useRef(false);
+  const sendCheck = (id: string) => {
+    if (checkRunning.current || !hostScope?.isCurrent()) return;
+    checkRunning.current = true;
+    testMutation.mutate(
+      { id: engineConnectionId(id), confirmed: true },
+      {
+        onSettled: () => {
+          checkRunning.current = false;
+        },
+      },
+    );
+  };
 
-  // Retry the saved ACP connection, including one without a live probe.
-  // Native engines retain their own connection check.
+  // Connect the saved ACP connection again, including one without a live probe.
   const { data: acpBridgeConnections } = useACPConnections();
   const reconnectMutation = useReconnectACPConnectionMutation({
+    requestScope: hostScope,
     onSuccess: () => {
+      if (!hostScope?.isCurrent()) return;
       setError(null);
       // The engine's readiness travels through the engine-connections
       // projection, not the ACP status query the mutation invalidates.
       void refetchRuntimes();
     },
     onError: (mutationError: Error) => {
+      if (!hostScope?.isCurrent()) return;
       setError(describeStationFailure(mutationError).body);
       // A failed check changed the engine's readiness too; re-read it so the
       // status beside this message does not keep saying Ready.
@@ -335,21 +395,25 @@ export function AgentConnectionView({
     ? (acpBridgeConnections?.find((entry) => entry.id === form.id) ?? null)
     : null;
   const selectedAcpConnectionId = selectedAcpConnection?.id ?? null;
-  const updateAcp = useUpdateACPConnectionMutation();
-  const hostScope = useHostRequestAuthorityScope();
+  const updateAcp = useUpdateACPConnectionMutation({ requestScope: hostScope });
   // The sign-in options are read by the sign-in check, not by the reconnect:
-  // Retry check asks for both, so the line under it that says the options
+  // Connect again asks for both, so the line under it that says the options
   // could not be listed is answered by the control it names.
   const signInCheck = useEngineSignInCheckMutation(
     selectedAcpConnectionId ?? '',
     hostScope as NonNullable<typeof hostScope>,
   );
-  const retryEngineCheck = (id: string) => {
+  const connectAgain = (id: string) => {
+    if (!hostScope?.isCurrent()) return;
+    if (id !== selectedAcpConnectionId) {
+      connectMutation.mutate(engineConnectionId(id));
+      return;
+    }
     reconnectMutation.mutate(id);
-    if (hostScope) signInCheck.mutate();
+    signInCheck.mutate();
   };
   const queryClient = useQueryClient();
-  const save = useSaveAgentConnectionMutation();
+  const save = useSaveAgentConnectionMutation({ requestScope: hostScope });
   const saving = save.isPending || updateAcp.isPending;
   const [commit, setCommit] = useState<{
     id: string;
@@ -365,7 +429,11 @@ export function AgentConnectionView({
   }, [activeCommit]);
 
   const controlsDisabled =
-    saving || switchingId !== null || removePending || runtimeReadFailed;
+    !hostScope ||
+    saving ||
+    switchingId !== null ||
+    removePending ||
+    runtimeReadFailed;
   const pageCommitPending = useRef(false);
 
   async function saveField(
@@ -380,12 +448,21 @@ export function AgentConnectionView({
     setCommit(null);
     setRouteRefusedId(null);
     try {
+      if (!hostScope?.isCurrent()) {
+        setCommit({
+          id,
+          section,
+          error: new Error('Your access changed. Reopen the engine list.'),
+        });
+        return false;
+      }
       if (form.type === 'acp' && selectedAcpConnection?.source !== 'plugin') {
         const updates =
           patch.name !== undefined
             ? { name: patch.name }
             : { config: { defaultModel: patch.config?.defaultModel ?? '' } };
         const updated = await updateAcp.mutateAsync({ id, updates });
+        if (!hostScope.isCurrent()) return false;
         queryClient.setQueryData<AgentConnectionViewData | null>(
           ['connections', id],
           (record) =>
@@ -408,11 +485,13 @@ export function AgentConnectionView({
           },
           isNew: false,
         });
+        if (!hostScope.isCurrent()) return false;
         queryClient.setQueryData(['connections', id], saved);
       }
       setCommit({ id, section });
       return true;
     } catch (error) {
+      if (hostScope && !hostScope.isCurrent()) return false;
       if ((error as { code?: string }).code === 'use_engine_route') {
         setRouteRefusedId(id);
       } else {
@@ -492,7 +571,7 @@ export function AgentConnectionView({
         : undefined;
 
   // The row's verdict, read again for the selected engine: the Status tile,
-  // the Ready step, Retry check and the readiness notice cannot say Ready
+  // the Ready step, the repair button and the readiness notice cannot say Ready
   // where the row (and dispatch) say otherwise.
   const health = form
     ? deriveConnectionHealth(engineHealthInput(form), {
@@ -567,20 +646,36 @@ export function AgentConnectionView({
     }
   }
 
-  // "Retry check" repairs a check that failed. A ready engine is checked with
-  // Check connection and an off one by the sign-in panel's own Check again, so
-  // each engine is offered one check, not two; a policy refusal has no repair.
-  const offersRetryCheck =
+  const wantsSignIn = Boolean(form && asksForSignIn(form));
+  const mayNotSignIn = useMayNotSignIn(form?.id, wantsSignIn);
+  const onSavedAccount = useRunsOnSavedAccount(form?.id, wantsSignIn);
+  const signsInAtTop = wantsSignIn && !mayNotSignIn && !onSavedAccount;
+  // "Check again" repeats a check that failed or was unclear, "Connect again"
+  // only asks one that can't be reached, or an added one with any other trouble.
+  // A ready engine is checked with
+  // Check connection; a policy refusal has no repair.
+  const troubled =
     health !== null &&
-    health.verdict !== 'ready' &&
     health.verdict !== 'off' &&
+    health.verdict !== 'waiting' &&
+    (health.verdict !== 'ready' || health.label === UNCLEAR_ANSWER) &&
     !selectedManagedState?.disallowed;
-  // New chat opens on a ready engine only: an off, failing or policy-refused
-  // engine (policy reads as off) has nothing to chat with yet. It selects the
-  // engine's Agent in New chat through the same path as Add engine's
-  // "Start a chat"; nothing is sent.
+  const offered = engineRow?.attention?.silent
+    ? 'connect'
+    : troubled
+      ? (engineRepair(health.action) ??
+        (selectedAcpConnectionId ? 'connect' : undefined))
+      : undefined;
+  const checked =
+    form &&
+    testMutation.data?.smoke.testedAt !== undefined &&
+    testMutation.data.smoke.testedAt === form.readinessEvidence?.smoke.testedAt
+      ? testMutation.data.smoke
+      : undefined;
+  // Station finishes a pending check at the start. Opening New chat sends nothing.
   const startChat = useStartChatWithEngine();
-  const offersNewChat = engineOn && health?.verdict === 'ready';
+  const offersNewChat =
+    engineOn && (health?.verdict === 'ready' || health?.verdict === 'waiting');
   const devicePresentation = useDevicePresentation();
 
   const [checkOpen, setCheckOpen] = useState(false);
@@ -606,6 +701,8 @@ export function AgentConnectionView({
       ? advancedChoice?.open === true
       : programNotFound;
   const advancedId = useId();
+  const advancedToggleId = useId();
+  const modelsId = useId();
   // Claude Code, Codex and Muse have accounts of their own to show, unless the
   // engine goes through a saved provider's key instead.
   const accountEngine: 'claude' | 'codex' | 'muse' | undefined =
@@ -648,9 +745,15 @@ export function AgentConnectionView({
   const formId = form?.id;
   const formIcon =
     typeof form?.config.icon === 'string' ? form.config.icon : undefined;
-  const statusLabel = pageStatus?.label;
+  const statusLabel =
+    form?.config.signInRefused === true ? 'Sign-in expired' : pageStatus?.label;
   const statusTone = pageStatus?.tone;
-  const formDescription = form?.description?.trim() || undefined;
+  // One kind of engine has something a person must know at once: its work leaves
+  // this computer. Any other line here was written for the program.
+  const formDescription =
+    engineIdOfForm === 'remote-task'
+      ? form?.description?.trim() || undefined
+      : undefined;
   const notConnectedName = selectedNotConnected?.connection.name;
   const detailHeader = useMemo(
     () => ({
@@ -670,6 +773,11 @@ export function AgentConnectionView({
             status={
               statusLabel && statusTone ? (
                 <StatusChip tone={statusTone}>{statusLabel}</StatusChip>
+              ) : undefined
+            }
+            tag={
+              engineIdOfForm === 'copilot-sdk' ? (
+                <Tag>Feature preview</Tag>
               ) : undefined
             }
           />
@@ -732,14 +840,31 @@ export function AgentConnectionView({
           <PageFrameActions>
             <ActionRow
               primary={
-                offersRetryCheck && selectedAcpConnectionId ? (
+                signsInAtTop ? (
+                  <EngineSignInButton
+                    variant="primary"
+                    engineId={form.id}
+                    engineName={form.name}
+                  />
+                ) : offered === 'connect' ? (
                   <Button
-                    onClick={() => retryEngineCheck(selectedAcpConnectionId)}
+                    onClick={() => connectAgain(form.id)}
                     pending={
-                      reconnectMutation.isPending || signInCheck.isPending
+                      reconnectMutation.isPending ||
+                      signInCheck.isPending ||
+                      connectMutation.isPending
                     }
+                    pendingLabel="Connecting…"
                   >
-                    <RefreshGlyph /> Retry check
+                    <RefreshGlyph /> {REPAIR_LABEL.connect}
+                  </Button>
+                ) : offered === 'check' ? (
+                  <Button
+                    onClick={() => sendCheck(form.id)}
+                    pending={testMutation.isPending}
+                    pendingLabel="Checking…"
+                  >
+                    <RefreshGlyph /> {REPAIR_LABEL.check}
                   </Button>
                 ) : engineOn && health?.verdict !== 'off' ? (
                   <Button
@@ -768,15 +893,11 @@ export function AgentConnectionView({
           <div className="page-columns">
             <div className="page-columns__main">
               {/* The one place a check's answer is said. */}
-              {testMutation.data &&
-                testMutation.data.smoke.testedAt ===
-                  form.readinessEvidence?.smoke.testedAt && (
-                  <p className="engine-page__status" role="status">
-                    {testMutation.data.smoke.status === 'passed'
-                      ? `Connected. ${form.name} answered.`
-                      : `${form.name} didn't answer. Check its settings under Advanced, then try again.`}
-                  </p>
-                )}
+              {checked?.status === 'passed' && (
+                <p className="engine-page__status" role="status">
+                  Connected. {form.name} answered.
+                </p>
+              )}
               {startChat.notice ? (
                 <p className="engine-page__status" role="status">
                   {startChat.notice}
@@ -823,9 +944,11 @@ export function AgentConnectionView({
               <ManagedEngineNotice state={selectedManagedState} />
               {/* #4520: a policy-disallowed engine is explained by the managed
                   notice; "turn this on" would offer a fix the policy refuses. */}
-              {health?.verdict !== 'ready' &&
-                health?.verdict !== 'off' &&
-                !selectedManagedState?.disallowed && (
+              {troubled &&
+                // While it is asked again, the old answer says nothing.
+                !testMutation.isPending &&
+                // The state beside the name and the button say it all.
+                !signsInAtTop && (
                   <ConnectionReadinessNotice
                     variant="callout"
                     failing={health?.verdict === 'failing'}
@@ -835,7 +958,20 @@ export function AgentConnectionView({
                     kind="agent"
                     prerequisites={form.prerequisites}
                     devicePresentation={devicePresentation}
-                  />
+                  >
+                    {offered === 'check' && (
+                      <EngineCheckHelp
+                        key={form.readinessEvidence?.smoke.testedAt}
+                        reason={health?.reason ?? ''}
+                        detail={checked?.detail}
+                        modelsId={modelsId}
+                        advancedId={advancedToggleId}
+                        onOpenAdvanced={() =>
+                          setAdvancedChoice({ id: form.id, open: true })
+                        }
+                      />
+                    )}
+                  </ConnectionReadinessNotice>
                 )}
               {/* A saved program that cannot run is still reported with the preview
                   off, but the field to change it is the preview's. */}
@@ -851,7 +987,10 @@ export function AgentConnectionView({
               <PublicRegistryUpdateNotice entry={registryEntry} />
               {(form.type === 'claude' || form.type === 'codex') && (
                 <EngineRunsThrough
-                  managedLocked={managedEnvironmentLocked(selectedManagedState)}
+                  managedLocked={
+                    selectedManagedState?.disallowed ||
+                    managedEnvironmentLocked(selectedManagedState)
+                  }
                   connection={form}
                   engineName={form.name}
                   engine={form.type}
@@ -869,6 +1008,7 @@ export function AgentConnectionView({
                   connectionId={form.id}
                   engine={accountEngine}
                   engineOn={engineOn}
+                  signsInAtTop={signsInAtTop}
                 />
               )}
               {accountEngine && (
@@ -883,9 +1023,9 @@ export function AgentConnectionView({
                   variant="section"
                   connectionId={selectedAcpConnectionId}
                   // A turned-off engine's page runs nothing and starts no
-                  // sign-in; its "Check again" runs the check.
+                  // sign-in; its "Check sign-in" runs the check.
                   engineOn={engineOn}
-                  repairedByPage={offersRetryCheck}
+                  repairedByPage={offered === 'connect'}
                   onSignedIn={() =>
                     reconnectMutation.mutate(selectedAcpConnectionId)
                   }
@@ -915,18 +1055,20 @@ export function AgentConnectionView({
                   }}
                 />
               ) : null}
-              <EngineModels
-                key={form.id}
-                connection={form}
-                engineOn={engineOn}
-                disabled={controlsDisabled}
-                onModelChange={(defaultModel) =>
-                  void saveField('models', {
-                    config: { defaultModel },
-                  })
-                }
-                feedback={commitFeedback('models')}
-              />
+              <div id={modelsId} tabIndex={-1}>
+                <EngineModels
+                  key={form.id}
+                  connection={form}
+                  engineOn={engineOn}
+                  disabled={controlsDisabled}
+                  onModelChange={(defaultModel) =>
+                    void saveField('models', {
+                      config: { defaultModel },
+                    })
+                  }
+                  feedback={commitFeedback('models')}
+                />
+              </div>
               {selectedAcpConnectionId ? (
                 <EngineStationTools
                   variant="section"
@@ -936,6 +1078,7 @@ export function AgentConnectionView({
               <EngineAbout connection={form} />
               <div className="page-disclosure">
                 <DisclosureToggle
+                  id={advancedToggleId}
                   expanded={advancedOpen}
                   onToggle={() =>
                     setAdvancedChoice({ id: form.id, open: !advancedOpen })
@@ -1097,10 +1240,7 @@ export function AgentConnectionView({
             onCancel={() => setCheckOpen(false)}
             onConfirm={() => {
               setCheckOpen(false);
-              testMutation.mutate({
-                id: engineConnectionId(form.id),
-                confirmed: true,
-              });
+              sendCheck(form.id);
             }}
           />
         </>
@@ -1178,6 +1318,7 @@ export function AgentConnectionView({
         variant="danger"
         onConfirm={() => {
           if (!removing || removePending) return;
+          if (!hostScope?.isCurrent()) return setRemoving(null);
           if (removing.acp) removeAcp.mutate(removing.id);
           else removeAgent.mutate(removing.id);
         }}
@@ -1275,9 +1416,10 @@ function AppHomeProfileField({
   // fetched regardless of the toggle so a profile left over from a prior
   // opt-in still shows its usage report and clear action after the toggle
   // is turned back off.
-  const { data: status } = useAppHomeProfileQuery(connectionId);
-  const importMutation = useImportAppHomeSnapshotMutation();
-  const clearMutation = useClearAppHomeProfileMutation();
+  const { scope: requestScope, config: accountRead } = useEngineAccountRead();
+  const { data: status } = useAppHomeProfileQuery(connectionId, accountRead);
+  const importMutation = useImportAppHomeSnapshotMutation({ requestScope });
+  const clearMutation = useClearAppHomeProfileMutation({ requestScope });
 
   return (
     <div className="editor-field">
@@ -1310,7 +1452,7 @@ function AppHomeProfileField({
             {status && (
               <p className="editor-help">
                 {status.exists
-                  ? `Contents: ${status.seededFrom === 'global-import' ? 'imported snapshot' : 'empty'} · Sign-in: ${status.authState}${status.keychainAuthPossible ? ' · macOS Keychain sign-in also works' : ''}`
+                  ? `Contents: ${status.seededFrom === 'global-import' ? 'imported snapshot' : 'empty'} · ${authStateLabels[status.authState]}${status.keychainAuthPossible ? ' · macOS Keychain sign-in also works' : ''}`
                   : 'Created on the first session with this on.'}
               </p>
             )}
@@ -1325,7 +1467,7 @@ function AppHomeProfileField({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={importMutation.isPending}
+                disabled={!requestScope || importMutation.isPending}
                 onClick={() =>
                   importMutation.mutate({
                     id: connectionId,
@@ -1378,7 +1520,9 @@ function AppHomeProfileField({
               <button
                 type="button"
                 className="editor-btn"
-                disabled={useAppHome || clearMutation.isPending}
+                disabled={
+                  !requestScope || useAppHome || clearMutation.isPending
+                }
                 title={
                   useAppHome
                     ? 'Turn the app home off and save before clearing it.'
@@ -1432,11 +1576,24 @@ function CredentialRecoveryField({
   connectionId: string;
   engineLabel: string;
 }) {
+  const state = useCredentialRecoveryState(connectionId);
+  if (!state.hasAccess) return null;
+  if (state.isLoading)
+    return <SkeletonBlock count={2} label="Loading accounts" />;
+  if (state.isError) {
+    return (
+      <ErrorState
+        title="Couldn't load accounts"
+        description={describeReadFailure(state.error)}
+        action={<Button onClick={() => void state.refetch()}>Retry</Button>}
+      />
+    );
+  }
   return (
     <CredentialRecoveryLayout
       connectionId={connectionId}
       engineLabel={engineLabel}
-      state={useCredentialRecoveryState(connectionId)}
+      state={state}
     />
   );
 }
@@ -1444,26 +1601,41 @@ function CredentialRecoveryField({
 function useCredentialRecoveryState(connectionId: string) {
   const [profileToApply, setProfileToApply] = useState<string | null>(null);
   const {
-    data: recovery,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useCredentialRecoveryQuery(connectionId);
-  const upsertMutation = useUpsertCredentialProfileMutation();
-  const deleteMutation = useDeleteCredentialProfileMutation();
-  const enrollmentMutation = useSetCredentialProfileEnrollmentMutation();
-  const policyMutation = useSetCredentialRecoveryAutomaticPolicyMutation();
-  const importMutation = useImportCredentialProfileSnapshotMutation();
-  const applyMutation = useApplyCredentialProfileMutation();
+    scope: requestScope,
+    recovery: { data: recovery, isLoading, isError, error, refetch },
+  } = useEngineRecovery(connectionId);
+  const upsertMutation = useUpsertCredentialProfileMutation({ requestScope });
+  const deleteMutation = useDeleteCredentialProfileMutation({ requestScope });
+  const enrollmentMutation = useSetCredentialProfileEnrollmentMutation({
+    requestScope,
+  });
+  const policyMutation = useSetCredentialRecoveryAutomaticPolicyMutation({
+    requestScope,
+  });
+  const importMutation = useImportCredentialProfileSnapshotMutation({
+    requestScope,
+  });
+  const applyMutation = useApplyCredentialProfileMutation({ requestScope });
   const hasCompleteRecoveryState =
+    !!requestScope &&
+    !isError &&
     recovery != null &&
     !Array.isArray(recovery) &&
     recovery.group != null &&
     recovery.policy != null &&
     recovery.application != null;
 
+  const unsupported =
+    !hasCompleteRecoveryState ||
+    recovery.application.capability !== 'restart_resume';
+  const confirmable =
+    !unsupported &&
+    !applyMutation.isPending &&
+    !recovery?.application?.pendingProfileRef &&
+    recovery?.profiles?.some((profile) => profile.ref === profileToApply);
+  if (profileToApply && !confirmable) setProfileToApply(null);
   return {
+    hasAccess: !!requestScope,
     recovery,
     isLoading,
     isError,
@@ -1472,11 +1644,11 @@ function useCredentialRecoveryState(connectionId: string) {
     profiles: recovery?.profiles ?? [],
     enrolledProfileRefs: recovery?.group?.enrolledProfileRefs ?? [],
     automatic: recovery?.policy?.automatic === true,
-    unsupported:
-      !hasCompleteRecoveryState ||
-      recovery?.application?.capability !== 'restart_resume',
+    unsupported,
     pendingRef: recovery?.application?.pendingProfileRef,
-    applyingRef: applyMutation.isPending ? profileToApply : null,
+    applyingRef: applyMutation.isPending
+      ? (applyMutation.variables?.ref ?? null)
+      : null,
     outcome: applyMutation.data?.outcome ?? recovery?.application?.outcome,
     errors: [
       upsertMutation.error,
@@ -1507,7 +1679,7 @@ function useCredentialRecoveryState(connectionId: string) {
     requestApply: setProfileToApply,
     cancelApply: () => setProfileToApply(null),
     confirmApply: () => {
-      if (profileToApply) {
+      if (profileToApply && confirmable && requestScope?.isCurrent()) {
         applyMutation.mutate({
           id: connectionId,
           ref: profileToApply,
@@ -1569,25 +1741,6 @@ function CredentialRecoveryManagement({
   engineLabel: string;
   state: ReturnType<typeof useCredentialRecoveryState>;
 }) {
-  if (state.isLoading) {
-    return <SkeletonBlock count={2} label="Loading accounts" />;
-  }
-  // archive#771: this used to fall straight through to the (empty) management
-  // UI on a settled error, reading as "no accounts" instead of "the
-  // read failed". A retry that never had cached data has nothing to preserve.
-  if (state.isError && !state.recovery) {
-    return (
-      <ErrorState
-        title="Couldn't load accounts"
-        description={describeReadFailure(state.error)}
-        action={
-          <button type="button" onClick={() => state.refetch()}>
-            Retry
-          </button>
-        }
-      />
-    );
-  }
   return (
     <>
       <CredentialProfileEditor connectionId={connectionId} state={state} />
@@ -1658,7 +1811,7 @@ function CredentialProfileApplyConfirmation({
     <ConfirmModal
       isOpen={state.profileToApply !== null}
       title="Switch to this account"
-      message="One engine turn checks this account first and may be billed. If the check fails, the current account stays active."
+      message={accountSwitchWarning}
       confirmLabel="Check and switch"
       cancelLabel="Cancel"
       variant="warning"
@@ -1821,7 +1974,7 @@ function CredentialProfileLabelEditor({
         aria-label={`Label for ${profileRef}`}
         value={label}
         onChange={(event) => onChange(event.target.value)}
-        placeholder="Management label"
+        placeholder="Label"
       />
       <button
         type="button"
@@ -1906,7 +2059,7 @@ function CredentialProfileCreateForm({
         aria-label="Account label"
         value={profileLabel}
         onChange={(event) => setProfileLabel(event.target.value)}
-        placeholder="Management label (optional)"
+        placeholder="Label (optional)"
       />
       <button
         type="button"
@@ -1941,7 +2094,7 @@ function CredentialProfileProvisioning({
 }) {
   const [includeCredentials, setIncludeCredentials] = useState(false);
   return (
-    <fieldset>
+    <fieldset className="editor-fieldset">
       <legend className="editor-label">Import settings</legend>
       <p className="editor-help">
         Copies your global {engineLabel} settings into an account. Sign-in
@@ -2014,7 +2167,7 @@ function CredentialRecoveryPolicy({
   onChange: (enabled: boolean) => void;
 }) {
   return (
-    <fieldset>
+    <fieldset className="editor-fieldset">
       <legend className="editor-label">Automatic switching</legend>
       <Checkbox
         id={`${connectionId}-credential-recovery-automatic`}

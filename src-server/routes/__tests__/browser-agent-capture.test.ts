@@ -313,6 +313,8 @@ async function harness(
     projectId: PROJECT_ID,
     projectSlug: PROJECT_SLUG,
     actor: { kind: 'operator' },
+    // The chat of the bound caller below, whose thread is its session id.
+    threadId: 'agent-a',
     url: 'https://example.test/page?secret=value#private',
   });
   const settings = new BrowserProjectSettingsStore(home);
@@ -378,6 +380,7 @@ async function harness(
   };
   const taskWalkthroughs = options.recording
     ? new TaskWalkthroughStore({
+        homeDir: home,
         files: () => projectFiles,
         forbiddenRoots: () =>
           options.storageInRepository ? [home] : [workspace],
@@ -503,6 +506,7 @@ async function harness(
         authorizeProject,
         isStationInternalRequest: (request) =>
           request.headers.get('x-internal') === '1',
+        isAgentRequest: (request) => request.headers.has('x-test-agent'),
         isRequestPrincipalCurrent: (request) =>
           personFor(request) !== undefined,
       }),
@@ -515,6 +519,11 @@ async function harness(
           store: events.taskReviewStore(),
           readTask: taskGraph.readTaskView,
           readLead: async () => undefined,
+          startedTurn: () => undefined,
+          leadCanReply: () => false,
+          readTurn: () => {
+            throw new Error('nothing was sent');
+          },
           conversationOf: (sessionId) => sessionId,
           inbox: undefined,
           logger,
@@ -896,13 +905,7 @@ test('a person Task clip follows Walkthroughs alone through preparation, publica
   const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
   await previews.setEnabled('walkthroughs', true);
   const h = await harness({ recording: true, walkthroughsPreview });
-  const clips = join(
-    h.home,
-    'projects',
-    PROJECT_SLUG,
-    'walkthroughs',
-    '.task-clips',
-  );
+  const clips = join(h.home, 'task-recordings');
   const pending = () =>
     existsSync(clips)
       ? readdirSync(clips, { recursive: true }).filter((name) =>
@@ -1135,9 +1138,7 @@ test('recording requires a bound Task caller and rejects dirty or over-limit req
     code: 'workspace-changed',
   });
   expect(h.streams()).toBe(0);
-  expect(
-    existsSync(join(h.home, 'projects', PROJECT_SLUG, 'walkthroughs')),
-  ).toBe(false);
+  expect(existsSync(join(h.home, 'task-recordings'))).toBe(false);
 });
 
 test('recording and Task reads are refused while the Walkthrough preview is disabled', async () => {
@@ -1180,13 +1181,7 @@ test.skipIf(process.platform === 'win32')(
           turnedOff = previews.setEnabled('walkthroughs', false);
       },
     });
-    const clips = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const clips = join(h.home, 'task-recordings');
     const staged = () =>
       existsSync(clips)
         ? readdirSync(clips, { recursive: true }).filter((name) =>
@@ -1276,13 +1271,7 @@ test.skipIf(process.platform === 'win32')(
       }),
     ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
     expect(existsSync(marker)).toBe(false);
-    const clips = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const clips = join(h.home, 'task-recordings');
     expect(
       readdirSync(clips, { recursive: true }).filter((name) =>
         String(name).includes('.pending-'),
@@ -1347,13 +1336,7 @@ test.skipIf(!mediaReady)(
     expect(
       manifest.events.filter((event) => event.kind === 'frame').length,
     ).toBeGreaterThanOrEqual(2);
-    const root = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const root = join(h.home, 'task-recordings');
     const scopes = readdirSync(root).filter((name) =>
       /^[a-f0-9]{64}$/.test(name),
     );
@@ -1663,13 +1646,7 @@ test.skipIf(!mediaReady)(
       code: 'recording-too-large',
       message: 'Encoded recording exceeds the byte limit.',
     });
-    const root = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const root = join(h.home, 'task-recordings');
     expect(readdirSync(root)).toEqual([]);
     expect(await (await h.person('task-a/review/walkthroughs')).json()).toEqual(
       { success: true, data: { items: [] } },
@@ -1742,13 +1719,7 @@ test.skipIf(!mediaReady)(
       ok: false,
       code: 'workspace-changed',
     });
-    const root = join(
-      h.home,
-      'projects',
-      PROJECT_SLUG,
-      'walkthroughs',
-      '.task-clips',
-    );
+    const root = join(h.home, 'task-recordings');
     expect(readdirSync(root)).toEqual([]);
   },
 );
@@ -1767,9 +1738,7 @@ test('recording refuses storage inside a registered Project workspace before str
     message: 'Task Walkthrough storage is inside a Project workspace.',
   });
   expect(h.streams()).toBe(0);
-  expect(
-    existsSync(join(h.home, 'projects', PROJECT_SLUG, 'walkthroughs')),
-  ).toBe(false);
+  expect(existsSync(join(h.home, 'task-recordings'))).toBe(false);
 });
 
 test('bound Claude caller captures a slug-scoped Task from its canonical Project browser with commit and digest', async () => {
@@ -2086,7 +2055,7 @@ test('a committed capture returns success and logs a later lock release failure'
   ]);
 });
 
-test('capture selectors cannot cross Project or agent profile boundaries', async () => {
+test('capture selectors cannot cross Project, agent profile or chat boundaries', async () => {
   const h = await harness();
   const otherProject = await h.registry.createSession({
     projectId: OTHER_PROJECT_ID,
@@ -2100,7 +2069,14 @@ test('capture selectors cannot cross Project or agent profile boundaries', async
     actor: { kind: 'project-admin', principalId: 'other-person' },
     url: 'https://example.test',
   });
-  for (const session of [otherProject, otherProfile])
+  const otherChat = await h.registry.createSession({
+    projectId: PROJECT_ID,
+    projectSlug: PROJECT_SLUG,
+    actor: { kind: 'operator' },
+    threadId: 'agent-b',
+    url: 'https://example.test',
+  });
+  for (const session of [otherProject, otherProfile, otherChat])
     expect(
       await h.tool(h.bound, { browserSessionId: session.browserSessionId }),
     ).toMatchObject({ ok: false, code: 'not-found' });
@@ -2272,6 +2248,76 @@ test('capture middleware refuses internal capture requests without intercepting 
   ).toBe(404);
 });
 
+test('a request that may be an agent’s neither lists live Browsers nor takes a picture of one here, and still reads the saved ones', async () => {
+  const h = await harness();
+  const headers = {
+    authorization: 'Bearer person',
+    'content-type': 'application/json',
+    'x-test-agent': '1',
+  };
+  const ask = (path: string, init: RequestInit = {}) =>
+    h.request(`/api/tasks/task-a/review/${path}`, { headers, ...init });
+  const body = JSON.stringify({
+    sourceKind: 'browser',
+    sourceSessionId: h.browser.browserSessionId,
+  });
+  const list = await ask('capture-sessions');
+  expect(list.status).toBe(404);
+  expect(await list.text()).not.toContain(h.browser.browserSessionId);
+  expect((await ask('captures', { method: 'POST', body })).status).toBe(404);
+  expect(h.shots()).toBe(0);
+  // The same two, from a person.
+  expect((await h.person('task-a/review/capture-sessions')).status).toBe(200);
+  const taken = await h.person('task-a/review/captures', JSON.parse(body));
+  expect(taken.status).toBe(201);
+  // What the Task already keeps stays readable.
+  const { captureId } = (
+    (await taken.json()) as { data: { capture: { captureId: string } } }
+  ).data.capture;
+  expect((await ask(`captures/${captureId}/content`)).status).toBe(200);
+});
+
+test.skipIf(process.platform === 'win32').each(['taken back', 'given away'])(
+  'a recording of a Browser that is %s meanwhile is thrown away, not saved to the Task',
+  async (how) => {
+    const dir = temporary('station-fake-encoder-');
+    const encoder = join(dir, 'ffmpeg');
+    writeFileSync(encoder, '#!/bin/sh\nprintf webm\n', { mode: 0o700 });
+    let change = false;
+    const h = await harness({
+      recording: true,
+      encoderPath: encoder,
+      duringFrame: () => {
+        if (change)
+          h.registry.setSessionChat(
+            h.browser.browserSessionId,
+            how === 'taken back' ? null : 'agent-b',
+            { kind: 'operator' },
+          );
+      },
+    });
+    const saved = async () =>
+      (
+        (await (await h.person('task-a/review/walkthroughs')).json()) as {
+          data: { items: unknown[] };
+        }
+      ).data.items.length;
+    const before = await h.record(h.bound, { durationMs: 400 });
+    expect(before, JSON.stringify(before)).toMatchObject({ ok: true });
+    expect(await saved()).toBe(1);
+
+    change = true;
+    expect(await h.record(h.bound, { durationMs: 400 })).toMatchObject({
+      ok: false,
+    });
+    expect(h.streams()).toBe(2);
+    expect(h.registry.getSession(h.browser.browserSessionId)?.threadId).toBe(
+      how === 'taken back' ? undefined : 'agent-b',
+    );
+    expect(await saved()).toBe(1);
+  },
+);
+
 test('unexpected capture failures log only their error name and Task identity', async () => {
   const h = await harness();
   vi.spyOn(h.registry, 'getSession').mockImplementationOnce(() => {
@@ -2301,7 +2347,7 @@ function probeProcesses(home: string) {
 }
 
 function probeRoot(home: string) {
-  return join(home, 'projects', PROJECT_SLUG, 'walkthroughs', '.task-clips');
+  return join(home, 'task-recordings');
 }
 
 async function probeRequest(

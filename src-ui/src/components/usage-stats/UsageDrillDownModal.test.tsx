@@ -4,12 +4,16 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { UsageDrillDownModal } from './UsageDrillDownModal';
 
-function renderModel(modelStats: Record<string, unknown>, id = 'model') {
+function renderModel(
+  modelStats: Record<string, unknown>,
+  id = 'model',
+  models: Record<string, unknown>[] = [],
+) {
   return render(
     <UsageDrillDownModal
       agents={[]}
       id={id}
-      models={[]}
+      models={models}
       onClose={vi.fn()}
       type="model"
       usageStats={{ byAgent: {}, byModel: { [id]: modelStats } }}
@@ -139,4 +143,17 @@ test('cache-only observations do not invent an uncached input or prompt total', 
   expect(statValue('Input tokens (uncached)')).toBe('Not reported');
   expect(statValue('Cache read tokens')).toBe('25');
   expect(screen.queryByText('Prompt total')).toBeNull();
+});
+
+test('model details distinguish an explicit zero rate from a missing rate and sub-cent spend', () => {
+  renderModel(
+    { messages: 1, inputTokens: 1, outputTokens: 1, reportedCostUsd: 0.0012 },
+    'model',
+    [{ id: 'model', name: 'Model', inputCostPer1kTokens: 0 }],
+  );
+  expect(statValue('Recorded cost')).toBe('$0.0012');
+  expect(screen.getByText('Input rate').parentElement?.textContent).toContain(
+    '$0.0000 per 1K tokens',
+  );
+  expect(screen.queryByText('Output rate')).toBeNull();
 });

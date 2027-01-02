@@ -2,7 +2,7 @@ import type { UIBlock } from '@kontourai/station-contracts/ui-block';
 import {
   findInterleavedItemPart,
   toolResultFileParts,
-} from '@kontourai/station-shared/runtime-event-projection';
+} from '@kontourai/station-shared/conversation-message';
 import type { ChatContentPart } from '../../contexts/active-chats-state';
 
 type OrchestrationContentPart = ChatContentPart;

@@ -247,9 +247,6 @@
   margin: 0;
   list-style: none;
 }
-.account-entry__project-list .page-row__label > svg {
-  flex: none;
-}
 .account-entry__shared-task-list {
   margin-block-start: var(--k-space-3);
 }

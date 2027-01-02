@@ -40,6 +40,7 @@ export {
   useSchedulerProviders,
   useSchedulerStats,
   useSchedulerStatus,
+  useTakeOverJob,
   useToggleJob,
 } from '@kontourai/station-sdk';
 
@@ -61,13 +62,16 @@ export function getSchedulerEventInvalidationKeys(
   event: SchedulerEvent['event'],
 ): Array<readonly unknown[]> {
   switch (event) {
-    case 'job.started':
     case 'job.missed':
     case 'job.deferred':
       return [['scheduler']];
+    // A run that started is listed too, and may wait for a person there.
+    case 'job.started':
     case 'job.completed':
     case 'job.failed':
     case 'job.retrying':
+    case 'job.skipped':
+    case 'job.interrupted':
       return [['scheduler'], ['runs']];
     default:
       return [['scheduler']];
@@ -163,7 +167,7 @@ export function useSchedulerEvents(enabled = true) {
                 qc.invalidateQueries({ queryKey: ['scheduler'] });
               }, 5 * 60_000),
             );
-            showToast(`${eventJobLabel(qc, evt.job)} started`);
+            // Said where the run is: its state on the page and in the list.
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.completed') {
             runningRef.current.delete(evt.job);
@@ -187,6 +191,7 @@ export function useSchedulerEvents(enabled = true) {
                   variant: 'primary',
                 },
               ],
+              'success',
             );
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.failed') {
@@ -209,6 +214,7 @@ export function useSchedulerEvents(enabled = true) {
                     variant: 'secondary',
                   },
                 ],
+                'error',
               );
             }
             recentErrorRef.current.delete(evt.job);
@@ -220,6 +226,13 @@ export function useSchedulerEvents(enabled = true) {
               runningRef.current.delete(evt.job);
               clearRunTimeout(evt.job);
             }
+            invalidateSchedulerEventQueries(qc, evt.event);
+          } else if (
+            evt.event === 'job.skipped' ||
+            evt.event === 'job.interrupted'
+          ) {
+            runningRef.current.delete(evt.job);
+            clearRunTimeout(evt.job);
             invalidateSchedulerEventQueries(qc, evt.event);
           } else if (evt.event === 'job.missed') {
             missedRef.current.set(evt.job, evt.missedCount ?? 1);

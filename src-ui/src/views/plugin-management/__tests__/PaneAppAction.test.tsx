@@ -116,6 +116,11 @@ vi.mock('@kontourai/station-sdk', async (importActual) => {
     usePromotePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   };
 });
+// The sidebar's rows ask which Station they came from.
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useApiBase: () => ({ apiBase: 'http://test.local' }),
+  useHostRequestAuthorityScope: () => undefined,
+}));
 vi.mock('../../../contexts/NavigationContext', () => {
   const navigation = () => ({ navigate: state.navigate });
   return {

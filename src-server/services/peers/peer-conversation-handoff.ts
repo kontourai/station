@@ -10,6 +10,7 @@ import {
 import type { ConversationMessage } from '@kontourai/station-shared/conversation-message';
 import { z } from 'zod';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
+import { jsonCodeUnitBytes } from '../../utils/json-text-bytes.js';
 import { conversationMessageText } from '../orchestration/conversation-transcript-seed.js';
 import {
   boundLabelKeepingTail,
@@ -34,30 +35,34 @@ export function encodedTextBytes(text: string): number {
 
 /** Keep the head and tail of `text` within `maxBytes` encoded, with a visible marker between. */
 function cutMiddle(text: string, maxBytes: number): string {
-  const characters = [...text];
+  // The marker counts code points, while slice uses UTF-16 offsets.
+  let omitted = text.length;
+  const pairs = /[\ud800-\udbff][\udc00-\udfff]/g;
+  while (pairs.test(text)) omitted -= 1;
   const marker = (left: number) =>
     `\n[… ${left} characters left out of this message …]\n`;
-  // The marker's widest form: every character left out.
-  const budget = maxBytes - encodedTextBytes(marker(characters.length));
-  let headBytes = 0;
+  // Reserve the widest marker and let the tail use any spare head bytes.
+  const budget = maxBytes - encodedTextBytes(marker(omitted));
+  let bytes = 0;
   let head = 0;
-  while (
-    head < characters.length &&
-    headBytes + encodedTextBytes(characters[head]!) <= budget / 2
-  ) {
-    headBytes += encodedTextBytes(characters[head]!);
-    head += 1;
+  while (head < text.length) {
+    const size = jsonCodeUnitBytes(text, head);
+    if (bytes + size > budget / 2) break;
+    bytes += size;
+    head += text.codePointAt(head)! > 0xffff ? 2 : 1;
+    omitted -= 1;
   }
-  let tailBytes = 0;
-  let tail = characters.length;
-  while (
-    tail > head &&
-    headBytes + tailBytes + encodedTextBytes(characters[tail - 1]!) <= budget
-  ) {
-    tailBytes += encodedTextBytes(characters[tail - 1]!);
-    tail -= 1;
+  let tail = text.length;
+  while (tail > head) {
+    const pair = tail - head >= 2 && text.codePointAt(tail - 2)! > 0xffff;
+    const start = tail - (pair ? 2 : 1);
+    const size = jsonCodeUnitBytes(text, start);
+    if (bytes + size > budget) break;
+    bytes += size;
+    tail = start;
+    omitted -= 1;
   }
-  return `${characters.slice(0, head).join('')}${marker(tail - head)}${characters.slice(tail).join('')}`;
+  return text.slice(0, head) + marker(omitted) + text.slice(tail);
 }
 
 /**

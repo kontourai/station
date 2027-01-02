@@ -54,6 +54,32 @@ const KIRO_CLI_AUTH: BuiltinEngine['auth'] = {
   // Amazon Q CLI it grew from (crates/chat-cli/src/cli/user.rs). Other
   // output (a login kind that code does not print) stays unknown.
   statusCommand: ['kiro-cli', 'whoami'],
+  terminalAccount: {
+    scope: 'Kiro CLI',
+    signOut: {
+      id: 'station:cli-sign-out',
+      name: 'Sign out',
+      args: ['logout'],
+      helpArgs: ['--help'],
+      requiredHelpText: 'logout',
+    },
+    signInMethods: [
+      {
+        id: 'station:google-sign-in',
+        name: 'Sign in with Google',
+        args: ['login', '--social', 'google', '--use-device-flow'],
+        helpArgs: ['login', '--help'],
+        requiredHelpText: '--social',
+      },
+      {
+        id: 'station:github-sign-in',
+        name: 'Sign in with GitHub',
+        args: ['login', '--social', 'github', '--use-device-flow'],
+        helpArgs: ['login', '--help'],
+        requiredHelpText: '--social',
+      },
+    ],
+  },
   terminalLogin: {
     id: 'station:device-login',
     name: 'Sign in from this device',
@@ -214,7 +240,8 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     launchEnv: { GOOSE_DISABLE_KEYRING: '1' },
     install: {
       darwin: {
-        command: 'brew install block-goose-cli',
+        command:
+          'curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh | CONFIGURE=false bash',
         docsUrl: 'https://goose-docs.ai/docs/getting-started/installation',
       },
       linux: {
@@ -245,8 +272,9 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     homepageUrl: 'https://qwenlm.github.io/qwen-code-docs/en/users/overview',
     install: {
       darwin: {
-        command: 'brew install qwen-code',
+        command: 'npm i -g @qwen-code/qwen-code',
         docsUrl: 'https://qwenlm.github.io/qwen-code-docs/en/users/overview',
+        note: 'Needs Node.js 22 or later.',
       },
       linux: {
         command: 'npm i -g @qwen-code/qwen-code',
@@ -276,17 +304,22 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     homepageUrl: 'https://github.com/features/copilot/cli/',
     install: {
       darwin: {
-        command: 'brew install copilot-cli',
+        command:
+          'curl -fsSL https://gh.io/copilot-install | PATH="$HOME/.local/bin:$PATH" bash',
         docsUrl:
           'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
       },
       linux: {
-        command: 'curl -fsSL https://gh.io/copilot-install | bash',
+        // The script asks about the shell's profile only when its folder is not
+        // on the search path. Station looks there either way.
+        command:
+          'curl -fsSL https://gh.io/copilot-install | PATH="$HOME/.local/bin:$PATH" bash',
         docsUrl:
           'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
       },
       win32: {
-        command: 'winget install GitHub.Copilot',
+        command:
+          'winget install --id GitHub.Copilot --exact --source winget --accept-source-agreements --disable-interactivity',
         docsUrl:
           'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
       },
@@ -326,6 +359,17 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
       // 1.0.77, live: "You are logged in with grok.com." / "You are not
       // authenticated."). Other output stays unknown.
       statusCommand: ['grok', 'models'],
+      terminalAccount: {
+        scope: 'Grok',
+        signOut: {
+          id: 'station:cli-sign-out',
+          name: 'Sign out',
+          args: ['logout'],
+          helpArgs: ['--help'],
+          requiredHelpText: 'logout',
+        },
+        signInMethods: [],
+      },
       terminalLogin: {
         id: 'station:device-login',
         name: 'Sign in with a device code',
@@ -361,9 +405,12 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
         docsUrl: 'https://github.com/mistralai/mistral-vibe',
       },
       win32: {
-        command: 'uv tool install mistral-vibe',
+        // Brings uv along where it is missing, as the vendor's own script does
+        // on the other systems.
+        command:
+          'if (!(Get-Command uv -ErrorAction SilentlyContinue)) { irm https://astral.sh/uv/install.ps1 | iex }; $env:Path += ";$env:USERPROFILE\\.local\\bin"; uv tool install mistral-vibe',
         docsUrl: 'https://github.com/mistralai/mistral-vibe',
-        note: 'Needs uv; the install script does not support Windows.',
+        note: 'Installs uv, the tool Mistral Vibe comes with, if it is missing.',
       },
     },
     auth: {
@@ -442,8 +489,9 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     homepageUrl: 'https://geminicli.com/docs/',
     install: {
       darwin: {
-        command: 'brew install gemini-cli',
+        command: 'npm install -g @google/gemini-cli',
         docsUrl: 'https://www.geminicli.com/docs/get-started/installation',
+        note: 'Needs Node.js 20 or later.',
       },
       linux: {
         command: 'npm install -g @google/gemini-cli',
@@ -548,20 +596,21 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     install: {
       darwin: {
         command:
-          'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash',
+          'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
         docsUrl:
           'https://hermes-agent.nousresearch.com/docs/user-guide/features/acp',
         note: 'Then add the editor-integration extra the linked guide describes.',
       },
       linux: {
         command:
-          'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash',
+          'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash -s -- --non-interactive',
         docsUrl:
           'https://hermes-agent.nousresearch.com/docs/user-guide/features/acp',
         note: 'Then add the editor-integration extra the linked guide describes.',
       },
       win32: {
-        command: 'iex (irm https://hermes-agent.nousresearch.com/install.ps1)',
+        command:
+          '& ([scriptblock]::Create((irm https://hermes-agent.nousresearch.com/install.ps1))) -NonInteractive; exit $LASTEXITCODE',
         docsUrl:
           'https://hermes-agent.nousresearch.com/docs/user-guide/features/acp',
         note: `${POWERSHELL} Then add the editor-integration extra the linked guide describes.`,
@@ -594,19 +643,19 @@ export const BUILTIN_ACP_ENGINES: readonly BuiltinEngine[] = [
     homepageUrl: 'https://github.com/svkozak/pi-acp',
     install: {
       darwin: {
-        command: 'curl -fsSL https://pi.dev/install.sh | sh && npm i -g pi-acp',
+        command: 'npm i -g @earendil-works/pi-coding-agent pi-acp',
         docsUrl: 'https://github.com/svkozak/pi-acp',
-        note: 'Installs pi, then the bridge. The bridge needs Node.js 22 or later.',
+        note: 'Installs pi and the bridge. The bridge needs Node.js 22 or later.',
       },
       linux: {
-        command: 'curl -fsSL https://pi.dev/install.sh | sh && npm i -g pi-acp',
+        command: 'npm i -g @earendil-works/pi-coding-agent pi-acp',
         docsUrl: 'https://github.com/svkozak/pi-acp',
-        note: 'Installs pi, then the bridge. The bridge needs Node.js 22 or later.',
+        note: 'Installs pi and the bridge. The bridge needs Node.js 22 or later.',
       },
       win32: {
-        command: 'irm https://pi.dev/install.ps1 | iex; npm i -g pi-acp',
+        command: 'npm i -g @earendil-works/pi-coding-agent pi-acp',
         docsUrl: 'https://github.com/svkozak/pi-acp',
-        note: `${POWERSHELL} Installs pi, then the bridge. The bridge needs Node.js 22 or later.`,
+        note: 'Installs pi and the bridge. The bridge needs Node.js 22 or later, and pi runs its commands in Git Bash (Git for Windows).',
       },
     },
     auth: {

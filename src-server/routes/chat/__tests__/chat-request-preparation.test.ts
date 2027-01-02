@@ -11,6 +11,7 @@ import { createLLMProvider } from '../../../providers/connection-factories.js';
 import { AgentPolicyService } from '../../../services/agents/agent-policy-service.js';
 import { ProviderService } from '../../../services/connections/provider-service.js';
 import { stationWorkflowActorKey } from '../../../services/evidence/orchestration-workflow-sidecar.js';
+import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import {
   extractChatUserText,
   memoryBriefSessionFor,
@@ -102,6 +103,59 @@ describe('chat-request-preparation', () => {
       expect(result.memoryBriefDelivery).toMatchObject({ text, entries: 1 });
       expect(result.ragContext).toBeNull();
       expect(result.contextInjection.memoryBrief).toBeUndefined();
+    });
+
+    test('a turn whose answer stands in a channel gets nothing that is private to the person asking', async () => {
+      const prepare = async (readByOthers: boolean) => {
+        const ctx = {
+          ...baseCtx(vi.fn(async () => ({ text, entries: 1 }))),
+          knowledgeService: {
+            getInjectContext: vi.fn(async () => 'RULES'),
+            getRAGContextDetailed: vi.fn(async () => ({
+              context: 'DOCUMENT',
+              chunkCount: 1,
+              sources: [],
+            })),
+          },
+          feedbackService: {
+            getBehaviorGuidelinesDetailed: vi.fn(() => ({
+              text: 'LEARNED',
+              reinforce: 1,
+              avoid: 0,
+            })),
+          },
+          storageAdapter: { getProject: () => ({}) },
+          appConfig: { userProfile: { role: 'researcher' } },
+        };
+        const result = await prepareChatRequest({
+          ctx,
+          slug: 'default',
+          request: new Request('http://station.test/x'),
+          input: [{ role: 'user', parts: [{ type: 'text', text: 'hi' }] }],
+          options: {},
+          projectSlug: 'harbor',
+          memoryBriefSession: {
+            relayOwner: 'human:local:operator',
+            conversationId: 'thread-1',
+          },
+          readByOthers,
+        });
+        return {
+          rules: result.injectContext,
+          rest: result.ragContext,
+          memory: result.memoryBriefDelivery?.text,
+        };
+      };
+      const own = await prepare(false);
+      expect(own).toMatchObject({ rules: 'RULES', memory: text });
+      expect(own.rest).toContain('DOCUMENT');
+      expect(own.rest).toContain('LEARNED');
+      expect(own.rest).toMatch(/research/i);
+      expect(await prepare(true)).toEqual({
+        rules: null,
+        rest: null,
+        memory: undefined,
+      });
     });
 
     test('the brief hands back how the turn ended, for the caller to settle', async () => {
@@ -238,6 +292,42 @@ describe('chat-request-preparation', () => {
       },
     });
   });
+
+  test.each([
+    ['the owner’s chat', LOCAL_OPERATOR_PRINCIPAL_ID, true],
+    ['a member’s chat', 'human:tailscale-serve:member@example.test', false],
+    ['another Station’s delegated chat', 'station:remote:peer', false],
+    ['a chat whose owner is not known', null, false],
+  ] as const)(
+    '%s gets the Project’s rules and documents only if its owner may read them',
+    async (_label, relayOwner, sees) => {
+      const getInjectContext = vi.fn(async () => 'Owner only: house rules');
+      const getRAGContextDetailed = vi.fn(async () => ({
+        context: 'Owner only: salary table',
+        chunkCount: 1,
+        sources: ['salaries.md'],
+      }));
+      const result = await prepareChatRequest({
+        ctx: {
+          knowledgeService: { getInjectContext, getRAGContextDetailed },
+          feedbackService: { getBehaviorGuidelinesDetailed: vi.fn(() => null) },
+          storageAdapter: {} as any,
+          activeAgents: new Map(),
+          logger: { warn: vi.fn(), debug: vi.fn() },
+        } as any,
+        slug: 'default',
+        input: 'How do I deploy this?',
+        options: {},
+        projectSlug: 'proj-1',
+        memoryBriefSession: { relayOwner },
+      });
+      // Not even looked up: a file name in the answer's details would tell too.
+      expect(getInjectContext).toHaveBeenCalledTimes(sees ? 1 : 0);
+      expect(getRAGContextDetailed).toHaveBeenCalledTimes(sees ? 1 : 0);
+      expect(JSON.stringify(result).includes('Owner only')).toBe(sees);
+      expect(JSON.stringify(result).includes('salaries.md')).toBe(sees);
+    },
+  );
 
   test('prepareChatRequest records NO context blocks when nothing was injected (station#2649)', async () => {
     const result = await prepareChatRequest({

@@ -1134,7 +1134,7 @@ describe('product telemetry constructed after a persisted startup edit', () => {
       ).mockImplementation(async () => {
         const snapshot = await capture();
         await loader.updateAppConfig({
-          defaultMaxTurns: ++supersededSnapshots,
+          terminalHistoryMaxAgeDays: ++supersededSnapshots,
         });
         return snapshot;
       });
@@ -1404,7 +1404,11 @@ test('runtime telemetry construction carries daily accounting through to the emi
   try {
     await loader.loadAppConfig();
     await loader.updateAppConfig(config);
+    // Answered the day before: only the days after an answer are reported.
+    vi.setSystemTime('2026-10-11T12:00:00Z');
     await runtime.initializeUsageTelemetry();
+    await runtime.usageTelemetry.refreshLiteConfirmations();
+    vi.setSystemTime('2026-10-12T12:00:00Z');
     await runtime.usageTelemetry.recordLiteNotice(
       'operator',
       LITE_TELEMETRY_INVENTORY_REVISION,

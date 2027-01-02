@@ -1,0 +1,7 @@
+{
+  "revision": "2fbe94a8d55f8f627bf17b578e1150d09512927e",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the SSH section after merging main's connection rework with the machine facts recorded on connect. Reconnect, changed host, identity and folder checks, duplicate destinations and removal are main's code unchanged; the page makes no claim about the reported OS and architecture.","inputs":["docs/guides/machine-relationships.md","src-server/services/ssh/ssh-environment-service.ts","src-server/services/ssh/__tests__/ssh-environment-service.test.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "d4789869533e84350a7e222f92a50ccef48ae08c",
+
+  "notes": [
+    {"path":"docs/guides/store-entry.md","note":"The shell's change since the last look: the function that shortens a computer's name for the device's own name is now compiled for phones too, as the function calling it already was. Searched this page for device names: it lists what the stores ask for and says nothing about them.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]}
+  ]
+}

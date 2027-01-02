@@ -1,0 +1,7 @@
+{
+  "revision": "7805208a91f77b8d68995afaa7053f9db6f46880",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Joined train 9: test entries merged from both sides; the rule is unchanged.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

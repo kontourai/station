@@ -4,14 +4,18 @@ import {
   type ProjectSlugConflict,
 } from '@kontourai/station-contracts/project';
 import { useProjectIconCandidatesQuery } from '@kontourai/station-sdk';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
+import { suggestedProjectName } from '../lib/project-name-conflict';
+import { forgetOpener } from './sectionFocusIntent';
 import { useNewProjectDraft } from './useNewProjectDraft';
+import { useNewProjectPlace } from './useNewProjectPlace';
 import {
   type ProjectNameConflict,
   useNewProjectSubmit,
@@ -39,33 +43,20 @@ interface ProjectsQueryResult {
  * `undefined` means "nothing cached is known to be taken" — never "the name is
  * free". Only the refreshed check at submit (and then the server) can say that.
  */
-function useCachedSlugConflictNotice(
+function useCachedNamesake(
   derivedSlug: string,
-  resolvedName: string,
   projects: readonly ProjectMetadata[] | undefined,
-): string | undefined {
+): { name: string | undefined; conflict: ProjectSlugConflict } | undefined {
   if (!derivedSlug || !projects) return undefined;
   const conflict = findProjectSlugConflict(
     derivedSlug,
     projects.map((project) => project.slug),
   );
   if (!conflict) return undefined;
-  // Deliberately NOT a stated conflict: this one says only what a
-  // possibly-stale cache can support.
-  return `A project called ${resolvedName} may already exist. Station checks with the server when you create it.`;
-}
-
-/**
- * The free name that derives the free slug: "Plain" with `plain-2` taken reads
- * "Plain 3" when `plain-3` is the first free one, so offering it cannot collide
- * again.
- */
-function suggestedProjectName(
-  name: string,
-  conflict: ProjectSlugConflict,
-): string {
-  const suffix = conflict.suggestedSlug.slice(conflict.takenSlug.length + 1);
-  return `${name} ${/^\d+$/.test(suffix) ? suffix : '2'}`;
+  return {
+    name: projects.find((project) => project.slug === conflict.takenSlug)?.name,
+    conflict,
+  };
 }
 
 export function useNewProjectModalState(
@@ -74,6 +65,8 @@ export function useNewProjectModalState(
   onCreated?: (slug: string) => void,
 ) {
   const completionActive = useRef(isOpen);
+  // The form is leaving for the Project it made, whose page takes focus.
+  const [opensProject, setOpensProject] = useState(false);
   useEffect(() => {
     completionActive.current = isOpen;
     return () => {
@@ -100,16 +93,54 @@ export function useNewProjectModalState(
     draft.normalizedDirectory || undefined,
     { enabled: isOpen && directoryLikelyExists },
   );
+  const chosenParent = draft.parentFolder?.trim();
+  const { place, unanswered: placeUnanswered } = useNewProjectPlace({
+    enabled: isOpen && draft.source !== 'folder',
+    scope: authority,
+    name: draft.resolvedName,
+    parent: chosenParent,
+  });
+  // The place the person saw or chose, whatever another device chose since.
+  // Until the answer about a changed place is there, it's what was typed, or
+  // Station's own folder when the field was emptied.
+  const parentDirectory =
+    place && !place.current && chosenParent !== undefined
+      ? chosenParent || place.usual || place.parent
+      : place?.parent;
   // Shares the `['projects']` cache the sidebar already holds, so opening the
   // modal usually costs no request at all.
   const projects = useScopedProjectsQuery({
     enabled: isOpen,
   }) as ProjectsQueryResult;
-  const nameAdvisory = useCachedSlugConflictNotice(
+  const known = useCachedNamesake(
     draft.derivedSlug,
-    draft.resolvedName,
     projects.isSuccess ? projects.data : undefined,
   );
+  const namesake = known?.name;
+
+  // The list can be minutes old, so it is asked again about such a name. Only
+  // a fresh answer keeps Create from being pressed; without one the Station
+  // decides at the press.
+  const [confirmedSlug, setConfirmedSlug] = useState<string>();
+  const { refetch: refreshProjects } = projects;
+  const doubtful = isOpen && namesake !== undefined ? draft.derivedSlug : '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: asked once for each name that is met.
+  useEffect(() => {
+    if (!doubtful) return;
+    let current = true;
+    void (async () => {
+      const refreshed = await refreshProjects();
+      const slugs = refreshed?.isError
+        ? undefined
+        : refreshed?.data?.map((project) => project.slug);
+      if (current && slugs && findProjectSlugConflict(doubtful, slugs))
+        setConfirmedSlug(doubtful);
+    })().catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [doubtful]);
+  const namesakeConfirmed = doubtful !== '' && confirmedSlug === doubtful;
 
   /**
    * The only client-side check allowed to refuse a submission: it re-reads the
@@ -165,12 +196,17 @@ export function useNewProjectModalState(
             'Project created. Try again to select it in the draft.',
           );
         onCreated(slug);
-      } else if (intent === 'knowledge' || intent === 'connections') {
+      } else {
+        // Committed before the route unmounts the form: only Cancel returns
+        // focus to the control that opened it.
+        flushSync(() => setOpensProject(true));
+        forgetOpener();
         setProject(slug);
-        navigate(`/projects/${slug}/edit`, {
-          section: intent === 'knowledge' ? 'resources' : 'tools',
-        });
-      } else setProject(slug);
+        if (intent === 'knowledge' || intent === 'connections')
+          navigate(`/projects/${slug}/edit`, {
+            section: intent === 'knowledge' ? 'resources' : 'tools',
+          });
+      }
       onClose();
       // The Overview's ready card says the Project is there; a draft or a
       // settings section does not.
@@ -182,7 +218,10 @@ export function useNewProjectModalState(
 
   const restoredRequest = useRef<string | null>(null);
   const pending = submission.recovery.pending;
+  const { submitting } = submission;
   useEffect(() => {
+    // What this window is sending right now is still what stands in the form.
+    if (submitting) return;
     if (!isOpen || !pending) {
       restoredRequest.current = null;
       return;
@@ -202,7 +241,23 @@ export function useNewProjectModalState(
     draft.setDefaultEnvironment(
       pending.draft.defaultEnvironment ?? { kind: 'current' },
     );
-  }, [isOpen, pending, partition, draft]);
+    draft.setCopyEngineChats(pending.draft.copyEngineChats !== false);
+  }, [isOpen, pending, partition, draft, submitting]);
 
-  return { apiBase, draft, iconCandidates, nameAdvisory, submission };
+  return {
+    apiBase,
+    draft,
+    iconCandidates,
+    namesake,
+    namesakeConfirmed,
+    /** A name like the one that's taken, and free. */
+    freeName:
+      submission.nameConflict?.suggestedName ??
+      (known && suggestedProjectName(draft.resolvedName, known.conflict)),
+    opensProject,
+    parentDirectory,
+    place,
+    placeUnanswered,
+    submission,
+  };
 }

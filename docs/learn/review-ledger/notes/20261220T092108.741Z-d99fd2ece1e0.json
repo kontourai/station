@@ -1,0 +1,7 @@
+{
+  "revision": "0dc479c2266172a238861e562487a0b28d11ad8b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the file-output and monitor table after switching from a local breakpoint to useIsMobile, matching Settings Overview. JobDetail still reads the same run and opens the same output reference. The six fields and API contract are unchanged.","inputs":["docs/reference/api.md","src-ui/src/components/scheduler/JobDetail.tsx"]}
+  ]
+}

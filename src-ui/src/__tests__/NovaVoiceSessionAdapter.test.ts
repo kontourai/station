@@ -1,6 +1,9 @@
 /** @vitest-environment jsdom */
 
-import { setClientRawEgressPolicyResolver } from '@kontourai/station-sdk/client';
+import {
+  StationHttpError,
+  setClientRawEgressPolicyResolver,
+} from '@kontourai/station-sdk/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   createNovaVoiceSessionAdapterDependencies,
@@ -42,6 +45,9 @@ function createHarness(options?: {
   getUserMedia?: () => Promise<MediaStream>;
   fetchVoicePort?: () => Promise<number>;
   credential?: string;
+  ticket?: string;
+  remote?: boolean;
+  createVoiceSession?: () => Promise<never>;
 }) {
   const socket = new FakeSocket();
   const source = {
@@ -68,7 +74,14 @@ function createHarness(options?: {
   const track = vi.fn();
   const createSocket = vi.fn((_url: string) => socket as unknown as WebSocket);
   const authGateRemote: boolean[] = [];
-  const createVoiceSession = vi.fn(async () => ({ sessionId: 'rest-session' }));
+  const createVoiceSession = vi.fn(
+    options?.createVoiceSession ??
+      (async () => ({
+        sessionId: 'rest-session',
+        ...(options?.ticket ? { ticket: options.ticket } : {}),
+      })),
+  );
+  const presented: unknown[] = [];
   class FakeAudioWorkletNode {
     readonly port = { onmessage: null };
     readonly connect = vi.fn();
@@ -92,9 +105,10 @@ function createHarness(options?: {
     fetchVoicePort: options?.fetchVoicePort ?? (async () => 3002),
     createVoiceSession,
     deriveVoiceWsUrl: () => 'ws://localhost:3002/?agent=station-voice',
-    isRemoteEndpoint: () => false,
-    createAuthGate: (remote, _credentials, onAuthenticated) => {
+    isRemoteEndpoint: () => options?.remote ?? false,
+    createAuthGate: (remote, credentials, onAuthenticated) => {
       authGateRemote.push(remote);
+      presented.push(credentials.getCredential());
       return {
         open: () => onAuthenticated(),
         consume: () => false,
@@ -104,6 +118,7 @@ function createHarness(options?: {
   };
   return {
     authGateRemote,
+    presented,
     adapter: new NovaVoiceSessionAdapter(dependencies),
     context,
     socket,
@@ -130,27 +145,68 @@ async function startHarness(harness: ReturnType<typeof createHarness>) {
 
 describe('NovaVoiceSessionAdapter', () => {
   // #2377 slice D: a voice session's Station tools act for the signed-in
-  // person, so a loopback client that holds a credential presents it.
-  it('a loopback client with a credential asks to authenticate and presents it', async () => {
-    const harness = createHarness({ credential: 'station-credential' });
+  // person. Station names them on the request; the socket brings its ticket.
+  it('a loopback client asks for a ticket first and presents it, never the credential', async () => {
+    const harness = createHarness({
+      credential: 'station-credential',
+      ticket: 'single-use-ticket',
+    });
     void harness.adapter.start();
     await flush();
     const url = new URL(String(harness.createSocket.mock.calls[0]?.[0]));
     expect(url.searchParams.get('authenticate')).toBe('1');
-    // Never the credential itself in the URL.
-    expect(url.toString()).not.toContain('station-credential');
+    // Neither of them in the URL.
+    expect(url.toString()).not.toMatch(/station-credential|single-use-ticket/);
     expect(harness.authGateRemote).toEqual([true]);
+    expect(harness.presented).toEqual(['single-use-ticket']);
+    expect(harness.createVoiceSession.mock.invocationCallOrder[0]).toBeLessThan(
+      harness.createSocket.mock.invocationCallOrder[0]!,
+    );
   });
 
-  // The local UI holds no readable credential: its HttpOnly device cookie
-  // rides the loopback upgrade, so the client asks for no auth frame.
-  it('a loopback client with no readable credential connects without an auth frame (its cookie authenticates)', async () => {
+  // Speech alone needs no ticket at the computer itself.
+  it('a loopback client Station gives no ticket connects without an auth frame', async () => {
     const harness = createHarness();
     void harness.adapter.start();
     await flush();
     const url = new URL(String(harness.createSocket.mock.calls[0]?.[0]));
     expect(url.searchParams.has('authenticate')).toBe(false);
     expect(harness.authGateRemote).toEqual([false]);
+  });
+
+  it.each([
+    ["Only this Station's owner can use voice here.", undefined],
+    [
+      "You're signed in to an account on this device. Sign out of it here to use voice.",
+      { accountSignOutHelps: true },
+    ],
+  ])(
+    'a refused session opens no socket and says: %s',
+    async (said, details) => {
+      const harness = createHarness({
+        remote: true,
+        createVoiceSession: async () => {
+          throw new StationHttpError(403, 'A sentence of the server.', {
+            code: 'station_owner_only',
+            details,
+          });
+        },
+      });
+      const result = await harness.adapter.start();
+      if (result.ok) throw new Error('voice started without a session');
+      expect(result.error.message).toBe(said);
+      expect(harness.createSocket).not.toHaveBeenCalled();
+    },
+  );
+
+  it('a remote client Station gives no ticket opens no socket', async () => {
+    const harness = createHarness({ remote: true });
+    const result = await harness.adapter.start();
+    if (result.ok) throw new Error('voice started without a ticket');
+    expect(result.error.message).toBe(
+      "Station didn't allow voice on this device.",
+    );
+    expect(harness.createSocket).not.toHaveBeenCalled();
   });
 
   it('rechecks selected-route policy after voice port lookup before opening a socket', async () => {
@@ -216,7 +272,7 @@ describe('NovaVoiceSessionAdapter', () => {
       'Browser broker routes do not support direct voice connections',
     );
     expect(harness.socket.close).toHaveBeenCalled();
-    expect(harness.createVoiceSession).not.toHaveBeenCalled();
+    expect(harness.socket.send).not.toHaveBeenCalled();
   });
 
   it('normalizes Nova UI state and publishes frozen presentation snapshots', async () => {
@@ -341,6 +397,24 @@ describe('NovaVoiceSessionAdapter', () => {
     );
   });
 
+  // 4403: Station knows who this is and they may not use voice. The page
+  // says so and does not try again by itself.
+  it('a 4403 close says only the owner may use voice here and opens no new socket', async () => {
+    const harness = createHarness();
+    await startHarness(harness);
+    harness.socket.closed(4403);
+    await flush();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(harness.adapter.getSnapshot()).toMatchObject({
+      state: 'disconnected',
+      error: {
+        message: "Only this Station's owner can use voice here.",
+      },
+    });
+    expect(harness.createSocket).toHaveBeenCalledTimes(1);
+  });
+
   it('does not report a successful start when a normal close wins before ready', async () => {
     const harness = createHarness();
     const started = harness.adapter.start();
@@ -381,8 +455,9 @@ describe('NovaVoiceSessionAdapter', () => {
 
   // The production dependencies build the URL and the auth gate; only the
   // socket constructor and the port lookup are stubbed.
-  it('sends a remote Station credential only in the first frame, never in the socket URL or subprotocols', async () => {
+  it('sends a remote Station the ticket only in the first frame, never in the socket URL or subprotocols, and the credential not at all', async () => {
     const credential = 'sentinel-station-credential-7f3a';
+    const ticket = 'sentinel-single-use-ticket-91bd';
     const opened: Array<{
       url: string;
       protocols: unknown;
@@ -404,6 +479,7 @@ describe('NovaVoiceSessionAdapter', () => {
         { getCredential: () => credential, getProtocolVersion: () => 1 },
       ),
       fetchVoicePort: async () => 3002,
+      createVoiceSession: async () => ({ sessionId: 'rest-session', ticket }),
     });
 
     void adapter.start();
@@ -413,13 +489,16 @@ describe('NovaVoiceSessionAdapter', () => {
     socket.open();
 
     expect(url).toBe('wss://station.example.test:3002/?agent=station-voice');
-    expect(url).not.toContain(credential);
-    expect(JSON.stringify(protocols ?? null)).not.toContain(credential);
-    // The control: the credential did resolve, and went in-band.
+    for (const secret of [credential, ticket]) {
+      expect(url).not.toContain(secret);
+      expect(JSON.stringify(protocols ?? null)).not.toContain(secret);
+    }
+    // The control: the ticket went in-band, in the frame's credential field.
     expect(JSON.parse(socket.send.mock.calls[0]![0])).toMatchObject({
       type: 'auth',
-      credential,
+      credential: ticket,
     });
+    expect(JSON.stringify(socket.send.mock.calls)).not.toContain(credential);
     await adapter.stop();
   });
 });

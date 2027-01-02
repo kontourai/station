@@ -190,7 +190,7 @@ describe('what can run now', () => {
     expect(failedOnly[0].reason).toBe('Z.AI failed its last check.');
   });
 
-  test("Station's own engine sends a failing provider to Providers, with no Retry check that could not mend it", () => {
+  test("Station's own engine sends a failing provider to Providers, with no Connect again that could not mend it", () => {
     const [row] = build([STATION], { providers: [FAILED] });
     expect(row.reason).toBe('Z.AI failed its last check.');
     expect(row.attention).toEqual({
@@ -240,7 +240,7 @@ describe('what can run now', () => {
     });
   });
 
-  test("Station's own engine whose own check failed keeps Retry check", () => {
+  test("Station's own engine whose own check failed keeps Connect again", () => {
     const [row] = build([{ ...STATION, status: 'error' }], {
       providers: [PASSED],
     });
@@ -487,5 +487,64 @@ describe('one row per engine while the inventories settle', () => {
     });
     expect(groupOf(rows, 'kiro-cli')).toBe('attention');
     expect(rows[0].attention).toEqual({ retry: 'acp' });
+  });
+});
+
+describe('an engine or provider that has not answered yet', () => {
+  const asked = (
+    row: AgentConnectionView,
+    readiness: 'checking' | 'no-answer' = 'checking',
+  ): AgentConnectionView => ({ ...row, status: 'degraded', readiness });
+  const rowsOf = (
+    connections: AgentConnectionView[],
+    providers: ProviderConnection[] = [],
+  ) =>
+    buildEngineRows({ connections, detected: [], notConnected: [], providers });
+  const place = (row: EngineRowModel) => [row.group, row.status.label];
+
+  test('stands where it will be once it has answered, and says so', () => {
+    const rows = rowsOf(
+      [asked(STATION), asked(SIGNED_IN_CLAUDE), asked(OPENCODE)],
+      [PASSED],
+    );
+    expect(rows.map(place)).toEqual([
+      ['running', 'Checking…'],
+      ['running', 'Checking…'],
+      ['unchecked', 'Checking…'],
+    ]);
+    expect(
+      rowsOf([STATION, SIGNED_IN_CLAUDE, OPENCODE], [PASSED]).map(
+        ({ group }) => group,
+      ),
+    ).toEqual(rows.map(({ group }) => group));
+    for (const row of rows) expect(row.attention).toBeUndefined();
+  });
+
+  test('offers to ask again once it stayed silent, without a message', () => {
+    const [claude, opencode] = rowsOf([
+      asked(SIGNED_IN_CLAUDE, 'no-answer'),
+      asked(OPENCODE, 'no-answer'),
+    ]);
+    expect(place(claude)).toEqual(['attention', 'No answer yet']);
+    expect(claude.status.tone).toBe('neutral');
+    expect(claude.attention).toEqual({ retry: 'connection', silent: true });
+    expect(opencode.attention).toEqual({ retry: 'acp', silent: true });
+  });
+
+  test('Station’s own engine does not ask for a provider while one is asked', () => {
+    const [waiting] = rowsOf(
+      [STATION],
+      [{ ...PASSED, status: 'degraded', readiness: 'checking' }],
+    );
+    expect(place(waiting)).toEqual(['running', 'Checking…']);
+    const [needs] = rowsOf([STATION], [FAILED]);
+    expect(place(needs)).toEqual(['attention', 'Needs a provider']);
+  });
+
+  test('an engine that is turned off is off, whatever is asked', () => {
+    const [off] = rowsOf([
+      { ...asked(SIGNED_IN_CLAUDE), enabled: false, status: 'disabled' },
+    ]);
+    expect(place(off)).toEqual(['off', 'Off']);
   });
 });

@@ -79,3 +79,19 @@ describe('slash command ranking', () => {
     expect(shownCommands('custom')).toEqual(['/deploy']);
   });
 });
+
+test('marks the engine’s own commands with the engine’s name', () => {
+  const menu = (engineName?: string) => (
+    <SlashCommandSelector
+      query="deploy"
+      commands={commands}
+      engineName={engineName}
+      onSelect={vi.fn()}
+      onClose={vi.fn()}
+    />
+  );
+  const { rerender } = render(menu('Goose'));
+  expect(screen.getByRole('option').textContent).toContain('Goose');
+  rerender(menu());
+  expect(screen.getByRole('option').textContent).toContain('Engine');
+});

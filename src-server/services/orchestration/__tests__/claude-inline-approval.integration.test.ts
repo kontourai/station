@@ -21,6 +21,7 @@ import {
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
@@ -88,6 +89,9 @@ import { isConversationContinuationPending } from '../conversation-lineage.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
+
+// The chats here are started by the Station's owner at their own Station.
+testUsesOwnerIds('owner-user');
 
 function createMockQuery() {
   return {
@@ -581,10 +585,17 @@ describe('#2316 inline approval card → Claude adapter', () => {
 
   test('a server log read resumes only after the owner answers its exact chat approval', async () => {
     const threadId = 'claude-inline';
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId, provider: 'claude' },
-    });
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'claude',
+          metadata: { userId: 'owner-user' },
+        },
+      },
+      { userId: 'owner-user' },
+    );
     await service.dispatch({
       type: 'sendTurn',
       input: { threadId, input: 'Check recent warnings' },
@@ -706,10 +717,17 @@ describe('#2316 inline approval card → Claude adapter', () => {
       const previous = eventStore
         .listEvents(sessionId)
         .filter(({ payload }) => payload.method === 'turn.started').length;
-      await service.dispatch({
-        type: 'startSession',
-        input: { threadId: sessionId, provider: 'claude' },
-      });
+      await service.dispatch(
+        {
+          type: 'startSession',
+          input: {
+            threadId: sessionId,
+            provider: 'claude',
+            metadata: { userId: 'owner-user' },
+          },
+        },
+        { userId: 'owner-user' },
+      );
       await service.dispatch({
         type: 'sendTurn',
         input: { threadId: sessionId, input: 'Check recent warnings' },
@@ -883,10 +901,17 @@ describe('#2316 inline approval card → Claude adapter', () => {
       approvals,
       answer,
       async startTurn() {
-        await service.dispatch({
-          type: 'startSession',
-          input: { threadId, provider: 'claude' },
-        });
+        await service.dispatch(
+          {
+            type: 'startSession',
+            input: {
+              threadId,
+              provider: 'claude',
+              metadata: { userId: 'owner-user' },
+            },
+          },
+          { userId: 'owner-user' },
+        );
         await service.dispatch({
           type: 'sendTurn',
           input: { threadId, input: 'Check recent warnings' },
@@ -996,10 +1021,17 @@ describe('#2316 inline approval card → Claude adapter', () => {
     });
     restarted.initialize();
     // A new session and turn in the restarted process, as after a reboot.
-    await restarted.dispatch({
-      type: 'startSession',
-      input: { threadId: 'claude-inline', provider: 'claude' },
-    });
+    await restarted.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: 'claude-inline',
+          provider: 'claude',
+          metadata: { userId: 'owner-user' },
+        },
+      },
+      { userId: 'owner-user' },
+    );
     await restarted.dispatch({
       type: 'sendTurn',
       input: { threadId: 'claude-inline', input: 'Check recent warnings' },
@@ -1195,7 +1227,7 @@ describe('#4057 Claude turn events reach the turn-stall watch', () => {
           threadId,
           provider: 'claude',
           agent: { slug: 'stall-agent' },
-          metadata: { agentSlug: 'stall-agent' },
+          metadata: { agentSlug: 'stall-agent', userId: 'owner-user' },
         },
       },
       { userId: 'owner-user' },

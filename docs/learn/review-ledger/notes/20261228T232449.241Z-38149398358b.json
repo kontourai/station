@@ -1,0 +1,23 @@
+{
+  "revision": "9aee5fe2c2106935bbdc4267186300b0aeb2956c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Verified the Room copy exception against attempts 1 and 3 of 52348346511, the triggering attempt job lookup, per-job annotations, warnings and tracker writes. Checked timeout, unassigned Mac, supersession, mixed failure and missing evidence controls in the workflow script. Four local suites passed 265 cases. Hosted behavior after integration remains unverified.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/main-health-comment-policy.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Read the Main Health tracker and audit recovery sections and CodeQL reporting against the workflow. Only Room copy selects per-attempt jobs and the unassigned runner warning. The audit and CodeQL reporting rules, permissions and tracker recovery remain unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml","scripts/__tests__/scheduled-failure-reporting.test.ts"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed linked contributor, code quality, scripts and qualification guidance against the six-line Room copy runner exception. No change to their local verification, scheduling, Gallery, fixture or journey instructions.","inputs":["docs/guides/testing.md"]}
+  ]
+}

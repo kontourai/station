@@ -1,5 +1,5 @@
-import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { relative, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { REQUIRED_CODING_COMPOSITION_CATEGORIES } from './coding-composition-policy.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -45,9 +45,15 @@ const expectedDependencies = new Map(
     'packages/sdk/src/queries.ts': 'sdk-export',
     'packages/sdk/src/terminal-view/index.ts': 'sdk-export',
     'packages/sdk/src/query-domains/chatRuntimeCoding.ts': 'sdk-route-adapter',
+    // Only its Git read is Coding's: whether this computer can start Git.
+    'packages/sdk/src/engine-setup.ts': 'sdk-route-adapter',
+    'packages/sdk/src/track-changes.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/coding-write-response.ts':
       'sdk-route-adapter',
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
+    // Which cached reads belong to a folder. It names their query keys, asks no
+    // route and grants nothing.
+    'packages/sdk/src/query-domains/folderReads.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/gitStatus.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
@@ -125,22 +131,31 @@ const expectedDependencies = new Map(
     // with the same viewer used by Coding and pull request review.
     'src-ui/src/components/chat/TurnChanges.tsx': 'presentation',
     'src-ui/src/components/chat/TurnWorkPatch.tsx': 'presentation',
+    'src-ui/src/components/chat-dock/BranchesLeftDialog.tsx': 'presentation',
     'src-ui/src/components/chat-dock/useChatDockViewModel.ts': 'navigation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.css':
       'presentation',
     'src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx':
       'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorChecks.tsx': 'git-review',
     'src-ui/src/components/coding-layout/ChatInspectorCustomization.tsx':
       'presentation',
     'src-ui/src/components/coding-layout/ChatInspectorDetails.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/ChatInspectorLineage.tsx':
       'privileged-renderer',
+    'src-ui/src/components/coding-layout/ChatInspectorOpenIn.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/ChatInspectorSetup.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/ChatInspectorTurnPatch.tsx':
       'git-review',
     'src-ui/src/components/coding-layout/ChatInspectorUsage.tsx':
+      'privileged-renderer',
+    // #6791: the blocks chat Details mounts (what runs, the overview, its
+    // folded figures) are ChatInspectorDetails' own sections, so they are
+    // classified as it is.
+    'src-ui/src/components/coding-layout/ChatDetailsInspectorBlocks.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingInspectorPanel.css':
       'presentation',
@@ -170,6 +185,12 @@ const expectedDependencies = new Map(
     'src-ui/src/lib/device-settings-store.ts': 'persistence',
     'src-ui/src/components/coding-layout/BranchToolbar.css': 'presentation',
     'src-ui/src/components/coding-layout/BranchToolbar.tsx': 'git-review',
+    // What a commit will record, its choices for the visit, and its answer.
+    'src-ui/src/components/coding-layout/CommitChooser.css': 'presentation',
+    'src-ui/src/components/coding-layout/CommitChooser.tsx': 'git-review',
+    'src-ui/src/components/coding-layout/CommitResultNotice.tsx':
+      'presentation',
+    'src-ui/src/components/coding-layout/commit-choices.ts': 'git-review',
     // The Diff pane's body: the git rows, then ONE view at full width (the
     // working tree's changes or the pull requests). `aggregate-host`, like
     // the workbench: it composes the pane's surfaces and owns none of them.
@@ -177,6 +198,10 @@ const expectedDependencies = new Map(
       'presentation',
     'src-ui/src/components/coding-layout/CodingDiffPaneBody.tsx':
       'aggregate-host',
+    // The terminal beside a chat: picks the chat's folder and renders the pane
+    // below for it.
+    'src-ui/src/components/coding-layout/DockedTerminalPane.tsx':
+      'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingTerminalPane.tsx':
       'privileged-renderer',
     'src-ui/src/components/coding-layout/CodingTerminalPanel.tsx':
@@ -192,7 +217,18 @@ const expectedDependencies = new Map(
     'src-ui/src/components/coding-layout/turn-comment-gutter.css':
       'presentation',
     'src-ui/src/components/coding-layout/DiffPanel.tsx': 'git-review',
+    // The files a diff doesn't draw, each with its reason. It only reads.
+    'src-ui/src/components/coding-layout/UndrawnFiles.tsx': 'git-review',
+    // Offers to keep a folder's changes with Git, and says what that did.
+    'src-ui/src/components/coding-layout/TrackChangesCard.css': 'presentation',
+    'src-ui/src/components/coding-layout/TrackChangesCard.tsx': 'git-review',
+    'src-ui/src/components/coding-layout/TrackedFolder.tsx': 'git-review',
+    // Two texts of one file with the changed lines marked, and the proposed
+    // change that shows them: both only read what they are given.
+    'src-ui/src/components/coding-layout/FileComparison.tsx': 'git-review',
+    'src-ui/src/components/review/ProposedChangeDetail.tsx': 'git-review',
     'src-ui/src/components/coding-layout/diff-files.ts': 'git-review',
+    'src-ui/src/components/coding-layout/kept-text.ts': 'git-review',
     // The Diff toolbar's four glyphs, kept out of the entry's shared Glyph
     // module: drawn pixels, nothing decided.
     'src-ui/src/components/coding-layout/diffGlyphs.tsx': 'presentation',
@@ -269,6 +305,10 @@ const expectedDependencies = new Map(
     // boundary — it hands the region's project-bound instance to
     // `getBuiltinWorkspacePaneRenderer`, the registry declared below.
     'src-ui/src/workspace-panes/RegionBuiltinPane.tsx': 'private-import',
+    // The line over a terminal that stayed in another Project than the open
+    // chat's. Its one button asks for a shell in the chat's own Project
+    // (`requestProjectShell`), as the composer's Open terminal does.
+    'src-ui/src/workspace-panes/TerminalStays.tsx': 'private-import',
     'src-ui/src/views/TaskWorkspaceView.tsx': 'private-import',
     'src-ui/src/workspace-panes/FilePreviewPane.tsx': 'privileged-renderer',
     'src-ui/src/workspace-panes/builtinWorkspacePaneCanonical.ts':
@@ -303,20 +343,62 @@ const semantic =
 
 function walk(root, dir, includeTests = false) {
   const paths = [];
-  for (const name of readdirSync(resolve(root, dir))) {
+  for (const entry of readdirSync(resolve(root, dir), {
+    withFileTypes: true,
+  })) {
     // Installed dependencies are not repository source or owned test proof.
     // Skip before stat: pnpm links may be dangling or lead back into packages.
-    if (name === 'node_modules') continue;
-    const relative = `${dir}/${name}`;
-    const stat = statSync(resolve(root, relative));
-    if (stat.isDirectory()) paths.push(...walk(root, relative, includeTests));
+    if (entry.name === 'node_modules') continue;
+    const relative = `${dir}/${entry.name}`;
+    const isDir = entry.isSymbolicLink()
+      ? statSync(resolve(root, relative)).isDirectory()
+      : entry.isDirectory();
+    if (isDir) paths.push(...walk(root, relative, includeTests));
     else if (
-      /\.(?:ts|tsx|css)$/.test(name) &&
+      /\.(?:ts|tsx|css)$/.test(entry.name) &&
       (includeTests || !relative.includes('/__tests__/'))
     )
       paths.push(relative);
   }
   return paths;
+}
+
+const TEST_PROOF_ROOTS = ['src-ui/src/', 'src-server/', 'packages/'];
+const TEST_PROOF_EXTENSION = /\.(?:test|spec)\.tsx?$/;
+
+function readOwnedTestProof(root, proofPath, source, cache) {
+  if (cache.has(proofPath)) return cache.get(proofPath);
+  const segments = typeof proofPath === 'string' ? proofPath.split('/') : [];
+  const validPath =
+    typeof proofPath === 'string' &&
+    TEST_PROOF_ROOTS.some((prefix) => proofPath.startsWith(prefix)) &&
+    TEST_PROOF_EXTENSION.test(proofPath) &&
+    !segments.some(
+      (segment) =>
+        segment === '' ||
+        segment === '.' ||
+        segment === '..' ||
+        segment === 'node_modules',
+    );
+  let text;
+  if (validPath) {
+    try {
+      // The path as stored on disk: a case-insensitive filesystem or a Windows
+      // separator must not accept a spelling the repository does not have.
+      const stored = relative(
+        realpathSync.native(root),
+        realpathSync.native(resolve(root, proofPath)),
+      )
+        .split(sep)
+        .join('/');
+      if (stored === proofPath && statSync(resolve(root, proofPath)).isFile())
+        text = source(proofPath);
+    } catch {
+      text = undefined;
+    }
+  }
+  cache.set(proofPath, text);
+  return text;
 }
 
 export function auditCodingCompositionInventory(
@@ -385,20 +467,13 @@ export function auditCodingCompositionInventory(
   if (rowIds.size !== rows.length)
     findings.push('capability ids must be unique');
   const tests = new Map();
-  for (const file of [
-    ...walk(root, 'src-ui/src', true),
-    ...walk(root, 'src-server', true),
-    ...walk(root, 'packages', true),
-  ])
-    if (/\.(?:test|spec)\.[cm]?[jt]sx?$/.test(file))
-      tests.set(file, source(file));
   const validateTestProofs = (owner, proofs) => {
     if (!Array.isArray(proofs) || proofs.length === 0) {
       findings.push(`${owner} lacks testProofs`);
       return;
     }
     for (const proof of proofs) {
-      const text = tests.get(proof.path);
+      const text = readOwnedTestProof(root, proof.path, source, tests);
       if (!text)
         findings.push(`${owner} names missing test path ${proof.path}`);
       else if (!text.includes(proof.anchor))

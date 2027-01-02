@@ -31,7 +31,9 @@ import type { LocalUiAccessNotice } from '../lib/local-ui-bootstrap';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
+import { AfterRefusal } from './AccountInTheWay';
 import { ConnectedToStation } from './ConnectedToStation';
+import { InvitedSignIn } from './InvitedSignIn';
 import { ArrowRightGlyph, CopyGlyph, ExternalLinkGlyph } from './icons/Glyph';
 import { LazyBoundary } from './LazyBoundary';
 import { SkeletonBlock } from './state';
@@ -59,6 +61,8 @@ interface GuidedConnectProps {
    * gate renders beside it is covered (#2612).
    */
   notice?: LocalUiAccessNotice;
+  /** The Station answered that this browser has no access. */
+  stationAnswered?: boolean;
 }
 
 /**
@@ -68,7 +72,7 @@ interface GuidedConnectProps {
  * so a 403 names both. A 429 keeps the token retryable on purpose: asking for a
  * new link would only hit the same limit.
  */
-function accessNotice(notice: LocalUiAccessNotice): string {
+function accessNotice(notice: Exclude<LocalUiAccessNotice, Response>): string {
   if (typeof notice === 'string') return notice;
   if (notice.kind === 'removed')
     return `${currentDeviceNoun().sentenceStart} was removed. Use a new sign-in link or code to reconnect.`;
@@ -83,10 +87,28 @@ function accessNotice(notice: LocalUiAccessNotice): string {
 }
 
 export default function GuidedConnect({
+  notice,
+  ...props
+}: GuidedConnectProps) {
+  return notice instanceof Response ? (
+    <AfterRefusal
+      refusal={notice}
+      onAskAgain={props.onSessionEstablished}
+      connect={<ConnectScreen {...props} />}
+    />
+  ) : (
+    <ConnectScreen {...props} notice={notice} />
+  );
+}
+
+function ConnectScreen({
   onSessionEstablished,
   onRelayOnboardingChange,
   notice: access,
-}: GuidedConnectProps) {
+  stationAnswered = false,
+}: Omit<GuidedConnectProps, 'notice'> & {
+  notice?: Exclude<LocalUiAccessNotice, Response>;
+}) {
   const notice = access && accessNotice(access);
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
   const [pairingPayload, setPairingPayload] = useState<string>();
@@ -309,6 +331,16 @@ export default function GuidedConnect({
               <ExternalLinkGlyph className="guided-connect__row-mark" />
             </a>
           </li>
+          {stationAnswered && !profile.isTauri && !codeOnly && (
+            <InvitedSignIn
+              // A refused link is explained here. After a removal, a guest's
+              // own page is their way back.
+              stay={
+                access !== undefined &&
+                (typeof access === 'string' || access.kind !== 'removed')
+              }
+            />
+          )}
         </ul>
         {showRelay && (
           <div className="guided-connect__relay">

@@ -2,7 +2,10 @@ import type {
   TaskUserInputAttachmentProjection,
   TaskUserInputProjection,
 } from '@kontourai/station-contracts';
-import { isLowContentPrompt } from '@kontourai/station-contracts/conversation-title';
+import {
+  isLowContentPrompt,
+  UNTITLED_CHAT_TITLE,
+} from '@kontourai/station-contracts/conversation-title';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
   createStationAnswerBinding,
@@ -204,6 +207,8 @@ interface SessionConversationQuerySource<Session> {
     events: readonly CanonicalRuntimeEvent[],
   ): {
     assignedAgentSlug?: string;
+    /** The name a person gave the conversation: it outranks every other title. */
+    personTitle?: string;
     delegationTitle?: string;
     /** The conversation's durable history title (#4266). */
     historyTitle?: string;
@@ -317,9 +322,6 @@ export interface SessionQueryModule {
   ): Promise<SessionAnswerBasisQueryOutcome>;
 }
 
-/** The title a conversation shows before anything renames it. */
-const UNTITLED_CONVERSATION_TITLE = 'New chat';
-
 /**
  * A conversation's derived title: the first thing its user wrote, from
  * whichever user message first carries text — a conversation that opened
@@ -353,7 +355,7 @@ export function conversationTitle(
   }
   const fallback = derivedConversationTitle(fallbackTitle);
   if (fallback && !isLowContentPrompt(fallback)) return fallback;
-  return lowContent ?? fallback ?? UNTITLED_CONVERSATION_TITLE;
+  return lowContent ?? fallback ?? UNTITLED_CHAT_TITLE;
 }
 
 function isCompletedAssistantAnswer(
@@ -539,6 +541,7 @@ export function createSessionQueryModule<Session>(
               ? { projectSlug: conversationSession.projectSlug }
               : {}),
             title:
+              conversationSession.personTitle ??
               derivedConversationTitle(conversationSession.delegationTitle) ??
               (conversationSession.historyTitle &&
               !isLowContentPrompt(conversationSession.historyTitle)

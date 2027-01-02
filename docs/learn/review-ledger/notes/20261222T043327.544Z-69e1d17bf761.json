@@ -1,0 +1,45 @@
+{
+  "revision": "68c3b15ee6571a1a52acb4b95fb68ddfee5775d6",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced both monitor routes against the edited section. A running Task or unknown usage answers restart with 409. Resolve answers 400 for a missing or blank triggerId or another action, and ignores additional keys. An absent trigger and another job's trigger share one 404. An unfinished Task, missing usage or already settled usage answers 409. The HTTP authority suite covers these statuses except the settled repeat, which the service and ledger suites cover, and checks the job listed after a reset. The statement that resolve works after a Station restart rests on a supervisor test with a real ledger and event store.","inputs":["docs/reference/api.md","src-server/routes/operations/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Added how a Task settled without usage is resolved later. Traced resolve through BuiltinScheduler and the runtime's readMonitorTerminals to MonitorTaskTurnSupervisor.receipt, which reads stored events when no observer is armed. Turns started after settlement are excluded, and every remaining turn needs a terminal event and a token total. Tests cover the released and restarted cases. The runtime wiring itself was read, not run.","inputs":["docs/architecture/modules/background-services.md","src-server/services/scheduling/monitor-task-supervisor.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the scheduler links against the monitor recovery changes. The map only points SchedulerLedger and BuiltinScheduler at the background services page, which was updated. No module, route path or owner was added.","inputs":["docs/architecture/module-map.md","src-server/routes/operations/scheduler.ts","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the SchedulerLedger integrity statements against the ledger change. The corrupt and unavailable classification is untouched. The edit adds a settled time to a trigger read and protects recorded usage in resolve.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the definitions against the monitor route change. The page defines no scheduler or monitor term, and the new refusal statuses do not affect its receipt vocabulary.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the Automation definition against the monitor route change. An external monitor still observes its source and can request a bounded Task. Only the statuses of refused recovery calls changed.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Checked the no-replay and notification rules against the ledger change. A target still refuses a monitor, and the edit does not touch run claims, conversation binding or notifications.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the API reference edit against this page's link to shared Task Agent requests. The edit is confined to monitor recovery responses.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edit against this page's link to the terminal socket transport. The edit is confined to monitor recovery responses.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API reference edit against this page's links. It states which statuses refused monitor recovery returns. The integration requirements and linked sections are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the edited 320px monitor case. Its first resolution is refused with the 409 the server now sends. After restart its mock lists confirmed zero usage, as the scheduler does, and the case expects 0 of 4 turns, 0 ms of 15 min, no Task link and no Restart button. The replies are mocked. The case was edited, not run, in this review.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/schedule-runs.spec.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked UX-08 against the updated Automations coverage row. Only the wording of the monitor restart outcome changed, and the campaign's requirements are unaffected.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/e2e-coverage-matrix.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the updated AutomationMonitor entry against the 320px case. It now says the case reads back zero usage without the earlier Task, and still says target height is not measured.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the updated AutomationMonitor entry. Only its evidence sentence changed; no style, token or density rule changed.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the updated AutomationMonitor entry, which records client test evidence only. The scheduler calls listed on this page are unchanged.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the updated AutomationMonitor entry. Only its evidence sentence changed; the component was not edited.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the readiness check section against the scheduler and ledger changes. Existing starter jobs, their receipts and manual runs do not use monitor recovery.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the scheduler correlation keys against the scheduler change. Attempt log fields and turn identities are unchanged; the edit covers errors from monitor restart and resolve.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped documentation from the edited API and architecture pages. The bundle still has 141 topics, and this page's description of it is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Compared the monitor paragraphs with the changed recovery path. A person can try Resolve from Task evidence again once the Task has reported turns, tokens and run time. That retry previously could not succeed after the live observer was released; it now reads the stored events, including after a restart. A failed check still leaves the monitor paused, and Restart still clears its accounting. Checked with synthetic events, not a live Task.","inputs":["docs/user/automations.md","src-server/routes/operations/scheduler.ts","src-server/services/scheduling/scheduler-ledger.ts"]}
+  ]
+}

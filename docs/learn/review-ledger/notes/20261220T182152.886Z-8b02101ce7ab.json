@@ -1,0 +1,45 @@
+{
+  "revision": "159facd0b27c41083bb6d7aa3c4c4a1355ebc5cb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the serial Task Review scenarios against the two preview requirements. The first case scrolls the phone rail to check that the entire empty clip hint fits. The next case retains the seeded recording and existing player checks. Capture and live qualification are separate.","inputs":["docs/architecture/module-map.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the serial Task Review scenarios against the two preview requirements. The first case scrolls the phone rail to check that the entire empty clip hint fits. The next case retains the seeded recording and existing player checks. Capture and live qualification are separate.","inputs":["docs/guides/browser-workspace.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the serial Task Review scenarios against the two preview requirements. The first case scrolls the phone rail to check that the entire empty clip hint fits. The next case retains the seeded recording and existing player checks. Capture and live qualification are separate.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the Project query contract against the three SDK decoders. Readiness, Flow and Trust now keep the HTTP status on refusal. Project selection, cached data and permission for follow-up actions remain separate. No export map or integration step changes.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Project query contract against the three SDK decoders. Readiness, Flow and Trust now keep the HTTP status on refusal. Project selection, cached data and permission for follow-up actions remain separate. No export map or integration step changes.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the serial Task Review scenarios against the two preview requirements. The first case scrolls the phone rail to check that the entire empty clip hint fits. The next case retains the seeded recording and existing player checks. Capture and live qualification are separate.","inputs":["docs/strategy/daily-driver-qualification.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the shared dock identity against the selected Session and workspace header. Loading the status chip only for a Flow binding preserves the existing title, placement, shortcuts and phone controls. It changes no settings, plugin or transport contract.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the serial Task Review scenarios against the two preview requirements. The first case scrolls the phone rail to check that the entire empty clip hint fits. The next case retains the seeded recording and existing player checks. Capture and live qualification are separate.","inputs":["docs/user/settings.md","tests/task-review.spec.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the Project query contract against the three SDK decoders. Readiness, Flow and Trust now keep the HTTP status on refusal. Project selection, cached data and permission for follow-up actions remain separate. No export map or integration step changes.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

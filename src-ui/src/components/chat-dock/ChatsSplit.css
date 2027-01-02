@@ -12,6 +12,21 @@
   border-inline-end: 1px solid var(--k-line);
 }
 
+.chats-split[data-narrow]:not([data-open]) {
+  flex: none;
+  border-inline-end: 1px solid var(--k-line);
+}
+
+.chats-split[data-narrow]:not([data-open]) > .chats-split__footer {
+  padding: var(--k-space-2) var(--k-space-1);
+  border-block-start: 0;
+}
+
+.chats-split[data-open][data-narrow] {
+  flex-basis: 100%;
+  border-inline-end: 0;
+}
+
 .chats-split__list:not([hidden]) {
   display: flex;
   flex: 1;
@@ -24,6 +39,15 @@
   max-inline-size: none;
   border-inline-end: 0;
   animation: none;
+}
+
+/* Status and pull request filters share the row under the search tools, and
+   take a row each where the list is too narrow for both. */
+.chats-split .chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
+  flex: 1 0 calc(50% - var(--k-space-2));
+  min-inline-size: 9rem;
+  /* As high as the scope picker above it. */
+  min-block-size: 44px;
 }
 
 .chats-split__footer {

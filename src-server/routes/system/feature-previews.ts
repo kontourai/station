@@ -7,6 +7,7 @@ import {
 import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
+  FeaturePreviewUnavailableHereError,
 } from '../../services/feature-previews/feature-preview-registry.js';
 import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { Logger } from '../../utils/logger.js';
@@ -229,14 +230,17 @@ export function createFeaturePreviewRoutes(
       const preview = await previews.setEnabled(param(c, 'id'), body.enabled);
       return c.json({ success: true, data: preview });
     } catch (error) {
-      if (error instanceof FeaturePreviewNotOfferedError) {
+      if (
+        error instanceof FeaturePreviewNotOfferedError ||
+        error instanceof FeaturePreviewUnavailableHereError
+      ) {
         // Through the shared sanitized boundary rather than raw `.message`:
         // same text for this typed error, and the route-error-egress gate's
         // reviewed list stays reserved for cases that genuinely need it.
         // Refused before anything was stored: a client may say so.
         return c.json(
           { success: false, error: errorMessage(error), persisted: false },
-          404,
+          error instanceof FeaturePreviewNotOfferedError ? 404 : 409,
         );
       }
       logger.error('Failed to update feature preview', { error });

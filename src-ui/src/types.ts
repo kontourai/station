@@ -182,11 +182,13 @@ export interface ChatMessage {
   /** The send was refused or failed, and its optimistic user row may be gone. */
   sendFailure?: boolean;
   terminalSession?: boolean;
+  continueInNewChat?: { targetAgent?: string };
   action?: {
     label: string;
     handler: () => void;
-    confirm?: 'unconfirmed-discard';
   };
+  /** A lesser way on, drawn after `action`. */
+  secondAction?: { label: string; handler: () => void };
   deliveryNotice?: import('./utils/messageDeliveryState').ConversationDeliveryNotice;
   /** Child identity on a local completion notice, for inline-card deduplication. */
   childWorkKey?: string;
@@ -199,6 +201,8 @@ export interface ChatMessage {
    * step it stopped otherwise reads as cancelled for no reason.
    */
   steerInterruptedRun?: boolean;
+  /** Why this turn ran without the chat's full access; the bubble says so. */
+  fullAccessRefused?: import('@kontourai/station-contracts/runtime-events').FullAccessRefusal;
   steer?: true;
   /**
    * A check-back Station sent into the chat (the agent scheduled it): sent
@@ -232,10 +236,12 @@ export interface ChatMessage {
   rewound?: boolean;
   /**
    * The interrupted-turn boundary this row reports: the restart notice, or
-   * the stopped row that says "Station restarted mid-turn" in its place.
+   * the stopped row that says the same in its place.
    * Continue keys its send on it.
    */
   interruptedTurnBoundaryId?: string;
+  /** Station lost the accepted turn’s outcome. This is not a retry grant. */
+  turnObservationLost?: true;
   /**
    * #3419: the agent that sent this user-role row, from the server's own
    * record. Its presence is what makes the row an incoming agent message
@@ -324,7 +330,10 @@ export interface ChatMessage {
       | 'auto-approved'
       | 'user-approved'
       | 'user-denied'
-      | 'policy-denied';
+      | 'policy-denied'
+      | 'expired';
+    /** See `MessagePart.approvalDecidedBy`. */
+    approvalDecidedBy?: string;
     activityAt?: string;
     /** When the call started (ISO), from its `tool.started`; see `MessagePart.startedAt`. */
     startedAt?: string;
@@ -336,6 +345,8 @@ export interface ChatMessage {
     /** #765 A1: the structured `RuntimeErrorEvent.code` carried beside
      * `runtimeError`, so a rehydrated failure translates like the live one. */
     runtimeErrorCode?: string;
+    /** Station's own sentence about a refused sign-in, not the agent's work. */
+    failureText?: boolean;
     uiBlock?: UIBlock;
     toolCallId?: string;
     /** Durable terminal result event, shared with streaming parts. */
@@ -467,6 +478,7 @@ export interface ChatSession {
     createdAt: number;
     status: 'pending' | 'invoking' | 'accepted' | 'failed' | 'may-have-started';
     lastError?: string;
+    refusalCode?: import('@kontourai/station-contracts/model-provider-ambiguous').RelayPreEffectRefusalCode;
     /** See ChatUIState.outboundQueuedTurns (active-chats-state.ts). */
     deliveryCheck?: {
       outcome: import('@kontourai/station-contracts/orchestration').TurnDeliveryOutcome;
@@ -501,6 +513,8 @@ export interface ChatSession {
   approvalPostureSequence?: number;
   /** See ChatUIState.stopPending (active-chats-state.ts) — not persisted. */
   stopPending?: boolean;
+  /** The reply Stop belongs to, until the transcript catches up. Never persisted. */
+  stoppingTurnId?: string;
   model?: string;
   modelSource?: EffectiveModelSource;
   executionAgentId?: string;
@@ -682,6 +696,7 @@ export type NavigationView =
   | { type: 'appearance' }
   | { type: 'profile' }
   | { type: 'notifications' }
+  | { type: 'all-work' }
   | { type: 'task'; taskId: string }
   // archive#4079: the board face, reached by URL only (no sidebar
   // item this slice — see docs/design/... and page-frame-registry.ts).

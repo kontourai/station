@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, spawn } from 'node:child_process';
 import {
   createWriteStream,
   existsSync,
@@ -12,6 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { STATION_HOME_SCHEMA_VERSION } from '@kontourai/station-shared/station-home-schema';
+import { openWindowsPrivateFile } from '@kontourai/station-shared/windows-file-security';
 import {
   findFreePortBlock,
   findFreePortOutside,
@@ -37,6 +38,8 @@ export type TauriShellFixture = {
   driver: DirectWebDriver;
   framePort: number;
   remotePort: number;
+  /** Where the server the app starts itself listens. */
+  serverPort: number;
   stationHome: string;
   stationRoot: string;
   cleanupReceipt: TauriShellFixtureCleanupReceipt | undefined;
@@ -294,6 +297,32 @@ export class DirectWebDriver {
       script,
       args,
     });
+  }
+
+  /** Keep paths, identities and failure details inside the WebView. */
+  sidecarState(port: number) {
+    return this.executeAsyncSource<string, [number]>(
+      `const [port, done] = arguments;
+       window.__TAURI_INTERNALS__.invoke('bundled_server_status').then(
+         status => {
+           if (status.ownership !== 'sidecar') return done('not owned');
+           if (status.phase === 'running')
+             return done(status.port === port ? 'ready' : 'wrong port');
+           if (status.failClosed) return done('refused');
+           if (status.phase === 'failed')
+             return done(status.lastExitCode == null ? 'failed' : 'exited');
+           if (status.phase === 'starting' || status.phase === 'restarting')
+             return done('starting');
+           done('unavailable');
+         },
+         () => done('unavailable'));`,
+      port,
+    );
+  }
+
+  /** Home can paint before the app owns its reserved listener. */
+  async ownsSidecar(port: number) {
+    return (await this.sidecarState(port)) === 'ready';
   }
 
   async refresh() {
@@ -671,14 +700,20 @@ export interface TauriShellFixtureOptions {
   realCredentialStore?: boolean;
 }
 
-/** On Windows, a file only the current user may access (inheritance off). */
-function protectForCurrentUser(path: string) {
-  if (process.platform !== 'win32') return;
-  const user = `${process.env.USERDOMAIN ?? '.'}\\${process.env.USERNAME}`;
-  execFileSync('icacls', [path, '/inheritance:r', '/grant:r', `${user}:F`], {
-    stdio: 'ignore',
-    windowsHide: true,
-  });
+// The isolated runner has no USERNAME or USERDOMAIN. Set the owner and
+// protected ACL at creation using the Windows account running the fixture.
+export function createShellProfiles(directory: string, contents: string) {
+  const path = join(directory, 'profiles.json');
+  if (process.platform !== 'win32') {
+    writeFileSync(path, contents, { flag: 'wx', mode: 0o600 });
+    return;
+  }
+  const file = openWindowsPrivateFile(path, 'create');
+  try {
+    file.write(Buffer.from(contents));
+  } finally {
+    file.close();
+  }
 }
 
 export async function startTauriShellFixture(
@@ -713,8 +748,8 @@ export async function startTauriShellFixture(
     // ownership is not initialized" — so the store is written empty, which is
     // the shape a first run leaves behind and the one from which the app
     // selects its own bundled local owner.
-    writeFileSync(
-      join(profileDirectory, 'profiles.json'),
+    createShellProfiles(
+      profileDirectory,
       `${JSON.stringify(
         {
           schemaVersion: 1,
@@ -744,11 +779,10 @@ export async function startTauriShellFixture(
         null,
         2,
       )}\n`,
-      { mode: 0o600 },
     );
   else
-    writeFileSync(
-      join(profileDirectory, 'profiles.json'),
+    createShellProfiles(
+      profileDirectory,
       `${JSON.stringify(
         {
           schemaVersion: 1,
@@ -772,12 +806,7 @@ export async function startTauriShellFixture(
         null,
         2,
       )}\n`,
-      { mode: 0o600 },
     );
-  // The app reads saved Station metadata only from a file whose own ACL is
-  // protected and grants the current user alone, as the app itself writes
-  // it; `mode` does not set that on Windows, so the seeded file is given it.
-  protectForCurrentUser(join(profileDirectory, 'profiles.json'));
   const outputDir = join(root, '.kontourai', 'tauri-shell-e2e');
   mkdirSync(outputDir, { recursive: true });
   writeFileSync(
@@ -814,7 +843,8 @@ export async function startTauriShellFixture(
     STATION_HOME: stationHome,
     STATION_ROOT: stationRoot,
     STATION_INSTANCE: instance,
-    STATION_PORT: String(serverPort),
+    // The packaged app otherwise starts its sidecar on an automatic port.
+    STATION_DESKTOP_PORT: String(serverPort),
     STATION_UI_PORT: String(uiPort),
     STATION_NODE: process.execPath,
     STATION_DESKTOP_LOG_LEVEL: 'debug',
@@ -859,6 +889,7 @@ export async function startTauriShellFixture(
     driver,
     framePort,
     remotePort,
+    serverPort,
     stationHome,
     stationRoot,
     get cleanupReceipt() {

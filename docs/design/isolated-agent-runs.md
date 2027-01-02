@@ -23,8 +23,16 @@ Missing refs and non-commit objects refuse before the worktree directory or
 branch is created. Existing configuration, path and ownership checks still
 apply. A worktree start refuses a Project folder with uncommitted changes, and
 the refusal names up to three of them, because the new checkout would not
-include them. The one exception is a writer isolated from another writer,
-described under [Parallel Station writers](#parallel-station-writers).
+include them. A repository that uses jj is refused too, whatever its state: the
+checkout would have no `.jj`, so jj could not work in it. The one exception to
+both is a writer isolated from another writer, described under
+[Parallel Station writers](#parallel-station-writers). In a jj repository that
+writer works with Git in its own checkout, and jj sees its branch as a bookmark.
+
+The checkout goes beside the repository, in `<repository>-worktrees/`. For a
+repository in [Station's own folder for Projects](../reference/api.md#where-a-new-project-goes)
+it goes to `copies/<repository>/` there, so that every other folder in it is a
+Project. A repository that already has the folder beside it keeps using that one.
 
 [Session metadata](../../packages/contracts/src/workspace-isolation.ts) retains
 both the configured `baseRef` and its resolved `baseCommit`. The
@@ -96,7 +104,10 @@ changes there are not in this worktree.” The start record and the affected
 Sessions retain the decision. Uncommitted changes in the busy folder do not
 refuse this start: they are the other writer's work in progress, and the new
 worktree starts from the base commit without them
-([#5960](https://github.com/kontourai/station/issues/5960)). Policies are readable via
+([#5960](https://github.com/kontourai/station/issues/5960)). A Task-room start
+cannot take its own worktree, so under `isolate` it is refused while another
+writer is active. Nothing is sent, and the Task room names the Task that keeps
+the folder when the requester may see it. Policies are readable via
 `station config get projectParallelWriterPolicies` and Station Control's
 `get_config`.
 
@@ -258,9 +269,101 @@ Station can use a complete checkout that a person locked. An operator can check 
 settlement existed; a decision made first stands. Its `afterCleanup` evidence
 is what Station observed afterwards (`present`, `absent`, or `unknown` when
 Git could not tell). This records what remains. A folder deleted before the
-Session exited is observed absent too. Cleanup tries plain Git removal first.
-When the recorded policy allows cleanup, it can force removal if Git refuses
-because of ordinary uncommitted changes. It keeps submodule repositories.
+Session exited is observed absent too. Cleanup never forces a removal, and
+nothing is lost without a person's decision, whether the Session completed,
+failed or was stopped. Cleanup treats the folder and the branch apart, because
+the folder is what takes space.
+
+**The folder** goes only when no file in it is unsaved
+(`worktree-unsaved-work.ts`). These keep it:
+
+- a changed, new or deleted file, also one the index hides
+  (`assume-unchanged`, `skip-worktree`, or the same size and time), and staged
+  files when the folder itself is already gone. Station has Git read every
+  tracked file once for this, without any filter program. A file is saved when it
+  has the bytes that are in Git, or the bytes Git itself writes when it checks
+  the file out (line endings, text encoding, `$Id$`). A file that Git LFS manages
+  has to match its pointer and be in the LFS store. A file another filter
+  converts, for example one that encrypts, always keeps the folder. Different
+  line endings or another encoding alone are no change;
+- a submodule that points elsewhere, or files in the folder of one that was
+  never set up. Cleanup keeps submodule repositories too;
+- a file the repository ignores (`worktree-ignored-work.ts`), unless it is in a
+  folder only a tool calls so (`node_modules`, `.next`, `.venv` and the like), is
+  a log or another tool's file, or the Project's folder has the same file at the
+  same place. A `.env*` file counts wherever Git names it itself, but not inside
+  such a folder that is ignored as a whole;
+- a file in an ignored `build`, `dist`, `obj`, `out`, `target`, `coverage` or
+  `vendor`, because people and agents put results there too. Such a folder is a
+  tool's only with a proof: a project file beside it (`package.json`,
+  `Cargo.toml`, `Makefile` and the like) or a `CMakeCache.txt` in it, and for
+  `vendor` the list that Go, Composer or Bundler leaves in it. Also with a proof,
+  a document, picture, video or `.env*` file in the first five counts, unless its
+  bytes are those of a file in the commit. The other files in a folder with a
+  proof go, and Discard names the folder (`buildFolders`);
+- an ignored file that an agent of a chat in this folder named in an answer or
+  handed over (`files-named-in-chats.ts`), whatever its kind and folder, unless its
+  bytes are those of a file in the commit, the Project has the same one, or the chat
+  that handed it over has a copy of exactly these bytes. A file handed over without
+  a copy gets one at this moment, if it is unchanged. A copy that goes after
+  `STATION_ATTACHMENT_RETENTION_DAYS` doesn't count. Station
+  takes every written path that is a file in the copy, from the chat's own folder and
+  the copy's top. A file among installed packages counts only when it was handed over.
+  More than 200 such files, or a chat Station can't read, keeps the folder. Only the
+  chats that work in the copy are read: a name in the chat that started them isn't
+  enough;
+- a Git repository inside the folder, with `.git` as a folder or a file. Git
+  doesn't mention one that is among packages or beside a tracked file, so Station
+  reads the names in every folder itself, two at a time, and runs no Git there. A
+  submodule's place is left to the rule above. What it can't read, or not within
+  a minute, keeps the folder. Only the places two tools make themselves may go:
+  `.build/checkouts/<name>` beside a `Package.swift` and `_deps/<name>-src` beside
+  a `CMakeCache.txt`;
+- a merge, pick, rebase or bisect that is not finished;
+- anything Station can't read, also a file or filter whose name isn't in UTF-8,
+  and a worktree whose HEAD log Git was told not to write
+  (`core.logAllRefUpdates`).
+
+Station looks again directly before it removes the folder, and Git refuses to
+remove one with changes, since the removal is never forced. What a program
+still does in the folder in the moment between the two can be lost when Git
+doesn't mind it: an ignored file, a file the index hides, or a commit made on no
+branch.
+
+**The branch** stays unless the local base branch has every commit of it. Git
+checks both branches and deletes in one step (`update-ref --stdin`), so neither
+another Station nor a person can move or delete the base in between. In doubt
+the branch stays. A remote, a squash merge and another worktree's branch prove
+nothing here. Before the folder goes, every commit its HEAD was ever at that no
+branch and no tag has gets a name. Those made while no branch was checked out
+get a branch, the worktree's name with a number. All of them, also the steps of
+an aborted rebase, get a reference under `refs/station/left`, which no branch
+list shows. `refs/station/named` says which numbered branches Station made. Both
+name the branch by a short sign made from its name, so that they stay short
+enough for Windows. `git for-each-ref --contains <commit> refs/station` finds them. A person's
+Discard keeps such commits in the same way and removes neither the references
+nor the numbered branches. To remove a commit for good, delete every
+reference that has it, the numbered branch and its mark included, with
+`git update-ref -d`, and let Git expire its logs. Git's words only decide which of the two, never whether. If a name
+can't be made, the folder stays. Only what the branch itself gave up, an amend
+or a reset, gets none. A stash belongs to the repository and stays.
+
+The settlement's `branchesLeft` names the branches and how many commits each has
+over the base. The chat's **Details** and the **Agents** list of the chat that
+handed on the work say how many commits are on how many branches. **Show
+changes** lists several by chat and day, and shows one with its whole name. An
+agent that handed on the work receives its answer as text and nothing else. For a folder that
+stayed, the same places and **Kept worktrees** say why, such as "2 files aren't
+saved anywhere else". The discard dialog reads it again and has the names. The
+branch list of a Project's folder keeps all branches of this kind in a folded
+group at its end, each with the title of its chat and the day of its last
+commit.
+
+A finished Task's folder also stays while its commits are on no remote and no
+other branch, because the Task shows its changes from there. Its branch follows
+the rule above. The worktree of a start that failed before its Session existed
+is in no list; Station's log names its folder.
+
 The chat's branch is deleted only at the head Station read before removal.
 If another checkout starts during the deletion, Station restores the branch
 at that head when it is still absent. Unlike a discard, it writes no intent first: a
@@ -293,9 +396,11 @@ conversation names it for settlement. After a discard the conversation cannot
 continue (`continuation_workspace_worktree_gone`). Details marks the
 workspace discarded and the composer displays that reason before a send.
 
-Project settings lists kept worktrees under **Chat workspace**. The list
-reads activity from the chat's current Session and worktree ownership from
-its first Session. Station applies the 1,024-chat limit to the Project recorded
+Project settings lists kept worktrees under **Chat workspace**. On a personal
+Station only the owner sees full paths and commands. Other readers see the
+folder name. Discard requires `orchestration:operate`, access to the discard
+route and permission to end that chat. The list reads activity from the
+chat's current Session and worktree ownership from its first Session. Station applies the 1,024-chat limit to the Project recorded
 when each worktree started. Requests for the same Project share a Git listing
 when they arrive before the read starts. The view refreshes after a
 discard and when the window regains focus. If the repository changes during

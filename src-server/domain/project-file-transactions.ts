@@ -22,6 +22,8 @@ import {
   ProjectDocumentRoot,
   type ProjectDocumentTransactionFaults,
 } from './project-document-transactions.js';
+import { clearTrashedProject, projectTrashPath } from './project-trash.js';
+import { moveTaskRecordings } from './task-recordings.js';
 
 export type { ProjectDocumentFiles };
 
@@ -701,7 +703,9 @@ export class ProjectFileTransactions {
     if (removingProject) {
       const trashRoot = join(this.#coordinationRoot, 'trash');
       await mkdir(trashRoot, { recursive: true, mode: 0o700 });
-      const trash = join(trashRoot, randomUUID());
+      const trash = projectTrashPath(this.projectHomeDir, path);
+      // Tasks stay, so theirs leaves the folder first.
+      await moveTaskRecordings(this.projectHomeDir, projectDirectory);
       try {
         await rename(projectDirectory, trash);
         fsyncDirectorySync(dirname(projectDirectory));
@@ -711,12 +715,13 @@ export class ProjectFileTransactions {
         if (!existsSync(projectDirectory) && existsSync(trash)) {
           // The rename is the authoritative deletion commit. Trash cleanup is
           // maintenance and must not make an applied delete look retryable.
-          await rm(trash, { recursive: true, force: true }).catch(() => {});
+          // What stays now goes with the deletion's clean-up, or at a start.
+          await clearTrashedProject(trash).catch(() => {});
           return;
         }
         throw error;
       }
-      await rm(trash, { recursive: true, force: true }).catch(() => {});
+      await clearTrashedProject(trash).catch(() => {});
       return;
     }
 
@@ -752,12 +757,17 @@ export class ProjectFileTransactions {
    * `KnowledgeStoreConflictError`, an untrustworthy root or journal is
    * `KnowledgeStoreCorruptionError`, and a `body` rejection passes through
    * unchanged with nothing published.
+   *
+   * Whoever waited here while the Project was deleted gets
+   * `ProjectNotFoundError`, and its folder isn't made again. So does a caller
+   * that began with another Project of the same name (`projectId`).
    */
   async mutateDocuments<T>(
     projectSlug: string,
     root: string,
     operation: string,
-    body: (files: ProjectDocumentFiles) => T | Promise<T>,
+    body: (files: ProjectDocumentFiles, projectId?: string) => T | Promise<T>,
+    projectId?: string,
   ): Promise<T> {
     let release: () => Promise<void>;
     try {
@@ -766,12 +776,15 @@ export class ProjectFileTransactions {
       throw new KnowledgeStoreUnavailableError({ cause: error });
     }
     try {
+      const current = this.#projectId(projectSlug);
+      if (projectId && current && projectId !== current)
+        throw new ProjectNotFoundError(projectSlug);
       const documents = new ProjectDocumentRoot(
         root,
         this.projectHomeDir,
         this.faults.documents,
       );
-      return await documents.run(operation, body);
+      return await documents.run(operation, (files) => body(files, current));
     } finally {
       await release().catch(() => {});
     }
@@ -781,9 +794,33 @@ export class ProjectFileTransactions {
   readDocuments<T>(
     projectSlug: string,
     root: string,
-    body: (files: ProjectDocumentFiles) => T | Promise<T>,
+    body: (files: ProjectDocumentFiles, projectId?: string) => T | Promise<T>,
+    projectId?: string,
   ): Promise<T> {
-    return this.mutateDocuments(projectSlug, root, 'read-repair', body);
+    return this.mutateDocuments(
+      projectSlug,
+      root,
+      'read-repair',
+      body,
+      projectId,
+    );
+  }
+
+  /** `undefined` for a Project whose record can't be read: it is still there. */
+  #projectId(projectSlug: string): string | undefined {
+    const path = join(
+      this.projectHomeDir,
+      'projects',
+      projectSlug,
+      'project.json',
+    );
+    if (!existsSync(path)) throw new ProjectNotFoundError(projectSlug);
+    try {
+      const { id } = JSON.parse(readFileSync(path, 'utf8'));
+      return typeof id === 'string' ? id : undefined;
+    } catch {
+      return undefined;
+    }
   }
 
   async #acquireProjectLock(projectSlug: string): Promise<() => Promise<void>> {

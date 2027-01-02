@@ -9,6 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
+import { captureConnectionWriteScope } from '../connection-read-target';
 import {
   type MutationOptions,
   type QueryConfig,
@@ -18,6 +19,8 @@ import {
 export type { ACPConnectionRegistryEntry, ACPPublicRegistrySourceStatus };
 
 export interface ACPConnectionInfo {
+  /** Independent of the availability check. The operator can read the diagnosis. */
+  lastChatStartFailure?: { at: string; detail?: string };
   id: string;
   registryId?: string;
   installerId?: string;
@@ -263,17 +266,18 @@ export async function fetchUnregisteredACPConnections(): Promise<
 }
 
 /**
- * Retry check: re-probe a saved connection from its saved config and
+ * Connect again: re-probe a saved connection from its saved config and
  * register it when it connects. Answers its status (`probing` while a first
  * start continues on the server).
  */
 export async function checkACPConnection(
   id: string,
+  requestScope?: ApiRequestScope,
 ): Promise<ACPConnectionInfo | undefined> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/connections/${encodeURIComponent(id)}/check`,
-    { method: 'POST' },
+    { method: 'POST', requestScope },
   );
   const result = (await response.json()) as {
     success: boolean;
@@ -286,7 +290,7 @@ export async function checkACPConnection(
   return result.data;
 }
 
-export async function createACPConnection(data: {
+type ACPConnectionCreate = {
   id: string;
   name?: string;
   command: string;
@@ -294,9 +298,15 @@ export async function createACPConnection(data: {
   icon?: string;
   cwd?: string;
   enabled?: boolean;
-}) {
-  const apiBase = await _getApiBase();
+};
+
+export async function createACPConnection(
+  data: ACPConnectionCreate,
+  requestScope?: ApiRequestScope,
+) {
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(`${apiBase}/acp/connections`, {
+    requestScope,
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -323,11 +333,13 @@ type ACPConnectionUpdates = Record<string, unknown> & {
 export async function updateACPConnection(
   id: string,
   updates: ACPConnectionUpdates,
+  requestScope?: ApiRequestScope,
 ) {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/connections/${encodeURIComponent(id)}`,
     {
+      requestScope,
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(updates),
@@ -344,11 +356,15 @@ export async function updateACPConnection(
   return result.data;
 }
 
-export async function deleteACPConnection(id: string): Promise<void> {
-  const apiBase = await _getApiBase();
+export async function deleteACPConnection(
+  id: string,
+  requestScope?: ApiRequestScope,
+): Promise<void> {
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/connections/${encodeURIComponent(id)}`,
     {
+      requestScope,
       method: 'DELETE',
     },
   );
@@ -361,11 +377,15 @@ export async function deleteACPConnection(id: string): Promise<void> {
   }
 }
 
-export async function reconnectACPConnection(id: string): Promise<boolean> {
-  const apiBase = await _getApiBase();
+export async function reconnectACPConnection(
+  id: string,
+  requestScope?: ApiRequestScope,
+): Promise<boolean> {
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/connections/${encodeURIComponent(id)}/reconnect`,
     {
+      requestScope,
       method: 'POST',
     },
   );
@@ -529,11 +549,13 @@ export interface ACPRegistryConfirmedCommand {
 export async function installACPConnectionRegistryEntry(
   id: string,
   confirmCommand?: ACPRegistryConfirmedCommand,
+  requestScope?: ApiRequestScope,
 ): Promise<ACPConnectionInfo | undefined> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/registry/${encodeURIComponent(id)}/install`,
     {
+      requestScope,
       method: 'POST',
       ...(confirmCommand
         ? {
@@ -602,6 +624,8 @@ class EngineDidNotConnectError extends Error {
   constructor(
     readonly engineName: string,
     readonly lastError: { message: string; phase: string; code?: string },
+    /** The saved connection, for the step that repairs it. */
+    readonly connectionId?: string,
   ) {
     super(
       `${engineName} did not connect. ${lastError.phase}: ${lastError.message}`,
@@ -612,11 +636,12 @@ class EngineDidNotConnectError extends Error {
 
 export async function connectAndMaterializeACPRegistryEngine(
   id: string,
+  requestScope?: ApiRequestScope,
 ): Promise<ACPRegistryInstallAgentReceipt> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/acp/registry/${encodeURIComponent(id)}/install`,
-    { method: 'POST' },
+    { method: 'POST', requestScope },
   );
   const result = (await response.json()) as {
     success?: boolean;
@@ -639,7 +664,11 @@ export async function connectAndMaterializeACPRegistryEngine(
     // registered no Agent, and its `data` carries the probe's reason.
     const failure = result.data?.lastError;
     if (failure) {
-      throw new EngineDidNotConnectError(result.data?.name ?? id, failure);
+      throw new EngineDidNotConnectError(
+        result.data?.name ?? id,
+        failure,
+        result.data?.id ?? id,
+      );
     }
     throw new Error(
       'Engine connection was saved, but no Agent receipt was returned.',
@@ -714,19 +743,41 @@ function invalidateACPInventory(queryClient: QueryClient) {
     void queryClient.invalidateQueries({ queryKey: [key] });
 }
 
-export function useCheckACPConnectionMutation(
-  options?: MutationOptions<ACPConnectionInfo | undefined, string>,
+type ACPWriteOptions<
+  Input,
+  Result = ACPConnectionInfo | undefined,
+> = MutationOptions<Result, Input> & { requestScope?: ApiRequestScope };
+
+function useACPWrite<Input, Result>(
+  action: 'create' | 'install' | 'update' | 'delete' | 'check' | 'reconnect',
+  write: (input: Input, scope?: ApiRequestScope) => Promise<Result>,
+  options?: ACPWriteOptions<Input, Result>,
 ) {
   const queryClient = useQueryClient();
-  return useMutation<ACPConnectionInfo | undefined, Error, string>({
-    mutationFn: async (id) => checkACPConnection(id),
-    onSettled: () => {
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
+  return useMutation<Result, Error, Input>({
+    mutationKey: ['engine-acp', action, requestScope],
+    mutationFn: (input) => write(input, requestScope),
+    onSuccess: (data, variables) => {
       invalidateACPInventory(queryClient);
+      options?.onSuccess?.(data, variables);
     },
-    onSuccess: (data, variables) => options?.onSuccess?.(data, variables),
-    onError: (error, variables) =>
-      options?.onError?.(error as Error, variables),
+    onError: (error, variables) => {
+      // A failed probe changes readiness. A refused dispatch did not run one.
+      if (!requestScope || !(error instanceof StationRequestAuthorityError)) {
+        if (action === 'check') invalidateACPInventory(queryClient);
+        if (action === 'reconnect')
+          void queryClient.invalidateQueries({ queryKey: ['connections'] });
+      }
+      options?.onError?.(error, variables);
+    },
   });
+}
+
+export function useCheckACPConnectionMutation(
+  options?: ACPWriteOptions<string>,
+) {
+  return useACPWrite('check', checkACPConnection, options);
 }
 
 export function useACPConnectionRegistryQuery(
@@ -758,42 +809,9 @@ export function useACPPublicRegistrySourceQuery(
 }
 
 export function useCreateACPConnectionMutation(
-  options?: MutationOptions<
-    ACPConnectionInfo | undefined,
-    {
-      id: string;
-      name?: string;
-      command: string;
-      args?: string[] | string;
-      icon?: string;
-      cwd?: string;
-      enabled?: boolean;
-    }
-  >,
+  options?: ACPWriteOptions<ACPConnectionCreate>,
 ) {
-  const queryClient = useQueryClient();
-  return useMutation<
-    ACPConnectionInfo | undefined,
-    Error,
-    {
-      id: string;
-      name?: string;
-      command: string;
-      args?: string[] | string;
-      icon?: string;
-      cwd?: string;
-      enabled?: boolean;
-    }
-  >({
-    mutationFn: async (data) => createACPConnection(data),
-    onSuccess: (data, variables) => {
-      invalidateACPInventory(queryClient);
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
+  return useACPWrite('create', createACPConnection, options);
 }
 
 /** An entry id, or an id with the command confirmed for a public listing. */
@@ -802,102 +820,48 @@ export type ACPRegistryInstallRequest =
   | { id: string; confirmCommand?: ACPRegistryConfirmedCommand };
 
 export function useInstallACPConnectionRegistryEntryMutation(
-  options?: MutationOptions<
-    ACPConnectionInfo | undefined,
-    ACPRegistryInstallRequest
-  >,
+  options?: ACPWriteOptions<ACPRegistryInstallRequest>,
 ) {
-  const queryClient = useQueryClient();
-  return useMutation<
-    ACPConnectionInfo | undefined,
-    Error,
-    ACPRegistryInstallRequest
-  >({
-    mutationFn: async (request) =>
+  return useACPWrite(
+    'install',
+    (request: ACPRegistryInstallRequest, scope) =>
       typeof request === 'string'
-        ? installACPConnectionRegistryEntry(request)
-        : installACPConnectionRegistryEntry(request.id, request.confirmCommand),
-    onSuccess: (data, variables) => {
-      invalidateACPInventory(queryClient);
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
+        ? installACPConnectionRegistryEntry(request, undefined, scope)
+        : installACPConnectionRegistryEntry(
+            request.id,
+            request.confirmCommand,
+            scope,
+          ),
+    options,
+  );
 }
 
 export function useUpdateACPConnectionMutation(
-  options?: MutationOptions<
-    ACPConnectionInfo | undefined,
-    { id: string; updates: ACPConnectionUpdates }
-  >,
+  options?: ACPWriteOptions<{ id: string; updates: ACPConnectionUpdates }>,
 ) {
-  const queryClient = useQueryClient();
-  return useMutation<
-    ACPConnectionInfo | undefined,
-    Error,
-    { id: string; updates: ACPConnectionUpdates }
-  >({
-    mutationFn: async ({ id, updates }) => updateACPConnection(id, updates),
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({ queryKey: ['engine-setup'] });
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-unregistered-connections'],
-      });
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
+  return useACPWrite(
+    'update',
+    ({ id, updates }, scope) => updateACPConnection(id, updates, scope),
+    options,
+  );
 }
 
 export function useDeleteACPConnectionMutation(
-  options?: MutationOptions<void, string>,
+  options?: ACPWriteOptions<string, void>,
 ) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => deleteACPConnection(id),
-    onSuccess: (data, variables) => {
-      invalidateACPInventory(queryClient);
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
+  return useACPWrite('delete', deleteACPConnection, options);
 }
 
 export function useReconnectACPConnectionMutation(
-  options?: MutationOptions<boolean, string>,
+  options?: ACPWriteOptions<string, boolean>,
 ) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (id: string) => reconnectACPConnection(id),
-    // Success or failure, the check changed the engine's readiness: the
-    // engine list and its detail read it, not only the ACP list.
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['connections'] });
-    },
-    onSuccess: (data, variables) => {
-      queryClient.invalidateQueries({ queryKey: ['acp-connections'] });
-      queryClient.invalidateQueries({ queryKey: ['engine-setup'] });
-      queryClient.invalidateQueries({ queryKey: ['agents'] });
-      queryClient.invalidateQueries({
-        queryKey: ['acp-unregistered-connections'],
-      });
-      options?.onSuccess?.(data, variables);
-    },
-    onError: (error, variables) => {
-      options?.onError?.(error as Error, variables);
-    },
-  });
+  return useACPWrite('reconnect', reconnectACPConnection, options);
 }
 
 import { apiErrorMessage } from '../api-core';
-import { authenticatedFetch } from '../client/http';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+  StationRequestAuthorityError,
+} from '../client/http';
 import { unlessDeadline } from '../client/request-deadline';

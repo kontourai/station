@@ -21,6 +21,7 @@ import {
   usePluginVisibilityQuery,
 } from '@kontourai/station-sdk';
 import { useCallback, useState } from 'react';
+import { joinNames } from '../../utils/joinNames';
 import type { ProviderConnection } from '../provider-settings/types';
 import { addedByAddress } from '../providers/provider-rows';
 
@@ -69,7 +70,8 @@ export type ProxyRoute =
  * engine's format answered, so a provider not asked yet is blocked too.
  */
 export function proxyRouteFor(
-  provider: Pick<ProviderConnection, 'type' | 'config' | 'readinessEvidence'>,
+  provider: Pick<ProviderConnection, 'type' | 'config' | 'readinessEvidence'> &
+    Partial<Pick<ProviderConnection, 'enabled'>>,
   engine: ProxyEngine,
   engineName: string,
   state: {
@@ -81,10 +83,6 @@ export function proxyRouteFor(
      */
     formatsUnsupported?: boolean;
   },
-  /** Answers to use in place of the provider's stored ones, such as a check's own. */
-  formats:
-    | Record<ProviderApiFormat, ProviderFormatAnswer>
-    | undefined = formatsOf(provider),
 ): ProxyRoute {
   if (provider.type === 'ollama') {
     return {
@@ -107,6 +105,9 @@ export function proxyRouteFor(
       reason: `Station routes ${engineName} only through a proxy address`,
     };
   }
+  if (provider.enabled === false) {
+    return { state: 'blocked', reason: 'it is turned off' };
+  }
   // Station refuses a keyless proxy when it is routed, so it says so first.
   if (provider.config.apiKeyConfigured !== true) {
     return {
@@ -118,11 +119,11 @@ export function proxyRouteFor(
     return { state: 'blocked', reason: 'its last check failed' };
   }
   const needs = ENGINE_PROXY_FORMAT[engine];
-  const answer = formats?.[needs];
+  const answer = formatsOf(provider)?.[needs];
   if (answer === 'answers') {
     return {
       state: 'usable',
-      note: `Answers in ${FORMAT_WORDS[needs].name}`,
+      note: `${FORMAT_WORDS[needs].name} supported`,
     };
   }
   if (answer === 'does-not-answer') {
@@ -180,6 +181,35 @@ export function routeConfig(
   delete next.defaultModel;
   if (proxyId) next.proxyConnectionId = proxyId;
   return next;
+}
+
+/**
+ * What changing an engine's route does, said before it is done: who it affects
+ * and which of the engine's saved settings `routeConfig` clears.
+ */
+export function routeImpactWords(
+  config: Record<string, unknown>,
+  engineName: string,
+  through: 'hub' | 'own',
+): string {
+  const env = config.envConfigured ?? config.env;
+  const hasEnv = Array.isArray(env)
+    ? env.length > 0
+    : Boolean(env && Object.keys(env).length > 0);
+  const cleared = [
+    ...(hasEnv ? ['saved environment variables'] : []),
+    ...(config.configHome ? ['config folder setting'] : []),
+    ...(config.defaultModel ? ['default model'] : []),
+  ];
+  return [
+    `This affects every ${engineName} chat on this Station, including ones already open.`,
+    ...(through === 'hub' && !config.proxyConnectionId
+      ? [`${engineName}'s own sign-in stops being used.`]
+      : []),
+    ...(cleared.length > 0
+      ? [`It also clears ${engineName}'s ${joinNames(cleared)}.`]
+      : []),
+  ].join(' ');
 }
 
 /**

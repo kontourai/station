@@ -1,0 +1,452 @@
+/* The rows and charts of Home's board. Its parts, their places and their
+   heights are in `HomeView.css`, where the frames share them. */
+.home-board h2:focus {
+  outline: none;
+}
+.home-board h2:focus-visible {
+  outline: 2px solid var(--k-focus-ring);
+  outline-offset: 2px;
+}
+.home-board__count {
+  color: var(--k-text-muted);
+  font-weight: var(--st-w-medium);
+}
+.home-board__heading > p {
+  min-inline-size: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-board__heading-actions {
+  display: flex;
+  flex: none;
+  align-items: baseline;
+  gap: var(--k-space-4);
+  margin-inline-start: auto;
+}
+.home-board__heading-actions > .home-board__link {
+  padding-inline: 0;
+}
+/* Only its mark, with room for a finger; the words are still read out. */
+.home-board__heading-actions:has(> [data-short]) {
+  align-items: center;
+}
+.home-board__link[data-short] {
+  position: relative;
+  min-inline-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  /* The mark stands at the end of its target, which is gap enough. */
+  margin-inline-start: calc(var(--k-space-4) * -1);
+}
+.home-board__link[data-short] > svg {
+  inline-size: var(--st-icon);
+  block-size: var(--st-icon);
+}
+.home-board__link[data-short] > [data-may-shorten] {
+  position: absolute;
+  inline-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* A heading's controls end where its card does: their own padding is outside. */
+.home-board__heading-actions > :is(.home-board__link, .button):last-child {
+  justify-content: flex-end;
+  margin-inline-end: 0;
+  padding-inline-end: 0;
+}
+/* Its line is outside the edge too: only its words are seen. */
+.home-board__heading-actions > .button:last-child {
+  margin-inline-end: calc(var(--k-border-thin) * -1);
+}
+.home-board__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
+  font-size: var(--st-body);
+  font-weight: var(--st-w-medium);
+  text-decoration: none;
+}
+.home-board__link:hover {
+  text-decoration: underline;
+}
+.home-board .home-board__notice > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* What is wrong takes the line beside a name, which is always there. */
+.home-board__notice-glyph {
+  display: inline-flex;
+  flex: none;
+  font-size: var(--st-icon-sm);
+}
+.home-board__notice {
+  display: flex;
+  align-items: center;
+  gap: var(--st-space-label);
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  block-size: 1lh;
+  padding: 0;
+  color: var(--st-warning-ink);
+  font-size: var(--st-body);
+  line-height: inherit;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: opacity var(--motion-fast) var(--ease-standard);
+
+  @starting-style {
+    opacity: 0;
+  }
+}
+
+.home-board ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.home-projects__row + .home-projects__row {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+/* Something waits: the one card on the page that is not quiet. */
+.home-board__card[data-waiting] {
+  border-color: var(--st-warning-line);
+}
+.home-projects__last:hover .home-projects__work > :first-child {
+  text-decoration: underline;
+}
+.home-board__calm {
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-block-size: var(--home-least, max(3.5rem, 4em));
+  margin: 0;
+  padding-inline: var(--k-space-4);
+  color: var(--k-text-muted);
+}
+/* On another Station, so not in the number above. */
+.home-board__elsewhere {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-4);
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+.home-board__elsewhere > .home-board__link {
+  padding-inline: 0;
+}
+.home-board__calm > .button {
+  margin-inline-start: auto;
+}
+.home-board__calm + ul:not(:empty) {
+  border-block-start: var(--k-border-thin) solid var(--k-line);
+}
+.home-board__calm:has(> [data-kind="calm"]) {
+  color: var(--k-text);
+}
+.home-board__card > .skeleton-block {
+  box-sizing: border-box;
+  block-size: var(--home-least, max(3.5rem, 4em));
+  padding: var(--k-space-3) var(--k-space-4);
+}
+.home-board__card > .skeleton-block > .skeleton,
+.home-stats__pane > .skeleton-block > .skeleton {
+  flex: 1 1 0;
+  height: auto;
+  min-block-size: 0;
+}
+
+/* ── Projects ── */
+
+.home-projects__names {
+  display: none;
+}
+.home-projects__row {
+  display: grid;
+  box-sizing: border-box;
+  grid-template:
+    "name days" 1fr
+    "tasks tasks" 1fr
+    "last last" 1fr / minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--k-space-3);
+  block-size: var(--home-project-row);
+  padding-inline: var(--k-space-4);
+}
+.home-projects__name {
+  grid-area: name;
+  min-inline-size: 0;
+  font-weight: var(--st-w-medium);
+}
+.home-projects__name > *,
+.home-projects__tasks > a {
+  display: flex;
+  align-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+.home-projects__name > * {
+  gap: var(--k-space-3);
+  color: inherit;
+  text-decoration: none;
+}
+.home-projects__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-projects__name > a:hover {
+  text-decoration: underline;
+}
+/* As wide as the marks above, so the names start where those titles do. */
+.home-projects__icon {
+  display: flex;
+  flex: none;
+  inline-size: 2rem;
+}
+.home-projects__days {
+  display: flex;
+  grid-area: days;
+  align-items: flex-end;
+  gap: calc(var(--k-space-1) / 2);
+  inline-size: 7rem;
+  block-size: 1.625rem;
+}
+/* Half the days are half as wide, so each stands under its own day. */
+.home-projects__days[data-days="7"] {
+  inline-size: calc(3.5rem - var(--k-space-1) / 4);
+}
+.home-projects__days[data-days="0"] {
+  inline-size: 0;
+}
+/* Words where the bars would be: no bars would read as no activity. */
+span.home-projects__days {
+  align-items: center;
+  justify-content: flex-end;
+  inline-size: auto;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+  white-space: nowrap;
+}
+.home-projects__days > span:not(.sr-only) {
+  flex: 1;
+  min-block-size: 3px;
+  border-start-start-radius: var(--st-radius-control);
+  border-start-end-radius: var(--st-radius-control);
+  background: var(--st-accent);
+}
+.home-projects__days > [data-none]:not(.sr-only) {
+  background: var(--k-line);
+}
+.home-projects__tasks {
+  display: flex;
+  grid-area: tasks;
+  align-items: center;
+  gap: var(--k-space-2);
+  font-size: var(--st-body);
+}
+.home-projects__tasks > a {
+  color: var(--k-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.home-projects__tasks > a:hover {
+  text-decoration: underline;
+}
+.home-projects__last {
+  display: flex;
+  grid-area: last;
+  align-items: center;
+  gap: var(--k-space-3);
+  min-inline-size: 0;
+  block-size: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.home-projects__work {
+  display: flex;
+  flex: 1;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+}
+.home-projects__work > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Keep the time beside Continue when the unsent draft pencil appears. */
+.home-projects__work > .need-row__time {
+  margin-inline-start: auto;
+}
+.home-projects__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  font-size: 0;
+}
+.home-projects__go > svg {
+  inline-size: var(--st-icon-sm);
+  block-size: var(--st-icon-sm);
+  color: var(--k-text-muted);
+  transform: rotate(-90deg);
+}
+.home-projects__none {
+  grid-area: last;
+  color: var(--k-text-muted);
+  font-size: var(--st-body);
+}
+/* Under the name, not under its icon. */
+.home-projects__row
+  > :is(.home-projects__tasks, .home-projects__last, .home-projects__none) {
+  padding-inline-start: calc(2rem + var(--k-space-3));
+}
+.home-projects__tasks [data-titled] {
+  display: none;
+}
+@container home-board (inline-size < 46rem) {
+  /* A row in the place of one line, or with nothing to press: one line of
+     title, as in Finished. */
+  :is(.home-board__card[data-tight], .home-board__room[data-list="working"])
+    .need-row {
+    min-block-size: 0;
+  }
+  :is(.home-board__card[data-tight], .home-board__room[data-list="working"])
+    .need-row
+    > .need-row__text
+    > * {
+    display: block;
+    white-space: nowrap;
+  }
+  /* Cut-off work then says what happened, whole; the rest is in the entry. */
+  .home-board__card[data-tight] .need-row__then {
+    display: none;
+  }
+}
+@container home-board (inline-size >= 46rem) {
+  .home-projects__names,
+  .home-projects__row {
+    display: grid;
+    /* Keep a short Project name whole when the columns first fit. */
+    grid-template: none / minmax(9.5rem, 1fr) clamp(7rem, 100cqi - 39rem, 11rem) 8.5rem minmax(
+        0,
+        2.4fr
+      );
+    align-items: center;
+    gap: var(--k-space-5);
+    padding: 0 var(--k-space-4);
+  }
+  .home-projects__names {
+    block-size: var(--home-names-row);
+    border-block-end: var(--k-border-thin) solid var(--k-line);
+    box-sizing: border-box;
+    color: var(--k-text-muted);
+  }
+  /* Not on the row itself, whose height counts in the page's text size. */
+  .home-projects__names > span {
+    font-size: var(--st-body);
+  }
+  .home-projects__row > :nth-child(n) {
+    inline-size: auto;
+    grid-area: auto;
+    padding-inline-start: 0;
+  }
+  .home-projects__tasks [data-titled] {
+    display: inline;
+  }
+  .home-projects__tasks [data-untitled] {
+    display: none;
+  }
+  .home-projects__go {
+    justify-content: center;
+    min-inline-size: 5rem;
+    block-size: var(--st-control-h-sm);
+    padding-inline: var(--k-space-3);
+    border: var(--k-border-thin) solid var(--k-line-strong);
+    border-radius: var(--k-radius-sm);
+    font-size: var(--st-body);
+    font-weight: var(--st-w-medium);
+  }
+  .home-projects__go > svg {
+    display: none;
+  }
+}
+.home-board__room[data-list="finished"] .finished-row {
+  box-sizing: border-box;
+  block-size: var(--home-row);
+}
+.home-board__room[data-list="finished"] .finished-row__open {
+  block-size: 100%;
+}
+.home-board__link > [data-tight] {
+  display: none;
+}
+@container home-board (inline-size < 30rem) {
+  .home-board__link > [data-roomy] {
+    display: none;
+  }
+  .home-board__link > [data-tight] {
+    display: inline;
+  }
+  .home-board__heading h2 {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .home-board__projects > .home-board__heading {
+    gap: var(--k-space-2);
+  }
+  /* These names say nothing in part. Their links take a line of their own when
+     they don't fit beside it: the charts' always may, since nothing stands
+     below that card, the Projects' once even "+" alone leaves too little. */
+  .home-board__projects > .home-board__heading:has([data-short]),
+  .home-board__stats > .home-board__heading {
+    flex-wrap: wrap;
+    row-gap: 0;
+    block-size: auto;
+    min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  }
+  .home-board
+    > :is(.home-board__projects, .home-board__stats)
+    > .home-board__heading
+    > h2 {
+    flex: none;
+  }
+  .home-board__stats .home-board__heading-actions {
+    gap: var(--k-space-3);
+    /* Lined up by their letters they are a pixel higher than the heading. */
+    block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  }
+  .home-board__heading > .info-tip {
+    margin-inline-start: 0;
+  }
+  /* Their links need the room. What the other headings say has no other
+     place on a narrow page. */
+  .home-board
+    > :is(.home-board__projects, .home-board__stats)
+    > .home-board__heading
+    > p {
+    display: none;
+  }
+  /* Read out, not shown: the words would run under the heading's link. */
+  .home-board__heading > .home-board__notice[data-in-rows] {
+    position: absolute;
+    inline-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .home-board__heading .home-board__trying {
+    display: none;
+  }
+}

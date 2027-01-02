@@ -1,5 +1,8 @@
 import crypto from 'node:crypto';
-import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
+  isRelayPreEffectRefusalCode,
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { TerminalAttribution } from '@kontourai/station-contracts/orchestration';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import {
@@ -13,9 +16,13 @@ import {
   isProviderTriggeredTurn,
   type RuntimeErrorEvent,
   type SessionState,
-  type SessionStateChangedEvent,
   type TurnObservationLoss,
 } from '@kontourai/station-contracts/runtime-events';
+import {
+  ENGINE_ERROR_LEAD,
+  type InterruptedWork,
+  isRecordedInterruption,
+} from '@kontourai/station-contracts/session-attention';
 import type {
   SessionLifecycleState,
   SessionTransitionReason,
@@ -28,7 +35,11 @@ import {
   validateSessionLifecycleTransition,
 } from '@kontourai/station-contracts/session-lifecycle';
 import { requestIdsSettledByTurnAbort } from '@kontourai/station-shared/request-settlement';
-import { withoutCompletedTurnRecovery } from '@kontourai/station-shared/runtime-event-projection';
+import {
+  currentTurnObservationLoss,
+  interruptedWorkOf,
+  withoutCompletedTurnRecovery,
+} from '@kontourai/station-shared/runtime-event-projection';
 import {
   delegatedRuntimeFailureGuidance,
   nativeUsageLimitReason,
@@ -41,43 +52,11 @@ import {
   providerQuotaFactsFromDetails,
 } from '../../providers/provider-plan-quota.js';
 
-import { canonicalTerminalOutcome } from './canonical-terminal-outcome.js';
-
 export type TurnIdentityAnchor =
   | string
   | { readonly turnId: string; readonly invocationId: string };
 
-/** The latest retained receipt is historical after another start or a matching terminal.
- * Neither a process exit nor a stale completion proves how this invocation ended. */
-export function currentTurnObservationLoss(
-  events: CanonicalRuntimeEvent[],
-): SessionStateChangedEvent | undefined {
-  let marker: SessionStateChangedEvent | undefined;
-  for (const event of events) {
-    if (event.method === 'session.state-changed' && event.turnObservationLost) {
-      marker = event;
-      continue;
-    }
-    if (!marker) continue;
-    if (
-      event.method === 'turn.started' &&
-      event.inputKind !== 'steer' &&
-      (!marker.invocationId ||
-        event.invocationId ||
-        isProviderTriggeredTurn(event))
-    )
-      marker = undefined;
-    else if (
-      event.provider === marker.provider &&
-      event.turnId === marker.turnId &&
-      event.invocationId === marker.invocationId &&
-      canonicalTerminalOutcome(event) &&
-      !(event.method === 'turn.aborted' && event.recoveryTerminal)
-    )
-      marker = undefined;
-  }
-  return marker;
-}
+export { currentTurnObservationLoss };
 
 export interface LifecycleProjection {
   turnObservationLost?: TurnObservationLoss;
@@ -87,6 +66,8 @@ export interface LifecycleProjection {
   lifecycleChangedAt?: string;
   transitionReason?: SessionTransitionReason;
   transitionSource?: SessionTransitionSource;
+  /** See `OrchestrationSessionSummary.interruptedWork`. */
+  interruptedWork?: InterruptedWork;
   pendingReview: boolean;
   blockedReason?: string;
   failureCode?: string;
@@ -246,6 +227,7 @@ export function projectSessionLifecycle<
   // `idle` report does not make an old finish look recent.
   let lifecycleChangedAt: string | undefined;
   let pendingReview = false;
+  let interruptedWork: InterruptedWork | undefined;
   let blockedReason: string | undefined;
   let terminalEvent: CanonicalRuntimeEvent | undefined;
   let projectSlug: string | undefined;
@@ -310,6 +292,7 @@ export function projectSessionLifecycle<
       lifecycleState = event.sessionState;
       transitionReason = event.transitionReason ?? transitionReason;
       transitionSource = event.transitionSource ?? transitionSource;
+      interruptedWork = interruptedWorkOf(event.reason);
       if (event.sessionState === 'blocked' && !event.turnObservationLost) {
         blockedReason = event.reason ?? blockedReason;
       }
@@ -464,6 +447,14 @@ export function projectSessionLifecycle<
     ...(lifecycleChangedAt ? { lifecycleChangedAt } : {}),
     ...(transitionReason ? { transitionReason } : {}),
     ...(transitionSource ? { transitionSource } : {}),
+    ...(interruptedWork &&
+    isRecordedInterruption({
+      lifecycleState,
+      transitionReason,
+      transitionSource,
+    })
+      ? { interruptedWork }
+      : {}),
     pendingReview,
     ...(blockedReason ? { blockedReason } : {}),
     ...(lastBlockingError?.method === 'runtime.error' &&
@@ -570,7 +561,7 @@ function projectTerminalAttribution(options: {
     }
     const detail = compactTerminalDetail(
       options.terminalEvent.message,
-      'The engine reported an error: ',
+      ENGINE_ERROR_LEAD,
     );
     const { code, turnId } = options.terminalEvent;
     if (detail || code === MODEL_PROVIDER_AMBIGUOUS_CODE)
@@ -849,7 +840,7 @@ export function acceptsTurnTerminalEvent(
   if (
     event.method === 'runtime.error' &&
     event.provider === 'station-agent' &&
-    event.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+    isRelayPreEffectRefusalCode(event.code) &&
     event.failurePhase === 'refused'
   ) {
     return Boolean(event.turnId);

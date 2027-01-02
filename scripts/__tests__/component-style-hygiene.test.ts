@@ -12,6 +12,118 @@ import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 const GATE = resolve(__dirname, '../component-style-hygiene.mjs');
 
 describe('component and style policy', () => {
+  it('finds messages inserted into the page by a condition', () => {
+    const kinds = (jsx: string, file = 'src-ui/src/views/Example.tsx') =>
+      inspectComponentStyle(file, `const view = <div>${jsx}</div>;`)
+        .map((finding) => `${finding.kind}:${finding.key}`)
+        .filter((key) => /^(?:loose-message|inserted-notice)/.test(key));
+    expect(kinds('{notice && <p>{notice}</p>}')).toEqual(['loose-message:p']);
+    expect(kinds('{saveFailed && <span>Not saved</span>}')).toEqual([
+      'loose-message:span',
+    ]);
+    expect(kinds('{open ? <div role="status">Done</div> : null}')).toEqual([
+      'loose-message:div',
+    ]);
+    expect(
+      kinds('{query.isError && (<ErrorState title="It failed" />)}'),
+    ).toEqual(['inserted-notice:ErrorState']);
+    // Home's line in StartComposer, and New agent's error inside a wrapper.
+    expect(kinds('{note && <p className="note">{note}</p>}')).toEqual([
+      'loose-message:p',
+    ]);
+    expect(
+      kinds('{nameError && <div><ErrorState title={nameError} /></div>}'),
+    ).toEqual(['inserted-notice:ErrorState']);
+    // A wrapper's own conditional child is counted once, where it is inserted.
+    expect(
+      kinds('{open && <div>{failed && <p role="alert">Failed</p>}</div>}'),
+    ).toEqual(['loose-message:p']);
+    // Replacing content, permanent text, screen-reader text, a layout flag
+    // whose name merely contains a word, and the shared pieces are fine.
+    for (const allowed of [
+      '{failed ? <ErrorState title="It failed" /> : <List />}',
+      '<p>Notices are kept for a week.</p>',
+      '{notice && <span className="sr-only">{notice}</span>}',
+      '{hasUnsavedLayout && <p>Two columns</p>}',
+      '<LastingState>{failed && <p>This link expired.</p>}</LastingState>',
+      '{failed && <LastingState><p>This link expired.</p></LastingState>}',
+      '<AttachedNotice notice={notice}>Runs here</AttachedNotice>',
+    ])
+      expect(kinds(allowed)).toEqual([]);
+    expect(
+      kinds(
+        '{notice && <p>{notice}</p>}',
+        'src-ui/src/components/state/AttachedNotice.tsx',
+      ),
+    ).toEqual([]);
+  });
+
+  it('catches the kit native picker through aliases without blocking unrelated Select components', () => {
+    const source = `
+      import { Select as Picker } from '@kontourai/ui/react';
+      import * as Kit from '@kontourai/ui/react';
+      import { Select } from './Searchable';
+      const Alias = Picker;
+      function Other(Picker) { return <Picker /> }
+      const fields = <><Select /><Alias /><Kit.Select /><Picker /></>;
+    `;
+    expect(
+      inspectComponentStyle('src-ui/src/pages/Editor.tsx', source),
+    ).toEqual([
+      { kind: 'kit-select', key: 'Select' },
+      { kind: 'kit-select', key: 'Select' },
+      { kind: 'kit-select', key: 'Select' },
+    ]);
+    expect(
+      inspectComponentStyle('packages/board-pane/src/Editor.tsx', source),
+    ).toEqual([]);
+  });
+
+  it('flags new shell checkbox inputs while allowing the shared owner and other fields', () => {
+    const field = '<input type="checkbox" />';
+    const file = 'src-ui/src/views/Checkbox.tsx';
+    const findings = inspectComponentStyle(
+      file,
+      `<>${field}<input type={many ? 'checkBox' : 'text'} /><input type="radio" /><Checkbox /><Toggle /></>`,
+    );
+    expect(findings).toEqual([
+      { kind: 'raw-checkbox', key: 'input' },
+      { kind: 'raw-checkbox', key: 'input' },
+    ]);
+    expect(
+      inspectComponentStyle('src-ui/src/components/Checkbox.tsx', field),
+    ).toEqual([]);
+    expect(
+      inspectComponentStyle('packages/board-pane/src/view.tsx', field),
+    ).toEqual([]);
+  });
+
+  it('refuses a native button in a row, wherever it stands in the control', () => {
+    const row = (control: string) =>
+      `const view = <PageRow label="A" control={${control}} />;`;
+    const inspect = (control: string, file = 'src-ui/src/views/view.tsx') =>
+      inspectComponentStyle(file, row(control));
+    const found = [{ kind: 'raw-row-button', key: 'button' }];
+    expect(inspect('<button type="button">Change</button>')).toEqual(found);
+    expect(
+      inspect('open && <div><button className="mine">Change</button></div>'),
+    ).toEqual(found);
+    for (const control of [
+      '<Button variant="secondary" size="sm">Change</Button>',
+      '<button role="switch" aria-checked={on} />',
+      '<div className="segmented"><button className="segmented__option">On</button></div>',
+      '<Toggle checked={on} />',
+    ])
+      expect(inspect(control)).toEqual([]);
+    // Only a row's control: its text may hold a disclosure of its own.
+    expect(
+      inspectComponentStyle(
+        'src-ui/src/views/view.tsx',
+        'const view = <PageRow label="A"><button>More</button></PageRow>;',
+      ),
+    ).toEqual([]);
+  });
+
   it('allows only the SDK package dialog panel in the frame file', () => {
     const file = 'packages/sdk/src/components/PackageDialog.tsx';
     const panel =
@@ -57,6 +169,19 @@ describe('component and style policy', () => {
         'panel.tsx',
         'const example = \'<div role="dialog">\';',
       ),
+    ).toEqual([]);
+  });
+  it('sends a browser-drawn time or date to its shared field', () => {
+    const source =
+      '<><input type="time" /><Input type={late ? "datetime-local" : "date"} /><input type="text" /></>';
+    expect(inspectComponentStyle('src-ui/src/views/Form.tsx', source)).toEqual(
+      ['time', 'datetime-local', 'date'].map((key) => ({
+        kind: 'raw-picker',
+        key,
+      })),
+    );
+    expect(
+      inspectComponentStyle('src-ui/src/components/TimeField.tsx', source),
     ).toEqual([]);
   });
   it('allows the shared dialog form only at the owner path and still checks its controls', () => {

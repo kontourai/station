@@ -1,22 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import {
-  type BigIntStats,
-  constants,
-  realpathSync,
-  renameSync,
-  statSync,
-} from 'node:fs';
-import {
-  chmod,
-  lstat,
-  mkdir,
-  open,
-  readFile,
-  rm,
-  stat,
-} from 'node:fs/promises';
+import { type BigIntStats, constants, realpathSync, renameSync } from 'node:fs';
+import { chmod, lstat, mkdir, open, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
-import type { AppConfig } from '@kontourai/station-contracts/config';
+import {
+  type AppConfig,
+  newHomeAppConfig,
+  SETTINGS_FILE_CHANGED_MESSAGE,
+} from '@kontourai/station-contracts/config';
 import {
   INTERNAL_APP_CONFIG_FIELDS,
   NULLABLE_APP_CONFIG_KEYS,
@@ -25,16 +15,27 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import { FULL_TELEMETRY_ACKNOWLEDGEMENT_REVISION } from '@kontourai/station-shared/product-telemetry';
 import { assertSafeContextText } from '../services/orchestration/context-safety.js';
+import { createLogger } from '../utils/logger.js';
 import { APP_CONFIG_SEED } from './app-config-seed.js';
+import { fileContentSignature } from './file-content-signature.js';
 import { overlayManagedAppSettings } from './managed-settings.js';
 import { validator } from './validator.js';
 import { seedValleyDefault } from './workspace-background.js';
 
-// The literal values live in `app-config-seed.ts`, a leaf module the
-// provenance builder also reads so it can tell a value this loader SEEDED
-// apart from one the operator chose (see that module's docblock). These
-// names are the ones the rest of the server already imports.
-export const DEFAULT_SYSTEM_PROMPT = APP_CONFIG_SEED.systemPrompt;
+const logger = createLogger({ name: 'config-loader' });
+
+// This exact text used to be written into every home's shared field.
+const OLD_FACTORY_INSTRUCTIONS = [
+  'You are {{AGENT_NAME}}, a helpful AI assistant.',
+  '',
+  'Be concise and direct. When you lack information, say so rather than guessing.',
+  '',
+  '## Environment',
+  'Date: {{date}}',
+  'Time: {{time}}',
+].join('\n');
+export const DEFAULT_SYSTEM_PROMPT = OLD_FACTORY_INSTRUCTIONS;
+
 const DEFAULT_TEMPLATE_VARIABLES = APP_CONFIG_SEED.templateVariables;
 export const DEFAULT_MODEL = APP_CONFIG_SEED.defaultModel;
 const LEGACY_DEFAULT_MODELS = new Set([
@@ -52,47 +53,19 @@ function getAppConfigPath(projectHomeDir: string): string {
 
 export class AppConfigConflictError extends Error {
   constructor() {
-    super('App configuration changed before the update could commit.');
+    super(SETTINGS_FILE_CHANGED_MESSAGE);
     this.name = 'AppConfigConflictError';
   }
 }
 
-export async function appConfigFileSignature(
+/** The exact stored bytes a save starts from; null when there is no file. */
+export function appConfigSourceSignature(
   projectHomeDir: string,
-): Promise<string | null> {
-  try {
-    const stats = await stat(getAppConfigPath(projectHomeDir), {
-      bigint: true,
-    });
-    return [
-      stats.dev,
-      stats.ino,
-      stats.size,
-      stats.mtimeNs,
-      stats.ctimeNs,
-    ].join(':');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
-}
-
-function appConfigFileSignatureSync(projectHomeDir: string): string | null {
-  try {
-    const stats = statSync(getAppConfigPath(projectHomeDir), {
-      bigint: true,
-    });
-    return [
-      stats.dev,
-      stats.ino,
-      stats.size,
-      stats.mtimeNs,
-      stats.ctimeNs,
-    ].join(':');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-    throw error;
-  }
+): string | null {
+  return fileContentSignature(
+    getAppConfigPath(projectHomeDir),
+    APP_CONFIG_MAX_BYTES,
+  );
 }
 
 function assertSafeAppConfig(config: AppConfig): void {
@@ -287,7 +260,7 @@ async function saveAppConfigFileInternal(
     const commit = (): void => {
       if (
         Object.hasOwn(options, 'expectedSourceSignature') &&
-        appConfigFileSignatureSync(projectHomeDir) !==
+        appConfigSourceSignature(projectHomeDir) !==
           options.expectedSourceSignature
       ) {
         throw new AppConfigConflictError();
@@ -335,27 +308,9 @@ async function loadAppConfigFileInternal(
 ): Promise<AppConfig> {
   const path = getAppConfigPath(projectHomeDir);
   for (let attempt = 0; attempt < APP_CONFIG_LOAD_MAX_ATTEMPTS; attempt += 1) {
-    const sourceSignature = await appConfigFileSignature(projectHomeDir);
+    const sourceSignature = appConfigSourceSignature(projectHomeDir);
     if (sourceSignature === null) {
-      const defaultConfig: AppConfig = {
-        defaultModel: DEFAULT_MODEL,
-        invokeModel: DEFAULT_INVOKE_MODEL,
-        structureModel: DEFAULT_STRUCTURE_MODEL,
-        systemPrompt: DEFAULT_SYSTEM_PROMPT,
-        templateVariables: [...DEFAULT_TEMPLATE_VARIABLES],
-        // The ONLY place `pending` is ever written (UX audit RT-02). This
-        // branch runs when there is no `config/app.json` at all, i.e. for a
-        // home being created right now — so `pending` means exactly "this
-        // home is new and nobody has answered the first-run chapter yet".
-        //
-        // Deliberately NOT a self-healing back-fill like the migrations
-        // below: adding the field to an EXISTING home would claim a home
-        // already in use had never been set up, and re-run the guided chapter
-        // on every Station that upgrades. Absent stays absent, and the UI
-        // reads absent as "not offered" (`resolveFirstRunOffer`).
-        firstRun: { status: 'pending' },
-        attachedSessionsOutsideProjects: false,
-      };
+      const defaultConfig = newHomeAppConfig();
       try {
         await saveAppConfigFileInternal(
           projectHomeDir,
@@ -372,7 +327,7 @@ async function loadAppConfigFileInternal(
     }
 
     const content = await readAppConfigBounded(path);
-    if ((await appConfigFileSignature(projectHomeDir)) !== sourceSignature) {
+    if (appConfigSourceSignature(projectHomeDir) !== sourceSignature) {
       continue;
     }
     const data = JSON.parse(content) as AppConfig & {
@@ -439,8 +394,9 @@ async function loadAppConfigFileInternal(
     }
 
     if (
-      LEGACY_DEFAULT_MODELS.has(data.defaultModel || '') &&
-      !data.defaultLLMProvider
+      // Older offline writes could leave just one setting in the file.
+      data.defaultModel == null ||
+      (LEGACY_DEFAULT_MODELS.has(data.defaultModel) && !data.defaultLLMProvider)
     ) {
       data.defaultModel = DEFAULT_MODEL;
       shouldPersist = true;
@@ -453,14 +409,14 @@ async function loadAppConfigFileInternal(
       data.structureModel = DEFAULT_STRUCTURE_MODEL;
       shouldPersist = true;
     }
-    if (!data.systemPrompt) {
-      data.systemPrompt = DEFAULT_SYSTEM_PROMPT;
-      if (!data.templateVariables?.some((v) => v.key === 'AGENT_NAME')) {
-        data.templateVariables = [
-          ...(data.templateVariables || []),
-          ...DEFAULT_TEMPLATE_VARIABLES,
-        ];
-      }
+    const removedFactoryText = data.systemPrompt === OLD_FACTORY_INSTRUCTIONS;
+    if (data.systemPrompt === undefined || removedFactoryText) {
+      data.systemPrompt = APP_CONFIG_SEED.systemPrompt;
+      shouldPersist = true;
+    }
+    // Preserve an explicit list, including an empty one.
+    if (data.templateVariables === undefined) {
+      data.templateVariables = [...DEFAULT_TEMPLATE_VARIABLES];
       shouldPersist = true;
     }
 
@@ -474,6 +430,11 @@ async function loadAppConfigFileInternal(
         { expectedSourceSignature: sourceSignature },
         authority,
       );
+      if (removedFactoryText) {
+        logger.info(
+          'Removed Station’s old default instructions. Your own instructions are unchanged.',
+        );
+      }
       return data;
     } catch (error) {
       if (error instanceof AppConfigConflictError) continue;

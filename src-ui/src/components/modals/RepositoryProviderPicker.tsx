@@ -8,6 +8,7 @@ import { useId, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { InlineLink } from '../InlineLink';
 import { ForgeMark } from '../icons/ForgeMark';
 import { LinkGlyph } from '../icons/Glyph';
 import { RepositoryProviderRecovery } from './RepositoryProviderRecovery';
@@ -19,7 +20,7 @@ const hosts = [
 ] as const;
 
 /**
- * "Clone from: GitHub · GitLab · URL". GitHub and GitLab list what the
+ * "Where is the repository? GitHub · GitLab · URL". GitHub and GitLab list what the
  * account signed in on this Station can see; choosing one fills the URL and
  * returns to URL, so the chosen address is the one field left to read.
  */
@@ -72,30 +73,32 @@ export function RepositoryProviderPicker({
           className="repository-provider-picker__label editor-label"
           id={labelId}
         >
-          Clone from
+          Where is the repository?
         </span>
-        {hosts.map(({ id, label }) => (
+        <span className="repository-provider-picker__choices">
+          {hosts.map(({ id, label }) => (
+            <Button
+              key={id}
+              type="button"
+              variant="secondary"
+              aria-pressed={provider === id}
+              onClick={() => {
+                setProvider(id);
+                setPage(1);
+              }}
+            >
+              <ForgeMark forge={id} /> {label}
+            </Button>
+          ))}
           <Button
-            key={id}
             type="button"
             variant="secondary"
-            aria-pressed={provider === id}
-            onClick={() => {
-              setProvider(id);
-              setPage(1);
-            }}
+            aria-pressed={!provider}
+            onClick={() => setProvider(undefined)}
           >
-            <ForgeMark forge={id} /> {label}
+            <LinkGlyph /> URL
           </Button>
-        ))}
-        <Button
-          type="button"
-          variant="secondary"
-          aria-pressed={!provider}
-          onClick={() => setProvider(undefined)}
-        >
-          <LinkGlyph /> URL
-        </Button>
+        </span>
       </div>
       {provider && (
         <>
@@ -110,6 +113,20 @@ export function RepositoryProviderPicker({
             />
           ) : catalog.data ? (
             <>
+              <p className="editor-hint">
+                Signed in as {catalog.data.account.login}
+                {provider === 'github' ? (
+                  <>
+                    {' · '}
+                    <InlineLink
+                      to="/customize/engines"
+                      label="Manage the GitHub sign-in"
+                    >
+                      Manage
+                    </InlineLink>
+                  </>
+                ) : null}
+              </p>
               <label htmlFor={protocolId}>Clone protocol</label>
               <select
                 id={protocolId}

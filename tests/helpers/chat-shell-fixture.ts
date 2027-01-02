@@ -363,6 +363,10 @@ export async function mockChatShell(
     ),
   );
   await page.route('**/events', (route) => route.abort());
+  // Searching the chat list also searches the words inside chats.
+  await page.route('**/api/conversations/search**', (route) =>
+    route.fulfill(json({ success: true, data: [], instances: [] })),
+  );
   for (const [id, reply] of [
     ['conv-running', 'Working through the current task.'],
     ['conv-review', 'Review needed before continuing.'],
@@ -490,6 +494,28 @@ export async function seedMobileTaskSwitcher(page: Page, overflow = false) {
         }))
       : []),
   ]);
+
+  // The bell decides which chats need the person, so it lists both that wait.
+  await page.route(/\/api\/attention(?:\?.*)?$/, (route) =>
+    route.fulfill(
+      json({
+        success: true,
+        data: {
+          items: ['conv-review', 'delegated-review'].map((threadId) => ({
+            id: `needs_input:${threadId}`,
+            kind: 'needs_input',
+            title: 'Input needed',
+            createdAt: '2026-07-19T10:05:00Z',
+            updatedAt: '2026-07-19T10:05:00Z',
+            sessionId: threadId,
+            openHref: `/?chat=${threadId}`,
+            source: { threadId },
+          })),
+          pendingCount: 2,
+        },
+      }),
+    ),
+  );
 
   // archive#3300 (`contexts/active-chats-state.ts:626-640`) deliberately drops a
   // persisted 'running'/'awaiting-approval' on rehydrate — never resurrect a

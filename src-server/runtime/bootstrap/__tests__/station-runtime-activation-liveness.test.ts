@@ -18,6 +18,7 @@
  */
 
 import { describe, expect, test, vi } from 'vitest';
+import { createAgentRoutes } from '../../../routes/agents/agents.js';
 import { StationRuntime } from '../station-runtime.js';
 
 function harness() {
@@ -176,6 +177,81 @@ describe('StationRuntime: a create returns durable, and reports activating', () 
     expect(runtime.agentMetadataMap.has('writer')).toBe(true);
     runtime.agentConfigurationMutationsClosed = true;
   });
+
+  test.each([
+    { scenario: 'already absent', observed: [false], recreate: false },
+    {
+      scenario: 'stale first reload',
+      observed: [true, false],
+      recreate: false,
+    },
+    {
+      scenario: 'recreated before reload',
+      observed: [false, true],
+      recreate: true,
+    },
+    {
+      scenario: 'still active after the retry limit',
+      observed: [true, true, true],
+      recreate: false,
+    },
+  ])(
+    'DELETE reconciles the latest write for a pending Agent ($scenario)',
+    async ({ observed, recreate }) => {
+      const { runtime } = harness();
+      runtime.providerService = { getLaunchabilityRevision: () => 0 };
+      runtime.configLoader = { getLaunchabilityRevision: () => 0 };
+      runtime.appConfig = { region: 'us-east-1' };
+      const context = runtime.buildRuntimeContext();
+      const routes = createAgentRoutes(
+        {
+          deleteAgent: async (_slug: string, begin: () => void) => {
+            begin();
+            return { success: true };
+          },
+        } as any,
+        {} as any,
+        runtime.applyAgentConfigurationMutation.bind(runtime),
+        () => undefined,
+      );
+      let reloads = 0;
+      runtime.reloadAgentsFromDisk = async () => {
+        // A pass that read before the latest write can publish the opposite
+        // state even though the provider generation now looks current.
+        const present = observed[reloads++];
+        if (present) runtime.agentMetadataMap.set('writer', { slug: 'writer' });
+        else runtime.agentMetadataMap.delete('writer');
+        runtime.runtimeConfigurationSourcesAreLoaded = () => true;
+      };
+      vi.useFakeTimers();
+      try {
+        await deferredCreate(runtime, 'writer');
+        const response = await routes.request('/writer', { method: 'DELETE' });
+        expect(response.status).toBe(202);
+        expect(context.isAgentConfigurationActivationPending('writer')).toBe(
+          false,
+        );
+        if (recreate) await deferredCreate(runtime, 'writer');
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(reloads).toBe(observed.length);
+        expect(runtime.agentMetadataMap.has('writer')).toBe(observed.at(-1));
+        expect(context.isAgentConfigurationActivationPending('writer')).toBe(
+          false,
+        );
+        expect(context.getAgentActivationFailure('writer')).toBeUndefined();
+        if (observed.at(-1) === recreate) {
+          expect(runtime.logger.error).not.toHaveBeenCalled();
+        } else {
+          expect(runtime.logger.error).toHaveBeenCalledExactlyOnceWith(
+            'Agent removal did not reconcile',
+            expect.objectContaining({ agent: 'writer', attempts: 3 }),
+          );
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test('(F2) an activation that keeps failing is retired with its reason, not retried forever', async () => {
     // Non-transient preparation failures reject the whole pass and

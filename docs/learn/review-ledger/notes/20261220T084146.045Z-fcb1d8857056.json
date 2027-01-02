@@ -1,0 +1,31 @@
+{
+  "revision": "d1715fd85665fe8154d46271e47492350da8b3f0",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked Agent detail authority, engine-detection provenance, plugin locks and handler guards. A user-owned Agent can use an ACP connection without granting it ownership. Chat checks the current catalog and both the editor and New Chat inventories for external engines. No credential, engine capability, shared Task grant, command, machine or terminal protocol changed.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked Agent detail authority, engine-detection provenance, plugin locks and handler guards. A user-owned Agent can use an ACP connection without granting it ownership. Chat checks the current catalog and both the editor and New Chat inventories for external engines. No credential, engine capability, shared Task grant, command, machine or terminal protocol changed.","inputs":["src-ui/src/views/agent-editor/useAgentsViewModel.ts"]},
+
+    {"path":"docs/design/entity-hierarchy.md","note":"Reviewed Runs on in the saved editor and its separate use by New agent. The settings section backs the editor hints. This presentation change leaves all permission checks, service routes, field bindings and approval policy intact.","inputs":["src-ui/src/views/AgentEditorForm.tsx"]},
+
+    {"path":"docs/guides/commands.md","note":"Reviewed Runs on in the saved editor and its separate use by New agent. The settings section backs the editor hints. This presentation change leaves all permission checks, service routes, field bindings and approval policy intact.","inputs":["src-ui/src/views/AgentEditorForm.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the authored and generated Agent controls, engine changes, missing and failed engine reads, and Retry into New chat. The ACP process is a local fixture. Response interception simulates an unavailable inventory. Opening a selected draft does not establish delivery.","inputs":["tests/agents-readiness-board.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the enabled and locked controls, the lazy Codex mark and the Account hint over an opaque panel. The fixture uses a registered engine without a real account. Its saved shared policy does not authorize a shared turn.","inputs":["tests/agents-editor-roundtrip.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The updated rationales describe the existing product suite, typed ACP fixture, engine read interruptions, and checks of the rendered mark and contrast. Scheduling, device requirements, smoke and collaboration ownership are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"The updated rationales describe the existing product suite, typed ACP fixture, engine read interruptions, and checks of the rendered mark and contrast. Scheduling, device requirements, smoke and collaboration ownership are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The updated rationales describe the existing product suite, typed ACP fixture, engine read interruptions, and checks of the rendered mark and contrast. Scheduling, device requirements, smoke and collaboration ownership are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"The updated rationales describe the existing product suite, typed ACP fixture, engine read interruptions, and checks of the rendered mark and contrast. Scheduling, device requirements, smoke and collaboration ownership are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"tests/fixtures/layout-stack-parity/README.md","note":"The updated rationales describe the existing product suite, typed ACP fixture, engine read interruptions, and checks of the rendered mark and contrast. Scheduling, device requirements, smoke and collaboration ownership are unchanged.","inputs":["tests/e2e-manifest.mjs"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Reviewed the steps for choosing and restoring an engine with the authored and generated Agent screens and the picker checks. Editing an authored Agent does not grant permission to change the ACP connection.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the Agents row with real Station setup, local provider and ACP fixtures, and injected engine inventory failures. The live fixture and emulated phone results cannot establish native account support.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

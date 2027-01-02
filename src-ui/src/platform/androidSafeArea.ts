@@ -16,6 +16,8 @@ import {
 interface StationAndroidInsetsBridge {
   safeArea(): string;
   networkCost?(): string;
+  /** Absent in a shell built before the system-bar setter. */
+  setLightSystemBars?(light: boolean): void;
 }
 
 declare global {
@@ -45,8 +47,35 @@ function applyAndroidSafeArea(): void {
   }
 }
 
+/**
+ * The status and navigation bars' icons follow the page's resolved theme
+ * (`data-theme`), not the system's at launch: dark icons on a dark page left
+ * the clock unreadable.
+ */
+function followThemeWithSystemBars(bridge: StationAndroidInsetsBridge): void {
+  const root = document.documentElement;
+  let shown: string | undefined;
+  const apply = () => {
+    const theme = root.getAttribute('data-theme');
+    if (theme === shown || (theme !== 'light' && theme !== 'dark')) return;
+    shown = theme;
+    try {
+      bridge.setLightSystemBars?.(theme === 'light');
+    } catch {
+      // A shell without the setter keeps its launch-time icons.
+    }
+  };
+  apply();
+  new MutationObserver(apply).observe(root, {
+    attributes: true,
+    attributeFilter: ['data-theme'],
+  });
+}
+
 export function installAndroidSafeArea(): void {
-  if (!window.StationAndroidInsets) return;
+  const bridge = window.StationAndroidInsets;
+  if (!bridge) return;
+  followThemeWithSystemBars(bridge);
   applyAndroidSafeArea();
   let frame: number | undefined;
   const schedule = () => {

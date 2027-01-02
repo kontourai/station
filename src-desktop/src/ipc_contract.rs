@@ -21,6 +21,18 @@ fn frontend_commands_match_tauri_dispatch() {
             command_metadata!(audio_activity::station_audio_activity),
             "webview",
         ),
+        #[cfg(not(mobile))]
+        (
+            "checkoutOpen",
+            command_metadata!(checkout_open::station_checkout_open),
+            "webview",
+        ),
+        #[cfg(not(mobile))]
+        (
+            "conversationMcp",
+            command_metadata!(conversation_mcp::station_conversation_mcp),
+            "webview",
+        ),
         ("externalLink", command_metadata!(open_external_link), "app"),
         #[cfg(not(target_os = "android"))]
         (

@@ -29,7 +29,7 @@ export function DeviceLabEntry({
         <LazyBoundary
           key={JSON.stringify([scope.apiBase, scope.authorityKey, projectSlug])}
           load={loadLab}
-          pending={null}
+          opens={{ title: 'Device lab', closeLabel: 'Close device lab' }}
           componentProps={{
             scope,
             projectSlug,

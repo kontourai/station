@@ -153,6 +153,7 @@ export async function requestDevicePairing(input: {
       proof: input.proof,
       showsMatchNumber: true,
     },
+    'same-origin',
   );
   if (receipt.status === 'pending') requireReceiptNumber(receipt.matchNumber);
   return receipt;

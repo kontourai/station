@@ -7,6 +7,7 @@ describe('notificationCategoryLabel', () => {
       'Automations',
     );
     expect(notificationCategoryLabel('job-failure')).toBe('Failed');
+    expect(notificationCategoryLabel('job-interrupted')).toBe('Interrupted');
   });
 
   test('a kind with no entry reads as one sentence, never a slug or Title Case', () => {

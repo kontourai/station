@@ -96,12 +96,31 @@ cannot tell you whether the receiver has revoked access. To stop new use,
 The sender's operator can then remove its saved connection. Neither step
 deletes conversation history or cancels running work.
 
-**Disk space available** shows the space the current Station can use on the
-drive that stores its settings and history. Project folders can live on
-different drives. Only the owner sees this reading. Cards show the recent
-readings available to your sign-in. A missing reading does not mean zero.
-Task permissions alone do not share another Station’s storage or change
-where tasks run.
+**Machine load** shows how each computer is coping. It leads with one of
+three levels, then the CPU, memory and disk space behind it:
+
+- **Running well**: nothing is waiting, even if the CPU is busy.
+- **Under strain**: some work is waiting, or space is running low.
+- **Overloaded**: work is stalling, or the disk is almost full.
+
+Memory counts what the computer can still hand out. Disk space is for the
+drive that stores the Station’s settings and history. Project folders can
+live on different drives. Only the owner sees disk space on the Station you
+have open. A reading that is missing or out of date is left out. The levels
+never change where tasks run.
+
+A paired computer shows its load only when its owner shares it. Task
+permissions alone do not. When you approve a Station that asks to send work,
+**Share machine load** starts ticked. It lets that Station see your CPU,
+memory and disk space. Untick it to keep them private. Connections you
+approved earlier share no load until you turn on **Share machine load** under
+**Devices with access**. You can turn it off there at any time. Load is read
+only while Fleet is on screen. A computer you reach only through an SSH
+tunnel shows no load.
+
+This choice covers live readings only. A connected Station that can read
+your chats can always see fixed details that help choose where work can run:
+the operating system, processor type, total memory and number of processors.
 
 **Fleet** opens with the graph visible. Use **Graph** to hide or show it.
 Lines from **This device** show how you open each Station. A solid
@@ -148,17 +167,22 @@ You can also find it again in **Chats** by its task description. With
 **Paired Station chats** off, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
 With the preview on, open the task in **Chats** to reply on the receiving
-Station. Open **Details** (or **This chat** in the classic dock) and look
+Station. Open **Details** and look
 under **Task** for the original status, session ID and evidence.
 The receiver must be reachable and allow this connection to read
 and continue the conversation. Read access alone leaves the transcript
 locked. Replies keep the original task result intact. To send a new task
 back, set up and approve a connection in the other direction.
 
+Sign in on the receiving host or use an owner Device to attach a Project
+or manage its incoming Tasks. An operator token alone cannot do either.
+Fleet reports model sharing only to a Device with `inference:invoke`.
+
 On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or
-clear the field for no limit. To pause new work, choose **Pause incoming
-work**. Choose **Save capacity** to apply the change. Existing turns can
+clear the field for no limit. To pause new work, turn off **Accept new tasks
+and replies from connected Stations**. Choose **Save capacity** to apply
+the change. Existing turns can
 finish. An uncertain turn keeps its slot until
 Station knows how it ended. The setting survives restart and stays in force
 when the preview is off. Re-enable the preview to change it. This limit
@@ -191,8 +215,9 @@ starting another assignment. The assignment does not change the GitHub issue.
 
 ### How execution works
 
-**Add a remote computer** — this Station reaches another Station and can
-**delegate execution** there. Enrolled peers use a scoped outbound credential;
+A task connection lets this Station reach another Station and
+**delegate execution** there. People set it up under **Station → Other
+Stations** with **Connect for tasks**. Enrolled peers use a scoped outbound credential;
 an SSH tunnel is another transport for those authenticated requests.
 Delegating a task posts the canonical Environment + Agent target to the remote
 Station's delegation API over the selected authenticated route — the work runs on that machine, with *that machine's*
@@ -213,17 +238,47 @@ files itself. Opening a remote row shows its history read-only, labeled with
 the computer it lives on, and pages older turns on request. The composer stays
 disabled with the reason: to continue the session, open Station on that
 computer. A host without the `remoteSessionHistory` handshake flag says it
-cannot show remote sessions rather than opening an empty transcript. Only the
-Station's owner, in person, sees remote sessions: the connection's credential
-belongs to the whole Station, so other people's paired devices and agents are
-refused. A hosted Station offers neither the list nor the reader.
+cannot show remote sessions rather than opening an empty transcript.
 
-The current SSH creator calls the server's environment probe and create APIs.
-It saves an SSH host alias, remote project path, and optional remote Station
-port. SSH user, SSH port, and key selection come from the server machine's
-OpenSSH configuration. This works through the server; it is not the retained
-native SSH-launcher API. An ordinary saved Station address is a connection
-profile, not an SSH execution environment or a new grant.
+The connection's credential belongs to the whole Station. To see remote
+sessions, sign in on the host or use one of the
+[owner’s own devices](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)
+with permission to operate Tasks. An operator token alone does not prove
+ownership. Home checks access and shows the next step if the Station
+refuses the read. The chat dock and Fleet skip background session reads
+for operator tokens and devices without that permission. A hosted Station
+offers neither the list nor the reader.
+
+In **Add computer → Run work on another computer over SSH**, enter the host
+and choose **Test connection**. Station uses the server computer's OpenSSH
+configuration for the user, SSH port and key. Editing the host requires a
+fresh test. Enter the remote project folder. Expand **Name and Station port**
+to set a display name or a custom Station port (1–65535). Choose **Save
+computer** after a successful test. The test checks SSH access only.
+Saving a computer grants no Task access.
+
+**Connect** checks the Station and project folder. If the Station requires
+application authentication, use an enrolled Station connection. The SSH
+worker cannot enroll itself.
+
+**Stop** closes this Station's tunnel and keeps the saved computer. It
+leaves the remote Station and running Tasks alone. Starting work on the
+verified computer tries to reconnect automatically. You can also choose
+**Resume**. Both paths check the saved host, Station identity and project
+folder again. If any changed, check the SSH alias and
+folder before retrying. Add a different computer separately. A failed
+[SSH connection](../../src-server/services/ssh/ssh-environment-service.ts)
+doesn't switch the Task to a direct peer connection.
+
+A Task selects a Station by its identity. If several SSH entries lead to
+the same Station, Station cannot tell which folder you intended. Open
+**Computers**, compare the folders and choose **Manage computer → Remove this computer**
+on each extra entry. This leaves the remote files alone. If Station refuses
+removal, the confirmation says so. You can cancel and check your access
+or retry there after a connection failure. The
+[Task launcher](../../src-ui/src/components/chat-dock/DelegationLauncher.tsx)
+checks the saved entry again before sending. If it has disappeared or
+changed, your draft stays open so you can review the destination.
 
 **Save an encrypted broker route** — in a native shell, **Add computer** can
 save a Station address, broker address, and exact Station enrollment. A separate
@@ -261,12 +316,18 @@ and the [bridge design](../design/chat-composer.md#paired-station-foreground-cha
 
 ### What a paired device may do, and full access
 
+On a personal Station, first check whose device it is. Your own device
+acts as you within the access you gave it. A device tied to somebody else
+opens only that person's own records and the shared work their roles allow.
+A device still waiting for you to confirm it is yours cannot use your access.
+Check **Needs you** for a sign-in that needs your answer.
+
 A paired device holds scopes: `orchestration:read`, `orchestration:operate`,
 `terminal:operate`, and the elevated ones the operator adds to an
 already-paired device, or keeps when approving a request that asked for
-`coding:exec` or `approval:full-access`, as the Station app does (**Limit
-access** leaves them out; `station environment access scopes` lists them all
-with their meanings). The operator can change them per device on the Station's
+`coding:exec` or `approval:full-access`, as the Station app does (they stay off
+unless the operator ticks them under **Change**; `station environment access
+scopes` lists them all with their meanings). The operator can change them per device on the Station's
 own host, or explicitly grant `access:devices` to an already-paired administrator.
 One of the owner's own devices that already has a host shell can also change
 ordinary devices' access, with the host browser's limits
@@ -288,9 +349,13 @@ station environment access scope <device> --remove approval:full-access
 Open the Station menu, choose **Manage Station → Devices with access** and
 choose **Change access** for the device. Changing the base level keeps extra
 permissions. **Participate in shared Projects** replaces them with read and
-operate only. The panel uses its authenticated credential. A client with
+operate only. The panel uses its authenticated credential. A client admitted to device management with
 **Manage device access** (`access:devices`) can administer devices remotely.
-Only the operator can grant or remove that permission; **Skip approval prompts**
+Only the Station owner can approve a device as their own. An approver
+acting for somebody else cannot change an owner's device or give another
+device more access than the approver holds.
+Only the operator can grant or remove **Manage device access**.
+**Skip approval prompts**
 (`approval:full-access`) alone cannot change device grants. Operator passkey
 sign-in adds inventory access and per-action passkey confirmation for supported
 changes. For Device pairing approval, the approver enters the requesting
@@ -299,9 +364,10 @@ device’s six digits on the consent origin before confirming. See
 
 A device tied to a person (a verified Tailscale identity or an account) is
 also capped by that person's **Station group** (#3557). In **Member**, the
-default, it may use only Standard (`orchestration:read orchestration:operate
-terminal:operate`), whatever else it was granted; in **Admin** it may also
-use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` and
+default, its effective scope is at most Standard (`orchestration:read
+orchestration:operate terminal:operate`). In **Admin** its effective scope
+can also include `coding:exec`, `approval:full-access`, `access:approve`,
+`access:devices` and
 `consent:decide`. The stored grant is never rewritten, so moving the person
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
@@ -312,9 +378,10 @@ yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
 `--add approval:full-access` command only if its grant lacks it too.
 
-Account-bound guest principals remain restricted by their separate route
-allowlist: it excludes device administration even with an Admin group and an
-`access:devices` grant. Use an operator-approved personal Device or the host
+These are ceilings on the credential. On a personal Station, even an
+Admin cannot use a member sign-in for the owner's terminal, Station
+settings or device administration. Account-bound guests also have a
+separate list of permitted routes. Use an operator-approved personal Device or the host
 operator channel. The CLI reports this policy refusal distinctly.
 
 **Full access** (`approval:full-access`) is the scope that lets a device put a
@@ -369,12 +436,12 @@ changing them:
 The scope command prints both lists, and the desktop app shows the same after
 the change.
 
-Only the operator in person or a paired device can give a session full access
-when it starts. A caller that may choose full access but is neither (for
-example an account session that holds the scope) now starts its new sessions
-confined. They run at full access only if a full-access decision is recorded
-for the conversation, and that decision's actor is recorded as unknown, not
-as a device, so revoking a device does not reset it.
+A chat's full access does not carry over to every sender. A turn sent
+from a device that cannot use it runs with normal approvals. A message
+queued or edited on a device with limited access keeps that limit. Steering
+from that device also limits what Station tools can do for the rest of the
+turn. Sending again from a device with more access does not widen the turn
+already running.
 
 ### People, groups and access tokens
 
@@ -384,25 +451,32 @@ lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 
 A person's **group** caps every device tied to them. **Member**, the default,
-allows Read, Operate and Terminal. **Admin** also allows `coding:exec`, full
-access, approving other devices and deciding consent requests. A device keeps
+caps the grant at Read, Operate and Terminal. **Admin** raises the ceiling
+to include `coding:exec`, full access, pairing approvals and consent decisions.
+Neither group opens routes reserved for the Station owner. A device keeps
 what it was granted; when its person's group removes part of it, People shows
 the device as **Limited by Member group**. Changing a group needs the operator
 credential: the desktop app's local grant can view People but its changes are
 refused.
 
-When a Member's device asks for full access, the refusal says the Member group
-stops it. The remedy has two steps, not two options: the operator makes the
-person Admin on People, then, if the device's own grant lacks
-`approval:full-access`, runs the host command the refusal prints.
+When a refusal names the Member group, the operator can review the group
+on People and the device's own grant separately. Raising the group ceiling
+does not add `approval:full-access` to the grant or make the device the
+Station owner's.
 
 A **personal access token** (`stp_…`) lets a script or integration act as a
 person, with Read or Read & operate, expiring after 30 days, 90 days, a year, or
-never. It never exceeds what the person's group allows. The operator makes and
-revokes anyone's tokens on People; a person manages their own under **Settings
-→ Pairing → Your access tokens**, from a device tied to them (the
-panel does not appear on other devices). The secret is shown once, when the
-token is made. A person tied by a Station local account can hold tokens too
+never. It never exceeds what the person's group allows. The operator
+manages people's tokens on **People**. The owner can make their own token
+on their phone, tablet or other paired computer under **Settings → Pairing
+→ Your access tokens**. A member whose Settings only shows Appearance and
+Keyboard shortcuts can use the [token API](../reference/api.md#personal-access-tokens)
+from a device tied to them. On People
+the owner's tokens are one entry, **You**, without a group. The secret is shown once, when the
+token is made. A token made from a paired device ends when that device is
+removed or given another owner. Reducing the device's access narrows the
+token too. Restoring access on the device does not widen the token.
+A person tied by a Station local account can hold tokens too
 (#3586): the token acts as the account without a browser session, sees only
 the Projects the account is a member of, and stops working when the account
 is disabled, signed out everywhere or deleted; re-enabling the account does
@@ -489,8 +563,8 @@ and its linked source owners for the current guest boundaries.
 
 Project Rooms support shared discussion, presence, revision-checked notes and
 explicit Agent requests. Each action requires current Project membership and
-independent transport permission. Agent execution also requires current host
-execution permission and a verified Project execution root. Room participation
+independent transport permission. Only the Station's owner runs Agents there, with
+current host execution permission and a verified Project execution root. Room participation
 does not grant general Project mutation, repository setup, fleet access or
 access to private work. Broader execution offers and independent-human
 qualification remain separate work.

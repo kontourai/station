@@ -1,4 +1,5 @@
 import type { EngineId } from '@kontourai/station-contracts/agent-identity';
+import { UNTITLED_CHAT_TITLE } from '@kontourai/station-contracts/conversation-title';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   foldedSessionLifecycleState,
@@ -122,8 +123,8 @@ export function humanizeId(value: string): string {
  * pane disagreed about whether the session had a name.
  *
  * Precedence, and no branch may return a raw thread id: the session's own
- * title, then the delegated task's readable id, then the engine-named
- * fallback `AttachedSessionDetail` already uses ("Claude Code session").
+ * title, then the delegated task's readable id, then what every unnamed chat
+ * is called. Its engine stands beside the name, not in it.
  */
 export function sessionTitle(session: OrchestrationSessionSummary): string {
   const displayTitle = session.displayTitle?.trim();
@@ -133,7 +134,7 @@ export function sessionTitle(session: OrchestrationSessionSummary): string {
     const readable = humanizeId(taskId);
     if (readable) return `Worker task · ${readable}`;
   }
-  return `${displayProvider(session)} session`;
+  return UNTITLED_CHAT_TITLE;
 }
 
 /**
@@ -219,16 +220,16 @@ export function sessionProjectLabel(
 }
 
 /**
- * The folder a session runs in, by name: the folder's own name, or "Chat
- * workspace" for one Station made for the chat (the server says which, so no
- * hash path is ever shown). It does not establish Project membership.
+ * The folder a session runs in, by its own name. A folder Station made for the
+ * chat has none that says anything: the person never chose it, so there is
+ * nothing to name (the server says which). It does not establish Project
+ * membership.
  */
 export function sessionCwdLabel(
   session: Pick<OrchestrationSessionSummary, 'cwd' | 'cwdManagedWorkspace'>,
 ): string | undefined {
   const cwd = session.cwd?.trim();
-  if (!cwd) return undefined;
-  if (session.cwdManagedWorkspace) return 'Chat workspace';
+  if (!cwd || session.cwdManagedWorkspace) return undefined;
   if (/^(?:[/\\]+|[a-z]:[/\\]+)$/i.test(cwd)) return cwd;
   return cwd
     .split(/[/\\]+/)

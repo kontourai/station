@@ -11,7 +11,6 @@
 import {
   act,
   fireEvent,
-  render,
   screen,
   waitFor,
   within,
@@ -23,6 +22,7 @@ import { LIFECYCLE_HOLD_MS } from '../components/chat-dock/useHeldLifecycles';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import { buildOrchestrationItems } from '../views/home/home-view-model';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
+import { renderChatList as render } from './helpers/chat-list-providers';
 
 // The app supplies connection authority; these isolated row tests supply the
 // project catalogue used by the scope labels without starting remote reads.
@@ -80,8 +80,8 @@ describe('MobileInboxPanel answerability basis', () => {
   // The ladder's own words, unshortened: the picker row says what the dock
   // row says for the same chat (one vocabulary, design round 2026-10).
   test.each([
-    { attention: 'answer' as const, label: 'Needs you' },
-    { attention: 'approval' as const, label: 'Needs you' },
+    { attention: 'answer' as const, label: 'Question' },
+    { attention: 'approval' as const, label: 'Needs approval' },
   ])(
     'shows $label only for its recorded attention kind',
     ({ attention, label }) => {

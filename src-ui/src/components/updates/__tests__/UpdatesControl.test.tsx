@@ -264,7 +264,7 @@ test('the preview shows the local service while another Station is selected and 
       remove: (key) => values.delete(key),
     },
   });
-  const remote = store.add('bmedia', 'https://bmedia.example.test');
+  const remote = store.add('studio', 'https://studio.example.test');
   store.setActive(remote.id);
   nativeOwnerId = 'desktop-win';
   context.kind = 'remote-server';

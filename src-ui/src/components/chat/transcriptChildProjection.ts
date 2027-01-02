@@ -20,6 +20,39 @@ import type { TranscriptRow } from './transcriptProjection';
 // Only transcript readers and the inspector need the event fold. Message
 // renderers on Home consume the projected children through context.
 const EMPTY: TranscriptChildren = new Map();
+type TranscriptEvents = readonly { event: CanonicalRuntimeEvent }[];
+
+/** Keep one window per reader. Prose and reasoning cannot move an existing
+ * spawn. The next tool or child update replays the full window, including
+ * that prose, so new spawns get the current text offsets.
+ */
+export function createTranscriptChildProjector() {
+  let previous:
+    | {
+        sessionId: string;
+        events: TranscriptEvents;
+        children: TranscriptChildren;
+      }
+    | undefined;
+  return (sessionId: string, events: TranscriptEvents | undefined) => {
+    const prior = previous;
+    const children =
+      prior?.sessionId === sessionId &&
+      events &&
+      events.length >= prior.events.length &&
+      events.every(({ event }, index) =>
+        index < prior.events.length
+          ? event === prior.events[index].event
+          : event.method === 'content.text-delta' ||
+            event.method === 'content.reasoning-delta',
+      )
+        ? prior.children
+        : foldTranscriptChildren(events);
+    previous =
+      events && children.size ? { sessionId, events, children } : undefined;
+    return children;
+  };
+}
 
 function deltaFor(event: CanonicalRuntimeEvent): ChildWorkDelta | undefined {
   if (event.method === 'child-work.updated') return event.delta;
@@ -40,7 +73,7 @@ function reporterOf(delta: ChildWorkDelta): string {
 }
 
 export function foldTranscriptChildren(
-  events: readonly { event: CanonicalRuntimeEvent }[] | undefined,
+  events: TranscriptEvents | undefined,
 ): TranscriptChildren {
   // Only these events can produce a child delta. Most transcript windows
   // need no per-turn offsets or tool anchors at all.
@@ -219,7 +252,7 @@ export function foldTranscriptChildren(
 export function projectTranscriptChildRows(
   rows: readonly TranscriptRow[],
   children: TranscriptChildren,
-  events: readonly { event: CanonicalRuntimeEvent }[] | undefined,
+  events: TranscriptEvents | undefined,
 ): readonly ChildTranscriptRow[] {
   if (!children.size) return rows;
   const pending = [...children.entries()].filter(

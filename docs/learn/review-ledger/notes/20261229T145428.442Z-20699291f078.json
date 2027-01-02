@@ -1,0 +1,25 @@
+{
+  "revision": "1a300359cccdbdb8ab78288425e6c54981d5ac3b",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Compared the landing and source scan sections with the testing guide. The new Windows alert does not change the distinction between source verification and complete landing proof.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the Windows subscription and the workflow test against advisory and CodeQL reporting. Their triggers, failure reporting and recovery conditions are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/main-health.yml",".github/workflows/nightly.yml","scripts/__tests__/scheduled-failure-reporting.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the iOS main push classifier and Mac allocation retries. These apply to verification builds. The Nightly test gate, signing, staging and publication workflows are unchanged.","inputs":["docs/guides/nightly.md",".github/workflows/nightly-native-cohort.yml",".github/workflows/nightly.yml",".github/workflows/portable-nightly-publish.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/portable-nightly-publish-workflow.test.ts","scripts/lib/publish-nightly-desktop.mjs",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the workflow inventory, landing evidence and response to a red main against main-health, the workflow contracts, source publisher and governance checks. The Windows test covers opening the tracker and keeping it open on a skipped floor. The resource manifest assigns both new child-process test files to the process-heavy group.","inputs":["docs/guides/testing.md",".github/workflows/main-health.yml","scripts/__tests__/ci-workflow-contract.test.ts","scripts/__tests__/scheduled-failure-reporting.test.ts","scripts/vitest-resource-manifest.mjs","scripts/ci-workflow-governance.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"The landing checks and Windows tracker do not alter the combined preview journey or busy server scenario used for daily qualification.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Verified that the two new process-spawning suites are registered as process-heavy. The guide still describes the same slot and fixture policy.","inputs":["scripts/AGENTS.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The script index covers the landing helpers. The process-heavy classification and the Windows alert leave the test directory and verification guide references accurate.","inputs":["scripts/README.md",".github/workflows/nightly.yml","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the testing guide changes against the server guidance. The request-level fixture and measurement rules remain unchanged.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The testing guide changes leave journey profiling, combined preview checks and Gallery measurements unchanged.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The added landing checks and Windows reporting do not change the fixture, cleanup or test-effectiveness routes.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

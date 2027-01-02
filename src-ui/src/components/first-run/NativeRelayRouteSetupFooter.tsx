@@ -26,6 +26,7 @@ export default function NativeRelayRouteSetupFooter() {
         <LazyBoundary
           load={loadNativeRelayRouteProfiles}
           componentProps={{}}
+          surface={{ id: 'broker-routes', label: 'broker routes' }}
           pending={null}
         />
       ) : null}

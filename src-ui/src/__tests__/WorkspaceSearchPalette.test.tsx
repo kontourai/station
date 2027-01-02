@@ -877,6 +877,73 @@ test('a disabled global find option cannot run by click or Enter', async () => {
   expect(runCommand).not.toHaveBeenCalled();
 });
 
+test('search finds a recorded branch and pages to file history without repeating a continued chat', async () => {
+  const recorded = {
+    id: 'durable',
+    source: 'runtime',
+    title: 'Release prep',
+    agentSlug: 'writer',
+    observedWorkspace: { branch: 'fix/cobalt' },
+    updatedAt: '2026-12-02',
+  };
+  let attempts = 0;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/api/search')
+      return reply({ ...search(), results: [] });
+    if (url.pathname !== '/api/conversations') throw new Error(url.pathname);
+    if (url.searchParams.get('source') === 'runtime')
+      return reply({
+        items: [recorded],
+        hasMore: false,
+        fileHistoryAvailable: true,
+      });
+    if (
+      url.searchParams.get('source') === 'store' &&
+      url.searchParams.get('excludeRuntime') === 'true'
+    ) {
+      if (attempts++ === 0) return reply({}, 503);
+      return reply({
+        items: [
+          {
+            id: 'durable',
+            source: 'store',
+            title: 'Cobalt stale file',
+            updatedAt: '2026-12-01',
+          },
+          {
+            id: 'saved',
+            source: 'store',
+            title: 'Cobalt draft',
+            updatedAt: '2026-11-28',
+          },
+        ],
+        hasMore: false,
+      });
+    }
+    return reply({ items: [], hasMore: true });
+  });
+  mount(undefined, undefined, findShell);
+  expect(
+    await screen.findByRole('option', { name: /Release prep/ }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('option', { name: /Release prep/ }).textContent,
+  ).toContain('fix/cobalt');
+  fireEvent.click(screen.getByRole('button', { name: 'Load more chats' }));
+  const retry = await screen.findByRole('button', { name: 'Retry chats' });
+  expect(screen.getByRole('option', { name: /Release prep/ })).toBeTruthy();
+  fireEvent.click(retry);
+  expect(
+    await screen.findByRole('option', { name: /Cobalt draft/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole('option', { name: /Release prep/ })).toBeTruthy();
+  expect(
+    screen.queryByRole('option', { name: /Cobalt stale file/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Load more chats' })).toBeNull();
+});
+
 test('older chats remain visible while the next inventory page loads in All and after clearing the Chats filter', async () => {
   const chat = (index: number) => ({
     id: String(index),
@@ -1025,6 +1092,86 @@ test.each([
       developerToolsEnabled: false,
       experimentalLinkedPullRequestsEnabled: false,
     });
+  },
+);
+
+test.each([
+  [['gitlab', 'gitlab'], 'Linked merge requests'],
+  [['github', 'github'], 'Linked pull requests'],
+  [['github', 'gitlab'], 'Linked pull and merge requests'],
+  [['gitlab'], 'Linked merge request'],
+  [['github'], 'Linked pull request'],
+  // A Station from before the opt-in names no forge: the generic label.
+  [[null, null], 'Linked pull requests'],
+] as const)(
+  'Linked pull requests preview: results linking %j are headed %s (#4834)',
+  async (providers, heading) => {
+    deviceSettingsStore.merge({
+      developerToolsEnabled: true,
+      experimentalLinkedPullRequestsEnabled: true,
+    });
+    const hits = providers.map((provider, index) => {
+      const scope = { projectId: 'alpha', sessionId: `session-${index}` };
+      return {
+        ...result(),
+        id: `linked-${index}`,
+        key: `qualified-linked-${index}`,
+        providerId: 'station.linked-pull-requests',
+        kind: 'session',
+        title: `Linked chat ${index}`,
+        snippet: `${provider === 'github' ? '#' : '!'}5593 Cobalt pins`,
+        scope,
+        matchedFields: ['label'],
+        ...(provider ? { provider } : {}),
+        openIntent: {
+          kind: 'station-resource',
+          resourceKind: 'session',
+          resourceId: `linked-${index}`,
+          scope,
+        },
+      };
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = new URL(String(input));
+        const path = url.pathname;
+        if (path === '/api/conversations')
+          return reply({ items: [], hasMore: false });
+        if (path === '/api/tasks') return reply([]);
+        return reply({
+          ...search(),
+          state: 'complete',
+          results: hits,
+          sources: [
+            {
+              providerId: 'station.linked-pull-requests',
+              owner: hits[0]!.owner,
+              state: 'available',
+            },
+          ],
+        });
+      }),
+    );
+    try {
+      mount(undefined, undefined, findShell);
+      fireEvent.change(screen.getByRole('combobox', { name: 'Search' }), {
+        target: { value: '5593' },
+      });
+      const rows = await screen.findAllByRole('option', {
+        name: /^Linked chat/,
+      });
+      expect(rows).toHaveLength(providers.length);
+      for (const row of rows)
+        expect(row.querySelector('.global-find__context')?.textContent).toBe(
+          ` ${heading}`,
+        );
+    } finally {
+      deviceSettingsStore.merge({
+        developerToolsEnabled: false,
+        experimentalLinkedPullRequestsEnabled: false,
+      });
+    }
   },
 );
 

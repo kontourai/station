@@ -1,0 +1,7 @@
+{
+  "revision": "01616910f3cf502690f77da7de79e32d474226e0",
+
+  "notes": [
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Checked the links and statements that defer to the usage telemetry reference. Only the additional destination label changed there; consent, monthly code and destination separation are unchanged.","inputs":["docs/design/opt-in-installation-analytics.md","docs/reference/usage-telemetry.md"]}
+  ]
+}

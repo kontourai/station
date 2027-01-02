@@ -39,7 +39,8 @@ export const STATION_CONTROL_URL = `http://127.0.0.1:${STATION_PORT}/mcp/station
 /** The opening of the first-turn text that names the orchestration tools. */
 export const STATION_INSTRUCTIONS_OPEN = '<station_instructions>';
 
-const OWNER = 'human:test:owner';
+/** The person whose own chat a test starts: the Station's owner. */
+export const PERSON_CHAT_OWNER = 'human:test:owner';
 const OPERATOR: ClientOrigin = {
   version: 1,
   actor: { kind: 'operator' },
@@ -162,7 +163,10 @@ export function stationDefaultToolsWorld(
         : {}),
     }),
   } as never);
-  const context = { userId: OWNER, clientOrigin: OPERATOR } as never;
+  const context = {
+    userId: PERSON_CHAT_OWNER,
+    clientOrigin: OPERATOR,
+  } as never;
   const events = (threadId: string) =>
     store
       .listEvents(threadId)
@@ -189,6 +193,8 @@ export function stationDefaultToolsWorld(
               agentSlug: 'engine-agent',
               conversationId: threadId,
               environmentId: 'station',
+              // The `/chat` start records whose chat it is.
+              userId: PERSON_CHAT_OWNER,
               ...metadata,
             },
           },

@@ -1,4 +1,6 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { openProjectForFirstTime } from './helpers/open-project';
 import {
   enableChatWorkspacePreview,
   fulfillStationShellRead,
@@ -140,6 +142,13 @@ async function seedProjectRoutes(page: Page) {
           },
         }),
       );
+      return;
+    }
+
+    // The rest of the health check: without it the Station counts as offline,
+    // and on a phone the header then gives the page's name up for that word.
+    if (path === '/api/system/identity') {
+      await route.fulfill(json({ bootId: 'project-lifecycle-fixture' }));
       return;
     }
 
@@ -401,7 +410,16 @@ async function seedProjectRoutes(page: Page) {
       return;
     }
 
-    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+    // Home reads a rollup with rows and coverage before opening New Project.
+    if (path === '/api/analytics/usage-rollup')
+      return rejectUnexpectedFixtureRequest(route);
+
+    // Without the list of extensions Station warns for nine seconds, over the
+    // buttons of the page's heading.
+    if (
+      ['/api/attention', '/api/plugins'].includes(path) &&
+      (await fulfillStationShellRead(route))
+    )
       return;
     await route.fulfill(json({ success: true, data: [] }));
   });
@@ -414,8 +432,8 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
-  await page.goto('/projects/demo');
   const tabs = page.getByRole('tablist', { name: 'Demo Project views' });
+  await openProjectForFirstTime('/projects/demo', tabs);
   const files = tabs.getByRole('tab', { name: 'Files' });
   await expect(files).toBeVisible();
   expect((await files.boundingBox())?.height).toBeGreaterThanOrEqual(
@@ -484,7 +502,7 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
     await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
   });
 
-  await test.step('Missing Overview and Settings show the same access error', async () => {
+  await test.step('Missing Overview and Settings say so and lead home', async () => {
     for (const path of [
       '/projects/unknown-fixture',
       '/projects/unknown-fixture/settings',
@@ -493,21 +511,32 @@ test('project tabs remain reachable at 390px and open canonical Files and Settin
       await expect(
         page
           .getByRole('alert')
-          .getByText('This Project is unavailable or your access has changed.'),
+          .getByText(
+            'It was deleted, or you don’t have access to it on this device.',
+          ),
       ).toBeVisible();
       await expect(
-        page.getByRole('button', { name: 'Retry', exact: true }),
+        page.getByRole('button', { name: 'Go home', exact: true }),
       ).toBeVisible();
     }
   });
 });
+
+// The Workspace title appears while the section is still loading. Folder is
+// the first heading inside the loaded editor, on both phone and desktop.
+function openWorkspaceSettings(page: Page) {
+  return openProjectForFirstTime(
+    '/projects/demo/settings?section=workspace',
+    page.getByRole('heading', { name: 'Folder', exact: true }),
+  );
+}
 
 test('Project workspace path suggestions dismiss before leaving settings on a phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seedProjectRoutes(page);
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
 
   const directory = page.getByRole('textbox', {
     name: 'Folder',
@@ -672,6 +701,13 @@ test.describe('Project lifecycle', () => {
     await expect(
       page.getByRole('heading', { name: 'Git Project is ready' }),
     ).toBeVisible();
+    // The next thing to do is write, so the message box is ready to type in.
+    const message = page.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await expect(message).toBeFocused();
+    await page.keyboard.type('Plan the release');
+    await expect(message).toHaveValue('Plan the release');
     await expect(
       page.getByText('Project created', { exact: true }),
     ).toHaveCount(0);
@@ -687,13 +723,18 @@ test.describe('Project lifecycle', () => {
   test('project settings guards unsaved navigation and surfaces failed saves', async ({
     page,
   }) => {
-    await page.goto('/projects/demo/edit?section=basic-info');
+    const navigation = page.getByRole('navigation', {
+      name: 'Project settings sections',
+    });
+    await openProjectForFirstTime(
+      '/projects/demo/edit?section=basic-info',
+      navigation,
+    );
     await expect(page).toHaveURL(
       /\/projects\/demo\/settings\?section=general$/,
     );
 
-    await page
-      .getByRole('navigation', { name: 'Project settings sections' })
+    await navigation
       .getByRole('link', { name: 'General', exact: true })
       .click();
     const nameInput = page.getByRole('textbox', {
@@ -746,7 +787,10 @@ test('phone Views keeps the switch tappable and opens reorder and remove actions
       }),
     );
   });
-  await page.goto('/projects/demo/settings?section=views');
+  await openProjectForFirstTime(
+    '/projects/demo/settings?section=views',
+    page.getByRole('heading', { name: 'Views', exact: true }),
+  );
   const notes = page.getByRole('switch', { name: 'Show Notes as a tab' });
   await expect(notes).toBeChecked();
   await expect(page.getByRole('button', { name: 'Move Notes' })).toHaveCount(0);
@@ -791,7 +835,7 @@ test('Workspace shows the folder, Browse and the checked Git branch and remote',
       json({ success: true, data: { isRepo: true, branch: 'main' } }),
     ),
   );
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
   await expect(page.getByRole('textbox', { name: 'Folder' })).toHaveValue(
     '/tmp/demo',
   );
@@ -811,7 +855,7 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
     kind: 'saved',
     id: 'fixture-computer',
   };
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
   await expect(page.getByRole('heading', { name: 'Computer' })).toBeVisible();
   const computer = page.getByRole('combobox', { name: 'Runs on' });
   await expect(computer).toHaveValue('fixture-computer');
@@ -826,6 +870,17 @@ test('Workspace Runs on saves the chosen computer with the project draft', async
   expect(state.projects[0].defaultEnvironment).toEqual({ kind: 'current' });
 });
 
+/**
+ * Presses a tile where its words are. Its radio covers them, so the press lands
+ * on the radio, and `click()` on the words would refuse that.
+ */
+async function pressWords(words: Locator) {
+  await words.scrollIntoViewIfNeeded();
+  const box = await words.boundingBox();
+  if (!box) throw new Error('The words are not on screen');
+  await words.page().mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 test('Workspace resolves the Station mode and disables worktrees for a non-Git folder', async ({
   page,
 }) => {
@@ -834,10 +889,11 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
   await page.route('**/api/coding/git/status?**', (route) =>
     route.fulfill(json({ success: true, data: { isRepo: false } })),
   );
-  await page.goto('/projects/demo/settings?section=workspace');
+  await openWorkspaceSettings(page);
   const modes = page.getByRole('radiogroup', {
     name: 'How chats use the folder',
   });
+  await expect(modes).toBeVisible();
   await expect(modes.getByRole('radio')).toHaveCount(3);
   await expect(
     modes.getByRole('radio', { name: 'Station default (the folder)' }),
@@ -846,21 +902,147 @@ test('Workspace resolves the Station mode and disables worktrees for a non-Git f
     modes.getByRole('radio', { name: 'Work in the folder' }),
   ).toBeEnabled();
   await expect(
-    modes.getByRole('radio', { name: 'A Git worktree per chat' }),
+    modes.getByRole('radio', { name: 'A separate copy per chat' }),
   ).toBeDisabled();
   await expect(
-    modes.getByText('Worktrees need a Git repository'),
+    modes.getByText('Separate copies need a Git repository.'),
   ).toBeVisible();
   const shared = modes.getByText('Work in the folder', { exact: true });
   const target = await shared.locator('xpath=ancestor::label').boundingBox();
   expect(target?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-  await shared.click();
+  await pressWords(shared);
   await expect(
     modes.getByRole('radio', { name: 'Work in the folder' }),
   ).toBeChecked();
 });
 
+async function openWithExtensionWarning(page: Page, section: string) {
+  const fixture = await seedProjectRoutes(page);
+  fixture.layouts.demo = [
+    { id: 'notes', slug: 'notes', name: 'Notes', type: 'custom' },
+  ];
+  await page.route('**/api/plugins', (route) =>
+    route.fulfill(
+      json({ success: false, error: 'Inventory unavailable' }, 404),
+    ),
+  );
+  await page.goto(`/projects/demo/settings?section=${section}`);
+  return page.getByTestId('toast-card').filter({
+    hasText: "Couldn't load extensions.",
+  });
+}
+
+test('an extension warning leaves Project workspace keyboard focus visible at 320px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const warning = await openWithExtensionWarning(page, 'workspace');
+  const change = page.getByRole('radio', { name: 'Work in the folder' });
+  await change.click();
+  await expect(change).toBeChecked();
+  const folder = page.getByLabel('Folder', { exact: true });
+  const browse = page.getByRole('button', { name: 'Browse', exact: true });
+  await warning.getByRole('button', { name: 'Open Apps' }).hover();
+
+  for (const backwards of [true, false]) {
+    const start = backwards
+      ? page.getByRole('combobox', { name: 'Runs on' })
+      : page.getByRole('link', { name: /^‹?\s*Settings$/ });
+    await start.focus();
+    // Scroll the row behind the paused warning before entering it by keyboard.
+    const card = await warning.boundingBox();
+    if (!card) throw new Error('Missing extension warning');
+    await browse.evaluate(
+      (button, center) => {
+        const row = button.getBoundingClientRect();
+        const pane = button.closest('.project-settings__scroll');
+        if (!pane) throw new Error('Missing settings scroll area');
+        pane.scrollTop += row.top + row.height / 2 - center;
+      },
+      card.y + card.height / 2,
+    );
+    expect(
+      await browse.evaluate((button) => {
+        const row = button.getBoundingClientRect();
+        return (
+          document
+            .elementFromPoint(row.x + row.width / 2, row.y + row.height / 2)
+            ?.closest('.toast-card') != null
+        );
+      }),
+    ).toBe(true);
+
+    for (const control of backwards ? [browse, folder] : [folder, browse]) {
+      await page.keyboard.press(backwards ? 'Shift+Tab' : 'Tab');
+      await expect(control).toBeFocused();
+      await expect(control).toBeInViewport({ ratio: 1 });
+      const box = await control.boundingBox();
+      if (!box) throw new Error('Missing focused folder control');
+      expect(box.y).toBeGreaterThanOrEqual(card.y + card.height + 4);
+    }
+  }
+  await warning.getByRole('button', { name: 'Dismiss notification' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(folder).toHaveValue('/tmp/demo');
+  await page.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(change).not.toBeChecked();
+});
+
 for (const width of [390, 1440]) {
+  for (const section of ['views', 'workspace']) {
+    test(`an extension warning leaves Project ${section} draft actions usable at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const warning = await openWithExtensionWarning(page, section);
+      const views = section === 'views';
+      const change = views
+        ? page.getByRole('switch', { name: 'Show Notes as a tab' })
+        : page.getByRole('radio', { name: 'Work in the folder' });
+      await expect(change).toBeChecked({ checked: views });
+      await change.click();
+      await expect(change).toBeChecked({ checked: !views });
+
+      const open = warning.getByRole('button', { name: 'Open Apps' });
+      const discard = page.getByRole('button', {
+        name: 'Discard',
+        exact: true,
+      });
+      const save = page.getByRole('button', { name: 'Save', exact: true });
+      // Hover keeps the toast up while we check for blocked buttons.
+      await open.hover();
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      const controls = [discard, save];
+      // Workspace scrolls the link out of view to reach the folder option.
+      if (views && width === 390)
+        controls.push(page.getByRole('link', { name: /^‹?\s*Settings$/ }));
+      for (const control of controls) {
+        await expect(control).toBeInViewport({ ratio: 1 });
+        const [card, action] = await Promise.all([
+          warning.boundingBox(),
+          control.boundingBox(),
+        ]);
+        if (!card || !action)
+          throw new Error('Missing warning or settings control');
+        expect(
+          card.x >= action.x + action.width ||
+            card.x + card.width <= action.x ||
+            card.y >= action.y + action.height ||
+            card.y + card.height <= action.y,
+          `${await control.textContent()} must be clear of the extension warning`,
+        ).toBe(true);
+      }
+
+      await discard.click();
+      await expect(change).toBeChecked({ checked: views });
+      await change.click();
+      await save.click();
+      await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+      await open.click();
+      await expect(page).toHaveURL(/\/apps\/discover/);
+    });
+  }
+
   test(`project settings and Files controls fit at ${width}px`, async ({
     page,
   }) => {
@@ -871,10 +1053,10 @@ for (const width of [390, 1440]) {
       { id: 'notes', slug: 'notes', name: 'Notes', type: 'custom' },
     ];
 
-    await page.goto('/projects/demo/settings');
     const navigation = page.getByRole('navigation', {
       name: 'Project settings sections',
     });
+    await openProjectForFirstTime('/projects/demo/settings', navigation);
     if (phone) {
       const general = navigation.getByRole('link', {
         name: 'General Demo Project',
@@ -948,7 +1130,7 @@ for (const width of [390, 1440]) {
       (await folderOption.locator('xpath=ancestor::label').boundingBox())
         ?.height,
     ).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
-    await folderOption.click();
+    await pressWords(folderOption);
     await expect(
       workspace.getByRole('radio', { name: 'Work in the folder' }),
     ).toBeChecked();

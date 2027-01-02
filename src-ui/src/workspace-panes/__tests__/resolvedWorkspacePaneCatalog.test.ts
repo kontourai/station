@@ -149,6 +149,85 @@ describe('resolveWorkspacePaneCatalogPresentation', () => {
       rendererGate: 'remote-isolation',
     });
   });
+  test('says that an app was turned off, and nothing about a pane of no app', () => {
+    const { provenance: _, ...withoutOrigin } = descriptor('preview');
+    const plugin = {
+      ...descriptor('review'),
+      id: 'plugin:review:pane',
+      renderer: { kind: 'plugin-component', name: 'review' },
+      provenance: { origin: 'plugin', pluginId: 'review' },
+    } as unknown as WorkspacePaneDescriptor;
+    const before = pluginRegistry.turnOff;
+    pluginRegistry.turnOff = {
+      isOff: (name: string) => name === 'review',
+    } as unknown as typeof before;
+    try {
+      const { entries } = resolveWorkspacePaneCatalogPresentation(
+        {
+          descriptors: [withoutOrigin, plugin],
+          instances: [],
+          availability: [],
+        } as any,
+        profile,
+        undefined,
+        true,
+        false,
+      );
+      expect(
+        entries.map(({ rendererGate, app }) => [rendererGate, app]),
+      ).toEqual([
+        [undefined, undefined],
+        ['app-off', 'review'],
+      ]);
+    } finally {
+      pluginRegistry.turnOff = before;
+    }
+  });
+  test('names the layout of a pane only when it can be turned on and off', () => {
+    const pane = (id: string) =>
+      ({
+        id,
+        name: id,
+        renderer: { kind: 'plugin-component', name: id },
+        placement: { supportedRegions: ['main'] },
+        modes: [{ id: 'default' }],
+        provenance: { origin: 'plugin', pluginId: 'review' },
+        lifecycle: { stage: 'stable' },
+      }) as unknown as WorkspacePaneDescriptor;
+    const instance = (descriptorId: string, contributionId: string) => ({
+      version: '1.0',
+      descriptorId,
+      instanceId: `${descriptorId}:one`,
+      stateKey: `${descriptorId}:one`,
+      boundContext: { projectId: 'demo', contribution: { id: contributionId } },
+    });
+    const snapshot = {
+      projectId: 'demo',
+      descriptors: [pane('from-layout'), pane('declared')],
+      instances: [
+        instance('from-layout', 'plugin:review:notes'),
+        instance('declared', 'plugin:review:pane-0123456789ab'),
+      ],
+      contributions: [{ id: 'plugin:review:notes', name: 'Review notes' }],
+      availability: [],
+    };
+    const names = (value: object) =>
+      Object.fromEntries(
+        resolveWorkspacePaneCatalogPresentation(
+          value as any,
+          profile,
+        ).entries.map((entry) => [entry.descriptor.id, entry.layout?.name]),
+      );
+    expect(names(snapshot)).toEqual({
+      'from-layout': 'Review notes',
+      declared: undefined,
+    });
+    // An older server lists no contributions.
+    expect(names({ ...snapshot, contributions: undefined })).toEqual({
+      'from-layout': undefined,
+      declared: undefined,
+    });
+  });
   test('a remote-isolation gate never reaches mcp-tool-ui or standard-data renderers', () => {
     // "Not in the builtin registry" is not "plugin-provided": these two kinds
     // are also absent from it, and enabling remote extensions repairs neither
@@ -701,6 +780,41 @@ describe('direct plugin Pane occurrences (station#3543)', () => {
         rendererResolution: 'pending',
       });
     });
+
+    test.each([true, false])(
+      'says that its app is turned off, while the list is read (%s) and after',
+      (pending) => {
+        const isOff = vi.fn((name: string) => name === 'review');
+        const { turnOff } = pluginRegistry;
+        pluginRegistry.turnOff = { isOff } as any;
+        try {
+          const [entry] = resolveWorkspacePaneCatalogPresentation(
+            snapshot([plugin]),
+            profile,
+            undefined,
+            true,
+            false,
+            null,
+            pending,
+          ).entries;
+          expect(
+            presentWorkspacePaneAvailability(
+              entry!.availability,
+              entry!.rendererGate,
+              entry!.rendererResolution,
+              entry!.layout,
+              entry!.app,
+            ),
+          ).toMatchObject({
+            stateLabel: 'Turned off',
+            reasonLabel: 'The operator of this Station can turn it on.',
+            turnedOff: { app: 'review' },
+          });
+        } finally {
+          pluginRegistry.turnOff = turnOff;
+        }
+      },
+    );
 
     test('claims nothing pending once those facts have settled', () => {
       const result = resolveWorkspacePaneCatalogPresentation(

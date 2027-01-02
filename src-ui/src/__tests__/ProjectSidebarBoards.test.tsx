@@ -18,7 +18,11 @@
  * as list changes rather than only as calls — and the mutation payloads are
  * recorded, because the payload is what the server acts on.
  */
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+} from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -29,7 +33,6 @@ import {
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { nextBoardSlug } from '../app-shell/board-slug';
 
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
@@ -88,7 +91,7 @@ const {
   /** Whether the panel believes it is on a phone. */
   viewport: { isMobile: false },
   /** Whether the next delete is refused; see the delete mock below. */
-  deleteOutcome: { rejects: false },
+  deleteOutcome: { rejects: false, status: 500 },
   readState: {
     status: 'success',
     refetch: vi.fn(),
@@ -338,10 +341,19 @@ vi.mock('@kontourai/station-sdk', () => {
       return {
         mutate: remove,
         // #4688: the row menu's delete is deferred behind Undo and awaits it.
-        mutateAsync: async (slug: string) => {
+        mutateAsync: async ({ layoutSlug: slug }: { layoutSlug: string }) => {
           if (deleteOutcome.rejects) {
             calls.remove.push(slug);
-            throw new Error('Board storage is unavailable');
+            throw Object.assign(
+              new Error(
+                deleteOutcome.status === 404
+                  ? 'Board not found'
+                  : 'Board storage is unavailable',
+              ),
+              {
+                status: deleteOutcome.status,
+              },
+            );
           }
           remove(slug);
         },
@@ -368,16 +380,13 @@ vi.mock('@kontourai/station-sdk', () => {
 });
 
 import * as React from 'react';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { ProjectSidebar } from '../components/project-sidebar/ProjectSidebar';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
 import { resetUndoableActionsForTest } from '../components/undo/undoable-actions';
-import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { KeyboardShortcutsProvider } from '../contexts/KeyboardShortcutsContext';
 import { toastStore } from '../contexts/ToastContext';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { DEFAULT_DEVICE_REGION_ARRANGEMENT } from '../regions/region-model';
-import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 reactApi.current = React;
 regionModel.value = {
@@ -451,6 +460,7 @@ beforeEach(() => {
   setViewportWidth(DESKTOP_WIDTH);
   openSurfaceInRegion.mockClear();
   deleteOutcome.rejects = false;
+  deleteOutcome.status = 500;
   resetUndoableActionsForTest();
   toastStore.clear();
   boards.length = 0;
@@ -573,6 +583,32 @@ describe('collapsed Apps navigation', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Daily brief' }));
     expect(navigate).toHaveBeenCalledWith('/boards/daily');
   });
+
+  test('a failed Apps read in the rail is one mark that retries, never words', async () => {
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    readState.status = 'error';
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByText("Couldn't load apps")).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: "Couldn't load apps. Retry" }),
+    );
+    expect(readState.refetch).toHaveBeenCalledOnce();
+  });
+
+  test('a refused Apps read in the rail shows the mark with no Retry', async () => {
+    deviceSettingsStore.set('projectSidebarCollapsed', true);
+    readState.status = 'error';
+    readState.failure = Object.assign(new Error('Forbidden'), {
+      status: 403,
+      stationEnvelope: true,
+    });
+    await renderSidebar(<ProjectSidebar />);
+    expect(
+      screen.getByRole('img', { name: "Couldn't load apps" }),
+    ).toBeTruthy();
+    expect(screen.queryByText("Couldn't load apps")).toBeNull();
+    expect(screen.queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
 });
 
 describe('Apps read recovery', () => {
@@ -598,19 +634,25 @@ describe('Apps read recovery', () => {
 });
 
 describe('Apps offline with nothing held', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    act(() => onlineManager.setOnline(true));
+    vi.restoreAllMocks();
+  });
 
-  test('shows one Offline note: no endless skeleton, no blank section, no action', async () => {
-    readState.status = 'pending';
+  test('without internet, a Station that still answers has its Apps and says nothing of Offline', async () => {
     vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    readState.status = 'success';
     await renderSidebar(<ProjectSidebar />);
-    // The whole sidebar is mounted: Projects and Apps each say it once.
-    const notes = screen
-      .getAllByText('Offline')
-      .map((el) => el.closest('[role="status"]') as HTMLElement);
-    expect(notes).toHaveLength(2);
-    for (const note of notes)
-      expect(within(note).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+    expect(screen.queryByText(/Offline/)).toBeNull();
+  });
+
+  test('says nothing of its own: no endless skeleton, no time, no action', async () => {
+    readState.status = 'pending';
+    onlineManager.setOnline(false);
+    await renderSidebar(<ProjectSidebar />);
+    expect(screen.queryByText(/Offline|As of/)).toBeNull();
     expect(screen.queryByLabelText('Loading apps')).toBeNull();
   });
 
@@ -621,19 +663,18 @@ describe('Apps offline with nothing held', () => {
     expect(row?.classList.contains('empty--glyph')).toBe(true);
   });
 
-  test('offline after a confirmed empty answer says Offline, not the online hint', async () => {
+  test('offline after a confirmed empty answer the online hint goes', async () => {
     readState.status = 'success';
     await renderSidebar(<ProjectSidebar />);
     expect(
       screen.getByText('Apps you add get their own screen here.'),
     ).toBeTruthy();
     cleanup();
-    vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false);
+    onlineManager.setOnline(false);
     await renderSidebar(<ProjectSidebar />);
     expect(
       screen.queryByText('Apps you add get their own screen here.'),
     ).toBeNull();
-    expect(screen.getAllByText('Offline')).toHaveLength(2);
   });
 
   test('held Apps under a refusal keep their rows and offer no Refresh', async () => {
@@ -645,8 +686,6 @@ describe('Apps offline with nothing held', () => {
     });
     await renderSidebar(<ProjectSidebar />);
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
-    // The mock has no answer time, so the note falls back to its own words.
-    expect(screen.getByText("Couldn't refresh")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 
@@ -656,36 +695,6 @@ describe('Apps offline with nothing held', () => {
     await renderSidebar(<ProjectSidebar />);
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     expect(readState.refetch).toHaveBeenCalledOnce();
-  });
-
-  test('clears a hidden Apps warning when the retained list recovers', async () => {
-    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
-    readState.heldFailure = true;
-    const ui = () => (
-      <HiddenWarningsPreviewContext.Provider value>
-        <AuthorityPersistenceContext.Provider
-          value={{
-            status: 'verified',
-            namespace: 'sidebar-apps-warning-test',
-            observation: null,
-          }}
-        >
-          <ProjectSidebar />
-          <HiddenWarnings />
-        </AuthorityPersistenceContext.Provider>
-      </HiddenWarningsPreviewContext.Provider>
-    );
-    const { rerender } = await renderSidebar(ui());
-    const hide = { name: 'Hide until it changes' };
-    const listed = { name: 'Show again: Apps could not be refreshed' };
-    fireEvent.click(screen.getByRole('button', hide));
-    expect(screen.queryByRole('button', hide)).toBeNull();
-    expect(screen.getByRole('button', listed)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
-
-    readState.heldFailure = false;
-    rerender(ui());
-    expect(screen.queryByRole('button', listed)).toBeNull();
   });
 
   test('a refusal that Retry cannot fix shows the failure row with no Retry', async () => {
@@ -718,23 +727,6 @@ describe('Board names and addresses', () => {
     ]);
     expect(calls.create).toEqual([]);
     expect(calls.remove).toEqual([]);
-  });
-
-  test('the slug derivation skips every taken name in order', async () => {
-    expect(nextBoardSlug([])).toBe('untitled-board');
-    expect(nextBoardSlug(['untitled-board'])).toBe('untitled-board-2');
-    expect(nextBoardSlug(['untitled-board', 'untitled-board-2'])).toBe(
-      'untitled-board-3',
-    );
-    // A gap is reused rather than skipped: nothing depends on the number
-    // being monotonic, and the shortest free name is the friendliest URL.
-    expect(nextBoardSlug(['untitled-board', 'untitled-board-3'])).toBe(
-      'untitled-board-2',
-    );
-    // No derived slug may collide with a Board a user could plausibly have
-    // named "New Board", which is why the placeholder is "Untitled" — pinned
-    // here so a future rename of the placeholder has to look at this.
-    expect(nextBoardSlug([]).startsWith('new-board')).toBe(false);
   });
 });
 
@@ -1291,8 +1283,8 @@ describe('promoting a Board from the panel', () => {
     expect(calls.promote).toEqual([]);
     await closeUndoWindow();
 
-    expect(calls.promote).toEqual([
-      { layoutSlug: 'daily', projectSlug: 'other' },
+    expect(calls.promote).toMatchObject([
+      { layoutSlug: 'daily', projectSlug: 'other', keepalive: true },
     ]);
     // A MOVE: the Board is no longer a Board, so the section that listed it
     // is gone. A panel that treated promote as a copy would still show it.
@@ -1310,7 +1302,7 @@ describe('promoting a Board from the panel', () => {
       );
     });
     expect(
-      screen.getByText('Create a project to move this Board into one.'),
+      screen.getByText('Create a project to move this view into one.'),
     ).toBeDefined();
     expect(calls.promote).toEqual([]);
   });
@@ -1512,11 +1504,11 @@ describe('undoing a Board delete or move', () => {
     await renderSidebar(<ProjectSidebar />);
     deleteFromMenu('Daily brief');
     expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
-    expect(notice('Deleted Daily brief')?.actions?.[0]?.label).toBe('Undo');
+    expect(notice('Deleting Daily brief…')?.actions?.[0]?.label).toBe('Undo');
 
     pressUndo();
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
-    expect(notice('Restored Daily brief')).toBeDefined();
+    expect(notice('Kept Daily brief')).toBeDefined();
     await closeUndoWindow();
     expect(calls.remove).toEqual([]);
     expect(boards.map((board) => board.slug)).toEqual(['daily']);
@@ -1543,7 +1535,7 @@ describe('undoing a Board delete or move', () => {
     fireEvent.keyDown(input, { key: 'Enter' });
 
     act(() => {
-      toastStore.runAction(notice('Deleted Daily brief')!.id, 0);
+      toastStore.runAction(notice('Deleting Daily brief…')!.id, 0);
     });
     // No snapshot is written back: both edits stand.
     expect(screen.getByRole('button', { name: 'Morning brief' })).toBeTruthy();
@@ -1594,10 +1586,32 @@ describe('undoing a Board delete or move', () => {
     deleteFromMenu('Daily brief');
     await closeUndoWindow();
     expect(calls.remove).toEqual(['daily']);
-    const failure = notice('Could not delete Daily brief.');
+    const failure = notice('Daily brief was not deleted.');
     expect(failure?.type).toBe('error');
     expect(failure?.metadata?.detail).toBe('Board storage is unavailable');
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
+  });
+
+  test('reloading or closing the page finishes the delete, once', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    expect(calls.remove).toEqual([]);
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(calls.remove).toEqual(['daily']);
+    await closeUndoWindow();
+    expect(calls.remove).toEqual(['daily']);
+  });
+
+  test('a Board that is already gone counts as deleted', async () => {
+    boards.push({ id: boardId('daily'), slug: 'daily', name: 'Daily brief' });
+    deleteOutcome.rejects = true;
+    deleteOutcome.status = 404;
+    await renderSidebar(<ProjectSidebar />);
+    deleteFromMenu('Daily brief');
+    await closeUndoWindow();
+    expect(notice('Daily brief was not deleted.')).toBeUndefined();
+    expect(notice('Deleted Daily brief')).toBeDefined();
   });
 
   test('Undo keeps a moved Board in Apps and nothing is moved', async () => {
@@ -1614,7 +1628,7 @@ describe('undoing a Board delete or move', () => {
       fireEvent.click(screen.getByRole('menuitem', { name: 'Demo' }));
     });
     expect(screen.queryByRole('button', { name: 'Daily brief' })).toBeNull();
-    expect(notice('Moved Daily brief to Demo')).toBeDefined();
+    expect(notice('Moving Daily brief to Demo…')).toBeDefined();
     pressUndo();
     expect(screen.getByRole('button', { name: 'Daily brief' })).toBeTruthy();
     await closeUndoWindow();

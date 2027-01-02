@@ -68,6 +68,15 @@ async function fixture(options: { busy?: () => boolean } = {}) {
     resolveProjectWorkspace: () => workspace,
     ...(options.busy ? { isWorkspaceBusy: options.busy } : {}),
   });
+  const { taskId, worktree } = await addTaskWorktree(graph, home, workspace);
+  return { parent, home, workspace, graph, taskId, worktree };
+}
+
+async function addTaskWorktree(
+  graph: TaskGraphService,
+  home: string,
+  workspace: string,
+) {
   const task = await graph.createTask({
     projectId: 'project-alpha',
     title: 'Work in a worktree',
@@ -84,7 +93,7 @@ async function fixture(options: { busy?: () => boolean } = {}) {
     taskCreatedAt: task.createdAt,
     worktree,
   }));
-  return { parent, home, workspace, graph, taskId: task.id, worktree };
+  return { taskId: task.id, worktree };
 }
 
 function branchExists(repo: string, worktree: WorktreeSessionMetadata) {
@@ -128,7 +137,7 @@ describe('a done Task keeps a worktree that holds work (#4507)', () => {
     expect(branchExists(f.workspace, f.worktree)).toBe(true);
   });
 
-  test('a clean worktree whose commits are pushed is removed with its branch', async () => {
+  test('a clean worktree whose commits are pushed is removed, and its branch stays', async () => {
     const f = await fixture();
     const remote = join(f.parent, 'remote.git');
     git(f.parent, 'init', '--quiet', '--bare', remote);
@@ -137,6 +146,24 @@ describe('a done Task keeps a worktree that holds work (#4507)', () => {
     git(f.worktree.path, 'add', 'feature.txt');
     git(f.worktree.path, 'commit', '--quiet', '-m', 'pushed work');
     git(f.worktree.path, 'push', '--quiet', 'origin', f.worktree.branch);
+
+    await f.graph.updateTaskStatus(f.taskId, 'done');
+
+    await vi.waitFor(
+      () => expect(f.graph.readTaskWorktree(f.taskId)).toBeUndefined(),
+      FINALIZED,
+    );
+    expect(existsSync(f.worktree.path)).toBe(false);
+    // The remote's branch can go or be rewritten without Station hearing of it.
+    expect(branchExists(f.workspace, f.worktree)).toBe(true);
+  });
+
+  test('a branch goes too once its base branch has every commit', async () => {
+    const f = await fixture();
+    writeFileSync(join(f.worktree.path, 'feature.txt'), 'work\n');
+    git(f.worktree.path, 'add', 'feature.txt');
+    git(f.worktree.path, 'commit', '--quiet', '-m', 'merged work');
+    git(f.workspace, 'merge', '--quiet', '--ff-only', f.worktree.branch);
 
     await f.graph.updateTaskStatus(f.taskId, 'done');
 
@@ -173,8 +200,17 @@ describe('a done Task keeps a worktree that holds work (#4507)', () => {
 });
 
 describe('a deferred finalization survives a restart (#4507)', () => {
-  test('the first retry after a restart finishes a finalization deferred before it', async () => {
+  test('restart cleans up the finished Task and spares a Task reopened before removal', async () => {
     const f = await fixture({ busy: () => true });
+    const other = await addTaskWorktree(f.graph, f.home, f.workspace);
+    const path = join(f.home, 'task-graph.json');
+    await f.graph.updateTaskStatus(other.taskId, 'done');
+    await vi.waitFor(
+      async () =>
+        expect(await keptReason(f.graph, other.taskId)).toBe('session-running'),
+      FINALIZED,
+    );
+    const active = readFileSync(path);
     await f.graph.updateTaskStatus(f.taskId, 'done');
     await vi.waitFor(
       async () =>
@@ -187,8 +223,16 @@ describe('a deferred finalization survives a restart (#4507)', () => {
       resolveProjectWorkspace: () => f.workspace,
       isWorkspaceBusy: () => false,
     });
-    await restarted.retryDeferredTaskWorktreeFinalizations();
+    const done = readFileSync(path);
+    const retry = restarted.retryDeferredTaskWorktreeFinalizations();
+    // A writer restores the active Task before the queued finalizer runs.
+    writeFileSync(path, active);
+    await retry;
+    expect(existsSync(f.worktree.path)).toBe(true);
+    expect(existsSync(other.worktree.path)).toBe(false);
 
+    writeFileSync(path, done);
+    await restarted.retryDeferredTaskWorktreeFinalizations();
     await vi.waitFor(
       () => expect(restarted.readTaskWorktree(f.taskId)).toBeUndefined(),
       FINALIZED,
@@ -288,6 +332,28 @@ describe('a Task whose recorded worktree is gone is not stuck (#4507)', () => {
     expect(existsSync(f.worktree.path)).toBe(false);
   });
 
+  test('a branch the main folder has open is not opened again from a linked Project folder', async () => {
+    const f = await fixture();
+    const project = join(f.parent, 'linked-project');
+    git(f.workspace, 'worktree', 'add', '--detach', project);
+    const again = () =>
+      new WorktreeProvisioningService().provisionForTask({
+        repoPath: project,
+        taskId: 'task-from-linked-folder',
+        providerKind: 'codex',
+        isolation: { mode: 'worktree' },
+      });
+    const { metadata } = await again();
+    rmSync(metadata.path, { recursive: true, force: true });
+    git(f.workspace, 'worktree', 'prune');
+    git(f.workspace, 'checkout', metadata.branch);
+
+    await expect(again()).rejects.toMatchObject({
+      refusal: { code: 'task-worktree-branch-in-use' },
+    });
+    expect(existsSync(metadata.path)).toBe(false);
+  });
+
   test('a registration of its branch at another, missing folder is forgotten, with relative worktree paths', async () => {
     const f = await fixture();
     git(f.workspace, 'config', 'worktree.useRelativePaths', 'true');
@@ -307,6 +373,27 @@ describe('a Task whose recorded worktree is gone is not stuck (#4507)', () => {
     expect(again.metadata.path).toBe(f.worktree.path);
     expect(existsSync(f.worktree.path)).toBe(true);
     expect(registeredPaths(f.workspace)).not.toContain(moved);
+  });
+
+  test('provisioning it again keeps a commit that was made on no branch', async () => {
+    const f = await fixture();
+    git(f.worktree.path, 'checkout', '--quiet', '--detach');
+    git(f.worktree.path, 'commit', '--quiet', '--allow-empty', '-m', 'loose');
+    const loose = git(f.worktree.path, 'rev-parse', 'HEAD').trim();
+    git(f.worktree.path, 'checkout', '--quiet', f.worktree.branch);
+    rmSync(f.worktree.path, { recursive: true, force: true });
+
+    await new WorktreeProvisioningService().provisionForTask({
+      repoPath: f.workspace,
+      taskId: f.taskId,
+      providerKind: 'codex',
+      isolation: { mode: 'worktree' },
+      recorded: f.worktree,
+    });
+
+    expect(
+      git(f.workspace, 'rev-parse', `refs/heads/${f.worktree.branch}-1`).trim(),
+    ).toBe(loose);
   });
 
   test('provisioning it again checks its own branch out at the same place', async () => {

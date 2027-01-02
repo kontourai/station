@@ -1,0 +1,25 @@
+{
+  "revision": "45030cd2554e734c9a8a6e8279e604badddff5c8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Settings tells the Privacy page whether the usage status could not be read; pages, links and rows the citing pages describe are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The row says \"Station couldn’t read this\" instead of Off when the status cannot be read; the citing pages do not say otherwise.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"The row says \"Station couldn’t read this\" instead of Off when the status cannot be read; the citing pages do not say otherwise.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The row says \"Station couldn’t read this\" instead of Off when the status cannot be read; the citing pages do not say otherwise.","inputs":["src-ui/src/views/settings/privacy/OwnMonitoringSection.tsx"]}
+  ]
+}

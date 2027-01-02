@@ -1,0 +1,7 @@
+{
+  "revision": "b5280fcad1e3ea55817fc464e1df5d38bde55e86",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Read the passages on the Gallery's workflows and its PR check: they are as described. The cited test now names the reason when a sample is missing, so that its types hold; what it checks is unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-pr-composition.test.ts"]}
+  ]
+}

@@ -26,14 +26,17 @@ import {
 } from '@kontourai/station-contracts/runtime-events';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { unframeAgentMessage } from '@kontourai/station-shared/agent-message-frame';
+import { TURN_INTERRUPTED_MESSAGE } from '@kontourai/station-shared/runtime-event-projection';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
   GateTestAdapter,
 } from '../../../__test-utils__/orchestration-gate-test-harness.js';
+import { testUsesOwnerIds } from '../../../__test-utils__/station-owner.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import type { ProviderInterruptTurnResult } from '../../../providers/adapter-shape.js';
+import { handleCodexNotification } from '../../../providers/adapters/codex-adapter-notifications.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import {
   bindStationControlRequestAuthority,
@@ -71,6 +74,8 @@ import {
 import { createOrchestrationRoutes } from '../orchestration.js';
 
 const OWNER = 'human:local:owner';
+// The parent conversation's person is the Station's owner.
+testUsesOwnerIds(OWNER);
 const ROOT = 'conversation-root';
 const PARENT = 'conversation-parent';
 const CHILD = 'task:child-1';
@@ -163,9 +168,17 @@ function harness(
         : store.readInputlessTurnDisposition(threadId),
     readInvocationTerminal: (threadId, invocationId, turnId) =>
       store.readInvocationTerminal(threadId, invocationId, turnId),
-    turnEvents: (threadId, turnId, methods, limit, invocationId) =>
+    turnEvents: (threadId, turnId, methods, limit, invocationId, window) =>
       store
-        .listTurnEventsByMethods(threadId, turnId, methods, limit, invocationId)
+        .listTurnEventsByMethods(
+          threadId,
+          turnId,
+          methods,
+          limit,
+          invocationId,
+          undefined,
+          window,
+        )
         .map((stored) => ({
           ...(stored.turnId ? { turnId: stored.turnId } : {}),
           method: stored.method,
@@ -563,14 +576,18 @@ describe('delegated task result delivery (#3158)', () => {
     });
     h.service = service;
     services.push(service);
-    await service.dispatch({
-      type: 'startSession',
-      input: {
-        threadId: CHILD,
-        provider: 'claude',
-        metadata: { agentSlug: 'writer' },
+    // A delegated child runs for its parent's owner.
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId: CHILD,
+          provider: 'claude',
+          metadata: { agentSlug: 'writer' },
+        },
       },
-    });
+      { userId: OWNER },
+    );
     service.initialize();
     const publish = (method: string, fields: Record<string, unknown> = {}) => {
       adapter.events.push({
@@ -1586,6 +1603,7 @@ describe('delegated task result delivery (#3158)', () => {
         eventId: 'turn-interrupted-abort:boundary-1',
         turnId: 'child-turn-1',
         recoveryTerminal: true,
+        reason: TURN_INTERRUPTED_MESSAGE,
       });
       emit(h, CHILD, 'session.state-changed', {
         sessionState: 'needs_input',
@@ -1598,7 +1616,7 @@ describe('delegated task result delivery (#3158)', () => {
       expect(h.starts).toHaveLength(1);
       expect(h.starts[0]!.parentConversationId).toBe(PARENT);
       expect(h.starts[0]!.text).toContain(
-        'was interrupted when Station restarted, before it finished',
+        'was interrupted. Station restarted while this was running.',
       );
       // Its text cannot be attributed to this run, so none is quoted.
       expect(h.starts[0]!.text).not.toContain('half done');
@@ -2589,11 +2607,11 @@ describe('delegated task result delivery (#3158)', () => {
   });
 
   // Fix round 2, P3-4: the output read is bounded and says so.
-  test('a turn streamed in more chunks than the bound is quoted up to it, with a clip line', async () => {
+  test('a turn streamed in more chunks than the bound is quoted from its end, with a clip line', async () => {
     const h = setup();
     await routes(h, PARENT, () => 'running').delegate();
     emit(h, CHILD, 'turn.started', { turnId: 'child-turn-1' });
-    for (let index = 0; index < 2_001; index += 1)
+    for (let index = 0; index <= 2_010; index += 1)
       h.store.appendEvent({
         eventId: `chunk-${index}`,
         provider: 'claude',
@@ -2602,7 +2620,7 @@ describe('delegated task result delivery (#3158)', () => {
         itemId: 'streamed',
         createdAt: new Date(Date.UTC(2026, 9, 12, 1)).toISOString(),
         method: 'content.text-delta',
-        delta: 'x',
+        delta: index === 0 ? 'first' : index === 2_010 ? 'end' : 'x',
       } as unknown as CanonicalRuntimeEvent);
     emit(h, CHILD, 'turn.completed', { turnId: 'child-turn-1' });
     await h.delivery.idle();
@@ -2614,10 +2632,115 @@ describe('delegated task result delivery (#3158)', () => {
     const inner = unframeAgentMessage(h.starts[0]!.text);
     if (inner === undefined) throw new Error('Verified child frame missing');
     const lines = inner.split('\n');
-    expect(lines[1]).toBe(`> ${'x'.repeat(2_000)}`);
+    expect(lines[1]).toBe(`> ${'x'.repeat(1_999)}end`);
     expect(lines[2]).toBe(
-      "[Station: output clipped at 2000 streamed chunks; the rest is in the task's Session.]",
+      "[Station: omitted text before the last 2000 streamed chunks; read the task's Session for the rest.]",
     );
+  });
+
+  // #6856: the terminal events below are what the real Codex adapter
+  // publishes for these notifications, so how it joins messages and the text
+  // the parent is started with are proven together.
+  function runCodexChildTurn(h: Harness, messages: readonly string[]): void {
+    const turnId = 'codex-turn';
+    emit(h, CHILD, 'turn.started', { turnId, prompt: 'do the work' });
+    const record = {
+      externalThreadId: CHILD,
+      codexThreadId: 'codex-thread',
+      session: { status: 'running' },
+      activeTurnId: turnId,
+      turnOutput: new Map([[turnId, '']]),
+      turnInvocationIds: new Map(),
+      toolItems: new Map(),
+      toolOutputs: new Map(),
+    } as unknown as Parameters<typeof handleCodexNotification>[0]['record'];
+    const notify = (method: string, params: unknown) =>
+      handleCodexNotification({
+        record,
+        notification: { method, params },
+        nowIso: () => new Date(Date.UTC(2026, 9, 12, 1)).toISOString(),
+        publish: ({ method, eventId: _id, threadId: _thread, ...fields }) =>
+          emit(h, CHILD, method, fields),
+      });
+    messages.forEach((delta, index) =>
+      notify('item/agentMessage/delta', {
+        turnId,
+        itemId: `msg-${index}`,
+        delta,
+      }),
+    );
+    notify('turn/completed', { turn: { id: turnId, status: 'completed' } });
+  }
+
+  async function deliveredText(run: (h: Harness) => void): Promise<string> {
+    const h = setup();
+    await routes(h, PARENT, () => 'running').delegate();
+    run(h);
+    await h.delivery.idle();
+    expect(h.starts).toHaveLength(1);
+    const inner = unframeAgentMessage(h.starts[0]!.text);
+    if (inner === undefined) throw new Error('Verified child frame missing');
+    return inner;
+  }
+
+  test('a Codex child with long progress notes still delivers its conclusion', async () => {
+    const notes = 'progress '.repeat(1_200);
+    const text = await deliveredText((h) =>
+      runCodexChildTurn(h, [notes, 'Verdict: ship it.']),
+    );
+    const full = `${notes}\n\nVerdict: ship it.`;
+    const lines = text.split('\n');
+    expect(lines.at(-2)).toBe('> Verdict: ship it.');
+    expect(lines.at(-1)).toBe(
+      `[Station: omitted the first ${full.length - 8_000} characters of this output; read the task's Session for the rest.]`,
+    );
+  });
+
+  test('a Codex report followed by a short sign-off is delivered whole', async () => {
+    const text = await deliveredText((h) =>
+      runCodexChildTurn(h, ['Report: two defects found.', 'Done.']),
+    );
+    expect(text.split('\n').slice(1)).toEqual([
+      '> Report: two defects found.',
+      '>',
+      '> Done.',
+    ]);
+  });
+
+  test('an engine that reports one final message is quoted whole, with no notice', async () => {
+    const text = await deliveredText((h) => {
+      emit(h, CHILD, 'turn.started', { turnId: 't', prompt: 'work' });
+      emit(h, CHILD, 'turn.completed', {
+        turnId: 't',
+        outputText: 'All done.\n\nShip it.',
+      });
+    });
+    expect(text.split('\n').slice(1)).toEqual([
+      '> All done.',
+      '>',
+      '> Ship it.',
+    ]);
+  });
+
+  test('a settlement read from another Station keeps the end and its omissions', async () => {
+    const child = setup();
+    runCodexChildTurn(child, ['notes', `START${'y'.repeat(8_000)}END`]);
+    const wire = JSON.parse(
+      JSON.stringify({
+        resultSettlement: child.delivery.readChildSettlement(CHILD),
+      }),
+    );
+    expect(readRemoteDelegatedSettlement(wire)).toMatchObject({
+      output: `${'y'.repeat(7_997)}END`,
+      outputIncomplete: true,
+      // 'notes', the separator, then what was cut from the long message.
+      outputOmitted: { leadingCharacters: 15 },
+    });
+    // An older Station says only that it clipped.
+    const { outputOmitted: _omitted, ...older } = wire.resultSettlement;
+    const parsed = readRemoteDelegatedSettlement({ resultSettlement: older });
+    expect(parsed).toMatchObject({ outputIncomplete: true });
+    expect(parsed).not.toHaveProperty('outputOmitted');
   });
 
   // Fix round 6, P2: the interrupt's cancel follows what the orchestration
@@ -2644,10 +2767,14 @@ describe('delegated task result delivery (#3158)', () => {
       logger: { debug: vi.fn(), warn: vi.fn() },
     });
     services.push(service);
-    await service.dispatch({
-      type: 'startSession',
-      input: { threadId: CHILD, provider: 'claude' },
-    });
+    // A delegated child runs for its parent's owner.
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: { threadId: CHILD, provider: 'claude' },
+      },
+      { userId: OWNER },
+    );
     const outcomes: InterruptTurnResult['outcome'][] = [];
     const interruptTurn = async ({ turnId }: { turnId?: string }) => {
       const { result } = await service.dispatchWithReceipt({

@@ -176,9 +176,10 @@ These are navigation entry points, not an exhaustive inventory:
 | Session commands, reads and recovery | `src-server/services/orchestration/` | [Module map](architecture/module-map.md#sessioncommandmodule) |
 | Engine adaptation | `src-server/providers/adapters/` | [Agent guide](guides/agent-configuration.md) |
 | Station-engine stream composition | `src-server/runtime/conversation/stream-orchestrator.ts` | [Streaming pipeline](#streaming-pipeline) |
-| MCP connection and tool adaptation | `src-server/runtime/mcp/mcp-manager.ts` | [Plugin and tool contracts](guides/plugins.md) |
+| MCP connection and tool adaptation | `src-server/runtime/mcp/mcp-manager.ts`; shared connections: `src-server/runtime/mcp/tool-server-connections.ts` | [Plugin and tool contracts](guides/plugins.md) |
 | Agent configuration | `src-server/services/agents/agent-service.ts`, `src-server/domain/config-loader.ts` | [Agent guide](guides/agent-configuration.md) |
 | Scheduling | `src-server/services/scheduling/scheduler-service.ts` | [Scheduler ledger](architecture/module-map.md#schedulerledger-and-builtinscheduler) |
+| Keeping the computer awake | `src-server/services/power/keep-awake.ts` | [KeepAwake](architecture/module-map.md#keepawake) |
 | Browser sessions and streamed input | `src-server/services/browser/browser-service.ts`, `src-server/services/live-surface/registry.ts` | [Browser workspace](guides/browser-workspace.md) |
 | Knowledge source and derived indexes | `src-server/knowledge-store/`, `src-server/knowledge-index/` | [Knowledge guide](guides/knowledge.md) |
 | Monitoring observations | `src-server/monitoring/emitter.ts` | [Monitoring](guides/monitoring.md) |
@@ -202,7 +203,9 @@ drain deadline. If an operation is still running at its deadline, shutdown
 reports failure and retains the Station home runtime lease. See
 [StationRuntime shutdown](../src-server/runtime/bootstrap/station-runtime.ts).
 
-Runtime shutdown also stops admitting automatic conversation titles. A title
+On a personal Station the title model names only the owner's chats. Other
+chats keep the title derived from the first message. Runtime shutdown also
+stops admitting automatic conversation titles. A title
 model response can still arrive after shutdown begins. The
 [title generator](../src-server/services/orchestration/conversation-title-generation.ts)
 discards it before opening a write, so the prompt-derived title stays in place.
@@ -363,7 +366,10 @@ voice-session lifetime and an injected S2S provider. Current bootstrap supplies
 Nova Sonic through [the server composition](../src-server/runtime/bootstrap/runtime-service-bootstrap.ts).
 Voice REST control and audio transport are separate: startup attaches the
 voice WebSocket listener at the API server's port plus two, with its own
-credential/scope and browser-origin checks. The pinned local listener for the
+browser-origin check. `POST /api/voice/sessions` decides who may talk to
+Station and can issue a single-use [ticket](../src-server/voice/voice-tickets.ts).
+Remote connections require that ticket. A loopback connection without one
+gets speech alone. The pinned local listener for the
 Station app (`pinned-local-host` preview) also serves a credential-free
 voice socket at `/api/voice/socket`, which the desktop shell opens over TLS
 pinned to the Station's identity key and relays to the webview.
@@ -373,7 +379,7 @@ queries the advertised voice port and [derives its URL](../src-ui/src/hooks/voic
 using `ws:` or `wss:` from the selected endpoint. It does not add two to
 the browser-visible UI port. The CLI's same-origin HTTP/SSE proxy and a single
 container port mapping do not establish reachability or TLS termination for
-that socket. Terminal has a similar dedicated-listener boundary. No networking
+that socket. The terminal socket uses the main API listener. No networking
 change or live voice qualification is implied by this diagram review.
 
 The selected Station's authority query supplies capability observations to

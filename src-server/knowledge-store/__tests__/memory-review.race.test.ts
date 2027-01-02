@@ -87,3 +87,76 @@ test('a review that read the store before another decision landed does not erase
   );
   expect(labels).toEqual({ 'eu-west-1': 'confirmed', Typesense: 'confirmed' });
 });
+
+test('finds what came from a chat, by any of its Sessions, and leaves out what was rejected', async () => {
+  const home = makeTempDir('station-memory-from-chat-');
+  vi.stubEnv('STATION_HOME', home);
+  const persistence = new FileStorageAdapter(home);
+  const manager = new MemoryRootManager(
+    new KnowledgeStoreProvider(persistence),
+    persistence,
+    home,
+    () => true,
+  );
+  const review = new MemoryReviewService({ manager, home });
+  const root = await manager.ensureRoot(owner, () => {});
+  const propose = (
+    memory: ReturnType<typeof claim>,
+    key: string,
+    provenance: Record<string, unknown>,
+  ) => {
+    const proposed = candidate(memory);
+    return manager.propose(
+      owner,
+      root,
+      () => {},
+      {
+        ...proposed,
+        provenance: { ...proposed.provenance, ...provenance },
+      } as typeof proposed,
+      { agent: 'dream', proposal: key },
+      'agent:dream',
+      key,
+    );
+  };
+  const fact = (property: string) =>
+    claim({
+      subject: 'Billing',
+      property,
+      value: 'eu-west-1',
+      excerpt: `Billing ${property} is eu-west-1.`,
+    });
+  const ref = (session_id: string) => ({
+    kind: 'session-transcript',
+    harness: 'station',
+    session_id,
+    transcript_ref: 'turn',
+  });
+  const [region, zone, rejected, other] = [
+    fact('region'),
+    fact('zone'),
+    fact('wrong'),
+    fact('elsewhere'),
+  ];
+  // The same memory from two chats: the second one still counts.
+  await propose(region, 'a', { session_id: 'another-chat' });
+  await propose(region, 'b', { session_id: 'chat' });
+  await propose(zone, 'c', { source_refs: [ref('chat:session:2')] });
+  await propose(rejected, 'd', { session_id: 'chat' });
+  await propose(other, 'e', { session_id: 'another-chat' });
+  await review.decide(
+    owner,
+    root,
+    () => {},
+    itemOf(rejected.id),
+    { outcome: 'reject' },
+    'human',
+  );
+  const from = (...sessions: string[]) =>
+    review.fromSessions(owner, root, () => {}, sessions);
+  expect((await from('chat', 'chat:session:2')).sort()).toEqual(
+    [itemOf(region.id), itemOf(zone.id)].sort(),
+  );
+  expect(await from('chat')).toEqual([itemOf(region.id)]);
+  expect(await from('nobody')).toEqual([]);
+});

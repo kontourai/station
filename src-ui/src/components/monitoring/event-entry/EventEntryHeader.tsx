@@ -167,7 +167,7 @@ export function EventEntryHeader({
         <IntegrationBadges event={event} />
 
         {!!(event[K.FINISH_REASONS] as string[] | undefined)?.[0] && (
-          <span className="log-inline">
+          <span className="log-inline log-inline--shrink">
             <span className="meta-label">Reason:</span>
             <span className="pill-badge">
               {(event[K.FINISH_REASONS] as string[])[0]}
@@ -199,7 +199,7 @@ function IntegrationBadges({ event }: { event: MonitoringEvent }) {
   if (!integrations?.length) return null;
 
   return (
-    <span className="log-inline">
+    <span className="log-inline log-inline--shrink">
       <span className="meta-label">Integrations:</span>
       {integrations.map((integration, idx) => (
         <span

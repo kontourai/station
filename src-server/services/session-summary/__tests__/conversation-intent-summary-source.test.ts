@@ -190,10 +190,10 @@ describe('conversation intent evidence catalog', () => {
   test('admits only a current-window, authorized Task turn and drops forged, foreign, and revoked links', async () => {
     const catalog = createConversationIntentSummaryEvidenceCatalog({
       taskGraph: {
-        listTasks: () => [
-          { id: 'task-good' },
-          { id: 'task-foreign' },
-          { id: 'task-revoked' },
+        listRecentTaskIdsIfTurnReferenced: () => [
+          'task-good',
+          'task-foreign',
+          'task-revoked',
         ],
         readTaskTurnReferenceScope: (taskId) =>
           taskId === 'task-foreign'

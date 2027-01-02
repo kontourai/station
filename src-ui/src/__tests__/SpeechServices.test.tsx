@@ -1,8 +1,17 @@
 // @vitest-environment jsdom
 import { voiceRegistry } from '@kontourai/station-sdk';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { setStreamConnectionState } from '../hooks/orchestration/streamConnectionState';
+import { setEvidenceSource } from '../lib/confirmed-writes/station-evidence';
 import { SpeechServices } from '../views/providers/SpeechServices';
 
 const read = vi.hoisted(() => vi.fn());
@@ -18,16 +27,20 @@ vi.mock('../contexts/NavigationContext', () => ({
 const connected = vi.hoisted(() => ({
   availableSTT: [],
   availableTTS: [],
+  stationName: 'Studio',
   connectSpeech: vi.fn(),
   disconnectSpeech: vi.fn(),
   setSTTProvider: vi.fn(),
   setTTSProvider: vi.fn(),
 }));
 vi.mock('../contexts/VoiceProviderContext', () => ({
+  useVoiceProviderContext: () => connected,
   useOptionalVoiceProviderContext: () => connected,
 }));
 afterEach(() => {
   cleanup();
+  setEvidenceSource(undefined);
+  setStreamConnectionState(scope.apiBase, 'unknown');
   connected.connectSpeech.mock.calls[0]?.[0]();
   vi.unstubAllGlobals();
   vi.resetAllMocks();
@@ -57,7 +70,7 @@ test('only a deliberate download installs the missing component on the selected 
   const client = new QueryClient();
   const page = (local: boolean) => (
     <QueryClientProvider client={client}>
-      <SpeechServices local={local} scope={scope} />
+      <SpeechServices endpoints={false} local={local} scope={scope} />
     </QueryClientProvider>
   );
   const view = render(page(false));
@@ -66,9 +79,11 @@ test('only a deliberate download installs the missing component on the selected 
   read.mockResolvedValueOnce(tools()).mockResolvedValue(tools(true));
   view.rerender(page(true));
   const button = await screen.findByRole('button', {
-    name: 'Download 1.0 MiB on this Station',
+    name: 'Download 1.0 MiB on Studio',
   });
-  expect(screen.getAllByText('Already on host')).toHaveLength(2);
+  const components = within(screen.getByRole('list'));
+  expect(components.getAllByRole('listitem')).toHaveLength(3);
+  expect(components.getAllByText('Already on host')).toHaveLength(2);
   expect(download).not.toHaveBeenCalled();
   fireEvent.click(button);
   await screen.findByText('Ready for dictation');
@@ -79,11 +94,58 @@ test('only a deliberate download installs the missing component on the selected 
   );
   expect(screen.getByText('Installed by Station')).toBeTruthy();
 });
+test('a lost download answer keeps looking through an outage without starting a second transfer', async () => {
+  read
+    .mockResolvedValueOnce(tools())
+    .mockRejectedValueOnce(new Error('offline'))
+    .mockResolvedValueOnce(tools())
+    .mockResolvedValue(tools(true));
+  download.mockRejectedValue(new Error('Connection lost'));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SpeechServices endpoints={false} local scope={scope} />
+    </QueryClientProvider>,
+  );
+  const button = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Download 1.0 MiB on Studio',
+  });
+  fireEvent.click(button);
+  await screen.findByText('Starting…');
+  expect(button.disabled).toBe(true);
+  await screen.findByText('Ready for dictation', {}, { timeout: 4000 });
+  expect(download).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('Starting…')).toBeNull();
+});
+
+test('a restart with the speech model still missing leaves the next download to the person', async () => {
+  setStreamConnectionState(scope.apiBase, 'caught-up');
+  setEvidenceSource({
+    apiBase: scope.apiBase,
+    lastBoot: () => ({ id: 'before', at: Date.now() }),
+    readBootId: async () => 'after',
+  });
+  read.mockResolvedValue(tools());
+  download.mockRejectedValue(new Error('Connection lost'));
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <SpeechServices endpoints={false} local scope={scope} />
+    </QueryClientProvider>,
+  );
+  const button = await screen.findByRole<HTMLButtonElement>('button', {
+    name: 'Download 1.0 MiB on Studio',
+  });
+  fireEvent.click(button);
+  await screen.findByText('Not started');
+  expect(read.mock.calls.length).toBeGreaterThanOrEqual(3);
+  expect(download).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(button.disabled).toBe(false));
+});
+
 test('a failed status read offers recovery without a speculative download', async () => {
   read.mockRejectedValueOnce(new Error('offline')).mockResolvedValue(tools());
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <SpeechServices local scope={scope} />
+      <SpeechServices endpoints={false} local scope={scope} />
     </QueryClientProvider>,
   );
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
@@ -100,7 +162,7 @@ test('browsing a Speaches catalog neither installs nor connects until each separ
     .mockResolvedValueOnce(new Response())
     .mockResolvedValueOnce(Response.json({ data: [model] }));
   vi.stubGlobal('fetch', server);
-  render(<SpeechServices local={false} scope={scope} />);
+  render(<SpeechServices endpoints local={false} scope={scope} />);
   fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
   expect(server).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Browse downloads' }));

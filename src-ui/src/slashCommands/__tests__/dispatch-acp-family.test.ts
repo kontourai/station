@@ -29,6 +29,7 @@ function run(provider: string, agents: unknown[] = []) {
       chatState: { provider, agentSlug: 'oc' } as never,
       agents: agents as never,
       updateChat: vi.fn() as never,
+      takeLine: vi.fn(),
       addEphemeralMessage: addEphemeralMessage as never,
       queryClient: new QueryClient(),
       runSkillMutation: {} as never,

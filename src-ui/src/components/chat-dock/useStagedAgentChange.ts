@@ -11,6 +11,7 @@ import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStat
 import type { StagedHandoffAttempt } from '../../lib/staged-handoff-attempt-store';
 import { stagedHandoffRecovery } from '../../lib/staged-handoff-recovery';
 import type { ChatSession } from '../../types';
+import { continuationRecovery } from '../../utils/continuationRecovery';
 import {
   describeFailedAction,
   describeStationFailure,
@@ -430,8 +431,19 @@ export function useStagedAgentChange({
               conversationId,
               exact.request.idempotencyKey,
             );
-            if (scopeIsCurrent())
+            if (scopeIsCurrent()) {
               await clearAttempt(exact.request.idempotencyKey);
+              const notice = continuationRecovery(
+                error,
+                selected?.agent.slug,
+                Boolean(exact.draft.trim() || exact.quotes.length),
+              );
+              if (notice && scopeIsCurrent()) {
+                setPlan(undefined);
+                activeChatsStore.addEphemeralMessage(chat.id, notice);
+                return;
+              }
+            }
           } catch {
             // A reserved or unconfirmed request remains fenced.
           }

@@ -20,7 +20,10 @@
  *
  * Dependency-free on purpose: the stdio station-control child bundles this
  * file, so it imports no service — only the reserved operator-id constants
- * from the contracts package, which import nothing themselves.
+ * from the contracts package, which import nothing themselves, and the owner
+ * comparison (`operator-owner.ts`), which needs nothing but those constants.
+ * In the stdio child nothing registers the operator's devices there, so ids
+ * compare exactly; the server guard gives the full answer.
  *
  * What the guard enforces centrally:
  *  - caller presence (decision 4, slice D: every station-control tool call
@@ -46,6 +49,7 @@ import {
   LOCAL_OPERATOR_PROVIDER,
   LOCAL_OPERATOR_SUBJECT,
 } from '@kontourai/station-contracts/principal';
+import { sameOwner } from '../services/identity/operator-owner.js';
 
 /**
  * The Station operator's principal id on a personal host — the same
@@ -508,18 +512,6 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/board/move')],
   },
-  list_personal_boards: { ...SELF_READ, routes: [get('/api/me/layouts')] },
-  get_personal_board: {
-    ...SELF_READ,
-    routes: [get('/api/me/boards/:layoutSlug')],
-  },
-  propose_personal_board: {
-    assurance: 'any',
-    role: 'self',
-    toolClass: 'mutating',
-    personOnly: 'never',
-    routes: [post('/api/me/boards/:layoutSlug/proposal')],
-  },
   board_read: {
     ...SELF_READ,
     routes: [get('/api/board')],
@@ -860,7 +852,11 @@ export const STATION_CONTROL_TOOL_POLICY = {
   // operator-wide configuration, read at the same bound-operator tier.
   list_delegation_environments: {
     ...OPERATOR_READ,
-    routes: [get('/api/environments/ssh'), get('/api/environments/peers')],
+    routes: [
+      get('/api/environments/ssh'),
+      get('/api/environments/peers'),
+      get('/api/system/machine'),
+    ],
   },
   list_delegation_targets: {
     // Local discovery shares dispatch's Project scope. A saved Environment
@@ -919,6 +915,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/cancel-subscription')],
   },
+  watch_pull_request: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/watch-pull-request')],
+  },
   watch_pull_request_status: {
     assurance: 'any',
     role: 'project',
@@ -926,6 +930,14 @@ export const STATION_CONTROL_TOOL_POLICY = {
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/orchestration/session-control/watch-pull-request')],
+  },
+  watch_workflow_run: {
+    assurance: 'any',
+    role: 'project',
+    projectAction: 'execute',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/watch-workflow-run')],
   },
   interrupt_session: {
     assurance: 'any',
@@ -1240,6 +1252,15 @@ export const STATION_CONTROL_TOOL_POLICY = {
     toolClass: 'mutating',
     personOnly: 'never',
     routes: [post('/api/orchestration/station-control/declare-pull-request')],
+  },
+  // The same for a file in the caller's own folder. Station reads it with its
+  // own rights, so the route takes no path that leaves that folder.
+  declare_file: {
+    assurance: 'any',
+    role: 'self',
+    toolClass: 'mutating',
+    personOnly: 'never',
+    routes: [post('/api/orchestration/station-control/declare-file')],
   },
   // Epic #4003: the brief for the caller's OWN Task. The route reads the
   // session from the verified caller and the Task from that session's
@@ -1629,6 +1650,8 @@ export interface StationControlPolicyCaller {
   readonly principal?: {
     readonly id: string;
     readonly elevationEligible: boolean;
+    /** RD-1: see `StationControlCallerPrincipal.narrowed`. */
+    readonly narrowed?: true;
   };
   /** Its own session's Project; authority needs `session-record`. */
   readonly localProjectId?: string;
@@ -1741,11 +1764,12 @@ export function stationControlScopeRefusal(
   const operator = isOperatorCaller(caller, { caller, isOperatorPrincipal });
   const bound = caller.assurance === 'bound';
   if (operator && bound) return undefined;
-  const notOperatorEnough = stationControlRefusal(
-    operator
-      ? 'station_control_assurance_insufficient'
-      : 'station_control_role_required',
-  );
+  const notOperatorEnough = operator
+    ? stationControlRefusal('station_control_assurance_insufficient')
+    : operatorRoleRefusal(
+        caller.principal,
+        isOperatorPrincipal ?? isStationControlOperator,
+      );
   if (!target || !ownsThread(caller, target)) return notOperatorEnough;
   // Another Station needs a bound operator (decision 3): a non-operator has
   // no credential that would reach it.
@@ -1917,14 +1941,39 @@ function evaluatePolicyRequirements(
     };
   if (policy.role === 'operator') {
     const principal = caller.principal;
-    const isOperator =
-      context.isOperatorPrincipal ??
-      ((id: string) => id === STATION_CONTROL_OPERATOR_PRINCIPAL_ID);
+    const isOperator = context.isOperatorPrincipal ?? isStationControlOperator;
     if (!principal?.elevationEligible || !isOperator(principal.id))
-      return stationControlRefusal('station_control_role_required');
+      return operatorRoleRefusal(principal, isOperator);
   }
   return undefined;
 }
+
+/** The operator predicate a policy context falls back to. */
+function isStationControlOperator(principalId: string): boolean {
+  return principalId === STATION_CONTROL_OPERATOR_PRINCIPAL_ID;
+}
+
+/**
+ * `station_control_role_required`, saying why when the session is the
+ * operator's but this turn was sent from a device with limited access
+ * (RD-1), so the agent and the chat show it rather than a refusal that
+ * reads as someone else's session.
+ */
+export function operatorRoleRefusal(
+  principal: StationControlPolicyCaller['principal'],
+  isOperator: (id: string) => boolean,
+): StationControlRefusal {
+  return principal?.narrowed === true && isOperator(principal.id)
+    ? {
+        code: 'station_control_role_required',
+        message: NARROWED_OPERATOR_TURN_MESSAGE,
+      }
+    : stationControlRefusal('station_control_role_required');
+}
+
+/** Owner decision RD-1: why a turn runs without the operator's powers. */
+export const NARROWED_OPERATOR_TURN_MESSAGE =
+  'This turn was sent from a device paired with limited access, so it runs without the Station operator’s elevated tools, Computer access or browser. Send it from the computer running Station, or from a device paired with standard access.';
 
 const REFUSAL_STAGE: Record<StationControlRefusalCode, number> = {
   station_control_route_unmapped: 0,
@@ -2162,13 +2211,26 @@ function commandType(body: unknown): string | undefined {
   return typeof type === 'string' ? type : undefined;
 }
 
+/**
+ * Whether this caller acts for the session's recorded owner: what reads and
+ * owns as the owner. Unlike `elevationEligible`, a turn sent without owner
+ * standing keeps it (RD-1 narrows powers, never ownership).
+ */
+export function callerActsForRecordedOwner<
+  P extends {
+    readonly id: string;
+    readonly elevationEligible: boolean;
+    readonly narrowed?: true;
+  },
+>(principal: P | undefined): principal is P {
+  return principal?.elevationEligible === true || principal?.narrowed === true;
+}
+
 function isOperatorCaller(
   caller: StationControlPolicyCaller,
   context: StationControlPolicyContext,
 ): boolean {
-  const isOperator =
-    context.isOperatorPrincipal ??
-    ((id: string) => id === STATION_CONTROL_OPERATOR_PRINCIPAL_ID);
+  const isOperator = context.isOperatorPrincipal ?? isStationControlOperator;
   return (
     caller.principal?.elevationEligible === true &&
     isOperator(caller.principal.id)
@@ -2186,7 +2248,10 @@ function approvalCommandRefusal(
   if (caller.assurance !== 'bound')
     return stationControlRefusal('station_control_assurance_insufficient');
   if (!isOperatorCaller(caller, context))
-    return stationControlRefusal('station_control_role_required');
+    return operatorRoleRefusal(
+      caller.principal,
+      context.isOperatorPrincipal ?? isStationControlOperator,
+    );
   return undefined;
 }
 
@@ -2234,8 +2299,8 @@ function ownsThread(
   target: StationControlDispatchTarget,
 ): boolean {
   return (
-    caller.principal?.elevationEligible === true &&
-    target.ownerId === caller.principal.id
+    callerActsForRecordedOwner(caller.principal) &&
+    sameOwner(target.ownerId, caller.principal.id)
   );
 }
 
@@ -2340,9 +2405,6 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'board_pin',
     'board_unpin',
     'board_move',
-    'list_personal_boards',
-    'get_personal_board',
-    'propose_personal_board',
     'board_read',
     'get_appearance',
     'propose_appearance',
@@ -2422,6 +2484,7 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'get_session_inventory',
     'read_pull_request_guide',
     'declare_pull_request',
+    'declare_file',
     'get_task_brief',
     'list_project_library',
     'read_project_library_file',

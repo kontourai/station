@@ -46,7 +46,7 @@ export function TaskShapingHost() {
         projectSlug !== openingDraft.projectSlug ||
         initialPrompt !== openingDraft.initialPrompt
       )
-        toastStore.show(RETRY_NEW_TASK);
+        toastStore.show(RETRY_NEW_TASK, { tone: 'error' });
       return;
     }
     if (!source) {
@@ -68,14 +68,18 @@ export function TaskShapingHost() {
           COLD_TASK_DOCK_FRAMES,
           isCurrent,
         );
-        if (!opened && isCurrent()) toastStore.show(RETRY_NEW_TASK);
+        if (!opened && isCurrent())
+          toastStore.show(RETRY_NEW_TASK, { tone: 'error' });
       } finally {
         if (pendingDraft.current === request) pendingDraft.current = null;
       }
       return;
     }
     if (!authority?.isCurrent()) {
-      toastStore.show('Reconnect to this Station, then choose New Task again.');
+      toastStore.show(
+        'Reconnect to this Station, then choose New Task again.',
+        { tone: 'warning' },
+      );
       return;
     }
     const location = navigationStore.captureLocation();
@@ -110,7 +114,9 @@ export function TaskShapingHost() {
       }
     } catch {
       if (current.isCurrent())
-        toastStore.show('Could not open Task tools. Choose New Task again.');
+        toastStore.show('Could not open Task tools. Choose New Task again.', {
+          tone: 'error',
+        });
     }
     current.finish();
   });

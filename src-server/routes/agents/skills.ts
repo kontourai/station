@@ -2,10 +2,11 @@
  * Skill Routes — CRUD operations for installed skills
  */
 
-import type {
-  SkillProvenance,
-  SkillSourceContext,
-  SkillWriteRefusal,
+import {
+  SKILL_CHANGED_CODE,
+  type SkillProvenance,
+  type SkillSourceContext,
+  type SkillWriteRefusal,
 } from '@kontourai/station-contracts/catalog';
 import { type Context, Hono } from 'hono';
 import { SkillNotFoundError } from '../../domain/config-loader-storage.js';
@@ -14,7 +15,10 @@ import {
   isSafeSkillName,
   parseImportedSkillMarkdown,
 } from '../../services/agents/skill-metadata.js';
-import type { SkillService } from '../../services/agents/skill-service.js';
+import {
+  type SkillService,
+  skillRevision,
+} from '../../services/agents/skill-service.js';
 import { SkillUsageUnreadableError } from '../../services/agents/skill-usage-service.js';
 import { skillOps } from '../../telemetry/metrics.js';
 import {
@@ -127,7 +131,10 @@ export function createSkillRoutes(
       const requested = param(c, 'name');
       const name = skillService.resolveSkillName(requested) ?? requested;
       const skill = await skillService.getSkill(name);
-      return c.json({ success: true, data: skill });
+      return c.json({
+        success: true,
+        data: { ...skill, revision: skillRevision(skill) },
+      });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 404);
     }
@@ -170,7 +177,8 @@ export function createSkillRoutes(
   app.put('/:name', validate(localSkillUpdateSchema), async (c) => {
     try {
       const name = param(c, 'name');
-      const { data: body, sourceContext } = splitSourceContext(c, getBody(c));
+      const { data, sourceContext } = splitSourceContext(c, getBody(c));
+      const { expectedRevision, ...body } = data;
       // `updatedFrom` records WHO changed it; `createdFrom` is not touched,
       // because an agent editing a user's skill does not become its author.
       const updates = sourceContext
@@ -186,8 +194,20 @@ export function createSkillRoutes(
         name,
         updates,
         getProjectHomeDir(),
+        ...(expectedRevision === undefined
+          ? []
+          : ([undefined, expectedRevision] as const)),
       );
       if (!result.success) {
+        if (result.reason === 'changed')
+          return c.json(
+            {
+              success: false,
+              code: SKILL_CHANGED_CODE,
+              error: 'This skill was changed elsewhere. Nothing was saved.',
+            },
+            409,
+          );
         if (result.reason === 'not-owned' && result.writeRefusal) {
           return ownershipRefused(c, result.writeRefusal);
         }

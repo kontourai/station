@@ -1199,6 +1199,48 @@ describe('screenshot-diff.mjs as a real child process (exit codes)', () => {
     expect(result.stderr).toMatch(/partial gallery/i);
   });
 
+  it.each([
+    ['report-only', 'other', ['--screens=a', '--report-only'], 0],
+    ['an empty baseline', null, ['--screens=a', '--report-only'], 1],
+    ['a strict diff', 'other', ['--screens=a'], 1],
+  ])(
+    'selected screens without a reference picture: %s',
+    (_name, baselineScreen, flags, status) => {
+      const { galleryDir, baselinePath } = seed();
+      mkdirSync(join(baselinePath, '..'), { recursive: true });
+      writeFileSync(
+        baselinePath,
+        JSON.stringify({
+          schemaVersion: 2,
+          screens: baselineScreen
+            ? [
+                {
+                  name: baselineScreen,
+                  sha256: 'a'.repeat(64),
+                  width: 60,
+                  height: 40,
+                },
+              ]
+            : [],
+        }),
+      );
+      const result = runScript(
+        [
+          'diff',
+          `--gallery=${galleryDir}`,
+          `--baseline=${baselinePath}`,
+          ...flags,
+        ],
+        dir,
+      );
+      expect(result.status, result.stdout + result.stderr).toBe(status);
+      expect(result.stdout).toMatch(
+        status === 0 ? /NOTHING TO COMPARE: .*: a$/m : /REFUSED/,
+      );
+      expect(result.stdout).not.toContain('OK:');
+    },
+  );
+
   it('a diff against an empty baseline is a vacuous-OK refusal, exit 1, not "OK: 0/0"', () => {
     const { galleryDir, baselinePath } = seed();
     mkdirSync(join(baselinePath, '..'), { recursive: true });

@@ -1,0 +1,7 @@
+{
+  "revision": "6e97f36e78bceb0f11b0833a27db55207d58c429",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Train 9 join: entries from both sides; the rule is unchanged.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

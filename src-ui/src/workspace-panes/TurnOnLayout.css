@@ -1,0 +1,9 @@
+.turn-on-layout {
+  display: grid;
+  justify-items: start;
+  gap: var(--k-space-2);
+  text-align: start;
+}
+.turn-on-layout > .attached-notice {
+  inline-size: 100%;
+}

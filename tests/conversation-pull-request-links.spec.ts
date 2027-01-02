@@ -76,7 +76,7 @@ createRoot(document.getElementById('root')).render(<NavigationProvider><QueryCli
   const paneStyles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/editor-controls.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/coding-layout/CodingDiffPaneBody.css";@import "./src-ui/src/components/coding-layout/BranchToolbar.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/SplitPaneLayout.css";@import "./src-ui/src/components/coding-layout/PullRequestsPanel.css";@import "./src-ui/src/components/StatusSummary.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/editor-controls.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/coding-layout/CodingDiffPaneBody.css";@import "./src-ui/src/components/coding-layout/BranchToolbar.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/SplitPaneLayout.css";@import "./src-ui/src/components/coding-layout/PullRequestsPanel.css";@import "./src-ui/src/components/StatusSummary.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";@import "./src-ui/src/components/coding-layout/CodingWorkbench.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -413,8 +413,17 @@ const paneEnvelope = (data: unknown) => ({
   },
 });
 
-/** The Diff pane body at a width, with a dirty tree and two pull requests. */
-async function mountPane(page: Page, workspace = false) {
+/**
+ * The Diff pane body at a width, with a dirty tree and two pull requests.
+ * `workbench`: inside the Coding workbench's root, with the attributes the
+ * workbench sets on a phone (`data-mobile`, `data-touch`) or none on a
+ * computer, which is what its sheet reads to size the pane's head rows.
+ */
+async function mountPane(
+  page: Page,
+  workspace = false,
+  workbench?: 'phone' | 'computer',
+) {
   const json = (route: Route, body: unknown) =>
     route.fulfill({
       contentType: 'application/json',
@@ -437,7 +446,13 @@ async function mountPane(page: Page, workspace = false) {
   await page.route('http://station.test/?chat=conv-1', (route) =>
     route.fulfill({
       contentType: 'text/html',
-      body: '<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0"><div id="root" style="height:100vh;display:flex;flex-direction:column;overflow:hidden"></div></body></html>',
+      body: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0">${
+        workbench
+          ? `<div class="coding-workbench"${workbench === 'phone' ? ' data-mobile="true" data-touch="true"' : ''}>`
+          : ''
+      }<div id="root" style="height:100vh;display:flex;flex-direction:column;overflow:hidden"></div>${
+        workbench ? '</div>' : ''
+      }</body></html>`,
     }),
   );
   await page.route('**/api/coding/repos**', (r) =>
@@ -583,7 +598,115 @@ test('at phone width every Diff pane control has a 44px target of its own, in bo
   await page.screenshot({ path: testInfo.outputPath('pane-pulls-390.png') });
 });
 
-for (const width of [390, 1440]) {
+/** A head row's box and its controls' boxes, type and glyph sizes. */
+async function readHeadRow(page: Page, selector: string) {
+  return page.locator(selector).evaluate((row) => {
+    const style = getComputedStyle(row);
+    const controls = [
+      ...row.querySelectorAll<HTMLElement>(
+        'button:not([role="menuitem"]):not([role="menuitemradio"])',
+      ),
+    ]
+      .filter((control) => control.getBoundingClientRect().width > 0)
+      .map((control) => {
+        const box = control.getBoundingClientRect();
+        const glyph = control.querySelector(':scope > svg:not(.choice-caret)');
+        const text = [...control.childNodes].some(
+          (node) => node.nodeType === 3 && node.textContent?.trim(),
+        )
+          ? control
+          : control.querySelector('span');
+        return {
+          name: control.getAttribute('aria-label') || control.textContent,
+          width: box.width,
+          height: box.height,
+          glyph: glyph ? glyph.getBoundingClientRect().width : null,
+          type: text?.textContent?.trim()
+            ? getComputedStyle(text).fontSize
+            : null,
+        };
+      });
+    return {
+      height: row.getBoundingClientRect().height,
+      gap: style.columnGap,
+      controls,
+    };
+  });
+}
+
+for (const [workbench, width, size, glyph] of [
+  ['phone', 390, 44, 14],
+  ['computer', 1440, 28, 16],
+] as const) {
+  test(`in the Coding workbench on a ${workbench} the Diff pane's git row and its pull request bar are the pane head's row`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mountPane(page, false, workbench);
+    // The pane head (CodingWorkbench.css): a 44px row, 4px between controls,
+    // the head's 14px type, and its control and glyph size, 44px and 14px on
+    // a phone, 28px and 16px on a computer.
+    const gitRow = await readHeadRow(page, '.branch-toolbar__row');
+    // One head row, or on a phone two when the branch moves below the view
+    // switch: each line is the head's 44px.
+    expect(workbench === 'phone' ? [44, 88] : [44]).toContain(gitRow.height);
+    const branch = gitRow.controls.find((control) =>
+      control.name?.startsWith('Current branch:'),
+    );
+    const push = gitRow.controls.find((control) =>
+      control.name?.startsWith('Push'),
+    );
+    expect(branch).toMatchObject({ height: size, glyph, type: '14px' });
+    expect(push).toMatchObject({ height: size, glyph });
+    for (const segment of ['Changes', 'Pull requests'])
+      expect(
+        gitRow.controls.find((control) => control.name === segment)?.type,
+      ).toBe('14px');
+    expect(
+      await page
+        .locator('.branch-toolbar__scope')
+        .evaluate((scope) => getComputedStyle(scope).columnGap),
+    ).toBe('4px');
+
+    await page.getByRole('button', { name: 'Pull requests' }).click();
+    await expect(
+      page.getByRole('button', { name: 'Dashboard subtitle' }),
+    ).toBeVisible();
+    const bar = await readHeadRow(page, '.pull-requests-panel__bar');
+    expect(bar.height).toBe(44);
+    for (const icon of ['Link a pull request', 'Refresh'])
+      expect(
+        bar.controls.find((control) => control.name === icon),
+      ).toMatchObject({ width: size, height: size, glyph });
+    for (const state of ['Open', 'Merged', 'Closed', 'All'])
+      expect(bar.controls.find((control) => control.name === state)?.type).toBe(
+        '14px',
+      );
+    expect(
+      await page
+        .locator('.pull-requests-panel__tools')
+        .evaluate((tools) => getComputedStyle(tools).columnGap),
+    ).toBe('4px');
+    // The rows keep the head's 8px gutter: their first control starts where
+    // the head's does.
+    const left = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((element) => element.getBoundingClientRect().left);
+    expect(await left('.coding-diff-pane__switch')).toBe(8);
+    expect(await left('.pull-requests-panel__filter')).toBe(8);
+    if (workbench === 'phone') {
+      // 44px controls that touch rather than reach past each other.
+      const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+      expect(audit.unreachable).toEqual([]);
+      expect(audit.small).toEqual([]);
+      expect(audit.overlaps).toEqual([]);
+    }
+  });
+}
+
+for (const width of [320, 390, 1440]) {
   for (const theme of ['dark', 'light'] as const) {
     test(`PR workspace opens failed checks before files at ${width} in ${theme}`, async ({
       page,
@@ -613,7 +736,9 @@ for (const width of [390, 1440]) {
                 earlier: page === 0,
                 log:
                   page === 0
-                    ? 'Assertion failed at health.test.ts:24'
+                    ? width === 320
+                      ? `Assertion failed at ${'longpath'.repeat(10)}/health.test.ts:24`
+                      : 'Assertion failed at health.test.ts:24'
                     : 'Starting tests',
               }),
             });
@@ -672,9 +797,40 @@ for (const width of [390, 1440]) {
         (mode) => document.documentElement.setAttribute('data-theme', mode),
         theme,
       );
+      if (width === 320) {
+        await page.evaluate(() =>
+          document.documentElement.style.setProperty('--st-font-scale', '1.25'),
+        );
+      }
       await page.getByRole('button', { name: 'Pull requests' }).click();
+      const filter = page.getByRole('group', { name: 'Pull request state' });
+      await expect(
+        filter.getByRole('button', { name: 'Open', pressed: true }),
+      ).toBeVisible();
       const row = page.getByRole('button', {
         name: /Report uptime from the health endpoint, Open/,
+      });
+      await expect(row).toBeVisible();
+      const filterRows = await filter
+        .getByRole('button')
+        .evaluateAll(
+          (buttons) =>
+            new Set(buttons.map((b) => b.getBoundingClientRect().top)).size,
+        );
+      expect(filterRows).toBe(1);
+      for (const text of [
+        'Report uptime from the health endpoint',
+        'casey',
+        'feat/health-details → main',
+      ]) {
+        const fact = row.getByText(text, { exact: true });
+        await expect(fact).toBeVisible();
+        expect(
+          await fact.evaluate((el) => el.scrollWidth - el.clientWidth),
+        ).toBeLessThanOrEqual(1);
+      }
+      await page.screenshot({
+        path: testInfo.outputPath(`list-${width}-${theme}.png`),
       });
       await row.click();
       const review = page.getByRole('region', { name: 'Pull request review' });
@@ -690,16 +846,41 @@ for (const width of [390, 1440]) {
         'Guide',
       ]);
       expect(reads).toEqual(['checks']);
-      await review.getByText('Details', { exact: true }).click();
+      await page.screenshot({
+        path: testInfo.outputPath(`folded-${width}-${theme}.png`),
+      });
+      const disclosure = review
+        .locator('summary')
+        .filter({ hasText: 'Details' });
+      await disclosure.press('Enter');
+      await expect(disclosure).toBeFocused();
+      // Paint containment on the check can cut off both sides of the ring.
+      const ring = await disclosure.evaluate((el) => {
+        const check = el.closest('li');
+        if (!check) throw new Error('No check for the disclosure');
+        const style = getComputedStyle(el);
+        const width = parseFloat(style.outlineWidth);
+        const extent = width + parseFloat(style.outlineOffset);
+        const row = check.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return {
+          width,
+          clipped:
+            getComputedStyle(check).contentVisibility === 'auto' &&
+            (box.left - extent < row.left || box.right + extent > row.right),
+        };
+      });
+      expect(ring.width).toBeGreaterThan(0);
+      expect(ring.clipped).toBe(false);
       await expect(
         review.getByText('Expected uptime to be positive'),
       ).toBeVisible();
       await expect(review.getByText(/Waiting on Unit tests/)).toBeVisible();
       await expect(
-        review.getByText('Assertion failed at health.test.ts:24'),
+        review.getByText(/Assertion failed at .*health\.test\.ts:24/),
       ).toBeVisible();
       expect(reads).toEqual(['checks', 'job-0']);
-      if (width === 390) {
+      if (width <= 390) {
         const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
         expect(audit.unreachable).toEqual([]);
         expect(audit.small).toEqual([]);
@@ -710,8 +891,28 @@ for (const width of [390, 1440]) {
       ).toBeLessThanOrEqual(1);
       await page.screenshot({
         path: testInfo.outputPath(`checks-${width}-${theme}.png`),
+        animations: 'disabled',
       });
-      await review.getByRole('button', { name: 'Earlier output' }).click();
+      const earlier = review.getByRole('button', { name: 'Earlier output' });
+      await earlier.scrollIntoViewIfNeeded();
+      const log = review.locator('pre');
+      expect(
+        await log.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const outputBox = (await log.boundingBox())!;
+      const earlierBox = (await earlier.boundingBox())!;
+      expect(
+        earlierBox.y - outputBox.y - outputBox.height,
+      ).toBeGreaterThanOrEqual(8);
+      expect(
+        Math.abs(
+          earlierBox.x + earlierBox.width - outputBox.x - outputBox.width,
+        ),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: testInfo.outputPath(`output-${width}-${theme}.png`),
+      });
+      await earlier.click();
       await expect(review.getByText('Starting tests')).toBeVisible();
       await review.getByRole('tab', { name: 'Files' }).click();
       await expect(

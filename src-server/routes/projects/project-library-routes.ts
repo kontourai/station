@@ -20,12 +20,17 @@ import type { TaskOutputRecord } from '@kontourai/station-contracts/task-graph';
 import { type Context, Hono } from 'hono';
 import { readBoundedRequestBodyBytes } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
-import { isDeploymentAccountPrincipalId } from '../../services/identity/deployment-authentication-service.js';
+import { heldToProjectRoles } from '../../services/identity/principal-kinds.js';
+import type { ProjectLibraryUnavailableReason } from '../../services/projects/project-library-directory.js';
 import {
+  ProjectLibraryBusyError,
   ProjectLibraryFullError,
   ProjectLibraryNotFoundError,
   ProjectLibraryPathError,
+  ProjectLibraryPermissionError,
+  ProjectLibraryReservedNameError,
   ProjectLibraryTooLargeError,
+  ProjectLibraryUnavailableError,
   type ProjectLibraryUploads,
 } from '../../services/projects/project-library-uploads.js';
 import {
@@ -169,6 +174,16 @@ function contentResponse(
   });
 }
 
+/** What an operator can do about each reason the Library cannot verify files. */
+const UNAVAILABLE_MESSAGES: Record<ProjectLibraryUnavailableReason, string> = {
+  'filesystem-unsupported':
+    "The Library can't verify files on this filesystem. Keep the Station home on a local disk (or, in a container, a mounted local volume).",
+  'proc-unavailable':
+    "The Library can't verify files without /proc. Run Station where /proc is mounted.",
+  'coarse-timestamps':
+    "The Library can't verify files on this volume because its timestamps are too coarse. Keep the Station home on an APFS or NTFS volume.",
+};
+
 function respondError(c: Context, error: unknown) {
   if (error instanceof ProjectLibraryFullError)
     return c.json(
@@ -179,6 +194,43 @@ function respondError(c: Context, error: unknown) {
         error: "This project's Library is full (2 GB or 2,000 files).",
       },
       413,
+      NO_STORE,
+    );
+  if (error instanceof ProjectLibraryPermissionError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-permission-denied',
+        persisted: false,
+        error:
+          process.platform === 'win32'
+            ? "Windows didn't let Station change this Project's files. Somebody may still be using them, or Station has no permission. If it keeps happening, check the folder's permissions."
+            : "Station doesn't have permission to change this Library folder. Check the folder's permissions and try again.",
+      },
+      503,
+      NO_STORE,
+    );
+  if (error instanceof ProjectLibraryBusyError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-busy',
+        persisted: false,
+        error:
+          "Somebody is using this Project's files right now. Try again in a moment.",
+      },
+      503,
+      NO_STORE,
+    );
+  if (error instanceof ProjectLibraryReservedNameError)
+    return c.json(
+      {
+        success: false,
+        code: 'library-name-reserved',
+        persisted: false,
+        error: 'Windows doesn’t allow this name. Rename it and add it again.',
+      },
+      400,
       NO_STORE,
     );
   if (error instanceof ProjectLibraryPathError)
@@ -213,6 +265,23 @@ function respondError(c: Context, error: unknown) {
       404,
       NO_STORE,
     );
+  if (error instanceof ProjectLibraryUnavailableError) {
+    logger.warn('Project Library cannot verify files on this host', {
+      reason: error.reason,
+      fsType: error.fsType ?? 'unknown',
+    });
+    return c.json(
+      {
+        success: false,
+        code: `library-${error.reason}`,
+        persisted: false,
+        ...(error.fsType ? { fsType: error.fsType } : {}),
+        error: UNAVAILABLE_MESSAGES[error.reason],
+      },
+      503,
+      NO_STORE,
+    );
+  }
   logger.error('Project Library request failed', {
     error: error instanceof Error ? error.message : 'non-Error thrown',
   });
@@ -280,6 +349,18 @@ export function createProjectLibraryRoutes(
     }
   });
 
+  const uploadRefused = (c: Context) =>
+    c.json(
+      {
+        success: false,
+        persisted: false,
+        code: 'library-access-changed',
+        error: 'You no longer have access to this Library.',
+      },
+      403,
+      NO_STORE,
+    );
+
   app.put('/:slug/library/uploads', async (c) => {
     const admission = await admit(c);
     if (!admission) return notFound(c);
@@ -316,14 +397,14 @@ export function createProjectLibraryRoutes(
         NO_STORE,
       );
     try {
-      if (!(await admission.isCurrent())) return notFound(c);
+      if (!(await admission.isCurrent())) return uploadRefused(c);
       const upload = await deps.uploads.write(
         admission.project.id,
         pathParam(c),
         bytes,
         admission.isCurrent,
       );
-      if (!upload) return notFound(c);
+      if (!upload) return uploadRefused(c);
       return c.json({ success: true, data: upload }, 201, NO_STORE);
     } catch (error) {
       return respondError(c, error);
@@ -380,6 +461,12 @@ export function createSessionProjectLibraryRoutes(
     isInternalRequest(request: Request): boolean;
     /** The Project with this id now, if it still exists. */
     projectById(projectId: string): ProjectLibraryProject | undefined;
+    /**
+     * v2: whether a session owner is the operator's (the operator, or the
+     * retired device principal of a device bound to the operator). Every
+     * other owner is held to Project roles, so its agent has no Library here.
+     */
+    isOperatorOwnerId?: (principalId: string) => boolean;
   },
 ) {
   const app = new Hono();
@@ -403,7 +490,7 @@ export function createSessionProjectLibraryRoutes(
       };
     if (
       authority.caller.principal &&
-      isDeploymentAccountPrincipalId(authority.caller.principal.id)
+      heldToProjectRoles(authority.caller.principal.id, deps.isOperatorOwnerId)
     )
       return {
         refusal: c.json({ error: { code: 'not_found' } }, 404, NO_STORE),

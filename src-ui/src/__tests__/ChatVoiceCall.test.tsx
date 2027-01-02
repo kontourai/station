@@ -68,6 +68,7 @@ const speech = vi.hoisted(() => {
   return { input, output, emit };
 });
 vi.mock('../contexts/VoiceProviderContext', () => ({
+  useOptionalVoiceProviderContext: () => null,
   useVoiceProviderContext: () => ({
     activeSTT: speech.input,
     activeTTS: speech.output,

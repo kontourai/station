@@ -1,12 +1,14 @@
 import type { ReactNode, RefObject } from 'react';
-import { useState } from 'react';
+
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
-import { Keycap } from '../Keycap';
 import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-} from '../ResponsiveDialogSurface';
+  type AttachAction,
+  ComposerActionsPopover,
+  type RunComposerAction,
+} from '../ComposerActionsPopover';
+import { ComposerActionsTrigger } from '../ComposerActionsTrigger';
+import { Keycap } from '../Keycap';
 import { type SideChatMenuAction, SideChatMenuRow } from './SideChatMenuRow';
 
 export interface ComposerActionsMenuProps {
@@ -35,8 +37,9 @@ export interface ComposerActionsMenuProps {
    * the dock is already scoped to a Project layout.
    */
   onOpenCodingLayout?: () => void;
-  /** "Open in Coding", or the contributed layout's own name. */
+  /** "Open in Chats", or a contributed layout's own "Open in …" name. */
   codingLayoutLabel?: string;
+  detailsPreview?: boolean;
   onOpenHandoff?: () => void;
   handoffDisabled?: boolean;
   handoffDisabledReason?: string;
@@ -48,13 +51,7 @@ export interface ComposerActionsMenuProps {
    * Absent where neither can be mentioned.
    */
   onStartMention?: () => void;
-  /** Phone composer folds Attach photo/file and draft actions into `+`. */
-  attachAction?: {
-    disabled?: boolean;
-    unavailableReason?: string;
-    count?: number;
-    onSelect: () => void;
-  };
+  attachAction?: AttachAction;
   onOpenSavedDrafts?: () => void;
   onClearMessage?: () => void;
   /** Hide the Commands launcher row on surfaces where `/` already serves it. */
@@ -81,65 +78,64 @@ export interface ComposerActionsMenuProps {
  */
 export function ComposerActionsMenu({
   triggerRef,
-  commandLauncherDisabled,
-  onOpenDelegation,
-  onOpenCommandLauncher,
-  projectActionsAvailable = true,
-  onOpenTerminal,
-  terminalDisabledReason,
-  onOpenCodingLayout,
-  codingLayoutLabel = 'Open in Coding',
-  onOpenHandoff,
-  handoffDisabled = false,
-  handoffDisabledReason,
-  onOpenContextReset,
-  contextBoundaryStatus,
-  onStartMention,
-  onOpenVisualAssistance,
   attachAction,
-  onOpenSavedDrafts,
-  onClearMessage,
-  hideCommandLauncher = false,
-  sideChat,
-  commandLauncherShortcut: registeredShortcut,
+  commandLauncherShortcut,
+  ...props
 }: ComposerActionsMenuProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  // A finger has no chord to press: on a coarse primary pointer the menu
-  // shows no keyboard hint, in its label or as a kbd. Accepted limit: a
-  // tablet whose primary pointer is touch also loses the hint when a
-  // hardware keyboard is attached; Station has no keyboard-presence signal.
-  const coarsePointer = useCoarsePointer();
-  const commandLauncherShortcut = coarsePointer ? '' : registeredShortcut;
+  const coarse = useCoarsePointer();
+  return (
+    <ComposerActionsTrigger triggerRef={triggerRef}>
+      {(close) => (
+        <ComposerActionsPopover
+          triggerRef={triggerRef}
+          close={close}
+          attachAction={attachAction}
+        >
+          {(run, attachRow) =>
+            chatGroups(
+              {
+                ...props,
+                commandLauncherShortcut: coarse ? '' : commandLauncherShortcut,
+              },
+              run,
+              attachRow,
+            )
+          }
+        </ComposerActionsPopover>
+      )}
+    </ComposerActionsTrigger>
+  );
+}
 
-  const close = () => setIsOpen(false);
-  const run = (action: () => void) => () => {
-    close();
-    action();
-  };
-
+function chatGroups(
+  {
+    commandLauncherDisabled,
+    onOpenDelegation,
+    onOpenCommandLauncher,
+    projectActionsAvailable = true,
+    onOpenTerminal,
+    terminalDisabledReason,
+    onOpenCodingLayout,
+    codingLayoutLabel = 'Open in Chats',
+    detailsPreview,
+    onOpenHandoff,
+    handoffDisabled = false,
+    handoffDisabledReason,
+    onOpenContextReset,
+    contextBoundaryStatus,
+    onStartMention,
+    onOpenVisualAssistance,
+    onOpenSavedDrafts,
+    onClearMessage,
+    hideCommandLauncher = false,
+    sideChat,
+    commandLauncherShortcut,
+  }: Omit<ComposerActionsMenuProps, 'triggerRef' | 'attachAction'>,
+  run: RunComposerAction,
+  attachRow: ReactNode,
+) {
   const messageRows: ReactNode[] = [];
-  if (attachAction)
-    messageRows.push(
-      <button
-        key="attach"
-        type="button"
-        role="menuitem"
-        className="composer-actions-menu__item"
-        disabled={
-          Boolean(attachAction.disabled) && !attachAction.unavailableReason
-        }
-        aria-disabled={attachAction.unavailableReason ? true : undefined}
-        onClick={run(attachAction.onSelect)}
-      >
-        Attach files
-        {(attachAction.unavailableReason ||
-          (attachAction.count !== undefined && attachAction.count > 0)) && (
-          <span className="composer-actions-menu__item-hint">
-            {attachAction.unavailableReason ?? `${attachAction.count} attached`}
-          </span>
-        )}
-      </button>,
-    );
+  if (attachRow) messageRows.push(attachRow);
   if (onOpenVisualAssistance)
     messageRows.push(
       <button
@@ -314,61 +310,14 @@ export function ComposerActionsMenu({
     );
 
   const groups = [
-    { key: 'message', label: 'Add to message', rows: messageRows },
+    {
+      key: 'message',
+      label: detailsPreview ? 'Add to this message' : 'Add to message',
+      rows: messageRows,
+    },
     { key: 'work', label: 'Work in this project', rows: workRows },
     { key: 'conversation', label: 'This conversation', rows: conversationRows },
   ].filter((group) => group.rows.length > 0);
 
-  return (
-    <>
-      <button
-        ref={triggerRef}
-        type="button"
-        className="composer-actions-menu__trigger"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        aria-label="Composer actions"
-        title="Composer actions"
-        onClick={() => setIsOpen((value) => !value)}
-      >
-        <span aria-hidden="true">+</span>
-      </button>
-      {isOpen && (
-        <ResponsiveDialogSurface
-          layer="popover"
-          ariaLabel="Composer actions"
-          onClose={close}
-          historyMode="entry"
-          returnFocusTarget={triggerRef.current}
-          anchorRef={triggerRef}
-          overlayClassName="composer-popover-overlay composer-popover-overlay--start"
-          panelClassName="composer-popover-panel composer-actions-menu__panel"
-        >
-          <ResponsiveDialogHeader
-            title="Actions"
-            closeLabel="Close actions menu"
-            onClose={close}
-          />
-          <div
-            className="composer-actions-menu__list"
-            role="menu"
-            aria-label="Composer actions"
-          >
-            {groups.map((group, index) => (
-              <fieldset
-                key={group.key}
-                aria-label={group.label}
-                className="composer-actions-menu__group"
-              >
-                {index > 0 && (
-                  <hr className="composer-actions-menu__separator" />
-                )}
-                {group.rows}
-              </fieldset>
-            ))}
-          </div>
-        </ResponsiveDialogSurface>
-      )}
-    </>
-  );
+  return groups;
 }

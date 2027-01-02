@@ -5,7 +5,9 @@ import type {
   PluginComponent,
   PluginManifest,
 } from '@kontourai/station-contracts/plugin';
+import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { hasPluginAgentEngineOverride } from '../../domain/plugin-agent-operator-overrides.js';
@@ -28,10 +30,22 @@ import { readPluginCatalogInstallationAsync } from '../../services/plugins/plugi
 import { settlePluginCommandEffectsForResponse } from '../../services/plugins/plugin-command-effects.js';
 import { scanPluginPromptFileSafety } from '../../services/plugins/plugin-command-skill-source.js';
 import {
+  computePluginContentDigest,
   findPluginContentLockCycleError,
   pluginContentLockCycleMessage,
 } from '../../services/plugins/plugin-content-integrity.js';
-import { resolveInstalledPluginRoot } from '../../services/plugins/plugin-incarnation.js';
+import {
+  type PluginFilesPutAside,
+  pluginFilesPutAside,
+  unfinishedPluginFolderChanges,
+} from '../../services/plugins/plugin-folder-change.js';
+import {
+  PluginChangeUnfinishedError,
+  PluginDataMissingError,
+  PluginFilesChangedError,
+  resolveInstalledPluginRoot,
+} from '../../services/plugins/plugin-incarnation.js';
+import { readPluginInstallAttributions } from '../../services/plugins/plugin-install-attribution.js';
 import {
   derivePluginConsentBasis,
   isPluginConsentRefusedError,
@@ -41,6 +55,8 @@ import {
   capturePluginRegistryAcquisition,
   installPluginFromSource,
   type PluginInstallTransactionDeps,
+  PluginReviewBusyError,
+  pluginRemovalRevision,
   previewInstalledPluginRecovery,
   readPluginAgentDeclaredExecution,
   recoverInstalledPlugin,
@@ -65,6 +81,7 @@ import {
   requiredPermissionsForManifest,
 } from '../../services/plugins/plugin-permissions.js';
 import { listRetainedPluginBackups } from '../../services/plugins/plugin-recovery-inventory.js';
+import { logRefusedPluginChange } from '../../services/plugins/plugin-refusal-log.js';
 import { pluginInstallationGeneration } from '../../services/plugins/plugin-runtime-artifact.js';
 import {
   detectPluginConflicts,
@@ -103,7 +120,11 @@ import { commandChoiceOnly } from '../working-directory-authority.js';
 import { buildPlugin } from './plugin-bundles.js';
 import { capturePluginConfigurationMutation } from './plugin-configuration-activation.js';
 import { pluginInstallTrustErrorResponse } from './plugin-install-trust-errors.js';
-import { personOnly } from './plugin-person-approval.js';
+import {
+  attributeStationPluginInstall,
+  isStationPluginOperator,
+  stationPluginOperatorOnly,
+} from './plugin-operator-authority.js';
 import { recordProposalCompletion } from './plugin-proposal-routes.js';
 
 /**
@@ -120,6 +141,7 @@ export interface PluginAgentEngineChoiceDeps {
 }
 
 interface PluginInstallRouteDeps {
+  hasActiveTurns?: () => boolean;
   browserRecovery?: PluginBrowserRecovery;
   recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   agentEngineChoice?: PluginAgentEngineChoiceDeps;
@@ -312,6 +334,13 @@ export function registerPluginInstallRoutes(
     }
   });
 
+  // A maintenance read of one installation's retained code generations: the
+  // operator's, refused before the journal is read, so it names nothing.
+  app.on(
+    'GET',
+    '/:name/retained-generations',
+    stationPluginOperatorOnly('read plugin installation history'),
+  );
   app.get('/:name/retained-generations', (c) => {
     const history = deps.packageMcpJournal?.history(c.req.param('name'), {
       after: c.req.query('cursor') ? Number(c.req.query('cursor')) : undefined,
@@ -323,6 +352,41 @@ export function registerPluginInstallRoutes(
       );
     return c.json(history);
   });
+
+  /**
+   * What a person's decision about a plugin is about, beside the list: a client
+   * from before these facts refuses a rejected row with a field it does not
+   * know, and with it the whole list.
+   */
+  type DecisionFacts = {
+    removal?: string;
+    changeUnconfirmed?: string;
+    dataFolder?: string;
+    installBlocked?: true;
+    filesPutAside?: PluginFilesPutAside;
+  };
+  const decisionFactsFor = (
+    name: string,
+    operator: boolean,
+  ): DecisionFacts | undefined => {
+    if (!isCanonicalPluginId(name)) return undefined;
+    const removal = pluginRemovalRevision(deps.packageMcpJournal, name);
+    const current = deps.packageMcpJournal?.currentInstallation(name);
+    if (!removal || current?.state !== 'observed') return undefined;
+    const hold = deps.packageMcpJournal!.retirementHold(current.installation);
+    const asks =
+      hold?.state === 'unproven' || hold?.state === 'possibly-running';
+    return {
+      removal,
+      ...(asks
+        ? {
+            changeUnconfirmed: hold.id,
+            // A path on this computer is the operator's to see.
+            ...(operator ? { dataFolder: projectHomeDir } : {}),
+          }
+        : {}),
+    };
+  };
 
   app.get('/', async (c) => {
     // #2067: resolve the caller first. An unattributable caller is refused
@@ -386,7 +450,18 @@ export function registerPluginInstallRoutes(
         }
       }
       const plugins = [];
+      const facts: Record<string, DecisionFacts> = {};
+      const operator = isStationPluginOperator(c.req.raw);
+      const unfinished = new Set(
+        unfinishedPluginFolderChanges(pluginsDir).map(({ plugin }) => plugin),
+      );
+      const installAttribution = readPluginInstallAttributions(projectHomeDir);
       for (const entry of readEntries().values()) {
+        // Before the row is read, never after: if another Station replaces the
+        // plugin in between, the row's removal is refused instead of applied.
+        const fact = decisionFactsFor(entry.directoryName, operator);
+        if (fact) facts[entry.directoryName] = fact;
+        if (unfinished.has(entry.directoryName)) continue;
         if (entry.state === 'rejected') {
           plugins.push(rejectedInstalledPluginRecord(entry));
           continue;
@@ -397,7 +472,7 @@ export function registerPluginInstallRoutes(
             entry.directoryName,
             deps.packageMcpJournal,
           );
-          if (!catalog) throw new Error('Selected installation is unavailable');
+          if (!catalog) throw new PluginFilesChangedError();
           const manifest = catalog.manifest;
           const observation = gitObservations.get(entry.directoryName);
           const git =
@@ -424,6 +499,10 @@ export function registerPluginInstallRoutes(
             description: manifest.description,
             installationReadiness: catalog.readiness,
             ...(catalog.activationInFlight ? { activationInFlight: true } : {}),
+            ...(catalog.changeInterrupted ? { changeInterrupted: true } : {}),
+            ...(catalog.changeUnconfirmed
+              ? { changeUnconfirmed: catalog.changeUnconfirmed }
+              : {}),
             // The persisted receipt of the generation this observation bound;
             // a legacy or journal-less installation has no verified claim.
             registryTrust: pluginRegistryTrust(
@@ -440,6 +519,8 @@ export function registerPluginInstallRoutes(
               ? { browserDisabled: true }
               : {}),
             ...(catalog.retained ? { retainedOnRemoval: true } : {}),
+            // Authority model v2 §4.3: who installed it, and its scope.
+            installAttribution: installAttribution(manifest.name),
             hasSettings:
               catalog.readiness.state === 'ready' &&
               Array.isArray(manifest.settings) &&
@@ -484,6 +565,8 @@ export function registerPluginInstallRoutes(
           });
         } catch (error) {
           if (error instanceof PluginGrantsUnavailableError) throw error;
+          if (fact && error instanceof PluginDataMissingError)
+            fact.installBlocked = true;
           plugins.push(
             rejectedInstalledPluginRecord({
               state: 'rejected',
@@ -493,6 +576,23 @@ export function registerPluginInstallRoutes(
           );
         }
       }
+      // Also when nothing is in its place: without a row nobody would know.
+      for (const plugin of unfinished)
+        plugins.push(
+          rejectedInstalledPluginRecord({
+            state: 'rejected',
+            directoryName: plugin,
+            rejection: describePluginManifestRejection(
+              new PluginChangeUnfinishedError(),
+            ),
+          }),
+        );
+      // A path on this computer is the operator's to see.
+      if (operator)
+        for (const { name } of plugins) {
+          const filesPutAside = pluginFilesPutAside(pluginsDir, name);
+          if (filesPutAside) facts[name] = { ...facts[name], filesPutAside };
+        }
       let visible: Set<string>;
       try {
         visible = new Set(projectVisible(plugins.map((plugin) => plugin.name)));
@@ -514,8 +614,16 @@ export function registerPluginInstallRoutes(
           503,
         );
       }
+      const listed = plugins.filter((plugin) => visible.has(plugin.name));
+      const decided = listed.flatMap(({ name }) =>
+        Object.hasOwn(facts, name) ? [[name, facts[name]] as const] : [],
+      );
+      // Absent, not empty: a person who may not see any learns of none.
       return c.json({
-        plugins: plugins.filter((plugin) => visible.has(plugin.name)),
+        plugins: listed,
+        ...(decided.length > 0
+          ? { decisionFacts: Object.fromEntries(decided) }
+          : {}),
       });
     } catch (error) {
       if (error instanceof PluginGrantsUnavailableError)
@@ -535,6 +643,7 @@ export function registerPluginInstallRoutes(
   });
 
   const recoveryDependencies: PluginInstallTransactionDeps = {
+    hasActiveTurns: deps.hasActiveTurns,
     agentsDir,
     pluginsDir,
     projectHomeDir,
@@ -549,6 +658,13 @@ export function registerPluginInstallRoutes(
     reconcileEngineConnections,
     quiesceEventSubscriptions,
   };
+  // Recovery reinstalls Station-wide plugin code, so its preview is the
+  // operator's too, refused before the installation is read.
+  app.on(
+    'GET',
+    '/:name/recovery-preview',
+    stationPluginOperatorOnly('preview a plugin recovery'),
+  );
   app.get('/:name/recovery-preview', async (c) => {
     try {
       return c.json(
@@ -568,13 +684,20 @@ export function registerPluginInstallRoutes(
       );
     }
   });
-  // #2323 S5: recover and install are person-only. Registered as path
-  // middleware ahead of each handler (and its body validation), so an
-  // internal caller learns what to do instead of which field it got wrong.
-  app.use('/:name/recover', personOnly('recover a plugin'));
-  app.use('/install', personOnly('install a plugin'));
-  // Installing runs the package's code, so a device also needs command
-  // authority (the person check above is not that).
+  // #2323 S5, authority model E-1/E-2: preview, recover and install are the
+  // Station operator's (`plugin-operator-authority.ts`). Registered as path
+  // middleware ahead of each handler (and its body validation), so a refused
+  // caller learns what to do instead of which field it got wrong, and
+  // nothing is staged, cloned or read first.
+  app.on(
+    'POST',
+    '/preview',
+    stationPluginOperatorOnly('preview a plugin install'),
+  );
+  app.use('/:name/recover', stationPluginOperatorOnly('recover a plugin'));
+  app.use('/install', stationPluginOperatorOnly('install a plugin'));
+  // Installing runs the package's code, so command authority is checked too:
+  // the operator always holds it, and the older gate stays as a floor.
   app.use('/install', commandChoiceOnly);
   app.use('/:name/recover', commandChoiceOnly);
   app.post('/:name/recover', validate(pluginRecoverySchema), async (c) => {
@@ -600,6 +723,12 @@ export function registerPluginInstallRoutes(
             },
           ),
         { rediscoverSkills: true },
+      );
+      await attributeStationPluginInstall(
+        c.req.raw,
+        projectHomeDir,
+        mutation.value,
+        logger,
       );
       // LP-C: the recovery released its locks.
       const settled = await settlePluginCommandEffectsForResponse(
@@ -736,6 +865,22 @@ export function registerPluginInstallRoutes(
             400,
           );
         }
+        if (read.reviewDeclared) {
+          try {
+            inspectPluginReview(tempDir);
+          } catch {
+            return c.json(
+              {
+                valid: false,
+                error:
+                  'Invalid no-code review. Check the selected Skills and remove undeclared files, code or permissions.',
+                components: [],
+                conflicts: [],
+              },
+              400,
+            );
+          }
+        }
         const { manifest, format } = read;
         // Preview refuses exactly what install refuses, through the SAME scan
         // (`collectPluginPromptFiles`). A preview that reported "valid" for a
@@ -758,7 +903,24 @@ export function registerPluginInstallRoutes(
           );
         }
         const conflicts = [
-          ...detectPluginConflicts(manifest, agentsDir, pluginsDir, logger),
+          ...detectPluginConflicts(
+            manifest,
+            agentsDir,
+            pluginsDir,
+            logger,
+            (plugin) =>
+              deps.packageMcpJournal?.currentInstallation(plugin).state ===
+                'observed' || existsSync(join(pluginsDir, plugin)),
+            (plugin) => {
+              const current =
+                deps.packageMcpJournal?.currentInstallation(plugin);
+              return (
+                current?.state === 'observed' &&
+                computePluginContentDigest(pluginsDir, plugin) !==
+                  current.installation.contentDigest
+              );
+            },
+          ),
           ...detectWorkspacePaneCatalogConflicts(manifest, projectHomeDir),
         ];
         const components: PluginComponent[] = [];
@@ -1012,6 +1174,9 @@ export function registerPluginInstallRoutes(
           manifest,
           hasBundle: existsSync(join(tempDir, 'dist', 'bundle.js')),
           installationRevision,
+          // Older hosts can treat the same files as inherited Skills. A review
+          // restore must positively identify a reader that keeps them dormant.
+          inertReviewId: read.stationExtension?.reviewId,
           registryTrustRevision,
           registryTrust: pluginRegistryTrust({
             state: 'observed',
@@ -1177,6 +1342,7 @@ export function registerPluginInstallRoutes(
               packageMcpJournal: deps.packageMcpJournal,
               installationHost: deps.installationHost,
               ...(deps.installTrust ? { installTrust: deps.installTrust } : {}),
+              hasActiveTurns: deps.hasActiveTurns,
               beginConfigurationMutation: beginMutation,
               buildPlugin: (pluginDir, name, manifest) =>
                 buildPlugin(pluginDir, name, logger, manifest),
@@ -1212,6 +1378,12 @@ export function registerPluginInstallRoutes(
           });
         }
       }
+      await attributeStationPluginInstall(
+        c.req.raw,
+        projectHomeDir,
+        mutation.value,
+        logger,
+      );
       const proposalOutcome = await recordProposalCompletion(
         deps.proposals,
         proposalId,
@@ -1252,6 +1424,8 @@ export function registerPluginInstallRoutes(
         const { status, message, ...fields } = trustRefusal;
         return c.json({ success: false, ...fields, error: message }, status);
       }
+      if (error instanceof PluginReviewBusyError)
+        return c.json({ success: false, error: errorMessage(error) }, 409);
       if (error instanceof PluginInstallationPending)
         return c.json(
           {
@@ -1330,6 +1504,7 @@ export function registerPluginInstallRoutes(
           409,
         );
       }
+      logRefusedPluginChange(logger, 'install', error, deps.packageMcpJournal);
       logger.error('Plugin install failed', { error: errorMessage(error) });
       return c.json({ success: false, error: errorMessage(error) }, 500);
     }

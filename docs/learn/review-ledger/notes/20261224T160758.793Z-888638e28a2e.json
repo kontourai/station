@@ -1,0 +1,7 @@
+{
+  "revision": "7f4ff998b65b9c2f5e2a31ab142a21f70d24d09e",
+
+  "notes": [
+    {"path":"README.md","note":"Compared the three small README pictures with their captions and alt text. The two Home captures show the first-start engine choice, so the captions now say so. No other README claim changed.","inputs":["README.md"]}
+  ]
+}

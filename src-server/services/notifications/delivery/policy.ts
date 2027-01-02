@@ -36,6 +36,9 @@
  *     A surface that does not report what it shows counts as focused on
  *     everything, which is the device-level rule older clients had.
  *  3. Nothing focused: every channel on every audience surface, once.
+ *  6. The surface's person has snoozed the chat (`snoozed`): in-app only.
+ *     The router decides it, because what newly needs the person ends a
+ *     snooze.
  * In-app is planned for every surface and never suppressed.
  */
 import type {
@@ -91,6 +94,8 @@ export interface PlanInput {
   /** Surfaces with a connected in-app channel right now. */
   liveInApp: ReadonlySet<SurfaceId>;
   prefs: NotificationPreferencesV1;
+  /** Surfaces whose person has put off the chat this is about. */
+  snoozed?: ReadonlySet<SurfaceId>;
   /** `deliveryKey(surface, channel)` already sent for this notification. */
   priorDeliveries: ReadonlySet<string>;
   /** `escalation`: the deferral already ran out and the record is unread. */
@@ -112,6 +117,7 @@ export type PlanReason =
   | 'in-app'
   | 'silent'
   | 'muted'
+  | 'snoozed'
   | 'preferences-unreadable'
   | 'quiet-hours'
   | 'below-min-urgency'
@@ -251,6 +257,7 @@ export function plan(planInput: PlanInput): PlanStep[] {
       else if (input.preferencesUnreadable && env.source.kind === 'agent')
         step('skip', 'preferences-unreadable');
       else if (muted) step('skip', 'muted');
+      else if (input.snoozed?.has(surface.id)) step('skip', 'snoozed');
       else if (quiet) step('skip', 'quiet-hours');
       else if (
         surfacePrefs &&

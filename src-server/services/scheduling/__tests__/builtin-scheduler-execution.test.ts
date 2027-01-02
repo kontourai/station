@@ -300,42 +300,67 @@ describe('executeSchedulerJobAttempt', () => {
     expect(settle).toHaveBeenCalledOnce();
   });
 
-  test('bounds an abort-ignoring Adapter, persists indeterminate once, and ignores a late success', async () => {
-    mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
-    let resolveLate!: (value: { kind: 'completed'; output: string }) => void;
-    const late = new Promise<{ kind: 'completed'; output: string }>(
-      (resolve) => {
-        resolveLate = resolve;
-      },
-    );
-    const settle = vi.fn().mockReturnValue({ kind: 'applied' });
-    const result = await executeSchedulerJobAttempt({
-      job: {
-        name: 'hung',
-        prompt: 'run',
-        enabled: true,
-        createdAt: new Date().toISOString(),
-      },
-      id: 'hung-1',
-      manual: false,
-      attempt: 1,
-      maxAttempts: 1,
-      startedAt: new Date().toISOString(),
-      receipt: receipt(join(tempDir, 'scheduler', 'logs', 'hung.log'), {
-        settle,
-      }),
-      turnAdapter: { invoke: vi.fn().mockImplementation(() => late) },
-      notificationService: null,
-      announcedRunIds,
-      broadcast: vi.fn(),
-      timeoutMs: 0,
-    });
-    expect(result).toMatchObject({ outcome: 'indeterminate', success: false });
-    expect(settle).toHaveBeenCalledOnce();
-    resolveLate({ kind: 'completed', output: 'too late' });
-    await Promise.resolve();
-    expect(settle).toHaveBeenCalledOnce();
-  });
+  test.each([
+    [undefined, '10 minutes'],
+    [60_000, '1 minute'],
+    [1_500, '1.5 seconds'],
+  ] as const)(
+    'bounds an abort-ignoring Adapter at %s, persists indeterminate once, and ignores a late success',
+    async (timeoutMs, duration) => {
+      vi.useFakeTimers();
+      try {
+        mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
+        let resolveLate!: (value: {
+          kind: 'completed';
+          output: string;
+        }) => void;
+        const late = new Promise<{ kind: 'completed'; output: string }>(
+          (resolve) => {
+            resolveLate = resolve;
+          },
+        );
+        const settle = vi.fn().mockReturnValue({ kind: 'applied' });
+        const running = executeSchedulerJobAttempt({
+          job: {
+            name: 'hung',
+            prompt: 'run',
+            enabled: true,
+            createdAt: new Date().toISOString(),
+          },
+          id: 'hung-1',
+          manual: false,
+          attempt: 1,
+          maxAttempts: 1,
+          startedAt: new Date().toISOString(),
+          receipt: receipt(join(tempDir, 'scheduler', 'logs', 'hung.log'), {
+            settle,
+          }),
+          turnAdapter: { invoke: vi.fn().mockImplementation(() => late) },
+          notificationService: null,
+          announcedRunIds,
+          broadcast: vi.fn(),
+          timeoutMs,
+        });
+        await vi.advanceTimersByTimeAsync(timeoutMs ?? 600_000);
+        const result = await running;
+        const error = `Station stopped waiting after ${duration}. Check the result before you run it again.`;
+        expect(result).toMatchObject({
+          outcome: 'indeterminate',
+          success: false,
+          error,
+        });
+        expect(settle).toHaveBeenCalledWith(
+          expect.objectContaining({ state: 'indeterminate', error }),
+        );
+        expect(settle).toHaveBeenCalledOnce();
+        resolveLate({ kind: 'completed', output: 'too late' });
+        await Promise.resolve();
+        expect(settle).toHaveBeenCalledOnce();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test('forwards scheduler shutdown cancellation and settles an abort-ignoring invocation boundedly', async () => {
     mkdirSync(join(tempDir, 'scheduler', 'logs'), { recursive: true });
@@ -379,6 +404,13 @@ describe('executeSchedulerJobAttempt', () => {
     await expect(running).resolves.toMatchObject({ outcome: 'indeterminate' });
     expect(seenSignal!.aborted).toBe(true);
     expect(settle).toHaveBeenCalledOnce();
+    expect(settle).toHaveBeenCalledWith(
+      expect.objectContaining({
+        state: 'indeterminate',
+        interrupted: 'working',
+        error: 'Station restarted while this was running.',
+      }),
+    );
     resolveLate({ kind: 'completed', output: 'late' });
     await Promise.resolve();
     expect(settle).toHaveBeenCalledOnce();
@@ -474,9 +506,10 @@ describe('executeSchedulerJobAttempt', () => {
       'scheduler',
       expect.objectContaining({
         category: 'job-failure',
-        title: 'Job "Never invoked check" failed',
+        title: 'Never invoked check',
         body: reason,
       }),
+      { endsEarlierWithSame: 'jobName' },
     );
   });
 
@@ -740,6 +773,34 @@ describe('executeSchedulerJobAttempt', () => {
     };
   }
 
+  test('an automation that keeps failing holds one live notice, the latest', async () => {
+    const notificationService = realNotifications('keeps-failing');
+    const spy = outboxSpy();
+    for (const [job, id] of [
+      ['other', 'run-o-1'],
+      ['flaky', 'run-a-1'],
+      ['flaky', 'run-b-1'],
+      // Found again by the recovery loop: the same run, no second notice.
+      ['flaky', 'run-b-1'],
+    ] as const)
+      await announceSchedulerJobFailure({
+        job,
+        id,
+        error: `failure of ${id}`,
+        announcedRunIds: new Set(),
+        broadcast: vi.fn(),
+        notificationService,
+        outbox: spy.outbox,
+      });
+    const live = (
+      await notificationService.listInbox(undefined, async () => () => true)
+    ).filter((entry) => entry.status === 'delivered');
+    expect(live.map((entry) => entry.body).sort()).toEqual([
+      'failure of run-b-1',
+      'failure of run-o-1',
+    ]);
+  });
+
   test('a later failure still reaches the bell after an earlier one was dismissed', async () => {
     // A dismissal is terminal for the notification it dismisses. Under a
     // job-scoped dedupe tag it was also terminal for every FUTURE failure of
@@ -818,7 +879,7 @@ describe('executeSchedulerJobAttempt', () => {
       outbox: spy.outbox,
     });
     const [existing] = await notificationService.list();
-    void notificationService.action(existing!.id, 'view-logs');
+    void notificationService.action(existing!.id, 'view-scheduler');
     await held;
 
     await announceSchedulerJobFailure({

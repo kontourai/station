@@ -7,6 +7,7 @@ import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import type { NavigationView } from '../../types';
 import { getInitials } from '../../utils/layout';
 import { STATION_PATH } from '../../views/station/station-sections';
+import { registerBellPanel } from '../notifications/bell-panel';
 import { subscribeHelpMenuRequests } from './helpMenuRequest';
 import { getHeaderBreadcrumb } from './utils';
 
@@ -42,6 +43,8 @@ export function useHeaderViewModel({
       }),
     [],
   );
+
+  useEffect(() => registerBellPanel(() => setShowNotifications(true)), []);
 
   const accountPreview = useAccountPreview();
   const breadcrumb = getHeaderBreadcrumb(currentView, accountPreview);

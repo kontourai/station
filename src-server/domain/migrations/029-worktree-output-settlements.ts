@@ -13,7 +13,11 @@
 const CLEANUP_PRESERVATIONS_SCHEMA = `
 CREATE TABLE IF NOT EXISTS worktree_cleanup_preservations (
   session_id TEXT PRIMARY KEY CHECK (length(session_id) BETWEEN 1 AND 512),
-  reason TEXT NOT NULL CHECK (reason IN ('submodules', 'unsafe-config', 'status-unavailable'))
+  reason TEXT NOT NULL CHECK (reason IN ('submodules', 'unsafe-config', 'status-unavailable', 'unsaved-work', 'unfinished-operation', 'other-branch', 'agent-failed')),
+  -- Read only with reason 'unsaved-work'. An earlier build changes the reason alone.
+  unsaved_json TEXT CHECK (unsaved_json IS NULL OR (json_valid(unsaved_json) AND length(unsaved_json) <= 16384)),
+  -- How the Session ended, for a later look at the same worktree.
+  terminal_state TEXT CHECK (terminal_state IS NULL OR terminal_state IN ('completed', 'failed', 'cancelled'))
 );
 `;
 
@@ -92,14 +96,14 @@ export function ensureWorktreeCleanupPreservationReasons(db: {
           "SELECT sql FROM sqlite_schema WHERE type = 'table' AND name = 'worktree_cleanup_preservations'",
         )
         .get() as { sql?: string } | undefined
-    )?.sql?.includes("'status-unavailable'");
+    )?.sql?.includes("'unsaved-work'");
   if (upgraded()) return;
   db.exec('SAVEPOINT cleanup_preservation_reasons');
   try {
     db.exec(`
       ALTER TABLE worktree_cleanup_preservations RENAME TO old_worktree_cleanup_preservations;
       ${CLEANUP_PRESERVATIONS_SCHEMA}
-      INSERT INTO worktree_cleanup_preservations SELECT session_id, reason FROM old_worktree_cleanup_preservations;
+      INSERT INTO worktree_cleanup_preservations (session_id, reason) SELECT session_id, reason FROM old_worktree_cleanup_preservations;
       DROP TABLE old_worktree_cleanup_preservations;
     `);
     db.exec('RELEASE cleanup_preservation_reasons');

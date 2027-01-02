@@ -1,14 +1,12 @@
 import { K } from '../../../../../src-shared/monitoring-keys';
 import type { MonitoringEvent } from '../../../contexts/MonitoringContext';
+import { formatLocalDate } from '../../../utils/relativeTime';
 
 export function buildEventTimestampTitle(event: MonitoringEvent): string {
   if (!event.timestamp) {
     return 'No timestamp';
   }
-  return new Date(event.timestamp).toLocaleString(undefined, {
-    dateStyle: 'full',
-    timeStyle: 'long',
-  });
+  return formatLocalDate(new Date(event.timestamp), 'eventTimestamp');
 }
 
 export function buildToolInputDisplay(event: Partial<MonitoringEvent>): {

@@ -90,4 +90,47 @@ test.describe('ensureChatDockOpen', () => {
       dock.getByRole('button', { name: 'Restore chat size', exact: true }),
     ).toBeVisible();
   });
+
+  // The closed dock may also say what waits in it.
+  for (const name of [
+    'Show Chats',
+    'Show Chats 2 need you 1 working',
+    'Show Chats, 1 needs you, 2 working, 3 unread',
+    'Show Chats, 2 unread',
+  ])
+    test(`opens the dock from a button named "${name}"`, async ({ page }) => {
+      await page.setContent(`
+        <button onclick="this.textContent = 'Hide Chat'">${name}</button>
+      `);
+      await ensureChatDockOpen(page);
+      await expect(page.getByRole('button')).toHaveText('Hide Chat');
+    });
+
+  test('presses no similar button, and fails, when the dock cannot open', async ({
+    page,
+  }) => {
+    const similar = [
+      'Show all chats',
+      'Show Chat in the dock',
+      'Show Chats on another Station',
+      'Show Chats, 2 unread on another Station',
+      'Show chats, 1 working',
+      'Show 1 in other Projects',
+      'Search chats',
+      'New chat',
+    ];
+    await page.setContent(
+      similar
+        .map((name) => `<button onclick="this.id = 'pressed'">${name}</button>`)
+        .join(''),
+    );
+    await expect(ensureChatDockOpen(page)).rejects.toThrow(/Hide Chat/);
+    await expect(page.getByRole('button')).toHaveText(similar);
+    await expect(page.locator('#pressed')).toHaveCount(0);
+  });
+
+  test('fails when its button does not open the dock', async ({ page }) => {
+    await page.setContent('<button>Show Chat</button>');
+    await expect(ensureChatDockOpen(page)).rejects.toThrow(/Hide Chat/);
+  });
 });

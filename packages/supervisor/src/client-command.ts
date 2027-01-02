@@ -10,11 +10,16 @@
  *
  *   0  the request got its result (a refused handoff included)
  *   3  no supervisor is running for this home and instance
+ *   4  a supervisor is there and doesn't answer (`--answer-within-ms`)
  *   1  anything else (refused handshake, timeout, malformed reply)
  */
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { ControlRefusedError, connectControl } from './control-client.ts';
+import {
+  ControlRefusedError,
+  ControlSilentError,
+  connectControl,
+} from './control-client.ts';
 import type { ControlEndpoint, ControlServerMessage } from './protocol.ts';
 
 export const CLIENT_REQUESTS = ['status', 'stop', 'handoff'] as const;
@@ -22,6 +27,8 @@ export type ClientRequest = (typeof CLIENT_REQUESTS)[number];
 
 /** Exit code for "no supervisor is running here". */
 const EXIT_NOT_RUNNING = 3;
+/** Exit code for a supervisor that says nothing: busy, or frozen. */
+const EXIT_SILENT = 4;
 
 /** Errors that mean nothing listens at the endpoint. */
 const NOT_RUNNING_CODES = new Set(['ENOENT', 'ECONNREFUSED']);
@@ -31,6 +38,8 @@ export interface ClientCommandOptions {
   endpoint: ControlEndpoint;
   /** Handoff only: the next generation's entry; default the active entry. */
   entry?: string;
+  /** How long the supervisor may take to say its first word; 5 s if not set. */
+  answerWithinMs?: number;
   /** Stop only: how long to wait for the supervisor to close the channel. */
   stopWaitMs?: number;
   write: (line: string) => void;
@@ -69,6 +78,9 @@ export async function runClientCommand(
       path: endpoint.path,
       tokenPath: endpoint.tokenPath,
       client: { kind: 'station-supervisor-client', version: '1' },
+      ...(options.answerWithinMs !== undefined
+        ? { timeoutMs: options.answerWithinMs }
+        : {}),
     });
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
@@ -77,6 +89,9 @@ export async function runClientCommand(
         code: EXIT_NOT_RUNNING,
         message: `no supervisor is running (${code} at ${endpoint.path})`,
       };
+    }
+    if (error instanceof ControlSilentError) {
+      return { code: EXIT_SILENT, message: "it doesn't answer" };
     }
     if (error instanceof ControlRefusedError) {
       return { code: 1, message: error.message };

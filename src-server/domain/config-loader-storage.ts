@@ -3,6 +3,7 @@ import {
   cpSync,
   existsSync,
   lstatSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   rmSync,
@@ -53,6 +54,7 @@ import {
   toolServerSecureEnvironmentNames,
   validateToolServerLaunchShape,
 } from '@kontourai/station-contracts/tool-server-arguments';
+import { renamePathSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
 import {
   applyIntegrationTrustOverlay,
   deleteIntegrationTrustOverlay,
@@ -171,6 +173,14 @@ export function integrationConfigExists(
   return existsSync(integrationConfigPath(projectHomeDir, id));
 }
 
+/** No tool server is saved under this id (not: one that can't be read). */
+export class IntegrationNotFoundError extends Error {
+  constructor(id: string, path: string) {
+    super(`Tool '${id}' not found at ${path}`);
+    this.name = 'IntegrationNotFoundError';
+  }
+}
+
 export async function loadIntegrationConfig(
   projectHomeDir: string,
   id: string,
@@ -179,7 +189,7 @@ export async function loadIntegrationConfig(
   const path = join(projectHomeDir, 'integrations', id, 'integration.json');
 
   if (!existsSync(path)) {
-    throw new Error(`Tool '${id}' not found at ${path}`);
+    throw new IntegrationNotFoundError(id, path);
   }
 
   const release = await acquireFileMutationLockAsync(
@@ -529,6 +539,8 @@ type PluginPublicationOptions = {
   pluginName: string;
   /** Copies the plugin's integration trees into `stagingDir`; absent retires only. */
   stage?: (stagingDir: string) => string[];
+  /** The same for the version being replaced, where its files are still there. */
+  stagePrevious?: (stagingDir: string) => string[];
   validators?: readonly PluginIntegrationValidator[];
   now?: () => Date;
   /** Station's recovery backup, refreshed under the lock before retirement. */
@@ -575,6 +587,31 @@ export async function restorePluginIntegrations(options: {
   );
 }
 
+/**
+ * What a person turned off, or on again, is theirs; the rest is the author's.
+ * It is a person's where it differs from what the installed version shipped.
+ * If that is not known, off stays off, and an author's new off counts too.
+ */
+function keepTurnedOff(
+  current: ToolDef,
+  incoming: ToolDef,
+  shipped: ToolDef | undefined,
+): void {
+  const off = (is: (def: ToolDef) => boolean) =>
+    !shipped
+      ? is(current) || is(incoming)
+      : is(current) !== is(shipped)
+        ? is(current)
+        : is(incoming);
+  if (off((def) => def.enabled === false)) incoming.enabled = false;
+  else if (incoming.enabled === false) incoming.enabled = true;
+  const tools = [
+    ...new Set([current, incoming].flatMap((def) => def.disabledTools ?? [])),
+  ].filter((tool) => off((def) => def.disabledTools?.includes(tool) === true));
+  if (tools.length) incoming.disabledTools = tools;
+  else delete incoming.disabledTools;
+}
+
 async function publishPluginIntegrationsLocked(
   options: PluginPublicationOptions,
   restoring: boolean,
@@ -592,6 +629,21 @@ async function publishPluginIntegrationsLocked(
   let retainStaging = false;
   try {
     const staged = options.stage && stagingDir ? options.stage(stagingDir) : [];
+    const previousDir = stagingDir && join(stagingDir, '.previous');
+    if (previousDir && options.stagePrevious)
+      try {
+        mkdirSync(previousDir);
+        options.stagePrevious(previousDir);
+      } catch {
+        // Damaged: what it shipped is not known then.
+        await rm(previousDir, { recursive: true, force: true });
+      }
+    const shippedBefore = (id: string) =>
+      previousDir
+        ? (storedIntegration(join(previousDir, id, 'integration.json')) as
+            | ToolDef
+            | undefined)
+        : undefined;
     for (const id of staged) {
       assertSafeIntegrationId(id);
       // #6087: a plugin cannot ship the built-in browser's id. A restore puts
@@ -704,6 +756,8 @@ async function publishPluginIntegrationsLocked(
             ...incoming.oauthClient,
             clientSecretRef: bindingSource.oauthClient.clientSecretRef,
           };
+        if (current && !restoring)
+          keepTurnedOff(current, incoming, shippedBefore(id));
         const next = applyIntegrationTrustOverlay(
           withUntrustedContentChange(current, incoming, undefined, now),
           overlay,
@@ -755,7 +809,17 @@ async function publishPluginIntegrationsLocked(
               continue;
             }
             step.backup = join(stagingDir, `.replaced-${id}`);
-            await rename(target, step.backup);
+            // Windows refuses to move a directory while a reader has a file
+            // open inside it. Move between synchronous reads on this thread
+            // and allow at most 10 ms of waits for other readers.
+            if (process.platform === 'win32') {
+              renamePathSyncRetrying(target, step.backup, {
+                attempts: 3,
+                delayMs: 5,
+              });
+            } else {
+              await rename(target, step.backup);
+            }
           }
           if (staged.includes(id)) {
             await rename(join(stagingDir!, id), target);

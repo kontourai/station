@@ -54,12 +54,15 @@ export const WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS =
   WINDOWS_OWN_PROCESS_BIRTH_FIRST_TIMEOUT_MS +
   WINDOWS_OWN_PROCESS_BIRTH_RETRY_DELAY_MS +
   WINDOWS_OWN_PROCESS_BIRTH_RETRY_TIMEOUT_MS;
-// Off Windows the own-process probe is macOS `ps` under its short fixed
-// timeout (or a Linux procfs read). Our own pid is certainly alive, so a null
-// there is a `ps` that hit the timeout under load: retry the same probe a
-// bounded number of times. This is the budget the saved Station lock used
-// before it moved onto this function (#2470): at most 3 x 1.5s + 2 x 100ms.
-const POSIX_OWN_PROCESS_BIRTH_ATTEMPTS = 3;
+// Off Windows the own-process probe is macOS `ps` (or a Linux procfs read).
+// Our own pid is certainly alive, so a null there is a `ps` that hit its
+// timeout under load. A slow computer is no reason to refuse a start, and a
+// process asks this once in its life: each try waits longer than the last.
+const POSIX_OWN_PROCESS_BIRTH_TIMEOUTS_MS = [
+  PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
+  10_000,
+  30_000,
+];
 const POSIX_OWN_PROCESS_BIRTH_RETRY_DELAY_MS = 100;
 
 // The Windows Job guard derives this exact representation from GetProcessTimes.
@@ -700,7 +703,7 @@ export function lookupProcessBirthFingerprint(pid, dependencies = {}) {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'ignore'],
         windowsHide: true,
-        timeout: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
+        timeout: timeoutMs ?? PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
         killSignal: 'SIGKILL',
         // LC_ALL=C + TZ=UTC: `lstart` output is locale-shaped AND
         // timezone-shaped ("Mon Aug 17 07:25" under TZ=local vs "13:25" under
@@ -796,7 +799,7 @@ export async function lookupProcessBirthFingerprintAsync(
     const stdout = await exec(command, args, {
       encoding: 'utf8',
       windowsHide: true,
-      timeout: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
+      timeout: timeoutMs ?? PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
       killSignal: 'SIGKILL',
       // LC_ALL=C + TZ=UTC — same pinning as the sync path; see there.
       env: probeEnvironment({ LC_ALL: 'C', TZ: 'UTC' }),
@@ -924,18 +927,30 @@ function probeExactProcessIdentityOnce(pid, dependencies) {
   const liveness = alive(pid);
   if (liveness === 'dead') return { state: 'dead' };
   if (liveness !== 'alive') return { state: 'unavailable' };
-  const lookup = dependencies.lookup ?? lookupProcessBirthFingerprint;
+  const lookup =
+    dependencies.lookup ??
+    dependencies.ownLookup ??
+    lookupProcessBirthFingerprint;
   const birth = dependencies.lookup ? lookup(pid) : lookup(pid, dependencies);
   if (!birth) return { state: 'unavailable' };
   return { state: 'exact', identity: { pid, start: birth } };
+}
+
+/** True for an uninjected question a process asks about itself. */
+function asksAboutItself(pid, dependencies) {
+  return pid === process.pid && Object.keys(dependencies).length === 0;
 }
 
 /**
  * Observe an arbitrary process once. Claimant/reclaim decisions deliberately
  * do not retry: an unavailable birth must retain the existing fence rather
  * than spend more synchronous probe time while deciding whether to take it.
+ * Once this process knows its own birth, a question about itself starts no
+ * child process.
  */
 export function probeExactProcessIdentity(pid, dependencies = {}) {
+  if (ownBirth && asksAboutItself(pid, dependencies))
+    return { state: 'exact', identity: { pid, start: ownBirth } };
   return probeExactProcessIdentityOnce(pid, dependencies);
 }
 
@@ -970,8 +985,8 @@ export function ownProcessBirthProbeSchedule(platform = process.platform) {
   }
   return {
     retryDelayMs: POSIX_OWN_PROCESS_BIRTH_RETRY_DELAY_MS,
-    attempts: Array.from({ length: POSIX_OWN_PROCESS_BIRTH_ATTEMPTS }, () => ({
-      timeoutMs: PROCESS_BIRTH_FINGERPRINT_TIMEOUT_MS,
+    attempts: POSIX_OWN_PROCESS_BIRTH_TIMEOUTS_MS.map((timeoutMs) => ({
+      timeoutMs,
       windowsShell: undefined,
     })),
   };
@@ -986,9 +1001,18 @@ export function resolveOwnProcessIdentity(pid, dependencies = {}) {
   const platform = dependencies.platform ?? process.platform;
   const schedule = ownProcessBirthProbeSchedule(platform);
   const attempts = schedule.attempts.length;
-  const deadlineMs =
-    dependencies.deadlineMs ?? WINDOWS_OWN_PROCESS_BIRTH_DEADLINE_MS;
   const retryDelayMs = dependencies.retryDelayMs ?? schedule.retryDelayMs;
+  const deadlineMs =
+    dependencies.deadlineMs ??
+    schedule.attempts.reduce(
+      (sum, { timeoutMs }) => sum + timeoutMs,
+      retryDelayMs * (attempts - 1),
+    );
+  // Found once, it is remembered for the life of this process.
+  const lookup =
+    dependencies.lookup || dependencies.exec || dependencies.platform
+      ? undefined
+      : lookupProcessBirthFingerprintCached;
   const now = dependencies.now ?? Date.now;
   const wait =
     dependencies.wait ??
@@ -1012,6 +1036,7 @@ export function resolveOwnProcessIdentity(pid, dependencies = {}) {
       ...dependencies,
       windowsShell: step.windowsShell,
       timeoutMs: Math.min(scheduledTimeoutMs, remainingMs),
+      ownLookup: lookup,
     });
     if (probe.state !== 'unavailable' || attempt === attempts - 1) {
       return probe;
@@ -1027,8 +1052,18 @@ export function resolveOwnProcessIdentity(pid, dependencies = {}) {
   return { state: 'unavailable' };
 }
 
+/**
+ * The identity a process records as the owner of its work. A question about
+ * itself gets the patient schedule of `resolveOwnProcessIdentity`: one short
+ * miss on a busy computer would otherwise leave that owner without a birth
+ * until the next restart, and Station then refused every app installation.
+ * Station's start lock asks first and Station does not start without an
+ * answer, so inside a running Station this only reads the remembered one.
+ */
 export function exactProcessIdentity(pid, dependencies = {}) {
-  const probe = probeExactProcessIdentity(pid, dependencies);
+  const probe = asksAboutItself(pid, dependencies)
+    ? resolveOwnProcessIdentity(pid)
+    : probeExactProcessIdentity(pid, dependencies);
   return probe.state === 'exact' ? probe.identity : null;
 }
 
@@ -1042,6 +1077,8 @@ export function exactProcessIdentity(pid, dependencies = {}) {
  * exists to remove.
  */
 export async function probeExactProcessIdentityAsync(pid, dependencies = {}) {
+  if (ownBirth && asksAboutItself(pid, dependencies))
+    return { state: 'exact', identity: { pid, start: ownBirth } };
   if (!Number.isInteger(pid) || pid < 1) return { state: 'dead' };
   const alive =
     dependencies.alive ??

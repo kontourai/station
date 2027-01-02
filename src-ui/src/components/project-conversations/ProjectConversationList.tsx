@@ -71,8 +71,8 @@ function countText(count: number) {
 }
 
 /**
- * A Project's channels and Task rooms (#4794, #4795). The sidebar renders it
- * under the expanded Project; a phone renders it as the Project's page.
+ * A Project's channels (#4794, #4795). The sidebar renders it under the
+ * expanded Project; a phone renders it as the Project's page.
  * Rows share one tab stop; Up/Down, Home and End move within the list and
  * Enter or Space opens a row.
  */
@@ -228,6 +228,22 @@ export function ProjectConversationList({
           <Empty
             variant="compact"
             label="This Project isn't on this Station."
+          />
+        ) : index.channels.setupUnfinished ? (
+          <ErrorState
+            variant="compact"
+            mark={failureMark}
+            title="Setup isn’t finished"
+            action={
+              <Button
+                variant="ghost"
+                tone="link"
+                size="sm"
+                onClick={() => onOpenChannel(undefined)}
+              >
+                Finish setup…
+              </Button>
+            }
           />
         ) : index.channels.isError ? (
           <ErrorState

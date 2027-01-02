@@ -14,7 +14,10 @@ import type {
   RunOutputRef,
   RunSummary,
 } from '@kontourai/station-contracts/runs';
-import type { SchedulerManualRunReceipt } from '@kontourai/station-contracts/scheduler';
+import {
+  automationTargetConversationId,
+  type SchedulerManualRunReceipt,
+} from '@kontourai/station-contracts/scheduler';
 import type {
   AddJobOpts,
   SchedulerJob,
@@ -44,8 +47,20 @@ export class SchedulerPausedCreateUnsupportedError extends Error {
   }
 }
 
+/** The job's chat was deleted; it needs another place to run first. */
+export class SchedulerChatDeletedError extends Error {
+  constructor() {
+    super(
+      'The chat this automation ran in was deleted. Choose where it runs, then turn it on.',
+    );
+    this.name = 'SchedulerChatDeletedError';
+  }
+}
+
 export interface SchedulerServiceOptions {
   logger: Logger;
+  /** Whether this chat was deleted. */
+  chatDeleted?: (conversationId: string) => boolean;
   builtin: Omit<BuiltinSchedulerOptions, 'logger'>;
 }
 
@@ -70,6 +85,7 @@ export class SchedulerService {
   private providers = new Map<string, ISchedulerProvider>();
   private sse = new SSEBroadcaster();
   private builtin: BuiltinScheduler;
+  private readonly chatDeleted: SchedulerServiceOptions['chatDeleted'];
 
   /**
    * `logger` was accepted but discarded here before archive#1897 (logging
@@ -80,7 +96,8 @@ export class SchedulerService {
    * slice). Threaded through to `BuiltinScheduler` so each job run can bind
    * a `logger.child()` with its own opaque job and run identifiers.
    */
-  constructor({ logger, builtin }: SchedulerServiceOptions) {
+  constructor({ logger, builtin, chatDeleted }: SchedulerServiceOptions) {
+    this.chatDeleted = chatDeleted;
     this.builtin = new BuiltinScheduler({ logger, ...builtin });
     this.builtin.start();
     this.providers.set(this.builtin.id, this.builtin);
@@ -88,6 +105,21 @@ export class SchedulerService {
 
   async stop(): Promise<void> {
     await this.builtin.stop();
+  }
+
+  /** When automations last ran, while they don't. */
+  automationsStandStillSince(): string | undefined {
+    return this.builtin.standsStillSince();
+  }
+
+  /** See `BuiltinScheduler.chatsCutOffBy`. */
+  chatsCutOffBy(jobId: string): string[] {
+    return this.builtin.chatsCutOffBy(jobId);
+  }
+
+  /** Scheduled runs working in this process now. */
+  countRunning(): number {
+    return this.builtin.countRunning();
   }
 
   /** List registered providers (for UI dropdown) */
@@ -136,8 +168,23 @@ export class SchedulerService {
 
   // ── Aggregated reads ──
 
-  listBuiltinJobs(): Promise<SchedulerJob[]> {
-    return this.builtin.listJobs();
+  async listBuiltinJobs(): Promise<SchedulerJob[]> {
+    return (await this.builtin.listJobs()).map((job) => this.withReason(job));
+  }
+
+  private ranInDeletedChat(job: SchedulerJob): boolean {
+    const conversationId = automationTargetConversationId(job.target);
+    return (
+      conversationId !== undefined &&
+      this.chatDeleted?.(conversationId) === true
+    );
+  }
+
+  /** Read from the delete's own note, so nothing about it can go stale. */
+  private withReason(job: SchedulerJob): SchedulerJob {
+    return !job.enabled && this.ranInDeletedChat(job)
+      ? { ...job, pausedBecause: 'chat-deleted' }
+      : job;
   }
 
   async listJobs(): Promise<SchedulerJob[]> {
@@ -147,7 +194,7 @@ export class SchedulerService {
     const all = await Promise.all(
       [...this.providers.values()].map((p) => p.listJobs()),
     );
-    return all.flat();
+    return all.flat().map((job) => this.withReason(job));
   }
 
   async getStats(): Promise<{
@@ -230,7 +277,13 @@ export class SchedulerService {
         (job.cron ? { kind: 'cron' as const, expr: job.cron } : undefined);
       const times: string[] = [];
       let truncated = false;
-      if (!job.enabled || !schedule || validateSchedule(schedule))
+      if (
+        !job.enabled ||
+        job.projectHold ||
+        job.wontRun ||
+        !schedule ||
+        validateSchedule(schedule)
+      )
         return { ...job, weekOccurrences: { times, truncated } };
       for (let day = 0; day < 7; day += 1) {
         const start = boundaries[day]!;
@@ -339,6 +392,37 @@ export class SchedulerService {
       : p.removeJob(target);
   }
 
+  /**
+   * Removes these jobs of a deleted Project if they are still there, and then
+   * what they left: history, what their runs gave back, their instructions.
+   * So does what jobs left that somebody had removed from it before.
+   * `false` while a run of one is going.
+   */
+  async forgetJobs(
+    projectId: string,
+    jobIds: readonly string[],
+  ): Promise<boolean> {
+    const wanted = new Set([...jobIds, ...this.builtin.removedJobs(projectId)]);
+    const failures: unknown[] = [];
+    for (const job of await this.builtin.listJobs()) {
+      const id = job.unattendedPrincipal?.jobId;
+      if (!id || !wanted.has(id)) continue;
+      // Somebody gave it another Project meanwhile: it lives, with its history.
+      if (job.projectId !== projectId) wanted.delete(id);
+      else
+        await this.builtin.removeJob(job.name, id).catch((error: unknown) => {
+          // The others still go before this one is reported.
+          failures.push(error);
+          wanted.delete(id);
+        });
+    }
+    const complete = [...wanted]
+      .map((id) => this.builtin.forgetJob(id))
+      .every(Boolean);
+    if (failures.length) throw failures[0];
+    return complete;
+  }
+
   async runJob(
     target: string,
     job?: SchedulerMutationJob,
@@ -364,6 +448,9 @@ export class SchedulerService {
 
   async enableJob(target: string, job?: SchedulerMutationJob): Promise<void> {
     const p = await this.providerForMutation(target, job);
+    const stored = (await p.listJobs()).find(({ name }) => name === target);
+    if (stored && this.ranInDeletedChat(stored))
+      throw new SchedulerChatDeletedError();
     return p === this.builtin
       ? this.builtin.enableJob(target, job?.unattendedPrincipal?.jobId)
       : p.enableJob(target);
@@ -376,21 +463,37 @@ export class SchedulerService {
       : p.disableJob(target);
   }
 
-  async restartMonitor(target: string): Promise<string> {
-    const provider = await this.findJobProvider(target);
+  /** Only Station's own scheduler records whose a job is. */
+  async takeOverJob(
+    target: string,
+    input: Parameters<BuiltinScheduler['takeOverJob']>[1],
+  ): Promise<void> {
+    return this.builtin.takeOverJob(target, input);
+  }
+
+  async restartMonitor(
+    target: string,
+    job?: SchedulerMutationJob,
+  ): Promise<string> {
+    const provider = await this.providerForMutation(target, job);
     if (provider !== this.builtin)
       throw new Error(`Job '${target}' monitor cannot be restarted`);
-    return this.builtin.restartMonitor(target);
+    return this.builtin.restartMonitor(target, job?.unattendedPrincipal?.jobId);
   }
 
   async resolveIndeterminateMonitor(
     target: string,
     input: Parameters<BuiltinScheduler['resolveIndeterminateMonitor']>[1],
+    job?: SchedulerMutationJob,
   ): Promise<string> {
-    const provider = await this.findJobProvider(target);
+    const provider = await this.providerForMutation(target, job);
     if (provider !== this.builtin)
       throw new Error(`Job '${target}' monitor cannot be resolved`);
-    return this.builtin.resolveIndeterminateMonitor(target, input);
+    return this.builtin.resolveIndeterminateMonitor(
+      target,
+      input,
+      job?.unattendedPrincipal?.jobId,
+    );
   }
 
   async getJobLogs(
@@ -407,6 +510,13 @@ export class SchedulerService {
     count?: number,
   ): Promise<SchedulerLogEntry[]> {
     return this.getProvider(providerId).getJobLogs(target, count);
+  }
+
+  /** Runs of Station's own automations that are claimed and not finished. */
+  async listRunningRuns(): Promise<SchedulerLogEntry[]> {
+    return (await this.builtin.listRunLogs()).filter(
+      (run) => run.state === 'running',
+    );
   }
 
   async listRunSummaries(filters?: {
@@ -451,48 +561,47 @@ export class SchedulerService {
     return runs.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
   }
 
-  async readRunSummary(runId: string): Promise<RunSummary | null> {
+  private async findRunLog(runId: string) {
     const parsed = parseScheduleRunId(runId);
     if (!parsed) return null;
-    const provider = this.getProvider(parsed.providerId);
+    const provider = this.providers.get(parsed.providerId);
+    if (!provider) return null;
     const logs = provider.listRunLogs
       ? await provider.listRunLogs()
       : await provider.getJobLogs(parsed.jobName);
-    const log = logs.find((entry) => entry.id === parsed.logId);
-    return log ? projectSchedulerLogToRun(parsed.providerId, log) : null;
+    const log = logs.find(
+      (entry) => entry.job === parsed.jobName && entry.id === parsed.logId,
+    );
+    return log ? { provider, log } : null;
   }
 
-  async readOutputRef(ref: RunOutputRef): Promise<string> {
-    if (ref.source !== 'schedule') {
-      throw new Error(`Unsupported run output source '${ref.source}'`);
-    }
-    const parsed = parseScheduleRunId(ref.runId);
-    if (!parsed || parsed.providerId !== ref.providerId) {
-      throw new Error('Invalid schedule run output reference');
-    }
-    const run = await this.readRunSummary(ref.runId);
-    if (!run?.outputRef || run.outputRef.artifactId !== ref.artifactId) {
-      throw new Error('Run output reference not found');
-    }
-    const parsedRun = parseScheduleRunId(ref.runId);
-    if (!parsedRun) {
-      throw new Error('Invalid schedule run output reference');
-    }
-    const logsProvider = this.getProvider(parsedRun.providerId);
-    const logs = logsProvider.listRunLogs
-      ? await logsProvider.listRunLogs()
-      : await logsProvider.getJobLogs(parsedRun.jobName);
-    const log = logs.find((entry) => entry.id === parsedRun.logId);
-    if (!log?.output) {
-      throw new Error('Run output not found');
-    }
-    const provider = this.getProvider(ref.providerId);
+  async readRunSummary(runId: string): Promise<RunSummary | null> {
+    const found = await this.findRunLog(runId);
+    return found
+      ? projectSchedulerLogToRun(found.provider.id, found.log)
+      : null;
+  }
+
+  async readOutputRef(ref: RunOutputRef): Promise<string | null> {
+    const found = await this.findRunLog(ref.runId);
+    if (!found?.log.output) return null;
+    const { provider, log } = found;
+    const expected = projectSchedulerLogToRun(provider.id, log).outputRef;
+    if (
+      !expected ||
+      ref.source !== expected.source ||
+      ref.providerId !== expected.providerId ||
+      ref.runId !== expected.runId ||
+      ref.artifactId !== expected.artifactId ||
+      ref.kind !== expected.kind
+    )
+      return null;
     if (!provider.readRunFile) {
       throw new Error(
         `Scheduler provider '${ref.providerId}' cannot read run output`,
       );
     }
-    return provider.readRunFile(log.output);
+    return provider.readRunFile(found.log.output);
   }
 
   /**

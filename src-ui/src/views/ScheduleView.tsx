@@ -2,16 +2,19 @@ import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
-import { HideableHeldReadNote } from '../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../components/PageSection';
 import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
 import { useJustCreatedPage } from '../components/scheduler/justCreated';
-import { runMatchesLink } from '../components/scheduler/runLink';
+import {
+  parseQualifiedScheduleRun,
+  runMatchesLink,
+} from '../components/scheduler/runLink';
 import {
   ErrorState,
   FilteredEmpty,
+  HeldReadNote,
   ReadFailure,
   readFailureRetryable,
   SkeletonBlock,
@@ -32,14 +35,17 @@ import {
   useSchedulerStatus,
   useToggleJob,
 } from '../hooks/useScheduler';
+import { useWaitingChats } from '../hooks/useWaitingChats';
 import { errorText } from '../utils/errorText';
-import { describeStationFailure } from '../utils/stationFailure';
 import { TableFilter } from './SortableTable';
 import {
   duplicateAutomationPrefill,
   hasFinished,
+  pauseMessage,
+  ruleInAnotherZone,
   statusRank,
 } from './schedule/automationRow';
+import { chatOfRunUnderWay } from './schedule/automationRuns';
 import { DeleteAutomationFlow } from './schedule/DeleteAutomationFlow';
 import {
   automationRowId,
@@ -47,7 +53,10 @@ import {
   type PendingRowAction,
   ScheduleAutomationList,
 } from './schedule/ScheduleAutomationList';
-import { ScheduleEmptyState } from './schedule/ScheduleEmptyState';
+import {
+  OwnerSetsThemUp,
+  ScheduleEmptyState,
+} from './schedule/ScheduleEmptyState';
 import { NextDaysTitle, ScheduleNextDays } from './schedule/ScheduleNextDays';
 import { selectSchedulerFailure } from './schedule/utils';
 import './ScheduleView.css';
@@ -55,21 +64,6 @@ import './page-layout.css';
 
 /** Above this many automations the list offers a filter. */
 const FILTER_ABOVE = 15;
-
-function parseQualifiedScheduleRun(runId: string | null) {
-  if (!runId?.startsWith('schedule:')) return null;
-  const [, providerId, jobName, logId, ...rest] = runId.split(':');
-  if (!providerId || !jobName || !logId || rest.length) return null;
-  try {
-    return {
-      providerId: decodeURIComponent(providerId),
-      jobName: decodeURIComponent(jobName),
-      logId: decodeURIComponent(logId),
-    };
-  } catch {
-    return null;
-  }
-}
 
 export function ScheduleView() {
   // A row made from this page says "Created" until the person leaves it.
@@ -92,6 +86,8 @@ export function ScheduleView() {
     refetch: refetchStatus,
     isFetching: fetchingStatus,
   } = useSchedulerStatus();
+  // An older Station doesn't say, and takes one from anybody.
+  const maySetUp = status?.maySetUp !== false;
   const online = useOnline();
   const runsQuery = useRunsQuery();
   const { data: runs = [], isPending: runsLoading } = runsQuery;
@@ -161,16 +157,34 @@ export function ScheduleView() {
     return () => window.removeEventListener('popstate', sync);
   }, []);
 
-  // Active first, then paused, then finished one-time automations; each
+  // The events tell of runs that started while this page was open; the runs
+  // also have one that was going before, and the chat it may ask in.
+  const chatsUnderWay = useMemo(
+    () => new Map(jobs.map((job) => [job, chatOfRunUnderWay(job, runs)])),
+    [jobs, runs],
+  );
+  const waitingChats = useWaitingChats(
+    authority,
+    [...chatsUnderWay.values()].some(Boolean),
+  );
+  const isWaiting = useCallback(
+    (job: SchedulerJob) => waitingChats.has(chatsUnderWay.get(job) ?? ''),
+    [chatsUnderWay, waitingChats],
+  );
+  // What needs the person first, then active, then paused, then finished
+  // one-time automations; each
   // group by the name people read, never the slug.
   const orderedJobs = useMemo(() => {
     const now = Date.now();
     return [...jobs].sort(
       (left, right) =>
-        statusRank(left, now) - statusRank(right, now) ||
+        statusRank(left, now, isWaiting(left)) -
+          statusRank(right, now, isWaiting(right)) ||
         jobLabel(left).localeCompare(jobLabel(right)),
     );
-  }, [jobs]);
+  }, [jobs, isWaiting]);
+  // The week is on the reader's clock; a rule below it may not be.
+  const anotherZone = jobs.some((job) => job.enabled && ruleInAnotherZone(job));
   const filtering = jobs.length > FILTER_ABOVE;
   const visibleJobs = useMemo(() => {
     const query = filtering ? filterText.trim().toLowerCase() : '';
@@ -232,7 +246,7 @@ export function ScheduleView() {
   const runStarted = useCallback(
     (job: SchedulerJob) => {
       setRunError(null);
-      showToast(`Started a run of '${jobLabel(job)}'.`);
+      showToast(`Started a run of '${jobLabel(job)}'.`, { tone: 'success' });
     },
     [showToast],
   );
@@ -253,23 +267,34 @@ export function ScheduleView() {
       const onError = (e: Error) => {
         const title = `Couldn't ${action} '${label}': ${errorText(e)}`;
         setRunError({ authority, title, job });
-        showToast(title);
+        showToast(title, { tone: 'error' });
       };
       toggleJob.mutate(
-        { target: job.name, enabled: action === 'resume' },
+        {
+          target: job.name,
+          enabled: action === 'resume',
+          jobId: job.unattendedPrincipal?.jobId,
+        },
         { onError },
       );
     },
     [authority, toggleJob, showToast],
   );
-  const pendingAction: PendingRowAction | undefined = deleteJob.isPending
-    ? { name: String(deleteJob.variables), action: 'delete' }
-    : toggleJob.isPending && toggleJob.variables
+  const pendingAction: PendingRowAction | undefined =
+    deleteJob.isPending && deleteJob.variables
       ? {
-          name: toggleJob.variables.target,
-          action: toggleJob.variables.enabled ? 'resume' : 'pause',
+          name:
+            typeof deleteJob.variables === 'string'
+              ? deleteJob.variables
+              : deleteJob.variables.target,
+          action: 'delete',
         }
-      : undefined;
+      : toggleJob.isPending && toggleJob.variables
+        ? {
+            name: toggleJob.variables.target,
+            action: toggleJob.variables.enabled ? 'resume' : 'pause',
+          }
+        : undefined;
   const openAutomation = useCallback(
     (job: SchedulerJob) =>
       navigate(`/automations/${encodeURIComponent(job.name)}`),
@@ -295,9 +320,9 @@ export function ScheduleView() {
   // the Scheduled run section lists it from the cached run history.
   const runsOnPage = Boolean(exactRun) && !matchedDeepLinkedJob;
   const runsHeldFailed = runsOnPage && Boolean(runsFailure?.held);
-  // One held note for the whole page, whichever of its reads failed or while
-  // offline. It sits under the list's title, so a failed jobs read and a failed
-  // runs read never say it twice.
+  // One age for the whole page, whichever of its reads failed or while
+  // offline. It is in the line of the list's title, so a failed jobs read and a
+  // failed runs read never say it twice.
   // Offline, every held read is as old as the oldest of them.
   const heldTimes = [
     ...(refreshFailed || !runsHeldFailed ? [jobsUpdatedAt] : []),
@@ -306,26 +331,10 @@ export function ScheduleView() {
       : []),
   ].filter((time) => time > 0);
   const heldNote = (
-    <HideableHeldReadNote
+    <HeldReadNote
+      alone={jobs.length === 0}
       since={heldTimes.length ? Math.min(...heldTimes) : 0}
       failed={Boolean(refreshFailed) || runsHeldFailed}
-      warning={{
-        id: 'automations',
-        label: 'Automations could not be refreshed',
-        facts: [
-          refreshFailed
-            ? [
-                jobsUpdatedAt,
-                jobsFailure
-                  ? describeStationFailure(jobsFailure).title
-                  : undefined,
-              ]
-            : null,
-          runsHeldFailed
-            ? [runsQuery.dataUpdatedAt, runsFailure?.detail]
-            : null,
-        ],
-      }}
       retrying={
         fetchingJobs ||
         fetchingStatus ||
@@ -350,16 +359,17 @@ export function ScheduleView() {
           (SHELL-11); the action travels to the frame's action cell, as the
           one shared `Button`. */}
       <PageFrameActions>
-        <Button
-          variant="primary"
-          size="sm"
-          disabled={!authority}
-          onClick={() => {
-            if (authority) schedulerJobDialogStore.open({ authority });
-          }}
-        >
-          New automation
-        </Button>
+        {maySetUp && (
+          <Button
+            variant="primary"
+            disabled={!authority}
+            onClick={() => {
+              if (authority) schedulerJobDialogStore.open({ authority });
+            }}
+          >
+            New automation
+          </Button>
+        )}
       </PageFrameActions>
 
       {firstFailure ? (
@@ -452,7 +462,8 @@ export function ScheduleView() {
           {jobs.length === 0 ? (
             <>
               {heldNote}
-              {!exactRun && (
+              {!exactRun && !maySetUp && <OwnerSetsThemUp />}
+              {!exactRun && maySetUp && (
                 <ScheduleEmptyState
                   onSelectTemplate={(template) => {
                     if (authority)
@@ -467,7 +478,7 @@ export function ScheduleView() {
           ) : (
             <>
               <PageSection
-                title={<NextDaysTitle />}
+                title={<NextDaysTitle yourTime={anotherZone} />}
                 className="automations-section"
               >
                 <ScheduleNextDays onOpen={openAutomation} />
@@ -475,9 +486,9 @@ export function ScheduleView() {
               <PageSection
                 title="All automations"
                 className="automations-section"
+                note={heldNote}
                 actions={<OutcomeLegend jobs={jobs} />}
               >
-                {heldNote}
                 {filtering && (
                   <div className="schedule__filter">
                     <TableFilter
@@ -499,7 +510,11 @@ export function ScheduleView() {
                     agents={agents}
                     projectName={projectName}
                     onOpen={openAutomation}
-                    isRunning={isRunning}
+                    isRunning={(job) =>
+                      isRunning(job.name) ||
+                      chatsUnderWay.get(job) !== undefined
+                    }
+                    isWaiting={isWaiting}
                     getMissedCount={getMissedCount}
                     pendingAction={pendingAction}
                     actions={{
@@ -512,7 +527,7 @@ export function ScheduleView() {
                         }
                         setConfirmAction({
                           title: 'Pause automation',
-                          message: `Pausing '${jobLabel(job)}' stops the run in progress.`,
+                          message: pauseMessage(jobLabel(job)),
                           variant: 'warning',
                           confirmLabel: 'Pause',
                           onConfirm: () => {
@@ -521,6 +536,7 @@ export function ScheduleView() {
                           },
                         });
                       },
+                      maySetUp,
                       onResume: (job) => changeJob(job, 'resume'),
                       onEdit: (job) => {
                         if (authority)

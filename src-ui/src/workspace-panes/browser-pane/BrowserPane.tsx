@@ -28,6 +28,8 @@ import {
   CameraGlyph,
   CloseGlyph,
   EditGlyph,
+  ExpandGlyph,
+  FitGlyph,
   GlobeGlyph,
   glyph,
   LockGlyph,
@@ -41,7 +43,12 @@ import {
   SettingsGlyph,
   TerminalGlyph,
 } from '../../components/icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import {
+  AttachedNotice,
+  Empty,
+  ErrorState,
+  SkeletonBlock,
+} from '../../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -84,6 +91,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { type PaneMenuItem, PaneOverflowMenu } from '../PaneOverflowMenu';
 import { BrowserAcquisitionPanel } from './BrowserAcquisitionPanel';
 import { BrowserAnnotationFlow } from './BrowserAnnotationFlow';
+import { BrowserChatAccess } from './BrowserChatAccess';
 import {
   BrowserConsoleDrawer,
   useBrowserConsole,
@@ -110,7 +118,6 @@ import {
   BROWSER_DEVICE_PRESETS,
   presetFor,
   viewportForV1Preference,
-  viewportToFill,
 } from './browserDevicePresets';
 import {
   BrowserApiError,
@@ -121,8 +128,10 @@ import {
   browserPaneKeys,
   describeBrowserFailure,
 } from './browserPaneApi';
+import { type KeptAddress, useKeptAddress } from './keptAddress';
 import { useNativeProjectBrowser } from './NativeProjectBrowser';
 import { useBrowserArtifactIntake } from './useBrowserArtifactIntake';
+import { useBrowserFit } from './useBrowserFit';
 import './BrowserPane.css';
 
 /**
@@ -146,6 +155,8 @@ export type BrowserPaneTarget =
   | { kind: 'new' };
 
 export interface BrowserPaneProps {
+  /** The panel this is shown in: a typed address is kept for it. */
+  paneKey: string;
   projectSlug: string;
   target: BrowserPaneTarget;
   /** Persist that this pane now shows `browserSessionId` (pane state v2). */
@@ -215,13 +226,16 @@ function MoreGlyph() {
 }
 
 /**
- * Who drives, in one word: "Agent" (a breathing dot while an agent drove
- * recently) or "You". Taking control needs no button: a click or a key on
+ * Who drives, in a word or two: "Agent" (a breathing dot while an agent drove
+ * recently), "You", or whether it is you on another device or somebody else.
+ * Taking control needs no button: a click or a key on
  * the page takes it. When this person holds control, the chip opens a tiny
  * menu to hand it back (disabled while the page's dialog waits).
  */
 function BrowserDriverChip({
   tone,
+  elsewhere,
+  narrow,
   canRelease,
   releaseLabel,
   releaseBlocked,
@@ -231,6 +245,8 @@ function BrowserDriverChip({
   browserSessionId,
 }: {
   tone: LiveSurfaceControllerTone;
+  elsewhere: boolean;
+  narrow: boolean;
   canRelease: boolean;
   releaseLabel: string;
   releaseBlocked: boolean;
@@ -254,10 +270,25 @@ function BrowserDriverChip({
         {DRIVER_TEXT.none}
       </span>
     );
-  const word = tone === 'agent' ? 'Agent' : tone === 'you' ? 'You' : 'Other';
+  const word =
+    tone === 'agent'
+      ? 'Agent'
+      : tone === 'you'
+        ? 'You'
+        : elsewhere
+          ? narrow
+            ? 'Elsewhere'
+            : 'You, elsewhere'
+          : narrow
+            ? 'Someone'
+            : 'Someone else';
+  const says =
+    tone === 'other' && elsewhere
+      ? 'You are in control on another device'
+      : DRIVER_TEXT[tone];
   const live = (
     <span className="sr-only" aria-live="polite">
-      {DRIVER_TEXT[tone]}
+      {says}
     </span>
   );
   return (
@@ -266,11 +297,11 @@ function BrowserDriverChip({
         type="button"
         className="browser-pane__chip browser-pane__chip--button"
         data-tone={tone}
-        aria-label={`${DRIVER_TEXT[tone]}. ${canRelease ? 'Control options' : 'Recent actions'}`}
+        aria-label={`${says}. ${canRelease ? 'Control options' : 'Recent actions'}`}
         title={
           tone === 'agent'
             ? `${DRIVER_TEXT.agent}. ${coarsePointer ? 'Tap' : 'Click'} the page to take over.`
-            : DRIVER_TEXT[tone]
+            : says
         }
         aria-haspopup="menu"
         aria-expanded={open}
@@ -367,6 +398,7 @@ function stoppedReason(session: BrowserSessionView): string {
 }
 
 export default function BrowserPane({
+  paneKey,
   projectSlug,
   target,
   onAttach,
@@ -497,6 +529,8 @@ export default function BrowserPane({
     return (
       <div className="browser-pane">
         <BrowserNewSession
+          paneKey={paneKey}
+          principalKey={access.data.principalKey}
           apiBase={apiBase}
           api={api}
           projectSlug={projectSlug}
@@ -505,6 +539,7 @@ export default function BrowserPane({
             onAttach(id);
           }}
           canDrive={access.data.canDrive !== false}
+          operator={access.data.operator}
         />
       </div>
     );
@@ -513,11 +548,14 @@ export default function BrowserPane({
       <div className="browser-pane">
         {access.data.canDrive === false ? (
           <BrowserNewSession
+            paneKey={paneKey}
+            principalKey={access.data.principalKey}
             apiBase={apiBase}
             api={api}
             projectSlug={projectSlug}
             onAttach={onAttach}
             canDrive={false}
+            operator={access.data.operator}
           />
         ) : (
           <BrowserMigration
@@ -564,6 +602,7 @@ export default function BrowserPane({
       ) : null}
       <BrowserSessionPane
         key={target.browserSessionId}
+        paneKey={paneKey}
         onDismiss={() => setDismissed(target.browserSessionId)}
         apiBase={apiBase}
         api={api}
@@ -646,40 +685,70 @@ function BrowserMigration({
 }
 
 /**
- * Sessions this tab just opened from its own address field or server list. On
- * a narrow pane, the opening pane sizes the new page to itself once, as soon
- * as it is live (see `NARROW_PANE_WIDTH`). A session someone else opened, or
- * one this pane attaches to later, keeps its viewport: that is shared.
+ * Sessions this tab just opened from its own address field or server list:
+ * the page starts at this pane's size, as nobody else is watching it yet. One
+ * this pane attaches to later keeps its size until its person takes control.
  */
 const sizeToOpeningPane = new Set<string>();
 
-/** Below this stage width (CSS px) a new page opens at the pane's own size. */
-export const NARROW_PANE_WIDTH = 600;
-
 /** A pane with no session yet: open a page, or attach to an existing one. */
 function BrowserNewSession({
+  paneKey,
+  principalKey,
   apiBase,
   api,
   projectSlug,
   onAttach,
   canDrive,
+  operator,
 }: {
+  paneKey: string;
+  principalKey: BrowserPaneAccessView['principalKey'];
   apiBase: string;
   api: BrowserPaneApi;
   projectSlug: string;
   onAttach: (browserSessionId: string) => void;
   canDrive: boolean;
+  operator: boolean;
 }) {
-  const [address, setAddress] = useState('');
+  const queryClient = useQueryClient();
+  const typed = useKeptAddress(paneKey, [apiBase, principalKey, projectSlug]);
+  const address = typed.kept?.text ?? '';
+  const [failure, setFailure] = useState<{
+    url: string;
+    error: unknown;
+    attempt: number;
+  } | null>(null);
+  const url = address.trim() || 'about:blank';
   const addressRef = useRef<HTMLInputElement>(null);
   const open = useMutation({
     mutationFn: (url: string) =>
       api.create({ projectSlug, url: browserAddressInput(url) }),
+    onError: (error, url) => {
+      // A previously successful download may no longer be on disk.
+      if (
+        error instanceof BrowserApiError &&
+        error.code === 'browser-unavailable'
+      )
+        queryClient.removeQueries({
+          queryKey: browserPaneKeys.acquisition(apiBase),
+          type: 'inactive',
+        });
+      setFailure((last) => ({
+        error,
+        url,
+        attempt: last?.url === url ? last.attempt + 1 : 1,
+      }));
+    },
     onSuccess: (session) => {
+      typed.drop();
+      setFailure(null);
       sizeToOpeningPane.add(session.browserSessionId);
       onAttach(session.browserSessionId);
     },
   });
+  const dismiss = () => setFailure(null);
+  const error = failure?.url === url ? failure.error : null;
   const targets = useQuery({
     queryKey: browserPaneKeys.localTargets(apiBase, projectSlug),
     queryFn: ({ signal }) => api.localTargets(projectSlug, signal),
@@ -699,7 +768,7 @@ function BrowserNewSession({
               event.preventDefault();
               // Put a phone's keyboard away: it covers the page that opens.
               addressRef.current?.blur();
-              open.mutate(address.trim() || 'about:blank');
+              if (!open.isPending) open.mutate(url);
             }}
           >
             <input
@@ -708,7 +777,10 @@ function BrowserNewSession({
               aria-label="Address"
               placeholder="Search or enter an address"
               value={address}
-              onChange={(event) => setAddress(event.target.value)}
+              onChange={(event) => {
+                dismiss();
+                typed.keep(event.target.value);
+              }}
               autoCapitalize="off"
               autoComplete="off"
               autoCorrect="off"
@@ -727,56 +799,73 @@ function BrowserNewSession({
               <ArrowRightGlyph />
             </Button>
           </form>
-          {targets.isPending ? (
-            <SkeletonBlock count={1} label="Loading local servers" />
-          ) : targets.isError ? (
-            <ErrorState
-              variant="compact"
-              title="Local servers could not be read"
-              description={describeBrowserFailure(targets.error)}
-              action={
-                <Button
-                  size="sm"
-                  className="browser-pane__control"
-                  onClick={() => void targets.refetch()}
-                >
-                  Retry
-                </Button>
-              }
-            />
-          ) : targets.data.length ? (
-            <ul className="browser-pane__targets" aria-label="Local servers">
-              {targets.data.map((target) => (
-                <li key={target.id}>
+          <BrowserOpenFailureNotice
+            error={error}
+            typed={address}
+            attempt={failure?.attempt}
+            onRetry={() => open.mutate(url)}
+            pending={open.isPending}
+            onDismiss={dismiss}
+            setup={
+              error instanceof BrowserApiError &&
+              error.code === 'browser-unavailable' ? (
+                <BrowserAcquisitionPanel
+                  apiBase={apiBase}
+                  api={api}
+                  operator={operator}
+                  onReady={dismiss}
+                />
+              ) : null
+            }
+          >
+            {targets.isPending ? (
+              <SkeletonBlock count={1} label="Loading local servers" />
+            ) : targets.isError ? (
+              <ErrorState
+                variant="compact"
+                title="Local servers could not be read"
+                description={describeBrowserFailure(targets.error)}
+                action={
                   <Button
                     size="sm"
                     className="browser-pane__control"
-                    disabled={open.isPending}
-                    onClick={() =>
-                      open.mutate(
-                        `http://${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}/`,
-                      )
-                    }
+                    onClick={() => void targets.refetch()}
                   >
-                    {target.label} · {target.host}:{target.port}
+                    Retry
                   </Button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <Empty
-              variant="compact"
-              label="Local servers appear here once shared"
-              description="The operator shares them in Settings › Advanced › Browser & devices."
-            />
-          )}
+                }
+              />
+            ) : targets.data.length ? (
+              <ul className="browser-pane__targets" aria-label="Local servers">
+                {targets.data.map((target) => (
+                  <li key={target.id}>
+                    <Button
+                      size="sm"
+                      className="browser-pane__control"
+                      disabled={open.isPending}
+                      onClick={() => {
+                        const local = `http://${target.host.includes(':') ? `[${target.host}]` : target.host}:${target.port}/`;
+                        typed.keep(local);
+                        open.mutate(local);
+                      }}
+                    >
+                      {target.label} · {target.host}:{target.port}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty
+                variant="compact"
+                label="Local servers appear here once shared"
+                description="The operator shares them in Settings › Advanced › Browser & devices."
+              />
+            )}
+          </BrowserOpenFailureNotice>
         </div>
       ) : (
         <p className="browser-pane__hint">Choose a session to watch.</p>
       )}
-      {open.isError ? (
-        <BrowserOpenFailureNotice error={open.error} typed={address} />
-      ) : null}
       <BrowserSessionList
         apiBase={apiBase}
         api={api}
@@ -789,6 +878,7 @@ function BrowserNewSession({
 }
 
 function BrowserSessionPane({
+  paneKey,
   onDismiss,
   apiBase,
   api,
@@ -802,6 +892,7 @@ function BrowserSessionPane({
   onAttach,
   transport,
 }: {
+  paneKey: string;
   apiBase: string;
   api: BrowserPaneApi;
   projectSlug: string;
@@ -862,8 +953,13 @@ function BrowserSessionPane({
       setFloating(false);
   }, [floating, browserSessionId, floatVersion]);
   const floatAvailable = useFloatHostAvailable();
-  const [draft, setDraft] = useState<string | null>(null);
-  const draftRevision = useRef(0);
+  const typed = useKeptAddress(paneKey, [
+    apiBase,
+    access.principalKey,
+    projectSlug,
+    browserSessionId,
+  ]);
+  const draft = typed.kept?.text ?? null;
   const stageRef = useRef<HTMLDivElement>(null);
   const record = session.data;
   const generation = record?.generation;
@@ -948,11 +1044,11 @@ function BrowserSessionPane({
     });
   };
   const navigate = useMutation({
-    mutationFn: ({ url }: { url: string; revision: number }) =>
+    mutationFn: ({ url }: { url: string; opened?: KeptAddress }) =>
       api.navigate(browserSessionId, browserAddressInput(url), generation),
-    onSuccess: (result, { revision }) => {
+    onSuccess: (result, { opened }) => {
       apply(result.session);
-      if (draftRevision.current === revision) setDraft(null);
+      if (opened) typed.drop(opened);
       setNotice(
         result.blocked === 'station-listener'
           ? "Station blocked this address: it's one of Station's own services."
@@ -1124,19 +1220,23 @@ function BrowserSessionPane({
   });
   const busy = navigate.isPending || history.isPending;
   const canDriveLive = live && canDrive;
-  // A page this pane just opened, on a narrow pane: size it to the pane once,
-  // so a phone does not start on a desktop page drawn at a quarter scale.
-  // Nobody else is watching a session that has only just opened.
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once per live session; `viewport.mutate` is stable in effect.
-  useEffect(() => {
-    if (!canDriveLive || !sizeToOpeningPane.has(browserSessionId)) return;
-    sizeToOpeningPane.delete(browserSessionId);
-    const box = stageRef.current?.getBoundingClientRect();
-    if (!box || box.width <= 0 || box.width >= NARROW_PANE_WIDTH) return;
-    const fill = viewportToFill(box.width, box.height);
-    if (fill) viewport.mutate(fill);
-  }, [canDriveLive, browserSessionId]);
+  const [immersive, setImmersive] = useState(false);
+  const fit = useBrowserFit({
+    api,
+    record,
+    stageRef,
+    enabled: canDriveLive && ownsLiveView,
+    immersive,
+    inControl: control?.tone === 'you',
+    openedHere: (id) => sizeToOpeningPane.delete(id),
+    onSession: (next) => {
+      seenViewport.current = viewportKey(next.viewport);
+      apply(next);
+    },
+    onError: (error) => setNotice(describeBrowserFailure(error)),
+  });
   const recordViewport = record ? viewportKey(record.viewport) : null;
+  const recordSizeChosen = record?.fixedSize !== undefined;
   const recordViewportSize = record
     ? `${record.viewport.width} × ${record.viewport.height}`
     : '';
@@ -1144,11 +1244,23 @@ function BrowserSessionPane({
     if (recordViewport === null) return;
     const previous = seenViewport.current;
     seenViewport.current = recordViewport;
-    if (previous !== null && previous !== recordViewport && !viewport.isPending)
+    // A page that follows the person in control changes size by itself; only
+    // a size somebody chose is news.
+    if (
+      previous !== null &&
+      previous !== recordViewport &&
+      recordSizeChosen &&
+      !viewport.isPending
+    )
       setNotice(
         `The page size changed to ${recordViewportSize} for everyone watching.`,
       );
-  }, [recordViewport, recordViewportSize, viewport.isPending]);
+  }, [
+    recordViewport,
+    recordViewportSize,
+    recordSizeChosen,
+    viewport.isPending,
+  ]);
   const zoomFactor = record?.zoomFactor ?? 1;
   const canAnnotate = live && !floating && generation !== undefined;
   const canToggleRecording =
@@ -1166,7 +1278,6 @@ function BrowserSessionPane({
       );
   };
   const rotateViewport = () => {
-    fitToStageRef.current = false;
     if (record)
       viewport.mutate({
         ...record.viewport,
@@ -1500,42 +1611,12 @@ function BrowserSessionPane({
     // Put a phone's keyboard away: it covers the page being opened.
     addressRef.current?.blur();
     const value = (draft ?? record?.url ?? '').trim();
-    navigate.mutate({ url: value, revision: draftRevision.current });
+    navigate.mutate({ url: value, opened: typed.kept });
   };
 
-  /**
-   * The viewport the person chose follows the view's size ("Fit to this
-   * pane"), so going full screen or back fits it again; a preset or a
-   * rotation is a fixed size and does not.
-   */
-  const fitToStageRef = useRef(false);
-  const fitTo = (stage: Element | null | undefined) => {
-    const box = stage?.getBoundingClientRect();
-    const fill = box ? viewportToFill(box.width, box.height) : null;
-    if (fill) viewport.mutate(fill);
-    return fill !== null;
-  };
   const onViewport = (id: string) => {
-    if (id === 'fill') {
-      fitToStageRef.current = true;
-      if (!fitTo(stageRef.current))
-        setNotice('The pane size could not be measured.');
-      return;
-    }
-    fitToStageRef.current = false;
     const preset = BROWSER_DEVICE_PRESETS.find((p) => p.id === id);
     if (preset) viewport.mutate(preset.viewport);
-  };
-  const onImmersiveChange = (immersive: boolean) => {
-    if (!fitToStageRef.current) return;
-    // After the layout settles: full screen measures the live view's own
-    // stage (laid over the viewport), the pane its stage as before.
-    requestAnimationFrame(() => {
-      const stage = immersive
-        ? stageRef.current?.querySelector('.live-surface__stage')
-        : stageRef.current;
-      fitTo(stage);
-    });
   };
 
   const togglePanel = (next: 'sessions' | 'console' | 'network') =>
@@ -1660,6 +1741,7 @@ function BrowserSessionPane({
         // The pane's control line says who drives and offers Take control
         // and the hand-back; the canvas keeps status, notices and input.
         hostControls
+        pageAtTop
         readOnly={!canDrive}
         visualAssistance={
           artifactsEnabled && flags.has('visual-assistance')
@@ -1668,8 +1750,14 @@ function BrowserSessionPane({
         }
         agentActionsEnabled={experienceEnabled}
         onControlState={setControl}
-        fullScreenButton
-        onImmersiveChange={onImmersiveChange}
+        // On touch it couldn't wait for a hover and would always lie on the
+        // page, so it is in the ⋯ menu there.
+        fullScreenButton={!coarsePointer}
+        onImmersiveChange={setImmersive}
+        onTakingControl={fit.taking}
+        {...(fit.refitsOnControl
+          ? { onRefitPress: () => void fit.fitNow() }
+          : {})}
         renderImmersiveActions={() => (
           <BrowserImmersiveNav
             part="address"
@@ -1820,6 +1908,18 @@ function BrowserSessionPane({
   ] satisfies PaneMenuItem[];
   const menuItems: PaneMenuItem[] = [
     ...(narrow ? historyActions : []),
+    ...(coarsePointer
+      ? [
+          {
+            kind: 'action' as const,
+            id: 'full-screen',
+            label: 'Full screen',
+            glyph: <ExpandGlyph />,
+            disabled: !live || control?.status !== 'live',
+            onSelect: () => control?.enterImmersive(),
+          },
+        ]
+      : []),
     ...nativeSite.items,
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
@@ -1867,24 +1967,14 @@ function BrowserSessionPane({
       choices: [
         {
           id: 'fill',
-          label: 'Match this pane',
-          checked: false,
-          onSelect: () => onViewport('fill'),
-        },
-        {
-          id: 'client',
-          label: 'Match my viewport',
-          checked: false,
-          onSelect: () => {
-            fitToStageRef.current = false;
-            const next = viewportToFill(window.innerWidth, window.innerHeight);
-            if (next) viewport.mutate(next);
-          },
+          label: 'Fit to my screen',
+          checked: fit.follows && fit.fits,
+          onSelect: () => void fit.fitNow(),
         },
         ...BROWSER_DEVICE_PRESETS.map((preset) => ({
           id: preset.id,
           label: preset.label,
-          checked: currentPreset?.id === preset.id,
+          checked: !fit.follows && currentPreset?.id === preset.id,
           onSelect: () => onViewport(preset.id),
         })),
       ],
@@ -2030,8 +2120,7 @@ function BrowserSessionPane({
               value={draft ?? (blank ? '' : (record?.url ?? ''))}
               placeholder="Search or enter an address"
               onChange={(event) => {
-                draftRevision.current += 1;
-                setDraft(event.target.value);
+                typed.keep(event.target.value);
               }}
               onFocus={(event) => {
                 setAddressFocused(true);
@@ -2046,8 +2135,7 @@ function BrowserSessionPane({
                 if (event.key === 'Escape') {
                   event.preventDefault();
                   event.stopPropagation();
-                  draftRevision.current += 1;
-                  setDraft(null);
+                  typed.drop();
                   event.currentTarget.blur();
                 }
               }}
@@ -2090,6 +2178,8 @@ function BrowserSessionPane({
         </div>
         <BrowserDriverChip
           tone={chipTone}
+          elsewhere={control?.elsewhere === true}
+          narrow={narrow}
           api={api}
           apiBase={apiBase}
           browserSessionId={browserSessionId}
@@ -2106,6 +2196,26 @@ function BrowserSessionPane({
           >
             <MessageGlyph />
           </IconButton>
+        )}
+        {fit.offersFit && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="browser-pane__fit"
+            title={
+              chipTone === 'agent'
+                ? 'Takes control from the agent, and fits the page.'
+                : chipTone === 'other'
+                  ? 'Takes control, and fits the page.'
+                  : undefined
+            }
+            aria-label="Fit to my screen"
+            pending={fit.fitting}
+            onClick={() => void fit.fitNow()}
+          >
+            <FitGlyph />
+            {narrow ? null : 'Fit to my screen'}
+          </Button>
         )}
         <PaneOverflowMenu
           label="Capture page"
@@ -2129,6 +2239,15 @@ function BrowserSessionPane({
         </PaneOverflowMenu>
       </form>
       {!canDrive ? <p className="browser-pane__hint">View only</p> : null}
+      {canDrive && record && record.state !== 'closed' ? (
+        <BrowserChatAccess
+          api={api}
+          apiBase={apiBase}
+          projectSlug={projectSlug}
+          session={record}
+          narrow={narrow}
+        />
+      ) : null}
       {panel === 'console' ? (
         <BrowserConsoleDrawer read={consoleState.read} live={live} />
       ) : null}
@@ -2309,31 +2428,60 @@ function BrowserSessionPane({
   );
 }
 
-/**
- * Why Open failed, with the guide link when there is a fix to follow. The
- * link is its own 44px row under the reason, not a word-sized inline target.
- */
-export function BrowserOpenFailureNotice(props: {
+export function BrowserOpenFailureNotice({
+  error,
+  typed,
+  attempt,
+  onRetry,
+  onDismiss,
+  pending,
+  setup,
+  children,
+}: {
   error: unknown;
   typed?: string;
+  attempt?: number;
+  onRetry: () => void;
+  onDismiss: () => void;
+  pending: boolean;
+  setup?: ReactNode;
+  children?: ReactNode;
 }) {
-  const help = browserFailureHelpUrl(props.error);
+  const help = browserFailureHelpUrl(error);
+  const stopped =
+    error instanceof BrowserApiError && error.code === 'browser-host-failed';
   return (
-    <p className="browser-pane__notice" role="alert">
-      {describeBrowserFailure(props.error, props.typed)}
-      {help ? (
-        <>
-          {' '}
-          <a
-            className="browser-pane__notice-help"
-            href={help}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            How to fix
-          </a>
-        </>
-      ) : null}
-    </p>
+    <AttachedNotice
+      className="browser-pane__open-notice"
+      notice={
+        error
+          ? {
+              tone: 'warning',
+              text: stopped
+                ? 'The browser stopped before the page opened.'
+                : describeBrowserFailure(error, typed),
+              detail: help ? (
+                <a
+                  className="browser-pane__notice-help"
+                  href={help}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {stopped ? 'Troubleshooting' : 'How to fix'}
+                </a>
+              ) : (
+                setup
+              ),
+              action: help
+                ? { label: 'Try again', onClick: onRetry, pending }
+                : undefined,
+              attempt,
+              onDismiss,
+            }
+          : null
+      }
+    >
+      {children}
+    </AttachedNotice>
   );
 }

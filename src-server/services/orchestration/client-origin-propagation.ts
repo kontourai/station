@@ -5,6 +5,7 @@ import { SKILL_EXPERIENCE_METADATA_KEY } from '@kontourai/station-contracts/prov
 import {
   type CanonicalRuntimeEvent,
   type EngineStartAdmissionIntent,
+  type FullAccessRefusal,
   isProviderTriggeredTurn,
   type TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
@@ -120,6 +121,8 @@ interface TurnAttribution {
   /** #4827: a person typed the prompt into one of Station's clients. */
   authoredBy?: 'person';
   clientObservation?: CoordinatorClientObservation;
+  /** The sender can't use the chat's full access; the turn ran without it. */
+  fullAccessRefused?: FullAccessRefusal;
 }
 
 function hasAttribution(attribution: TurnAttribution): boolean {
@@ -151,7 +154,8 @@ function reservesTurn(attribution: TurnAttribution): boolean {
     (attribution.dispatchOrigin !== undefined &&
       attribution.dispatchOrigin !== 'unknown') ||
     attribution.resourceAdmissionIntent !== undefined ||
-    attribution.clientObservation !== undefined
+    attribution.clientObservation !== undefined ||
+    attribution.fullAccessRefused !== undefined
   );
 }
 
@@ -198,6 +202,7 @@ export class ClientOriginTurnPropagation {
     authoredBy?: 'person',
     resourceAdmissionIntent?: EngineStartAdmissionIntent,
     clientObservation?: CoordinatorClientObservation,
+    fullAccessRefused?: FullAccessRefusal,
   ): boolean {
     const attribution: TurnAttribution = {
       clientOrigin,
@@ -209,6 +214,7 @@ export class ClientOriginTurnPropagation {
       promptSource,
       authoredBy,
       clientObservation,
+      fullAccessRefused,
     };
     if (!reservesTurn(attribution) || this.#inFlight.has(threadId)) {
       return false;
@@ -221,7 +227,8 @@ export class ClientOriginTurnPropagation {
       clientOrigin !== undefined ||
       (dispatchOrigin !== undefined && dispatchOrigin !== 'unknown') ||
       resourceAdmissionIntent !== undefined ||
-      clientObservation !== undefined
+      clientObservation !== undefined ||
+      fullAccessRefused !== undefined
     )
       this.#legacyPending.set(threadId, {
         principal,
@@ -232,6 +239,7 @@ export class ClientOriginTurnPropagation {
         promptSource,
         authoredBy,
         clientObservation,
+        fullAccessRefused,
       });
     return true;
   }
@@ -267,6 +275,7 @@ export class ClientOriginTurnPropagation {
       promptSource: reserved?.promptSource,
       authoredBy: reserved?.authoredBy,
       clientObservation: reserved?.clientObservation,
+      fullAccessRefused: reserved?.fullAccessRefused,
     };
     this.#inFlight.delete(threadId);
     const legacy = this.#legacyPending.get(threadId);
@@ -323,9 +332,24 @@ export class ClientOriginTurnPropagation {
       const { authoredBy: _untrusted, ...unauthored } = event;
       event = unauthored;
     }
+    if (event.fullAccessRefused !== undefined) {
+      const { fullAccessRefused: _untrusted, ...unmarked } = event;
+      event = unmarked;
+    }
     if (event.clientObservation !== undefined) {
       const { clientObservation: _untrusted, ...unobserved } = event;
       event = unobserved;
+    }
+    // Who sent the turn, and from which connection, are Station's facts too:
+    // turn authorship and the per-turn standing read them. No adapter sets
+    // either today; one that names them is not believed.
+    if (event.clientOrigin !== undefined) {
+      const { clientOrigin: _untrusted, ...unoriginated } = event;
+      event = unoriginated;
+    }
+    if (event.principal !== undefined) {
+      const { principal: _untrusted, ...unattributed } = event;
+      event = unattributed;
     }
     // #2324: a turn the engine opened on its own is no send's turn. Holding
     // it for an in-flight reservation would attribute that send's origin to
@@ -525,7 +549,9 @@ export class ClientOriginTurnPropagation {
     );
     const result =
       attributed.method === 'turn.started' &&
-      (attribution.experience || attribution.clientObservation)
+      (attribution.experience ||
+        attribution.clientObservation ||
+        attribution.fullAccessRefused)
         ? {
             ...attributed,
             ...(attribution.experience
@@ -538,6 +564,9 @@ export class ClientOriginTurnPropagation {
               : {}),
             ...(attribution.clientObservation
               ? { clientObservation: attribution.clientObservation }
+              : {}),
+            ...(attribution.fullAccessRefused
+              ? { fullAccessRefused: attribution.fullAccessRefused }
               : {}),
           }
         : attributed;

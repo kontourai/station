@@ -168,8 +168,9 @@ with these differences. Each keeps the property the proposal asked for.
 The desktop side of L10 works as follows.
 
 - **The offer.** The app offers a running Station only when the registry
-  names exactly one live service whose process is proven to be the one
-  that registered, and a handshake pinned to the home's key succeeds. The
+  names exactly one live Station, a service or one that `station start`
+  runs, whose process is proven to be the one that registered, and a
+  handshake pinned to the home's key succeeds. The
   registry's `pidAlive` stays fail-open because it fences a second writer;
   the offer reads a separate `identityVerified` that is false on any
   uncertainty (Finding 4). A managed app with no host installed has no
@@ -270,11 +271,17 @@ The desktop side of L10 works as follows.
 - **Decisions from the app's pages**
   ([`pinned_decisions.rs`](../../src-desktop/src/pinned_decisions.rs)). The
   request broker hands a pinned Station's `/api/pairing` devices, requests,
-  allowed-addresses, endpoint-suggestions and cutover routes to this module
-  and signs nothing else. Reads (`GET`, no query, no body) are signed
-  without asking. Decisions are a closed set: approve with the six-digit
-  number, deny, remove, rename, change access, and the cutover. Their bodies
-  are rebuilt from validated fields, scopes from the closed vocabulary.
+  allowed-addresses, endpoint-suggestions and cutover routes to this module.
+  It also signs the inbox read (`GET /api/attention`) so the same pending
+  requests appear there. Reads need no confirmation and carry no query or
+  body. Inbox mutations receive no signature. Decisions are limited to
+  approval with the six-digit number, denial, removal, renaming, access
+  changes and the cutover. The app rebuilds each body from validated fields
+  and known scopes. It reads the request again before approval. When the
+  host asks whose device it is, the dialog shows the host's verified login
+  and whose device the answer will make it. The app refuses an answer it
+  cannot display in full or the host no longer offers. Sharing machine load
+  is a separate choice shown only for an eligible Station delegation.
   Any other shape of those routes is refused and never sent. A decision is
   taken only for the main window's bundled renderer, one at a time, with the
   credential the saved profile's custody record binds to this device, pin

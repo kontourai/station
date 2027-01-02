@@ -69,8 +69,8 @@ it('a failure kind from a newer host reads as the installer stopping, and the re
       wrapper: wrapper(),
     },
   );
-  await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
-  expect(result.current.query.data?.failure).toEqual({
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data?.failure).toEqual({
     kind: 'stopped',
     exitCode: 4,
   });
@@ -93,8 +93,8 @@ it('a viewer who is not the operator reads as no installer, not as a failure to 
       wrapper: wrapper(),
     },
   );
-  await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
-  expect(result.current.query.data).toBeNull();
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toBeNull();
 });
 
 it('any other refusal is still a failure to load', async () => {
@@ -114,7 +114,7 @@ it('any other refusal is still a failure to load', async () => {
       wrapper: wrapper(),
     },
   );
-  await waitFor(() => expect(result.current.query.isError).toBe(true));
+  await waitFor(() => expect(result.current.isError).toBe(true));
 });
 
 it('the installer read carries the install guide and what was kept of the output', async () => {
@@ -131,8 +131,8 @@ it('the installer read carries the install guide and what was kept of the output
       wrapper: wrapper(),
     },
   );
-  await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
-  expect(result.current.query.data).toMatchObject({
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
+  expect(result.current.data).toMatchObject({
     docsUrl: 'https://example.test/guide',
     output: 'truncated',
     failure: { kind: 'script-blocked', tool: 'npm' },
@@ -153,7 +153,7 @@ it('the hooks no longer wait on a preview: they read at once and offer no `offer
     wrapper: wrapper(),
   });
   await waitFor(() => {
-    expect(installerHook.result.current.query.isSuccess).toBe(true);
+    expect(installerHook.result.current.isSuccess).toBe(true);
     expect(toolsHook.result.current.query.isSuccess).toBe(true);
   });
   expect('offered' in installerHook.result.current).toBe(false);
@@ -171,7 +171,7 @@ it('the installer read names the failure kinds this client knows, so an older ho
       wrapper: wrapper(),
     },
   );
-  await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
+  await waitFor(() => expect(result.current.isSuccess).toBe(true));
   const requested = requests.find((path) => path.includes('install-terminal'));
   expect(requested).toBeDefined();
   expect(seenQueries[seenQueries.length - 1]).toContain('script-blocked');

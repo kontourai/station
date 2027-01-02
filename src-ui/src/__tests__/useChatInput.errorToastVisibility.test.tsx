@@ -43,7 +43,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   return {
     ...actual,
     useSkillsQuery: () => ({ data: [] }),
-    useProviderCommandsQuery: () => ({ data: [] }),
+    useProviderCommandsQuery: () => ({ data: [], refetch: async () => {} }),
     useRunSkill: () => ({ mutateAsync: vi.fn() }),
     useSkillDetailReader: () => vi.fn(),
     agentMcpPromptsQueryKey: (slug: string) => ['agent-mcp-prompts', slug],
@@ -150,7 +150,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     expect(cancelMessageMock).not.toHaveBeenCalled();
     expect(showToastMock).toHaveBeenCalledWith(
       'Restoring this conversation before Stop is available.',
-      'info',
+      { tone: 'info' },
     );
   });
 
@@ -275,7 +275,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     );
   });
 
-  test('a saved draft never replaces what the composer already holds, so a draft longer than its saved copy survives a chat switch', () => {
+  test('a long draft survives a chat switch whole, in the composer and in its saved copy', () => {
     vi.useFakeTimers();
     const mount = () =>
       renderHook(
@@ -292,8 +292,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     const first = mount();
     act(() => first.result.current.handleInputChange(longDraft));
     act(() => vi.advanceTimersByTime(500));
-    // The saved copy is capped; the composer still holds every character.
-    expect(chatDraftsStore.get(SESSION_ID)).toHaveLength(20_000);
+    expect(chatDraftsStore.get(SESSION_ID)).toBe(longDraft);
     first.unmount();
     mount();
     expect(activeChatsStore.getSnapshot()[SESSION_ID]?.input).toBe(longDraft);
@@ -400,7 +399,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     expect(sendMessageMock).not.toHaveBeenCalled();
     expect(showToastMock).toHaveBeenCalledWith(
       'A file mention belongs to a different Station or workspace. Remove it or return to that scope before sending.',
-      'error',
+      { tone: 'error' },
     );
   });
 
@@ -495,7 +494,7 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     expect(sendMessageMock).not.toHaveBeenCalled();
     expect(showToastMock).toHaveBeenCalledWith(
       expect.stringContaining('another Station'),
-      'error',
+      { tone: 'error' },
     );
     chatDraftsStore.clear(SESSION_ID);
   });
@@ -549,14 +548,17 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     activeChatsStore.updateChat(SESSION_ID, { input: 'durable now' });
     let draftWhileInFlight: string | undefined;
     sendMessageMock.mockImplementationOnce(async (...args: unknown[]) => {
-      const options = args[7] as { onDurable?: () => void };
-      // The send path's order: clear the composer, make the row durable,
-      // then the request.
-      activeChatsStore.updateChat(SESSION_ID, { input: '' });
+      const options = args[7] as {
+        onDurable?: () => void;
+        takenText?: { left(): void; giveBack(): void };
+      };
+      // The send path's order: the chat shows the message, its row is made
+      // durable, then the request.
+      options.takenText?.left();
       options.onDurable?.();
       draftWhileInFlight = chatDraftsStore.get(SESSION_ID);
-      // Station refuses; the send path restores the composer.
-      activeChatsStore.updateChat(SESSION_ID, { input: 'durable now' });
+      // Station refuses; the send path gives the text back.
+      options.takenText?.giveBack();
       return false;
     });
     const { result } = renderHook(
@@ -650,8 +652,15 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
       [attachment],
       undefined,
       undefined,
-      // The composer always offers the durable-handoff callback.
-      { onDurable: expect.any(Function) },
+      // The composer always offers the durable-handoff callback, and says the
+      // text is already out of the box.
+      {
+        onDurable: expect.any(Function),
+        takenText: {
+          left: expect.any(Function),
+          giveBack: expect.any(Function),
+        },
+      },
     );
     expect(chatDraftsStore.get(SESSION_ID)).toBe('same text');
     expect(activeChatsStore.getSnapshot()[SESSION_ID].input).toBe('same text');
@@ -681,6 +690,9 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
     await act(() => result.current.handleSend());
 
     expect(chatDraftsStore.get(SESSION_ID)).toBe('failed outright');
+    expect(activeChatsStore.getSnapshot()[SESSION_ID].input).toBe(
+      'failed outright',
+    );
   });
 
   test('clearing the composer removes its sidebar-visible persisted draft', () => {
@@ -739,7 +751,9 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
 
     // The toast is the only notice of this failure, so it names it. The
     // generic retry line used to be all it said.
-    expect(showToastMock).toHaveBeenCalledWith('Message not sent.', 'error');
+    expect(showToastMock).toHaveBeenCalledWith('Message not sent.', {
+      tone: 'error',
+    });
   });
 
   test('does not suppress the toast when there is no session context at all, regardless of visibility', () => {
@@ -762,7 +776,9 @@ describe('useChatInput send-failure toast visibility (station#1294 review SHOULD
 
     // The toast is the only notice of this failure, so it names it. The
     // generic retry line used to be all it said.
-    expect(showToastMock).toHaveBeenCalledWith('Message not sent.', 'error');
+    expect(showToastMock).toHaveBeenCalledWith('Message not sent.', {
+      tone: 'error',
+    });
   });
 
   test('defaulting isChatVisible (omitted) preserves the pre-existing suppression behavior for single-tab callers', () => {

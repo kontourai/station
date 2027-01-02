@@ -35,8 +35,9 @@ bulk-delete rationale or baselines. Node namespace-import style is not enabled.
 
 Preview before editing with `npm run veritas:plan -- <paths...>`. This delegates
 to the published `veritas plan` CLI and returns guidance and check selection
-without executing checks. `gate:for` consumes the same native `ChangePlan` for
-Veritas guidance and retains Station's own pre-push and documentation selectors.
+without executing checks. `gate:for` reads the same guidance in process through
+`@kontourai/veritas/engine`, and retains Station's own pre-push and documentation
+selectors.
 
 ## Resource standards migration
 
@@ -266,14 +267,23 @@ inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
 native-button recipes, native `dialog`/`alertdialog` shells, literal alert
 roles outside the canonical owner, alerts that hold their own button
-(`alert-with-action`), a native `select` (`raw-select`), a solid fill
+(`alert-with-action`), a native `select` (`raw-select`), a time or date input outside `TimeField` and
+`DateField` (`raw-picker`), the native-backed kit `Select` in the shell (`kit-select`), a shell checkbox input outside the shared
+`Checkbox` component (`raw-checkbox`), a native button in a row's control instead of
+the shared `Button` (`raw-row-button`), a solid fill
 that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
 callout whose action is a primary button (`callout-action:…:primary`) or holds a
 second control (`callout-action:…:extra`, one per extra control) fail. The two
 are counted separately, so a baselined callout that gains a control fails even
 though its inherited primary is already in the baseline. Each finding prints its own fix.
-Use `ReadFailure` for failed reads and `ErrorState` for other errors, with one
-next step where the surface can offer recovery. The alert scan also covers
+A message that a condition inserts into the page also fails: `loose-message` for a
+bare element and `inserted-notice` for a shared error block. Such a message uses
+`AttachedNotice`, `WriteOutcome` or a toast; a state that is there when the page
+opens goes inside `LastingState`
+([rule](../patterns/frontend.md#styling-and-responsive-behavior)). The scan reads
+structure and names, so it cannot tell whether a screen really moves.
+Use `ReadFailure` for failed reads and `ErrorState` where an error replaces the
+content, with one next step where the surface can offer recovery. The alert scan also covers
 Connect React source, conditional and local constant role values, JSX prop
 spreads, `createElement` props and DOM role writes in TypeScript. The gate prints the
 current alert count and its baseline. Reduce the file counts as alerts migrate.

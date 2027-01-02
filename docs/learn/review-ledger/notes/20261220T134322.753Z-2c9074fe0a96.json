@@ -1,0 +1,93 @@
+{
+  "revision": "f928ac09d5da392c65ad48e6e94ae7d97c104397",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced the existing two-pass reader through the graph route for a single Task. Compared the mounted owner and second reader with a manual link, confirmed dispatch and revoked read access. The graph carries only a boolean. Its filtered relationships and the stored lead remain unchanged.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/__tests__/task-relationship-authority.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the graph response for an authorized dispatch, failed projection and principal or Task rotation. The reader sees no conversation ID list or protected tuples. The route sets private, no-store and withholds stale reads with 404.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-server/routes/orchestration/__tests__/tasks.routes.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional graph flag against deriveTaskLane, stored Board placement, the List and Needs you with a waiting control. A question takes precedence over the idle room request. Opening the same Task starts no second operation.","inputs":["docs/reference/contracts.md","packages/contracts/src/__tests__/task-lane.test.ts","packages/contracts/src/task-graph.ts","packages/contracts/src/task-lane.ts","src-ui/src/__tests__/work-status.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Mounted the Task list and graph with the submit mutation. Verified both refresh on dispatch and the second request is refused when the Agent becomes unavailable. The graph reuses its existing Task key.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx","packages/sdk/src/query-domains/taskRoomWork.ts","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked Chat selection and the request settlement path through the SDK, graph and Task header. The visible status remains on the existing control. No change to request admission, publication, delegation or durable storage.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx","packages/sdk/src/query-domains/taskRoomWork.ts","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the map and shared handoff boundary. This is a new reader of the same projection. No ownership changes.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the context and tracker references. Only the live response can add the flag. Durable status and execution owners are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the context and tracker references. Only the live response can add the flag. Durable status and execution owners are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Reviewed the context and tracker references. Only the live response can add the flag. Durable status and execution owners are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked integration, terminal and shared Task callers. Graph presentation neither exposes a target Session nor changes credentials, commands or scopes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked integration, terminal and shared Task callers. Graph presentation neither exposes a target Session nor changes credentials, commands or scopes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked integration, terminal and shared Task callers. Graph presentation neither exposes a target Session nor changes credentials, commands or scopes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Existing query and mutation names, arguments, setup and barrel remain accurate. The SDK refreshes an existing query using its current key.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Existing query and mutation names, arguments, setup and barrel remain accurate. The SDK refreshes an existing query using its current key.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"TaskGraph.task may include one optional dispatch fact. Reviewed tracker, composer, resume, relationship and shared-channel boundaries. No change to TaskRecord, portable identity or intent.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Reviewed the graph read against Task, lead, tracker and integration callers. Protected tuples are filtered and the caller and Task incarnation are checked after asynchronous work. No changes to mutation or dispatch authority.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The mounted regression exercises the graph as well as the list. Verified the same reader grants for confirmed requests, manual links, a different principal and revoked access. Stored records have no presentation marker.","inputs":["src-server/runtime/routes/__tests__/task-relationship-authority.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated from the module source and checked all 31 search and bundle cases after regeneration. Existing topic discovery and offline routing still apply.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the revised board and list against the getting started route. Needs you hides idle dispatches while retaining an actual wait. Clearing the filter restores the same Task and opens it without starting more work.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the revised board and list against the getting started route. Needs you hides idle dispatches while retaining an actual wait. Clearing the filter restores the same Task and opens it without starting more work.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked workspace context, Chat, explicit selection and the header controls. A confirmed request clears stale activity, keeps the branch and leaves one status control.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked workspace context, Chat, explicit selection and the header controls. A confirmed request clears stale activity, keeps the branch and leaves one status control.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the header with Starter Work, getting started and shared-channel guidance. The existing status control remains available. Only redundant activity text for the independent dispatch is suppressed.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Compared the header with Starter Work, getting started and shared-channel guidance. The existing status control remains available. Only redundant activity text for the independent dispatch is suppressed.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Compared the header with Starter Work, getting started and shared-channel guidance. The existing status control remains available. Only redundant activity text for the independent dispatch is suppressed.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced request settlement to existing journal, list and Task graph query keys. The refresh adds no command, Station Control method or global poll.","inputs":["packages/sdk/src/query-domains/taskRoomWork.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Traced request settlement to existing journal, list and Task graph query keys. The refresh adds no command, Station Control method or global poll.","inputs":["packages/sdk/src/query-domains/taskRoomWork.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced request settlement to existing journal, list and Task graph query keys. The refresh adds no command, Station Control method or global poll.","inputs":["packages/sdk/src/query-domains/taskRoomWork.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The mounted mutation now checks graph refresh alongside list grouping and refusal on unavailable readiness. Integration setup, public arguments and scopes remain unchanged.","inputs":["packages/sdk/src/__tests__/task-room-work-hooks.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The mounted mutation now checks graph refresh alongside list grouping and refusal on unavailable readiness. Integration setup, public arguments and scopes remain unchanged.","inputs":["packages/sdk/src/__tests__/task-room-work-hooks.test.tsx"]}
+  ]
+}

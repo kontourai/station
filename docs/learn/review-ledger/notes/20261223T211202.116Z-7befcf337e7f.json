@@ -1,0 +1,7 @@
+{
+  "revision": "fb0664561911b6c9dd0d57ee16396bdc9cc55632",
+
+  "notes": [
+    {"path":"scripts/README.md","note":"Checked the hygiene script entries and their guide link. The new helper is under scripts/lib, which the directory table already covers.","inputs":["scripts/README.md","docs/guides/code-hygiene.md"]}
+  ]
+}

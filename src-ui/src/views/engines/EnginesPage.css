@@ -33,7 +33,7 @@
   inline-size: 8rem;
 }
 
-/* Retry check beside See why: the fix, then the way to look. */
+/* Connect again beside See why: the fix, then the way to look. */
 .engines-page__fixes {
   display: inline-flex;
   flex-wrap: wrap;
@@ -41,10 +41,31 @@
   gap: var(--k-space-3);
 }
 
-/* A way in on a phone gets the touch floor in height; its width stays the words'. */
+/* Short repair links still need a full target at the smallest text size. */
 .engines-page__why {
   display: inline-flex;
   font-size: var(--k-text-sm);
   align-items: center;
+  min-inline-size: var(--touch-target-min, 0px);
   min-block-size: var(--touch-target-min, 0px);
+}
+
+.engines-page__launch {
+  color: var(--k-caution);
+  font-size: var(--k-text-sm);
+  overflow-wrap: anywhere;
+}
+
+.engines-page__launch details {
+  position: relative;
+  z-index: 1;
+  color: var(--k-text);
+}
+
+.engines-page__launch summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  text-decoration: underline;
 }

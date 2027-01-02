@@ -1,0 +1,35 @@
+{
+  "revision": "7bae7ef118bf7b992e3a806188da1ba7528eb7ff",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/AgentPickerRow.tsx","src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Rewrote the sentences on the default for new chats, adding and signing in to an engine, and the Inbox entry; read the rest of the section against the code.","inputs":["docs/design/connections-onboarding.md","src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the sections on adding and signing in to an engine together with what main added; both hold beside each other.","inputs":["docs/guides/connections.md","src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only a local name for the login folder changed since the last review; it comes from the environment as before.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only a local name for the login folder changed since the last review; it comes from the environment as before.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only a local name for the login folder changed since the last review; it comes from the environment as before.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only a local name for the login folder changed since the last review; it comes from the environment as before.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only a local name for the login folder changed since the last review; it comes from the environment as before.","inputs":["src-server/providers/auth/claude-auth.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Adding a native engine by hand registers it first. Agent rules are unchanged.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adding a native engine by hand registers it first. Agent rules are unchanged.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Adding a native engine by hand registers it first. Agent rules are unchanged.","inputs":["src-server/services/agents/agent-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The engine tag wraps under a long name, and Station Assistant's line reads Can set things up for you. What this page says about the agent list holds.","inputs":["src-ui/src/components/chat-start/AgentPickerRow.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"A width rule for the engine tag was removed; the tag wraps by itself. The box and its menus are as documented.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"A width rule for the engine tag was removed; the tag wraps by itself. The box and its menus are as documented.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"A width rule for the engine tag was removed; the tag wraps by itself. The box and its menus are as documented.","inputs":["src-ui/src/components/chat-start/StartComposer.css"]}
+  ]
+}

@@ -2,14 +2,11 @@
 
 > **Historical tracer-bullet record.** The status and acceptance table below
 > describe that implementation slice, not current delivery. Current composition
-> is documented in [Workspace Surfaces](../contexts/workspace-surfaces/CONTEXT.md)
-> and the [module map](../architecture/module-map.md). Enabled plugin capability
-> declarations can expose optional tabs, but their content still uses the
-> no-trusted-contract boundary. The remaining owner-contract work belongs to
-> [#580](https://github.com/kontourai/station/issues/580) (open), which lists it
-> as a checklist item; the original issue,
-> [#42](https://github.com/kontourai/station/issues/42), was closed as not
-> planned when it was batched into #580. Old issue references
+> is documented in [Workspace surfaces](../architecture/modules/workspace-surfaces.md#coding-file-preview-and-changes)
+> and the [module map](../architecture/module-map.md). For current app
+> declarations and migration from capability strings, see
+> [Task destinations](../guides/workspace-pane-authoring.md#task-destinations).
+> Old issue references
 > and reported test results below retain their historical meaning.
 
 

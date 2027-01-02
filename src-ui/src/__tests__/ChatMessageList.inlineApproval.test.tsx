@@ -479,7 +479,7 @@ describe('#2316 inline approval card', () => {
     }
   });
 
-  test('the fallback live row shows Needs you for a known input request before coarse process status', async () => {
+  test('the fallback live row says Question for a known input request before coarse process status', async () => {
     windowEvents.current = [];
     stubFetch(() => Response.json({ success: true, data: [] }));
     renderCard(
@@ -494,7 +494,7 @@ describe('#2316 inline approval card', () => {
     );
     await waitFor(() =>
       expect(screen.getByTestId('streaming-message').dataset.statusLabel).toBe(
-        'Needs you',
+        'Question',
       ),
     );
   });
@@ -731,6 +731,81 @@ describe('#2316 inline approval card', () => {
       ).toBe(false);
     }
   });
+
+  test.each([
+    ['on the card', false],
+    ['in the phone’s sheet', true],
+  ])(
+    "a request in a chat with a part of somebody else's, %s: says why it can't be approved, and Deny goes out",
+    async (_where, phone) => {
+      if (phone)
+        vi.stubGlobal('matchMedia', (query: string) => ({
+          matches: query.includes('max-width'),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }));
+      const calls = stubFetch((call) =>
+        (call.body as { decision?: string } | null)?.decision === 'decline'
+          ? Response.json({
+              success: true,
+              data: null,
+              receipt: {
+                commandId: 'receipt-1',
+                status: 'accepted',
+                threadId: 'claude-child-b',
+                commandType: 'respondToRequest',
+              },
+            })
+          : Response.json(
+              {
+                success: false,
+                error:
+                  'Somebody else started all or part of this chat, so this request can’t be approved. You can still deny it.',
+                code: 'chat-part-somebody-elses',
+              },
+              { status: 400 },
+            ),
+      );
+      renderCard();
+      if (phone) {
+        fireEvent.click(await screen.findByRole('button', { name: 'Answer' }));
+        await screen.findByRole('dialog');
+      }
+      fireEvent.click(
+        await screen.findByRole('button', { name: 'Allow once' }),
+      );
+      const alert = await screen.findByText(/You can still deny it\./);
+      const said = alert.closest('[role="alert"]')?.textContent;
+      expect(said).toContain('Not approved');
+      expect(said).not.toMatch(/try again|not delivered/i);
+      expect(
+        (
+          screen.getByRole('button', {
+            name: 'Allow once',
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+      await openGrantMenu();
+      expect(
+        screen
+          .getByRole('menuitem', {
+            name: 'Allow all Bash commands for this session',
+          })
+          .hasAttribute('disabled'),
+      ).toBe(true);
+      fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+      await waitFor(() =>
+        expect(
+          calls.flatMap((call) => {
+            const decision = (call.body as { decision?: string } | null)
+              ?.decision;
+            return decision ? [decision] : [];
+          }),
+        ).toEqual(['accept', 'decline']),
+      );
+    },
+  );
 
   test('a card without its request’s session falls back to the registry route and surfaces its refusal', async () => {
     // A part that does not carry `approvalThreadId` (not produced by the
@@ -1857,7 +1932,10 @@ describe('#2316 inline approval card', () => {
         screen.queryByRole('region', { name: 'Approvals waiting on you' }),
       ).toBeNull();
       // It says it never ran, rather than reading as a call with no result.
-      expect(screen.getByText('Canceled')).toBeTruthy();
+      // A stopped reply ends with the same word, in italics.
+      expect(
+        screen.getAllByText('Canceled').filter((node) => !node.closest('em')),
+      ).toHaveLength(1);
       expect(screen.queryByText('No result recorded')).toBeNull();
     },
   );

@@ -43,6 +43,28 @@ describe('skill command offers', () => {
     ).toBe(false);
   });
 
+  test('a same-named replacement gets no command through an old assignment', () => {
+    const agent = {
+      slug: 'writer',
+      skills: ['deploy-notes'],
+      skillBindings: {
+        mode: 'selected' as const,
+        sources: { 'deploy-notes': 'original' },
+      },
+    };
+    const original = { ...attachedOnly, sourceId: 'original' };
+    expect(findMatchingSkillCommand([original], 'deploy-notes', agent)).toEqual(
+      original,
+    );
+    expect(
+      findMatchingSkillCommand(
+        [{ ...original, sourceId: 'other' }],
+        'deploy-notes',
+        agent,
+      ),
+    ).toBeUndefined();
+  });
+
   test('a skill nobody enabled is never a command, attached or not', () => {
     expect(
       isSkillCommandOfferedTo(notACommand, {
@@ -278,11 +300,11 @@ describe('parseShellWords', () => {
   test('an unterminated quote is an error naming the quote', () => {
     expect(parseShellWords('release "unclosed')).toEqual({
       ok: false,
-      error: 'unterminated double quote (") — it never closes',
+      error: 'A quote (") is opened and never closed',
     });
     expect(parseShellWords("release 'unclosed")).toEqual({
       ok: false,
-      error: "unterminated single quote (') — it never closes",
+      error: "A quote (') is opened and never closed",
     });
   });
 
@@ -338,7 +360,7 @@ describe('assignSkillVariableArgs', () => {
   test('more positionals than variables left is an error naming the surplus', () => {
     expect(assignSkillVariableArgs(vars, ['a', 'b', 'c'])).toEqual({
       ok: false,
-      error: "no variable left for 'c' — this command takes 2 values",
+      error: 'takes 2 values, so there is no place for “c”',
     });
   });
 });

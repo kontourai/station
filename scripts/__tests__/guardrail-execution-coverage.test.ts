@@ -27,6 +27,7 @@ import { describe, expect, it } from 'vitest';
 // from being silently excluded from the derivation — a hand-typed list was
 // already two short of it.
 import { DOCS_TRUTH_GATE_LANES } from '../docs-truth-gate-aggregate.mjs';
+import { INDEPENDENT_GATES } from '../independent-gates.mjs';
 
 /**
  * Walk the package-script graph from `verify:static:raw`, collecting every
@@ -52,6 +53,14 @@ function walkPackageScripts(): { gates: string[]; unmatchedLeaves: string[] } {
   const walk = (entry: string) => {
     if (seen.has(entry) || scripts[entry] === undefined) return;
     seen.add(entry);
+    for (const [group, members] of Object.entries(INDEPENDENT_GATES)) {
+      if (entry === group) {
+        expect(scripts[entry]).toBe(
+          `node scripts/independent-gates.mjs ${group}`,
+        );
+        for (const member of members) walk(member);
+      }
+    }
     for (const segment of scripts[entry]
       .split(/&&|\|\||;|\n/)
       .map((part) => part.trim())
@@ -152,6 +161,10 @@ const PROCESS_BOUNDARY_ACCEPT_RUNS = [
  * proof itself. The proof is the named test.
  */
 const EXECUTED_BY_OWN_TEST: ReadonlyArray<readonly [string, string]> = [
+  [
+    'proof-repo-guardrails.mjs',
+    'scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts',
+  ],
   [
     'architecture-ratchet.mjs',
     'scripts/__tests__/architecture-ratchet.test.ts',
@@ -278,6 +291,10 @@ const NOT_EXECUTED: ReadonlyArray<readonly [string, string]> = [
   [
     'gen-settings-registry.ts',
     'a TypeScript entry point invoked through tsx; its --check verdict is proven in-process by gen-settings-registry.test.ts (stale, missing, current), which is stronger than a process-boundary accept run would be',
+  ],
+  [
+    'independent-gates.mjs',
+    'its production catalog and multiple failure reporting are exercised by npm-lane-aggregate.test.ts without recursively running the entire policy suite',
   ],
   [
     'docs-truth-gate-aggregate.mjs',

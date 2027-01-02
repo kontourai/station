@@ -1,0 +1,67 @@
+.machine-load {
+  display: grid;
+  gap: var(--k-space-2);
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+
+.machine-load__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+
+.machine-load h4 {
+  margin: 0;
+  font-size: var(--k-text-sm);
+}
+
+/* One grid for every row, so the bars start and end together. */
+.machine-load dl {
+  display: grid;
+  grid-template-columns: auto minmax(3rem, 1fr) auto;
+  gap: var(--k-space-2) var(--k-space-3);
+  margin: 0;
+}
+
+.machine-load__row,
+.machine-load__row dd {
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+  min-width: 0;
+  margin: 0;
+}
+
+.machine-load__row {
+  grid-column: 1 / -1;
+  align-items: start;
+}
+
+.machine-load__row dt {
+  color: var(--k-text-muted);
+}
+
+.machine-load__row dd {
+  grid-column: 2 / -1;
+  row-gap: 0;
+}
+
+.machine-load__value {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.machine-load__trouble {
+  grid-column: 1 / -1;
+}
+
+.machine-load__row[data-level="elevated"] .machine-load__trouble {
+  color: var(--st-warning-ink);
+}
+
+.machine-load__row[data-level="severe"] .machine-load__trouble {
+  color: var(--st-danger-ink);
+}

@@ -1,0 +1,17 @@
+{
+  "revision": "bcfce5486ca627d505d2aadf3615a34c1554b80c",
+
+  "notes": [
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Reviewed the relay-key proof and the guides that link to native verification. Reporting a hidden WebView as visible only resumes the local connection probe in this fixture. Both real launches, Keychain cleanup and separate broker, Project and sidecar checks retain their existing scope.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed the relay-key proof and the guides that link to native verification. Reporting a hidden WebView as visible only resumes the local connection probe in this fixture. Both real launches, Keychain cleanup and separate broker, Project and sidecar checks retain their existing scope.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the relay-key proof and the guides that link to native verification. Reporting a hidden WebView as visible only resumes the local connection probe in this fixture. Both real launches, Keychain cleanup and separate broker, Project and sidecar checks retain their existing scope.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed the relay-key proof and the guides that link to native verification. Reporting a hidden WebView as visible only resumes the local connection probe in this fixture. Both real launches, Keychain cleanup and separate broker, Project and sidecar checks retain their existing scope.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the relay-key proof and the guides that link to native verification. Reporting a hidden WebView as visible only resumes the local connection probe in this fixture. Both real launches, Keychain cleanup and separate broker, Project and sidecar checks retain their existing scope.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Reviewed the relay-key proof and the guides that link to native verification. Reporting a hidden WebView as visible only resumes the local connection probe in this fixture. Both real launches, Keychain cleanup and separate broker, Project and sidecar checks retain their existing scope.","inputs":["docs/guides/native-shell-verification.md"]}
+  ]
+}

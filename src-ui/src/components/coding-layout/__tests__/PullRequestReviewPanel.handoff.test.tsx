@@ -172,13 +172,13 @@ function base(): PullRequestReviewSnapshot {
   };
 }
 
-function mount(focusTitleOnOpen = false) {
+function mount(focusTitleOnOpen = false, provider = 'github') {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <PullRequestReviewPanel
         target={{
-          provider: 'github',
-          host: 'github.com',
+          provider,
+          host: `${provider}.com`,
           owner: 'kontourai',
           repository: 'station',
           ref: '2049',
@@ -414,5 +414,95 @@ describe('merge is one menu', () => {
       ),
     );
     expect(await screen.findByText('Auto-merge enabled.')).toBeTruthy();
+  });
+});
+
+// #4834: a GitLab target is merge request `!2049` in the title, the labels
+// and the words it hands the chat.
+describe('a GitLab merge request', () => {
+  const MR_URL = 'https://gitlab.com/kontourai/station/-/merge_requests/2049';
+  beforeEach(() => {
+    const gitlab = base();
+    gitlab.pullRequest = {
+      ...gitlab.pullRequest,
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      url: MR_URL,
+    };
+    snapshot.current = gitlab;
+  });
+
+  test('names itself a merge request and hands the chat !n', async () => {
+    mount(false, 'gitlab');
+    const review = await screen.findByRole('region', {
+      name: 'Merge request review',
+    });
+    expect(
+      await within(review).findByRole('tablist', {
+        name: 'Merge request views',
+      }),
+    ).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to chat' }));
+    expect(drafts.get('agent:123')).toBe(
+      `Review kontourai/station !2049 at ${HEAD}: ${MR_URL}`,
+    );
+    const row = (await screen.findByText('Windows PR portable floor')).closest(
+      'li',
+    ) as HTMLElement;
+    fireEvent.click(
+      within(row).getByRole('button', {
+        name: 'Add Windows PR portable floor to chat',
+      }),
+    );
+    expect(drafts.get('agent:123')?.split('\n\n')[1]).toBe(
+      'Check "Windows PR portable floor" failed on kontourai/station !2049: https://github.com/kontourai/station/actions/runs/3/job/4',
+    );
+    expect(review.textContent).not.toContain('#2049');
+  });
+
+  test('confirms a merge of merge request !n', async () => {
+    mount(false, 'gitlab');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Merge options' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('menu')).getByRole('menuitem', {
+        name: 'Merge now',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Merge merge request',
+    });
+    expect(dialog.textContent).toContain(
+      `Merge kontourai/station !2049 at ${HEAD.slice(0, 7)} with`,
+    );
+  });
+
+  test('before the review is read, the title is the number GitLab writes', async () => {
+    snapshot.current = undefined as unknown as PullRequestReviewSnapshot;
+    mount(false, 'gitlab');
+    expect((await screen.findByRole('heading', { level: 2 })).textContent).toBe(
+      '!2049',
+    );
+  });
+
+  test('a GitHub pull request keeps #n and its own words', async () => {
+    snapshot.current = base();
+    mount();
+    expect(
+      await screen.findByRole('region', { name: 'Pull request review' }),
+    ).toBeTruthy();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Merge options' }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole('menu')).getByRole('menuitem', {
+        name: 'Merge now',
+      }),
+    );
+    expect(
+      (await screen.findByRole('dialog', { name: 'Merge pull request' }))
+        .textContent,
+    ).toContain('kontourai/station #2049');
   });
 });

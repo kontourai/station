@@ -1,0 +1,7 @@
+{
+  "revision": "5a322a1153f334e0d8101f146c79413d09bfdb57",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"The decision points to the session API page for the send route, which stays the one way in; the new wait changes nothing it decided.","inputs":["docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","docs/reference/session-api.md"]}
+  ]
+}

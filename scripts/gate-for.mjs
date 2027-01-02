@@ -6,12 +6,23 @@
 //
 //   npm run gate:for                                  # changed vs origin/main
 //   npm run gate:for -- --base=origin/release
+//   npm run gate:for -- --detail src-ui/src/App.tsx  # expanded Gallery commands
 //   npm run gate:for -- src-ui/src/App.tsx docs/x.md  # hypothetical paths
 //
 // With explicit paths the surfaces are evaluated as-is, which answers the
 // question BEFORE writing anything. The output is a report plus matching
 // Veritas guidance. It runs no evidence checks and exits 2 when the edit scope
 // or required governance context cannot be read.
+import { existsSync, realpathSync } from 'node:fs';
+import { basename, dirname, isAbsolute, relative, resolve } from 'node:path';
+import {
+  buildExplainGuidance,
+  loadRepoMap,
+  loadRepoStandards,
+  normalizeRepoPath,
+  resolveEvidenceCheckPlan,
+  resolveVeritasPaths,
+} from '@kontourai/veritas/engine';
 import {
   GALLERY_SCREEN_ENTRIES,
   GALLERY_SHELL_ENTRIES,
@@ -31,7 +42,6 @@ import {
   galleryCoverage,
 } from './lib/gallery-screen-coverage.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
-import { npmInvocation } from './lib/npm-cli.mjs';
 import { createUiModuleGraph } from './lib/ui-module-graph.mjs';
 import { fixturePolicyCommands } from './test-fixture-policy.mjs';
 
@@ -66,7 +76,7 @@ export const EVERY_PUSH_CHECKS = Object.freeze([
   }),
   Object.freeze({
     command: 'node scripts/check-prepush-push-range.mjs',
-    note: 'on the pushed commit: refuses whitespace and raw mkdtemp; warns about new exports no other file names (1-5s)',
+    note: 'on the pushed commit: refuses local names, whitespace and raw mkdtemp; warns about new exports no other file names (1-5s)',
   }),
   Object.freeze({
     command: 'node scripts/check-prepush-docs-freshness.mjs',
@@ -203,7 +213,7 @@ export function gatePlan({ changedPaths, baseSha }) {
   };
 }
 
-export function gateReport({ changedPaths, baseSha }) {
+export function gateReport({ changedPaths, baseSha, detail = false }) {
   const plan = gatePlan({ changedPaths, baseSha });
   const lines = [
     `gate:for — ${plan.changedPaths.length} changed path(s)`,
@@ -242,7 +252,8 @@ export function gateReport({ changedPaths, baseSha }) {
       'Measure with npm run ui:first-paint -- <base-build> <candidate-build> before arming.',
       'The source graph cannot predict production requests or bytes.',
     );
-  if (plan.gallery) lines.push('', ...formatGalleryCoverage(plan.gallery));
+  if (plan.gallery)
+    lines.push('', ...formatGalleryCoverage(plan.gallery, { detail }));
   if (plan.conversationBoundaryCommands.length)
     lines.push(
       '',
@@ -272,44 +283,83 @@ function guidanceLinesForRule(rule) {
   return lines;
 }
 
+function canonicalizeBoundaryPath(inputPath) {
+  const resolvedPath = resolve(inputPath);
+  if (existsSync(resolvedPath)) {
+    return realpathSync.native
+      ? realpathSync.native(resolvedPath)
+      : realpathSync(resolvedPath);
+  }
+  const missingSegments = [];
+  let currentPath = resolvedPath;
+  while (!existsSync(currentPath)) {
+    const parentPath = dirname(currentPath);
+    if (parentPath === currentPath) break;
+    missingSegments.unshift(basename(currentPath));
+    currentPath = parentPath;
+  }
+  const basePath = existsSync(currentPath)
+    ? realpathSync.native
+      ? realpathSync.native(currentPath)
+      : realpathSync(currentPath)
+    : resolve(currentPath);
+  return resolve(basePath, ...missingSegments);
+}
+
+function assertWithinRepoRoot(candidatePath, allowedDir) {
+  const rel = relative(
+    canonicalizeBoundaryPath(allowedDir),
+    canonicalizeBoundaryPath(candidatePath),
+  );
+  if (
+    rel === '' ||
+    (rel !== '..' &&
+      !rel.startsWith('../') &&
+      !rel.startsWith('..\\') &&
+      !isAbsolute(rel))
+  ) {
+    return;
+  }
+  throw new Error('Plan paths must stay inside the repository');
+}
+
 /**
  * The Veritas rules that govern `changedPaths`, as data: each rule once,
- * with the paths it matched.
+ * with the paths it matched. Uses the frozen `@kontourai/veritas/engine` API
+ * directly in-process instead of spawning `npm exec -- veritas plan`.
  * @returns {(ReturnType<typeof import('@kontourai/veritas').buildExplainGuidance>['rules'][number] & { paths: string[] })[]}
  */
 export function veritasGuidanceRules(changedPaths, rootDir = process.cwd()) {
   if (changedPaths.length === 0) return [];
-  const invocation = npmInvocation([
-    'exec',
-    '--no',
-    '--',
-    'veritas',
-    'plan',
-    '--root',
-    rootDir,
-    '--json',
-    ...changedPaths,
-  ]);
-  const resource = JSON.parse(
-    execFileSyncBounded(invocation.command, invocation.args, {
-      cwd: rootDir,
-      encoding: 'utf8',
-      windowsHide: true,
-    }),
-  );
-  if (
-    resource.apiVersion !== 'veritas.kontour.ai/v1alpha1' ||
-    resource.kind !== 'ChangePlan' ||
-    resource.status.executed !== false
-  ) {
-    throw new Error(
-      'Veritas did not return an unexecuted ChangePlan resource.',
-    );
+  const root = resolve(rootDir);
+  const paths = resolveVeritasPaths({ rootDir: root });
+  const config = loadRepoMap(paths.repoMapPath, { strict: true });
+  const repoStandards = loadRepoStandards(paths.repoStandardsPath, {
+    strict: true,
+  });
+  const files = [
+    ...new Set(
+      changedPaths.map((filePath) => {
+        assertWithinRepoRoot(resolve(root, filePath), root);
+        return normalizeRepoPath(filePath, root);
+      }),
+    ),
+  ];
+  // `veritas plan` refuses a check route it cannot resolve; so does this.
+  resolveEvidenceCheckPlan({ files, config, repoStandards, rootDir: root });
+  const guidance = new Map();
+  for (const filePath of files) {
+    for (const rule of buildExplainGuidance({
+      rootDir: root,
+      repoMap: config,
+      repoStandards,
+      filePath,
+    }).rules) {
+      if (!guidance.has(rule.id)) guidance.set(rule.id, { ...rule, paths: [] });
+      guidance.get(rule.id).paths.push(filePath);
+    }
   }
-  return resource.status.guidance.map(({ files, ...rule }) => ({
-    ...rule,
-    paths: files,
-  }));
+  return [...guidance.values()];
 }
 
 /** Present the exact Veritas path guidance during Station's required pre-edit route. */
@@ -325,7 +375,12 @@ export function veritasGuidanceForPaths(changedPaths, rootDir = process.cwd()) {
   ].join('\n');
 }
 
-function writeBriefedReport(changedPaths, baseSha, mergeBase, { json }) {
+function writeBriefedReport(
+  changedPaths,
+  baseSha,
+  mergeBase,
+  { json, detail },
+) {
   try {
     if (json) {
       process.stdout.write(
@@ -345,7 +400,7 @@ function writeBriefedReport(changedPaths, baseSha, mergeBase, { json }) {
       readDocumentationImpact({ changedPaths, mergeBase }),
     );
     process.stdout.write(
-      `${gateReport({ changedPaths, baseSha })}\n\n${guidance}\n\n${documentation}\n`,
+      `${gateReport({ changedPaths, baseSha, detail })}\n\n${guidance}\n\n${documentation}\n`,
     );
   } catch (error) {
     console.error(
@@ -358,6 +413,7 @@ function writeBriefedReport(changedPaths, baseSha, mergeBase, { json }) {
 export function parseArgs(argv) {
   let base = 'origin/main';
   let json = false;
+  let detail = false;
   const explicit = [];
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -366,20 +422,22 @@ export function parseArgs(argv) {
     } else if (arg === '--base') {
       i += 1;
       base = argv[i] ?? '';
+    } else if (arg === '--detail') {
+      detail = true;
     } else if (arg === '--json') {
       json = true;
-    } else if (arg.startsWith('--')) {
+    } else if (arg.startsWith('-')) {
       // A scoping advisor must never absorb a typo'd flag as a path and then
       // answer "nothing applies" about a surface it never looked at.
       throw new Error(
-        `unrecognized flag: ${arg} (supported: --base=<ref>, --json)`,
+        `unrecognized flag: ${arg} (supported: --base=<ref>, --detail, --json)`,
       );
     } else {
       explicit.push(arg);
     }
   }
   if (!base) throw new Error('--base requires a ref');
-  return { base, explicit, json };
+  return { base, explicit, json, detail };
 }
 
 export function main(argv = process.argv.slice(2)) {
@@ -397,7 +455,7 @@ export function main(argv = process.argv.slice(2)) {
     // Explicit-paths mode never consults git: the caller supplied the scope,
     // so the deciders get a truthy sentinel instead of a resolved sha and the
     // verdict depends only on the paths given.
-    writeBriefedReport(explicit, 'explicit-paths', undefined, { json });
+    writeBriefedReport(explicit, 'explicit-paths', undefined, parsed);
     return;
   }
   const baseSha = resolveBaseSha(base);
@@ -422,7 +480,7 @@ export function main(argv = process.argv.slice(2)) {
     process.exitCode = 2;
     return;
   }
-  writeBriefedReport(changedPaths, baseSha, mergeBase, { json });
+  writeBriefedReport(changedPaths, baseSha, mergeBase, parsed);
 }
 
 if (invokedDirectly(import.meta.url)) {

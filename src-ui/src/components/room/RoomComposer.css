@@ -126,10 +126,64 @@
   height: var(--k-space-4);
 }
 
-.room-composer__bar .room-composer__send:disabled {
+.room-composer__bar .room-composer__send:is(:disabled, .is-unavailable) {
   border-color: transparent;
   background: color-mix(in oklab, var(--k-text) 8%, transparent);
   color: var(--k-text-faint);
+}
+
+/* The frame's last line. A notice takes it over: nothing moves, and the tools
+   above stay in reach. */
+.room-composer__edge {
+  border-top: var(--k-border-thin) solid var(--k-line);
+}
+.room-composer__edge-rest {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+  min-height: calc(var(--k-space-6) + var(--k-space-2));
+  padding-inline: var(--k-space-2);
+}
+.room-composer--compact .room-composer__edge-rest {
+  min-height: 44px;
+}
+.room-composer__edge > .attached-notice__strip[data-tone] {
+  padding-inline: var(--k-space-3);
+  border-width: 0;
+  border-radius: 0 0 calc(var(--composer-frame-radius) - var(--k-border-thin))
+    calc(var(--composer-frame-radius) - var(--k-border-thin));
+}
+.room-composer__edge > .attached-notice__strip .button {
+  margin-inline-start: auto;
+}
+/* Nothing to say there: the box's own margin, a little deeper. A notice begins
+   in it and grows down over the page's margin, never up into the messages. */
+.room-composer__edge--margin.attached-notice--line {
+  min-block-size: var(--k-space-4);
+  border-top: 0;
+}
+.room-composer__edge--margin > .attached-notice__strip[data-tone] {
+  inset-block-start: calc(-1 * var(--k-space-2));
+  inset-inline: calc(-1 * var(--k-border-thin));
+  min-block-size: calc(100% + var(--k-space-2) + var(--k-border-thin));
+  border-width: var(--k-border-thin);
+  border-radius: 0 0 var(--composer-frame-radius) var(--composer-frame-radius);
+  line-height: 1.2;
+}
+.room-composer__edge--margin .attached-notice__text {
+  padding-block: var(--k-border-thin);
+}
+.room-composer__edge--margin > .attached-notice__strip .button {
+  position: relative;
+  min-block-size: 0;
+  align-self: stretch;
+}
+/* The press area goes on over the page's margin, not up over Send. */
+.room-composer__edge--margin > .attached-notice__strip .button::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * var(--k-space-1)) calc(-1 * var(--k-space-3));
 }
 
 .room-composer__chip {
@@ -160,17 +214,56 @@
   padding-inline: calc(var(--k-space-3) + var(--k-border-thin));
 }
 
-/* The @ list floats above the frame so the conversation keeps its height. */
+/* The @ list lies over the conversation, from the frame upwards; the messages
+   make room for it (`useMessagesAbove`). At most four rows, and two and a half
+   beside a phone's keyboard, where the half one says that there are more. In a
+   narrow room it takes the whole width, in a wide one that of its names. */
 .room-mention-picker {
+  --mention-row: max(
+    44px,
+    calc(var(--k-text-md) * 1.3 + var(--k-text-sm) * 1.3 + var(--k-space-2))
+  );
+  --mention-gap: 2px;
+  --mention-edge: calc(var(--k-space-1) + var(--k-border-thin));
+  /* The message box's own margin, so both have the same edges. */
+  --mention-inset: var(--k-space-4);
+  --mention-width: calc(100% - 2 * var(--mention-inset));
   position: absolute;
-  right: var(--k-space-4);
   bottom: calc(100% - var(--k-space-1));
-  left: var(--k-space-4);
+  left: var(--mention-inset);
   z-index: var(--k-z-popover, 30);
+  box-sizing: border-box;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  max-height: calc(var(--k-space-6) * 9);
+  gap: var(--mention-gap);
+  width: max-content;
+  min-width: clamp(
+    min(16rem, var(--mention-width)),
+    calc((30rem - 100%) * 999),
+    var(--mention-width)
+  );
+  max-width: min(28rem, var(--mention-width));
+  /* `max-width` gives way to `min-width`, so a narrow room is filled. */
+  max-height: min(
+    calc(
+      4 *
+      var(--mention-row) +
+      3 *
+      var(--mention-gap) +
+      2 *
+      var(--mention-edge)
+    ),
+    calc(
+      2.5 *
+      var(--mention-row) +
+      2 *
+      var(--mention-gap) +
+      var(--mention-edge) +
+      max(0px, 1px - var(--visual-viewport-bottom-inset, 0px)) *
+      999
+    ),
+    calc((100dvh - var(--visual-viewport-bottom-inset, 0px)) * 0.4)
+  );
   overflow-y: auto;
   padding: var(--k-space-1);
   border: var(--k-border-thin) solid var(--k-line-strong);
@@ -179,13 +272,32 @@
   box-shadow: var(--st-elev-2);
 }
 
+/* Agents that are still being found: one row, where they will stand. */
+.room-mention-picker__finding {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding-inline: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+
+.room-mention-picker__options {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: inherit;
+}
+
 .room-mention-picker .button.room-mention-picker__option {
   display: flex;
   align-items: center;
   justify-content: flex-start;
   gap: var(--k-space-3);
   width: 100%;
-  min-height: 44px;
+  min-height: var(--mention-row);
   padding: var(--k-space-1) var(--k-space-2);
   border: 0;
   border-radius: var(--k-radius-sm);
@@ -205,11 +317,22 @@
   min-width: 0;
 }
 
+/* A long name gives way, never the word that says it is an agent. */
 .room-mention-picker__name {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: var(--k-space-2);
+  min-width: 0;
   font-weight: 600;
+  line-height: 1.3;
+}
+.room-mention-picker__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.room-mention-picker__name > :not(.room-mention-picker__label) {
+  flex: none;
 }
 
 .room-mention-picker__description,
@@ -217,16 +340,33 @@
   overflow: hidden;
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
+  line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Phone layout: `useIsMobile` (MOBILE_MEDIA_QUERY) sets the class. */
+/* One that can't answer stays readable: the reason is what it is there for. */
+.room-mention-picker__option[aria-disabled="true"] {
+  .task-room-avatar,
+  .room-mention-picker__name {
+    opacity: 0.6;
+  }
+  .room-mention-picker__description {
+    white-space: normal;
+  }
+}
+/* Chosen all the same: the reason stands out, and nothing moves. */
+.room-mention-picker .room-mention-picker__option[data-refused] {
+  background: color-mix(in oklab, var(--st-warning) 12%, transparent);
+  outline: var(--k-border-thin) solid var(--st-warning-line);
+  outline-offset: calc(-1 * var(--k-border-thin));
+  .room-mention-picker__description {
+    color: var(--st-on-soft);
+  }
+}
+
 .room-composer--compact .room-mention-picker {
-  /* On a phone the list rides in the composer's flow, above the field, so it
-     never floats over a message's controls. */
-  position: static;
-  order: -1;
+  --mention-inset: var(--k-space-3);
 }
 
 .room-composer.room-composer--compact {

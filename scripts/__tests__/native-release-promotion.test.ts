@@ -286,6 +286,7 @@ process.stdout.write(String(response.status));
     expect(stageCaller?.needs).toEqual(['test-gate']);
     expect(stageCaller?.if).not.toContain('full-regression');
     expect(stageCaller?.permissions).toEqual({
+      actions: 'read',
       contents: 'write',
       'id-token': 'write',
       attestations: 'write',
@@ -298,7 +299,14 @@ process.stdout.write(String(response.status));
       rebuild_index: '$' + '{{ inputs.rebuild_index }}',
     });
     expect((stageCaller as any)?.secrets).toBe('inherit');
-    expect(caller?.needs).toEqual(['test-gate', 'native-stage']);
+    expect(caller?.needs).toEqual([
+      'test-gate',
+      'native-stage',
+      'native-reservation',
+      'advisory',
+      'security-exception',
+      'advisory-rerun',
+    ]);
     expect(caller?.if).toContain("needs['test-gate'].result == 'success'");
     expect(caller?.if).toContain("needs['native-stage'].result == 'success'");
     expect(caller?.permissions).toEqual({
@@ -310,11 +318,20 @@ process.stdout.write(String(response.status));
     expect((caller as any)?.with).toEqual({
       source_sha: '$' + '{{ needs.test-gate.outputs.source_sha }}',
       force_rebuild: '$' + "{{ inputs.rebuild_index != '' }}",
-      build: '$' + '{{ needs.native-stage.outputs.build }}',
+      build: '$' + '{{ needs.native-reservation.outputs.build }}',
       marketing_version:
-        '$' + '{{ needs.native-stage.outputs.marketing_version }}',
-      bundle_version: '$' + '{{ needs.native-stage.outputs.bundle_version }}',
-      reservation_tag: '$' + '{{ needs.native-stage.outputs.reservation_tag }}',
+        '$' + '{{ needs.native-reservation.outputs.marketing_version }}',
+      bundle_version:
+        '$' + '{{ needs.native-reservation.outputs.version_code }}',
+      reservation_tag:
+        'nightly-version-code/$' +
+        '{{ needs.native-reservation.outputs.version_code }}',
+      security_decision:
+        '$' +
+        "{{ github.run_attempt == '1' && (needs.advisory.outputs.decision || needs.security-exception.outputs.decision) || needs.advisory-rerun.outputs.decision }}",
+      security_policy:
+        '$' +
+        "{{ github.run_attempt == '1' && needs.advisory.outputs.policy_sha || needs.advisory-rerun.outputs.policy_sha }}",
     });
     expect((caller as any)?.secrets).toBe('inherit');
     for (const input of ['source_sha', 'build']) {
@@ -398,7 +415,13 @@ process.stdout.write(String(response.status));
       'plan-cohort',
       'stage-android',
       'stage-macos',
+      'check-mac-1',
+      'stage-macos-2',
+      'check-mac-2',
+      'stage-macos-3',
       'stage-ios',
+      'check-ios',
+      'stage-ios-2',
       'stage-linux',
       'stage-windows',
       'assemble-desktop',
@@ -1100,7 +1123,9 @@ process.stdout.write(String(response.status));
     );
     expect(preflight.run).toContain('app-preflight');
     expect(uploadPreflight.run).toContain('app-preflight');
-    expect(uploadPreflight.run).toContain('Print :CFBundleVersion');
+    expect(uploadPreflight.run).toContain(
+      'node scripts/bundle-plist.mjs check "$info" "$bundle_id"',
+    );
     expect(receipt.run).toContain('build-receipt');
     expect(receipt.run).toContain('inputs.source_sha');
     expect(receipt.run).toContain(

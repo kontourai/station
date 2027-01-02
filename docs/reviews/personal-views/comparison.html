@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private review comparison · Station design study</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: auto; max-width: 64rem; padding: 1rem; background: #f6f7fa; color: #182235; font: 1rem/1.5 system-ui }
+  h1 { font-size: 1.5rem }
+  h2 { font-size: 1.2rem; margin: 0 }
+  header, p { margin: 0 0 1rem }
+  form, main { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem }
+  label { display: block; font-weight: 600 }
+  select, section { width: 100%; background: white; color: inherit; border: 1px solid #adb8c6; border-radius: .5rem }
+  select { font: inherit; min-height: 44px; padding: .4rem }
+  :focus-visible { outline: 3px solid #304ecc; outline-offset: 2px }
+  section { padding: 1rem; min-width: 0 }
+  section + section { border-top: .3rem solid #007465 }
+  small { display: block; color: #41536b }
+  ol { padding-left: 1.5rem }
+  li { padding: .4rem 0 }
+  li + li { border-top: 1px solid #dde3ec }
+  strong { color: #006054 }
+  .option { display: flex; align-items: center; min-height: 44px }
+  @media (max-width: 42rem) { main, form { grid-template-columns: 1fr } form { gap: .4rem } }
+</style>
+<header>
+  <h1>What can I unblock?</h1>
+  <p>Both panels simulate a release review. All sample work is in this page.
+    Switching people illustrates different inputs. No account, storage, model or plugin is connected.</p>
+</header>
+<form>
+  <label>Reviewer
+    <select id="reviewer">
+      <option value="both">Alice · Web and Mobile</option>
+      <option value="web">Bob · Web only</option>
+    </select>
+  </label>
+  <label>Project filter
+    <select id="scope">
+      <option value="all">All available Projects</option>
+      <option value="web">Web</option>
+    </select>
+  </label>
+  <label>Requested order
+    <select id="rule">
+      <option value="impact">Most work freed</option>
+      <option value="age">Oldest wait</option>
+    </select>
+  </label>
+  <label>Proposed presentation
+    <select id="view">
+      <option value="chat">Answer in chat</option>
+      <option value="list">Private view</option>
+    </select>
+  </label>
+</form>
+<label class="option"><input type="checkbox" id="chart" checked> Optional chart available</label>
+<main aria-live="polite">
+  <section>
+    <small>Current pattern · Review desk</small>
+    <h2>Tasks by recent update</h2>
+    <ol id="recent"></ol>
+    <small>The Task section can hide completed work. You compare the blockers yourself.</small>
+  </section>
+  <section>
+    <small>Proposed · blocked Tasks only</small>
+    <h2 id="heading"></h2>
+    <div id="result"></div>
+    <small id="fallback"></small>
+  </section>
+</main>
+<script>
+  // Newest update first. A null wait denotes work still in progress.
+  const work = [
+    { title: 'Update release notes', project: 'Web', wait: null },
+    { title: 'Approve schema change', project: 'Mobile', wait: 2, freed: 4 },
+    { title: 'Check mobile build', project: 'Web', wait: 3, freed: 2 },
+    { title: 'Verify rollback', project: 'Web', wait: 6, freed: 1 },
+  ];
+  const field = id => document.getElementById(id);
+  function render() {
+    const webOnly = field('reviewer').value === 'web' || field('scope').value === 'web';
+    const visible = work.filter(item => !webOnly || item.project === 'Web');
+    const byAge = field('rule').value === 'age';
+    const blockers = visible.filter(item => item.wait !== null)
+      .sort((a, b) => byAge ? b.wait - a.wait : b.freed - a.freed);
+    const chat = field('view').value === 'chat';
+    const chart = field('chart').checked;
+    field('recent').replaceChildren(...visible.map(item => {
+      const row = document.createElement('li');
+      row.textContent = item.title;
+      const detail = document.createElement('small');
+      detail.textContent = item.project + ' · ' + (item.wait === null ? 'Working' : 'Blocked');
+      row.append(detail);
+      return row;
+    }));
+    field('heading').textContent = chat ? 'Answer in chat' : 'Private view';
+    const result = document.createElement(chat ? 'div' : 'ol');
+    for (const [index, item] of blockers.entries()) {
+      const row = document.createElement(chat ? 'p' : 'li');
+      if (chat) row.append(index === 0 ? 'Start with ' : 'Then ');
+      const title = document.createElement('strong');
+      title.textContent = item.title;
+      const reason = document.createElement('small');
+      reason.textContent = item.project + ' · ' + item.wait + ' days waiting · frees ' +
+        item.freed + (item.freed === 1 ? ' Task' : ' Tasks');
+      row.append(title, reason);
+      if (chart) {
+        const bar = document.createElement('meter');
+        bar.max = 4;
+        bar.value = item.freed;
+        bar.setAttribute('aria-hidden', 'true');
+        row.append(bar);
+      }
+      result.append(row);
+    }
+    field('result').replaceChildren(result);
+    field('fallback').textContent = chart ? '' : 'Chart unavailable. Counts remain in the text.';
+  }
+  document.querySelector('form').addEventListener('change', render);
+  field('chart').addEventListener('change', render);
+  render();
+</script>
+</html>

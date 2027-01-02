@@ -38,6 +38,7 @@ afterEach(async () => {
 });
 
 const OWNER = 'owner';
+const READER = 'second-reader';
 const SLUG = 'assistant';
 const CONVERSATION = 'conv';
 
@@ -68,6 +69,8 @@ interface Start {
   codexResumed?: boolean;
   /** Claude Code's `nativeSessionResumed: true`. */
   claudeResumed?: boolean;
+  owner?: string;
+  freshContext?: boolean;
 }
 
 function fixture(
@@ -79,6 +82,12 @@ function fixture(
     adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
     eventBus: new EventBus(),
     eventStore: store,
+    personalConversationAccess: {
+      canRead: (requester: string, owner: string) =>
+        requester === OWNER && owner === READER,
+      ownerIds: (requester: string) =>
+        requester === OWNER ? [OWNER, READER] : undefined,
+    },
     logger: { debug: vi.fn(), warn: vi.fn() },
   } as never);
   service.initialize();
@@ -129,7 +138,10 @@ function fixture(
       method: 'session.started',
       createdAt,
       metadata: {
-        userId: OWNER,
+        userId: start.owner ?? OWNER,
+        ...(start.freshContext
+          ? { contextBoundary: { policy: 'empty-next-cold-start' } }
+          : {}),
         ...(start.codexThreadId ? { codexThreadId: start.codexThreadId } : {}),
         ...(start.claudeResumed ? { nativeSessionResumed: true } : {}),
       },
@@ -144,7 +156,7 @@ function fixture(
         createdAt: at(),
         model: 'codex-model',
         metadata: {
-          userId: OWNER,
+          userId: start.owner ?? OWNER,
           ...(start.codexResumed ? { nativeResumeIdentity: 'matched' } : {}),
           ...(start.codexThreadId
             ? { codexThreadId: start.codexThreadId }
@@ -167,6 +179,19 @@ function fixture(
         finishReason: 'stop',
       } as CanonicalRuntimeEvent);
     return {
+      failedTurn() {
+        const turnId = nextTurnId();
+        store.appendEvent({
+          eventId: `${turnId}:failed`,
+          threadId,
+          provider,
+          method: 'runtime.error',
+          createdAt: at(),
+          turnId,
+          severity: 'error',
+          message: 'Fixture turn failed',
+        } as CanonicalRuntimeEvent);
+      },
       claudeTurn(figures: ClaudeTurn) {
         const turnId = nextTurnId();
         store.appendEvent({
@@ -205,22 +230,23 @@ function fixture(
     };
   }
 
-  const routes = createConversationRoutes(
-    new Map(),
-    { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
-    new Map(),
-    new Map(),
-    { loadAgent: async () => ({ model: 'configured-model' }) } as never,
-    { defaultModel: 'configured-model' } as never,
-    undefined,
-    undefined,
-    service as never,
-    () => OWNER,
-    resolveContextWindowTokens,
-  );
+  const routesFor = (userId: string) =>
+    createConversationRoutes(
+      new Map(),
+      { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } as never,
+      new Map(),
+      new Map(),
+      { loadAgent: async () => ({ model: 'configured-model' }) } as never,
+      { defaultModel: 'configured-model' } as never,
+      undefined,
+      undefined,
+      service as never,
+      () => userId,
+      resolveContextWindowTokens,
+    );
 
-  async function stats(): Promise<ConversationStatsResponse> {
-    const response = await routes.request(
+  async function stats(userId = OWNER): Promise<ConversationStatsResponse> {
+    const response = await routesFor(userId).request(
       `/${SLUG}/conversations/${CONVERSATION}/stats`,
     );
     expect(response.status).toBe(200);
@@ -300,6 +326,45 @@ describe('GET /:slug/conversations/:conversationId/stats after an engine change 
       estimatedCost: 0.25,
       measurement: { source: 'engine-events', provider: 'codex' },
     });
+  });
+
+  test('shows a reset after an engine switch with a failed turn only to a reader of the successor', async () => {
+    const f = fixture();
+    f.session(CONVERSATION, 'claude', { owner: READER }).claudeTurn({
+      input: 20,
+      output: 5,
+      cacheRead: 100,
+      cacheWrite: 0,
+      runningCostUsd: 0.1,
+    });
+    const before = await f.stats(READER);
+    expect(before.contextTokens).toBe(120);
+    const codexId = `${CONVERSATION}:session:codex`;
+    f.session(codexId, 'codex', {
+      codexThreadId: 'codex-thread-a',
+    }).failedTurn();
+
+    expect(await f.stats(READER)).toEqual(before);
+    const authorized = await f.stats();
+    expect(authorized.turns).toBe(1);
+    expect(authorized.engines).toMatchObject([
+      { provider: 'claude', turns: 1, totalTokens: 25 },
+      { provider: 'codex', turns: 0 },
+    ]);
+    expect(authorized.contextAwaiting).toEqual({ provider: 'codex' });
+    expect(authorized.contextTokens).toBeUndefined();
+    expect(authorized.contextWindowPercentage).toBeUndefined();
+
+    // A hidden, newer Session cannot suppress a marker the reader could see.
+    const stillVisible = f.session(`${codexId}:visible`, 'claude', {
+      owner: READER,
+      freshContext: true,
+    });
+    stillVisible.failedTurn();
+    const beforeHidden = await f.stats(READER);
+    expect(beforeHidden.contextAwaiting).toEqual({ provider: 'claude' });
+    f.session(`${codexId}:hidden`, 'codex').failedTurn();
+    expect(await f.stats(READER)).toEqual(beforeHidden);
   });
 
   test("after a move to Codex the context figure is not Claude Code's until Codex reports one", async () => {

@@ -333,7 +333,7 @@ function ProjectNotes({
       <ConfirmModal
         isOpen={!!forgetting}
         title="Delete this note?"
-        message={`New Sessions stop seeing “${forgetting?.title ?? ''}”.`}
+        message={`New chats no longer get “${forgetting?.title ?? ''}”. Chats that started with it keep its title.`}
         confirmLabel="Delete"
         variant="danger"
         pending={forget.isPending}

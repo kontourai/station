@@ -1,0 +1,9 @@
+{
+  "revision": "2ce6b21a67602e54a8fa2037604db5a348352a33",
+
+  "notes": [
+    {"path":".agents/skills/troubleshoot-report-intake/SKILL.md","note":"Registered live plumb:ci-incident label in .github/labels.json; troubleshoot intake and issue-lifecycle docs remain accurate.","inputs":[".github/labels.json"]},
+
+    {"path":"docs/reference/issue-lifecycle.md","note":"Registered live plumb:ci-incident label in .github/labels.json; troubleshoot intake and issue-lifecycle docs remain accurate.","inputs":[".github/labels.json"]}
+  ]
+}

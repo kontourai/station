@@ -7,10 +7,17 @@ import type { useActiveChatActions } from '../contexts/ActiveChatsContext';
 import type { useAgents } from '../contexts/AgentsContext';
 import type { ChatUIState } from '../contexts/active-chats-state';
 import type { BindingStatus } from '../utils/execution';
-import { findMatchingSkillCommand } from '../utils/skill-command-catalog';
+import {
+  engineCommandLine,
+  findAuthoredCommand,
+  findMatchingSkillCommand,
+  isPersonCommand,
+  typedCommandWord,
+} from '../utils/skill-command-catalog';
 import {
   assignSkillVariableArgs,
   expandCommandTemplate,
+  neededValues,
   parseShellWords,
   substituteSkillVariables,
 } from '../utils/skill-commands';
@@ -44,6 +51,8 @@ interface DispatchDependencies {
   chatState: ChatUIState;
   agents: ReturnType<typeof useAgents>;
   updateChat: ReturnType<typeof useActiveChatActions>['updateChat'];
+  /** Takes the command's line out of the composer, and nothing typed since. */
+  takeLine: () => void;
   addEphemeralMessage: ReturnType<
     typeof useActiveChatActions
   >['addEphemeralMessage'];
@@ -62,6 +71,7 @@ export async function dispatchSlashCommand(
     apiBase,
     chatState,
     agents,
+    takeLine,
     updateChat,
     addEphemeralMessage: addNotice,
     queryClient,
@@ -77,18 +87,49 @@ export async function dispatchSlashCommand(
   // A command that runs takes its line out of the composer. One that does
   // not run leaves the line where it is, so the person can correct it.
   const cleanup = () => {
-    updateChat(sessionId, { input: '' });
+    takeLine();
     context.autocomplete.closeAll();
   };
   const keepLine = () => context.autocomplete.closeAll();
+  // About what was typed after the command: said on the box that holds it,
+  // once, however often Send is pressed.
+  const refuse = (text: string) => {
+    const { input, commandNotice } = chatState;
+    const line = (input || command).trim();
+    updateChat(sessionId, {
+      commandNotice: {
+        line,
+        text,
+        attempt: commandNotice?.line === line ? commandNotice.attempt + 1 : 1,
+      },
+    });
+    keepLine();
+    return true;
+  };
   const agent = agents.find((a) => a.slug === chatState.agentSlug);
-  // An Agent on a saved ACP connection takes every slash command as engine
-  // text, whichever provider runs its chat (`acp`, or `opencode` behind its
-  // Feature Preview): the connection's type stays `acp`. Without such an
-  // Agent, step 4 decides; it forwards only for Claude and Codex.
-  if (agent?.engineConnectionType === 'acp') {
+  // An Agent on a saved ACP connection takes a slash command as engine text,
+  // whichever provider runs its chat (`acp`, or `opencode` behind its Feature
+  // Preview): the connection's type stays `acp`. The person's own command
+  // comes first, there as everywhere; `/engine:<name>` still reaches the
+  // engine's. Without such an Agent, step 4 decides; it forwards only for
+  // Claude and Codex.
+  const engineLine = engineCommandLine(command);
+  const skills = queryClient.getQueryData<Skill[]>(['skills', 'local']);
+  if (
+    agent?.engineConnectionType === 'acp' &&
+    !isPersonCommand(typedCommandWord(command), agent, skills)
+  ) {
     cleanup();
-    return command;
+    return engineLine ?? command;
+  }
+  if (
+    engineLine &&
+    (chatState.provider === 'claude' || chatState.provider === 'codex') &&
+    // Never `/clear`: see below.
+    typedCommandWord(engineLine) !== 'clear'
+  ) {
+    cleanup();
+    return engineLine;
   }
 
   // ONE shell-style parse of the whole line (a whitespace
@@ -106,51 +147,37 @@ export async function dispatchSlashCommand(
 
   // A line the parser cannot read is never dispatched anywhere — not to
   // a skill, a builtin, or the model — the user reads why instead.
-  if (!parsed.ok) {
-    addEphemeralMessage(sessionId, {
-      role: 'system',
-      content: `Could not read ${command}: ${parsed.error}`,
-    });
-    keepLine();
-    return true;
-  }
+  if (!parsed.ok) return refuse(`Nothing was sent. ${parsed.error}.`);
 
-  const authored = agent?.commands?.[cmd];
+  const authored = findAuthoredCommand(agent?.commands, cmd);
   if (authored) {
     const params = authored.params ?? [];
-    const refuse = (reason: string) => {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `/${cmd} didn’t run. ${reason}`,
-      });
-      keepLine();
-      return true;
-    };
     if (args.length > params.length) {
       return refuse(
         params.length === 0
-          ? 'This command takes no arguments'
-          : `Use at most ${params.length} argument${params.length === 1 ? '' : 's'}. Quote a value that contains spaces`,
+          ? `Nothing was sent. /${cmd} takes no values.`
+          : `Nothing was sent. /${cmd} takes at most ${params.length} value${params.length === 1 ? '' : 's'}; put quotes around one with spaces.`,
       );
     }
 
     const values = new Map<string, string>();
-    const missing: string[] = [];
+    const missing: typeof params = [];
     params.forEach((param, index) => {
       const value = args[index] || param.default || '';
-      if (param.required && !value.trim()) missing.push(param.name);
+      if (param.required && !value.trim()) missing.push(param);
       if (!values.has(param.name)) values.set(param.name, value);
     });
     if (missing.length)
-      return refuse(`Enter a value for ${missing.join(', ')}`);
+      return refuse(
+        `Nothing was sent. /${cmd} needs: ${neededValues(missing)}.`,
+      );
 
     cleanup();
     return expandCommandTemplate(authored.prompt, values);
   }
 
   // 2. Check command skills
-  const cached = queryClient.getQueryData<Skill[]>(['skills', 'local']);
-  const match = findMatchingSkillCommand(cached, cmd, agent);
+  const match = findMatchingSkillCommand(skills, cmd, agent);
   if (match) {
     // The listing carries no bodies, so the text is read here — through
     // the same cache entry the editor fills, so a second `/command` in
@@ -177,26 +204,20 @@ export async function dispatchSlashCommand(
     // error the user reads, never silently substituted with an empty
     // string.
     const argAssignment = assignSkillVariableArgs(skill.variables ?? [], args);
-    if (!argAssignment.ok) {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `/${cmd}: ${argAssignment.error} — nothing was sent`,
-      });
-      keepLine();
-      return true;
-    }
+    if (!argAssignment.ok)
+      return refuse(`Nothing was sent. /${cmd} ${argAssignment.error}.`);
     const substitution = substituteSkillVariables(
       skill.body ?? '',
       skill.variables ?? [],
       argAssignment.provided,
     );
     if (!substitution.ok) {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: `/${cmd} needs a value for ${substitution.missing.map((name) => `{{${name}}}`).join(', ')} — nothing was sent`,
-      });
-      keepLine();
-      return true;
+      const { missing } = substitution;
+      return refuse(
+        `Nothing was sent. /${cmd} needs: ${neededValues(
+          (skill.variables ?? []).filter(({ name }) => missing.includes(name)),
+        )}.`,
+      );
     }
     void runSkillMutation.mutateAsync(match.name).catch(() => undefined);
     cleanup();
@@ -222,14 +243,7 @@ export async function dispatchSlashCommand(
       prompt,
       args,
     );
-    if ('refusal' in outcome) {
-      addEphemeralMessage(sessionId, {
-        role: 'system',
-        content: outcome.refusal,
-      });
-      keepLine();
-      return true;
-    }
+    if ('refusal' in outcome) return refuse(outcome.refusal);
     cleanup();
     return outcome;
   }
@@ -281,7 +295,7 @@ export async function dispatchSlashCommand(
   // gone, and must not reach an engine either: Claude Code would clear its
   // own context while the transcript still shows everything, and Codex would
   // take it as an ordinary message.
-  if (cmd === 'clear') {
+  if (typedCommandWord(engineLine ?? command) === 'clear') {
     addEphemeralMessage(sessionId, {
       role: 'system',
       content: '/clear isn’t a Station command. Use /new for a new chat.',

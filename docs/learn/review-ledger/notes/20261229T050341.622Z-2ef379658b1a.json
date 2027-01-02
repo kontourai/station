@@ -1,0 +1,71 @@
+{
+  "revision": "c183f36e5a3f7c007af6a2346c39cd08be4b4f5d",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the fast-checks and statics description against ci.yml. The aggregate still joins the plan, up to sixteen shards and statics, and still rejects unapproved cold Home growth. The new source-scan dependency does not change these sentences.","inputs":[".veritas/README.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"README.md","note":"Checked the link to the verification receipts reference. Only a paragraph about the range of main runs was added there; the page's own statements do not depend on it.","inputs":["README.md","docs/reference/verification-receipts.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Searched the page for claims about the changed inputs. It links the testing guide for test selection only, which did not change.","inputs":["docs/architecture/module-map.md","docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked the cited Linux workload budgets section of the development guide. It did not change.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the cited Linux workload budgets section of the development guide. It did not change.","inputs":["docs/design/process-supervisor.md","docs/guides/development.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Compared the bundle report, source-scan and composition sections with ui-bundle-delta-report.mjs, ci.yml and source-verification-policy.mjs. Corrected the comparison base to the merge base, the role of source scans in Landing proof, and who judges the combination without the queue.","inputs":["docs/guides/code-quality.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/ui-bundle-delta-report.mjs","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Searched the page for claims about the changed inputs. It describes claim storage and makes no statement about landing or CI jobs.","inputs":["docs/guides/delegation-attempt-claims.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared the source policy section with source-verification-policy.mjs. Added the second status the publisher sets. The permissions and the never-candidate-code rule are unchanged.","inputs":["docs/guides/dependency-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Compared the landing and cold Home sections with ci.yml, ui-bundle-delta-report.mjs and ui-first-paint-approval.mjs. Corrected the two builds that are compared and what a missing measurement means. The fork route is a manual procedure and was not exercised.","inputs":["docs/guides/development.md",".github/workflows/ci.yml",".github/workflows/windows-pr-verification.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/lib/ui-first-paint-approval.mjs","scripts/ui-bundle-delta-report.mjs"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Searched the page for claims about the changed inputs. It makes no statement about landing or CI jobs.","inputs":["docs/guides/home-transfer-controller.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Compared the pre-release verification section with build-ios.yml. Corrected when a main push builds, up to three Mac requests on pull requests, and the armed release PR. No hosted run of the changed workflow exists yet.","inputs":["docs/guides/mobile-release.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Searched the page for claims about the changed inputs. The simulator evidence comes from the release path, which did not change.","inputs":["docs/guides/native-releases.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Compared the runner table and the list of fixed GitHub jobs with the three changed workflows. Added the cold Home measurement on main; the new verdict jobs are the short helpers the page describes.","inputs":["docs/guides/private-runner-partition.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Searched the page for claims about the changed inputs. It links the testing guide for evidence selection only.","inputs":["docs/guides/product-law-authoring.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Searched the page for claims about the changed inputs. The actionlint gate still runs the described release checks; ring rules did not change.","inputs":["docs/guides/release-rings.md",".github/workflows/build-ios.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/releasing.md","note":"Compared the delivery stages, source admission and iOS retry text with the workflows and the publisher. The merge queue stays the active route. Added the second status and the pull request's Mac retries.","inputs":["docs/guides/releasing.md",".github/workflows/ci.yml","scripts/__tests__/actionlint-gate.test.ts","scripts/actionlint-gate.mjs","scripts/source-verification-policy.mjs"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Searched the page for claims about the changed inputs. The described folders are unchanged.","inputs":["docs/guides/repository-layout.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Searched the page for claims about the changed inputs. It describes store credentials and the TestFlight delivery path, not the unsigned iOS check.","inputs":["docs/guides/store-entry.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Searched the page for claims about the changed inputs. It describes store text and pictures, not the unsigned iOS check.","inputs":["docs/guides/store-listing.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Read the landing section, workflow table and arming section against the publisher, main-landing-base.mjs, main-first-paint-budget.mjs and the workflows. Script tests exercise the rules; a hosted main run of the new jobs has not happened yet.","inputs":["docs/guides/testing.md",".github/workflows/ci.yml",".github/workflows/gallery-pr-check.yml",".github/workflows/windows-pr-verification.yml","docs/guides/development.md","scripts/__tests__/ci-fast-checks-job-graph.test.ts","scripts/__tests__/source-verification-policy.test.ts","scripts/actionlint-gate.mjs","scripts/ci-merge-group-verdict.mjs","scripts/ci-workflow-governance.mjs","scripts/source-verification-policy.mjs","scripts/__tests__/ci-workflow-contract.test.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Searched the page for claims about the changed inputs. It makes no statement about landing or CI jobs.","inputs":["docs/guides/work-board-security.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Searched the page for claims about the changed inputs. Package build and provenance rules did not change.","inputs":["docs/guides/workspace-packages.md",".github/workflows/ci.yml","scripts/actionlint-gate.mjs"]},
+
+    {"path":"docs/reference/interactive-workspace-performance.md","note":"Checked that the PR smoke still runs in the fast-checks-statics job. It does, now on every heavy run.","inputs":["docs/reference/interactive-workspace-performance.md",".github/workflows/ci.yml"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Compared the change classification section with ci.yml and windows-pr-verification.yml. Added that a main run starts earlier when a previous landing is unproven.","inputs":["docs/reference/verification-receipts.md","scripts/classify-ci-change.mjs"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the cited preview journey and busy server sections of the testing guide. They did not change.","inputs":["docs/strategy/daily-driver-qualification.md","docs/guides/testing.md"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Compared the admission paragraph with ci.yml. Removed the deferral for documentation and UI test changes, which no longer exists.","inputs":["docs/testing/browser-smoke.md",".github/workflows/ci.yml","scripts/__tests__/ci-fast-checks-job-graph.test.ts"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the cited Linux workload budgets section of the development guide. It did not change.","inputs":["packages/shared/README.md","docs/guides/development.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the cited slot, lane schedule and fixture sections. They did not change.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Compared the CI row with the scripts folder. Added the main landing scripts.","inputs":["scripts/README.md","docs/guides/testing.md"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked the simulator icon comparison against build-ios.yml. The build steps did not change, only when they run.","inputs":["src-desktop/icons/README.md",".github/workflows/build-ios.yml"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the cited development and test-effectiveness sections. They did not change.","inputs":["src-server/AGENTS.md","docs/guides/development.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the cold Home rule. The limits and the approval are unchanged; the report now compares with the merge base.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the cited fixture and effectiveness sections of the testing guide. They did not change.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

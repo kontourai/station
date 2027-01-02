@@ -235,6 +235,15 @@ export function handleSessionStateChangedEvent(
   // producer of a bare needs_input must not inherit this.
   const interruptedTurn =
     event.interruptedTurnBoundary?.boundaryId !== undefined;
+  // Lost observation retires the streaming shell, but only boot interruption
+  // establishes that the request registry died. Keep pending grants separate.
+  const observationLost = event.turnObservationLost;
+  if (
+    observationLost &&
+    ((chat?.currentSessionId && chat.currentSessionId !== event.threadId) ||
+      (chat?.openTurnId && chat.openTurnId !== observationLost.providerTurnId))
+  )
+    return;
   if (interruptedTurn) {
     // The approval registry died with the owning process: no
     // `request.resolved` will ever arrive for these, so leaving them would
@@ -253,13 +262,17 @@ export function handleSessionStateChangedEvent(
     orchestrationStatus:
       event.to === 'running' && !turnActive ? 'idle' : event.to,
     orchestrationSessionStarted: true,
-    ...(interruptedTurn
+    ...(interruptedTurn || observationLost
       ? {
           orchestrationTurnOpen: false,
           openTurnId: undefined,
           streamingMessage: undefined,
           isProcessingStep: false,
           activityHint: undefined,
+        }
+      : {}),
+    ...(interruptedTurn
+      ? {
           pendingApprovals: [],
           answeredApprovals: [],
           pendingApprovalTurnIds: {},

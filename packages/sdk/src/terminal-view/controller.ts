@@ -110,6 +110,8 @@ export interface ControllerOptions {
   onFocusLeave?(direction: 'next' | 'previous'): void;
   onContextMenu?(position: { x: number; y: number }): void;
   onFindRequest?(): void;
+  /** The host no longer keeps some output this view had yet to show. */
+  onOutputDropped?(): void;
   /** Test seam: a different engine worker. */
   createWorker?: () => EnginePort;
   /** Test seam: a renderer without a GPU or 2D canvas. */
@@ -375,6 +377,7 @@ export class TerminalController {
         this.latestRecordedGrid = null;
         this.engine?.send({ type: 'reset' });
         this.endReplayGrid();
+        this.options.onOutputDropped?.();
       },
       state: (state, detail) => {
         this.update({ session: state });

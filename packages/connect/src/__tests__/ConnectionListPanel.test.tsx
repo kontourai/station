@@ -72,6 +72,7 @@ function renderPanel(
     onStartEdit = vi.fn(),
     onRemove = () => {},
     onRequestAccess = vi.fn(),
+    onPairPhone,
     renderConnectionDetails,
   }: {
     renderConnectionDetails?: (connection: SavedConnection) => React.ReactNode;
@@ -86,6 +87,7 @@ function renderPanel(
     onStartEdit?: (connection: SavedConnection) => void;
     onRemove?: (connectionId: string) => void;
     onRequestAccess?: (connection?: SavedConnection) => void;
+    onPairPhone?: () => void;
   } = {},
 ) {
   render(
@@ -116,6 +118,7 @@ function renderPanel(
       onCancelEdit={() => {}}
       onAddManual={() => {}}
       onRequestAccess={onRequestAccess}
+      onPairPhone={onPairPhone}
       onMakeDefaultProfile={onMakeDefaultProfile}
       onScanQr={() => {}}
       onEnterPairingCode={() => {}}
@@ -264,7 +267,7 @@ describe('ConnectionListPanel', () => {
         />,
       );
 
-      expect(document.body.textContent).not.toContain("Can't connect");
+      expect(document.body.textContent).not.toContain('Offline');
       // One status: the status line says it, and nothing repeats it.
       expect(screen.getByText('Current · Waiting for approval')).toBeTruthy();
       expect(document.body.textContent?.match(/approv/gi)).toHaveLength(1);
@@ -311,11 +314,6 @@ describe('ConnectionListPanel', () => {
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Scan a QR code' })).toBeTruthy();
     expect(
-      screen.getByText(
-        'Use its Station address, or a QR code or pairing code created there.',
-      ),
-    ).toBeTruthy();
-    expect(
       screen.getByRole('button', { name: 'Enter a pairing code' }),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /advanced/i })).toBeNull();
@@ -330,11 +328,8 @@ describe('ConnectionListPanel', () => {
       screen.getByRole('button', { name: 'Enter a pairing code' }),
     ).toBeTruthy();
     expect(
-      screen.getByText(
-        'Use its Station address, or a pairing code created there.',
-      ),
+      screen.getByRole('button', { name: 'Add a Station address' }),
     ).toBeTruthy();
-    expect(screen.queryByText(/a QR code or pairing code/)).toBeNull();
   });
 
   it('hides the host-only Station-access section on a client-only device', () => {
@@ -369,7 +364,9 @@ describe('ConnectionListPanel', () => {
       />,
     );
 
-    expect(screen.queryByText('Connect a device to this Station')).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: 'Manage access to this Station' }),
+    ).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Devices with access' }),
     ).toBeNull();
@@ -381,9 +378,14 @@ describe('ConnectionListPanel', () => {
     ).toBeTruthy();
   });
 
-  it('renders the Station-access section by default so host surfaces are unchanged', () => {
+  it('names the Station whose device access will change', () => {
     renderPanel();
-    expect(screen.getByText('Connect a device to this Station')).toBeTruthy();
+    expect(
+      screen.getByRole('heading', { name: 'Access to Station One' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('region', { name: 'Manage access to this Station' }),
+    ).toBeTruthy();
     expect(
       screen.getByRole('button', { name: 'Devices with access' }),
     ).toBeTruthy();
@@ -430,6 +432,32 @@ describe('ConnectionListPanel', () => {
     expect(screen.queryByRole('menuitem', { name: 'Reconnect' })).toBeNull();
     expect(requestAccess).not.toHaveBeenCalled();
     expect(select).not.toHaveBeenCalled();
+  });
+
+  it('prioritizes restoring this device over inviting another one', () => {
+    const target = { ...connection, credentialState: 'required' as const };
+    const onRequestAccess = vi.fn();
+    const onPairPhone = vi.fn();
+    renderPanel(vi.fn(), {
+      connections: [target],
+      onRequestAccess,
+      onPairPhone,
+    });
+    expect(screen.getByText('Current · Needs access')).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'needs pairing' })).toBeTruthy();
+    expect(screen.queryByText('Current · Connected')).toBeNull();
+    const recover = screen.getByRole('button', {
+      name: 'Request access to Station One',
+    });
+    expect(
+      screen.getByRole('button', { name: 'Connect a device' }),
+    ).toBeTruthy();
+    expect(
+      Array.from(document.querySelectorAll('.station-connect-btn--primary')),
+    ).toEqual([recover]);
+    fireEvent.click(recover);
+    expect(onRequestAccess).toHaveBeenCalledExactlyOnceWith(target);
+    expect(onPairPhone).not.toHaveBeenCalled();
   });
 
   it('does not offer an access request for an already usable connection', () => {

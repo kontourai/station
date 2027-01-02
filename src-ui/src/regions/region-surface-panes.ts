@@ -44,6 +44,7 @@
  * `builtinWorkspacePaneRegistry.tsx` (a cross-chunk cycle fails the build).
  */
 
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   isCanonicalWorkspaceAgentsPaneInstance,
   WORKSPACE_AGENTS_PANE_DESCRIPTOR,
@@ -93,6 +94,7 @@ import {
   createWorkspacePullRequestPaneInstance,
   isCanonicalWorkspacePullRequestPaneInstance,
   parseWorkspacePullRequestPaneId,
+  pullRequestProviderForHost,
   WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR,
 } from '@kontourai/station-contracts/workspace-pull-request-pane';
 import {
@@ -139,6 +141,11 @@ import {
 
 /** What a region host knows when it builds its panes: the dock's project. */
 export interface RegionPaneContext {
+  /** A file opened by this chat, independent of the dock’s remembered Project. */
+  chatFile?: {
+    surfaceId: string;
+    projectFor(state: WorkspaceFilePreviewPaneState): string | null;
+  } | null;
   /** The active project's id, or null when the dock has none. */
   projectId: string | null;
   /**
@@ -150,6 +157,16 @@ export interface RegionPaneContext {
    * host claimed to have derived (#2049).
    */
   projectSlug: string | null;
+  /** A tab that stays in its own Project while the rest follow the chat. */
+  held?: ReadonlyMap<string, { projectId: string; projectSlug: string }>;
+}
+
+/** The Project one tab binds. */
+export function tabContext(
+  context: RegionPaneContext,
+  surfaceId: string,
+): RegionPaneContext {
+  return context.held?.get(surfaceId) ?? context;
 }
 
 export interface RegionSurfacePane {
@@ -396,7 +413,11 @@ function pullRequestSurfacePane(
     surfaceId,
     descriptorId: WORKSPACE_PULL_REQUEST_PANE_DESCRIPTOR.id,
     instanceId: toWorkspacePaneInstanceId(surfaceId),
-    title: `#${key.ref}`,
+    // A tab is titled by its number as the forge writes it: `!42` on GitLab.
+    title: pullRequestWording({
+      provider: pullRequestProviderForHost(key.host),
+      ref: key.ref,
+    }).reference,
     instance: ({ projectId }) =>
       projectId === null
         ? null
@@ -428,10 +449,18 @@ function filePreviewSurfacePane(
     ...(state
       ? { title: filePreviewTitle(state), tooltip: filePreviewTooltip(state) }
       : {}),
-    instance: ({ projectId, projectSlug }) =>
-      state && projectId !== null && state.projectSlug === projectSlug
-        ? createFilePreviewPaneInstance(state, projectId, nonce)
-        : null,
+    instance: ({ projectId, projectSlug, chatFile }) => {
+      if (!state) return null;
+      const owner =
+        chatFile?.surfaceId === surfaceId
+          ? chatFile.projectFor(state)
+          : state.projectSlug === projectSlug
+            ? projectId
+            : null;
+      return owner === null
+        ? null
+        : createFilePreviewPaneInstance(state, owner, nonce);
+    },
     isCanonical: (instance) =>
       String(instance.instanceId) === surfaceId &&
       isCanonicalFilePreviewPaneInstance(instance, state),
@@ -600,6 +629,15 @@ export function regionSurfacePane(
   return undefined;
 }
 
+/** A closed Browser keeps no typed address. Only closing one loads this. */
+export function forgetTypedAddress(surfaceId: string): void {
+  if (!BROWSER_PREVIEW_PANE_ID.test(surfaceId)) return;
+  void import('../workspace-panes/browser-pane/keptAddress').then(
+    ({ forgetKeptAddresses }) => forgetKeptAddresses(surfaceId),
+    () => undefined,
+  );
+}
+
 /**
  * Forget the per-device state an instance-keyed pane rendered from, when the
  * user removes it (#90 D9: a pane that cannot render here, removed with
@@ -612,6 +650,7 @@ export function forgetRegionPaneState(surfaceId: string): void {
     forgetVisualReplyPlacement(surfaceId);
     return;
   }
+  forgetTypedAddress(surfaceId);
   const storage = filePreviewStorage();
   if (!storage) return;
   try {

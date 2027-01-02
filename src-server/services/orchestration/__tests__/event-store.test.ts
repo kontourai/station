@@ -16,7 +16,6 @@ import { join } from 'node:path';
 import {
   CHAT_ATTACHMENT_MAX_BYTES,
   CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
-  CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES,
 } from '@kontourai/station-contracts/chat-attachment';
 import type { ProviderSession } from '@kontourai/station-contracts/provider';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
@@ -42,6 +41,10 @@ import {
   delegatedTaskReason,
   projectDelegatedTaskEvent,
 } from '../../../tools/station-control-delegation.js';
+import {
+  AttachmentBlobStore,
+  AttachmentRefusedError,
+} from '../attachment-blob-store.js';
 import { MAX_EVENT_CONTENT_BYTES } from '../event-content-spill.js';
 import type { PersistedRuntimeEvent } from '../event-store.js';
 import {
@@ -1484,6 +1487,27 @@ describe('EventStore', () => {
         prompt: `body-${index}-must-not-cross-the-descriptor-seam`,
         metadata: { secret: `metadata-${index}` },
       });
+      if (index >= 20) {
+        store.appendEvent({
+          eventId: `delta-${index}`,
+          provider: 'claude',
+          threadId,
+          turnId: `turn-${index}`,
+          createdAt: `2026-08-26T00:00:${index}.000Z`,
+          method: 'content.text-delta',
+          itemId: 'text',
+          delta: 'unrelated',
+        });
+      }
+    }
+    // Split equal sequences across a page boundary. The later id must
+    // survive the seek even though its sequence matches the cursor.
+    const writer = new DatabaseSync(join(dir, 'orchestration.sqlite'));
+    try {
+      writer.exec(`UPDATE orchestration_events SET sequence = sequence - 1
+                   WHERE id = 'inventory-20'`);
+    } finally {
+      writer.close();
     }
     const first = store.listSessionInventoryEvents(threadId);
     expect(first.events).toHaveLength(20);
@@ -1504,10 +1528,31 @@ describe('EventStore', () => {
       frozenHighWater: first.highWater,
       continuation: second.continuation,
     });
+    expect(second.events[0]?.sequence).toBe(first.continuation?.sequence);
     expect([second.events.length, third.events.length]).toEqual([20, 5]);
     expect(third.continuation).toBeUndefined();
-    expect([...first.events, ...second.events, ...third.events]).toHaveLength(
-      45,
+    expect(
+      [...second.events, ...third.events].map((event) => event.id),
+    ).toEqual(
+      Array.from({ length: 25 }, (_, index) => `inventory-${index + 20}`),
+    );
+
+    // A single-method page should skip both earlier payloads and unrelated
+    // methods interleaved between the remaining inputs.
+    const inputs = store.listSessionInventoryEvents(threadId, {
+      group: 'inputs',
+    });
+    const reads = capturePreparedStatements(store, () => {
+      expect(
+        store.listSessionInventoryEvents(threadId, {
+          group: 'inputs',
+          frozenHighWater: inputs.highWater,
+          continuation: inputs.continuation,
+        }),
+      ).toEqual(second);
+    });
+    expect(reads.map((read) => capturedPlan(store, read)).join(' ')).toContain(
+      'method=? AND sequence>? AND sequence<?',
     );
   });
 
@@ -2476,10 +2521,14 @@ describe('EventStore', () => {
     ).toEqual(['non-cjk-relevant-message', 'non-cjk-padded-message']);
   });
 
-  test('migrates a pre-FTS database in bounded idempotent event windows', () => {
+  test('migrates a pre-FTS database in bounded idempotent event windows', async () => {
     store.close();
     const databasePath = join(dir, 'pre-message-search.sqlite');
     const database = new DatabaseSync(databasePath);
+    const noise = JSON.stringify({
+      method: 'content.text-delta',
+      delta: 'not searchable',
+    });
     // This is the production schema immediately before message search: every
     // durable event is present, while none of the FTS projections exists.
     database.exec('BEGIN IMMEDIATE');
@@ -2540,25 +2589,28 @@ describe('EventStore', () => {
         2,
         2,
       );
-      // The fixed startup window makes the migration's maximum read explicit.
-      for (
-        let index = 0;
-        index < MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE;
-        index += 1
-      ) {
+      // A gap in the ledger, then an entire window without a message.
+      const batch = MESSAGE_SEARCH_BACKFILL_EVENT_BATCH_SIZE;
+      for (let sequence = 3; sequence <= 2 * batch; sequence += 1) {
         insert.run(
-          `legacy-noise-${index}`,
+          `legacy-noise-${sequence}`,
           null,
           'content.text-delta',
-          JSON.stringify({
-            method: 'content.text-delta',
-            delta: 'not searchable',
-          }),
-          `2026-08-01T00:01:${String(index % 60).padStart(2, '0')}.000Z`,
-          index + 3,
-          index + 3,
+          noise,
+          `2026-08-01T00:01:${String(sequence % 60).padStart(2, '0')}.000Z`,
+          sequence,
+          sequence > batch ? sequence + 10 : sequence,
         );
       }
+      insert.run(
+        'legacy-reply',
+        'legacy-turn',
+        'turn.completed',
+        JSON.stringify({ method: 'turn.completed', outputText: '工作完毕' }),
+        '2026-08-01T00:02:00.000Z',
+        2 * batch + 1,
+        2 * batch + 11,
+      );
       database.exec('COMMIT');
     } catch (error) {
       database.exec('ROLLBACK');
@@ -2568,43 +2620,55 @@ describe('EventStore', () => {
     }
 
     store = new EventStore(databasePath);
-    const firstV3Window = new DatabaseSync(databasePath);
+    const projection = new DatabaseSync(databasePath);
     try {
+      const cursor = projection.prepare(
+        'SELECT last_global_sequence FROM orchestration_message_search_backfill_v3 WHERE id = 1',
+      );
+      expect(cursor.get()).toEqual({ last_global_sequence: 500 });
       expect(
-        firstV3Window
-          .prepare(
-            `SELECT last_global_sequence
-             FROM orchestration_message_search_backfill_v3 WHERE id = 1`,
-          )
-          .get(),
-      ).toEqual({ last_global_sequence: 500 });
-      expect(
-        firstV3Window
+        projection
           .prepare(
             'SELECT COUNT(*) AS count FROM orchestration_message_search_v3',
           )
           .get(),
       ).toEqual({ count: 1 });
-    } finally {
-      firstV3Window.close();
-    }
-    expect(
-      store.searchConversationMessages({
-        query: 'phrase typed three sessions ago',
-        ownerUserId: 'legacy-owner',
-        limit: 20,
-      }),
-    ).toEqual([
-      expect.objectContaining({
-        eventId: 'legacy-message',
-        projectSlug: 'legacy-project',
-      }),
-    ]);
+      expect(
+        store.searchConversationMessages({
+          query: 'phrase typed three sessions ago',
+          ownerUserId: 'legacy-owner',
+          limit: 20,
+        }),
+      ).toEqual([
+        expect.objectContaining({
+          eventId: 'legacy-message',
+          projectSlug: 'legacy-project',
+        }),
+      ]);
 
-    // A second boot resumes from its persisted cursor and cannot duplicate
-    // the same FTS row, even though it advances into the remaining noise.
-    store.close();
-    store = new EventStore(databasePath);
+      // The next boot counts the entire window without decoding its deltas.
+      store.close();
+      const parse = vi.spyOn(JSON, 'parse');
+      try {
+        store = new EventStore(databasePath);
+        expect(parse.mock.calls.some(([raw]) => raw === noise)).toBe(false);
+      } finally {
+        parse.mockRestore();
+      }
+      expect(cursor.get()).toEqual({ last_global_sequence: 1010 });
+    } finally {
+      projection.close();
+    }
+    const replies = () =>
+      store
+        .searchConversationMessages({
+          query: '完毕',
+          ownerUserId: 'legacy-owner',
+          limit: 20,
+        })
+        .map((row) => row.eventId);
+    expect(replies()).toEqual([]);
+    await expect.poll(replies).toEqual(['legacy-reply']);
     expect(
       store.searchConversationMessages({
         query: 'phrase typed three sessions ago',
@@ -6639,6 +6703,81 @@ describe('EventStore', () => {
     expect(repairQueries[0]).not.toContain('NOT IN');
   });
 
+  test('finds the Project of an old chat behind more than a start’s worth of chats without one', async () => {
+    store.close();
+    const databasePath = join(dir, 'old-chats.sqlite');
+    new EventStore(databasePath).close();
+    const database = new DatabaseSync(databasePath);
+    database.exec(
+      'BEGIN; DELETE FROM orchestration_conversation_project_progress',
+    );
+    const at = '2026-01-01T00:00:00.000Z';
+    const row = database.prepare(
+      `INSERT INTO orchestration_conversation_history
+         (thread_id, message_count, created_at, updated_at) VALUES (?, 1, ?, ?)`,
+    );
+    for (let index = 0; index < 1_201; index++)
+      row.run(`chat-${String(index).padStart(5, '0')}`, at, at);
+    database
+      .prepare(
+        `INSERT INTO orchestration_events
+           (id, provider, thread_id, method, payload, created_at, sequence, global_sequence)
+         VALUES ('e1', 'codex', 'chat-01200', 'session.started', ?, ?, 1, 1)`,
+      )
+      .run(
+        JSON.stringify({
+          eventId: 'e1',
+          provider: 'codex',
+          threadId: 'chat-01200',
+          method: 'session.started',
+          createdAt: at,
+          metadata: { projectSlug: 'pier' },
+        }),
+        at,
+      );
+    database.exec('COMMIT');
+    database.close();
+    store = new EventStore(databasePath);
+
+    expect(await store.chatProjects()).toEqual([
+      { chatId: 'chat-01200', projectSlug: 'pier' },
+    ]);
+  });
+
+  test('a later start goes on where the last one stopped', () => {
+    store.close();
+    const databasePath = join(dir, 'later-starts.sqlite');
+    new EventStore(databasePath).close();
+    const read = (sql: string) => {
+      const database = new DatabaseSync(databasePath);
+      try {
+        return database.prepare(sql).get();
+      } finally {
+        database.close();
+      }
+    };
+    const database = new DatabaseSync(databasePath);
+    database.exec(
+      'BEGIN; DELETE FROM orchestration_conversation_project_progress',
+    );
+    const row = database.prepare(
+      `INSERT INTO orchestration_conversation_history
+         (thread_id, message_count, created_at, updated_at) VALUES (?, 1, '', '')`,
+    );
+    for (let index = 0; index < 700; index++)
+      row.run(`chat-${String(index).padStart(5, '0')}`);
+    database.exec('COMMIT');
+    database.close();
+    const progress = () =>
+      read(
+        'SELECT thread_id, complete FROM orchestration_conversation_project_progress',
+      );
+    new EventStore(databasePath).close();
+    expect(progress()).toEqual({ thread_id: 'chat-00499', complete: 0 });
+    store = new EventStore(databasePath);
+    expect(progress()).toEqual({ thread_id: 'chat-00699', complete: 1 });
+  });
+
   test('backfill titles a history row with the shared derived title, not a raw prompt slice', () => {
     store.close();
     const databasePath = join(dir, 'title-history.sqlite');
@@ -7193,6 +7332,45 @@ describe('EventStore', () => {
     ).toThrow(
       'Cannot persist request.opened without a non-empty request identity',
     );
+  });
+
+  test('seeks the newest timestamp across all methods of an upgraded thread, regardless of sequence', () => {
+    store.close();
+    const path = join(dir, 'legacy-event-times.sqlite');
+    const early = '2026-08-01T00:00:00.000Z';
+    const late = '2026-08-02T00:00:00.000Z';
+    const methods = ['', 'future.α', 'future.α', 'turn.started'];
+    seedLegacyOrchestrationEvents(path, [
+      ...methods.map((method, i) => ({
+        id: `short-${i}`,
+        threadId: 'short',
+        method,
+        createdAt: i === 1 ? late : early,
+        sequence: i + 1,
+      })),
+      // More distinct methods than a normal transcript. The maximum is
+      // tied beyond the seek budget and a later arrival has an older time.
+      ...Array.from({ length: 100 }, (_, i) => ({
+        id: `wide-${i}`,
+        threadId: 'wide',
+        method: `custom.${i}`,
+        createdAt: i === 97 || i === 98 ? '2026-08-03T00:00:00.000Z' : early,
+        sequence: i + 1,
+      })),
+    ]);
+    store = new EventStore(path);
+    expect(store.latestEventCreatedAtByThread('missing')).toBeUndefined();
+    expect(store.latestEventCreatedAtByThread('wide')).toBe(
+      '2026-08-03T00:00:00.000Z',
+    );
+    const [read] = capturePreparedStatements(store, () =>
+      expect(store.latestEventCreatedAtByThread('short')).toBe(late),
+    );
+    // A thread-only index search still walks every delta on a cold poll.
+    const plan = capturedPlan(store, read);
+    expect(plan).toContain('thread_id=? AND method=?');
+    expect(plan).toContain('thread_id=? AND method>?');
+    expect(plan).not.toContain('TEMP B-TREE');
   });
 
   test('reads finite lifecycle facts with one method-specific indexed query per method', () => {
@@ -10813,16 +10991,36 @@ describe('EventStore', () => {
     ).not.toThrow();
   });
 
-  test('atomically rejects reservations that would exceed the global quota', () => {
-    const reservation = CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES;
-    const threadCount = CHAT_ATTACHMENT_MAX_STORE_ENCODED_BYTES / reservation;
-    for (let index = 0; index < threadCount; index += 1) {
-      store.reserveAttachmentCapacity(`thread-${index}`, reservation);
-    }
+  test('all chats together have no fixed total; a full disk refuses and charges nothing', () => {
+    const refusal = vi
+      .spyOn(AttachmentBlobStore.prototype, 'diskRefusal')
+      .mockReturnValue(undefined);
+    try {
+      // 640 MB, more than the total that once was.
+      for (let index = 0; index < 10; index += 1)
+        store.reserveAttachmentCapacity(
+          `thread-${index}`,
+          CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
+        );
 
-    expect(() =>
-      store.reserveAttachmentCapacity('thread-over-global-limit', 1),
-    ).toThrow('attachment storage is full');
+      const full = new AttachmentRefusedError('attachment_disk_low', 'full');
+      refusal.mockReturnValue(full);
+      expect(() =>
+        store.reserveAttachmentCapacity(
+          'thread-full',
+          CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
+        ),
+      ).toThrow(full);
+      refusal.mockReturnValue(undefined);
+      expect(() =>
+        store.reserveAttachmentCapacity(
+          'thread-full',
+          CHAT_ATTACHMENT_MAX_SESSION_ENCODED_BYTES,
+        ),
+      ).not.toThrow();
+    } finally {
+      refusal.mockRestore();
+    }
   });
 
   test('retains explicit persistence refusal after reopen and leaves legacy rows unknown', () => {

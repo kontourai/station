@@ -383,7 +383,7 @@ export function shouldIgnoreShortcut(
   if (key === 'escape') {
     return Boolean(
       ((shortcut.id === 'app.escapeUp' || shortcut.id === 'view.escape') &&
-        targetElement?.closest('#chat-dock')) ||
+        targetElement?.closest('.chat-dock')) ||
         ownerDocument.querySelector('[data-escape-owner]') ||
         targetElement?.matches(TEXT_ENTRY_SELECTOR) ||
         targetElement?.closest('[data-escape-owner]'),
@@ -403,8 +403,11 @@ export function shouldIgnoreShortcut(
       targetElement?.matches(DOCK_TEXT_ENTRY_SELECTOR) &&
       (shortcut.id !== 'dock.openConversation' ||
         !targetElement.closest(
-          '[data-chat-workspace] [data-surface=composer]',
-        )),
+          // The boxes a message is written in: a chat's, and a page's own.
+          '[data-chat-workspace] [data-surface=composer], .start-composer',
+        )) &&
+      // The press that showed the chat put the cursor there; the next hides it.
+      (shortcut.id !== 'dock.toggle' || !targetElement.closest('#chat-dock')),
   );
 }
 

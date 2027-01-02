@@ -1,0 +1,15 @@
+{
+  "revision": "13504e11b57cf518093c4d531b41190140d047ee",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Verified separate per-file kit-select counts in component-style-hygiene and the inherited inventory. Raw selects and shell checkboxes retain independent limits.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The control policy names the new kit-select finding. Named imports, namespaces and aliases resolve to the kit while an unrelated local Select stays outside this count.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Inspected the published Select output. It wraps a native select, so the recipes point new shell work to visual choices, short menus and searchable pickers.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"scripts/README.md","note":"The code-hygiene guide extends the existing component/style scan. Its entry point and invocation remain unchanged.","inputs":["scripts/README.md","docs/guides/code-hygiene.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The UI copy table now covers kit Select. The routed preferences for menus and previews agree with the revised frontend recipes.","inputs":["src-ui/AGENTS.md","docs/guides/ui-copy.md"]}
+  ]
+}

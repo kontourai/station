@@ -500,3 +500,38 @@ describe('parent mention append durability', () => {
     }
   });
 });
+
+test('chats are counted per device: a chat once, work an agent handed on not at all', () => {
+  const store = new EventStore(join(makeTempDir('device-chats-'), 'events.db'));
+  const by = (userId: string, more: Record<string, unknown> = {}) => ({
+    userId,
+    ...more,
+  });
+  store.appendEvent(namingEvent('one', by('human:device:phone')));
+  store.appendEvent(
+    namingEvent('one', by('human:device:phone'), 'session.configured'),
+  );
+  store.appendEvent(namingEvent('two', by('human:device:phone')));
+  store.appendEvent(
+    namingEvent(
+      'handed-on',
+      by('human:device:phone', { delegation: { parentConversationId: 'one' } }),
+    ),
+  );
+  store.appendEvent(
+    namingEvent(
+      'only-handed-on',
+      by('human:device:tablet', {
+        delegation: { parentConversationId: 'elsewhere' },
+      }),
+    ),
+  );
+  store.appendEvent(namingEvent('mine', by('human:local:operator')));
+  expect(store.recordedDeviceChats()).toEqual(
+    new Map([
+      ['phone', 2],
+      ['tablet', 0],
+    ]),
+  );
+  store.close();
+});

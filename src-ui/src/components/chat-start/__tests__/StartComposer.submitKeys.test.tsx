@@ -94,3 +94,45 @@ describe('StartComposer submit keys', () => {
     expect(onStart).not.toHaveBeenCalled();
   });
 });
+
+describe('a press on Start while Station is still checking', () => {
+  const box = (
+    state: { canStart: boolean; checking: boolean; prompt?: string },
+    onStart: () => void,
+  ) => (
+    <StartComposer
+      prompt={state.prompt ?? 'Say hi in 5 words'}
+      onPromptChange={() => undefined}
+      agent={{ status: 'loading' }}
+      onOpenAgents={() => undefined}
+      project={{ status: 'ready', label: 'No project', isGlobal: true }}
+      onOpenProject={() => undefined}
+      canStart={state.canStart}
+      checking={state.checking}
+      pending={false}
+      onStart={onStart}
+    />
+  );
+  const button = (name: string | RegExp) =>
+    screen.getByRole<HTMLButtonElement>('button', { name });
+
+  test('waits, and starts once as soon as it can', () => {
+    const onStart = vi.fn();
+    const { rerender } = render(
+      box({ canStart: false, checking: true }, onStart),
+    );
+    fireEvent.click(button('Start'));
+    expect(button(/^Starting/).disabled).toBe(true);
+    expect(onStart).not.toHaveBeenCalled();
+    rerender(box({ canStart: true, checking: false }, onStart));
+    expect(onStart).toHaveBeenCalledTimes(1);
+    rerender(box({ canStart: false, checking: true }, onStart));
+    rerender(box({ canStart: true, checking: false }, onStart));
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
+  test('an empty box has nothing to wait with', () => {
+    render(box({ canStart: false, checking: true, prompt: ' ' }, vi.fn()));
+    expect(button('Start').disabled).toBe(true);
+  });
+});

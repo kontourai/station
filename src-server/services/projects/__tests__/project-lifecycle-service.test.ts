@@ -51,6 +51,8 @@ function harness(
   ]);
   const running = new Set(['a1', 'a2', 'a3', 'b1']);
   const interrupted: string[] = [];
+  /** Another Project's record, which stops the list of all of them. */
+  const damaged = { now: false };
   let clock = 0;
   let looks = 0;
   const service = new ProjectLifecycleService({
@@ -59,8 +61,9 @@ function harness(
       if (!project) throw new Error(`Project ${slug} not found`);
       return project;
     },
-    listProjects: () =>
-      [...projects.values()].map(
+    listProjects: () => {
+      if (damaged.now) throw new Error('A Project can’t be read');
+      return [...projects.values()].map(
         (project) =>
           ({
             id: project.id,
@@ -71,7 +74,8 @@ function harness(
             hasKnowledge: false,
             ...(project.lifecycle ? { lifecycle: project.lifecycle } : {}),
           }) satisfies ProjectMetadata,
-      ),
+      );
+    },
     writeLifecycle: async (slug, lifecycle: ProjectLifecycle | undefined) => {
       const project = { ...projects.get(slug)! };
       if (lifecycle) project.lifecycle = lifecycle;
@@ -99,7 +103,7 @@ function harness(
     stopWaitMs: 1_000,
     pollMs: 100,
   });
-  return { service, running, interrupted, projects };
+  return { damaged, service, running, interrupted, projects };
 }
 
 describe('Pause', () => {
@@ -175,6 +179,19 @@ describe('Pause', () => {
     expect(service.admitTurn({ threadId: 'a1' }).allowed).toBe(false);
     await service.apply('atlas', 'unarchive');
     expect(service.admitTurn({ threadId: 'a1' })).toEqual({ allowed: true });
+  });
+
+  test('a pause holds while another Project can’t be read, and afterwards', async () => {
+    const { service, damaged } = harness();
+    damaged.now = true;
+    await service.apply('atlas', 'pause');
+    // Nobody can say who is held, so nothing starts.
+    expect(() => service.admitTurn({ threadId: 'a1' })).toThrow();
+    damaged.now = false;
+    expect(service.admitTurn({ threadId: 'a1' }).allowed).toBe(false);
+    expect(service.admitTurn({ threadId: 'b1' }).allowed).toBe(true);
+    await service.apply('atlas', 'resume');
+    expect(service.admitTurn({ threadId: 'a1' }).allowed).toBe(true);
   });
 
   test('refuses every new turn in the Project until Resume, and only there', async () => {

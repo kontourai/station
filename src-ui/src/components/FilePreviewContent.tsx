@@ -1,26 +1,12 @@
 import { parseChatAttachmentDataUrl } from '@kontourai/station-contracts/chat-attachment';
-import {
-  type AnchorHTMLAttributes,
-  type MouseEvent,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useState,
-} from 'react';
-import type { Options } from 'react-markdown';
-import {
-  hostOwnsExternalLinks,
-  openNativeExternalLink,
-} from '../platform/openExternalLink';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { fileKindLabel, filePreviewKind } from '../utils/filePreviewKind';
 import { Button } from './Button';
 import {
   attachmentBlobForObjectUrl,
   useRetainedAttachmentObjectUrls,
 } from './chat/attachment-object-urls';
-import { markdownCodeComponents } from './chat/HighlightedCodeBlock';
-import { LazyMarkdown } from './chat/LazyMarkdown';
-import { MarkdownImage } from './chat/markdown-images';
-import { classifyMarkdownLink } from './chat/markdownLinkTarget';
+import { FileMarkdown } from './FileText';
 import type { PreviewItem } from './ImagePreviewContent';
 import { LazyBoundary } from './LazyBoundary';
 import { PreviewDownloadLink } from './PreviewDownloadLink';
@@ -32,17 +18,6 @@ import { Empty, SkeletonBlock } from './state';
  * the remainder stays reachable through Download.
  */
 export const TEXT_PREVIEW_CHAR_LIMIT = 200_000;
-
-type FilePreviewKind = 'pdf' | 'markdown' | 'json' | 'text' | 'none';
-
-function filePreviewKind(mediaType: string): FilePreviewKind {
-  const type = mediaType.toLowerCase().split(';')[0].trim();
-  if (type === 'application/pdf') return 'pdf';
-  if (type === 'text/markdown') return 'markdown';
-  if (type === 'application/json') return 'json';
-  if (type.startsWith('text/')) return 'text';
-  return 'none';
-}
 
 function decodeBase64(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64);
@@ -167,63 +142,6 @@ function isAppleMobileWebKit(nav: Navigator): boolean {
 
 const loadPdfCanvasViewer = () => import('./PdfCanvasViewer');
 
-/**
- * A link inside an attached markdown file. The dialog has no conversation
- * behind it, so repo paths and relative links have nowhere honest to go and
- * render as text: followed, they would resolve against Station's own origin
- * and replace the app. External links leave through the native host where
- * there is one (a plain anchor navigates a Tauri webview away from Station).
- */
-function PreviewMarkdownAnchor({
-  href,
-  children,
-  node: _node,
-  ...props
-}: AnchorHTMLAttributes<HTMLAnchorElement> & {
-  children?: ReactNode;
-  node?: unknown;
-}) {
-  const target = classifyMarkdownLink(href);
-  // Pull requests and forge files are ordinary web pages here: there is no
-  // conversation or project to open them as a pane beside. Every absolute
-  // target carries its web `url`; relative paths carry none.
-  if (!target || !('url' in target)) return <span>{children}</span>;
-  const handleClick = (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!hostOwnsExternalLinks()) return;
-    event.preventDefault();
-    void openNativeExternalLink(target.url);
-  };
-  return (
-    <a
-      {...props}
-      href={target.url}
-      target="_blank"
-      rel="noopener noreferrer"
-      onClick={handleClick}
-    >
-      {children}
-    </a>
-  );
-}
-
-// An explicit map REPLACES the renderer's default, so code highlighting and
-// images are carried over here (see MarkdownRenderer).
-const previewMarkdownComponents: NonNullable<Options['components']> = {
-  ...markdownCodeComponents,
-  a: PreviewMarkdownAnchor,
-  img: MarkdownImage,
-};
-
-function fileKindLabel(kind: FilePreviewKind, mediaType: string): string {
-  if (kind === 'pdf') return 'PDF';
-  if (kind === 'markdown') return 'Markdown';
-  if (kind === 'json') return 'JSON';
-  const type = mediaType.toLowerCase().split(';')[0].trim();
-  if (type === 'text/csv') return 'CSV';
-  if (kind === 'text') return 'Text';
-  return type;
-}
-
 function prettyJson(text: string): string {
   try {
     return JSON.stringify(JSON.parse(text), null, 2);
@@ -283,7 +201,7 @@ export default function FilePreviewContent({
             <SkeletonBlock count={3} label="Loading PDF preview" />
           </>
         }
-        unavailable={(retry) => (
+        unavailable={(action) => (
           <>
             <div className="file-preview__toolbar file-preview__toolbar--end">
               {download}
@@ -291,7 +209,7 @@ export default function FilePreviewContent({
             <Empty
               label="Preview unavailable"
               description="Couldn't load the PDF viewer. Download the file, or try again."
-              action={<Button onClick={retry}>Retry</Button>}
+              action={<Button onClick={action.onClick}>{action.label}</Button>}
             />
           </>
         )}
@@ -317,12 +235,7 @@ export default function FilePreviewContent({
         <div className="file-preview__text">
           {kind === 'markdown' ? (
             <div className="file-preview__markdown">
-              <LazyMarkdown
-                softBreaks={false}
-                components={previewMarkdownComponents}
-              >
-                {text.text}
-              </LazyMarkdown>
+              <FileMarkdown text={text.text} />
             </div>
           ) : (
             <pre className="file-preview__source">
@@ -352,7 +265,7 @@ export default function FilePreviewContent({
       {!viewerOwnsToolbar && (
         <div className="file-preview__toolbar">
           <span className="file-preview__kind">
-            {fileKindLabel(kind, current.mediaType)}
+            {fileKindLabel(current.mediaType)}
           </span>
           {download}
         </div>

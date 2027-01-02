@@ -5,14 +5,14 @@ import type {
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useUsageLimitRecovery } from '../../hooks/useUsageLimitRecovery';
 import type { ChatSession } from '../../types';
-import { clearSnooze, writeSnooze } from '../../utils/activity-snooze-store';
 import { clockTime } from '../../utils/relativeTime';
+import { somebodyElsesPart } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import { useWarningVisibility } from '../notifications/hidden-warnings';
+import { useChangeWorkSnooze } from './useWorkSnoozes';
 import './UsageLimitBanner.css';
 
 /**
@@ -38,6 +38,7 @@ const RETIRED_COPY: Record<ConnectionRecoveryOutcomeReason, string> = {
   'request-pending':
     'Auto-resume canceled: the conversation was waiting on a request.',
   'session-ended': 'Auto-resume canceled: the session has ended.',
+  'access-ended': 'Not continued by itself. Send a message to go on.',
   'user-canceled': 'Auto-resume canceled.',
 };
 
@@ -118,7 +119,8 @@ export function UsageLimitBanner({
       scope={scope}
       threadId={threadId}
       chatTitle={session.title}
-      snoozeId={session.conversationId || session.id}
+      chatId={session.conversationId || session.id}
+      conversationId={session.conversationId}
       active={active}
       refreshKey={refreshKey}
     />
@@ -130,7 +132,8 @@ function UsageLimitBannerFor({
   scope,
   threadId,
   chatTitle,
-  snoozeId,
+  chatId,
+  conversationId,
   active,
   refreshKey,
 }: {
@@ -139,14 +142,16 @@ function UsageLimitBannerFor({
   threadId: string;
   chatTitle: string;
   /** The chat's inbox item id: "Resume at <reset>" snoozes it until then. */
-  snoozeId: string;
+  chatId: string;
+  conversationId?: string;
   active: boolean;
   refreshKey: string;
 }) {
   // A banner that showed a waiting or resuming stop keeps reading until that
   // stop settles, even after the conversation stops looking limited (a newer
   // message clears the hold), so the reason it settled for can be said.
-  const { namespace } = useAuthorityPersistence();
+  const snooze = useChangeWorkSnooze();
+  const chat = { id: chatId, kind: 'chat', conversationId } as const;
   const [engaged, setEngaged] = useState(false);
   const enabled = active || engaged;
   const {
@@ -255,6 +260,26 @@ function UsageLimitBannerFor({
     return () => clearTimeout(timer);
   }, [notice]);
 
+  // Nobody may have been looking when it settled, and the work doesn't come
+  // back by itself: this one stays until the conversation goes on.
+  if (
+    active &&
+    recovery?.usageLimit &&
+    recovery.outcome === 'canceled' &&
+    recovery.outcomeReason === 'access-ended'
+  )
+    return (
+      <section
+        className="usage-limit-banner usage-limit-banner--notice"
+        aria-label="Usage limit"
+        data-testid="usage-limit-banner"
+      >
+        <p className="usage-limit-banner__body" role="status">
+          {RETIRED_COPY['access-ended']}
+        </p>
+      </section>
+    );
+
   if (notice)
     return (
       <section
@@ -316,11 +341,8 @@ function UsageLimitBannerFor({
       : dueKnown
         ? null
         : 'Reset time unknown. Resume when your limit is back.';
-  const failed =
-    resume.isError ||
-    resumeAtReset.isError ||
-    hold.isError ||
-    continueOn.isError;
+  const failure =
+    resume.error ?? resumeAtReset.error ?? hold.error ?? continueOn.error;
   const busy =
     resume.isPending ||
     resumeAtReset.isPending ||
@@ -376,8 +398,7 @@ function UsageLimitBannerFor({
         onClick={() => {
           setNotSwitched(false);
           resumeAtReset.mutate(undefined, {
-            onSuccess: () =>
-              writeSnooze(snoozeId, dueMs, Date.now(), namespace),
+            onSuccess: () => snooze(chat, dueMs),
           });
         }}
       >
@@ -394,7 +415,7 @@ function UsageLimitBannerFor({
         onClick={() => {
           setNotSwitched(false);
           hold.mutate(undefined, {
-            onSuccess: () => clearSnooze(snoozeId, Date.now(), namespace),
+            onSuccess: () => snooze(chat, null),
           });
         }}
       >
@@ -464,9 +485,9 @@ function UsageLimitBannerFor({
           ) : null}
         </p>
       ) : null}
-      {failed ? (
+      {failure ? (
         <p className="usage-limit-banner__error" role="alert">
-          That didn't go through. Try again.
+          {somebodyElsesPart(failure) ?? "That didn't go through. Try again."}
         </p>
       ) : notSwitched ? (
         <p className="usage-limit-banner__error" role="alert">

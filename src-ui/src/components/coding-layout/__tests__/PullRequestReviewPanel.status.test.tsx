@@ -134,7 +134,9 @@ vi.mock('../../../hooks/useUnsavedGuard', () => ({
 
 import { submitPullRequestReview } from '@kontourai/station-sdk/pull-request-review';
 import { PaneHeadSlotsContext } from '../../../workspace-panes/PaneHeadSlots';
+import { forgetKeptTexts } from '../kept-text';
 import { PullRequestReviewPanel } from '../PullRequestReviewPanel';
+import { ConfirmedPerson } from './confirmed-person';
 
 const PATCH = `diff --git a/src/app.ts b/src/app.ts
 index 1111111..2222222 100644
@@ -194,11 +196,13 @@ function mount(onBack?: () => void) {
         onBack={onBack}
       />
     </QueryClientProvider>,
+    { wrapper: ConfirmedPerson },
   );
 }
 
 afterEach(() => {
   cleanup();
+  forgetKeptTexts();
   vi.clearAllMocks();
   snapshot.workspacePreview = false;
   snapshot.canApprove = false;
@@ -303,6 +307,52 @@ describe('pull request status', () => {
     expect(screen.getByRole('heading', { name: 'Changed files' })).toBeTruthy();
   });
 
+  test('an unfinished comment is there again after the panel was away', async () => {
+    snapshot.canComment = true;
+    snapshot.current = base();
+    mount();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Half a thought' },
+    });
+    cleanup();
+    mount();
+    expect(
+      (
+        await screen.findByRole<HTMLTextAreaElement>('textbox', {
+          name: 'Comment',
+        })
+      ).value,
+    ).toBe('Half a thought');
+  });
+
+  test('a comment whose answer was lost asks for a look first, also after the panel was away', async () => {
+    snapshot.canComment = true;
+    snapshot.current = base();
+    vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
+    mount();
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Comment' }), {
+      target: { value: 'Only once' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Post comment',
+      }),
+    );
+    await screen.findByRole('button', { name: 'Review again' });
+    cleanup();
+
+    mount();
+    const again = await screen.findByRole('button', { name: 'Review again' });
+    expect(screen.getByText(/The acknowledgement was lost/)).toBeTruthy();
+    const post = () => screen.getByRole('button', { name: 'Post comment' });
+    expect(post()).toHaveProperty('disabled', true);
+    // The page is read anew by now, so the person can compare and decide.
+    await waitFor(() => expect(again).toHaveProperty('disabled', false));
+    fireEvent.click(again);
+    await waitFor(() => expect(post()).toHaveProperty('disabled', false));
+  });
+
   test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
     snapshot.workspacePreview = true;
     snapshot.canComment = true;
@@ -344,7 +394,7 @@ describe('pull request status', () => {
     await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
   });
 
-  test('reports approval while the Checks tab is selected', async () => {
+  test('a refused approval on Checks requires a fresh review before another attempt', async () => {
     snapshot.workspacePreview = true;
     snapshot.canApprove = true;
     snapshot.current = base();
@@ -376,6 +426,11 @@ describe('pull request status', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByRole('tabpanel', { name: 'Checks' })).toBeTruthy();
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    expect(approve.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh review' }));
+    await waitFor(() => expect(approve.hasAttribute('disabled')).toBe(false));
+    expect(submitPullRequestReview).toHaveBeenCalledTimes(1);
   });
 
   test.each([
@@ -609,13 +664,15 @@ describe('pull request status', () => {
       pullRequest: { ...base().pullRequest, body: 'Keeps the last error.' },
     });
     mount();
-    const heading = await screen.findByRole('heading', {
+    await screen.findByRole('heading', {
       level: 3,
       name: 'Description',
     });
-    expect(heading.nextElementSibling?.textContent).toBe(
-      'Keeps the last error.',
-    );
+    expect(
+      within(screen.getByRole('region', { name: 'Description' })).getByText(
+        'Keeps the last error.',
+      ),
+    ).toBeTruthy();
     cleanup();
     snapshot.current = base({
       pullRequest: { ...base().pullRequest, body: '  ' },
@@ -768,6 +825,52 @@ describe('pull request status', () => {
     expect(openExternalLink).toHaveBeenCalledWith(
       'https://github.com/kontourai/station/pull/2049#discussion_r13',
     );
+  });
+
+  test.each([
+    [[{ name: 'b', state: 'success' }], 'Show the passed check'],
+    [
+      [
+        { name: 'a', state: 'failure' },
+        { name: 'b', state: 'skipped' },
+      ],
+      'Show the skipped check',
+    ],
+  ])(
+    'one settled check is named as one, not counted (%#)',
+    async (checks, text) => {
+      snapshot.current = base({
+        checks: { state: 'available', partial: false, checks },
+      } as Parameters<typeof base>[0]);
+      mount();
+      const label = await screen.findByText(text);
+      expect(label.closest('summary')).toBeTruthy();
+      expect(screen.queryByText(/Show (the other )?1 /)).toBeNull();
+    },
+  );
+
+  test('a failed check in the readiness line reads as a notice, with its icon', async () => {
+    snapshot.workspacePreview = true;
+    snapshot.current = base({
+      // Mergeable, so the failed check is what the line leads with (a
+      // conflict would come first).
+      pullRequest: { ...base().pullRequest, mergeability: 'mergeable' },
+      checks: {
+        state: 'available',
+        partial: false,
+        checks: [
+          { name: 'Unit tests', state: 'failure', required: true },
+          { name: 'Lint', state: 'success' },
+        ],
+      },
+    });
+    mount();
+    const alert = (await screen.findByText('Failed · Unit tests')).closest(
+      '.pull-request-review__readiness-alert',
+    );
+    expect(alert).toBeTruthy();
+    expect(alert!.querySelector('svg')).toBeTruthy();
+    expect(alert!.closest('.pull-request-review__readiness')).toBeTruthy();
   });
 
   test('three settled states read as a list: "passed, neutral or skipped"', async () => {
@@ -988,7 +1091,7 @@ diff --git a/src/inc.ts b/src/inc.ts
     expect(screen.getByText('Merging is not permitted here.')).toBeTruthy();
   });
 
-  test('one quiet row: icon back, the title, icon refresh and forge link', async () => {
+  test('the repository and four named tools share a row above the full review title', async () => {
     snapshot.current = base();
     const onBack = vi.fn();
     mount(onBack);
@@ -996,7 +1099,9 @@ diff --git a/src/inc.ts b/src/inc.ts
       level: 2,
       name: 'Open panes over Chat',
     });
-    const bar = title.parentElement as HTMLElement;
+    const bar = screen.getByRole('group', { name: 'Pull request tools' });
+    expect(bar.contains(title)).toBe(false);
+    expect(within(bar).getByText('kontourai/station #2049')).toBeTruthy();
     const controls = within(bar).getAllByRole('button');
     expect(
       controls.map((b) => b.getAttribute('aria-label') ?? b.textContent),

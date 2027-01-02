@@ -61,12 +61,12 @@ test('a toast raised before the lazily loaded stack arrives is drawn when it doe
 
 test('an early alert waits for the notification preview setting before starting its timer', async () => {
   visibility.previewsLoading = true;
-  const { ConnectedNotificationContainer } = await import(
+  const { default: ConnectedNotificationContainer } = await import(
     '../components/notifications/NotificationContainer'
   );
-  const view = render(<ConnectedNotificationContainer openRequest={0} />);
+  const view = render(<ConnectedNotificationContainer />);
   expect(screen.queryByText('Raised before the stack loaded')).toBeNull();
   visibility.previewsLoading = false;
-  view.rerender(<ConnectedNotificationContainer openRequest={0} />);
+  view.rerender(<ConnectedNotificationContainer />);
   expect(screen.getByText('Raised before the stack loaded')).toBeTruthy();
 });

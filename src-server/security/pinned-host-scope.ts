@@ -40,6 +40,7 @@ interface PinnedHostScope {
 interface PinnedRequestMark {
   readonly pin: string;
   readonly listener: string | undefined;
+  provenCredential?: string;
 }
 
 const scope = new AsyncLocalStorage<PinnedHostScope | undefined>();
@@ -104,13 +105,38 @@ export function markPinnedHostRequest(
   pinnedRequests.set(request, { pin, listener });
 }
 
-/**
- * Carries the pinned listener's record of a request to the request that
- * replaces it (the authentication boundary rewraps a buffered body).
- */
-export function transferPinnedHostRequest(from: Request, to: Request): void {
-  const mark = pinnedRequests.get(from);
-  if (mark) pinnedRequests.set(to, mark);
+/** Record a verified proof only on the request the listener accepted. */
+export function markHostDeviceProven(
+  request: Request,
+  credential: string,
+): void {
+  const mark = pinnedRequests.get(request);
+  if (mark) mark.provenCredential = credential;
+}
+
+export function isHostDeviceProven(
+  request: Request,
+  credential: string,
+): boolean {
+  const proven = pinnedRequests.get(request)?.provenCredential;
+  return proven !== undefined && proven === credential;
+}
+
+/** Move the listener generation and any verified proof with the buffered body. */
+export function transferPinnedHostRequest(
+  previous: Request,
+  replacement: Request,
+): void {
+  const mark = pinnedRequests.get(previous);
+  if (
+    !mark ||
+    previous.url !== replacement.url ||
+    previous.method !== replacement.method ||
+    pinnedRequests.has(replacement)
+  )
+    return;
+  pinnedRequests.delete(previous);
+  pinnedRequests.set(replacement, mark);
 }
 
 /**

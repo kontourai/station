@@ -41,7 +41,10 @@ import {
   readGuardedUtf8,
   revalidateGuardedDirectories,
 } from './guarded-setup-import-filesystem.js';
-import { SetupImportReceiptStore } from './setup-import-receipt-store.js';
+import {
+  SetupImportReceiptStore,
+  SetupImportStoreChangedError,
+} from './setup-import-receipt-store.js';
 
 const MAX_FILES = SETUP_IMPORT_MAX_ITEMS;
 const MAX_ENUMERATION_ENTRIES = 128;
@@ -64,6 +67,8 @@ type SetupImportErrorCode =
   | 'RECEIPT_NOT_FOUND'
   | 'RECEIPT_CONFLICT'
   | 'TOO_MANY_FILES';
+
+const STORE_CHANGE_ATTEMPTS = 3;
 
 export class SetupImportError extends Error {
   constructor(readonly code: SetupImportErrorCode) {
@@ -201,6 +206,15 @@ function integer(value: unknown, max: number): value is number {
   );
 }
 
+/**
+ * A file's `dev` or `ino`. Windows numbers files past the safe integers once a
+ * slot on the disk was used again often enough; a JSON file keeps those
+ * numbers exactly as `lstat` gave them.
+ */
+function fileNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
 function digest(value: unknown): value is string {
   return typeof value === 'string' && /^[a-f0-9]{64}$/u.test(value);
 }
@@ -208,8 +222,8 @@ function digest(value: unknown): value is string {
 function directoryBinding(value: unknown): value is DirectoryBinding {
   return (
     exactRecord(value, ['dev', 'ino', 'nlink', 'size', 'mtimeMs', 'ctimeMs']) &&
-    integer(value.dev, Number.MAX_SAFE_INTEGER) &&
-    integer(value.ino, Number.MAX_SAFE_INTEGER) &&
+    fileNumber(value.dev) &&
+    fileNumber(value.ino) &&
     integer(value.nlink, Number.MAX_SAFE_INTEGER) &&
     integer(value.size, Number.MAX_SAFE_INTEGER) &&
     typeof value.mtimeMs === 'number' &&
@@ -238,8 +252,8 @@ function sourceBinding(value: unknown): value is SourceBinding {
     boundedString(value.name, 256) &&
     integer(value.size, MAX_FILE_BYTES) &&
     digest(value.digest) &&
-    integer(value.dev, Number.MAX_SAFE_INTEGER) &&
-    integer(value.ino, Number.MAX_SAFE_INTEGER) &&
+    fileNumber(value.dev) &&
+    fileNumber(value.ino) &&
     typeof value.mtimeMs === 'number' &&
     Number.isFinite(value.mtimeMs) &&
     boundedString(value.skillName, SETUP_IMPORT_MAX_TARGET_NAME_LENGTH) &&
@@ -1344,8 +1358,8 @@ export class ExistingAgentSetupImportModule {
   private async mutateStore<T>(update: (store: Persisted) => T): Promise<T> {
     let result: T;
     let updateError: unknown;
-    try {
-      await this.receiptStore().mutate<Persisted>((current) => {
+    const apply = () =>
+      this.receiptStore().mutate<Persisted>((current) => {
         try {
           const store = this.normalizeStore(current);
           result = update(store);
@@ -1360,6 +1374,20 @@ export class ExistingAgentSetupImportModule {
           throw error;
         }
       });
+    try {
+      for (let attempt = 1; ; attempt += 1) {
+        try {
+          await apply();
+          break;
+        } catch (error) {
+          // Nothing was saved, so apply this change on top of the outside edit.
+          if (
+            !(error instanceof SetupImportStoreChangedError) ||
+            attempt === STORE_CHANGE_ATTEMPTS
+          )
+            throw error;
+        }
+      }
     } catch {
       if (updateError instanceof SetupImportError) throw updateError;
       throw new SetupImportError('STORE_UNAVAILABLE');

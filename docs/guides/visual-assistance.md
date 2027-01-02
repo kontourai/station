@@ -1,7 +1,8 @@
 # Ask about a screen
 
 Turn on **Settings → Advanced → Feature previews → Visual assistance** for
-this Station. The preview starts off. Ask and Guide need an image-capable
+this Station. On a personal Station, ask the Station owner to enable it.
+The preview starts off. Ask and Guide need an image-capable
 [invoke model](../reference/api.md#global-invoke-no-agent-context) on Station.
 The model can differ from the Agent in your chat.
 
@@ -14,6 +15,8 @@ Try “What changed when I saved?” or “Where do I go next?”
 
 - Type and press the up arrow to send. For dictation, tap the microphone,
   then the check mark to review your words. **⋯ → Recent questions** shows earlier replies.
+  The microphone appears once you choose a dictation service in **Settings →
+  Voice**.
 - With browser WebSpeech input and playback available, tap the waveform
   (**Hands-free**), then **Start listening**.
   Each pause in speech can send a question automatically. Station reads the start

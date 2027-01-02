@@ -6,14 +6,22 @@ npm lockfiles.
 
 ## Where the scan runs
 
-Pull requests, merge-group qualification and Nightly feature/build lanes do not
-execute dependency advisory scans, including optional or report-only scans.
+Pull requests, merge-group qualification and Nightly source tests and builds do
+not wait for dependency advisory scans. Nightly scans separately and checks the
+result only [before publishing](#nightly-publication).
 Functional, secret, CodeQL/dependency-review, signature and integrity checks
 remain in place. Registry disclosure is not a source-test failure.
 
 The central [scheduled scan](../../.github/workflows/dependency-advisory.yml)
 runs all six npm full/production views and both Cargo locks every six hours
 and on explicit dispatch. The native step runs even after an npm finding.
+The same run asks whether the `gh` that Station fetches for people without it
+(`scripts/github-tool-advisory.mjs`) is named in one of
+[GitHub's published notices](https://github.com/cli/cli/security/advisories).
+If it is, `VERSION`, sizes and checksums in
+[`github-tool.ts`](../../src-server/services/setup/github-tool.ts) need a newer
+release; Station replaces the copy it fetched after its next update.
+
 A failure opens or updates **Main pipeline red: Repo: Dependency advisory**
 through [Main: Health](../../.github/workflows/main-health.yml), assigned to
 `@briananderson1222`, the dependency-policy CODEOWNER. The issue links the exact
@@ -49,9 +57,7 @@ checked against the candidate tree using the trusted remediation record.
 The shared [release workflow](../../.github/workflows/release-advisory.yml)
 gates tagged staging before GHCR/Play/store effects, protected native/portable
 publication (including pointer repair), manual npm publication and Stable
-TestFlight upload, including the internal cohort entrypoint. Nightly TestFlight
-skips the advisory job and retains its existing source, artifact and provider
-gates. Operational failures retain a separate `NOT_VERIFIED` receipt with
+TestFlight upload, including the internal cohort entrypoint. Operational failures retain a separate `NOT_VERIFIED` receipt with
 `scanCompleted: false`; it cannot stand in for a completed clean scan.
 
 The [admission check](../../scripts/release-advisory-window.mjs) combines the
@@ -75,6 +81,76 @@ fail closed and are not verified compatible.
 
 These are source contracts, not a completed hosted release claim. See
 [the release process](releasing.md).
+
+### Before tagging a release
+
+The person holding the release handoff runs both scans twice: before the full
+qualification and again just before tagging. The commands are in
+[publish a release candidate](release-rings.md#publish-a-release-candidate). The
+tagged workflow scans again and remains the authority, because an advisory can
+appear after the local scan.
+
+The Cargo scan needs `cargo` on `PATH`. Install Rust with
+[rustup](https://rustup.rs), then open a new shell and check `cargo --version`.
+Without it the scan ends as `NOT_VERIFIED`, usually with `Incomplete crates.io
+index`. That is not a clean result: do not tag.
+
+When a scan reports a finding:
+
+1. If a patched version fits the declared range, open a pull request that
+   changes only the lockfile, as in
+   [#6933](https://github.com/kontourai/station/pull/6933), and ask for it to go
+   first in the merge queue.
+2. If the fix needs a new range, an override or a patch, handle it as a normal
+   dependency change with its own tests.
+3. If there is no fix, only the dependency-policy owner in
+   [CODEOWNERS](../../.github/CODEOWNERS) can approve a dated exception.
+4. Choose the new main commit, scan it, and qualify it again.
+
+### Nightly publication
+
+[Nightly](../../.github/workflows/nightly.yml) scans its exact source with the
+same release workflow after the source gate passes. Builds, staging and
+diagnostics continue while it runs. Both scans always run, and a finding does
+not fail the scan jobs in the run summary; read their logs and receipts.
+
+Every job that distributes a Nightly checks the decision: cohort admission,
+Google Play, desktop, TestFlight, the portable server and npm. The internal
+TestFlight cohort runs its own scan. The checks use the same run, attempt,
+source, policy and six-hour limits as a release. The repository variable
+`STATION_NIGHTLY_SECURITY_GATE` decides what a failed, missing, mismatched or
+expired decision does:
+
+| Value | Effect |
+| --- | --- |
+| unset or `report` | Each publisher adds a warning and continues. This is the default. |
+| `enforce` | Each publisher stops before it writes. |
+| anything else | Each publisher stops, so a typo cannot turn enforcement off. |
+
+Review the warnings from recent Nightlies before setting `enforce`. With
+enforcement on, a finding stops every Nightly until the dependency is fixed or
+a reviewer approves an exception.
+
+A rerun that repeats a lost native build also repeats both scans and uses only
+that new decision. See [the automatic retry](nightly.md#retry-after-github-never-started-a-job).
+
+**Emergency exception.** The `nightly-security-exception` environment is set up:
+it accepts only `main`, requires a reviewer and allows no administrator bypass.
+To request an exception, dispatch Nightly from `main` with
+`security_exception_reason` (20 characters or more). When a scan reports a
+finding, the run waits for a reviewer. Read both scan receipts before approving
+and leave a comment. Later Nightlies queue behind a run that is waiting.
+
+[The exception script](../../scripts/nightly-security-exception.mjs) reads
+GitHub's approval history and refuses if no person approved, so an environment
+without reviewers grants nothing. The exception covers one source and one run,
+expires six hours after the earlier scan started and cannot be reused by a
+rerun. Both scans must have completed; an unavailable or partial scan cannot be
+excepted. The `nightly-security-exception` artifact records the requester,
+reviewer, reason, comment, scan digests and expiry for 90 days. The internal
+TestFlight cohort has no exception route.
+
+See [recovery after a blocked Nightly](nightly.md#blocked-by-a-security-decision).
 
 ## Native dependency review (2026-12-16)
 
@@ -136,7 +212,7 @@ exception or establish an exploitable Station defect.
 
 Eleven alerts opened on 2026-12-22. The workspace now selects Better Auth
 1.7.16, axios 1.21 or later, es-toolkit 1.53.1 or later, domutils 4.1 or later
-and Hono 4.13.26. No exception was added.
+and Hono 4.13.28. No exception was added.
 
 | Advisory | Station's use |
 | --- | --- |
@@ -147,6 +223,18 @@ and Hono 4.13.26. No exception was added.
 | [Hono on AWS Lambda](https://github.com/advisories/GHSA-fchq-xxfc-3c5m) | Station does not use the Lambda adapters. |
 
 These notes describe imports and configuration, not a reproduced exploit.
+
+A twelfth alert, for [sanitize-html](https://github.com/advisories/GHSA-8g6g-w2rq-xcmc),
+opened later that day. The lockfile now selects 2.18.2. Corpus uses it to clean
+rendered Markdown and does not allow SVG or animation tags, so its settings
+removed the advisory's payload in 2.18.1 as well.
+
+Hono 4.13.28 fixes six advisories that Hono published on its own repository
+before GitHub's advisory database or npm listed them. The most serious is
+[streams left running after a HEAD request](https://github.com/honojs/hono/security/advisories/GHSA-mw99-gmf7-9h45).
+The [scheduler route tests](../../src-server/routes/operations/__tests__/scheduler.routes.test.ts)
+check that such a request releases its subscription. A clean audit therefore
+means that no listed advisory matches, not that none exists.
 
 Better Auth 1.7.16 also tightens session revocation, account linking and
 trusted-origin matching. Its [local patch](../../patches/better-auth-1.7.16.patch)
@@ -228,7 +316,7 @@ the installed bytes by a `remediations` record in the
 
 The workspace moved to the official node-forge 1.4.3 release and removed
 the patch, its `patchedDependencies` entry, its secret-scan allowlist and the
-`remediations` record. The lockfile now resolves 1.4.4. Release 1.4.1 contains upstream commit
+`remediations` record. The lockfile now resolves 1.5.0. Release 1.4.1 contains upstream commit
 `2bce9d477a2f` ("Require canonical DigestInfo in RSA PKCS#1 v1.5 verify"),
 which re-encodes the DigestInfo and requires a byte-identical canonical DER
 value with or without the NULL parameter, also rejecting the nested-element
@@ -521,9 +609,9 @@ no test runs the deferred serializers. An exporter package that cannot load now
 fails inside VoltAgent's existing processor setup, which drops VoltOps export
 quietly, as it already did for an exporter that could not be constructed.
 
-The stream finish tests pin Core 2.11.0 and AI SDK 6.0.347. The installed
+The stream finish tests pin Core 2.11.0 and AI SDK 6.0.354. The installed
 CommonJS and ESM entry points for `ai` and `ai/test` matched the registry
-archive verified against the lockfile. Between 6.0.346 and 6.0.347, only the
+archive verified against the lockfile. Between 6.0.347 and 6.0.354, only the
 version constant changed in the `ai` entry points. The `ai/test` entry points
 were byte-identical.
 
@@ -630,16 +718,12 @@ semantic enforcement. Its 30-minute job limit is deliberate headroom over a
 10m55 successful security-extended analysis, not an unbounded retry window. It
 runs on a disposable hosted runner and deliberately uses
 `upload: never`: this repository does **not** claim that GitHub ingests or
-displays the result. The analysis runs once per landing, on the merge-group
-candidate; on pull-request events its required context reports skipped while
-dependency review still runs. A merge group runs its candidate's own workflow
-files, so a pull request whose merge-base diff touches `.github/` also gets
-the base-defined analysis on the pull request, before it can be queued. A
-small `gate-change` job decides that with Git plumbing only (no candidate
-file is checked out or run), and any classification failure runs the
-analysis. A daily schedule (`11 9 * * *` UTC) and manual
-dispatch analyse `main` and warm its TRAP cache; a red scheduled run opens
-**Main pipeline red: PR: Security analysis** through `main-health.yml`.
+displays the result. The heavy CodeQL analysis runs on coalesced pushes to
+`main`, on a daily schedule (`11 9 * * *` UTC), and on manual dispatch, warming
+the default-branch TRAP cache and enforcing stale baseline removal; a red run
+on `main` opens **Main pipeline red: PR: Security analysis** through
+`main-health.yml`. On pull-request and merge-group events, `CodeQL JavaScript
+and TypeScript` reports skipped while `Dependency review` still runs.
 
 When a CodeQL SARIF file is available locally, validate its evidence before
 using it in a review:
@@ -654,9 +738,8 @@ valid rule references, result messages, and severity resolved from the result
 or its referenced rule. Structural evidence failures and unbaselined error-level
 results block. Exact error entries in `scripts/codeql-error-baseline.json` are
 reported as baselined; warning/note results are advisory. A nonempty result list
-therefore need not fail. Stale baseline entries fail on the scheduled or
-dispatched run on `main` but warn on merge-group checks, which read the
-protected base baseline. The owner is
+therefore need not fail. Stale baseline entries fail on `push`, `schedule`, and `workflow_dispatch` runs
+on `main` (and warn on candidate checks). The owner is
 [`codeql-sarif-policy.mjs`](../../scripts/codeql-sarif-policy.mjs). A clean
 completed scan may legitimately have an empty result list.
 
@@ -772,13 +855,24 @@ CLI can narrow scopes when explicitly invoked in an event context; its
 classifier is not an automatic PR, queue or Nightly scan. The scheduled and
 promotion callers always select all scopes, irrespective of a diff.
 
+## 2026-12 gRPC and glob dependency updates
+
+The OpenTelemetry exporter now resolves `@grpc/grpc-js@1.14.7` within the
+existing workspace override. For the [minimatch advisory](https://github.com/advisories/GHSA-p9q2-3w37-w9wr),
+`glob@14.0.8` now uses the same `minimatch@11.0.28` as `glob@15.0.17`.
+The affected 11.x range ends before 11.0.25. Check all six views with
+`npm run audit:policy`. The root production graph includes both packages,
+and the SDK and Shared production graphs include minimatch.
+
 ## 2026-09 grpc-js and DOMPurify floor
 
-The workspace lock selects `@grpc/grpc-js@1.14.5` and `dompurify@3.4.16`.
-These compatible patches address the [optional-client-certificate authentication
-advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j),
-[handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4),
-and [detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The September update selected `@grpc/grpc-js@1.14.5` for the
+[optional-client-certificate advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
+and `dompurify@3.4.16` for
+[detached-subtree sanitizer handlers](https://github.com/advisories/GHSA-p98j-92pf-mc4p).
+The [handler-error disclosure](https://github.com/advisories/GHSA-f596-whhp-79r4)
+also affects 1.14.5. Its first fix on the 1.14 line is 1.14.6.
+
 The threats are remote callers reaching certificate-based gRPC authentication
 or failing handlers, and untrusted markup reaching in-place sanitization with
 node-removing after-sanitize hooks.
@@ -853,8 +947,8 @@ original failed harness. No exception, deadline or release-age rule changed.
 
 ## 2026-09 gRPC floor
 
-The workspace override requires `@grpc/grpc-js` 1.14.5 or newer compatible
-1.x, and its lockfile selects 1.14.5. The
+The workspace override allows compatible 1.x versions starting at
+`@grpc/grpc-js@1.14.5`. The September lockfile selected 1.14.5. The
 [certificate-authentication advisory](https://github.com/advisories/GHSA-m9gg-hp2v-232j)
 identifies 1.14.5 as patched on the 1.14 line.
 
@@ -977,7 +1071,8 @@ is needed during such a complete publication outage.
 
 The isolated [source-policy workflow](../../.github/workflows/source-verification-policy.yml)
 also receives `statuses:write`. It checks out trusted policy, never candidate
-code, and publishes only `Source verification policy` from existing GitHub run
+code, and publishes only `Source verification policy` and
+[`Landing proof`](testing.md#landing-without-the-merge-queue) from existing GitHub run
 and job evidence. `PR: CI` calls it after core source checks and before optional
 delivery work for source-changing PR events. On merge groups the
 `Merge-queue regression` job shares its runner with the publisher. It has
@@ -987,13 +1082,10 @@ The actionlint gate pins the complete job, including its permissions and
 checkout. Both publishers read the same completed source evidence. As with every merge-group job, including the title publisher,
 the merge-group workflow definition is the queued candidate's own; only the
 script comes from the base, and the main-branch lifecycle reconcile remains
-the recovery publisher. Lifecycle reconciliation publishes pending when a
-first attempt is requested and when a re-run attempt starts (`in_progress`
-with `run_attempt` above 1, because GitHub sends no `requested` event for a
-re-run), and publishes the verdict on completion. A first attempt's
-`in_progress` event is skipped at job level, since `requested` already
-published pending. Metadata request and start events allocate no publisher,
-while metadata completion can reconcile existing proof. The per-head
+the recovery publisher. Lifecycle reconciliation triggers only on `workflow_run`
+`completed` events (never `requested` or `in_progress`, avoiding skipped
+reconciler churn while `PR: CI` publishes inline and `completed` reconciles
+every terminal or deferred run). The per-head
 concurrency group sits on the publishing job, not the workflow, so a run whose
 job is skipped never enters it: GitHub keeps one pending run per group, and a
 skipped run waiting there would replace and cancel a pending one that would
@@ -1002,7 +1094,9 @@ have published.
 When `STATION_PR_HEAVY_CHECKS=when-armed` defers PR platform work,
 completions of the Windows and iOS workflows can also trigger reconciliation.
 The publisher re-reads the trusted workflow IDs, exact owner, base ancestry
-and current attempt jobs. Windows must succeed. A skipped iOS build needs a
+and current attempt jobs. A skipped Windows floor needs a successful
+base-controlled classifier step confirming no Windows-specific inputs;
+otherwise Windows must succeed. A skipped iOS build needs a
 successful classifier step confirming no native inputs. The automation
 app's release branch and fork smoke keep their existing admission paths.
 A pre-rollout success remains valid until the first new admission on the head.

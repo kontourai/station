@@ -1,0 +1,33 @@
+{
+  "revision": "8c976164ea0c796509574aa8ff119c202f3af424",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The store now drops a closed chat's address from its own two history entries before reading them. The store is still the answer to what the shell can navigate to. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. The store now drops a closed chat's address from its own two history entries before reading them. Checked the Inbox Back, child reader, transcript link and hold paragraphs. Browser Back still returns a phone reader to Inbox, and hold to select in Inbox now also works in Chrome on Android. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. Parent and child pane entries and their reload are unchanged. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Added what a closed chat does in browsers without entry positions. Checked against dropClosedReaderChat in dialog-history.ts and the two tests without the Navigation API in closed-reader-chat.browser.test.tsx.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/dialog-history.ts","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. The coding layout helper it reads is unchanged. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. The close shortcut and its Browser handling are unchanged. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. The dock's use of the plugin interfaces is unchanged. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Rechecked Context menus and holds against the simplified useContextMenuGesture.ts and its tests. The drag, text and mouse rules it states still match.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. The dock remains the orchestration chat consumer this page links. No request changes. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. No setting or default changes. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. No concept on this page describes closing a chat or Back. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Edited the mention paragraph: dragging a conversation's row takes a mouse, because a finger's hold selects the row. Checked the mobile selection paragraph, which now also holds in Chrome on Android. The store now drops a closed chat's address from its own two history entries before reading them.  Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"ChatDock.tsx only marks the reader's entry when Close chat is chosen in the open chat's own menu. Boards do not use the reader's Back entries. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The store now drops a closed chat's address from its own two history entries before reading them. The navigation and guard rules here still apply. The change adds no route or guard. Rechecked after the closing call moved behind the navigation store and the hold code was simplified. No behavior this page describes changed.","inputs":["src-ui/AGENTS.md","src-ui/src/contexts/navigation-store.ts"]}
+  ]
+}

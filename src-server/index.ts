@@ -1,6 +1,7 @@
 import './runtime/bootstrap/server-compile-cache.js';
 import { assertSupportedNodeVersion } from '@kontourai/station-shared/node-runtime';
 import { sweepStationTempRoot } from '@kontourai/station-shared/temp-dir';
+import { homeAtBoot } from './runtime/bootstrap/home-at-boot.js';
 import './telemetry.js';
 
 /**
@@ -11,10 +12,24 @@ import './telemetry.js';
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { LifecycleShutdownReason } from '@kontourai/station-shared/lifecycle-events';
+import {
+  type LifecycleShutdownReason,
+  OwnStartTimeUnknownError,
+} from '@kontourai/station-shared/lifecycle-events';
 import type { LoadedManagedPolicy } from '@kontourai/station-shared/managed-policy';
 import { installNodeHttpCompatibility } from '@kontourai/station-shared/node-http-compat';
 import {
+  createLockedFoldersSync,
+  StationDriveNotPrivateError,
+  StationHomeNotYoursError,
+} from '@kontourai/station-shared/station-home-folder';
+import { closeMarkedStationHomeSync } from '@kontourai/station-shared/station-home-schema';
+import {
+  assertStationHomeUpdateSettled,
+  StationHomeUpdateUnfinishedError,
+} from '@kontourai/station-shared/station-home-update-hold';
+import {
+  CORE_PORT_TAKEN_EXIT_CODE,
   CORE_STARTUP_REFUSED_EXIT_CODE,
   HANDOFF_DEFAULTS,
 } from '@kontourai/station-supervisor/protocol';
@@ -77,6 +92,7 @@ import {
   managedTailscaleCommand,
   resolveManagedListenHost,
 } from './security/managed-network-exposure.js';
+import { closedAtStart } from './services/infra/data-folder-access.js';
 import { sweepOrphanedOwnedProcesses } from './services/infra/process-utils.js';
 import {
   getInstalledServerLogSink,
@@ -150,7 +166,11 @@ async function main() {
   // the temp and orphan sweeps (which could kill the live generation's
   // engines), the schema gate, the log sink, and the lifecycle journal.
   const supervisorLink = await parkOrExit();
-  if (supervisorLink) installListenerLink(supervisorLink);
+  if (supervisorLink) {
+    // The Station before this one has ended, and nothing is written yet.
+    closeMarkedStationHomeSync(resolveHomeDir());
+    installListenerLink(supervisorLink);
+  }
   allowHomeAccess();
   await initializeWorkloadResources({ homeDir: resolveHomeDir() });
   // Set as boot reaches them; a drain before then exits without them.
@@ -209,6 +229,24 @@ async function main() {
   }
   const projectHomeDir = resolveHomeDir();
 
+  // A failed update whose earlier data was not put back: the service's
+  // launcher will put it back over whatever is here, so only the server that
+  // launcher is trialling may open the home. Before anything reads, restores
+  // or migrates it.
+  try {
+    assertStationHomeUpdateSettled(projectHomeDir, {
+      supervised: supervisorLink !== null,
+    });
+  } catch (error) {
+    if (!(error instanceof StationHomeUpdateUnfinishedError)) throw error;
+    processLifecycle.observeShutdown('startup_failure');
+    processLifecycle.observeExit(CORE_STARTUP_REFUSED_EXIT_CODE);
+    // One line that starts with the code: the desktop app matches it to stop
+    // retrying, and the CLI's failed-start report prints it.
+    console.error(error.message);
+    process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
+  }
+
   // #3851: a rolled-back update handoff restores the home it left BEFORE the
   // schema gate reads it (the target may have migrated it); a marker this
   // release cannot account for refuses boot. No marker: nothing happens.
@@ -244,24 +282,40 @@ async function main() {
   // marker-less application data.
   try {
     ensureStationHomeSchemaSync(projectHomeDir);
+    closedAtStart(closeMarkedStationHomeSync(projectHomeDir));
+    createLockedFoldersSync(projectHomeDir);
   } catch (error) {
-    if (!(error instanceof StationHomeResetRequiredError)) throw error;
+    if (
+      !(error instanceof StationHomeResetRequiredError) &&
+      !(error instanceof StationDriveNotPrivateError) &&
+      !(error instanceof StationHomeNotYoursError)
+    )
+      throw error;
     processLifecycle.observeShutdown('startup_failure');
     processLifecycle.observeExit(CORE_STARTUP_REFUSED_EXIT_CODE);
     console.error(error.message);
     process.exit(CORE_STARTUP_REFUSED_EXIT_CODE);
   }
 
+  // A restore or an update may have replaced the home as a whole just now.
+  homeAtBoot?.();
+
   // Root logger + durable NDJSON sink, wired as early as possible — before
   // the runtime (and every module-scope logger it transitively imports)
   // does any real work, so boot itself is captured in the store.
   const serverLogSink = installServerLogSink({
     directory: join(projectHomeDir, 'logs', 'server'),
+    journalOwnerMismatch: processLifecycle.journalOwnerMismatch,
   });
   writeBootRecord(
     serverLogSink.writeLine.bind(serverLogSink),
     buildProvenanceSnapshot,
   );
+  // Said where the log would have been, and on the Developer page.
+  if (serverLogSink.unprotected)
+    console.error(
+      "Station isn't keeping its server log: others on this computer could read it.",
+    );
   const logger = createLogger({
     name: 'station',
     level: resolveLogLevel(),
@@ -573,7 +627,10 @@ async function main() {
     // A listener refused by admission is the same one-line managed refusal.
     if (error instanceof ManagedNetworkExposureError) refuseStartup(error);
     processLifecycle.observeShutdown('startup_failure');
-    processLifecycle.observeExit(1);
+    // Its supervisor tells this apart from a version that crashes.
+    const code =
+      supervisorLink && portIsTaken(error) ? CORE_PORT_TAKEN_EXIT_CODE : 1;
+    processLifecycle.observeExit(code);
     console.error('Failed to start Station:', error);
     logFatalAndFlush(
       logger,
@@ -582,8 +639,21 @@ async function main() {
       flushLogSink,
       buildProvenanceSnapshot,
     );
-    process.exit(1);
+    process.exit(code);
   }
 }
 
-main();
+function portIsTaken(error: unknown): boolean {
+  for (let at = error; at instanceof Error; at = at.cause)
+    if ((at as NodeJS.ErrnoException).code === 'EADDRINUSE') return true;
+  return false;
+}
+
+main().catch((error: unknown) => {
+  // What failed before Station had a log of its own: one line for a person,
+  // then what is behind it.
+  if (error instanceof OwnStartTimeUnknownError)
+    console.error(`${error.message}\n`, error.cause);
+  else console.error('Failed to start Station:', error);
+  process.exit(1);
+});

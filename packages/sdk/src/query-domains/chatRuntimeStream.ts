@@ -2,6 +2,7 @@ import { FOREGROUND_MESSAGE_INDETERMINATE_CODE } from '@kontourai/station-contra
 import { readWithStallWatchdog } from '@kontourai/station-contracts/stall-watchdog';
 import type { UIBlock } from '@kontourai/station-contracts/ui-block';
 import { StationHttpError } from '../client/api-error-message';
+import { createChatLineDecoder } from '../client/chat-stream-lines';
 import { ChatHttpError } from '../client/chatHttpError';
 import {
   chooseSentTurnKey,
@@ -254,7 +255,7 @@ export function buildConversationTurnPayload(input: {
   chatOptions?: Record<string, unknown>;
   clientTurnId?: string;
   /**
-   * Ambient, model-facing context (timezone, geolocation, …) delivered
+   * Ambient, model-facing context (timezone, attached files, …) delivered
    * out-of-band (#685). The server composes it into the model input only;
    * the persisted user turn stays `content`.
    */
@@ -414,8 +415,7 @@ async function streamKeyedConversationTurn(
   };
   input.signal?.addEventListener('abort', abortHandler);
 
-  const decoder = new TextDecoder();
-  let buffer = '';
+  const decodeLines = createChatLineDecoder();
   let state = {
     currentTextChunk: '',
     contentParts: [],
@@ -440,9 +440,7 @@ async function streamKeyedConversationTurn(
         break;
       }
 
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
+      const lines = decodeLines(value);
 
       for (const line of lines) {
         if (!line.trim() || !line.startsWith('data: ')) {

@@ -49,10 +49,33 @@ const unregistered = [
     mcpServers: [],
     currentModel: null,
   },
+  {
+    id: 'cursor',
+    name: 'Cursor',
+    command: 'cursor-agent',
+    argsConfigured: true as const,
+    icon: '🔌',
+    enabled: true,
+    status: 'unavailable',
+    modes: [],
+    sessionId: null,
+    mcpServers: [],
+    currentModel: null,
+    lastError: {
+      phase: 'session creation',
+      message: 'Authentication required',
+      code: 'engine-sign-in-required',
+    },
+  },
 ];
 
+let accessCurrent = true;
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'setup',
+    isCurrent: () => accessCurrent,
+  }),
 }));
 vi.mock('../hooks/useDevicePresentation', () => ({
   useDevicePresentation: () => undefined,
@@ -71,6 +94,17 @@ vi.mock('../views/CustomizeSectionFrame', () => ({
   }) => {
     published.last = detail;
   },
+}));
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: vi.fn() }),
+}));
+vi.mock('../components/engine-sign-in/useMayNotSignIn', () => ({
+  useMayNotSignIn: () => false,
+}));
+vi.mock('../components/engine-sign-in/ChatSignIn', () => ({
+  ChatSignIn: ({ engineId }: { engineId: string }) => (
+    <div role="dialog" aria-label={`Signing in to ${engineId}`} />
+  ),
 }));
 vi.mock('../components/page-frame', () => ({
   PageFrameActions: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -101,6 +135,14 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
   }),
 }));
 
+vi.mock('@kontourai/station-sdk/engine-setup', () => ({
+  useEngineStationTools: () => ({
+    query: { data: { selected: false, supported: true } },
+    enable: {},
+    repair: {},
+  }),
+}));
+
 vi.mock('@kontourai/station-sdk', async (importActual) => ({
   ...(await (async () => {
     const actual =
@@ -108,6 +150,7 @@ vi.mock('@kontourai/station-sdk', async (importActual) => ({
     return {
       splitACPArgs: actual.splitACPArgs,
       joinACPArgs: actual.joinACPArgs,
+      useQueryClient: () => ({ invalidateQueries: vi.fn() }),
     };
   })()),
   useCreateACPConnectionMutation: () => ({ mutateAsync: vi.fn() }),
@@ -123,6 +166,7 @@ import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/c
 import { NotConnectedEngineDetail } from '../views/NotConnectedEngineDetail';
 
 afterEach(() => {
+  accessCurrent = true;
   for (const mock of Object.values(mocks)) mock.mockReset();
 });
 
@@ -140,6 +184,14 @@ function Page({ index, custom }: { index: number; custom: boolean }) {
 }
 
 describe('a saved engine that never connected', () => {
+  test('that only wants a sign-in offers it, and no check that cannot help', async () => {
+    render(<Page index={2} custom={false} />);
+    expect(frameTitle().textContent).toMatch(/Sign in required$/);
+    expect(screen.queryByRole('button', { name: 'Connect again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in to Cursor' }));
+    await screen.findByRole('dialog', { name: 'Signing in to cursor' });
+  });
+
   test('reads as Not connected yet with safe recovery when launch fails', () => {
     render(<Page index={0} custom />);
 
@@ -154,8 +206,8 @@ describe('a saved engine that never connected', () => {
     expect(screen.queryAllByRole('heading', { name: /Stub Engine/ })).toEqual([
       title,
     ]);
-    // Its repairs are the frame's actions: Retry check, and Remove engine.
-    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    // Its repairs are the frame's actions: Connect again, and Remove engine.
+    expect(screen.getByRole('button', { name: 'Connect again' })).toBeTruthy();
     expect(
       screen.getByText(
         "Station saved this engine but couldn't connect. Its agent appears once it connects.",
@@ -185,9 +237,9 @@ describe('a saved engine that never connected', () => {
       "Station saved this engine but couldn't connect.",
     );
     expect(callout.textContent).toContain('Try again in a moment.');
-    // Retry check is the header's: the callout offers only Troubleshoot.
+    // Connect again is the header's: the callout offers only Troubleshoot.
     expect(
-      within(callout).queryByRole('button', { name: 'Retry check' }),
+      within(callout).queryByRole('button', { name: 'Connect again' }),
     ).toBeNull();
     expect(
       within(callout).getByRole('button', { name: 'Troubleshoot' }),
@@ -314,7 +366,7 @@ describe('a saved engine that never connected', () => {
     }
   });
 
-  test('Retry check re-checks the saved connection in place and shows its result', async () => {
+  test('Connect again re-checks the saved connection in place and shows its result', async () => {
     mocks.check.mockResolvedValue({
       ...unregistered[0],
       status: 'unavailable',
@@ -322,7 +374,7 @@ describe('a saved engine that never connected', () => {
     });
     render(<Page index={0} custom />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
 
     await vi.waitFor(() => expect(mocks.check).toHaveBeenCalledWith('stub'));
     await vi.waitFor(() =>
@@ -342,7 +394,7 @@ describe('a saved engine that never connected', () => {
     });
     render(<Page index={0} custom />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     const start = await screen.findByRole('button', {
       name: 'Start a chat with Stub Engine',
     });
@@ -374,6 +426,22 @@ describe('a saved engine that never connected', () => {
       }),
     );
     await vi.waitFor(() => expect(mocks.remove).toHaveBeenCalledWith('stub'));
+  });
+
+  test('a queued Remove confirmation cannot delete the other account’s saved command', () => {
+    render(<Page index={0} custom />);
+    fireEvent.click(
+      within(openOverflow('Manage Stub Engine')).getByRole('menuitem', {
+        name: 'Remove engine',
+      }),
+    );
+    const confirmation = screen.getByRole('alertdialog');
+    accessCurrent = false;
+    fireEvent.click(
+      within(confirmation).getByRole('button', { name: 'Remove' }),
+    );
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   test('Edit setup shows saved arguments as set and leaves them and environment settings out of a rename', async () => {
@@ -440,15 +508,15 @@ describe('a saved engine that never connected', () => {
     expect(mocks.check).toHaveBeenCalledWith('stub');
     expect(mocks.update).not.toHaveBeenCalled();
 
-    // Retry check re-checks the saved engine too, not a re-sent update.
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    // Connect again re-checks the saved engine too, not a re-sent update.
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
     await vi.waitFor(() => expect(mocks.check).toHaveBeenCalledTimes(2));
     expect(mocks.update).not.toHaveBeenCalled();
   });
 
-  // After an edit is saved, Retry check must re-check what was saved, not
+  // After an edit is saved, Connect again must re-check what was saved, not
   // re-send the same update (an unchanged update probes nothing).
-  test('Retry check after a saved edit re-checks rather than re-sending the edit', async () => {
+  test('Connect again after a saved edit re-checks rather than re-sending the edit', async () => {
     mocks.update.mockResolvedValue({
       ...unregistered[0],
       command: 'stub-acp-fixed',
@@ -477,7 +545,7 @@ describe('a saved engine that never connected', () => {
       ),
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Connect again' }));
 
     await vi.waitFor(() => expect(mocks.check).toHaveBeenCalledWith('stub'));
     expect(mocks.update).toHaveBeenCalledTimes(1);

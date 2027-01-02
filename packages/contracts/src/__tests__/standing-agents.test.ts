@@ -1,22 +1,16 @@
 import { expect, test } from 'vitest';
 import {
+  standingAgentDraft,
   standingAgentIdForRoutine,
   standingAgentIdForRoutineTurn,
-  standingAgentStarterDraft,
 } from '../standing-agents.js';
 
-test('prepares a local PR watcher proposal with the template and augmented intent', () => {
+test('keeps the authored draft intact without adding a template or a schedule', () => {
   expect(
-    standingAgentStarterDraft(
-      'pr-watcher',
-      '  Watch the release branch.  ',
-      'reviewer',
-    ),
+    standingAgentDraft('  \nWatch the release branch.  ', 'reviewer'),
   ).toEqual({
-    name: 'PR watcher',
-    instructions: expect.stringMatching(
-      /pull request checks[\s\S]+Watch the release branch\.$/,
-    ),
+    name: 'Watch the release branch.',
+    instructions: 'Watch the release branch.',
     agentSlug: 'reviewer',
     host: { kind: 'local' },
   });
@@ -24,7 +18,7 @@ test('prepares a local PR watcher proposal with the template and augmented inten
 
 test('keeps long custom intent in the instructions and bounds the proposed name', () => {
   const intent = 'Summarize incoming work. '.repeat(10).trim();
-  expect(standingAgentStarterDraft(undefined, intent, 'station')).toEqual({
+  expect(standingAgentDraft(intent, 'station')).toEqual({
     name: intent.slice(0, 100),
     instructions: intent,
     agentSlug: 'station',
@@ -34,12 +28,10 @@ test('keeps long custom intent in the instructions and bounds the proposed name'
 
 test('names a custom agent from the first line of its intent', () => {
   const intent = '  Release brief  \r\nInclude open decisions.';
-  expect(standingAgentStarterDraft(undefined, intent, 'station')).toMatchObject(
-    {
-      name: 'Release brief',
-      instructions: intent.trim(),
-    },
-  );
+  expect(standingAgentDraft(intent, 'station')).toMatchObject({
+    name: 'Release brief',
+    instructions: intent.trim(),
+  });
 });
 
 test('keeps Wave 1 routine names routable without treating other job slugs as Standing Agent routines', () => {

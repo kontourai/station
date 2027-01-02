@@ -393,6 +393,21 @@ describe('model.rerouted transcript marker', () => {
       ...extra,
     });
 
+  it('keeps an unknown selector whole when there is no fallback', () => {
+    const id = `local-${'x'.repeat(80)}`;
+    const messages = projectRuntimeEventsToMessages(
+      [
+        reroute('e1', {
+          fromModel: id,
+          toModel: undefined,
+          trigger: 'availability',
+        }),
+      ],
+      { stableIds: true },
+    );
+    expect(shape(messages)[0]?.text).toContain(`Model ${id} could not be used`);
+  });
+
   it('a reroute during a turn follows that turn as one quiet line', () => {
     const messages = projectRuntimeEventsToMessages(
       [
@@ -408,7 +423,7 @@ describe('model.rerouted transcript marker', () => {
       {
         id: 'e1:transcript-marker',
         role: 'system',
-        text: 'transcript-marker:Model switched from claude-opus-4.6 to claude-sonnet-4.6 after a refusal during this turn',
+        text: 'transcript-marker:Model switched from Claude Opus 4.6 to Claude Sonnet 4.6 after a refusal during this turn',
       },
     ]);
   });
@@ -423,9 +438,9 @@ describe('model.rerouted transcript marker', () => {
       { stableIds: true },
     );
     expect(shape(messages).map((row) => row.text)).toEqual([
-      'transcript-marker:Model switched from claude-opus-4.6 to claude-sonnet-4.6 (unavailable) for the rest of this session',
-      'transcript-marker:A subagent’s model switched from claude-opus-4.6 to claude-sonnet-4.6 after a refusal',
-      'transcript-marker:Model claude-opus-4.6 could not be used (unavailable); no fallback was available',
+      'transcript-marker:Model switched from Claude Opus 4.6 to Claude Sonnet 4.6 (unavailable) for the rest of this session',
+      'transcript-marker:A subagent’s model switched from Claude Opus 4.6 to Claude Sonnet 4.6 after a refusal',
+      'transcript-marker:Model Claude Opus 4.6 could not be used (unavailable); no fallback was available',
     ]);
   });
 });

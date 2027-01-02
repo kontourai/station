@@ -1,8 +1,10 @@
+import { isDetectedEngineApp } from '@kontourai/station-contracts/agent-identity';
 import {
   type ConnectionConfig,
   EXECUTION_MODE,
 } from '@kontourai/station-contracts/tool';
 import { useMemo } from 'react';
+import { agentUnavailableReason } from '../components/agent-runnability';
 import type { AgentData } from '../contexts/AgentsContext';
 import {
   acpAdvertisedModels,
@@ -13,6 +15,11 @@ import {
   profileCompatibilityReason,
   type SelectableModel,
 } from '../utils/modelCapabilities';
+import {
+  connectionMayStart,
+  type StillAnswering,
+  stillAnswering,
+} from '../utils/readiness-wait';
 
 export interface ACPSelectionConnection {
   id: string;
@@ -63,9 +70,7 @@ export function stationEligibleModels(
   return modelConnections
     .filter(
       (candidate) =>
-        candidate.kind === 'model' &&
-        candidate.enabled &&
-        candidate.status === 'ready',
+        candidate.kind === 'model' && connectionMayStart(candidate),
     )
     .flatMap((candidate) =>
       runtimeCatalogVisibleModels(candidate).map((model) => ({
@@ -130,6 +135,28 @@ export function useAgentModelCatalog({
         providerType: connection?.type,
       }));
     };
+    /** The other engines' own Agents that can run this one's profile. */
+    const alternativesFor = (profile: AgentData) =>
+      isDetectedEngineApp(profile)
+        ? []
+        : agents.filter(
+            (binding) =>
+              binding.executionDefault &&
+              binding.slug !== profile.slug &&
+              binding.execution?.agentConnectionId !==
+                profile.execution?.agentConnectionId,
+          );
+    /** Whose models `executionModelsForAgent` may still be missing. */
+    const stillAnsweringFor = (profile: AgentData): StillAnswering[] => {
+      const connections = [profile, ...alternativesFor(profile)].flatMap(
+        (agent) =>
+          agent.execution?.runtimeOptions?.executionMode ===
+          EXECUTION_MODE.STATION
+            ? modelConnections
+            : (modelConnectionForAgent(agent) ?? []),
+      );
+      return stillAnswering([...new Set(connections)]);
+    };
     const executionModelsForAgent = (profile: AgentData): SelectableModel[] => {
       const describe = (
         binding: AgentData,
@@ -141,7 +168,8 @@ export function useAgentModelCatalog({
         const stationEngine = !binding.execution?.agentConnectionId;
         const ready =
           stationEngine ||
-          (connection?.enabled && connection.status === 'ready');
+          Boolean(binding.readiness) ||
+          (connection && connectionMayStart(connection));
         const incompatibility = override
           ? profileCompatibilityReason(
               profile.profileCapabilities,
@@ -150,7 +178,7 @@ export function useAgentModelCatalog({
           : undefined;
         const unavailableReason =
           profile.available === false
-            ? (profile.unavailableReason ?? 'This agent needs setup.')
+            ? (agentUnavailableReason(profile) ?? 'This agent needs setup.')
             : incompatibility
               ? incompatibility
               : override && stationEngine
@@ -173,21 +201,20 @@ export function useAgentModelCatalog({
           unavailableReason: unavailableReason ?? model.unavailableReason,
         }));
       };
-      const defaults = describe(profile, false);
-      const boundConnection = profile.execution?.agentConnectionId;
-      const alternatives = agents.filter(
-        (binding) =>
-          binding.executionDefault &&
-          binding.slug !== profile.slug &&
-          binding.execution?.agentConnectionId !== boundConnection,
-      );
       return [
-        ...defaults,
-        ...alternatives.flatMap((binding) => describe(binding, true)),
+        ...describe(profile, false),
+        ...alternativesFor(profile).flatMap((binding) =>
+          describe(binding, true),
+        ),
       ];
     };
 
-    return { modelConnectionForAgent, modelsForAgent, executionModelsForAgent };
+    return {
+      modelConnectionForAgent,
+      modelsForAgent,
+      executionModelsForAgent,
+      stillAnsweringFor,
+    };
   }, [agents, agentConnections, modelConnections, acpConnections]);
 }
 
@@ -196,9 +223,15 @@ export interface AgentModelEntry {
   name: string;
   engineId?: string;
   icon?: string;
+  iconUrl?: string;
   engineDefault?: boolean;
+  provenance?: AgentData['provenance'];
   available?: boolean;
   unavailableReason?: string;
   unavailableFix?: AgentData['unavailableFix'];
+  enable?: AgentData['enable'];
+  engineDisplayName?: string;
   models: readonly SelectableModel[];
+  /** Whose models may still be missing here. */
+  stillAnswering?: readonly StillAnswering[];
 }

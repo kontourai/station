@@ -1,0 +1,11 @@
+{
+  "revision": "cdb7212c3cffec9ac34c8e4163551df773095bd4",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One test file, which runs a real Vite build, was added beside the others of its kind. How the manifest is used is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One test file, which runs a real Vite build, was added beside the others of its kind. How the manifest is used is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"One test file, which runs a real Vite build, was added beside the others of its kind. How the manifest is used is unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

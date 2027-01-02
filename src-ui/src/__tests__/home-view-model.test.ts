@@ -689,7 +689,7 @@ describe('buildHomeWorkItems', () => {
     // id. `modelLabel` is a derivation of that id (archive#3391) and reads as
     // a name, not as the internal selector.
     expect(item?.model).toBe('claude-fable-5');
-    expect(item?.modelLabel).toBe('Fable 5');
+    expect(item?.modelLabel).toBe('Claude Fable 5');
   });
 
   test('prefers the independently reported model over a malformed legacy selector', () => {
@@ -715,7 +715,7 @@ describe('buildHomeWorkItems', () => {
     });
 
     expect(item?.model).toBe('claude-fable-5');
-    expect(item?.modelLabel).toBe('Fable 5');
+    expect(item?.modelLabel).toBe('Claude Fable 5');
   });
 
   test('humanizes delegated task identifiers without runtime wording', () => {
@@ -772,7 +772,7 @@ describe('buildHomeWorkItems', () => {
     // rendered as its own field on every Home row that shows an agent) is
     // still where the agent's identity lives. No information leaves the row;
     // it stops being said twice, differently, in two places.
-    expect(task.title).toBe('Custom engine session');
+    expect(task.title).toBe('New chat');
     expect(task.agentLabel).toBe('kiro');
     expect(`${task.title} ${task.agentLabel}`).not.toMatch(/opaque/i);
   });
@@ -814,7 +814,7 @@ describe('buildHomeWorkItems', () => {
         // above. `agentLabel` still pins the slug, which is what this test
         // is actually about (no raw runtime id reaches either field).
         expect.objectContaining({
-          title: 'Codex session',
+          title: 'New chat',
           agentLabel: 'Codex',
         }),
       ]),
@@ -1210,7 +1210,7 @@ describe('orchestration display identity', () => {
     expect(item.cwdLabel).toBe('ui-chat-project-affordances');
   });
 
-  test('a folder Station made for the chat reads "Chat workspace", never its hash path', () => {
+  test('a folder Station made for the chat is not named: the chat has no Project', () => {
     const [item] = buildHomeWorkItems({
       chats: {},
       agents: [],
@@ -1232,8 +1232,8 @@ describe('orchestration display identity', () => {
       ] as any,
     });
 
-    expect(item.cwdLabel).toBe('Chat workspace');
-    expect(item.cwdLabel).not.toContain('7d4a21fd');
+    expect(item.cwdLabel).toBeUndefined();
+    expect(item.projectLabel).toBe('No project');
   });
 
   test('falls back to the existing task title when historical sessions lack a prompt title', () => {
@@ -1687,6 +1687,38 @@ describe('station#1795: a chat with no messages yet is not epoch-0', () => {
   // (days since 1970). archive#1295 already fixed the case where a chat
   // HAS a message with no usable timestamp; this covers the genuinely
   // message-less case that fix does not reach.
+  test('opening an old chat to read it does not date it now; a message sent in it does', () => {
+    const old = '2026-04-12T00:01:00.000Z';
+    const opened = Date.parse('2026-08-02T12:00:00Z');
+    const updatedAt = (messages: unknown[]) =>
+      buildHomeWorkItems({
+        chats: {
+          tab: {
+            agentSlug: 'agent',
+            conversationId: 'chat',
+            title: 'Old chat',
+            createdAt: opened,
+            messages,
+          },
+        } as any,
+        sessions: [
+          {
+            threadId: 'chat',
+            conversationId: 'chat',
+            provider: 'claude',
+            status: 'ready',
+            createdAt: old,
+            updatedAt: old,
+          },
+        ] as any,
+        agents: [{ slug: 'agent', name: 'Agent' }] as any,
+      }).map((item) => item.updatedAt);
+    expect(updatedAt([])).toEqual([Date.parse(old)]);
+    expect(
+      updatedAt([{ role: 'user', content: 'Again', timestamp: opened + 5 }]),
+    ).toEqual([opened + 5]);
+  });
+
   test('a chat with no messages sorts by its own creation time, not epoch 0', () => {
     const createdAt = Date.parse('2026-08-02T12:00:00Z');
     const tasks = buildHomeWorkItems({
@@ -2756,7 +2788,7 @@ describe('an untitled open chat takes its session name before "<Agent> Chat"', (
     expect(row?.title).toBe('My own name');
   });
 
-  // `sessionTitle`'s own fallbacks ("Station session") say less than the
+  // `sessionTitle`'s own fallback ("New chat") says less than the
   // agent-named one, so a session with no displayTitle does not replace it.
   test('falls back to "<Agent> Chat" when the session has no displayTitle', () => {
     const { displayTitle: _omit, ...unnamed } = session;

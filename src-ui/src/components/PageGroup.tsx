@@ -34,6 +34,12 @@ export function PageGroup({
 }
 
 /** The rows of a group, in the panel the landing's cards use. */
-export function PageGroupList({ children }: { children: ReactNode }) {
-  return <div className="page-group__list">{children}</div>;
+export function PageGroupList({
+  as: List = 'div',
+  children,
+}: {
+  as?: 'div' | 'ul';
+  children: ReactNode;
+}) {
+  return <List className="page-group__list">{children}</List>;
 }

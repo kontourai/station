@@ -1,0 +1,7 @@
+{
+  "revision": "18a748bd55a1b4f6bb4e8a908ade04923ca1817c",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked public selection, three-runner ceiling, macOS prerequisites and the two opt-in case exclusions against browser-journeys.yml, its planner, reporter and focused tests. Hosted qualification remains separate.","inputs":["docs/guides/testing.md"]}
+  ]
+}

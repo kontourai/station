@@ -91,6 +91,10 @@ function markup(
   return document.body.innerHTML;
 }
 
+/** The shared Button's own sheet, for the small size the room's header uses. */
+const BUTTON_CSS = resolveCssImports(
+  resolve(REPO_ROOT, 'packages/sdk/src/components/ActionControl.css'),
+);
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 afterEach(cleanup);
 
@@ -193,6 +197,177 @@ describe.skipIf(!chromiumAvailable)(
       expect(names).toEqual([
         { text: q4, clipped: false, selector: '.room-channel__label' },
       ]);
+    });
+
+    test.each([570, 516, 372, 252])(
+      'a room %ipx wide keeps the channel name beside people and views',
+      async (width) => {
+        // ProjectRoom's own header: the title, who is here, the two views and
+        // Open room. 570px is the room in an 834px window; the narrower ones
+        // are a room beside a docked chat.
+        const title = markup(channels[0], false, true).match(
+          /<div class="project-room__title">[\s\S]*?<\/header>/,
+        );
+        expect(title).not.toBeNull();
+        const body = `<section class="project-room"><header class="project-room__header">${title?.[0].replace('</header>', '')}
+          <div class="project-room__presence"><span class="project-room__faces"><i style="display:block;width:20px;height:20px"></i><i style="display:block;width:20px;height:20px"></i></span><span class="project-room__names">A person with a long name, another person</span></div>
+          <nav class="project-room__tabs"><button class="button" style="width:94px">Conversation</button><button class="button" style="width:53px">Notes</button></nav>
+          <button class="button" style="width:83px">Open room</button></header></section>`;
+        const page = await browser.newPage({
+          viewport: { width, height: 700 },
+        });
+        try {
+          await page.setContent(
+            `<!doctype html><style>${css()}</style><body style="margin:0">${body}</body>`,
+          );
+          const measured = await page.evaluate(() => {
+            const box = (selector: string) => {
+              const el = document.querySelector<HTMLElement>(selector);
+              if (!el) throw new Error(`${selector} did not render`);
+              return el.getBoundingClientRect();
+            };
+            const label = document.querySelector<HTMLElement>(
+              '.room-channel__label',
+            );
+            const range = document.createRange();
+            if (!label) throw new Error('the channel name did not render');
+            range.selectNodeContents(label);
+            return {
+              name: box('.room-channel__label').width,
+              text: range.getBoundingClientRect().width,
+              lines: Math.round(
+                box('.room-channel__label').height /
+                  Number.parseFloat(getComputedStyle(label).lineHeight),
+              ),
+              faces: box('.project-room__faces').width,
+              right: Math.max(
+                ...Array.from(
+                  document.querySelectorAll('.project-room__header > *'),
+                  (el) => el.getBoundingClientRect().right,
+                ),
+              ),
+            };
+          });
+          expect(measured.name).toBeGreaterThan(40);
+          expect(measured.text).toBeLessThanOrEqual(measured.name + 1);
+          expect(measured.lines).toBe(1);
+          expect(measured.faces).toBeGreaterThanOrEqual(40);
+          expect(measured.right).toBeLessThanOrEqual(width + 0.5);
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test.each([
+      { width: 900, topic: '' },
+      { width: 900, topic: 'Launch week' },
+      { width: 1440, topic: '' },
+      { width: 1440, topic: 'Launch week' },
+    ])(
+      'the name, who is here and the views stand on one middle line at $width px (topic: "$topic")',
+      async ({ width, topic }) => {
+        const title = markup(
+          { ...channels[0], ...(topic ? { topic } : {}) },
+          false,
+          true,
+        ).match(/<div class="project-room__title">[\s\S]*?<\/header>/);
+        expect(title).not.toBeNull();
+        const body = `<section class="project-room project-room--full"><header class="project-room__header">${title?.[0].replace('</header>', '')}
+          <div class="project-room__presence"><span class="project-room__faces"><i style="display:block;width:20px;height:20px"></i></span><span class="project-room__names">Maya, Alex</span></div>
+          <nav class="project-room__tabs"><button class="button button--small">Conversation</button><button class="button button--small">Notes</button></nav>
+          <button class="button button--small" data-open>Open room</button></header></section>`;
+        const page = await browser.newPage({
+          viewport: { width, height: 700 },
+        });
+        try {
+          await page.setContent(
+            `<!doctype html><style>${css()} ${BUTTON_CSS}</style><body style="margin:0">${body}</body>`,
+          );
+          const middle = await page.evaluate(() => {
+            const at = (selector: string) => {
+              const el = document.querySelector(selector);
+              if (!el) throw new Error(`${selector} did not render`);
+              const box = el.getBoundingClientRect();
+              return box.top + box.height / 2;
+            };
+            return {
+              name: at('.room-channel__label'),
+              settings: at('.room-channel__settings'),
+              here: at('.project-room__names'),
+              conversation: at('.project-room__tabs > :first-child'),
+              notes: at('.project-room__tabs > :last-child'),
+              open: at('[data-open]'),
+            };
+          });
+          for (const [part, line] of Object.entries(middle))
+            expect(Math.abs(line - middle.name), part).toBeLessThanOrEqual(1);
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test('a phone has one row: back, the name, who is here and the menu, on one middle line', async () => {
+      const { container } = render(
+        <section className="project-room project-room--full project-room--compact project-room--screen">
+          <header className="project-room__header project-room__header--screen">
+            <div className="project-room__title">
+              <ProjectRoomChannelHeader
+                channels={hook}
+                current={channels[0]}
+                canEdit
+                guards={{
+                  expectedProjectId: 'project',
+                  expectedActorId: 'maya',
+                }}
+                onSelect={() => {}}
+                screen={{
+                  backLabel: 'Back to Launch',
+                  onBack: () => {},
+                  trailing: (
+                    <span className="project-room__faces">
+                      <i style={{ display: 'block', width: 20, height: 20 }} />
+                    </span>
+                  ),
+                  actions: [
+                    { key: 'notes', label: 'Shared notes', onSelect() {} },
+                  ],
+                }}
+              />
+            </div>
+          </header>
+        </section>,
+      );
+      const page = await browser.newPage({ viewport: VIEWPORT });
+      try {
+        await page.setContent(
+          `<!doctype html><style>${css()}</style><body style="margin:0">${container.innerHTML}</body>`,
+        );
+        const bar = await page.evaluate(() => {
+          const box = (el: Element | null | undefined) => {
+            if (!el) throw new Error('a part of the bar did not render');
+            const { top, height } = el.getBoundingClientRect();
+            return { middle: top + height / 2, height };
+          };
+          const buttons = document.querySelectorAll(
+            '.room-channel__bar button',
+          );
+          return {
+            header: box(document.querySelector('.project-room__header')).height,
+            name: box(document.querySelector('.room-channel__label')).middle,
+            back: box(buttons[0]).middle,
+            here: box(document.querySelector('.project-room__faces')).middle,
+            menu: box(Array.from(buttons).at(-1)).middle,
+          };
+        });
+        const { header, ...middles } = bar;
+        expect(header).toBeLessThanOrEqual(64);
+        for (const [part, line] of Object.entries(middles))
+          expect(Math.abs(line - middles.name), part).toBeLessThanOrEqual(1);
+      } finally {
+        await page.close();
+      }
     });
 
     test('the switcher shows every name in full, the longest valid one included', async () => {

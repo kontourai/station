@@ -1,0 +1,7 @@
+{
+  "revision": "d53541b56849ed9d57edf6d8c00c9bb65d3be27b",
+
+  "notes": [
+    {"path":"examples/enterprise-layout/README.md","note":"projects.ts change only maps Library delete refusals to 409/503; this example's layout apply claims are unchanged.","inputs":["examples/enterprise-layout/README.md","src-server/routes/projects/projects.ts"]}
+  ]
+}

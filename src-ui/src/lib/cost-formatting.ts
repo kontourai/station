@@ -1,5 +1,6 @@
 import type { ConversationStatsMeasurement } from '@kontourai/station-contracts/runtime';
 import {
+  formatCostAmount,
   formatMeasuredCostUsd as formatUsd,
   UNREPORTED_MEASUREMENT_TEXT,
 } from '@kontourai/station-shared/usage-measurement';
@@ -7,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { deviceSettingsStore } from './device-settings-store';
 
 const getShowEstimatedCosts = () =>
-  deviceSettingsStore.get('showEstimatedCosts');
+  deviceSettingsStore.get('replySignature').estimates ?? true;
 
 export function conversationCostSource(
   measurement: ConversationStatsMeasurement | undefined,
@@ -27,7 +28,10 @@ export function useShowEstimatedCosts(): boolean {
 }
 
 export function setShowEstimatedCosts(show: boolean): void {
-  deviceSettingsStore.set('showEstimatedCosts', show);
+  deviceSettingsStore.update('replySignature', (current) => ({
+    ...current,
+    estimates: show,
+  }));
 }
 
 export function formatMeasuredCostUsd(
@@ -53,10 +57,8 @@ export function formatCost(
   if (!cost || (source === 'estimated' && !showEstimates)) return undefined;
   const amount =
     cost.currency === 'USD'
-      ? fractionDigits === 4
-        ? formatUsd(cost.amount)
-        : `$${cost.amount.toFixed(fractionDigits)}`
-      : `${cost.amount.toFixed(fractionDigits)} ${cost.currency}`;
+      ? formatUsd(cost.amount, fractionDigits)
+      : `${formatCostAmount(cost.amount, fractionDigits)} ${cost.currency}`;
   return source === 'estimated' ? `${amount} est.` : amount;
 }
 
@@ -92,15 +94,31 @@ export function formatUsdBreakdown(
 
 type Cost = { amount: number; currency: string };
 
+let chatCurrencyFormat:
+  | { currency: string; formatter: Intl.NumberFormat }
+  | undefined;
+
 function formatChatCost({ amount, currency }: Cost): string {
-  if (currency === 'USD' && amount > 0 && amount < 0.01)
-    return formatUsd(amount);
+  if (Math.abs(amount) > 0 && Math.abs(amount) < 0.01)
+    return currency === 'USD'
+      ? formatUsd(amount)
+      : `${formatCostAmount(amount)} ${currency}`;
   try {
-    return new Intl.NumberFormat(undefined, {
+    if (chatCurrencyFormat && chatCurrencyFormat.currency === currency)
+      return chatCurrencyFormat.formatter.format(amount);
+    const formatter = new Intl.NumberFormat(undefined, {
       style: 'currency',
       currency,
-      maximumFractionDigits: amount > 0 && amount < 0.01 ? 4 : 2,
-    }).format(amount);
+      maximumFractionDigits: 2,
+    });
+    if (!chatCurrencyFormat) {
+      // The next render may have a different default locale.
+      queueMicrotask(() => {
+        chatCurrencyFormat = undefined;
+      });
+    }
+    chatCurrencyFormat = { currency, formatter };
+    return formatter.format(amount);
   } catch {
     return `${amount.toFixed(2)} ${currency}`;
   }

@@ -81,7 +81,11 @@ function meaningfulTitle(title: string | undefined): string | undefined {
   return title && !isLowContentPrompt(title) ? title : undefined;
 }
 
-import type { TurnDeduplicator } from '@kontourai/monument';
+import {
+  type TurnClaimInspection,
+  type TurnDeduplicator,
+  TurnIdempotencySettledError,
+} from '@kontourai/monument';
 import {
   buildTranscriptSeed,
   transcriptSeedSource,
@@ -229,6 +233,33 @@ function sessionTakesNextTurn(
 }
 
 /**
+ * Whether the engine definitively refused this Session's start (a model it
+ * does not offer, a missing sign-in) and the Session ended there. Nothing was
+ * ever sent in it, so whatever it was to carry was not delivered. The adapter
+ * writes `start-refused` only after it has torn the start down.
+ *
+ * `events` must be the Session's whole history: from a filtered read a turn
+ * that did run would look like one that never did.
+ */
+export function startRefusedBeforeAnyTurn(
+  events: OrchestrationSessionDetail['events'],
+): boolean {
+  // Started again since its refusal, a turn may be under way there that is not
+  // recorded yet: the latest of the two decides.
+  const last = [...events]
+    .reverse()
+    .find(
+      (event) =>
+        event.method === 'session.started' ||
+        (event.method === 'session.exited' && event.reason === 'start-refused'),
+    );
+  return (
+    last?.method === 'session.exited' &&
+    !events.some((event) => event.method === 'turn.started')
+  );
+}
+
+/**
  * A Session whose binding ended (`error`, `dead`, `closed`) while its engine
  * process is still running: a failed stream with the process alive, before
  * the adapter has stopped it. A successor would resume the same native
@@ -267,6 +298,11 @@ export function canResolveConversationContinuation(
 }
 
 interface ConversationLineageDeps {
+  checkEmptyContinuation?: (
+    conversationId: string,
+    authority: SessionReadScope,
+    action: 'send' | 'change',
+  ) => void;
   // Value-typed deps, captured once at service construction (slice-3
   // precedent). Safe only while nothing mutates the service options
   // post-construction — nothing does today.
@@ -279,6 +315,16 @@ interface ConversationLineageDeps {
     threadId: string,
     authority: SessionReadScope,
   ) => Promise<OrchestrationSessionDetail | null>;
+  /**
+   * The owner recorded for a Session (its row or its own start record),
+   * undefined when none was ever recorded; with `canUserReadSession`, which
+   * decides a reader of a successor that recorded one.
+   */
+  recordedSessionOwnerId?: (threadId: string) => string | undefined;
+  canUserReadSession?: (
+    threadId: string,
+    authority: SessionReadScope,
+  ) => boolean;
   /**
    * #764: observed per-connection resume support, consulted BEFORE a
    * continuation takes the resumeCursor path. `false` must mean an OBSERVED
@@ -554,6 +600,7 @@ export class ConversationLineage {
             : {}),
         };
       }
+      this.deps.checkEmptyContinuation?.(conversationId, authority, 'send');
       // A reservation can outlive a crash between reservation and provider
       // start. Its immutable parent binding is checked by the foreground
       // seam before retrying this exact child start.
@@ -769,7 +816,8 @@ export class ConversationLineage {
    * continuation's (no context boundary) seed-bearing turn reached a
    * definitive failure: `turn.aborted` or `runtime.error` for that exact
    * turn, e.g. the user stopped the first turn after an engine switch, or
-   * stopped the redelivery's own first turn too.
+   * stopped the redelivery's own first turn too. Also when the engine refused
+   * the seeded Session's start, so no turn could carry it.
    * The context was provably not acknowledged, and refusing every later send
    * would leave the conversation with no way forward, so the next ordinary
    * turn reconciles it as a fresh handoff to the same target would: it starts
@@ -816,21 +864,27 @@ export class ConversationLineage {
         // is redelivered by a fresh successor exactly as it was pinned. A
         // boundary's policy is the user's choice a plain successor would
         // not reproduce, so a failed boundary seed stays refused.
+        // So is one whose engine refused the start: no turn ever carried it.
         if (
           seedTurn &&
           !store.conversationContextBoundaryForSuccessor(sessionId) &&
-          (
-            await observeConversationSeedTurn({
-              ...seedTurn,
-              ...(this.deps.turnDeduplicator
-                ? { deduplicator: this.deps.turnDeduplicator }
-                : {}),
-            })
-          ).contextStatus === 'failed'
+          (startRefusedBeforeAnyTurn(detail.events) ||
+            (
+              await observeConversationSeedTurn({
+                ...seedTurn,
+                ...(this.deps.turnDeduplicator
+                  ? { deduplicator: this.deps.turnDeduplicator }
+                  : {}),
+              })
+            ).contextStatus === 'failed')
         )
           return 'redeliver';
         return new ConversationStartContextError(
-          'Continuation context delivery has not completed. Reconcile the context before continuing.',
+          // Only a boundary's own choice is left here after a refused start.
+          // The person made it, so they make it again.
+          startRefusedBeforeAnyTurn(detail.events)
+            ? 'The engine refused to start this chat’s reset, so the context you chose was not sent. Open Reset agent context and choose again how to continue.'
+            : 'Continuation context delivery has not completed. Reconcile the context before continuing.',
         );
       }
     }
@@ -869,7 +923,8 @@ export class ConversationLineage {
         if (
           handoff.contextSeed &&
           !handoff.nativeReturnSourceSessionId &&
-          delivery?.contextDelivery?.status === 'failed'
+          (delivery?.contextDelivery?.status === 'failed' ||
+            startRefusedBeforeAnyTurn(detail.events))
         )
           return 'redeliver';
         return new ConversationStartContextError(
@@ -914,6 +969,16 @@ export class ConversationLineage {
       !currentLineage ||
       currentLineage.sessionId !== currentSessionId ||
       !currentLineage.predecessorSessionId
+    )
+      return null;
+    // In every arm below: a tail whose owner was recorded (a start that
+    // failed, someone else continuing) is followed back only for a reader of
+    // that tail too, so a chat continued by someone else is never presented
+    // through its earlier Session. A tail that never recorded an owner was
+    // never started and is followed as before.
+    if (
+      this.deps.recordedSessionOwnerId?.(currentSessionId) !== undefined &&
+      this.deps.canUserReadSession?.(currentSessionId, authority) !== true
     )
       return null;
     const boundary =
@@ -1043,12 +1108,37 @@ export class ConversationLineage {
     );
     const lineage = store.conversationSessions(conversationId);
     const current = lineage.at(-1);
+    if (
+      !existing &&
+      current?.predecessorSessionId === input.expectedCurrentSessionId
+    )
+      this.deps.checkEmptyContinuation?.(conversationId, authority, 'change');
     if (!current || current.sessionId !== input.expectedCurrentSessionId)
       throw new Error(
         'The conversation changed before its context boundary could be reserved.',
       );
     const detail = await this.deps.readSession(current.sessionId, authority);
-    if (!detail) throw new ConversationContextBoundaryNotFoundError();
+    if (!detail) {
+      const kept = store.conversationContextBoundaryForSuccessor(
+        current.sessionId,
+      );
+      // Pressed again before a message: the chat starts fresh already.
+      if (
+        !existing &&
+        !input.seed &&
+        kept?.status === 'reserved' &&
+        kept.policy === input.policy &&
+        kept.actorId === input.actorId &&
+        lineage
+          .slice(0, -1)
+          .every(
+            ({ sessionId }) =>
+              this.deps.canUserReadSession?.(sessionId, authority) === true,
+          )
+      )
+        return projectConversationContextBoundary(kept);
+      throw new ConversationContextBoundaryNotFoundError();
+    }
     if (existing) {
       // Same-key replay is safe only for the same complete request identity.
       // Checking after the current lineage read also prevents a stale tab from
@@ -1296,6 +1386,12 @@ export class ConversationLineage {
     const current = lineage.at(-1);
     if (!current)
       throw new Error('Conversation handoff predecessor was not found');
+    if (
+      !target.stagedHandoff ||
+      current.predecessorSessionId ===
+        target.stagedHandoff.expectedCurrentSessionId
+    )
+      this.deps.checkEmptyContinuation?.(conversationId, authority, 'change');
     if (
       target.stagedHandoff &&
       current.sessionId !== target.stagedHandoff.expectedCurrentSessionId
@@ -1809,6 +1905,7 @@ export class ConversationLineage {
     clientTurnId: string,
     authority: SessionReadScope,
     inputDigest?: string,
+    purpose?: 'replace-refused',
   ):
     | { outcome: 'not-received' | 'expired'; sessionId?: string }
     | {
@@ -1833,9 +1930,24 @@ export class ConversationLineage {
       )
     )
       return null;
+    const inspect = (threadId: string): TurnClaimInspection => {
+      try {
+        return ledger.inspect({ threadId, clientTurnId, inputDigest });
+      } catch (error) {
+        if (purpose !== 'replace-refused') throw error;
+        // Only the original key of an explicit resend can discount a
+        // refusal. A possible delivery in any other Session still wins.
+        if (
+          error instanceof TurnIdempotencySettledError &&
+          error.disposition === 'definitively-refused'
+        )
+          return { state: 'absent' };
+        return { state: 'indeterminate' };
+      }
+    };
     const found = sessionIds.map((sessionId) => ({
       sessionId,
-      claim: ledger.inspect({ threadId: sessionId, clientTurnId, inputDigest }),
+      claim: inspect(sessionId),
     }));
     const started = found.find(({ claim }) => claim.state === 'resolved');
     if (started?.claim.state === 'resolved')
@@ -2323,6 +2435,9 @@ export class ConversationLineage {
       // never a low-content one while the conversation said more) before one
       // thread's own messages.
       title:
+        (detail.session.titleSource === 'user'
+          ? detail.session.displayTitle
+          : undefined) ??
         derivedConversationTitle(detail.session.delegation?.title) ??
         meaningfulTitle(
           this.deps.eventStore?.conversationTitle([
@@ -2516,6 +2631,7 @@ export class ConversationLineage {
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
     options: {
+      includeExecutionFlags?: boolean;
       limit: number;
       cursor?: string;
       agentSlug?: string;

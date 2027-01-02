@@ -13,6 +13,7 @@ export function InlineLink({
   onNavigate,
   navigateTo,
   external = false,
+  itemLink = false,
   children,
 }: {
   to: string;
@@ -23,6 +24,8 @@ export function InlineLink({
   onNavigate?: () => void | false;
   navigateTo?: () => void;
   external?: boolean;
+  /** This link opens the row it is in, so a right-click opens the row's menu. */
+  itemLink?: boolean;
   children: ReactNode;
 }) {
   const { navigate } = useNavigation();
@@ -39,6 +42,7 @@ export function InlineLink({
       href={to}
       className={className ? `inline-link ${className}` : 'inline-link'}
       aria-label={label}
+      data-item-link={itemLink ? '' : undefined}
       {...(external
         ? { target: '_blank', rel: 'noopener noreferrer' }
         : { onClick })}

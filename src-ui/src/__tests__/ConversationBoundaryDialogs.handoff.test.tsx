@@ -82,6 +82,10 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useConversationContextBoundaryStatusQuery: () => ({ data: undefined }),
 }));
+// Chat workspace off: the dialog keeps main's layout.
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set<string>(),
+}));
 vi.mock('../hooks/useNewChatSelectionModel', () => ({
   useNewChatSelectionModel: () => ({
     agentConnections: ['claude', 'codex'].map((id) => ({
@@ -92,6 +96,7 @@ vi.mock('../hooks/useNewChatSelectionModel', () => ({
       capabilities: ['agent-runtime'],
     })),
     selectedProjectConfig: { agents: ['claude', 'codex'] },
+    stillAnsweringFor: () => [],
     modelsForAgent: () => [{ id: 'gpt-5', name: 'GPT-5' }],
     defaultEffectiveModelForAgent: () => ({ id: 'gpt-5' }),
   }),

@@ -23,6 +23,8 @@ import type {
   PullRequestReviewThread,
 } from '@kontourai/station-contracts/pull-request-feedback';
 
+import { classifyGitHubAuthor } from '../work-item-providers/github-follow-up-reader.js';
+
 const HEAD_QUERY = `query($owner: String!, $name: String!, $number: Int!, $cursor: String) {
   viewer { login }
   repository(owner: $owner, name: $name) {
@@ -30,6 +32,7 @@ const HEAD_QUERY = `query($owner: String!, $name: String!, $number: Int!, $curso
       number
       title
       author { login }
+      createdAt
       updatedAt
       mergedAt
       closedAt
@@ -45,6 +48,7 @@ const HEAD_QUERY = `query($owner: String!, $name: String!, $number: Int!, $curso
       headRefName
       baseRefName
       headRepositoryOwner { login }
+      isCrossRepository
       mergeable
       reviewDecision
       commits(last: 1) {
@@ -93,12 +97,12 @@ const DISCUSSION_FIELDS = `      reviewThreads(first: 50) {
           subjectType
           comments(last: 3) {
             totalCount
-            nodes { databaseId author { login } body url createdAt }
+            nodes { databaseId author { __typename login } authorAssociation body url createdAt }
           }
         }
       }
       latestReviews(first: 20) {
-        nodes { databaseId author { login } state body submittedAt url }
+        nodes { databaseId author { __typename login } authorAssociation state body submittedAt url }
       }
     }
   }
@@ -225,6 +229,14 @@ function normalizeCheck(node: any): PullRequestFeedbackCheck | undefined {
   return undefined;
 }
 
+/** Sorted as a followed GitHub item's author is, by the one rule for both. */
+function memberMark(node: any): { authorIsMember?: true } {
+  return classifyGitHubAuthor(node?.author, node?.authorAssociation)
+    .actorClass === 'member'
+    ? { authorIsMember: true }
+    : {};
+}
+
 function normalizeThread(node: any): PullRequestReviewThread | undefined {
   const threadId = text(node?.id);
   const path = text(node?.path);
@@ -239,6 +251,7 @@ function normalizeThread(node: any): PullRequestReviewThread | undefined {
           {
             id: commentId,
             author: login(comment.author),
+            ...memberMark(comment),
             body: capped(text(comment.body), BODY_CHARS) ?? '',
             ...(text(comment.url) ? { url: comment.url } : {}),
             createdAt,
@@ -272,6 +285,7 @@ function normalizeReview(node: any): PullRequestFeedbackReview | undefined {
   return {
     id: reviewId,
     author: login(node.author),
+    ...memberMark(node),
     state: state.toUpperCase(),
     body: capped(text(node.body), BODY_CHARS) ?? '',
     ...(text(node.submittedAt) ? { submittedAt: node.submittedAt } : {}),
@@ -420,6 +434,7 @@ export function normalizeGitHubFeedbackObservation(
             checks: snapshotChecks(rollup, contextNodes),
             reviewDecision,
             mergeability: mergeable,
+            createdAt: text(pr.createdAt),
             updatedAt: text(pr.updatedAt),
             mergedAt: text(pr.mergedAt),
             closedAt: text(pr.closedAt),
@@ -448,6 +463,9 @@ export function normalizeGitHubFeedbackObservation(
       ? { commitCount: pr.commits.totalCount }
       : {}),
     ...(headOwner ? { headOwner } : {}),
+    ...(typeof pr.isCrossRepository === 'boolean'
+      ? { crossRepository: pr.isCrossRepository }
+      : {}),
     mergeable,
     ...(text(pr.reviewDecision) ? { reviewDecision: pr.reviewDecision } : {}),
     checks,

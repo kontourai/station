@@ -145,6 +145,40 @@ test('keeps refused input, prevents duplicate saves, and clears consent after a 
   expect(paths.value).toBe('');
 });
 
+test('submits each choice under its own name and starts the next grant from the defaults', async () => {
+  vi.mocked(authenticatedFetch).mockResolvedValue(
+    Response.json({ success: true, data: { id: 'saved' } }, { status: 201 }),
+  );
+  const add = await openForm();
+  const choices = {
+    Access: ['Confined coding', 'Full access'],
+    Scope: ['Project', 'Parent conversation'],
+    Network: ['Engine default', 'Allowlist'],
+    Expiry: ['Parent session ends', 'After a duration'],
+  };
+  for (const [label, [initial, chosen]] of Object.entries(choices)) {
+    fireEvent.click(
+      screen.getByRole('button', { name: `${label}, ${initial}` }),
+    );
+    fireEvent.click(screen.getByRole('menuitemradio', { name: chosen }));
+  }
+  for (const name of [/Agents/, /Models/, /Projects/]) fill(name, 'one');
+  fill(/Parent conversation ID/, 'conversation-1');
+  fill(/Allowed hosts/, 'example.test');
+  fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '30' } });
+  fireEvent.click(add);
+  await waitFor(() => expect(authenticatedFetch).toHaveBeenCalledTimes(1));
+  const [, request] = vi.mocked(authenticatedFetch).mock.calls[0]!;
+  expect(JSON.parse(String(request?.body))).toMatchObject({
+    access: 'full-access',
+    scope: { kind: 'conversation', conversationId: 'conversation-1' },
+    network: { mode: 'allowlist', allowedHosts: ['example.test'] },
+    expiry: { kind: 'duration', seconds: 1800 },
+  });
+  for (const [label, [initial]] of Object.entries(choices))
+    await screen.findByLabelText(`${label}, ${initial}`);
+});
+
 test('revokes the selected grant and rereads the scoped list', async () => {
   vi.mocked(getJson).mockResolvedValueOnce(
     Response.json({

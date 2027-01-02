@@ -144,10 +144,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useTasksQuery: () => ({ data: [] }),
   useReadMarkerSummaryQuery: () => ({ data: undefined }),
   usePersonalLayoutsQuery: () => ({ data: state.boards }),
-  useCreatePersonalLayoutMutation: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
+  readMarkerQueries: { summary: () => ({ queryKey: ['summary'] }) },
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   usePersonalAppOrderCapability: () => ({ data: undefined }),
@@ -497,6 +494,10 @@ describe('the quiet sidebar', () => {
       // A rail row is named by its tooltip, since its label is hidden.
       if (name !== 'Home') expect(row.getAttribute('title')).toBe(name);
     }
+    // Discover wears the mark of Apps, not a second plus under New Project's.
+    expect(
+      screen.getByRole('button', { name: 'Discover' }).querySelectorAll('rect'),
+    ).toHaveLength(4);
     expect(
       screen.getByRole('button', { name: /^Notes API views/ }),
     ).toBeTruthy();
@@ -580,15 +581,20 @@ describe('the quiet sidebar', () => {
     expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
   });
 
-  test('closing Apps after New Board returns focus to the Your apps launcher', async () => {
+  test('closing Apps after editing details returns focus to the Your apps launcher', async () => {
     state.previews = [{ id: 'apps-library', enabled: true }];
+    state.boards = [{ id: 'b1', slug: 'desk', name: 'Desk' }];
     renderSidebar();
     const browse = await screen.findByRole('button', { name: 'Your apps' });
     (await settingsRow()).focus();
     fireEvent.click(browse);
     const library = await screen.findByRole('dialog', { name: 'Apps' });
-    fireEvent.click(within(library).getByRole('button', { name: 'New Board' }));
-    const editor = await screen.findByRole('dialog', { name: 'New Board' });
+    fireEvent.click(
+      within(library).getByRole('button', { name: 'Edit Desk details' }),
+    );
+    const editor = await screen.findByRole('dialog', {
+      name: 'Edit app details',
+    });
     fireEvent.keyDown(editor, { key: 'Escape' });
     fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Apps' }), {
       key: 'Escape',
@@ -893,13 +899,18 @@ async function openDrawer() {
 
 const footer = () =>
   document.querySelector('.sidebar__footer--quiet') as HTMLElement;
-const account = () =>
-  within(footer()).getByRole('button', { name: /^Profile and settings:/ });
+/** Customize and Settings are there from the first paint; the rest loads. */
+const account = async () => {
+  // The footer itself is replaced when its code arrives, so look it up after.
+  const name = /^Profile and settings:/;
+  await screen.findByRole('button', { name });
+  return within(footer()).getByRole('button', { name });
+};
 
 describe('the quiet sidebar footer', () => {
   test('places Customize and Settings before icon-only Updates and the account, with no build identity', async () => {
     renderSidebar();
-    await settingsRow();
+    const accountButton = await account();
     const names = within(footer())
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'));
@@ -912,13 +923,13 @@ describe('the quiet sidebar footer', () => {
     const updates = within(footer()).getByRole('button', { name: 'Updates' });
     expect(updates.textContent).toBe('');
     expect(updates.classList.contains('updates-control--collapsed')).toBe(true);
-    expect(account().textContent).toBe('AL');
+    expect(accountButton.textContent).toBe('AL');
     expect(footer().textContent).not.toMatch(/v\d+\.\d+\.\d+/);
   });
 
   test('every footer control is a focusable button in the tab order', async () => {
     renderSidebar();
-    await settingsRow();
+    await account();
     const buttons = within(footer()).getAllByRole('button');
     for (const button of buttons) {
       expect(button.tagName).toBe('BUTTON');
@@ -933,8 +944,7 @@ describe('the quiet sidebar footer', () => {
   test('the account menu opens above its trigger, and its rows navigate and close the drawer', async () => {
     const { nav, dispose } = await openDrawer();
     try {
-      await within(nav).findByRole('button', { name: 'Settings' });
-      const trigger = account();
+      const trigger = await account();
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(trigger);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
@@ -961,8 +971,7 @@ describe('the quiet sidebar footer', () => {
     const unsubscribe = subscribeHelpMenuRequests(helpRequests);
     const { nav, dispose } = await openDrawer();
     try {
-      await within(nav).findByRole('button', { name: 'Settings' });
-      fireEvent.click(account());
+      fireEvent.click(await account());
       fireEvent.click(
         await screen.findByRole('menuitem', { name: 'Ask Station for help' }),
       );
@@ -978,8 +987,7 @@ describe('the quiet sidebar footer', () => {
   test('on Settings the account menu names Settings as the current page, and the account is not pressed', async () => {
     state.pathname = '/settings';
     renderSidebar();
-    await settingsRow();
-    const trigger = account();
+    const trigger = await account();
     expect(trigger.className).not.toContain('sidebar__footer-action--active');
     fireEvent.click(trigger);
     expect(
@@ -1010,8 +1018,7 @@ describe('the quiet sidebar footer', () => {
         act(() => {
           window.dispatchEvent(new CustomEvent('toggle-sidebar'));
         });
-      await settingsRow();
-      const trigger = account();
+      const trigger = await account();
       trigger.focus();
       fireEvent.click(trigger);
       const menu = await screen.findByRole('menu', {

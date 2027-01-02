@@ -121,6 +121,43 @@ function runtimeError(events: CanonicalRuntimeEvent[]) {
   return error;
 }
 
+describe('a login Claude Code refuses', () => {
+  const refusal =
+    'Failed to authenticate: OAuth session expired and could not be refreshed';
+  const reply = {
+    ...RATE_LIMIT_REPLY,
+    error: 'authentication_failed',
+  } as unknown as SDKMessage;
+  const refused = (status: number | null) =>
+    limitedResult({ api_error_status: status, result: refusal });
+
+  test.each([
+    [null, 'auth', 'engine-sign-in-required'],
+    [401, 'auth', 'engine-sign-in-required'],
+    // Not allowed to: signing in again would not lift it.
+    [403, 'provider_error', 'engine-turn-failed'],
+  ])('with status %s ends the turn as %s', (status, kind, code) => {
+    const events = drive(claudeRecord('thread-login'), [
+      reply,
+      refused(status),
+    ]);
+    expect(runtimeError(events)).toMatchObject({
+      kind,
+      code,
+      message: refusal,
+    });
+  });
+
+  test('says nothing about the next turn', () => {
+    const record = claudeRecord('thread-login');
+    drive(record, [reply, refused(401)]);
+    recordClaudeTurnDispatched(record, 'turn-next');
+    expect(runtimeError(drive(record, [refused(null)])).code).toBe(
+      'engine-turn-failed',
+    );
+  });
+});
+
 describe('#3157 Claude usage-limit stop', () => {
   const makeTempDir = trackTempDirs();
 
@@ -158,6 +195,18 @@ describe('#3157 Claude usage-limit stop', () => {
     store.close();
     return { projection, dispatch };
   }
+
+  test('the limit text is not a model that answered', () => {
+    const record = claudeRecord('thread-limited-model');
+    const reply = structuredClone(RATE_LIMIT_REPLY) as unknown as {
+      message: { model: string };
+      error?: string;
+    };
+    reply.message.model = 'claude-opus-5-6';
+    delete reply.error;
+    drive(record, [reply as unknown as SDKMessage, RATE_LIMIT_REPLY]);
+    expect(record.lastReportedModel).toBe('claude-opus-5-6');
+  });
 
   test('carries the rejected window reset into the failure and arms a wait until it', async () => {
     const record = claudeRecord('thread-limited');
@@ -325,5 +374,27 @@ describe('#3157 Claude usage-limit stop', () => {
       }),
     ]);
     expect(runtimeError(later)).not.toHaveProperty('details');
+  });
+
+  test('#6855 spent extra-usage credits do not move a plan limit reset', () => {
+    const creditsReset = Date.parse('2026-10-06T00:00:00.000Z') / 1_000;
+    const both = drive(claudeRecord('thread-credits-spent'), [
+      rejectedWindow(),
+      rejectedWindow({ rateLimitType: 'overage', resetsAt: creditsReset }),
+      limitedResult(),
+    ]);
+    expect(runtimeError(both).details).toEqual({
+      usageLimit: true,
+      scope: 'account',
+      resetAt: '2026-09-25T01:10:00.000Z',
+    });
+  });
+
+  test('#6855 spent credits alone do not make an unrelated API error a usage limit', () => {
+    const events = drive(claudeRecord('thread-credits-only'), [
+      rejectedWindow({ rateLimitType: 'overage' }),
+      limitedResult({ api_error_status: 500, result: 'Internal error' }),
+    ]);
+    expect(runtimeError(events)).not.toHaveProperty('details');
   });
 });

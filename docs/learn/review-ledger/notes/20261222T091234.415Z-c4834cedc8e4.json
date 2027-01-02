@@ -1,0 +1,7 @@
+{
+  "revision": "939577ee4260f44d727c29ae39a8756258b8ea69",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Monitoring row against MonitoringWidgets.css flex-wrap log controls/row layout, EventEntryHeader shrinkable Integrations/Reason badges, and added 1440px/430px search-placeholder and integration-badge usability regressions in tests/monitoring.spec.ts (red 1440px lines=17 failure, green 7/7 in 19.1s, isolated 1440/430/390 light/dark captures). Prose remains accurate.","inputs":["docs/guides/e2e-coverage-matrix.md","src-ui/src/views/MonitoringWidgets.css","tests/monitoring.spec.ts"]}
+  ]
+}

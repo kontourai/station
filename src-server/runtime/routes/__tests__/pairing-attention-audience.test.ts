@@ -150,6 +150,8 @@ async function harness(kind: 'device' | 'delegation' = 'device') {
       createAttentionRoutes(
         projection,
         runtimeAttentionRouteOptions({
+          readableProjectSlugs: async () => new Set(),
+          isProjectMemberCaller: async () => false,
           readAuthorityForRequest: () =>
             sessionReadAuthorityFromRequest('default', undefined, undefined),
           resolvePrincipal: () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID }),
@@ -207,8 +209,10 @@ describe('device pairing requests on the attention read (#5774)', () => {
 
     expect(items[0]).toMatchObject({
       requestKind: 'device',
+      deviceOwner: 'operator',
       requestedScope: DEVICE_WITHOUT_HOST_SHELL,
     });
+    expect(items[0]).not.toHaveProperty('requesterLogin');
     expect(items[0]).not.toHaveProperty('delegationScope');
   });
 
@@ -265,6 +269,7 @@ describe('device pairing requests on the attention read (#5774)', () => {
         body: 'A device is waiting for approval on this Station.',
       });
       expect(items[0]).not.toHaveProperty('requestedScope');
+      expect(items[0]).not.toHaveProperty('deviceOwner');
       expect(raw).not.toContain('Casey');
       expect(raw).not.toContain('iPhone');
     },

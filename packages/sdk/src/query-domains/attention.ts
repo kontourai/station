@@ -1,4 +1,7 @@
-import type { AttentionProjection } from '@kontourai/station-contracts/attention';
+import {
+  type AttentionProjection,
+  readAttentionItem,
+} from '@kontourai/station-contracts/attention';
 import { apiErrorMessage } from '../api-core';
 import { envelopeError } from '../client/api-error-message';
 import {
@@ -25,8 +28,29 @@ export async function fetchAttention(
     options,
   );
   const data = await readEnvelopeOrThrow<AttentionProjection>(response);
-  if (!data) throw new Error('Attention response is missing data');
-  return data;
+  if (!isAttentionProjection(data))
+    throw new Error('Station’s answer about what needs you could not be read');
+  return { ...data, items: data.items.map(readAttentionItem) };
+}
+
+/**
+ * Whether an answer can be counted and listed. Every surface reads its items,
+ * the bell on every page included, so one that has none is an unread answer,
+ * not an empty one.
+ */
+function isAttentionProjection(data: unknown): data is AttentionProjection {
+  if (typeof data !== 'object' || data === null) return false;
+  const { items, needsYouCount } = data as Partial<AttentionProjection>;
+  return (
+    Array.isArray(items) &&
+    items.every(
+      (item: unknown) =>
+        typeof item === 'object' &&
+        item !== null &&
+        typeof (item as { kind?: unknown }).kind === 'string',
+    ) &&
+    (needsYouCount === undefined || Number.isFinite(needsYouCount))
+  );
 }
 
 export function useAttentionQuery(

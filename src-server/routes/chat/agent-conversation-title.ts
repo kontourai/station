@@ -12,6 +12,7 @@ import {
   stationControlRequestAuthority,
 } from '../../security/station-control-request-authority.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
+import { sameOwner } from '../../services/identity/operator-owner.js';
 import {
   CONVERSATION_TITLE_MAX_CODE_POINTS,
   hasUnsafeTitleCharacters,
@@ -165,7 +166,7 @@ export function createAgentConversationTitleRoutes(deps: {
           !adapter ||
           !stored ||
           (isPrincipalScopedAgentRequest(c.req.raw) &&
-            stored.userId !== authority.userId)
+            !sameOwner(stored.userId, authority.userId))
         )
           return c.json(
             { success: false, error: 'Conversation not found' },

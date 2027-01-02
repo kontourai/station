@@ -34,11 +34,11 @@ describe('agent capability profile', () => {
       },
     );
     for (const surface of surfaces) {
-      if (surface.key === 'tools' || surface.key === 'prompt') {
+      if (surface.key === 'skills') {
+        expect(surface.visible).toBe(false);
+      } else {
         expect(surface.visible).toBe(true);
         expect(surface.mode).toBe('editable');
-      } else {
-        expect(surface.visible).toBe(false);
       }
     }
   });
@@ -56,9 +56,7 @@ describe('agent capability profile', () => {
     for (const surface of surfaces) {
       expect(surface.visible).toBe(true);
       expect(surface.mode).toBe(
-        surface.key === 'tools' || surface.key === 'prompt'
-          ? 'editable'
-          : 'invalid-readonly',
+        surface.key === 'skills' ? 'invalid-readonly' : 'editable',
       );
     }
   });
@@ -102,6 +100,8 @@ describe('agent capability profile', () => {
       'connection',
     ]);
 
+    // Codex runs a command as message text, so its authored commands need no
+    // tab of their own either; an engine Station does not know keeps one.
     const codexTabsAuthored = deriveAgentEditorTabs(
       ENGINE_CAPABILITY_MATRICES.codex,
       {
@@ -115,10 +115,17 @@ describe('agent capability profile', () => {
       'basic',
       'prompt',
       'tools',
-      'commands',
       'engine',
       'connection',
     ]);
+    expect(
+      deriveAgentEditorTabs(UNKNOWN_EXTERNAL_ENGINE_MATRIX, {
+        prompt: false,
+        skills: false,
+        tools: false,
+        commands: true,
+      }).map((tab) => tab.key),
+    ).toEqual(['basic', 'commands', 'engine', 'connection']);
   });
 
   test('an unknown external engine derives the conservative all-hidden-unless-authored tab set', () => {

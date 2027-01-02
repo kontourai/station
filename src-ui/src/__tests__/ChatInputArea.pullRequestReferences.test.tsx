@@ -27,9 +27,6 @@ const sdk = vi.hoisted(() => ({
 }));
 vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => sdk);
 
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));
@@ -296,6 +293,55 @@ describe('# pull request references in the reply composer', () => {
     expect(searches).toEqual(['com']);
   });
 
+  // #4834: a GitLab repository's menu, chip and link offer name merge
+  // requests `!n`.
+  test('a GitLab repository’s merge requests read !n in the menu, the chip and the offer', async () => {
+    const gitlab = {
+      provider: 'gitlab',
+      host: 'gitlab.com',
+      url: 'https://gitlab.com/kontourai/station/-/merge_requests/12',
+    };
+    sdk.getConversationPullRequestLinks.mockResolvedValue(linksWith());
+    sdk.getPullRequestReferences.mockResolvedValue({
+      ...available([pr('12', 'Recent change', gitlab)]),
+      provider: 'gitlab',
+      providerLabel: 'GitLab',
+      host: 'gitlab.com',
+    });
+    const { textarea } = renderComposer();
+    type(textarea, 'Look at #1');
+    await screen.findByRole('listbox', { name: 'Merge requests' });
+    await waitFor(() => expect(optionTexts()[0]).toMatch(/^!12 Recent change/));
+    fireEvent.keyDown(textarea, { key: 'Enter' });
+    // The draft names it as the chip does: `!12`, never `#12` (#4834).
+    await waitFor(() => expect(textarea.value).toBe('Look at !12 '));
+    const chip = await screen.findByRole('button', {
+      name: 'Remove merge request reference !12',
+    });
+    expect(chip.textContent).toContain('!12 Recent change');
+    expect(chip.getAttribute('title')).toBe(
+      'kontourai/station!12 Recent change',
+    );
+    expect(
+      (await screen.findByTestId('pull-request-link-offer')).textContent,
+    ).toContain('Link !12 to this chat?');
+  });
+
+  test('while it reads a GitLab list the menu says merge requests (#4834)', async () => {
+    const gitlabLinks = linksWith({ ref: '12', title: 'Linked change' });
+    for (const link of gitlabLinks.links)
+      Object.assign(link, { provider: 'gitlab', host: 'gitlab.com' });
+    sdk.getConversationPullRequestLinks.mockResolvedValue(gitlabLinks);
+    sdk.getPullRequestReferences.mockReturnValue(new Promise(() => {}));
+    const { textarea } = renderComposer();
+    type(textarea, 'Look at #');
+    const menu = await screen.findByRole('listbox', { name: 'Merge requests' });
+    expect(menu).toBeTruthy();
+    const status = await screen.findByText('Finding merge requests…');
+    expect(status.getAttribute('role')).toBe('status');
+    expect(screen.queryByText('Finding pull requests…')).toBeNull();
+  });
+
   test('selecting inserts a chip, sends a link and offers to link the chat', async () => {
     sdk.getConversationPullRequestLinks.mockResolvedValue(linksWith());
     sdk.getPullRequestReferences.mockResolvedValue(
@@ -445,7 +491,8 @@ describe('pull request reference tokens', () => {
       'See @[p:12|github|github.com|kontourai|station|https%3A%2F%2Fgithub.com%2Fkontourai%2Fstation%2Fpull%2F12|Recent] and @[p:3|gitlab|gitlab.com|group|repo||]';
     expect(parseComposerPullRequestReferences(value)).toHaveLength(2);
     expect(expandComposerMentions(value, null, 'station-stable')).toEqual({
-      text: 'See [#12](https://github.com/kontourai/station/pull/12) and group/repo#3',
+      // #4834: GitLab numbers its merge request `!3`, GitHub its pull `#12`.
+      text: 'See [#12](https://github.com/kontourai/station/pull/12) and group/repo!3',
     });
   });
 

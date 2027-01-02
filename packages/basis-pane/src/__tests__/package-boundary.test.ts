@@ -21,7 +21,8 @@ const external = [
 // (`titleOwner`), so the pane does not repeat it: measured 4,148.
 // #4178 names a command with no recorded result with the shared StatusBadge
 // (imported from @kontourai/ui, external here): measured 4,234.
-const SESSION_INVENTORY_V1_BROWSER_GZIP_BYTES = 4_234;
+// Chat Details shares the group reader with one focus target: measured 4,217.
+const SESSION_INVENTORY_V1_BROWSER_GZIP_BYTES = 4_217;
 
 async function bundledGzipBytes(entry: string) {
   const result = await build({

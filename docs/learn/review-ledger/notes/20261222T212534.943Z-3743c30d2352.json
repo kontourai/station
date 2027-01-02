@@ -1,0 +1,21 @@
+{
+  "revision": "e81f7fe33560860867704d868e11a4187cde4b63",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":[".veritas/README.md",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":["docs/guides/code-quality.md",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/development.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":["docs/guides/development.md",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":["docs/guides/e2e-coverage-matrix.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Added both to the section on provider images.","inputs":["docs/guides/private-runner-partition.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":["docs/guides/testing.md",".github/workflows/windows-pr-verification.yml"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":["docs/strategy/daily-driver-qualification.md","scripts/run-e2e-suite.mjs"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Scoped review, not a full reread. The cited sources changed in two ways: browser suites start Station with the AWS instance metadata service disabled, and the Windows job installs its default Rust toolchain. Searched this page for statements about either; none is made wrong.","inputs":["docs/testing/browser-smoke.md","scripts/run-e2e-suite.mjs"]}
+  ]
+}

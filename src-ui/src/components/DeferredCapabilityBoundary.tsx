@@ -18,6 +18,7 @@ import {
   bannerStore,
 } from '../contexts/banner-store';
 import { toastStore } from '../contexts/ToastContext';
+import { reloadStation } from '../lib/reload-station';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 
 interface DeferredCapabilityCopy {
@@ -117,7 +118,7 @@ export function DeferredCapabilityBoundary({
         `${copy.failureTitle}. ${copy.failure}`,
         undefined,
         9000,
-        [{ label: 'Reload Station', onClick: () => window.location.reload() }],
+        [{ label: 'Reload Station', onClick: reloadStation }],
         undefined,
         'warning',
       );
@@ -134,7 +135,7 @@ export function DeferredCapabilityBoundary({
       actions: [
         {
           label: 'Reload Station',
-          onClick: () => window.location.reload(),
+          onClick: reloadStation,
         },
       ],
       dismissible: false,

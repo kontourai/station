@@ -30,7 +30,18 @@ let connectionsData: any[] = [];
 let configData: any;
 const mutate = vi.fn();
 const reconnectMutate = vi.fn();
-const invalidateQueries = vi.fn();
+const useProbe = vi.fn((_options: unknown) => ({
+  mutateAsync: reconnectMutate,
+}));
+
+const scope = {
+  apiBase: 'https://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => scope,
+}));
 
 vi.mock('../hooks/useSystemStatus', () => ({
   useSystemStatus: () => ({ data: statusData }),
@@ -40,8 +51,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useEngineConnectionsQuery: () => ({ data: connectionsData }),
   useConfigQuery: () => ({ data: configData }),
   useUpdateConfigMutation: () => ({ mutate, isPending: false }),
-  useReconnectACPConnectionMutation: () => ({ mutateAsync: reconnectMutate }),
-  useQueryClient: () => ({ invalidateQueries }),
+  useReconnectACPConnectionMutation: (options: unknown) => useProbe(options),
 }));
 
 function commandBackedConnection(overrides: Record<string, unknown> = {}): any {
@@ -90,7 +100,6 @@ describe('station#1549: the observation-required picker state', () => {
     configData = {};
     mutate.mockClear();
     reconnectMutate.mockReset();
-    invalidateQueries.mockClear();
   });
 
   test('an unobserved connection is LISTED with its own name and explained in place — never silently dropped', () => {
@@ -121,11 +130,6 @@ describe('station#1549: the observation-required picker state', () => {
         'Not checked yet — Station verifies what Kiro supports when it connects.',
       ),
     ).toBeTruthy();
-    // …and the refresh was asked for, so an observation that DID land is
-    // picked up rather than waiting for the next 60s cadence.
-    expect(invalidateQueries).toHaveBeenCalledWith({
-      queryKey: ['connections', 'runtimes'],
-    });
   });
 
   test('EVERY pending row settles, not just the last one probed — one mutation observer must not swallow the others', async () => {
@@ -187,12 +191,25 @@ describe('station#1549: the observation-required picker state', () => {
     );
   });
 
+  test('a lost account cannot start an engine process', () => {
+    connectionsData = [commandBackedConnection()];
+    const access = vi.spyOn(scope, 'isCurrent').mockReturnValue(false);
+    try {
+      renderPicker();
+      expect(reconnectMutate).not.toHaveBeenCalled();
+      expect(screen.getByText(/Not checked yet/)).toBeTruthy();
+    } finally {
+      access.mockRestore();
+    }
+  });
+
   test('opening the picker probes the unobserved connection — once, and only the unobserved one', () => {
     connectionsData = [commandBackedConnection(), claudeConnection()];
     const view = renderPicker();
 
     expect(reconnectMutate).toHaveBeenCalledTimes(1);
     expect(reconnectMutate.mock.calls[0][0]).toBe('kiro-1');
+    expect(useProbe).toHaveBeenCalledWith({ requestScope: scope });
 
     // A re-render must not re-spawn. A probe is a real child process; firing
     // it per render would turn an explanation into a spawn loop.

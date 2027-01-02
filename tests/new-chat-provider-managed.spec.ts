@@ -1,7 +1,8 @@
-import { expect, type Page, type Request, test } from '@playwright/test';
+import { expect, type Page, type Request } from '@playwright/test';
 import { contrastRatio } from './helpers/color-contrast';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   captureProviderEvidence,
   expectProviderTouchArea,
@@ -308,11 +309,18 @@ async function openAgentList(page: import('@playwright/test').Page) {
 }
 
 async function openNewChatForViewport(page: Page) {
-  await page
+  // An open dock's own New chat, or a phone's. On a computer a closed dock is
+  // only the button that shows the chats, and the left panel has New chat.
+  const inDock = page
     .locator('#chat-dock')
     .getByRole('button', { name: 'New chat', exact: true })
-    .first()
-    .click();
+    .first();
+  const closedDock = page.getByRole('button', { name: /^Show Chats/ });
+  await expect(closedDock.or(inDock).first()).toBeVisible({ timeout: 15_000 });
+  await ((await closedDock.isVisible())
+    ? page.locator('.sidebar').getByRole('button', { name: /^New chat/ })
+    : inDock
+  ).click();
   await expect(
     page.getByRole('region', { name: 'New chat', exact: true }),
   ).toBeVisible({
@@ -517,15 +525,23 @@ test('new chat lists persisted engine defaults and keeps selected and hovered te
       }),
     ],
   });
-  await page.addInitScript(() => {
-    localStorage.setItem('recentAgents', JSON.stringify(['codex']));
-  });
-
   await page.goto('/?dock=open');
   await openNewChatForViewport(page);
-
   await selectNoWorkspace(page);
-  // The Agent chip opens on the remembered engine default (#3362).
+
+  // Choose through the menu so Station remembers the Agent for this access
+  // and context. No open conversation can supply the choice after reload.
+  const agents = await openAgentList(page);
+  await agents.locator('[data-agent-slug="codex"]').click();
+  await expect(agents).toBeHidden();
+  await closeRunSetup(page);
+  await startComposer(page)
+    .getByRole('textbox', { name: 'What would you like done?' })
+    .press('Escape');
+  await expect(startComposer(page)).toBeHidden();
+  await page.reload();
+  await openNewChatForViewport(page);
+  await selectNoWorkspace(page);
   await expect(
     await runSetupControl(startComposer(page), (panel) =>
       panel.getByRole('button', { name: /^Agent: Codex/ }),
@@ -554,6 +570,105 @@ test('new chat lists persisted engine defaults and keeps selected and hovered te
     await contrastRatio(station.locator('.new-chat-modal__agent-name')),
   ).toBeGreaterThanOrEqual(4.5);
 });
+
+for (const [slug, name, provider, model] of [
+  ['codex', 'Codex', 'codex', 'gpt-5-codex'],
+  ['station', 'Station', 'station-agent', 'llama3.2'],
+] as const) {
+  test(`new chat keeps ${name} after the first send and after reload`, async ({
+    page,
+  }) => {
+    const codex = agentConnectionFixture({
+      id: 'codex',
+      type: 'codex',
+      name: 'Codex',
+      config: {
+        engineId: 'codex',
+        executionClass: 'external',
+        defaultModel: 'gpt-5-codex',
+      },
+      runtimeCatalog: {
+        source: 'live',
+        models: [
+          { id: 'gpt-5-codex', name: 'GPT-5 Codex', originalId: 'gpt-5-codex' },
+        ],
+        builtInModels: [],
+      },
+    });
+    await seedRoutes(page, {
+      agentRequiresMcp: false,
+      runtimeConnections: [codex],
+    });
+    const id = `first-chat-${slug}`;
+    const message = 'Check the release notes';
+    await mockRuntimeConversation(page, {
+      id,
+      agentSlug: slug,
+      title: message,
+      provider,
+      model,
+      canContinue: true,
+      turns: () => [],
+    });
+    const sent: unknown[] = [];
+    await page.route('**/api/orchestration/chat{,/background}', (route) => {
+      if (route.request().method() !== 'POST')
+        return rejectUnexpectedFixtureRequest(route);
+      sent.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: foregroundMessageReceiptEnvelope({
+          conversationId: id,
+          agent: slug,
+          resolution: {
+            provider,
+            engine:
+              slug === 'station'
+                ? { kind: 'station' }
+                : { kind: 'connection', connectionId: codex.id },
+          },
+        }),
+      });
+    });
+
+    await page.goto('/?dock=open');
+    await openNewChatForViewport(page);
+    await selectNoWorkspace(page);
+    const agents = await openAgentList(page);
+    await agents.locator(`[data-agent-slug="${slug}"]`).click();
+    await expect(agents).toBeHidden();
+    await closeRunSetup(page);
+    const form = startComposer(page);
+    const input = form.getByRole('textbox', {
+      name: 'What would you like done?',
+    });
+    await input.fill(message);
+    await form.getByRole('button', { name: 'Start', exact: true }).click();
+    await expect.poll(() => sent.length).toBe(1);
+    expect(sent[0]).toMatchObject({ target: { agent: slug }, message });
+    await expect(form).toBeHidden();
+    await expect(
+      page.getByRole('log', { name: 'Conversation transcript' }),
+    ).toBeVisible();
+
+    const checkNextDraft = async () => {
+      await openNewChatForViewport(page);
+      await selectNoWorkspace(page);
+      const agent = await runSetupControl(form, (panel) =>
+        panel.getByRole('button', { name: /^Agent: / }),
+      );
+      await expect(agent).toHaveAccessibleName(
+        new RegExp(`^Agent: ${name}(?: · |$)`),
+      );
+      await closeRunSetup(page);
+      await input.press('Escape');
+      await expect(form).toBeHidden();
+      expect(sent).toHaveLength(1);
+    };
+    await checkNextDraft();
+    await page.reload();
+    await checkNextDraft();
+  });
+}
 
 test('new chat preserves context, search, keyboard, pointer, and close interactions', async ({
   page,
@@ -722,6 +837,8 @@ for (const preview of [false, true]) {
       }),
     );
     await page.goto('/projects/my-project?dock=open');
+    // The page load has its own allowance.
+    await expect(startComposer(page)).toBeVisible({ timeout: 30_000 });
     const dock = page.locator('#chat-dock');
     if (preview)
       await expect(
@@ -741,10 +858,8 @@ for (const preview of [false, true]) {
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
+    await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(startComposer(page)).toHaveCount(0);
-    if ((await dockToggle.getAttribute('aria-pressed')) === 'true') {
-      await dockToggle.click();
-    }
     await expect(page).not.toHaveURL(/dock=open/);
     await page
       .getByRole('button', { name: 'Other Project', exact: true })
@@ -768,9 +883,63 @@ for (const preview of [false, true]) {
     await startComposer(page)
       .getByRole('textbox', { name: 'What would you like done?' })
       .press('Escape');
+    // New chat opened the folded dock, so Escape folds it again. The folded
+    // dock is the settled state: a missing draft alone is also true for a
+    // moment while an open dock swaps this draft for its own.
+    await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
     await expect(startComposer(page)).toHaveCount(0);
   });
 }
+
+test('Escape or Back folds a dock that New chat opened and leaves an open one open', async ({
+  page,
+}) => {
+  await seedRoutes(page);
+  await enableChatWorkspacePreview(page);
+  await page.goto('/?dock=open');
+  const dockToggle = page.getByRole('button', {
+    name: 'Bottom region',
+    exact: true,
+  });
+  const text = startComposer(page).getByRole('textbox', {
+    name: 'What would you like done?',
+  });
+  // Escape folds the dock from its own draft. With Chat workspace on, New chat
+  // is then a request of its own; off, it only opens the dock on that draft.
+  await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+
+  await openNewChatForViewport(page);
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
+  await text.fill('Compare the two layouts');
+  await text.press('Escape');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  // Back leaves the draft the same way.
+  await openNewChatForViewport(page);
+  await expect(text).toHaveValue('Compare the two layouts');
+  await page.goBack();
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(startComposer(page)).toHaveCount(0);
+
+  await openNewChatForViewport(page);
+  await expect(text).toHaveValue('Compare the two layouts');
+
+  // Folded and reopened by hand, the dock is no longer New chat's to fold.
+  await dockToggle.click();
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'false');
+  await dockToggle.click();
+  await expect(text).toBeVisible();
+  const asked = await text.elementHandle();
+  await text.press('Escape');
+  // The dock's own draft takes over, so wait for the one asked for to go.
+  await expect
+    .poll(() => asked?.evaluate((box) => box.isConnected))
+    .toBe(false);
+  await expect(text).toHaveValue('Compare the two layouts');
+  await expect(dockToggle).toHaveAttribute('aria-pressed', 'true');
+});
 
 test('new chat selected and hovered rows meet contrast in light and dark themes', async ({
   page,

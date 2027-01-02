@@ -102,6 +102,7 @@ function buildSourceHome() {
   write(home, 'work-follow-up.json', '{"settings":{"alerts":true}}');
   write(home, 'work-follow-up.json.previous', '{"settings":{"digestHour":8}}');
   write(home, 'work-follow-up.json.mutation', 'lock');
+  write(home, 'work-review-draft.json', '{"current":{"trigger":"weekly"}}');
   write(home, 'data/agent-runtime/steps.sqlite', 'journal');
   // Links to other machines.
   write(home, 'devices/setup.json', '{}');
@@ -205,6 +206,7 @@ describe('seedDevHome', () => {
       'work-follow-up.json',
       'work-follow-up.json.previous',
       'work-follow-up.json.mutation',
+      'work-review-draft.json',
       'data/agent-runtime',
       'devices',
       'environments',
@@ -237,6 +239,7 @@ describe('seedDevHome', () => {
         'work-follow-up.json',
         'work-follow-up.json.previous',
         'work-follow-up.json.mutation',
+        'work-review-draft.json',
       ]),
     );
     expect(marker.dropped['other-machines']).toEqual(
@@ -246,7 +249,7 @@ describe('seedDevHome', () => {
     expect(marker.dropped['bulk-or-derived']).toEqual(['engines']);
     expect(marker.dropped.telemetry).toEqual(['config/telemetry-outbox.json']);
     expect(marker.dropped.unknown).toEqual(['brand-new-store.json']);
-    expect(marker.skippedLinks).toEqual(['projects/p1/escape']);
+    expect(marker.skippedLinks).toEqual([join('projects', 'p1', 'escape')]);
     expect(
       JSON.parse(readFileSync(join(target, DEV_HOME_SEED_MARKER), 'utf8')),
     ).toEqual(marker);

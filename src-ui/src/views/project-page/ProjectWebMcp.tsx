@@ -108,7 +108,9 @@ function ProjectShareControl({
       controller.abort();
       registration.current = null;
       setStatus('idle');
-      toastStore.show('Could not share this Project summary.');
+      toastStore.show('Could not share this Project summary.', {
+        tone: 'error',
+      });
     }
   }
   return (

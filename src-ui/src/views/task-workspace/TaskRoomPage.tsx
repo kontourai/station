@@ -1,16 +1,13 @@
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
-  canTransitionTaskStatus,
-  TASK_STATUSES,
+  type TaskGraph,
   type TaskKeptDeclaredPullRequest,
   type TaskRecord,
-  type TaskStatus,
   taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import {
-  TASK_BOARD_LANES,
-  TASK_BOARD_SHELVES,
+  describeTaskPullRequest,
   type TaskBoardDerivation,
-  taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
 import {
   getJson,
@@ -27,52 +24,112 @@ import {
 import { useTaskOutputsQuery } from '@kontourai/station-sdk/task-outputs';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
+import {
+  type ReactNode,
+  type RefObject,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import {
+  ActionOverflowMenu,
+  type OverflowMenuHandle,
+} from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
 import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
-import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
-import { Tag } from '../../components/Tag';
+import { SkeletonBlock, SkeletonList } from '../../components/state';
+import {
+  AttachedNotice,
+  triesFrom,
+} from '../../components/state/AttachedNotice';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { openChatsStore } from '../../contexts/open-chats-store';
+import { useChatStreamStatus } from '../../hooks/orchestration/useChatStreamStatus';
+import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { useProjectTaskRoomContext } from '../../workspace-panes/ProjectTaskRoomContext';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
+import { ProjectTaskRoomPresenceNotice } from '../../workspace-panes/ProjectTaskRoomPresenceNotice';
 import { CustomizeDetailTitle } from '../customize/CustomizeDetailTitle';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
-import { TaskAgentLine } from '../project-page/TaskAgentLine';
-import { TaskPullRequestChip } from '../project-page/TaskPullRequestChip';
+import { TaskStateChip } from '../project-page/TaskStateChip';
 import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
+import { InspectAnswerEvidence } from './InspectAnswerEvidence';
 import { TaskOutputRow } from './TaskOutputsSection';
 import { taskPlan } from './task-plan';
-import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
-import { useTaskStatusWrite } from './useTaskStatusWrite';
+import {
+  taskStatusGroup,
+  taskStatusMoves,
+  useTaskStatusMove,
+} from './useTaskStatusMove';
+
+/** The Task's title opens the header's Task actions on a right-click. */
+function TaskTitleMenuArea({
+  menu,
+  children,
+}: {
+  menu: RefObject<OverflowMenuHandle | null>;
+  children: ReactNode;
+}) {
+  const gesture = useContextMenuGesture({
+    touchHold: false,
+    onOpen: (_title, point) => menu.current?.open(point) ?? false,
+  });
+  return (
+    <span className="task-room-title" {...gesture}>
+      {children}
+    </span>
+  );
+}
+
+/**
+ * Hangs below the controls, so showing it moves nothing. The presence notice
+ * hangs over the same place and has a next step, so it goes first.
+ */
+function TaskStreamStatus({ taskId }: { taskId: string }) {
+  const presenceError = useProjectTaskRoomContext(taskId)?.presenceError;
+  const scope = useHostRequestAuthorityScope();
+  const status = useChatStreamStatus(scope?.apiBase ?? '');
+  return (
+    <AttachedNotice
+      place="over"
+      className="task-room-stream-notice"
+      notice={
+        status && status.kind !== 'restored' && !presenceError
+          ? { tone: 'info', text: status.label }
+          : null
+      }
+    />
+  );
+}
 
 export function TaskRoomHeader({
   task,
   projectSlug,
   projectId,
   collaborationEnabled,
-  derivation,
   presentation,
-  engine,
+  saysWhatHappens = true,
   onDetails,
 }: {
   task: TaskRecord;
   projectSlug: string;
   projectId: string;
   collaborationEnabled?: boolean;
-  derivation?: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
-  engine?: string;
+  /** Not on the Overview: what happens now has its own place there. */
+  saysWhatHappens?: boolean;
   onDetails(): void;
 }) {
   const scope = useHostRequestAuthorityScope();
@@ -80,6 +137,7 @@ export function TaskRoomHeader({
   const [title, setTitle] = useState(task.title);
   const [editing, setEditing] = useState(false);
   const restoreTitleFocus = useRef(false);
+  const actionsMenu = useRef<OverflowMenuHandle>(null);
   const focusTitleInput = useCallback((input: HTMLInputElement | null) => {
     input?.focus();
     input?.select();
@@ -91,7 +149,6 @@ export function TaskRoomHeader({
     }
   }, []);
   const phone = useIsMobile();
-  const openPr = useTaskPullRequestOpen(projectId);
   const [notice, setNotice] = useState('');
   useEffect(() => {
     if (!notice) return;
@@ -123,7 +180,7 @@ export function TaskRoomHeader({
   const header = useMemo(
     () => ({
       title: (
-        <span className="task-room-title">
+        <TaskTitleMenuArea menu={actionsMenu}>
           {editing ? (
             <span className="task-room-title-edit">
               <label className="sr-only" htmlFor="task-title">
@@ -179,7 +236,7 @@ export function TaskRoomHeader({
               </button>
             </span>
           )}
-        </span>
+        </TaskTitleMenuArea>
       ),
     }),
     [
@@ -200,7 +257,11 @@ export function TaskRoomHeader({
           className="task-room-header-controls"
           data-phone={phone || undefined}
         >
-          <TaskStatusControl task={task} />
+          <TaskStatusControl
+            task={task}
+            now={saysWhatHappens ? presentation?.beside : undefined}
+            tone={presentation?.tone}
+          />
           <ProjectTaskRoomPresence
             taskId={task.id}
             compact
@@ -214,6 +275,7 @@ export function TaskRoomHeader({
           />
           <ActionOverflowMenu
             label="Task actions"
+            handleRef={actionsMenu}
             actions={[
               { key: 'details', label: 'Task details', onSelect: onDetails },
               {
@@ -231,69 +293,47 @@ export function TaskRoomHeader({
               },
             ]}
           />
-          {notice && (
-            <p className="task-room-inline-status" role="alert">
-              {notice}
-            </p>
-          )}
+          {/* Beside the people it is about. It moves none of the controls. */}
+          <ProjectTaskRoomPresenceNotice taskId={task.id} />
+          <TaskStreamStatus taskId={task.id} />
         </div>
       </PageFrameActions>
-      {derivation && (
-        <div className="task-room-attention">
-          <TaskAgentLine derivation={derivation} presentation={presentation} />
-          {engine && <span>{engine}</span>}
-          {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
-            <Tag className="tag--wrap">
-              {task.taskWorktree?.branch ?? task.workspaceBinding?.branch}
-            </Tag>
-          )}
-          <TaskPullRequestChip
-            facts={derivation.evidence.pullRequests}
-            onOpen={(fact) => openPr(fact, fact.url)}
-          />
-        </div>
-      )}
+      {/* Below the controls, so a message never moves them. */}
+      <div className="task-room-header-notices">
+        {notice && (
+          <p className="task-room-inline-status" role="alert">
+            {notice}
+          </p>
+        )}
+      </div>
     </>
   );
 }
 
-function statusGroup(status: TaskStatus) {
-  const placement = taskBoardPlacement(status);
-  return placement.kind === 'lane' ? placement.lane : placement.shelf;
-}
-
-function TaskStatusControl({ task }: { task: TaskRecord }) {
-  const status = useTaskStatusWrite(task);
-  const terminal = useConfirmTerminalStatus();
+/**
+ * The status a person sets, and what happens on the Task now beside it. On a
+ * phone the two stand below each other.
+ */
+function TaskStatusControl({
+  task,
+  now,
+  tone,
+}: {
+  task: TaskRecord;
+  now?: TaskStatusPresentation['beside'];
+  tone?: TaskStatusPresentation['tone'];
+}) {
+  const phone = useIsMobile();
+  const { write: status, modal, disabled, move } = useTaskStatusMove(task);
   const label = taskStatusLabel(task.status);
   const ended = task.status === 'done' || task.status === 'canceled';
-  const currentGroup = statusGroup(task.status);
-  const moves = [...TASK_BOARD_LANES, ...TASK_BOARD_SHELVES].flatMap(
-    (group) => {
-      if (group === currentGroup) return [];
-      const target = TASK_STATUSES.find(
-        (candidate) =>
-          statusGroup(candidate) === group &&
-          canTransitionTaskStatus(task.status, candidate),
-      );
-      if (!target) return [];
-      return [
-        {
-          key: target,
-          label: taskStatusLabel(target),
-          onSelect: () => {
-            const apply = () =>
-              void status.run({ from: task.status, to: target });
-            if (target === 'done' || target === 'canceled')
-              terminal.confirmStatusChange(target, apply);
-            else apply();
-          },
-        },
-      ];
-    },
-  );
+  const currentGroup = taskStatusGroup(task.status);
   return (
-    <div className="task-room-status" data-status-group={currentGroup}>
+    <div
+      className="task-room-status"
+      data-status-group={currentGroup}
+      data-now={now && tone}
+    >
       {task.statusLocked ? (
         <StatusReason reason="Status can't change while this Task starts.">
           <StatusChip tone="neutral">Starting…</StatusChip>
@@ -306,19 +346,30 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
               : "A canceled Task can't be moved back."
           }
         >
-          <StatusChip tone={currentGroup === 'done' ? 'positive' : 'neutral'}>
-            {label}
-          </StatusChip>
+          <StatusChip tone="neutral">{label}</StatusChip>
         </StatusReason>
       ) : (
         <ActionOverflowMenu
-          label={`Status: ${label}. Change status`}
+          label={`Status: ${label}${now ? ` · ${now.text}` : ''}. Change status`}
           menuLabel="Move to"
-          triggerText={label}
+          triggerText={
+            now ? (
+              <span className="task-room-status-now">
+                <span>{label}</span>
+                <span>{phone ? now.short : ` · ${now.text}`}</span>
+              </span>
+            ) : (
+              label
+            )
+          }
           triggerGlyph={<ArrowDownGlyph className="choice-caret" />}
           triggerClassName="choice-trigger task-room-status-pill"
-          actions={moves}
-          disabled={status.pending || status.state.kind === 'unconfirmed'}
+          actions={taskStatusMoves(task).map((target) => ({
+            key: target.status,
+            label: target.label,
+            onSelect: () => move(target.status),
+          }))}
+          disabled={disabled}
         />
       )}
       <WriteOutcome
@@ -326,7 +377,7 @@ function TaskStatusControl({ task }: { task: TaskRecord }) {
         onCheck={() => void status.check()}
         onRetry={() => void status.retry()}
       />
-      {terminal.modal}
+      {modal}
     </div>
   );
 }
@@ -385,11 +436,46 @@ function useResults(task: TaskRecord) {
     outputs,
     prs,
     unavailable: !!(answers.error || outputs.error || prs.error),
+    // Without a connection two of them have not even been asked for.
+    loading: !scope || answers.isLoading || outputs.isLoading || prs.isLoading,
   };
 }
 
-export function TaskRoomResults({ task }: { task: TaskRecord }) {
-  const { answers, outputs, prs, unavailable } = useResults(task);
+// A kept turn can include progress messages before the agent's closing words.
+function answerPreview(content: string) {
+  const text = content.trim().replace(/^#+\s*/, '');
+  if (text.length <= 220) return text || 'Kept answer';
+  const end = text.slice(-220);
+  const paragraph = end.search(/\r?\n\s*\r?\n/);
+  if (paragraph >= 0) return `… ${end.slice(paragraph).trimStart()}`;
+  const boundary = end.search(/\s/);
+  const start = boundary >= 0 && boundary < 40 ? boundary : 0;
+  return `… ${end.slice(start).trimStart()}`;
+}
+
+const samePullRequest = (
+  a: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>,
+  b: Pick<TaskKeptDeclaredPullRequest, 'host' | 'repository' | 'ref'>,
+) =>
+  a.host === b.host &&
+  a.repository.owner === b.repository.owner &&
+  a.repository.name === b.repository.name &&
+  a.ref === b.ref;
+
+/**
+ * What was kept on a Task: `null` when nothing was, `undefined` until that is
+ * known. `read` once all of it was read, or a part of it could not be.
+ */
+export function useTaskRoomResults(
+  task: TaskRecord,
+  projectId: string,
+  /** What their provider last said about the Task's pull requests. */
+  pullRequests: TaskBoardDerivation['evidence']['pullRequests'] = [],
+  /** Whether that is all of it; until then a row keeps the place of its state. */
+  settled = true,
+): { results: ReactNode; read: boolean } {
+  const openPr = useTaskPullRequestOpen(projectId);
+  const { answers, outputs, prs, unavailable, loading } = useResults(task);
   const [selected, setSelected] = useState<string>();
   const [runNotice, setRunNotice] = useState('');
   const openRun = async (sessionId: string) => {
@@ -399,9 +485,15 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
         'This run could not be opened. Try again when the chat dock is ready.',
       );
   };
-  return (
+  const read = unavailable || !loading;
+  if (
+    !unavailable &&
+    !pullRequests.length &&
+    !(answers.data?.length || outputs.data?.length || prs.data?.length)
+  )
+    return { results: loading ? undefined : null, read };
+  const results = (
     <section aria-label="Task results" className="task-room-results">
-      <h2>Ready to review</h2>
       {runNotice && <p role="alert">{runNotice}</p>}
       {unavailable && (
         <p role="alert">
@@ -422,26 +514,40 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
           </Button>
         </p>
       )}
-      {(answers.isLoading || outputs.isLoading || prs.isLoading) && (
-        <SkeletonList count={2} label="Loading results" />
-      )}
+      {loading && <SkeletonList count={2} label="Loading results" />}
       <ul aria-label="Kept results">
         {answers.data?.map((answer, index) =>
           answer.state === 'available' ? (
             <li key={answer.id}>
-              <span className="task-room-result-kind">Answer</span>
-              <Button
-                onClick={() =>
+              <span className="task-room-result-kind">Agent answer</span>
+              <span className="task-room-result-support">
+                {answer.support.state === 'available' ? (
+                  <>Linked claim · {answer.support.card.claim.status}</>
+                ) : answer.support.state === 'unassessed' ? (
+                  'No claim linked'
+                ) : (
+                  'Support unavailable'
+                )}
+              </span>
+              <DisclosureToggle
+                className="task-room-answer-preview"
+                expanded={selected === answer.id}
+                onToggle={() =>
                   setSelected(selected === answer.id ? undefined : answer.id)
                 }
               >
-                {answer.answer.content
-                  .split('\n')
-                  .find((line) => line.trim())
-                  ?.replace(/^#+\s*/, '')
-                  .slice(0, 120) || 'Kept answer'}
-              </Button>
-              <Button onClick={() => void openRun(answer.sessionId)}>
+                {answerPreview(answer.answer.content)}
+              </DisclosureToggle>
+              <InspectAnswerEvidence
+                projectId={task.projectId}
+                taskId={task.id}
+                referenceId={answer.id}
+              />
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={() => void openRun(answer.sessionId)}
+              >
                 Open full run
               </Button>
               {selected === answer.id && (
@@ -460,43 +566,101 @@ export function TaskRoomResults({ task }: { task: TaskRecord }) {
             taskId={task.id}
             taskCreatedAt={task.createdAt}
             output={output}
-            compact
           />
         ))}
-        {prs.data?.map((pr) => (
-          <li key={`${pr.provider}:${pr.host}:${pr.nativeId}`}>
-            <span className="task-room-result-kind">Pull request</span>
-            <strong>
-              {pr.repository.owner}/{pr.repository.name} #{pr.ref}
-            </strong>
-            <span>
-              {task.closeOnMerge
-                ? 'Closes Task when all kept PRs merge'
-                : 'Kept on this Task'}
-            </span>
-            <Button onClick={() => void openRun(pr.provenance.sessionId)}>
-              Open full run
-            </Button>
-          </li>
-        ))}
+        {[
+          ...(prs.data ?? []).map((pr) => ({
+            pr,
+            run: pr.provenance.sessionId,
+            fact: pullRequests.find((fact) => samePullRequest(fact, pr)),
+          })),
+          // Known to the Task's branch or chats, and kept by nobody.
+          ...pullRequests
+            .filter(
+              (fact) => !prs.data?.some((pr) => samePullRequest(fact, pr)),
+            )
+            .map((fact) => ({ pr: fact, run: undefined, fact })),
+        ].map(({ pr, run, fact }) => {
+          const said = fact && describeTaskPullRequest(fact);
+          return (
+            <li
+              key={JSON.stringify([
+                pr.host,
+                pr.repository.owner,
+                pr.repository.name,
+                pr.ref,
+              ])}
+            >
+              <span className="task-room-result-kind">
+                {pullRequestWording(pr).headingNoun}
+              </span>
+              <Button
+                variant="ghost"
+                tone="link"
+                title={`${pr.repository.owner}/${pr.repository.name}`}
+                onClick={() => openPr(pr, fact?.url)}
+              >
+                {pullRequestWording(pr).reference}
+                {fact?.status.state === 'current' && fact.status.title
+                  ? ` ${fact.status.title}`
+                  : ''}
+              </Button>
+              {said ? (
+                <TaskStateChip tone={said.tone}>{said.word}</TaskStateChip>
+              ) : (
+                !settled && (
+                  <span className="task-room-result-state" aria-hidden="true" />
+                )
+              )}
+              {run && task.closeOnMerge && (
+                <span className="task-room-result-note">
+                  Merging every kept {pullRequestWording(pr).noun} finishes the
+                  Task.
+                </span>
+              )}
+              {run && (
+                <Button
+                  variant="ghost"
+                  tone="link"
+                  onClick={() => void openRun(run)}
+                >
+                  Open full run
+                </Button>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {!unavailable &&
-        !answers.isLoading &&
-        !outputs.isLoading &&
-        !prs.isLoading &&
-        !(answers.data?.length || outputs.data?.length || prs.data?.length) && (
-          <Empty label="Nothing kept yet" />
-        )}
     </section>
   );
+  return { results, read };
+}
+
+/**
+ * The chat whose proposal made this Task, while Station has not recorded that
+ * the proposal's plan was saved with it.
+ */
+export function unconfirmedPlanChat(
+  graph: Pick<TaskGraph, 'links'>,
+): string | undefined {
+  return graph.links.find(
+    (link) =>
+      link.relationType === 'spawned_session' &&
+      link.targetType === 'session' &&
+      link.metadata?.shapingTurnId !== undefined &&
+      link.metadata.proposalBriefSaved !== true,
+  )?.targetId;
 }
 
 export function TaskRoomRail({
   task,
   onBrief,
+  planChatId,
 }: {
   task: TaskRecord;
   onBrief(): void;
+  /** From `unconfirmedPlanChat`: where a plan that was not saved still is. */
+  planChatId?: string;
 }) {
   const scope = useHostRequestAuthorityScope();
   const phone = useIsMobile();
@@ -506,18 +670,35 @@ export function TaskRoomRail({
   const cache = useQueryClient();
   const [editingChecklist, setEditingChecklist] = useState(false);
   const [checklistNotice, setChecklistNotice] = useState('');
+  /** The failures so far when the person first pressed Retry. */
+  const [retriedAt, setRetriedAt] = useState<number>();
   const current = document.data;
   const planDocument =
     current?.kind === 'snapshot' || current?.kind === 'delta'
       ? current
       : undefined;
-  const source = planDocument?.text || task.description || '';
+  // The last plan read stays in view while a later read fails.
+  const lastPlan = useRef<{ taskId: string; text: string }>(undefined);
+  if (planDocument)
+    lastPlan.current = { taskId: task.id, text: planDocument.text };
+  const shownPlan =
+    planDocument?.text ??
+    (lastPlan.current?.taskId === task.id ? lastPlan.current.text : undefined);
+  const source = shownPlan || task.description || '';
+  const unsavedPlanChat = planDocument?.text === '' ? planChatId : undefined;
+  // Refused, or answered as unavailable: either way nobody read the plan.
+  const unread =
+    document.isError || (current !== undefined && planDocument === undefined);
+  // Read again: the checklist on screen now says what was saved.
+  useEffect(() => {
+    if (!unread) setChecklistNotice('');
+  }, [unread]);
   const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
   const { goal, checklist, doneSection, lines, newline, section } =
     taskPlan(source);
 
   async function toggle(item: (typeof checklist)[number]) {
-    if (!scope?.isCurrent() || !planDocument?.text || editingChecklist) return;
+    if (!scope?.isCurrent() || !planDocument || editingChecklist) return;
     setEditingChecklist(true);
     setChecklistNotice('');
     try {
@@ -534,7 +715,7 @@ export function TaskRoomRail({
       if (!scope.isCurrent()) return;
       if (planned.kind === 'unchanged') return;
       if (planned.kind !== 'planned') {
-        setChecklistNotice('Station refused the checklist edit.');
+        setChecklistNotice("That change wasn't accepted.");
         return;
       }
       const fresh = await refetchAuthoritativeProjectTaskRoomDocument(
@@ -549,7 +730,7 @@ export function TaskRoomRail({
         fresh.revision !== planDocument.revision
       ) {
         setChecklistNotice(
-          'The plan changed. Check the latest checklist and try again.',
+          'The plan changed meanwhile. Check it and try again.',
         );
         return;
       }
@@ -560,11 +741,9 @@ export function TaskRoomRail({
       });
       if (!scope.isCurrent()) return;
       if (result.kind !== 'committed' && result.kind !== 'duplicate')
-        setChecklistNotice('Station could not save the checklist.');
+        setChecklistNotice("That change wasn't saved.");
     } catch {
-      setChecklistNotice(
-        "Couldn't confirm the checklist edit. Check the plan before trying again.",
-      );
+      setChecklistNotice("Couldn't confirm that change. Check the plan first.");
     } finally {
       try {
         if (scope.isCurrent())
@@ -575,75 +754,85 @@ export function TaskRoomRail({
           );
       } catch {
         setChecklistNotice(
-          "Couldn't refresh the checklist. Open the plan to check it.",
+          "Couldn't confirm that change. Check the plan first.",
         );
       } finally {
         setEditingChecklist(false);
       }
     }
   }
+  const done = checklist.filter((item) => item.done).length;
+  const ticks = checklist.filter((item) => item.done !== null).length;
   return (
-    <PageSection
-      className="task-room-rail-content"
-      bodyClassName="task-room-rail-content__body"
-      title="Goal"
-      actions={
-        <Button onClick={onBrief} size="sm">
-          Edit plan
-        </Button>
-      }
-    >
+    <div className="task-room-rail-content">
       <section>
+        <h2 className="sr-only">Goal</h2>
         {goal ? (
           <div className="task-room-goal">
-            <PlanMarkdown
-              loadingProjection={<SkeletonBlock label="Loading brief" />}
-            >
+            {/* Its own words while the renderer loads: a taller stand-in would
+                pull the checklist up when they replace it. */}
+            <PlanMarkdown loadingProjection={<p>{goal}</p>}>
               {goal}
             </PlanMarkdown>
           </div>
         ) : document.isLoading ? (
-          <SkeletonBlock label="Loading brief" />
-        ) : (
+          <SkeletonBlock count={1} label="Loading plan" />
+        ) : shownPlan === undefined ? null : (
           <p>Add the goal to the plan.</p>
         )}
       </section>
-      <section data-phone={phone || undefined}>
-        <h3>Done when</h3>
-        {checklistNotice && <p role="status">{checklistNotice}</p>}
-        {checklist.length ? (
-          <ul className="task-room-checklist">
-            {checklist.map((item) => (
-              <li key={item.index}>
-                {item.done === null ? (
-                  <PlanMarkdown>{item.text}</PlanMarkdown>
-                ) : (
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={item.done}
-                      disabled={
-                        !scope || !planDocument?.text || editingChecklist
-                      }
-                      aria-label={item.text}
-                      onChange={() => void toggle(item)}
-                    />
+      {(checklist.length > 0 ||
+        doneSection?.lines.some((line) => line.trim())) && (
+        <section data-phone={phone || undefined}>
+          <h3>
+            Done when
+            {ticks > 0 && (
+              <span>
+                {done} of {ticks}
+              </span>
+            )}
+          </h3>
+          {ticks > 0 && (
+            <div className="task-room-done" aria-hidden="true">
+              <span style={{ inlineSize: `${(100 * done) / ticks}%` }} />
+            </div>
+          )}
+          {checklist.length ? (
+            <ul className="task-room-checklist">
+              {checklist.map((item) => (
+                <li key={item.index}>
+                  {item.done === null ? (
                     <PlanMarkdown>{item.text}</PlanMarkdown>
-                  </label>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : doneSection?.lines.length ? (
-          <PlanMarkdown
-            loadingProjection={<SkeletonBlock label="Loading brief" />}
-          >
-            {doneSection.lines.join('\n')}
-          </PlanMarkdown>
-        ) : (
-          <p>Add a checklist in the plan.</p>
+                  ) : (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={item.done}
+                        disabled={!scope || !planDocument || editingChecklist}
+                        aria-label={item.text}
+                        onChange={() => void toggle(item)}
+                      />
+                      <PlanMarkdown>{item.text}</PlanMarkdown>
+                    </label>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <PlanMarkdown>{doneSection?.lines.join('\n') ?? ''}</PlanMarkdown>
+          )}
+        </section>
+      )}
+      <p className="task-room-plan-links">
+        <Button variant="ghost" tone="link" onClick={onBrief}>
+          Edit plan
+        </Button>
+        {shownPlan !== undefined && !unsavedPlanChat && !checklist.length && (
+          <Button variant="ghost" tone="link" onClick={onBrief}>
+            Add a checklist
+          </Button>
         )}
-      </section>
+      </p>
       {(['Decisions', 'Blockers'] as const).map((name) => {
         const text = section(name);
         return text ? (
@@ -653,6 +842,57 @@ export function TaskRoomRail({
           </section>
         ) : null;
       })}
-    </PageSection>
+      {/* Last, so it never changes how the sections above are laid out. */}
+      <AttachedNotice
+        place="over"
+        notice={
+          unread
+            ? {
+                tone: 'warning',
+                text: checklistNotice || "Couldn't load the plan.",
+                attempt: triesFrom(retriedAt, document.errorUpdateCount),
+                action: {
+                  label: 'Retry',
+                  pending: document.isFetching,
+                  onClick: () => {
+                    setRetriedAt((at) => at ?? document.errorUpdateCount);
+                    void document.refetch();
+                  },
+                },
+              }
+            : checklistNotice
+              ? {
+                  tone: 'warning',
+                  text: checklistNotice,
+                  action: {
+                    label: 'Open plan',
+                    onClick: () => {
+                      setChecklistNotice('');
+                      onBrief();
+                    },
+                  },
+                }
+              : unsavedPlanChat
+                ? {
+                    tone: 'warning',
+                    text: "The plan wasn't saved. Create it again from the chat.",
+                    action: {
+                      label: 'Open chat',
+                      onClick: async () => {
+                        if (
+                          !(await openChatsStore.openConversation(
+                            unsavedPlanChat,
+                          ))
+                        )
+                          setChecklistNotice(
+                            "Couldn't open the chat. Try again.",
+                          );
+                      },
+                    },
+                  }
+                : null
+        }
+      />
+    </div>
   );
 }

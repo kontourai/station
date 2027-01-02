@@ -1,0 +1,9 @@
+{
+  "revision": "7b2420401bf7f3158f81b8a9d71481aef502f2c1",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the capability list against StationCapabilityFlags.usageConnectionFilters, the SDK usage query and the local connection fields on UsageReceipt. The existing flag now has coverage for the SDK consumer. Engine and model connection IDs remain optional local attribution and are absent from peer transfers and exports. No public contract or privacy behavior changed.","inputs":["src-server/capabilities/__tests__/consumed-capability-flag-names.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the public handshake, GET /api/analytics/usage-rollup and UsageRollupService for both personal and hosted read authorities. The new capability probe uses two local receipts and checks that each engine or model connection filter selects the requested group and only the matching receipt. Both deployments already advertise this behavior. The read-marker probe uses the same authorities as before. No endpoint, visibility, storage or transfer change.","inputs":["src-server/capabilities/__tests__/consumed-capability-flags.test.ts"]}
+  ]
+}

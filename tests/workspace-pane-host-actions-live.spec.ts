@@ -242,7 +242,8 @@ test('retained plugin recovers through responsive UI and its host default Agent 
     testInfo.outputPath('recovery-review-390.png'),
     join(recoveryEvidenceRoot, 'recovery-review-390.png'),
   );
-  await review
+  // The action leads the panel's own row, beside the way to remove it.
+  await page
     .getByRole('button', { name: 'Recover plugin', exact: true })
     .click();
   const consent = page.getByRole('dialog', {

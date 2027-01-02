@@ -50,6 +50,10 @@ export class ProjectSharedTaskService {
       store: ProjectSharedTaskStore;
       withTaskReadFence?<T>(operation: () => T): Promise<T>;
       readTask(taskId: string): TaskRecord | null;
+      listSources?(): {
+        tasks: readonly TaskRecord[];
+        projects: readonly { id: string; slug: string }[];
+      };
       projectCandidates(
         identity: string,
       ): readonly { id: string; slug: string }[];
@@ -145,13 +149,38 @@ export class ProjectSharedTaskService {
   ): Promise<ProjectSharedTaskSummary[]> {
     await authority.requireProjectRead(scope);
     const admitted = this.deps.store.list(scope);
-    const visible: {
-      admission: ProjectSharedTaskAdmission;
-      summary: ProjectSharedTaskSummary;
-    }[] = [];
-    for (const admission of admitted) {
+    await authority.requireProjectRead(scope);
+    // Resolve Task and Project identities after the last async authority
+    // check. The runtime supplies one graph read for the entire list.
+    let byId: Map<string, TaskRecord> | undefined;
+    let projects: readonly { id: string; slug: string }[] | undefined;
+    if (this.deps.listSources && admitted.length) {
       try {
-        visible.push({ admission, summary: this.summary(admission) });
+        const sources = this.deps.listSources();
+        byId = new Map(sources.tasks.map((t) => [t.id, t]));
+        projects = sources.projects;
+      } catch {
+        throw new ProjectSharedTaskRefusal('unavailable');
+      }
+    }
+    const visible: ProjectSharedTaskSummary[] = [];
+    for (const admission of admitted) {
+      const current = this.deps.store.admission(admission.taskId);
+      if (
+        !current ||
+        current.shareId !== admission.shareId ||
+        !sameScope(current.scope, scope)
+      )
+        continue;
+      try {
+        const task =
+          byId && projects
+            ? this.checkTask(scope, byId.get(admission.taskId), (id) =>
+                projects.filter((p) => p.id === id || p.slug === id),
+              )
+            : this.task(scope, admission.taskId);
+        if (task.createdAt === admission.taskCreatedAt)
+          visible.push(this.summary(admission, task));
       } catch (error) {
         if (
           error instanceof ProjectSharedTaskRefusal &&
@@ -161,10 +190,7 @@ export class ProjectSharedTaskService {
         throw error;
       }
     }
-    await authority.requireProjectRead(scope);
-    return visible
-      .filter(({ admission }) => this.current(admission))
-      .map(({ summary }) => summary);
+    return visible;
   }
   /**
    * Publication state of one Task in `scope`.
@@ -283,8 +309,8 @@ export class ProjectSharedTaskService {
   }
   private summary(
     admission: ProjectSharedTaskAdmission,
+    task = this.assertCurrent(admission),
   ): ProjectSharedTaskSummary {
-    const task = this.assertCurrent(admission);
     return {
       version: PROJECT_SHARED_TASK_VERSION,
       project: structuredClone(admission.scope),
@@ -297,26 +323,6 @@ export class ProjectSharedTaskService {
       shareId: admission.shareId,
       sharedAt: admission.sharedAt,
     };
-  }
-  private current(admission: ProjectSharedTaskAdmission) {
-    try {
-      const stored = this.deps.store.admission(admission.taskId);
-      if (
-        !stored ||
-        stored.shareId !== admission.shareId ||
-        !sameScope(stored.scope, admission.scope)
-      )
-        return false;
-      this.assertCurrent(admission);
-      return true;
-    } catch (error) {
-      if (
-        error instanceof ProjectSharedTaskRefusal &&
-        error.code === 'not-found'
-      )
-        return false;
-      throw error;
-    }
   }
   private assertCurrent(admission: ProjectSharedTaskAdmission) {
     const task = this.task(admission.scope, admission.taskId);
@@ -331,8 +337,15 @@ export class ProjectSharedTaskService {
     } catch {
       throw new ProjectSharedTaskRefusal('unavailable');
     }
+    return this.checkTask(scope, task, (id) => this.deps.projectCandidates(id));
+  }
+  private checkTask(
+    scope: ProjectMembershipScope,
+    task: TaskRecord | null | undefined,
+    candidatesFor: (id: string) => readonly { id: string; slug: string }[],
+  ) {
     if (!task) throw new ProjectSharedTaskRefusal('not-found');
-    const candidates = this.deps.projectCandidates(task.projectId);
+    const candidates = candidatesFor(task.projectId);
     if (
       candidates.length !== 1 ||
       candidates[0]!.id !== scope.localProjectId ||

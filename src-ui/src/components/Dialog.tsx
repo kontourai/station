@@ -22,6 +22,7 @@ interface DialogProps
     | 'initialFocusRef'
     | 'initialFocusPolicy'
     | 'returnFocusTarget'
+    | 'waitingForDialog'
   > {
   /** @deprecated Use the title to name the dialog and subtitle for context. */
   eyebrow?: ReactNode;
