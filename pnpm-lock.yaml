@@ -211,13 +211,13 @@ importers:
         specifier: ^0.5.1
         version: link:packages/connect
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:packages/contracts
       '@kontourai/station-sdk':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:packages/sdk
       '@kontourai/station-shared':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:packages/shared
       '@kontourai/surface':
         specifier: 6.3.0
@@ -660,7 +660,7 @@ importers:
         specifier: 0.15.2
         version: 0.15.2(@ai-sdk/provider@3.0.19)(@anthropic-ai/sdk@0.122.0(zod@4.6.7))(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)
       '@kontourai/station-sdk':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../../packages/sdk
     devDependencies:
       '@tanstack/react-query':
@@ -712,10 +712,10 @@ importers:
   packages/basis-pane:
     dependencies:
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../contracts
       '@kontourai/station-sdk':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../sdk
       '@kontourai/surface':
         specifier: ^6.3.0
@@ -758,10 +758,10 @@ importers:
         specifier: ^0.3.0
         version: 0.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../contracts
       '@kontourai/station-sdk':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../sdk
       '@kontourai/ui':
         specifier: ^1.21.1
@@ -796,13 +796,13 @@ importers:
         specifier: ^0.5.1
         version: link:../connect
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../contracts
       '@kontourai/station-sdk':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../sdk
       '@kontourai/station-shared':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../shared
       '@modelcontextprotocol/server':
         specifier: ^2.6.0
@@ -826,10 +826,10 @@ importers:
   packages/connect:
     dependencies:
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../contracts
       '@kontourai/station-shared':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../shared
       jsqr:
         specifier: ^1.4.0
@@ -895,10 +895,10 @@ importers:
         specifier: 11.5.1
         version: 11.5.1(@ai-sdk/provider@3.0.19)(@kontourai/bearing@0.2.0(playwright@1.66.0))(openai@6.49.0(@aws-sdk/credential-provider-node@3.973.2)(@smithy/signature-v4@5.7.6)(ws@8.23.4)(zod@4.6.7))(playwright@1.66.0)(supports-color@7.2.0)(typescript@7.0.2)(zod@4.6.7)
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../contracts
       '@kontourai/station-shared':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../shared
       '@kontourai/surface':
         specifier: ^6.3.0
@@ -935,7 +935,7 @@ importers:
   packages/shared:
     dependencies:
       '@kontourai/station-contracts':
-        specifier: ^0.15.0
+        specifier: ^0.16.0
         version: link:../contracts
       '@kontourai/thread':
         specifier: 0.7.0

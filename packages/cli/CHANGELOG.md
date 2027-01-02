@@ -1,5 +1,273 @@
 # @kontourai/station-cli
 
+## 0.14.0
+
+### Minor Changes
+
+- d7275ca: Add the `rate_limited`, `forbidden`, `not_found` and `credential_unresolved` poll stream reasons. A new issue or pull request stream records `rate_limited` when GitHub's 403 or 429 said the request allowance was used up, with `retryAt` when GitHub gave a reset time (never more than an hour away). Any other 403 is `forbidden`. A 404 is `not_found`: the repository does not exist, or the credential cannot see it. `unauthorized` now means only that GitHub refused the credential; `credential_unresolved` means the source's credential binding could not be resolved, so no request was sent. The workflow-run stream records `not_found` and `credential_unresolved` too. These reasons widen `AUTOMATION_POLL_STREAM_REASONS` and `AutomationPollStreamReason`, so a consumer with an exhaustive record over that list must add them.
+
+  Add `GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS`, `isOutsideGitHubAuthor`, `admitsOutsideGitHubAuthors`, `sourceGrantsRuleAction` (whether a source's grants allow a rule's action now) and `armedAutomationPollStreams` (which streams of a source the poller looks at). A rule proposal's description gains `outsideAuthors`: who outside the repository can start the rule, in words.
+
+  A chat an automation rule started is held. The rule's runtime records the start on the Session before the Agent starts, and the hold reads that record through the conversation, so a later Session of the same chat is held too. A chat the held chat's Agent delegated to is held with it and counts as its own. A person who starts the rule's Task starts an ordinary chat. For a held chat, the server refuses each of these with 403:
+
+  - a fork, a side chat, and an edit and resend;
+  - a new Task shaped from it, and a reference to it on another Task;
+  - a share link for its answers;
+  - continuing it on another Station.
+
+  **New chat from this message** and **Save to Project** are withheld only in the app: the first sends nothing that names the chat, and the server refuses the link Save to Project would make back to it. The fork route answers `conversation_fork_automation_held`, added to `CONVERSATION_FORK_REFUSAL_CODES`. That widens the record for an exhaustive consumer. The Task, share and handoff routes answer `automation_chat_held` (`AUTOMATION_CHAT_HELD_CODE`) with `AUTOMATION_CHAT_HELD_MESSAGE`.
+
+  Another chat's Agent can't read a held chat or send it work. Reading its transcript, messages, events, digest, a turn's basis, the Task basis, its delegated task or that task's events, or a message found in search; waiting on it; reading an answer to assess, or writing an assessment or narrative of its turns; and sending it work or a thread command (a steer, an interrupt, a stop, an approval) answer 403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_READ_MESSAGE`, decided after the caller's own read. Searches, knowledge search included, leave the held chat's rows out, its knowledge records read as absent, monitoring leaves out its rows, a coordinator's wake names it without its title, and another Session's Task brief keeps the held chat's line and state but not its last request or outcome. A request a paired Station forwarded is refused the same way, and an outside Agent's search, active work and Project activity leave the held chat out. The held chat's own Agent, its delegates and a person in the app are not refused.
+
+  A held chat's own Agent, and its delegates' Agents, can't send work into, start, interrupt or rename a conversation other than their own chat and its delegates, here or on another Station: those answer 403 `automation_chat_held` with `AUTOMATION_CHAT_HELD_SEND_MESSAGE`. Deleting another conversation, or writing an assessment or narrative of another chat's turn, answers 403 with the new `AUTOMATION_CHAT_HELD_CHANGE_MESSAGE`. They also can't add, edit, enable or run a scheduled job whose runs would land outside their chat, or request an independent review: those answer 403 with the new `AUTOMATION_CHAT_HELD_START_MESSAGE`. It may still write its own Task's summary, records and thread replies, Project memory and the library, and send notifications. Not held: chat titles and state in lists, the session inventory, the person's own export and whole-home transfer.
+
+  Add `AutomationChatHold` and `GET /api/orchestration/sessions/:threadId/automation-hold`, read with `readSessionAutomationHold`. It returns `{ held }`. Add `AUTOMATION_CHAT_HELD_REASON`, the one sentence the app shows beside the **Automation chat** chip and as the reason a refused action shows as unavailable, and `isTaskSessionIdShape`, which says whether a Session id has the shape of a Task's dispatched Session.
+
+  Add the `reset-stream` operator operation: `POST /automations/sources/:id/streams/:stream/reset`, `resetAutomationPollStream`, `useResetAutomationPollStream` and `station automation stream-reset`. It starts a stopped new item stream again from now, and items opened while it was stopped never start runs.
+- 53f5679: An automation rule can run in steps and wait for a person between them
+  (the `automation-steps` Feature Preview, off by default). A rule in steps
+  needs an Agent that runs on Station's own engine with a model from an Ollama
+  or Amazon Bedrock provider. Its run answers in text and cannot use tools: it
+  can draft, summarise and ask, and cannot change files or run commands. The
+  Agent's instructions and model reach the model; its tools, skills, memory
+  and workspace access do not. A rule whose Agent does not qualify is refused
+  when it is written (400 `automation_step_engine_unsupported`) and when a run
+  starts (`step_engine_unsupported`). A run stays on the provider it started
+  on (`AutomationActionIntent.stepEngine`, `AutomationStepEngine`): a provider
+  edited, turned off or removed while it waits ends the run. A stepped rule
+  states no `approvalMode` (400 `automation_step_approval_mode_stated`).
+
+  A `dispatch-task` action gains optional `steps` (`AutomationStep`,
+  `AutomationStepChoice`); `AutomationActionIntent.state` adds `waiting`, with
+  `stepIndex`, `wait` (`AutomationStepWait`, whose opaque `id` names the
+  question in every answer), `stepAnswers`, a write-once `firstTurnId` and
+  `slotReleasedAt` (set when a stepped run with an unknown outcome stops
+  holding an execution slot); a Task read's `automation` gains `steps`
+  (`AutomationTaskStepsProjection`) with the open question, its `waitId` and
+  every recorded answer. `AUTOMATION_OPERATOR_SURFACE` adds `answer-step`
+  (`POST /automations/runs/:target/answer` with `{ waitId, choiceId }`), which
+  only the operator in person may call; `AUTOMATION_REVOCATION_CAUSES` adds
+  `steps-preview-disabled`; `AUTOMATION_SUPPRESSION_REASONS` and
+  `AutomationStartFailure` add `step-wait-limit`;
+  `AUTOMATION_EXECUTION_LIMITS` adds the step limits and the caps on open
+  stepped runs (`maxWaitingRunsPerRule`, `maxWaitingRuns`). Task memory marks
+  a question an automation run wrote (`TaskMemoryRecord.automation`,
+  `TaskRecordAutomationMark`): an ordinary write to a marked question is
+  refused with the new `automation-question` refusal, and no other question is
+  affected. The SDK adds `answerAutomationStep` and `useAnswerAutomationStep`,
+  and the CLI adds `station automation answer-step <run-id> <wait-id>
+  <choice-id>`. A rule without `steps` is unchanged.
+
+  A proposed rule's description keeps Station's sentences about steps apart
+  (`AutomationProposalDescription.opensSteps` and `authoritySteps`), so a
+  surface shows them only while the preview is on; with it off the server
+  leaves them out.
+
+  The automation tick now picks up the oldest pending run of every rule before
+  any rule's second, with the preview on or off. Before, pending runs were
+  read oldest first across all rules, so one rule's backlog could delay
+  another rule's run.
+
+  An automation action's turn limit (`budget.maxTurns`) is now enforced
+  whether or not its turns report token usage. Before, an engine that reported
+  no token totals had no turn limit at all, with or without steps.
+- ef68cdf: Find chats across Sessions and inspect their activity, lineage and execution history through the paired Station MCP server. Control clients can manage chats, delegate work, fork a discussion and send selected results back to its parent. Existing conversation and Session tools remain available.
+- 3210d12: Compare blocked Tasks by recorded wait time and by the number of readable
+  chats waiting on linked changes. Use the same Project observation with
+  `station plugin review --check-host --compare=private` or `--compare=room`.
+
+  Remove the Orbit starter picker and the contracts exports
+  `STANDING_AGENT_STARTERS`, `StandingAgentStarter` and `standingAgentStarterDraft`.
+  Use `standingAgentDraft(intent, agentSlug)` for an editable local draft.
+  Existing Orbit chats, instructions and routines stay in place.
+- 5ec16e1: Serve Station conversations over local stdio MCP with a paired device, read-only access by default and optional turn controls. Requires the Station in other apps preview.
+- 5f1aea4: Station now protects your data after an update that did not finish. If your earlier data could not be put back, Station stays closed and asks which data to use, in the desktop app or with `station service recover`. The copy you do not choose is kept until you delete it. The first update to this release still uses the installed version's restore. This protection has not been proven on Windows with a complete failed update yet.
+- 9413469: `station projects delete` now lists what is gone for good, what stays and what
+  stops, and asks before it deletes. Scripts must add `--yes`: without a terminal
+  and without `--yes`, the command refuses and changes nothing.
+
+  Delete's shapes and texts moved from
+  `@kontourai/station-contracts/project-lifecycle` to
+  `@kontourai/station-contracts/project-deletion`. `ProjectDeletionPreview` counts everything stored with a Project and names what
+  stays. A count that could not be read is now `null` instead of 0, so handle
+  `null` in every count. `describeProjectDeletion` turns the preview into the
+  lines the app and the command line show, and `projectDeletionRefusal` takes the
+  preview and says why Delete is refused. `DELETE /api/projects/:slug` answers
+  `{ cleaned }`: `false` while some of the data still has to be cleared.
+- affcb35: Add `station tasks set-status <taskId> <status>`, which changes a Task's
+  status the way the Tasks board's status button does
+  (`PATCH /api/tasks/:taskId/status`); `station tasks set-status <taskId> done`
+  marks a started Task done. `station conversation settle` now settles any
+  conversation you can read, including one that no longer opens, and is refused
+  with `conversation_needs_you` while the conversation waits on your answer or
+  approval.
+- a1337c1: Search multiple registered sources by text or combine current text with indexed matches. Copy one selected external item into a local folder with `station knowledge snapshot`. The private review queue can indicate when an approved routine is eligible for skill export.
+- 137b2d6: Run `station service` in a terminal on the host to connect a device, review access requests and manage updates for an installed Station. Use `station open --manage` to open the Station page directly in a browser.
+- 9a46bcc: Add the milestone feed (#5868), behind the `milestone-feed` Feature Preview. `station milestones --project=<slug> [--follow] [--interval] [--after] [--limit] [--json]` lets the Station's operator learn which of their own chats ended a turn or need a person. It is a read you repeat: Station answers each read at once from its event record and holds nothing open, and `--follow` asks again after a pause. `@kontourai/station-sdk/client` adds `listMilestones` and `followMilestones` (an async iterator over it, with an interval from 1000 to 3,600,000 ms and a 30 s deadline on every read); `@kontourai/station-contracts/milestone-feed` adds the `Milestone` row (a kind, a Session and a time; no text, no conversation, no turn id), the page shape, limits and parsers. A turn is one row, even when a Stop is followed by the engine's own cancelled completion. Only the operator reads it, on a self-hosted Station; any other credential is refused. It covers the events still in Station's live record; a chat attached from outside Station is not in it yet, and pull request feedback is not in it. A read of the whole record is bounded: a turn that ends a second time more than 200 of its own events after the first would show as a second row. `followMilestones` asks again only after a network failure, `408`, `429` or `5xx` that is not an authority answer, and ends on everything else.
+- 635df8a: Approving a new device leaves **Run commands** and **Skip approval prompts** off
+  unless somebody ticks them, names them with `--scope`, or put them in the
+  pairing code. An older app that approves without naming permissions leaves them
+  out too. Your own device that may open a terminal can do both either way, and
+  the approval says so.
+- dcc0da7: A new Project with the name of a deleted one starts empty. While something of the
+  old one is still there, the new one gets another short name, such as `pier-2`.
+
+  `POST /api/projects` accepts `slugFromName`, and refuses a chosen `slug` that is
+  still used with `{ takenSlug, suggestedSlug }`. A setup bundle brings a deleted
+  Project back with what it left only when asked to: `takeBack`, or `--take-back`
+  on the command line.
+
+  A document uploaded to a Project that was deleted meanwhile is refused with
+  `404` and nothing of it is kept. The page of a deleted Project says so and leads
+  home.
+
+  The question before Delete names a repository only when there is one, and says
+  when copies kept after a failed update can still contain the Project.
+- 0d9cd00: One data folder, one running Station. A second start says that Station is
+  already running with this data, how to open it and how to start another one with
+  its own folder; that one takes free ports by itself. A second container waits
+  and goes on when the first one ends. A lock file that was left behind no longer
+  stops Station. `--allow-shared-home` and the supervisor's `--break-lock` are
+  gone.
+- 125d4f7: `station registry install <id>` now previews the registry entry, prints what
+  it requires and contributes, and installs only after an approval (`--yes`, or
+  an interactive yes), carrying the operator's decision bound to the previewed
+  content digest and permission revisions. Entries that contribute code no longer
+  fail for lack of a decision.
+- aca28ff: Preview and copy selected no-code review parts with their attribution. Restore a reviewed local copy through managed plugin installation with Portable setup bundles enabled.
+- 08b23de: Inspect an Agent Plugin review and preview Project-specific Skill, ordering, view and routine choices with `station plugin review`. Inspection leaves the package and Station unchanged.
+- de78c99: Station makes a new Project's folder where people find it, in `~/Station`, or
+  where they say. Automations with Codex, and agents that hand work on to Codex by
+  themselves, can now run in a Project whose folder Station made. Creating a Project and cloning a repository take
+  `parentDirectory`, a clone takes `projectName`, and `NewProjectFolder` says
+  beforehand where the folder goes. In a container the folders stay on the data
+  volume.
+
+  `station home backup` holds Station's own data only. It now ends with the Projects
+  whose files lie elsewhere, so that you can back up those folders as well.
+
+### Patch Changes
+
+- 0b28f63: Use the selected Station credential when listing retained plugin backups with
+  `station plugin recovery-backups`.
+- e9e942d: Listing or removing peers, resetting an environment, or rotating a credential
+  before the first start no longer leaves an incomplete Station folder. A peer
+  added before the first start remains available when Station starts.
+- ef18cbc: Compare a local review with an upstream revision using `station plugin share --base=original --upstream=incoming`. The CLI now reads the original review directory without treating it as a Station home.
+
+  The restore preview explains when to wait for running turns. Updated Stations refuse review changes that would interrupt those turns.
+- 635df8a: Going back after a failed update no longer resets separate copies of a cloned
+  Project. Work in them stays as you left it.
+- b07750c: An update to a version that crashes at every start goes back after the third
+  time, in seconds instead of five minutes, and keeps what its last start came
+  to.
+- 0d9cd00: On Linux, a chat that runs in the sandbox also starts when your home folder
+  holds more than 1,000 entries. Folders and links always stay readable, then
+  single files, those starting with a dot first. The rest can't be read in that
+  chat.
+- f59afbc: Station keeps its data folder to your account. It makes a new one private and
+  checks an older one at each start. If it can't, it tells you what to do. On a
+  drive that can't keep files private, it asks you to choose another folder.
+- 4e260cb: `station delegate targets` marks an Agent whose engine has not answered yet with "…"
+  and "still being checked" or "no answer yet", instead of ✗: it may be chosen.
+- 5dcf060: Read authorized, externally attached chats over MCP when no Station agent is assigned. Report partial lineage when fork metadata is unavailable.
+- 13f33ec: After an update from an earlier version that was closed at the wrong moment, the desktop app goes on by itself after about a minute instead of five. The app and the `station` command now also look right before they save the list of Stations whether it is still theirs to write. If not, they begin again, so nobody's saved Station is lost.
+- b07750c: `station service recover --use=earlier` ends an update that still runs and goes
+  back to the data from before it. An update that keeps moving on goes back after
+  four hours in all. The command refuses
+  when the service you name isn't the one whose update it would end.
+- 0d9cd00: The form for a new automation holds still while Station answers: nothing jumps under your finger, and the buttons at its foot stay where they are.
+- b07750c: A Station that no longer reacts is stopped in about half a minute instead of a
+  whole one, and the terminal says what is happening. One that is only busy is
+  asked a second time and still gets the time it needs to finish its work.
+  While an update waits for it, the update's record says so too.
+- 13f33ec: Station repairs itself when its very first start was cut off by an earlier version and it has refused every start since then. It does so only when no saved Station can have been lost.
+- da83828: Work that a restart cut off stays under Needs you until its chat is continued,
+  written in or marked done, also after an orderly restart. Opening the chat is not
+  enough. The Inbox, Home, the chat, the alert on a phone and `station sessions wait` say
+  in the same words whether Station restarted or the agent stopped, before you answered
+  or while the work was running. Adds `isRecordedInterruption`,
+  `canMarkAttentionItemDone`, `NeedsInputAttentionItem.interrupted`,
+  `INTERRUPTION_SENTENCES`, `OrchestrationSessionSummary.interruptedWork` and
+  `interruptedTurn.work` in the wait's answer.
+- 555eef3: `station service install` works again on Ubuntu 24.04 and newer, and
+  `station service uninstall` no longer reports a failure there after it has
+  removed the service.
+- b1872a9: Keep browser management links on the local Station when another server is selected. Cancel a scheduled service restart even if the release feed is unavailable.
+- 75a81e9: Return invited members to their Station account after OpenID Connect sign-in through the built-in web server.
+- f59afbc: `station doctor` says how many older chats were started on devices Station no
+  longer knows. Those chats are kept and stay hidden.
+- c518c1d: Station opens without waiting for the engines on the computer. A chosen engine
+  stays chosen, and on a first start Station finds one right after it has opened.
+- 885be9b: Keep a Project room writable while a paired Station catches up. Review the destination before moving the room, and follow a confirmed move from a signed-in device. The transfer API also supports separately approved Task activation.
+
+  Paired chat handoffs can include a reviewed patch as context. Checkpoint commands now recognize Session IDs containing colons.
+- 154008c: Updating or removing a plugin made its agents forget earlier messages in their chats.
+  The chats themselves stayed. To give an agent such a chat back, choose
+  **Fork from here…** in the menu of its last answer.
+- 13f33ec: The open desktop app no longer takes the lock of the saved Stations every five seconds just to read the list. On Windows that started a new PowerShell process each time. On the Mac and on Linux it wrote and removed a file each time.
+- 1cd2ba3: After an update, a page you have already reloaded no longer asks you to reload it again.
+- 0f2b43b: You can rename a chat an engine runs, from the chat header or Chat history. The name shows everywhere the chat's title does and stays through later turns. Clear it to go back to the automatic title.
+- f59afbc: Station keeps its daily server log to your account. When it can't, it keeps no
+  log and says so in Developer, Logs.
+- 125d4f7: `station service status` builds the reinstall command for a service that runs
+  a source checkout or an archive copy from that copy's own launcher instead of
+  the `station` on PATH, and gives no command, with a reason, for a unit it does
+  not recognize. When a stale manifest's unit home has no readable manifest, the
+  start, stop and uninstall refusal names the installed unit's ports, host and
+  allowed origins a reinstall from this home would not keep.
+- 04d552f: `station sessions wait` carries the wait route's `waitingOnPerson` when a
+  running Session is blocked on an unanswered approval or question, names
+  those requests on stderr, and keeps its exit codes. The SDK's
+  `SessionWaitAnswer` types the field.
+- b4870d6: `station config set --offline` and `station registry <url>` before the first
+  start no longer stop Station from starting.
+- 3850193: An agent always works with the current skills. Before, one that was saved while
+  Station was reading the skills again could lose a skill, and a changed skill
+  reached an agent only after a restart or after saving the agent.
+- b07750c: Station starts on a slow computer too: a start that ran out of time gets twice
+  as long at the next try, up to 15 minutes. `station start` says after ten
+  seconds that Station is still starting, and Ctrl+C stops what it started.
+- 13f33ec: Station starts again after it was ended while saving its list of Stations. It now puts the list, its marker and its lock in place whole, so an update, a shutdown or a crash at the wrong moment no longer leaves an empty file that the next start refuses. This holds for the desktop app and the `station` command, and each also clears what the other left. If another start is still finishing, the app now says so and tries again by itself.
+- 1cd2ba3: When the connection fails while Station opens, one sentence says so and Station opens by itself once it is back; it no longer needs a reload. A lost file never takes a message box or its text away. After an update, an open page says that Station was updated.
+- 1cd2ba3: Station opens much faster the first time, above all on a phone with a weak connection: what every page needs now comes in a few files instead of about two hundred.
+- 0d9cd00: A Station that is starting says so and opens by itself, instead of showing
+  "Reconnecting". A start with much to restore is no longer ended while it moves
+  on. One that stands still is ended, and the page, `station doctor` and
+  `station service status` name the step. Commands that need a Station's identity
+  wait for one that is starting.
+- 6677d25: Station runs more smoothly on a computer without git. On a Mac without Apple's
+  developer tools it no longer makes macOS ask to install them; `station doctor`
+  says what works without git and no longer fails an installed Station over it;
+  and a terminal opens in the first shell the computer has, or says that there is
+  none.
+- 2c47f7d: A reply that was stopped partway ends with *Canceled*, or a short reason when something else stopped it, instead of the engine's raw word. `station` chat reports it in the same words. `@kontourai/station-shared/runtime-event-projection` exports `stoppedTurnReason` and `TURN_CANCELED_LABEL`.
+- 13f33ec: With Nearby discovery and Dynamic HTTPS routes on, Station no longer starts the `tailscale` program twice every five seconds. Once its address stays the same it asks once a minute, and at once after Station itself changed the Tailscale Serve mapping.
+- b07750c: An update of a Station service now brings its own update launcher, which runs
+  from the service's next start. When it does not work, the one before takes over
+  by itself. Before, only `station service install` replaced it.
+- b07750c: The record of an update keeps when it started, when the data was copied and
+  when the new version was started, and after a way back whether the data from
+  before is in place again. While a new version is on trial, the page server's
+  readiness answer names the update and its step.
+- b07750c: Work that takes longer than 30 seconds, such as cloning a repository, is no longer
+  reported as unavailable while Station is still doing it. The page's web server asks
+  Station whether it is there and waits on, for ten minutes at most.
+- 13f33ec: On Windows the desktop app ends a cancelled request at once, also when the other Station is frozen or the network is gone. Before, such a request could keep its place until its time limit, and a live stream without one until the app was closed.
+- de78c99: Windows can create session groups and show pictures from a Project. Group
+  commands now explain when a session result still needs to be saved.
+- b07750c: When Station can't use its log file on Windows because the file belongs to
+  another account or to the Administrators, it names the file and says what helps.
+- 635df8a: The Station app can use its private connection on Windows. With the preview "Private connection for the Station app" on, the app found its own Station unreachable there, because the file that names the port was not marked as this user's alone. If starting that connection fails on Windows, Station now waits five minutes before it tries again, instead of standing still at every check.
+- 13f33ec: On Windows the browser preview says "refused" when nothing listens on a port. Before it said "unreachable", because Windows takes about two seconds to refuse. The window no longer stands still during the check.
+- 0d9cd00: `station service install` works in an ordinary Windows terminal. Station now
+  starts when you sign in, not when anybody does, so Windows no longer asks for
+  an administrator. The service also works in the home of somebody with an
+  accent in their name; Station did not recognize it as its own there.
+- 0d9cd00: Stopping a terminal on Windows in the moment its command ends by itself no
+  longer fails with "The command or a process it started could not be confirmed
+  ended".
+
 ## 0.13.0
 
 ### Minor Changes
