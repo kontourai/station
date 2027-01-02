@@ -1149,10 +1149,9 @@ that stops fitting the repo fails a gate rather than its contributors.
 
 ## Landing a pull request
 
-`main` is governed by the **main requires green checks** ruleset, which
-includes a merge queue. The ruleset is the authority for required checks,
-batching, and merge method; read it rather than copying its values into
-prose that drifts:
+Station lands pull requests directly on `main` with auto-merge. There is no
+merge queue. The **main requires green checks** ruleset controls required
+checks and available merge methods. To inspect the live rules, run the following command.
 
 ```bash
 gh api repos/kontourai/station/rules/branches/main
@@ -1173,20 +1172,20 @@ gh api repos/kontourai/station/rules/branches/main
   the slim Linux inner loop passes and both Windows and iOS either succeed
   or explicitly confirm no Windows-specific / native inputs changed. In
   every-push mode, let the ready checks appear before arming.
-  The merge queue and coalesced `main` pushes run the Windows floor, and the
+  Coalesced `main` pushes run the Windows floor and the
   iOS build when native inputs changed; the Gallery capture runs on armed or
   `full-checks` ready PRs only. Pre-landing Windows and iOS builds cover
   Windows-specific and native inputs only (unless `full-checks` is set);
   ordinary changes get their post-merge Windows and iOS verification on the
   coalesced `main` push, and a red one opens a `Main pipeline red` tracker.
-- **`Landing proof` is the evidence for landing without the merge queue.**
+- **Check the required `Landing proof` status.**
   The trusted publisher sets this status next to `Source verification policy`.
   It turns green only when one run on the exact head ran the slim PR inner
   loop (and any outer-loop checks that were triggered, such as under
   `full-checks`), and Windows and iOS either passed or confirmed no
-  platform-specific inputs changed on that head. GitHub counts a skipped
-  required check as passed, so the ruleset must require this name before the
-  queue goes.
+  platform-specific inputs changed on that head. A skipped job can satisfy
+  a GitHub check by itself, so check both statuses even when individual
+  jobs appear green.
   See [landing without the merge queue](testing.md#landing-without-the-merge-queue).
 - **A fork's change lands through a reviewed maintainer branch.** A fork's own
   run cannot produce the landing proof. After reviewing the exact fork commit,
@@ -1195,57 +1194,40 @@ gh api repos/kontourai/station/rules/branches/main
   commits and their authors stay as they are; add a `Co-authored-by` line if
   the maintainer has to change something. All checks run there. Nothing copies
   fork code automatically, and no secret reaches it before the review.
-- **Check the two common queue failures before arming.** For changes that
+- **Check startup cost and conflicts before arming.** For changes that
   can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
   the current head. For overlapping work, fetch main and run
   `git merge-tree --write-tree --name-only origin/main HEAD` from a clean
   worktree. A conflict needs a merge of main and focused verification of
   the resolution. Do not refresh a clean branch just because main moved.
   Coordinate edits to the same UI components and review-ledger records.
-- **After a removal**, read the timeline reason and the failed candidate's
-  job annotations. A group can contain earlier PRs. Attribute the first
-  failing check to the composed diff before changing your branch. A stopped
-  shard, missing receipt or failed aggregate can be a consequence. For a
-  conflict, check the current main again before resolving it. For a failed
-  test, reproduce the named case with the relevant changes together.
-  Do not re-arm an unchanged failing candidate on speculation.
+- **If a check fails**, inspect the first failure on that head and compare
+  it with the base. A stopped shard, missing receipt or failed aggregate
+  can be a consequence. Reproduce the named case before changing code.
 - **Move CI back to GitHub if a paid provider's runners fail.** Set one
   repository variable; see [choosing who runs CI](private-runner-partition.md#choosing-who-runs-ci).
-- **Repair main when the queue cannot.** Merges go through the queue for
-  everyone, admins included. If main is broken in a way no queued PR can pass, an
-  owner can add the admin role to the bypass list of the `main requires green
-  checks` ruleset, merge the repair after running its checks, then remove the
-  bypass at once.
-- **Check the iOS attempts before requeuing.** A merge group can ask
-  GitHub for a Mac up to three times within the same run. It asks again
-  only if the previous job was cancelled without a runner or any steps.
-  A build that starts gets one attempt. Three missed allocations fail
-  `build-ios-verification` and leave the PR out of the queue.
-- **For older workflow runs**, when GitHub removes a PR
-  because the required `build-ios-verification` job could not acquire a hosted
-  macOS runner, landing automation can return the same human-enqueued head to
-  the queue. It checks the job record and GitHub's acquisition annotation.
-  An actual failure in another check blocks retry. A required check that is still
-  running, that GitHub has not created yet, or that was cancelled at or after the
-  removal can run on the next candidate.
-  App-armed (`station-autoland`) PRs receive no automatic iOS retries.
-  The dequeue report records each automatic attempt, up to two per head.
-  Convert the PR to draft to opt out. If another candidate is still classifying
-  its iOS changes, automation checks again after 30, 60 and 90 seconds.
-  The two eligibility checks share this three-minute limit. If the other
-  iOS build is still active, its classification is unresolved, or the app already
-  has a queue entry, the retry waits for up to
-  [two hours](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow).
-  Read the report before requeuing manually.
+- **Inspect the iOS attempts.** A run can request up to three Macs.
+  A replacement counts only after Linux confirms that the previous job
+  was cancelled without a runner or steps. A build that starts gets one
+  attempt. Check the [iOS verdict](mobile-release.md#pre-release-ci-verification-unsigned-debug-only--not-this-docs-flow)
+  before treating a cancelled job as a failed build.
 - **Push once per fix round.** Every push restarts the PR's checks and
   cancels the run in progress. On 2026-11-16 one branch pushed 8 heads a
   median of about 9 minutes apart: a newer push cancelled all eight of its
   `PR: CI` runs, and the branch's workflows used 607 runner-minutes in
   total.
-- **Arm auto-merge; do not merge by hand.**
-  `gh pr merge <n> --repo kontourai/station --auto`. Auto-merge is opt-in per
-  PR: a green PR that nobody armed sits forever, which is the usual reason a
-  ready PR has not landed.
+- **Arm your PR after the final push.** Choose a merge commit explicitly.
+  Without a queue, `gh` needs a merge method in non-interactive use.
+  Run the second command once to confirm the result.
+
+  ```bash
+  gh pr merge <n> --repo kontourai/station --auto --merge
+  gh pr view <n> --repo kontourai/station --json state,autoMergeRequest
+  ```
+
+  An `OPEN` PR with a non-null `autoMergeRequest` is armed. If the request
+  is null on an open PR, check the command output, permissions and PR state.
+  A PR that already met all requirements may show `MERGED` immediately.
 - **With `STATION_PR_HEAVY_CHECKS=when-armed`, arming starts the heavy
   checks.** An unarmed push without `full-checks` is zero-compute (only
   lightweight PR admission, PR title policy, and Secret Scan run), and
@@ -1257,36 +1239,12 @@ gh api repos/kontourai/station/rules/branches/main
   Retrying only failed jobs repeats the earlier CI admission decision.
   Unset or `every-push` (the default), every push runs the PR inner loop. See
   [heavy checks when armed](testing.md#heavy-checks-when-armed).
-- **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
-  the strategy, and `gh pr merge --squash` is refused with `The merge strategy
-  for main is set by the merge queue`. The `pull_request` rule's
-  `allowed_merge_methods` list does not grant permission to pass a flag.
-- **Read the queue, not the exit text.** A refused method flag prints a `!`
-  line that looks like a failure while the PR is queued anyway, and a second
-  attempt then reports `already queued to merge`. `autoMergeRequest` is `null`
-  for an entry already in the queue. The merge queue has no REST endpoint, so
-  confirm once with this GraphQL query:
-
-  ```bash
-  gh api graphql -f query='{ repository(owner:"kontourai", name:"station") {
-    mergeQueue { entries(first:20) { nodes {
-      position state pullRequest { number } } } } } }'
-  ```
-
-  Never poll the queue; a red or conflicted dequeue shows only on the PR
-  itself. A red entry is removed and the entries behind it rebuild.
 - **Check source-size messages in the Windows portable floor.** The static
   ratchets step reports growth for the merged candidate. See the
   [source size ratchet](testing.md#source-size-ratchet) for rollout and fixes.
-- **Done means `MERGED`.** Arming and queueing are not completion: work that
-  opens a pull request is done only when that PR's state reads `MERGED`
-  (`gh pr view <n> --repo kontourai/station --json state`). Watch it with the
-  host's pull-request tooling, such as a PR subscription or notification,
-  rather than a polling loop over the PR or the queue. A host without PR
-  tooling reports the PR as armed, with its link, and stops there instead of
-  reporting done. If it is dequeued,
-  conflicted, or otherwise cannot merge, report exactly what blocks it instead
-  of reporting done.
+- **Done means `MERGED`.** Use the host's pull-request notifications to
+  follow the PR. Avoid polling. If you cannot watch it, report the link,
+  arming state and any outstanding checks or conflicts.
 - **Branches need not be up to date** (`strict_required_status_checks_policy`
   is `false`), but two independently green PRs can still break `main` in
   combination. `.github/workflows/main-health.yml` files a P1 when that
@@ -1439,30 +1397,28 @@ because a job log shows an annotation's message but not its file or title. Local
 [testing guide](testing.md#what-counts-as-tested) for evidence interpretation.
 Ordinary pull requests use focused local evidence, normal push hooks, and required hosted checks.
 Follow the [local feedback rule](testing.md#what-counts-as-tested).
-GitHub's merge queue verifies the synthesized latest-main candidate.
+Coalesced pushes to `main` check the result of combining changes after landing.
 Do not run `npm run full:regression`
 locally merely because `main` moved.
 
 ### Cold Home first paint
 
-For a same-repository UI build change carrying `full-checks` (or in the merge
-queue and on coalesced `push: main`), check the **UI entry bundle delta
-(report only)** summary in `PR: CI`. It also runs the cold Home probe on
+For a same-repository UI build change carrying `full-checks`, check the
+**UI entry bundle delta (report only)** summary in `PR: CI`. It also runs the cold Home probe on
 two builds, the PR's head and its merge base with `main`. Both are fixed
 commits, so the answer stays true while `main` moves. Growth that only the
-combination with other landings causes shows in the merge queue and on
+combination with other landings causes shows on
 [main](testing.md#landing-without-the-merge-queue). Look for the
 request and normalized byte deltas, including growth outside the entry chunk.
 For a failure, inspect the per-asset changes in the log. Defer unnecessary
 startup imports or use the approval path below for intentional growth.
 The entry bundle report stays advisory. A confirmed cold Home regression
 fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
-A missing or failed measurement gives no evidence: the queue decides, and
-`Landing proof` stays pending. Leave headroom on both budgets where possible. Chunk boundaries
-and compressed sizes can shift as other work lands or joins the group.
+For a required measurement, missing evidence leaves `Landing proof`
+pending. Leave headroom on both budgets because chunk boundaries and
+compressed sizes can shift as other changes land.
 
-The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
-base and composed candidate. Before the Home composer paints, the candidate may
+The probe compares the base and candidate builds. Before the Home composer paints, the candidate may
 start no extra JavaScript request. It may add up to 1,024 normalized encoded
 JavaScript bytes while the total stays within 780,000; above that total it may
 add none. The probe runs seven cold Chromium pairs
@@ -1536,12 +1492,10 @@ in its PR and get the owner's approval. A designated maintainer applies
 review on the current PR head. GitHub refuses an author's own approving
 review, so a designated maintainer may instead comment
 `first-paint-approved <full head SHA>` on the PR; that comment approves only
-the head it names. The single-PR queue check verifies that head
-against GitHub's queue entry and checks the latest review state per reviewer.
+the head it names.
 If approval arrived after a failed PR check, rerun the complete PR CI run
 once so its trusted admission job can read the updated review and label.
-A new head needs a fresh approval. The queue check records the increase and
-approval together. Set the designated GitHub logins in the repository
+A new head needs a fresh approval. Set the designated GitHub logins in the repository
 variable `STATION_FIRST_PAINT_APPROVERS`.
 
 For the initial hosted qualification, dispatch
@@ -1564,7 +1518,7 @@ or device. Use an isolated Station instance for local acceptance. Record the
 revision, environment, path, and observed result in the PR. If access,
 credentials, a device, or a reproducible provider condition is unavailable,
 state which live case remains open and what the available checks exercised.
-Keep the normal required checks and merge queue.
+Keep the normal required checks and auto-merge process.
 
 The reusable hosted workflow `.github/workflows/full-regression.yml` qualifies
 one exact source SHA through every canonical phase and the Android viewport suite.

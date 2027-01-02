@@ -470,9 +470,9 @@
 
     "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx",
 
-    "src-ui/src/workspace-panes/TaskContextButton.tsx",
+    "src-ui/src/views/project-settings/CopiedChatsRow.tsx",
 
-    "src-server/services/projects/conversation-for-agent.ts"
+    "src-server/services/orchestration/copied-chats-deletion.ts"
   ],
 
   "checks": [

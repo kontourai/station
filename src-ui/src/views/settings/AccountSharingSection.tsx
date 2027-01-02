@@ -605,6 +605,9 @@ function SharingControls({
               refusal === STATION_UNREACHABLE ? connectionFailure() : refusal,
             );
           }
+        } else if (status === 'denied') {
+          // The deadline may have restored the draft while the reply was in flight.
+          setDraft(undefined);
         } else if (status === 'expired') {
           setDraft(request.choice);
           setError(CONFIRMATION_EXPIRED);

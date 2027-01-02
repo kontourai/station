@@ -1022,7 +1022,9 @@
 
     "packages/sdk/src/client/conversation-envelope.ts",
 
-    "packages/sdk/src/client/personal-layouts.ts"
+    "packages/sdk/src/client/personal-layouts.ts",
+
+    "packages/sdk/src/client/copied-chats.ts"
   ],
 
   "checks": [

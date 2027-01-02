@@ -5,7 +5,7 @@
 
   "state": "classified",
 
-  "summary": "Worktree isolation, managed dependencies, bounded gates, merge-queue procedure, evidence discipline, archival issue interpretation, scope routes, and protected Veritas block. All named npm scripts and local routes resolve. Live main rules match the six named required checks, non-strict updates, ALLGREEN 3/3 SQUASH queue, and unattributed-change approval rule.",
+  "summary": "Worktree isolation, managed dependencies, bounded gates, explicit auto-merge and confirmation, evidence discipline, archival issue interpretation, scope routes and protected Veritas block. The active main rules require Landing proof and allow merge commits without a merge queue.",
 
   "limits": "Normative contributor policy. Routing and named owners were checked; this is not proof that every implementation or contributor complies, nor completion evidence for CI, performance, native devices, or hosted delivery. No merge, push, queue mutation, release, full regression, or behavioral conformance audit was performed. GitHub rules are a time-specific observation.",
 
