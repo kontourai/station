@@ -1,0 +1,21 @@
+{
+  "revision": "b632d4b36f8f7c262cc0646ed079b0739323d645",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the Playwright reporter, per-file counting, artifact validator and report writer. The guide describes one-based failure positions from the selected file plan. A simulated 39-file run with reversed completions and a retry retained only the final failed position. The issue writer receives the same summary, with no case text. Earlier artifacts remain tied to their original workflow revision.","inputs":["docs/guides/testing.md","scripts/browser-journeys.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Reviewed the browser journey diagnostic against the testing guide references in contributor instructions, code quality, script routing and Daily Driver. They do not consume the counts artifact. Fixture rules, gallery checks, transfer policy and the separate Daily Driver evidence stay unchanged.","inputs":["docs/guides/testing.md"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "cbcc40199871574c21584a2a71c53d0a0f77eedb",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the pending and failed content reads. The disabled choice explains that approval needs the full request and directs the reader to chat on failure. The walkthrough and captures show a successful read, whose display and controls remain intact.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked the pending and failed content reads. The disabled choice explains that approval needs the full request and directs the reader to chat on failure. The walkthrough and captures show a successful read, whose display and controls remain intact.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked the pending and failed content reads. The disabled choice explains that approval needs the full request and directs the reader to chat on failure. The walkthrough and captures show a successful read, whose display and controls remain intact.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the pending and failed content reads. The disabled choice explains that approval needs the full request and directs the reader to chat on failure. The walkthrough and captures show a successful read, whose display and controls remain intact.","inputs":["src-ui/src/components/attention/ExactRequestInline.tsx"]}
+  ]
+}

@@ -2871,11 +2871,19 @@ them out, turn off **Copy chats from other tools** in **Project settings →
 Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
 its repository. Where one Project's folder lies inside another's, the inner
 Project decides; where two Projects share a folder, one that has it off is
-enough. What Station already copied stays, and Station has no way to delete a
-copied conversation. Turning it on again also brings in what was written
-meanwhile. You can still import a single conversation
-yourself under **Third-party history**. Turning it on takes the same permission
-as choosing the Project's folder.
+enough. Turning copying off keeps the chats Station already copied.
+
+After saving, the Station operator can choose **Delete…** below the switch
+when there are copies to remove. Check the Project and count before confirming.
+The originals stay in the other tools. Station keeps chats someone continued
+here, chats other work needs and chats from folders shared by several Projects.
+The page shows how many Station has deleted and whether any are waiting.
+You can leave the page. Station retries busy chats and resumes after a restart.
+
+Turning copying back on stops the remaining deletions. Station can copy the
+chats again, including what was written meanwhile. Turning copying on requires
+the same permission as choosing the Project's folder. You can still import a
+single conversation under **Third-party history**.
 
 While at least one Project has it off, Station reads a conversation outside
 your Projects only once it is sure where it belongs. Until then it waits and
@@ -3234,13 +3242,12 @@ promotion or retirement action.
 Open the bell to see what needs you and what finished last. **Open inbox** opens
 the [full list](#see-what-needs-you).
 
-For an approval that Station can verify, the row shows the command before
-**Allow once**. Expand a clipped command with **Show all** before allowing it.
-When the engine and your access allow it, **Allow for this session** offers the
-session grants. **Deny** remains available for a verified request that can be
-declined. **Open chat** takes you to requests requiring fuller review. A
-confirmed answer stays in its place while you are on the list. Answer a local
-question by writing in its row.
+For an approval that Station can verify, the row shows the command. Expand a
+clipped command with **Show all** before choosing **Allow once** or **Allow for
+this session**. Session grants depend on the engine and your access. If Station
+can’t load the full request, open the chat to review it. **Deny** remains
+available for a verified request that can be declined. A confirmed answer stays
+in place while you are on the list. Answer a local question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
 choose **Settings → Notifications → Show alerts** on each device. **Important only** keeps requests and failures. **Quiet** keeps

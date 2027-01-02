@@ -488,14 +488,13 @@ function ExactDecisionControls({
       ];
     }),
   };
-  const lockedReason =
-    clamped && !expanded
+  const lockedReason = !decision.canApprove
+    ? decision.contentUnavailable
+      ? 'Open the chat to load the full request.'
+      : 'Allow requires the full request.'
+    : clamped && !expanded
       ? 'Show all first'
-      : decision.canApprove
-        ? undefined
-        : decision.contentUnavailable
-          ? "Couldn't load all of it"
-          : 'Loading all of it…';
+      : undefined;
   /** The published choice a row action stands for. */
   const choiceFor = (action: ApprovalAction) =>
     choices.find((choice) =>

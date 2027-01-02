@@ -65,13 +65,14 @@ async function harness(
     },
     ...options.state,
   };
+  let operatorCurrent = true;
   const app = createAccountSharingRoutes({
     homeDirectory,
     consentChannel,
     // The production wiring passes `projectMembershipAuthority(...).operator()`;
     // runtime-routes-project-guest-admin covers that seam end to end.
     requireOperator: async (request) => {
-      if (request.headers.get('x-test-caller') !== OPERATOR)
+      if (!operatorCurrent || request.headers.get('x-test-caller') !== OPERATOR)
         throw new Error('forbidden');
     },
     state: () => state,
@@ -148,6 +149,9 @@ async function harness(
   };
   return {
     describeReview,
+    revokeOperator() {
+      operatorCurrent = false;
+    },
     homeDirectory,
     call,
     approve,
@@ -201,6 +205,19 @@ describe('Project sharing settings route (#4305)', () => {
       items: [],
       warning: 'People will no longer be able to sign in.',
     });
+  });
+
+  test('losing operator access before approval prevents staging and restart', async () => {
+    const h = await harness();
+    const response = await h.call('PUT', enable);
+    expect(response.status).toBe(202);
+    h.revokeOperator();
+    expect(await h.approve(response)).toMatchObject({
+      ok: false,
+      reason: 'target_changed',
+    });
+    expect(existsSync(h.file)).toBe(false);
+    expect(h.requestHandoff).not.toHaveBeenCalled();
   });
 
   test('refuses approval when deployment authority changes after review was requested', async () => {

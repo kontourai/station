@@ -110,11 +110,14 @@ function Lines({
 /** The question before chats are deleted: one, or all that are selected. */
 export function ChatDeleteConfirm({
   chats,
+  stillSelected,
   returnFocusTarget,
   onClose,
   onDeleted,
 }: {
   chats: readonly ChatToDelete[];
+  /** A phone selection can shrink while a previous deletion is pending. */
+  stillSelected?: (rowId: string) => boolean;
   returnFocusTarget?: HTMLElement;
   onClose: () => void;
   /** Which are still there. Several: also when some could not be deleted. */
@@ -178,6 +181,7 @@ export function ChatDeleteConfirm({
     let notGone: string | undefined;
     const wanted = new Set(going.map(({ rowId }) => rowId));
     for (const chat of chats) {
+      if (stillSelected && !stillSelected(chat.rowId)) continue;
       try {
         if (chat.kind === 'file') {
           await removeFile.mutateAsync(chat);
