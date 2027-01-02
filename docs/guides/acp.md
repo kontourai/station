@@ -1162,10 +1162,13 @@ and the scripted profile
   prompt as the answer.
 - **Modes** (`default`, `accept-edits`, `auto`, `plan`), the `model` option,
   `thought_level` (offered as the effort picker), `available_commands_update`,
-  `usage_update` (context), the prompt answer's per-turn `usage`, images,
-  cancel, `session/resume` (whose answer re-advertises modes and options)
-  and `session/load` are core ACP and take the generic paths above. Its permission requests use string
-  ids, which the SDK answers as sent.
+  `usage_update` (context), images, cancel, `session/resume` (whose answer
+  re-advertises modes and options) and `session/load` use the generic ACP
+  paths above. Permission requests use string IDs, which the SDK answers as sent.
+- **Token counts.** The ACP SDK removed `usage` from prompt responses in 2.16.
+  Station still reads it when Antigravity sends the per-turn counts observed
+  in 1.5.8. Session totals in `usage_update.cumulativeUsage` stay separate
+  from those counts.
 - **Approvals.** Antigravity's own settings decide which actions run and which
   ask. With **Full access** granted for the chat, Station answers ordinary
   permission requests automatically. Questions, plan exits and policy
