@@ -3,7 +3,6 @@ import {
   useUpdateFeaturePreviewMutation,
 } from '@kontourai/station-sdk';
 import { useRef, useState } from 'react';
-import { Button } from '../../components/Button';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { SettledOutcome } from '../../components/SettledOutcome';
 import {
@@ -28,11 +27,10 @@ import { SettingsSection } from './SettingsSection';
  * read that shows the setting this switch asked for confirms it. Saved shows
  * only while the switch itself shows the saved value.
  */
-export function PreviewRow({
+function PreviewRow({
   preview,
   title,
   matches,
-  enableLabel,
   readPreviews,
 }: {
   preview: {
@@ -44,7 +42,6 @@ export function PreviewRow({
   };
   title: string;
   matches: boolean;
-  enableLabel?: string;
   readPreviews: () => Promise<{
     isError: boolean;
     data?: ReadonlyArray<{ id: string; enabled: boolean }>;
@@ -96,28 +93,24 @@ export function PreviewRow({
       noticeId={reasonId}
       outcome={
         shown.kind === 'idle' ? undefined : (
-          <SettledOutcome state={shown} onRetry={() => void save.retry()} />
+          <SettledOutcome
+            state={shown}
+            onRetry={
+              unavailable && wanted.current
+                ? undefined
+                : () => void save.retry()
+            }
+          />
         )
       }
       control={
-        enableLabel ? (
-          <Button
-            disabled={save.pending || preview.enabled || Boolean(unavailable)}
-            onClick={() => void save.run(true)}
-          >
-            {enableLabel}
-          </Button>
-        ) : (
-          <Toggle
-            checked={preview.enabled}
-            disabled={
-              save.pending || (Boolean(unavailable) && !preview.enabled)
-            }
-            describedBy={reasonId}
-            label={`Enable ${preview.label}`}
-            onChange={(enabled) => void save.run(enabled)}
-          />
-        )
+        <Toggle
+          checked={preview.enabled}
+          disabled={save.pending || (Boolean(unavailable) && !preview.enabled)}
+          describedBy={reasonId}
+          label={`Enable ${preview.label}`}
+          onChange={(enabled) => void save.run(enabled)}
+        />
       }
     />
   );
@@ -130,9 +123,6 @@ export function FeaturePreviewsSection() {
   const [filters, setFilters] = useState({ query: '', enabledOnly: false });
   const { query, enabledOnly } = filters;
   const catalog = previews.data?.filter((preview) => !preview.graduated) ?? [];
-  const showFilters = catalog.some(
-    ({ id, enabled }) => id === 'settings-overview' && enabled,
-  );
   const needle = query.trim().toLowerCase();
   const rows = catalog.map((preview) => {
     const title =
@@ -140,9 +130,8 @@ export function FeaturePreviewsSection() {
         ? `${preview.label} (${COORDINATOR_PRODUCT_NAME})`
         : preview.label;
     const matches =
-      !showFilters ||
-      ((!enabledOnly || preview.enabled) &&
-        `${title} ${preview.description}`.toLowerCase().includes(needle));
+      (!enabledOnly || preview.enabled) &&
+      `${title} ${preview.description}`.toLowerCase().includes(needle);
     return { preview, title, matches };
   });
 
@@ -167,27 +156,22 @@ export function FeaturePreviewsSection() {
         data-catalog-id="feature-previews"
         tabIndex={-1}
       >
-        {showFilters ? (
-          <LazyBoundary
-            load={loadPreviewFilters}
-            surface={{ id: 'preview-filters', label: 'preview filters' }}
-            shareAcrossMounts
-            pending={
-              <SkeletonBlock count={2} label="Loading preview filters" />
-            }
-            componentProps={{
-              filters,
-              onChange: setFilters,
-              count: rows.filter((row) => row.matches).length,
-              total: catalog.length,
-              enabled: catalog.filter((item) => item.enabled).length,
-            }}
-          />
-        ) : (
-          <p className="settings__field-hint">
-            Try features that are still being evaluated.
-          </p>
-        )}
+        <p className="settings__field-hint">
+          Try features that are still being evaluated.
+        </p>
+        <LazyBoundary
+          load={loadPreviewFilters}
+          surface={{ id: 'preview-filters', label: 'preview filters' }}
+          shareAcrossMounts
+          pending={<SkeletonBlock count={2} label="Loading preview filters" />}
+          componentProps={{
+            filters,
+            onChange: setFilters,
+            count: rows.filter((row) => row.matches).length,
+            total: catalog.length,
+            enabled: catalog.filter((item) => item.enabled).length,
+          }}
+        />
         {previews.isLoading ? (
           <SkeletonList
             count={4}

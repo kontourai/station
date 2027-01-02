@@ -1,5 +1,3 @@
-import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ClientRequestOptions } from '@kontourai/station-sdk/client';
 import { useRef, useState } from 'react';
 import {
@@ -58,18 +56,9 @@ export function useStagedAgentChange({
   report: (message: string) => void;
 }) {
   const { updateChat } = useActiveChatActions();
-  const previews = useFeaturePreviewsQuery(
-    apiBase,
-    { enabled: Boolean(chat && scope) },
-    scope,
-  );
-  const enabled =
-    Boolean(recoveryAuthority && scopeIsCurrent?.()) &&
-    previews.data?.some(
-      (preview) =>
-        preview.id === STAGED_CONVERSATION_HANDOFF_PREVIEW.id &&
-        preview.enabled,
-    ) === true;
+  // Staging Agent changes graduated on 2026-12-21: on wherever this chat's
+  // Station can recover the staged change.
+  const enabled = Boolean(recoveryAuthority && scopeIsCurrent?.());
   const key = JSON.stringify([
     apiBase,
     recoveryAuthority,
@@ -505,17 +494,7 @@ export function useStagedAgentChange({
 
   return {
     enabled,
-    previewChecking: Boolean(
-      chat &&
-        (!scope ||
-          previews.data === undefined ||
-          (!recoveryAuthority &&
-            previews.data.some(
-              (preview) =>
-                preview.id === STAGED_CONVERSATION_HANDOFF_PREVIEW.id &&
-                preview.enabled,
-            ))),
-    ),
+    previewChecking: Boolean(chat && (!scope || !recoveryAuthority)),
     selected,
     pending,
     canWithdraw,

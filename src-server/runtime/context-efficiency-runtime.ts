@@ -23,7 +23,7 @@ import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule
 import { errorMessage } from '../routes/schemas/schemas.js';
 import { runtimeRequestPrincipalMayAccessHttpRoute } from '../security/runtime-request-security.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
-import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
+import { settingDisabledRefusal } from '../services/feature-previews/retired-preview-choices.js';
 import { sameOwner } from '../services/identity/operator-owner.js';
 import { heldToProjectRoles } from '../services/identity/principal-kinds.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
@@ -177,7 +177,8 @@ export function composeContextEfficiencyRuntime(
     questionWake(): TaskQuestionWake | undefined;
     taskRequestMayRead(request: Request, taskId: string): boolean;
     taskBrief(sessionId: string): Promise<TaskBriefForSession>;
-    keepAnswersInBrief?: () => boolean;
+    /** Task rooms are composed, so a handoff brief can carry kept answers. */
+    keepAnswersInBrief?: boolean;
     sessionTaskAccess(
       sessionId: string,
     ): Promise<
@@ -198,23 +199,15 @@ export function composeContextEfficiencyRuntime(
     description:
       'Use a model-generated summary at a safe cold-start boundary. Summary generation can spend model credits.',
   });
-  const supervisionPreview = context.featurePreviews.bind({
-    id: 'project-supervision',
-    label: 'Project supervision',
-    description:
-      'Wake a designated coordinator for actionable Task checkpoints under explicit wake and stop limits. Wakes can spend model credits. Needs Coordinator chat.',
-  });
   const compactionEnabled = () =>
     compactionPreview.select({ enabled: () => true, disabled: () => false });
-  // Supervision wakes the person's coordinator, so it also needs that preview.
-  const coordinatorEnabled = () =>
-    context.coordinatorSessionPreview?.select({
+  // Supervision wakes the person's coordinator, so the default-off
+  // `coordinatorChat` setting governs both; each Task still opts in.
+  const supervisionEnabled = () =>
+    context.coordinatorChatSetting?.select({
       enabled: () => true,
       disabled: () => false,
     }) === true;
-  const supervisionEnabled = () =>
-    coordinatorEnabled() &&
-    supervisionPreview.select({ enabled: () => true, disabled: () => false });
   let closed = false,
     driving = false;
   const taskSource = async (sessionId: string) => {
@@ -283,9 +276,7 @@ export function composeContextEfficiencyRuntime(
     return { task: current, brief: read.brief, revision };
   };
   if (options.keepAnswersInBrief) {
-    const enabled = options.keepAnswersInBrief;
     service.bindTaskHandoffBriefReader(async (sessionId) => {
-      if (!enabled()) return undefined;
       const state = await taskState(sessionId);
       if (!state)
         throw new Error(
@@ -1021,12 +1012,14 @@ export function composeContextEfficiencyRuntime(
     '/api/orchestration/conversations/:conversationId/context-cache',
     async (c) => {
       const promptPolicy = context.stationAgentPromptPolicy;
+      // A composition without a Station Agent prompt policy (the inspector
+      // graduated from the `context-cache-inspector` preview on 2026-12-21).
       const refused = () =>
         c.json(
-          new FeaturePreviewDisabledError(
-            'context-cache-inspector',
-            'Context and cache inspector',
-          ).refusal,
+          {
+            success: false,
+            error: 'The context inspector is not available here.',
+          },
           404,
         );
       if (!promptPolicy?.inspect()) return refused();
@@ -1138,10 +1131,15 @@ export function composeContextEfficiencyRuntime(
     })
     .strict();
   const supervisionRoute = async (c: Context, write: boolean) => {
-    if (!coordinatorEnabled())
-      return c.json(disabled('coordinator-session'), 404);
     if (!supervisionEnabled())
-      return c.json(disabled('project-supervision'), 404);
+      return c.json(
+        settingDisabledRefusal('coordinatorChat', 'Coordinator chat', {
+          section: 'Agent runs',
+          view: 'agent-runs',
+          highlight: 'coordinator-chat',
+        }),
+        404,
+      );
     const person = options.person(c),
       taskId = c.req.param('taskId'),
       task = taskId ? context.taskGraphService.readTaskView(taskId) : undefined;

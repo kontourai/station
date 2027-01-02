@@ -1,0 +1,7 @@
+{
+  "revision": "47f56f0044eeef074af17516325d4ca59520ce6c",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked every citing page: this change only rewords the help and description of githubAutomationObservations and githubAutomationTasks (webhooks; posting into a chat and pull request/workflow watches). Keys, defaults (off), scope and deep links are unchanged; no citing page quotes the old sentences.","inputs":["src-server/generated/settings-registry.json"]}
+  ]
+}

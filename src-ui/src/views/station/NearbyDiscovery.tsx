@@ -33,13 +33,12 @@ import {
  * Because that address is its tailnet name, its consent wording says the
  * setting may share it with the local network on any Wi-Fi the computer joins.
  *
- * With the Wi-Fi connections preview (#6048), such a Station first offers
- * "Accept connections from this Wi-Fi": its own saved setting, which opens
- * an unencrypted listener on this computer's private address on the network
- * it was turned on for. On another network it is `paused`, and "Use this
- * network" confirms the new one. The server reports `lanListenerStatus` only
- * while the preview is on and the listener is local-only, so without it this
- * page is exactly what it was.
+ * Such a Station first offers "Accept connections from this Wi-Fi" (#6048):
+ * its own saved setting, which opens an unencrypted listener on this
+ * computer's private address on the network it was turned on for. On another
+ * network it is `paused`, and "Use this network" confirms the new one. The
+ * row shows only while the server reports a local-only listener; an older
+ * host omits `lanListenerStatus` while its `lan-listener` preview is off.
  */
 export function NearbyDiscovery({ stationName }: { stationName: string }) {
   const query = useConfigQuery({ refetchInterval: 2000 });

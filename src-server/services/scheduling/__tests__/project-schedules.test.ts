@@ -224,9 +224,12 @@ describe('a Project job', () => {
       home,
       createLogger({ name: 'project-schedules', level: 'error' }),
     );
+    // The default-off `projectSchedules` setting, read at each claim.
+    const settings = { projectSchedules: false };
     const { projectHold } = composeProjectLifecycle({
       projectService: projects,
       featurePreviews,
+      configLoader: { readAppConfigSync: () => ({ ...settings }) },
       orchestrationService: {
         registerTurnAdmission: () => () => {},
         listActiveTurnThreadIds: () => [],
@@ -261,7 +264,7 @@ describe('a Project job', () => {
       degraded.filter((j) => j.projectHold === 'unavailable' && !j.nextRun),
     ).toHaveLength(2);
     expect(degraded.find((j) => j.name === 'other')?.nextRun).toBeTruthy();
-    await featurePreviews.setEnabled('project-schedules', true);
+    settings.projectSchedules = true;
     const recovered = await scheduler.listJobs();
     expect(recovered).toHaveLength(3);
     expect(recovered.every((job) => job.nextRun && !job.projectHold)).toBe(
@@ -269,7 +272,7 @@ describe('a Project job', () => {
     );
   });
 
-  test('with the Project schedules preview off, no Project job is claimed or run', async () => {
+  test('with the Project schedules setting off, no Project job is claimed or run', async () => {
     const { scheduler, ledger, preview, invocations } = harness();
     await scheduler.addJob({
       name: 'due-now',
@@ -287,7 +290,7 @@ describe('a Project job', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ledger.logs('due-now')).toEqual({ kind: 'available', value: [] });
     await expect(scheduler.runJob('due-now')).rejects.toThrow(
-      'Enable Project schedules',
+      'Turn on Project schedules in Settings → Agent runs',
     );
     expect(invocations).toHaveLength(0);
     preview.on = true;

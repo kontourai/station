@@ -1,0 +1,7 @@
+{
+  "revision": "3def7235558427fbf937c27227da14b783ae3d73",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Formatting only: the pinned Biome rewrapped one expression at line 202 of the Start Station control test; no assertion or behaviour changed, so the cited claims stay accurate.","inputs":["src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx"]}
+  ]
+}

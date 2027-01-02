@@ -49,7 +49,10 @@ describe('the pinned reconnect adapter (#6019)', () => {
     ['reconnect:credential-current', /still has access/],
     ['reconnect:unreachable', /isn’t responding/],
     ['reconnect:identity-mismatch', /Something else answered/],
-    ['reconnect:preview-disabled', /App connections are off/],
+    [
+      'reconnect:preview-disabled',
+      /Private connection for the Station app.*Host options/,
+    ],
     ['reconnect:something-new', /could not reconnect/],
     ['not a reconnect refusal', /could not reconnect/],
   ])('%s is shown with its remedy', async (message, sentence) => {

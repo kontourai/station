@@ -253,8 +253,6 @@ async function loadStation() {
         manifests,
         peers,
         security,
-        preview: { select: (arms) => arms.enabled() },
-        generation: () => 0,
       });
       const access = createProjectRoomAccess({
         storage,

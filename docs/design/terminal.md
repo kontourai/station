@@ -214,9 +214,9 @@ records the admission and its residual risks.
   and closes them with `1008 terminal_access_ended` when access ends. The
   terminal process keeps running. The first-frame path and its pending
   budget are gone, closing the slot-holding gap the previous section described.
-  Native shells mint through their host transport. One exception, behind
-  the `pinned-local-host` preview: for a Station reached over the pinned
-  local listener the desktop opens the socket itself
+  Native shells mint through their host transport. When the
+  `pinnedLocalHost` setting is on and the Station is reached over the pinned
+  local listener, the desktop opens the socket itself
   ([`pinned_socket.rs`](../../src-desktop/src/pinned_socket.rs)) and relays
   frames, because the webview cannot trust that listener's key. A ticket
   minted there opens a socket only on that same opening of the listener: not

@@ -1,0 +1,7 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Checked the githubAutomationObservations and githubAutomationTasks rows against the registry and gates, including that a watch needs both settings and that a rule's message waits for the chat's own turn to end.","inputs":["docs/reference/config.md","packages/contracts/src/settings-registry.ts","schemas/app.schema.json","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

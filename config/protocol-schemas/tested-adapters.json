@@ -3,7 +3,7 @@
     {
       "protocol": "acp",
       "schema": "acp-observed-schema.json",
-      "version": "2.15.0",
+      "version": "2.16.1",
       "checks": [
         {
           "file": "src-server/providers/adapters/acp-adapter-events.ts",

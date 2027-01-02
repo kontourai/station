@@ -37,8 +37,8 @@ engine sign-in permission.
 
 Opt-in DNS-SD publication exposes a service name, actual bound API port and
 private IPv4 address with TXT `v=1`, `transport=http`, plus an optional canonical
-HTTPS DNS `appOrigin` under the default-off dynamic publication preview.
-A loopback-only listener publishes only with that preview and exactly one owned
+HTTPS DNS `appOrigin` under the default-off **Dynamic HTTPS routes** setting.
+A loopback-only listener publishes only with that setting enabled and exactly one owned
 HTTPS app origin: TXT `transport=https`, that origin's port, and the LAN address
 records of this computer. This reveals the node's tailnet MagicDNS name to the
 local network, on any Wi-Fi the computer joins (the setting's description says
@@ -52,7 +52,7 @@ answer trusted for at most 1 second) and fails closed.
 Its local-operator setting does not widen the listener or firewall.
 
 The separate **Accept connections from this Wi-Fi** setting
-(`lanListenerEnabled`, behind the default-off `lan-listener` Feature Preview)
+(`lanListenerEnabled`, default off)
 does widen it, deliberately and only on a loopback-only host: it adds one
 plain-HTTP listener on the default route interface's private IPv4 address,
 never a wildcard, another interface or a tunnel, VPN, bridge or virtual
@@ -62,8 +62,8 @@ device, the owner's own included) may turn it on or confirm a network, and the
 managed policy without `remote` clients refuses it. It opens only on the
 network it was turned on for, identified by interface, subnet and gateway MAC
 address, so carrying the laptop to another network pauses it rather than
-exposing the Station there. Turning it, the preview or the network off closes
-the listener and ends its connections. Traffic on them is unencrypted, so any peer on that
+exposing the Station there. Turning off the setting or leaving that network
+closes the listener and ends its connections. Traffic on them is unencrypted, so any peer on that
 network can read requests and responses, including bearer credentials a paired
 device presents there; this is the exposure the switch's description names. A
 peer on them is classified by its socket address, which is never loopback:
@@ -82,7 +82,8 @@ not scan subnets. Native iOS and Android 14+ use the
 system service browser, with bounded foreground scans and cancellation.
 Windows and macOS desktop use the native DNS-SD provider only after the selected, already-authorized
 Station admits preparation and browsing under the separate, default-off
-`desktop-nearby` Feature Preview. Admission checks that controller's exact origin;
+`desktopNearbyDiscovery` setting (formerly the `desktop-nearby` Feature
+Preview). Admission checks that controller's exact origin;
 an advertisement never supplies credential authority. Disabling or unavailable
 admission starts no scan, while QR and address entry remain available. The
 foreground browse and shutdown are bounded; unconfirmed shutdown blocks another
@@ -159,7 +160,7 @@ repository-owned private-tailnet deployment described in the
 untrusted network.
 
 Browser consent decisions are served by a separate listener on its own origin. The
-`dynamic-route-publications` preview is off by default; while off, legacy
+`dynamicRoutePublications` setting (Dynamic HTTPS routes) is off by default; while off, legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
 enabled, requests resolve the current approval publication: a persisted operator
 HTTPS origin, the legacy environment fallback when no persisted value exists,
@@ -169,7 +170,7 @@ provisions Serve from the browser. Station issues review URLs at the selected
 HTTPS origin and accepts a decision from it when the request `Host` is that
 name and the `Origin` header equals it exactly, in addition to the existing
 nonce, Fetch Metadata and session checks. The port-pinned
-`http://<host>:<consent port>` path remains a legacy path with the preview off,
+`http://<host>:<consent port>` path remains a legacy path with the setting off,
 not a fallback when an enabled approval publication is unavailable. The HTTPS name
 must be the same hostname as the app's, because the host-only consent cookie is
 not sent across hostnames and a mismatch fails closed as `unauthenticated`. The setting adds no authority: a different
@@ -177,8 +178,8 @@ HTTPS origin is refused and the origin is not an `ALLOWED_ORIGINS` entry.
 Malformed legacy environment configuration still fails startup; malformed
 persisted-origin changes are rejected by the configuration mutation API rather
 than requiring a restart. The operator can clear a persisted origin with the
-preview off, so a value removed then does not take effect again when the
-preview is re-enabled; clearing restores the legacy fallback. With the preview enabled, existing review transactions
+setting off. Clearing restores the legacy fallback. With the setting enabled,
+existing review transactions
 stay pinned to their selected origin and cannot move to a new publication;
 unavailable or mismatched publication refuses review. Follow-up, out of scope
 here: the consent cookie is not `Secure`;
@@ -196,7 +197,7 @@ that transaction. Browser Origin and Fetch Metadata do not authenticate raw
 HTTP callers. The S4 passkey ceremony below is a stronger, separate authority.
 
 Operator passkey enrollment (#3257, slice S2b) requires the currently selected
-HTTPS approval origin on a DNS name. With the preview enabled this comes from
+HTTPS approval origin on a DNS name. With Dynamic HTTPS routes enabled this comes from
 the live publication; with it off, the legacy environment setting remains the
 source. Without a suitable origin enrollment is unavailable (an IP-only Station
 has no remote operator sign-in). Pending enrollment requests and ceremonies stay
@@ -418,12 +419,12 @@ per-caller session reader. Registry/path management and HTTP member writes
 remain denied. No additional index, migration or host-path capability follows
 from this read allowlist.
 
-The default-off Private memory preview uses an author-private root. The
+The default-off Private memory setting (`privateMemory`) uses an author-private root. The
 operator creates proposals through its explicit endpoint; pending proposals are
 not records or search inputs. Project membership and delegation do not grant
 access. The owner or an approved personal-account device may read under the
 existing private-root rule; an unknown identity is refused. Disabling the
-preview retains the store and withholds it from Knowledge reads.
+setting retains the store and withholds it from Knowledge reads.
 
 Review, recall and the session brief read under the same rule and delivery-time
 recheck.
@@ -514,7 +515,7 @@ its notification reaches only the named person after a fresh membership check.
 A changed membership revision
 invalidates the captured stream admission; an in-process notification prompts
 closure and the idle cadence rechecks within its 15-second interval. Per-delivery
-checks remain. Neither the member preview nor a Task share grants host execution
+checks remain. Neither membership nor a Task share grants host execution
 or access to a private Session.
 
 Previously verified cookie sessions require the provider's synchronous live witness at
@@ -941,7 +942,7 @@ attachment includes a screenshot and app logs, so Task readers can see those
 contents. A lost response after installation or Task publication may leave the
 effect unconfirmed; the caller must inspect the device or Task before retrying.
 
-The default-off Browser artifacts preview admits element picking only from a
+Browser artifacts admit element picking only from a
 current person with Browser view authority. Requests that may originate from
 an Agent are refused, even when page evaluation is enabled. A pick can expose
 element attributes and computed styles beyond visible pixels, so sharing its
@@ -1593,7 +1594,7 @@ on the host (`ui-bootstrap`):
   them as ordinary user and assistant rows. Pairing a Station therefore
   lets it author a conversation's earlier history on this one. Owner standing
   alone does not authorize peer setup. A local launcher or desktop sign-in
-  can use the [reviewed enrollment preview](#server-owned-station-peer-enrollment).
+  can use the [Local task connections setting](#server-owned-station-peer-enrollment).
   Direct writes, replacement and removal require the operator credential.
 
 The [tunnel boundary](../../src-server/routes/environments/peer-chat-routes.ts)
@@ -1768,7 +1769,7 @@ attempt. A managed machine's engine policy decides which installers may run.
 Remote task engines ([the decision](../decisions/remote-task-engines.md)) are a
 different trust boundary: the work runs on the vendor's machines, so prompts
 and repository code leave the host, and confinement and approval do not apply
-there. The `/remote-task-engines` routes are behind a Feature Preview, the
+there. The `/remote-task-engines` routes are behind the
 managed policy's `limits.engines.remoteTasks` (off on a managed machine unless
 it names the vendor), and a per-connection acknowledgement that names the
 vendor. Reads are `orchestration:read` and changes `orchestration:operate`.
@@ -1839,7 +1840,7 @@ policies decide. A device's scope only narrows them.
   the Station OS user and can read the Station home, inside the accepted
   same-user boundary
   ([log redaction](#historical-pairing-approval-finding-pre-station2051-station1490),
-  [host enrollment](#pinned-local-listener-and-host-enrollment-preview-2026-12-18)).
+  [host enrollment](#pinned-local-listener-and-host-enrollment-setting-2026-12-21)).
   For a limited device to have truly limited agents, its sessions must run
   confined ([scope model](#scope-model)).
 - **One phone, one principal.** The operator credential, home possession and
@@ -2378,11 +2379,7 @@ sufficient, so the handlers narrow further (owner decision, 2026-09-23):
     execution. A save that changes the launch target or execution environment
     also requires the caller to re-enter the values they want to keep. A
     program value sent back unchanged, including the empty value a read shows
-    for an invalid saved path, is not a change and is kept as saved. The
-    `engine-launch-settings` Feature Preview gates choosing a program (a
-    change answers 404 `feature_preview_disabled` while it is off); it grants
-    nothing, and the command check above applies the same way with it on or
-    off. Environment writes are not part of the preview.
+    for an invalid saved path, is not a change and is kept as saved.
   - `POST /acp/connections`, and `PUT /acp/connections/:id` when `command`,
     `args` or `cwd` change (an empty `args` or `cwd` is the same as none;
     renaming, toggling, listing, removing, reconnecting and checking are
@@ -2770,7 +2767,7 @@ machines have GPUs.
 
 ### Local model gateway and language servers
 
-The `local-v1-gateway` preview admits the three exact model gateway paths
+The default-off `localV1Gateway` setting admits the three exact model gateway paths
 through runtime HTTP admission. All require a current `inference:invoke`
 bearer grant, a directly connected loopback socket, and a loopback Host.
 Forwarding evidence, cookie-only authentication, internal attestation, and
@@ -2780,7 +2777,7 @@ verification as a bearer. An enabled gateway can spend credits on the default
 models of configured connections. Station resolves the model again at
 execution, and gateway responses and observations omit provider credentials.
 
-The `lsp-code-intelligence` preview uses the native Project turn's private
+LSP code intelligence uses the native Project turn's private
 workspace binding. The operator chooses an absolute server command and a root
 that resolves to the session workspace in the Station process environment. Tool callers
 cannot select either one. Station confines requested files and returned
@@ -3300,9 +3297,10 @@ host confirming a one-time pairing request. Revealing the operator credential
 into Station Connect's masked advanced field is the recovery fallback, not
 normal browser onboarding.
 
-### Pinned local listener and host enrollment (preview, 2026-12-18)
+### Pinned local listener and host enrollment (setting, 2026-12-21)
 
-With the `pinned-local-host` Feature Preview on, a personal Station also
+With the default-off `pinnedLocalHost` setting on (the `pinned-local-host`
+Feature Preview until 2026-12-21), a personal Station also
 listens on `127.0.0.1` over TLS 1.3. Its certificate is signed by an identity
 key kept in `<STATION_HOME>/security`, so a client that pins that key learns
 from the handshake that it reached this Station and not another program
@@ -3311,7 +3309,7 @@ is the design; [What is built](../design/local-host-trust.md#what-is-built)
 lists the implementation and its tests.
 
 Two public routes on that listener issue a credential through
-[host enrollment](../reference/api.md#enroll-a-local-client-preview). The
+[host enrollment](../reference/api.md#enroll-a-local-client). The
 caller proves that it can write to the owner-only Station home: it places a
 single-use nonce there and proves it twice within 60 seconds. The routes
 refuse the plain listener, any request that carries a credential, an
@@ -3350,11 +3348,11 @@ the first for one nonce.
   that opening of the listener. It is refused on the plain listener and
   after a restart, and a plain listener's ticket is refused there.
 - The accepted same-user boundary is unchanged: a program running as the
-  Station OS user can read the Station home and could enroll. The preview removes the standing secret a
+  Station OS user can read the Station home and could enroll. Enrollment removes the standing secret a
   passive reader could copy and authenticates the listener; it does not
   defend against software the person runs.
 
-With the preview off, the Station creates no identity key, binds no extra
+With the setting off, the Station creates no identity key, binds no extra
 port and both routes answer `404`.
 
 **Cutover (owner decision, 2026-12-20).** Until a home is cut over, the
@@ -3373,7 +3371,7 @@ listener serves. There is no compatibility window. From then on:
 - requests pending at the cutover are denied.
 
 The record `<STATION_HOME>/security/local-host-cutover.json` keeps it.
-Turning the preview off does not undo it, and a record the Station cannot
+Turning the setting off does not undo it, and a record the Station cannot
 read refuses every browser session until the cutover is taken again.
 Restoring the whole `security` directory from before the cutover undoes
 it. Ordinary paired devices and the operator credential are unaffected.
@@ -3384,8 +3382,8 @@ A Station peer grant is separate from the browser or native Device grant. The
 [enrollment routes](../../src-server/routes/environments/peer-credential-routes.ts)
 start, observe, complete and locally cancel a retained enrollment under
 `/api/environments/peers/enrollments`. Direct credential writes, replacement
-and removal require the operator. The **Local task connections** preview on
-personal Stations lets a home-possession Device with a current `local-grant`
+and removal require the operator. **Local task connections** on personal
+Stations let a home-possession Device with a current `local-grant`
 or `ui-bootstrap` mint request an add-only [sender review](../../src-server/routes/environments/peer-enrollment-review.ts).
 An ordinary paired Device, an agent or a Device with inventory access alone
 cannot use that path. The native dialog requires the native host. The browser
@@ -3396,7 +3394,7 @@ The review binds the sender, initiating credential, enrollment ID, destination
 origin and identity, label and delegation purpose. A denial or cancellation
 before approval sends no request. The sender stores only an opaque owner hash
 in the private enrollment journal, restricting continuation to the original
-sign-in or operator. Turning off the preview blocks further Device operations.
+sign-in or operator. Turning off Local task connections blocks further Device operations.
 It leaves already saved connections in place.
 
 Mutations recheck current request authority after lock acquisition and when
@@ -3408,7 +3406,7 @@ An explicit operator credential upsert can still replace an entry.
 
 A removal confirmation binds to the operator's sending Station and a
 process-keyed digest of the entire private record. The server checks the
-current operator, preview and revision under the mutation lock. A stale
+current operator, setting and revision under the mutation lock. A stale
 confirmation cannot delete a replacement. The conditional route has a
 separate path so older servers cannot treat the request as unconditional.
 The remote forwarder compares the original credential and endpoint after

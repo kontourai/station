@@ -203,9 +203,11 @@ test.describe('Multi-turn context retention', () => {
     api: AuthenticatedE2ERequest,
     run: () => Promise<void>,
   ) {
-    const preview = '/api/feature-previews/private-memory';
+    // The default-off `privateMemory` setting (it replaced the preview).
     const setEnabled = async (enabled: boolean) => {
-      const response = await api.put(preview, { data: { enabled } });
+      const response = await api.put('/api/config/app', {
+        data: { privateMemory: enabled },
+      });
       expect(response.ok()).toBe(true);
     };
     await setEnabled(true);

@@ -38,14 +38,7 @@ async function standInSettings(page: Page) {
     return route.fulfill({
       json: {
         success: true,
-        data: [
-          {
-            id: 'project-sharing-setting',
-            label: 'Project sharing',
-            description: 'Stand-in preview for the Settings row.',
-            enabled: true,
-          },
-        ],
+        data: [],
       },
     });
   });

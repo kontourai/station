@@ -38,6 +38,7 @@ const fixture = vi.hoisted(() => {
     repositoryError: false,
     sharing: 'unavailable',
     mobile: false,
+    secondStation: false,
     apps: [] as { name: string; displayName: string }[],
     appsError: false,
     refetchApps: vi.fn(),
@@ -112,6 +113,9 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => fixture.previews,
 }));
 vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.mobile }));
+vi.mock('../hooks/useSecondStation', () => ({
+  useSecondStation: () => fixture.secondStation,
+}));
 vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
   useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
   usePrepareTaskProject: () => ({}),
@@ -200,6 +204,7 @@ afterEach(() => {
 beforeEach(() => {
   fixture.project = { ...fixture.initial };
   fixture.previews.clear();
+  fixture.secondStation = false;
   fixture.repository = { available: false, cause: 'no-remote' };
   fixture.repositoryError = false;
   fixture.sharing = 'unavailable';
@@ -265,16 +270,36 @@ async function expectSectionFocus(key: string, name: string) {
   });
 }
 
-test('previews off: exactly General, Workspace, Chat defaults, Tools and Views', async () => {
+test('previews off: exactly General, Workspace, Chat defaults, Tools, Views, Memory and Usage', async () => {
   settings('general');
+  // Memory and Usage are ordinary sections since Project coordination's
+  // preview retired.
   expect(
     rail()
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['General', 'Workspace', 'Chat defaults', 'Tools', 'Views']);
+  ).toEqual([
+    'General',
+    'Workspace',
+    'Chat defaults',
+    'Tools',
+    'Views',
+    'Memory',
+    'Usage',
+  ]);
   expect(
     await screen.findByRole('heading', { name: 'Instructions for agents' }),
   ).toBeTruthy();
+});
+
+test('with one Station, Task connections is not listed and its address says why', async () => {
+  settings('task-connections');
+  expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
+  expect(
+    await screen.findByText('Task connections need another Station'),
+  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Add a Station' })).toBeTruthy();
+  expect(screen.queryByText('Owner access required')).toBeNull();
 });
 
 test('Task connections and Factory retain their own gated controls in project settings', async () => {
@@ -283,8 +308,9 @@ test('Task connections and Factory retain their own gated controls in project se
   expect(screen.queryByText('Owner access required')).toBeNull();
   off.unmount();
 
-  fixture.previews.add('station-fleet-dashboard');
   fixture.previews.add('open-factory-inspection');
+  // A second Station brings it.
+  fixture.secondStation = true;
   settings('task-connections');
   expect(await screen.findByText('Owner access required')).toBeTruthy();
   await expectSectionFocus('task-connections', 'Task connections');
@@ -372,18 +398,17 @@ test.each(['direct', 'operator-passkey', 'operator-sign-in', 'shared'])(
   },
 );
 
-test('the old Brief link opens General and a disabled Memory link explains how to enable it', async () => {
+test('the old Brief link opens General, and Memory opens with no preview to turn on', async () => {
   const mounted = settings('brief');
   expect(await screen.findByLabelText('Goal')).toBeTruthy();
   expect(window.location.search).toBe('?section=general');
   mounted.unmount();
   settings('memory');
+  expect(await screen.findByRole('group', { name: 'Memory' })).toBeTruthy();
+  expect(screen.queryByText(/is off/)).toBeNull();
   expect(
-    screen.getByText('Project memory, models and usage is off'),
-  ).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Enable it in Feature previews' }),
-  ).toBeTruthy();
+    screen.queryByRole('button', { name: 'Enable it in Feature previews' }),
+  ).toBeNull();
 });
 
 test('the project icon button names its visible initials, like the New Project form', async () => {
@@ -758,15 +783,9 @@ test('Chat defaults offers Full access and keeps the selected draft when Station
   );
 });
 
-test('Chat defaults offers to clear stored Task effort only with the preview on', async () => {
+test('Chat defaults offers to clear stored Task effort', async () => {
   fixture.project.taskEffort = 'low';
   const notice = 'This project has older Task model and effort settings.';
-  const previewOff = settings('chat-defaults');
-  await screen.findByRole('combobox', { name: 'Agent' });
-  expect(screen.queryByText(notice)).toBeNull();
-  previewOff.unmount();
-
-  fixture.previews.add('project-coordination');
   settings('chat-defaults');
   expect(await screen.findByText(notice)).toBeTruthy();
   expect(screen.queryByRole('combobox', { name: /effort/i })).toBeNull();

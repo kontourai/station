@@ -53,6 +53,12 @@ export function grantListQuery<T>(
   };
 }
 
+/**
+ * Whether this host serves a grant kind's routes. Delegation grants and
+ * Autopilot graduated from Feature Previews on 2026-12-21: a host that serves
+ * the routes lists a graduated entry as on, an older host lists its preview
+ * choice, and a host without the routes (hosted Stations) lists neither.
+ */
 export function useGrantPreviewEnabled(previewId: string) {
   const previews = useFeaturePreviewsQuery();
   return Boolean(

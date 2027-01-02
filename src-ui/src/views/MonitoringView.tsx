@@ -1,7 +1,4 @@
-import {
-  useFeaturePreviewsQuery,
-  useOrchestrationSessionsQuery,
-} from '@kontourai/station-sdk';
+import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { K } from '@shared/monitoring-keys';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../components/Button';
@@ -32,7 +29,6 @@ import {
   monitoringSessionCounts,
 } from './monitoring/view-utils';
 import { useMonitoringTimeRange } from './monitoring-time-range';
-import { STATION_FLEET_PREVIEW } from './station/station-sections';
 import './page-layout.css';
 import './MonitoringWidgets.css';
 
@@ -50,13 +46,6 @@ const StationUsagePanel = latePart(
     })),
   inItsPlace('this Station’s usage', <p role="status">Reading usage…</p>),
 );
-const DelegatedRuns = latePart(
-  () =>
-    import('../components/usage-stats/DelegatedRuns').then((module) => ({
-      default: module.DelegatedRuns,
-    })),
-  inItsPlace('delegated runs', <p role="status">Reading usage…</p>),
-);
 const UsageViews = latePart(
   () =>
     import('../components/usage-stats/UsageViews').then((module) => ({
@@ -66,26 +55,7 @@ const UsageViews = latePart(
 );
 
 function MonitoringUsage() {
-  const previews = useFeaturePreviewsQuery();
-  const views = previews.data?.some(
-    (preview) => preview.id === 'usage-views' && preview.enabled,
-  );
   const [sourcesOpen, setSourcesOpen] = useState(false);
-  if (!views)
-    return (
-      <>
-        {previews.data?.some(
-          (preview) => preview.id === STATION_FLEET_PREVIEW && preview.enabled,
-        ) && (
-          <section className="usage-views">
-            <h2>Delegated runs</h2>
-            <DelegatedRuns />
-          </section>
-        )}
-        <StationUsagePanel />
-        <UsageRollupPanel />
-      </>
-    );
   return (
     <>
       <UsageViews />

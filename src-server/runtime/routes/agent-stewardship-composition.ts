@@ -12,7 +12,6 @@ import {
   type AgentStewardshipServiceDeps,
 } from '../../services/agents/agent-stewardship-service.js';
 import { AgentStewardshipStore } from '../../services/agents/agent-stewardship-store.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../services/identity/principal-resolver.js';
 import type { NotificationService } from '../../services/notifications/notification-service.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -24,7 +23,6 @@ type Offer = Parameters<NonNullable<AgentStewardshipServiceDeps['offered']>>[0];
 
 export function composeAgentStewardship(context: {
   home: string;
-  preview: FeaturePreviewSelector;
   membership:
     | Pick<
         ProjectMembershipService,
@@ -97,8 +95,8 @@ export function composeAgentStewardship(context: {
       service,
       store,
       mayMaintain,
-      enabled: () =>
-        context.preview.select({ enabled: () => true, disabled: () => false }),
+      // Task collaboration graduated on 2026-12-21: always on.
+      enabled: () => true,
       admits: (actor, agent) =>
         actor.access.station.operator ||
         agentAudienceAdmits(agent, {

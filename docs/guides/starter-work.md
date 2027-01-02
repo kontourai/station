@@ -113,9 +113,9 @@ Overview; selecting a work chat opens that conversation. A conversation linked
 to multiple Tasks stays separate. Running counts reflect actual chats, so an
 in-progress Task alone does not add another running item.
 
-Open **Details → Written to the issue** on a Task created from a verified
-GitHub issue with **GitHub Task updates** enabled, or on a Task imported
-with **Jira and Linear**. Each recorded attempt shows its target, time,
+On a personal Station, open **Details → Written to the issue** on a Task
+created from a verified GitHub issue, or on a Task imported with
+**Jira and Linear**. Each recorded attempt shows its target, time,
 outcome and any failure. Retry links point to the original attempt.
 External `gh` commands and unrelated pull request actions leave no entry here.
 
@@ -124,7 +124,6 @@ visible. Run `station doctor` for a local diagnosis.
 
 ### Invite a team
 
-Enable **Task collaboration** in **Settings → Advanced → Feature previews**.
 Open **Conversation → Invite team** in a Task you can read and write. Select
 the square avatar to [inspect a Project Agent](agent-configuration.md#shared-projects).
 Choose up to 12 Agents, or start from a **Saved team**. An Admin, Owner or the

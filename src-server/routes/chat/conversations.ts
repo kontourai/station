@@ -21,7 +21,6 @@ import {
   type ConversationOpenResolution,
   type ConversationReadState,
   type ConversationReadStateUnavailable,
-  SIDE_CHATS_PREVIEW,
 } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_CHECKPOINT_MISSING_CODE,
@@ -71,8 +70,6 @@ import {
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   ownerIdsFor,
   sameOwner,
@@ -132,6 +129,7 @@ import {
   conversationMessageSearches,
   conversationOps,
 } from '../../telemetry/metrics.js';
+import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
 import {
   automationChatHeldChangeRefusal,
@@ -172,7 +170,6 @@ import {
   mayReachRenameRoute,
   requestedConversationName,
 } from './conversation-rename.js';
-import { gateSideChatMarker } from './side-chat-marker-gate.js';
 
 export { CONVERSATION_READ_MAX_SESSIONS } from './conversation-message-reader.js';
 
@@ -715,6 +712,34 @@ function compareConversationRecency(
   );
 }
 
+/** The later, optional ports of {@link createConversationRoutes}. */
+type ConversationRouteOptions = {
+  isRequestPrincipalCurrent?: (request: Request) => boolean;
+  /**
+   * This Station accepts a reviewed checkpoint with a conversation continued
+   * from a paired Station (personal Stations only). Absent, it is refused.
+   */
+  pairedStationCheckpoints?: boolean;
+  /**
+   * #5869: a held chat (one an automation rule started) is never forked,
+   * as a fork, a side chat or an edit and resend, and its messages are not
+   * given to another chat's Agent. Absent (a narrow composition), no chat is
+   * held.
+   */
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'forConversation' | 'heldFrom' | 'peerStationRequest' | 'sendsOutside'
+  >;
+  /**
+   * #6067: Agents and Projects as the default-tools rules read them, and the
+   * question put to a person before a chat's default tools copy a chat
+   * outside its own Project. Absent, such a fork is refused.
+   */
+  delegationTargets?: DelegationTargetDirectory;
+  forgetInKnowledge?: (conversationIds: readonly string[]) => Promise<void>;
+  mayStartInProject?: (principalId: string, projectSlug: string) => boolean;
+};
+
 export function createConversationRoutes(
   memoryAdapters: Map<string, FileMemoryAdapter>,
   logger: Logger,
@@ -817,40 +842,14 @@ export function createConversationRoutes(
     context: Context,
     expectedUserId?: string,
   ) => boolean,
-  /**
-   * The Side chats preview, read when a fork asks to be a side chat. Absent
-   * (a narrow composition), that request is refused like an off preview.
-   */
-  sideChatsPreview?: FeaturePreviewSelector,
-  isRequestPrincipalCurrent?: (request: Request) => boolean,
-  checkpointPreview?: FeaturePreviewSelector,
-  /**
-   * #5869: a held chat (one an automation rule started) is never forked,
-   * as a fork, a side chat or an edit and resend, and its messages are not
-   * given to another chat's Agent. Absent (a narrow composition), no chat is
-   * held.
-   */
-  automationChatHold?: Pick<
-    AutomationChatHoldReader,
-    'forConversation' | 'heldFrom' | 'peerStationRequest' | 'sendsOutside'
-  >,
-  /**
-   * #6067: Agents and Projects as the default-tools rules read them, and the
-   * question put to a person before a chat's default tools copy a chat
-   * outside its own Project. Absent, such a fork is refused.
-   */
-  delegationTargets?: DelegationTargetDirectory,
-  /**
-   * Removes a deleted chat's words from the Knowledge index. When it can't
-   * now, it throws and goes on by itself.
-   */
-  forgetInKnowledge?: (conversationIds: readonly string[]) => Promise<void>,
-  /**
-   * v2: whether a person may start work in a Project, asked before a fork is
-   * labelled with it. The dispatch scope asks only agents. Absent (a narrow
-   * composition), nobody but the operator reaches this route.
-   */
-  mayStartInProject?: (principalId: string, projectSlug: string) => boolean,
+  {
+    isRequestPrincipalCurrent,
+    pairedStationCheckpoints = false,
+    automationChatHold,
+    delegationTargets,
+    forgetInKnowledge,
+    mayStartInProject,
+  }: ConversationRouteOptions = {},
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1063,12 +1062,6 @@ export function createConversationRoutes(
     }
   };
 
-  const checkpointEnabled = () =>
-    checkpointPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
-
   const finishSavedFork = async (
     c: Context,
     proposed: ConversationForkContextSnapshot,
@@ -1111,7 +1104,8 @@ export function createConversationRoutes(
         async () => {
           if (
             proposed.checkpoint?.digest &&
-            (!checkpointEnabled() || !isRequestPrincipalCurrent?.(c.req.raw))
+            (!pairedStationCheckpoints ||
+              !isRequestPrincipalCurrent?.(c.req.raw))
           )
             throw new ConversationForkContextError(
               'Checkpoint import is unavailable.',
@@ -1302,20 +1296,6 @@ export function createConversationRoutes(
         const body = getBody(c);
         const relation =
           body.relation === 'side-chat' ? ('side-chat' as const) : undefined;
-        // An ordinary fork never reads the preview. A side chat is refused
-        // while it is off, before anything of the source is read or saved.
-        if (
-          relation &&
-          sideChatsPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) !== true
-        )
-          return c.json(
-            new FeaturePreviewDisabledError(SIDE_CHATS_PREVIEW, 'Side chats')
-              .refusal,
-            404,
-          );
         // A side chat is a person's own: an agent credential that sends the
         // marker is refused, while its ordinary forks are not.
         if (relation && mayUseOwnedConversationRoute?.(c) !== true)
@@ -1863,13 +1843,14 @@ export function createConversationRoutes(
       const body = parsed.data;
       if (
         ('lookupCheckpointDigest' in body || body.checkpoint) &&
-        !checkpointEnabled()
+        !pairedStationCheckpoints
       )
         return c.json(
-          new FeaturePreviewDisabledError(
-            'paired-station-chats',
-            'Paired Station chats',
-          ).refusal,
+          {
+            success: false,
+            error:
+              'This Station does not accept checkpoints from paired Stations.',
+          },
           404,
         );
       let sourceAgent: string;
@@ -3843,11 +3824,6 @@ export function createGlobalConversationRoutes(
     NonNullable<ConversationListItem['observedWorkspace']>
   >,
   /**
-   * The Side chats preview. Fork provenance carries the side chat marker only
-   * while it is on; absent, or off, these reads do not look at side chats.
-   */
-  sideChatsPreview?: FeaturePreviewSelector,
-  /**
    * The Automation that owns each listed conversation (its dedicated
    * target), as the caller may read it. One read per page; a failure leaves
    * `automation` off every item rather than failing the inventory.
@@ -3863,16 +3839,7 @@ export function createGlobalConversationRoutes(
   const app = new Hono();
   const authorityFor =
     getSessionReadAuthority ?? createRequestAuthorityResolver(getUserId);
-  const eventStore = forkProvenanceStore
-    ? gateSideChatMarker(
-        forkProvenanceStore,
-        () =>
-          sideChatsPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) === true,
-      )
-    : undefined;
+  const eventStore = forkProvenanceStore;
 
   const readSavedForkMetadata = async (
     id: string,
@@ -4246,11 +4213,10 @@ export function createGlobalConversationRoutes(
         return c.json({ success: false, error: 'Conversation not found' }, 404);
       }
     }
-    const body = await c.req.json().catch(() => null);
+    const input = await c.req.json().catch(() => null);
+    const body = isRecord(input) ? input : undefined;
     const updatedAt =
-      body && typeof body === 'object' && typeof body.updatedAt === 'string'
-        ? body.updatedAt
-        : undefined;
+      typeof body?.updatedAt === 'string' ? body.updatedAt : undefined;
     const parsedUpdatedAt = updatedAt ? Date.parse(updatedAt) : Number.NaN;
     if (
       !conversationId ||
@@ -4265,7 +4231,7 @@ export function createGlobalConversationRoutes(
     }
     // #3075: the content version the client rendered (`readState.version`).
     // Absent from older clients; anything else must be a version.
-    const readVersion: unknown = body.readVersion;
+    const readVersion = body?.readVersion;
     if (
       readVersion !== undefined &&
       !(

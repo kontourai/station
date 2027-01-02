@@ -3,7 +3,6 @@ import type { DataFolderDisclosure } from '@kontourai/station-contracts/system-s
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { DataFolderBannerSource } from '../components/notifications/DataFolderBannerSource';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { bannerStore } from '../contexts/banner-store';
 
@@ -33,13 +32,11 @@ vi.mock(
 );
 
 const source = () => (
-  <HiddenWarningsPreviewContext.Provider value>
-    <AuthorityPersistenceContext.Provider
-      value={{ status: 'verified', namespace: 'late-test', observation: null }}
-    >
-      <DataFolderBannerSource />
-    </AuthorityPersistenceContext.Provider>
-  </HiddenWarningsPreviewContext.Provider>
+  <AuthorityPersistenceContext.Provider
+    value={{ status: 'verified', namespace: 'late-test', observation: null }}
+  >
+    <DataFolderBannerSource />
+  </AuthorityPersistenceContext.Provider>
 );
 const shown = () => bannerStore.getSnapshot()[0];
 const open: DataFolderDisclosure = { reason: 'refused', path: 'C:\\Station' };

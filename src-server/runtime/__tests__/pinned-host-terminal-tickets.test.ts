@@ -163,8 +163,8 @@ describe('#6019 terminal tickets and the listener that issued them', () => {
     });
     const ticket = await pinnedTicket(before, credential);
 
-    await station.setPreview(false);
-    await station.setPreview(true);
+    await station.setPrivateConnection(false);
+    await station.setPrivateConnection(true);
     const after = resolvePinnedHost(station.homeDir);
     expect(after.pin).toBe(before.pin);
 

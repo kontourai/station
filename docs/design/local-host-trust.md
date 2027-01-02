@@ -4,16 +4,17 @@
 > [#6019](https://github.com/kontourai/station/issues/6019#issuecomment-7542386446)):
 > approve with changes. Revised 2026-12-14 for B1–B3 and the owner's
 > confinement decision. Independent confirmation is pending.** The host
-> side and both client libraries are implemented behind the
-> `pinned-local-host` Feature Preview, which is off by default; see
+> side and both client libraries are implemented behind the default-off
+> `pinnedLocalHost` setting (the `pinned-local-host` Feature Preview until
+> 2026-12-21); see
 > [What is built](#what-is-built). The desktop app uses them for one route,
 > **Use the Station already running on this computer** (L10), offered only
-> when that Station has the preview on. The CLI uses them for every request
+> when that Station has the setting on. The CLI uses them for every request
 > to a local Station whose home has an identity key, and `station open` mints
 > its sign-in link there.
 > Under the [lifecycle decision](../decisions/desktop-host-lifecycle.md#l9-the-app-trusts-a-local-service-only-through-a-credential-it-was-given),
 > background connections remain blocked. Adoption of an existing service is
-> built behind the `pinned-local-host` preview (#6689, #6698). App-only setup
+> built behind the `pinnedLocalHost` setting (#6689, #6698). App-only setup
 > can ship separately with its existing startup proof.
 >
 > **Evidence.** Every claim about current behavior below comes from reading
@@ -64,7 +65,8 @@ for the limits of that choice.
 ## What is built
 
 As of 2026-12-18 the following exists behind the `pinned-local-host` Feature
-Preview. With the preview off, a Station creates no identity key, binds no
+Preview, the default-off `pinnedLocalHost` setting since 2026-12-21. With it
+off, a Station creates no identity key, binds no
 extra port and refuses both enrollment routes. Turning it off preserves an
 existing home identity. The CLI continues to require that identity even
 when the private listener is down. The [recovery steps for station open](../reference/cli.md#open)
@@ -293,7 +295,7 @@ The desktop side of L10 works as follows.
   the broker checks before sending). A write whose answer is lost is
   reported as uncertain, not refused, and the page reads the state again. A
   Station from before device proofs (its nonce route answers 404 without
-  the preview gate's refusal) or without the cutover route is reported as
+  the private connection refusal) or without the cutover route is reported as
   needing an update and is not retried another way. The cutover reads its
   state first and accepts only the host's exact contract,
   `{ cutOver: false, cutoverAt: null }` to retire. `{ cutOver: true,
@@ -397,7 +399,7 @@ tray count, plugin bundles, sockets and uploads all reach the pinned
 listener through the credential's binding, while the saved Station's
 endpoint stays the plain origin. A host-enrolled credential it already holds
 is kept; after a revocation, **Reconnect** is the person's choice. With the
-preview off on such a home, provisioning refuses and the app shows the same
+private connection off on such a home, provisioning refuses and the app shows the same
 recovery once at launch. Neither path falls back to the secret.
 
 **Reconnect** ([`pinned_reconnect.rs`](../../src-desktop/src/pinned_reconnect.rs)).
@@ -876,7 +878,7 @@ sent, delete it at shutdown, and rate-limit every route.
 | Where accepted | Only a direct-loopback socket on the TLS listener. Refused on the plain listener, the UI proxy, Tailscale Serve and the relay. |
 | Binding | Persist the home pin, device key and client id per record. Require proof of the existing key for replacement or explicit revocation. App identifier and channel are labels only. |
 | Expiry | No absolute expiry, like other device bearers. A host-enrolled record unused for 90 days expires (owner decision, 2026-12-20). |
-| Rotation | Built behind the `pinned-local-host` preview: `POST /api/pairing/devices/self/rotate` on the pinned listener, authenticated by the current credential and a device proof. The [desktop](../../src-desktop/src/host_credential_rotation.rs) generates the new value and stores it as pending in the keychain before sending it. The host accepts the old value until the first use of the new one or for 5 minutes. The app then commits under the saved-Station lock, after confirming that the Station, credential and device are unchanged. A crash resends the same pending value, and the host treats the resend as a no-op. A record left by an earlier enrollment is discarded, never resent. The app rotates every 30 days under the same pin. A changed pin requires explicit re-enrollment. Rotation is not a mint, so it needs no person. |
+| Rotation | Requires the `pinnedLocalHost` setting. `POST /api/pairing/devices/self/rotate` on the pinned listener, authenticated by the current credential and a device proof. The [desktop](../../src-desktop/src/host_credential_rotation.rs) generates the new value and stores it as pending in the keychain before sending it. The host accepts the old value until the first use of the new one or for 5 minutes. The app then commits under the saved-Station lock, after confirming that the Station, credential and device are unchanged. A crash resends the same pending value, and the host treats the resend as a no-op. A record left by an earlier enrollment is discarded, never resent. The app rotates every 30 days under the same pin. A changed pin requires explicit re-enrollment. Rotation is not a mint, so it needs no person. |
 | Revocation | From the Devices list (`DELETE /api/pairing/devices/:id`), or **Forget this Station** in the app, which revokes its own record over TLS and then deletes the keychain entries. |
 
 ### Lifecycle events
@@ -1047,7 +1049,7 @@ An older client needs an update. Unrelated remote pairings keep their
 existing scopes.
 
 **Owner decision, 2026-12-20.** There is no compatibility window: an older
-client must update at the preview's cutover. Cutover is never the default
+client must update at cutover. Cutover is never the default
 and does not turn on background connections. As built, it is one explicit
 step, `POST /api/pairing/local-host/cutover`. Only the operator credential
 or the Station app with a device proof may take it, and only while the
@@ -1062,7 +1064,7 @@ before anything else changes. From then on:
   cleared;
 - requests pending at the cutover are denied.
 
-Turning the preview off does not undo it, and taking it again changes
+Turning the setting off does not undo it, and taking it again changes
 nothing. A record that cannot be read counts as a cutover after every
 session until the cutover is taken again. Live streams and sockets lose a
 retired principal on their next recheck, whether or not the revocation

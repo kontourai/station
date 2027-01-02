@@ -100,7 +100,7 @@ not make its owner a Project member or a room authority.
 
 The [current access table](../guides/machine-relationships.md#who-can-open-connect-and-run-work)
 describes shipped behavior. The following design separates adding capacity
-from using it. The personal **Station Fleet** preview now provides
+from using it. **Station Fleet** on personal Stations now provides
 [owner-reviewed comparison and receiver limits](../guides/machine-relationships.md#choose-a-station-for-a-project-task).
 It covers explicit personal destinations. Organization scheduling, cost
 reservations and automatic replacement after a lost response stay outside

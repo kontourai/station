@@ -67,8 +67,8 @@ speaks the Agent Client Protocol can be added. See the
 
 When an agent says “Tests passed,” choose **Keep**. Under **Overview → Ready to
 review**, select **Inspect evidence** beside the answer to see what supports it.
-For recorded gates and reviews, enable **Task review** and open **Details →
-Verification evidence**.
+On a personal Station, open **Details → Verification evidence** for recorded
+gates and reviews.
 
 | Open a recorded check | What you can inspect |
 | --- | --- |
@@ -202,9 +202,11 @@ Working with agents:
   work on a Task with its decisions and open questions. A finished Task offers
   the decisions recorded in it as lessons, and you choose which ones the Project
   keeps. The Project needs a knowledge store for that.
-- **As a preview, off by default:** a [personal agent chat](docs/user/houston.md)
-  that tells you when your work needs you and can hand out work for you, and an
-  agent that teammates can ask in a shared Task.
+- Turn on **Coordinator chat** in **Settings → Agent runs** for a
+  [personal agent chat](docs/user/houston.md) that tells you when your work
+  needs you and can hand out work for you. It starts off.
+- The Station operator can offer an agent to teammates in a shared Task by
+  choosing which models it can use.
 - **Not yet:** one lead of your own across all your Projects, and offering your
   own agents to others. Today teammates can only ask agents of whoever runs the
   Station. The
@@ -230,10 +232,10 @@ Tasks, Project Room messages and files shared in those rooms.
 - **Reply** — give them the Commenter role and enable **Participate in shared
   Projects** for their browser. They can then choose **Check access**.
 - **Ask an agent** — on a personal Station, a Contributor with a participating
-  browser can use the [Shared Task agents preview](docs/guides/agent-configuration.md#inspect-shared-task-models)
+  browser can use [Shared Task agents](docs/guides/agent-configuration.md#inspect-shared-task-models)
   to ask a local model about the Brief. The model has no tools or private Task history.
-- **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer)
-  enabled too, quote a passage, discuss it and choose which comments to send
+- **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer),
+  quote a passage, discuss it and choose which comments to send
   back. The discussion links to the revision. A Project admin can accept
   one exact answer per conversation. **Copy decision link** lets a teammate
   with access return to that version. Guests cannot edit the Brief.

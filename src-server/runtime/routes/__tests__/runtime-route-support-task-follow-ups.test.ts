@@ -37,9 +37,6 @@ const { FeaturePreviewRegistry } = await import(
 const { TaskFollowUpStoreHolder, taskFollowUpStorePath } = await import(
   '../../../services/work-item-providers/task-follow-up-store.js'
 );
-const { composeTaskFollowUpPoller, TASK_FOLLOW_UP_PREVIEW_ID } = await import(
-  '../../../services/work-item-providers/task-follow-up-poller.js'
-);
 const fakeGh = await import(
   '../../../services/work-item-providers/__tests__/fixtures/fake-gh-graphql.js'
 );
@@ -84,9 +81,16 @@ const TASK: TaskRecord = {
 
 let home: string;
 let ghDir: string;
+/** The stored `taskTrackerFollowUps` setting the runtime reads. */
+const appSettings: {
+  taskTrackerFollowUps?: boolean;
+  isolatedGitHubRepairs?: boolean;
+} = {};
 
 beforeEach(() => {
   captured.options.length = 0;
+  delete appSettings.taskTrackerFollowUps;
+  delete appSettings.isolatedGitHubRepairs;
   home = makeTempDir('station-follow-up-wiring-');
   ghDir = makeTempDir('station-follow-up-wiring-gh-');
   fakeGh.installFakeGhGraphql(ghDir);
@@ -98,18 +102,9 @@ afterEach(async () => {
   vi.unstubAllEnvs();
 });
 
-/** Turn the preview on the way a person does, before the runtime composes. */
-async function savePreviewEnabled() {
-  const registry = new FeaturePreviewRegistry(home, {
-    info: () => undefined,
-    error: () => undefined,
-  } as never);
-  composeTaskFollowUpPoller(registry, false, {
-    store: () => undefined,
-    tasks: { listTasks: () => [], listKeptDeclaredPullRequests: () => [] },
-    reader: { readPage: async () => ({ status: 'unavailable', reason: '' }) },
-  });
-  await registry.setEnabled(TASK_FOLLOW_UP_PREVIEW_ID, true);
+/** Turn the setting on the way Settings saves it. */
+function saveSettingEnabled() {
+  appSettings.taskTrackerFollowUps = true;
 }
 
 type Lead = { submits: { conversationId: string; message: string }[] };
@@ -129,7 +124,10 @@ function compose(lead?: Lead) {
         debug: vi.fn(),
         error: vi.fn(),
       },
-      configLoader: { getProjectHomeDir: () => home },
+      configLoader: {
+        getProjectHomeDir: () => home,
+        readAppConfigSync: () => appSettings,
+      },
       featurePreviews,
       taskFollowUps: holder,
       orchestrationEventStore: lead
@@ -217,7 +215,7 @@ const within = <T>(promise: Promise<T>, ms: number) =>
   ]);
 
 test('the scheduler tick starts a follow-up poll and does not wait for a hanging gh', async () => {
-  await savePreviewEnabled();
+  saveSettingEnabled();
   fakeGh.hang(ghDir);
   const { poller } = compose();
 
@@ -251,8 +249,24 @@ test('the scheduler tick starts a follow-up poll and does not wait for a hanging
   );
 });
 
-test('hosted mode offers no follow-up preview and polls nothing, even with a saved choice', async () => {
-  await savePreviewEnabled();
+test('only the Station that provides repairs advertises their setting to current and older clients', () => {
+  const personal = compose();
+  const entry = (host: ReturnType<typeof compose>) =>
+    host.featurePreviews
+      .graduated()
+      .find((p) => p.id === 'isolated-github-repairs');
+  expect(personal.services.isolatedRepairs).toBeDefined();
+  expect(entry(personal)).toMatchObject({ graduated: true, enabled: false });
+  appSettings.isolatedGitHubRepairs = true;
+  expect(entry(personal)?.enabled).toBe(true);
+  vi.stubEnv(HOSTED_TENANT_REGISTRY_FILE_ENV, '/hosted/tenants.json');
+  const hosted = compose();
+  expect(hosted.services.isolatedRepairs).toBeUndefined();
+  expect(entry(hosted)).toBeUndefined();
+});
+
+test('hosted mode lists no follow-up entry and polls nothing, even with the setting on', async () => {
+  saveSettingEnabled();
   fakeGh.answer(ghDir, { number: 14882 }, fakeGh.fixture('issue-page-2'));
   vi.stubEnv(HOSTED_TENANT_REGISTRY_FILE_ENV, '/hosted/tenants.json');
   const { poller, featurePreviews } = compose();
@@ -260,15 +274,20 @@ test('hosted mode offers no follow-up preview and polls nothing, even with a sav
   // Give a started poll time to reach gh before concluding none was.
   await new Promise((resolve) => setTimeout(resolve, 500));
   expect(fakeGh.calls(ghDir)).toEqual([]);
-  expect(featurePreviews.list().map((p) => p.id)).not.toContain(
-    TASK_FOLLOW_UP_PREVIEW_ID,
+  expect(featurePreviews.graduated().map((p) => p.id)).not.toContain(
+    'task-tracker-follow-ups',
   );
 });
 
-test('the personal control: the same saved choice polls the Task', async () => {
-  await savePreviewEnabled();
+test('the personal control: the same setting polls the Task and lists its graduated entry', async () => {
+  saveSettingEnabled();
   fakeGh.answer(ghDir, { number: 14882 }, fakeGh.fixture('issue-page-2'));
-  const { poller } = compose();
+  const { poller, featurePreviews } = compose();
+  expect(
+    featurePreviews
+      .graduated()
+      .find((entry) => entry.id === 'task-tracker-follow-ups'),
+  ).toMatchObject({ enabled: true, graduated: true });
   await poller.poll({ now: Date.now(), signal: new AbortController().signal });
   await vi.waitFor(() => expect(fakeGh.calls(ghDir)).toHaveLength(1), {
     timeout: 5_000,
@@ -276,7 +295,7 @@ test('the personal control: the same saved choice polls the Task', async () => {
 });
 
 test("the composed poller wakes the Task's lead through the runtime's thread inbox", async () => {
-  await savePreviewEnabled();
+  saveSettingEnabled();
   // The followed item answers as a pull request with a member's review.
   const page1 = fakeGh.fixture('pull-request-page-1');
   const page2 = fakeGh.fixture('pull-request-page-2');

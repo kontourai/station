@@ -1,0 +1,61 @@
+{
+  "revision": "4d35f75d04b040fe7a673a0c5e638c423bea9550",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/connections/StationConnectionsContext.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Read the Runs on paragraph: with only the current Station the control stays plain text, and the chooser and Manage fleet appear once a second Station exists. Checked against StartStationControl.tsx (choosable needs more than one listed Station).","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartMenus.tsx","src-ui/src/components/chat-start/StartStationControl.tsx","src-ui/src/components/chat-start/__tests__/StartStationControl.test.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Read the line naming Developer tools in More; unaffected by the cache numbers rule, which only reads the same setting.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Read the Developer tools lines; the setting itself did not change, only one more surface reads it. Accurate.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/shell-skeletons.md","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/connections/StationConnectionsContext.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Read the Inspect context and cache paragraph: the Usage tab's cache numbers need Developer tools (Settings → Advanced). Checked against canShowContextCache.ts and its callers in ConversationBody.tsx and ChatDock.tsx.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Read the Runs on paragraph: Manage fleet is offered once a second Station exists. Checked against StartMenus.tsx and StartStationControl.tsx (useFleetVisibleAmong).","inputs":["docs/guides/connections.md","src-ui/src/components/header/StationSwitcherMenu.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/station/StationOverview.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Read the Manage fleet paragraph: Manage fleet, the Fleet page entry and Project → Task connections appear once a second Station exists (saved by this app or paired), and with one Station people use Station → Other Stations. Checked against useSecondStation.ts, StationNav.tsx, StationSwitcherMenu.tsx and ProjectSettingsView.tsx.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Read the station-fleet-dashboard and context-cache-inspector rows: both stay graduated, with the second-Station rule and the Developer tools rule noted.","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/reference/api.md","note":"Read the Station Fleet placement section and the line naming Station Fleet enrollment: the routes are unchanged and stay mounted; only client entries are hidden with one Station. Accurate.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Read the first-destination paragraph: it now starts from Station → Other Stations → Connect for tasks (Station Fleet graduated, so no preview to turn on), and Runs on → Manage fleet opens the same setup once a second Station exists. Checked against StationOtherStations.tsx (StationPeerSetup) and StartMenus.tsx.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Read the Developer tools table row and note: unchanged; the cache numbers now also follow this setting, which the agent efficiency guide describes.","inputs":["docs/user/settings.md","src-ui/src/connections/StationConnectionsContext.tsx","src-ui/src/views/ProjectSettingsView.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Text search, not a full read: searched this page for Manage fleet, Fleet, Task connections, second Station, Context and cache, cache numbers, Developer tools and the Usage tab. No passage describes these entries' visibility, so the cited client changes leave it accurate.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

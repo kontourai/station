@@ -3,8 +3,6 @@ import { join } from 'node:path';
 import { parseChatDeliveryLogEntry } from '@kontourai/station-contracts/chat-app';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { PluginBrowserRecovery } from '../../plugins/plugin-browser-recovery.js';
 import { computePluginContentDigest } from '../../plugins/plugin-content-integrity.js';
@@ -25,7 +23,6 @@ afterEach(() => {
 const plugin = 'review-status';
 const app = 'review-status:buzz';
 const permission = 'chat.channels.register';
-const previewId = 'plugin-operational-contributions';
 const now = '2026-12-12T12:00:00.000Z';
 const identity = {
   app,
@@ -75,23 +72,13 @@ async function fixture({ channelOnly = false } = {}) {
   if (!contentDigest) throw new Error('Missing fixture digest');
   const store = new EventStore(join(homeDir, 'events.sqlite'));
   stores.push(store);
-  const previews = new FeaturePreviewRegistry(
-    homeDir,
-    createLogger({ name: 'buzz-test' }),
-  );
   const host = new PluginOperationalContributions({
     homeDir,
     journal: store.createPackageMcpAdmissionJournal(),
     recovery: new PluginBrowserRecovery(homeDir, false),
-    preview: previews.bind({
-      id: previewId,
-      label: 'Plugin operational contributions',
-      description: 'Offline channel test',
-    }),
   });
   const renew = () => grantPermissions(homeDir, plugin, [permission]);
   await renew();
-  await previews.setEnabled(previewId, true);
 
   const eventId = 'd'.repeat(64);
   type Session = BuzzThread['snapshot']['session'];
@@ -207,7 +194,6 @@ async function fixture({ channelOnly = false } = {}) {
     reopen: () => host.createChatAppCore([adapter]),
     withdraw: () => revokeGrants(homeDir, plugin, [permission]),
     remove: () => rmSync(root, { recursive: true }),
-    disable: () => previews.setEnabled(previewId, false),
   };
 }
 
@@ -303,7 +289,6 @@ test.each([
   'link',
   'kill',
   'withdraw',
-  'disable',
   'remove',
 ] as const)(
   'rechecks %s after review before handing anything to Buzz',
@@ -358,9 +343,6 @@ test.each([
         break;
       case 'withdraw':
         await f.withdraw();
-        break;
-      case 'disable':
-        await f.disable();
         break;
       case 'remove':
         f.remove();

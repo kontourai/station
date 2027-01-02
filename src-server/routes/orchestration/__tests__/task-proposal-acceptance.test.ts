@@ -106,7 +106,6 @@ async function fixture(
     githubIssueImport: {
       firstPrompt: (id) =>
         id === 'shaping-session' ? options.prompt : undefined,
-      enabled: () => true,
       operator: () => true,
       repository: async () => ({ owner: 'acme', name: 'widgets' }),
       reader: {

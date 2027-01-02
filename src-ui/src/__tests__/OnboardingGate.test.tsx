@@ -28,6 +28,7 @@ import { openStationDetails } from '../components/notifications/stationDetailsEv
 import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { BANNER_IDS, bannerStore } from '../contexts/banner-store';
 import type { ToastOptions } from '../contexts/ToastContext';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 import type { BundledServerStatus } from '../platform/native';
 import type { LocalServiceOffer } from '../platform/native/localServiceOffer';
 import { invokeTauri } from '../platform/native/tauriInvoke';
@@ -293,6 +294,9 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
           </output>
           <output data-testid="connection-manager-pairing-channel">
             {pairingClientChannel ?? ''}
+          </output>
+          <output data-testid="connection-manager-developer-tools">
+            {String(props.developerTools ?? false)}
           </output>
           {pairingLinkError && <div role="alert">{pairingLinkError}</div>}
           {props.onConnectStation && (
@@ -1139,6 +1143,37 @@ describe('OnboardingGate', () => {
         (await screen.findByTestId('connection-manager-pairing-channel'))
           .textContent,
       ).toBe(expected);
+    },
+  );
+
+  // Make reachable on my tailnet is one of the Developer tools (2026-12-24):
+  // Connect a device offers it only when this app says they are on.
+  test.each([
+    [false, 'false'],
+    [true, 'true'],
+  ] as const)(
+    'Connect a device is told Developer tools is %s on this device',
+    async (on, expected) => {
+      deviceSettingsStore.importEnvelope({
+        version: 1,
+        values: { developerToolsEnabled: on },
+      });
+      try {
+        currentStatus = chatReadyStatus();
+        openConnectionsModal({ mode: 'pair-host' });
+        render(
+          <OnboardingGate>
+            <div>App</div>
+          </OnboardingGate>,
+        );
+        // Connect's modal loads lazily (OnboardingConnections).
+        expect(
+          (await screen.findByTestId('connection-manager-developer-tools'))
+            .textContent,
+        ).toBe(expected);
+      } finally {
+        deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+      }
     },
   );
 

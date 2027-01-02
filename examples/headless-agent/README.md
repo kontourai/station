@@ -61,8 +61,9 @@ a confidential authenticated channel for the [signed packets](src/review-exchang
 Do not expose the local methods as remote procedures. Only the source's
 `release` takes a remote request. Signatures alone do not hide the Plan.
 
-On both Stations, enable **Task review** under **Settings → Advanced →
-Feature previews**. This example checks that switch before use. Its caller
+Both Stations must serve Task review. The example checks each Station’s
+catalog before use. An older Station can still require its Task review
+preview to be on. The caller
 needs a local credential with access to the Task on A or permission to run
 and observe the chosen Agent on B. The usual Station access checks apply.
 Use a trusted Station origin and verify its Environment ID from
@@ -91,8 +92,8 @@ Keep both across restarts. Never exchange keys other than the public keys.
 4. For each signed request, `fetchPlan` sends just that packet to A's
    `release(id, request)` and returns its signed response. Allow 30 seconds
    per exchange and synchronize clocks. A must be reachable for preview and
-   again after B confirms. A can call `revoke(id)` locally even with the
-   preview off. Revocation, expiry and Plan replacement stop subsequent
+   again after B confirms. A can call `revoke(id)` locally even when
+   Task review is unavailable. Revocation, expiry and Plan replacement stop subsequent
    releases and imports. They cannot retract delivered data, cancel a released
    dispatch or undo a committed message. If dispatch or its acknowledgement
    is lost, inspect B's Station before issuing another invitation. Neither

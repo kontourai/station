@@ -39,10 +39,9 @@ import { pinnedHostScopePin } from '../../security/pinned-host-scope.js';
 import { classifyRuntimePeer } from '../../security/runtime-request-security.js';
 import type { UiBootstrapCapabilities } from '../../security/ui-bootstrap-capabilities.js';
 import {
-  PINNED_LOCAL_HOST_PREVIEW,
+  PINNED_LOCAL_HOST_OFF,
   type PinnedHostListener,
 } from '../../services/connections/pinned-host-listener.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { identifyIngress } from '../../services/identity/identity-source.js';
 import {
   DevicePairingError,
@@ -104,13 +103,7 @@ export function configureHostEnrollmentRoutes(
     const listener = options.listener();
     const enrollment = listener?.enrollment();
     if (!listener || !enrollment) {
-      return c.json(
-        new FeaturePreviewDisabledError(
-          PINNED_LOCAL_HOST_PREVIEW.id,
-          PINNED_LOCAL_HOST_PREVIEW.label,
-        ).refusal,
-        404,
-      );
+      return c.json(PINNED_LOCAL_HOST_OFF, 404);
     }
     const peer = (
       c.env as { incoming?: { socket?: { remoteAddress?: string } } }

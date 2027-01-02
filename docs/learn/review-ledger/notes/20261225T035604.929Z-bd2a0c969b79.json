@@ -1,0 +1,7 @@
+{
+  "revision": "55008d435aa891bc3855ffa8967f3f78cf564b54",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Only a blank line went in the test; the page's claims about it are unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]}
+  ]
+}

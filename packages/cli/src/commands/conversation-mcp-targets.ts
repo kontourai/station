@@ -115,6 +115,10 @@ export function bindConversationTargets(
   return profiles.map(({ target }) => target);
 }
 
+/**
+ * Current Stations omit the retired switch. An older Station can still
+ * withdraw access between calls, including after stdio has opened.
+ */
 export async function conversationEnabled(base: string, signal: AbortSignal) {
   const previews = await requestJson<Array<{ id: string; enabled: boolean }>>(
     base,
@@ -124,10 +128,11 @@ export async function conversationEnabled(base: string, signal: AbortSignal) {
       redirect: 'error',
     },
   );
-  return (
-    Array.isArray(previews) &&
-    previews.some((p) => p.id === 'conversation-mcp' && p.enabled === true)
+  if (!Array.isArray(previews)) return false;
+  const legacyChoices = new Map(
+    previews.map(({ id, enabled }) => [id, enabled === true]),
   );
+  return legacyChoices.get('conversation-mcp') ?? true;
 }
 
 /** The launch option caps access. Only a current device observation can enable writes. */

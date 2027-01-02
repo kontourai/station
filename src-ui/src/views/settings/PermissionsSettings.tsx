@@ -13,7 +13,6 @@ import { PageSection } from '../../components/PageSection';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import type { AppConfig } from '../../types';
 import {
   APPROVAL_MODE_OPTIONS,
@@ -30,6 +29,7 @@ import {
 } from './AutopilotGrantSettings';
 import {
   DelegationGrantSettings,
+  useDelegationGrantsShown,
   useDelegationStatus,
 } from './DelegationGrantSettings';
 import {
@@ -82,14 +82,17 @@ export function PermissionsSettings({
   const { devices } = useDevicesWithAccess();
   const autopilot = useAutopilotStatus(!readOnly);
   const delegation = useDelegationStatus(!readOnly);
-  const preview = useSurfaceVisibilityFlags().has('permissions-preview');
-  // Only a Station where agents can ask in chat to read the server logs lists
-  // this graduated entry; hosted Stations never offer that card.
-  const chatLogRequestsServed =
-    useFeaturePreviewsQuery().data?.some(
-      ({ id, graduated }) =>
-        id === 'chat-server-log-approval' && graduated === true,
+  const delegationShown = useDelegationGrantsShown(!readOnly);
+  // A Station lists each retired preview as graduated only where its
+  // setting applies: hosted Stations never offer the chat log card or Station
+  // tools in chats, and an older Station still shows its preview switch.
+  const previews = useFeaturePreviewsQuery().data;
+  const settingServed = (previewId: string) =>
+    previews?.some(
+      ({ id, graduated }) => id === previewId && graduated === true,
     ) === true;
+  const chatLogRequestsServed = settingServed('chat-server-log-approval');
+  const stationToolsServed = settingServed('station-default-tools');
   const stationDefault =
     savedConfig.defaultApprovalMode ?? 'connection-default';
   const exceptions: PermissionException[] = [];
@@ -237,16 +240,18 @@ export function PermissionsSettings({
             </dt>
             <dd>{autopilot}</dd>
           </div>
-          <div>
-            <dt>
-              Delegation{' '}
-              <InfoTip label="Delegation">
-                Grants specify what delegated work can do and when that access
-                ends.
-              </InfoTip>
-            </dt>
-            <dd>{delegation}</dd>
-          </div>
+          {delegationShown && (
+            <div>
+              <dt>
+                Delegation{' '}
+                <InfoTip label="Delegation">
+                  Grants specify what delegated work can do and when that access
+                  ends.
+                </InfoTip>
+              </dt>
+              <dd>{delegation}</dd>
+            </div>
+          )}
         </dl>
         <h4>
           Where a chat's mode comes from{' '}
@@ -276,13 +281,11 @@ export function PermissionsSettings({
             </li>
           ))}
         </ol>
-        {preview && (
-          <PermissionsPreview
-            projects={projects}
-            agents={agents}
-            stationDefault={stationDefault}
-          />
-        )}
+        <PermissionsPreview
+          projects={projects}
+          agents={agents}
+          stationDefault={stationDefault}
+        />
       </PageSection>
 
       <PageSection
@@ -372,11 +375,13 @@ export function PermissionsSettings({
           </p>
           <StationConfigSection
             {...settingProps}
-            settingKeys={
-              chatLogRequestsServed
-                ? ['approvalGuardian', 'chatServerLogApproval']
-                : ['approvalGuardian']
-            }
+            settingKeys={[
+              'approvalGuardian',
+              ...(chatLogRequestsServed
+                ? (['chatServerLogApproval'] as const)
+                : []),
+              ...(stationToolsServed ? (['stationDefaultTools'] as const) : []),
+            ]}
             readOnly={readOnly}
           />
           {!readOnly && (

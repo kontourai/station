@@ -1,0 +1,11 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked every citing page: only the two GitHub automation rows changed; no citing page quotes them.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked every citing page: only the two GitHub automation rows changed; no citing page quotes them.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked every citing page: only the two GitHub automation rows changed; no citing page quotes them.","inputs":["docs/reference/config.md"]}
+  ]
+}

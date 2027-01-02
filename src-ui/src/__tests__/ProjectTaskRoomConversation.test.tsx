@@ -22,7 +22,6 @@ const mocks = vi.hoisted(() => ({
   /** Whom Station has confirmed; null before its first answer. */
   person: 'human:local:operator' as string | null,
   historyError: null as Error | null,
-  collaboration: false,
   records: [] as ProjectTaskRoomBrowserRecord[],
   historyFetching: false,
   historyHasNext: false,
@@ -110,8 +109,7 @@ vi.mock('../contexts/open-chats-store', () => ({
   openChatsStore: { openConversation: mocks.openConversation },
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(mocks.collaboration ? ['task-collaboration'] : []),
+  useSurfaceVisibilityFlags: () => new Set<string>(),
 }));
 vi.mock('../components/chat/LazyMarkdown', () => ({
   LazyMarkdown: ({ children }: { children: string }) => {
@@ -266,7 +264,6 @@ beforeEach(() => {
   mocks.authorityKey = 'owner';
   mocks.historyError = null;
   mocks.realGuard = false;
-  mocks.collaboration = false;
   mocks.records = [];
   mocks.historyFetching = false;
   mocks.historyHasNext = false;
@@ -337,25 +334,14 @@ test('groups consecutive human messages and keeps names, avatars and times', () 
   expect(list.querySelectorAll('time')).toHaveLength(2);
   expect(list.querySelector('.task-room-avatar')).toBeTruthy();
 });
-test('reveals a member author name when Task collaboration is enabled', () => {
+test('names a member author', () => {
   const member = record(1);
   mocks.records = [
     { ...member, actor: { ...member.actor, standing: 'member' } },
   ];
-  const view = mount();
-  expect(screen.getByText('Teammate')).toBeTruthy();
-  expect(screen.queryByText('Alice')).toBeNull();
-  mocks.collaboration = true;
-  view.rerender(
-    <QueryClientProvider client={new QueryClient()}>
-      <ProjectTaskRoomConversation
-        taskId="task-1"
-        projectSlug="project"
-        taskCreatedAt="2026-10-01T00:00:00.000Z"
-      />
-    </QueryClientProvider>,
-  );
+  mount();
   expect(screen.getByText('Alice')).toBeTruthy();
+  expect(screen.queryByText('Teammate')).toBeNull();
 });
 test('agent answers open in the dock, can be kept, and replies continue the exact session in a thread', async () => {
   mocks.records = [record(1, true), record(2, true)];
@@ -1375,7 +1361,6 @@ test('raw history disclosure removes cached records when its authority retires',
 });
 
 test('Task answer avatar follows the exact dispatched profile, never the participant or execution engine', async () => {
-  mocks.collaboration = true;
   mocks.records = [
     {
       ...record(1, true),
@@ -1447,7 +1432,6 @@ test('Task answer avatar follows the exact dispatched profile, never the partici
 });
 
 test('a Task answer with an unmatched session leaves its avatar inert', async () => {
-  mocks.collaboration = true;
   mocks.records = [record(1, true)];
   mocks.requestRecords = [
     {

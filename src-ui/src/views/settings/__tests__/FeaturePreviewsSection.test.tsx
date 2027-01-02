@@ -143,27 +143,53 @@ describe('FeaturePreviewsSection', () => {
     expect(catalogEntry!.tabIndex).toBe(-1);
   });
 
-  test('a preview that cannot work here says why at its switch, cannot be turned on, and can still be turned off', () => {
+  test('a host restriction stops retries to turn a preview on but still lets its owner turn it off', async () => {
     state.query.error = null;
     const offered = {
-      id: 'isolated-github-repairs',
+      id: 'fixture-unsupported-host',
       label: 'Isolated GitHub repairs',
       description: 'Run bounded repairs in Docker.',
       enabled: false,
       unavailable: DOCKER_REPAIRS_ON_WINDOWS,
     };
-    state.query.data = [offered];
+    const { unavailable, ...supported } = offered;
+    state.query.data = [supported];
+    state.mutate
+      .mockReset()
+      .mockImplementation(
+        (_: unknown, options: { onError: (error: Error) => void }) =>
+          options.onError(
+            new StationHttpError(409, 'Another device changed it', {
+              persisted: false,
+            }),
+          ),
+      );
     const { rerender } = render(<FeaturePreviewsSection />);
+    fireEvent.click(screen.getByRole('switch'));
+    await screen.findByRole('button', { name: 'Save again' });
+
+    state.query.data = [offered];
+    rerender(<FeaturePreviewsSection />);
     const control = () =>
       screen.getByRole<HTMLButtonElement>('switch', {
         name: 'Enable Isolated GitHub repairs',
-        description: DOCKER_REPAIRS_ON_WINDOWS,
+        description: unavailable,
       });
     expect(control().disabled).toBe(true);
-    expect(screen.getAllByText(DOCKER_REPAIRS_ON_WINDOWS)).toHaveLength(1);
+    expect(screen.getAllByText(unavailable)).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Save again' })).toBeNull();
+
     state.query.data = [{ ...offered, enabled: true }];
     rerender(<FeaturePreviewsSection />);
     expect(control().disabled).toBe(false);
+    fireEvent.click(control());
+    fireEvent.click(await screen.findByRole('button', { name: 'Save again' }));
+    await waitFor(() => expect(state.mutate).toHaveBeenCalledTimes(3));
+    expect(state.mutate.mock.calls.map(([input]) => input)).toEqual([
+      { id: offered.id, enabled: true },
+      { id: offered.id, enabled: false },
+      { id: offered.id, enabled: false },
+    ]);
   });
 
   test('the coordinator preview row carries the product name Home uses', () => {
@@ -214,8 +240,8 @@ describe('FeaturePreviewsSection', () => {
     state.query.error = null;
     state.query.data = [
       {
-        id: 'settings-overview',
-        label: 'Settings overview',
+        id: 'chat-workspace',
+        label: 'Chat workspace',
         description: 'See your account.',
         enabled: true,
       },
@@ -263,10 +289,6 @@ describe('FeaturePreviewsSection', () => {
     expect(screen.getAllByRole('switch')).toHaveLength(3);
     expect(state.query.refetch).not.toHaveBeenCalled();
     expect(state.mutate).not.toHaveBeenCalled();
-    state.query.data[0]!.enabled = false;
-    act(() => state.refresh?.());
-    expect(screen.queryByRole('searchbox')).toBeNull();
-    expect(screen.getAllByRole('switch')).toHaveLength(3);
   });
 
   test('retains the save outcome when the last matching preview is disabled', async () => {
@@ -279,8 +301,8 @@ describe('FeaturePreviewsSection', () => {
     };
     state.query.data = [
       {
-        id: 'settings-overview',
-        label: 'Settings overview',
+        id: 'chat-workspace',
+        label: 'Chat workspace',
         description: 'Account.',
         enabled: true,
       },

@@ -1,0 +1,23 @@
+{
+  "revision": "efcae3e937e5c641c3f091541f849dc4aa734a2b",
+
+  "notes": [
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added one test: a Project schedule is refused with setting_disabled while projectSchedules is off and created once on. Existing scheduler route behavior and claims are unchanged.","inputs":["src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added one test: a Project schedule is refused with setting_disabled while projectSchedules is off and created once on. Existing scheduler route behavior and claims are unchanged.","inputs":["src-server/routes/operations/__tests__/scheduler.routes.test.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added six default-off boolean settings in Agent runs; Project schedules' help is now one sentence. Existing settings and their documented claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added six default-off boolean settings in Agent runs; Project schedules' help is now one sentence. Existing settings and their documented claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added six default-off boolean settings in Agent runs; Project schedules' help is now one sentence. Existing settings and their documented claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added six default-off boolean settings in Agent runs; Project schedules' help is now one sentence. Existing settings and their documented claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Retirement of 19 Feature Previews (lane proj-1). Added six default-off boolean settings in Agent runs; Project schedules' help is now one sentence. Existing settings and their documented claims are unchanged.","inputs":["packages/contracts/src/settings-registry.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Retirement of 19 Feature Previews (lane proj-1). Regenerated with the six new settings and their agent-runs deep links (highlight ids continue-unattended-after-restart, coordinator-chat, project-schedules, github-automation-observations, github-automation-tasks, isolated-github-repairs). Existing links are unchanged.","inputs":["src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/user/appearance.md","note":"Retirement of 19 Feature Previews (lane proj-1). The More menu expectation now includes Save to Project, which graduated; appearance and menu-order claims are otherwise unchanged.","inputs":["src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]}
+  ]
+}

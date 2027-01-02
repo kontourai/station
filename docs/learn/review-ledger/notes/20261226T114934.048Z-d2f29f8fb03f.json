@@ -1,0 +1,7 @@
+{
+  "revision": "47f56f0044eeef074af17516325d4ca59520ce6c",
+
+  "notes": [
+    {"path":"docs/reference/config.md","note":"Checked the githubAutomationObservations and githubAutomationTasks rows against the registry and the merged gates: webhook intake, post-to-thread rules and watches, both off by default.","inputs":["docs/reference/config.md","packages/contracts/src/settings-registry.ts","schemas/app.schema.json"]}
+  ]
+}

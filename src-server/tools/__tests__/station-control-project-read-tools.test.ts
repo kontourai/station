@@ -4,10 +4,8 @@ import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { asStationControlCaller } from '../../__test-utils__/station-control-caller-fixture.js';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
 import { createProjectCheckoutFreshnessReader } from '../../services/projects/project-checkout-freshness.js';
 import { execGitSync } from '../../utils/git-exec.js';
-import { createLogger } from '../../utils/logger.js';
 
 process.env.STATION_API_BASE = 'http://control-project-read-test.local';
 delete process.env.STATION_PORT;
@@ -43,19 +41,12 @@ function checkoutBehind(): string {
   return checkout;
 }
 
-/** The real project routes, with the real reader and preview registry. */
-async function station(enabled: boolean) {
+/**
+ * The real project routes with the real reader. Without `freshness` the host
+ * does not answer checkout freshness, as an older host with its preview off.
+ */
+async function station(freshness: boolean) {
   const home = temp('station-get-project-home-');
-  const previews = new FeaturePreviewRegistry(
-    home,
-    createLogger({ name: 'preview-test', level: 'error' }),
-  );
-  const preview = previews.bind({
-    id: 'stale-project-checkout',
-    label: 'Stale checkout warning',
-    description: 'test',
-  });
-  if (enabled) await previews.setEnabled('stale-project-checkout', true);
   const project = {
     id: 'id-1',
     slug: 'atlas',
@@ -73,13 +64,14 @@ async function station(enabled: boolean) {
       { getProject: () => project, listProjects: () => [project] } as never,
       {} as never,
       home,
-      {
-        checkoutFreshness: {
-          preview,
-          read: (p) =>
-            reader.read(p.workingDirectory, { commits: 2, days: 30 }),
-        },
-      },
+      freshness
+        ? {
+            checkoutFreshness: {
+              read: (p) =>
+                reader.read(p.workingDirectory, { commits: 2, days: 30 }),
+            },
+          }
+        : {},
     ),
   );
   return { app, project };
@@ -139,7 +131,7 @@ describe('get_project', () => {
     });
   });
 
-  test('is the plain Project, not a failure, when the preview is off', async () => {
+  test('is the plain Project, not a failure, when the host does not answer freshness', async () => {
     const { app } = await station(false);
     fetchMock.mockImplementation(async (input, init) =>
       app.fetch(new Request(input as string, init)),

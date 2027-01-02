@@ -27,7 +27,6 @@ vi.mock('../contexts/NavigationContext', () => ({
 vi.mock('../contexts/VoiceProviderContext', () => ({
   useVoiceProviderContext: () => ({
     connectionId: device.connection,
-    stationVoice: true,
     activeTTS: {
       id: 'webspeech',
       isSupported: true,

@@ -20,7 +20,7 @@ const ui = vi.hoisted(() => ({
   release: vi.fn(),
   evidence: vi.fn(),
   current: vi.fn(),
-  flags: new Set(['station-fleet-dashboard']),
+  flags: new Set<string>(),
   profiles: [] as {
     environmentId: string;
     credentialState: string;
@@ -91,7 +91,6 @@ const profile = {
 };
 
 beforeEach(() => {
-  ui.flags.add('station-fleet-dashboard');
   ui.profiles = [profile];
   ui.guard.mockImplementation((commit: () => void) => commit());
   setClientCredentialResolver((selector) => {
@@ -133,13 +132,9 @@ function enrolled() {
   return fetch;
 }
 
-test('the fleet preview gates discovery and an idle switch never probes the standby', async () => {
+test('an idle switch never probes the standby', async () => {
   const fetch = enrolled();
-  ui.flags.clear();
-  const rerender = renderSource();
-  expect(fetch).not.toHaveBeenCalled();
-  ui.flags.add('station-fleet-dashboard');
-  rerender();
+  renderSource();
   const toggle = await screen.findByRole('switch', {
     name: 'Follow takeover',
     checked: false,

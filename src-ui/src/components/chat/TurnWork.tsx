@@ -1,9 +1,5 @@
 import type { TurnChangedFiles } from '@kontourai/station-contracts/turn-changed-files';
-import {
-  getJson,
-  readEnvelopeOrThrow,
-  useFeaturePreviewsQuery,
-} from '@kontourai/station-sdk';
+import { getJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
 import { useQueries } from '@tanstack/react-query';
 import { type ReactNode, useContext, useState } from 'react';
 import { Button } from '../Button';
@@ -275,19 +271,8 @@ function TurnFiles({
   });
   const canInspect =
     allowed && station?.capabilities.checkpointRestore.state === 'allowed';
-  const previews = useFeaturePreviewsQuery(
-    apiBase ?? '',
-    { enabled: canInspect },
-    scope,
-  );
   const patchTarget =
-    canInspect &&
-    scope &&
-    !previews.isError &&
-    !previews.isFetching &&
-    previews.data?.some((p) => p.id === 'parallel-worktree' && p.enabled)
-      ? { station, scope, apiBase }
-      : undefined;
+    canInspect && scope ? { station, scope, apiBase } : undefined;
   const [selected, select] = useState<string>();
   if (!allowed)
     return <ErrorState title="Checkpoints unavailable" variant="compact" />;

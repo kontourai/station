@@ -8,7 +8,9 @@
  */
 
 import { DEFAULT_NOTIFICATION_SOUND_PREFERENCES } from '@kontourai/station-contracts/device-settings';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { type ReactNode, useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@kontourai/station-connect', () => ({
@@ -84,6 +86,7 @@ vi.mock('../contexts/PushNotificationsContext', () => ({
 
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 
 import { MessageContextSettings } from '../views/settings/MessageContextSettings';
@@ -94,13 +97,26 @@ import {
   VoiceFeaturesSection,
 } from '../views/settings/VoiceFeaturesSection';
 
+// Voice preferences and in-app alerts now always render (both graduated);
+// Settings mounts them under the app's query client.
+function Queries({ children }: { children: ReactNode }) {
+  const [client] = useState(
+    () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  );
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
 function renderRows() {
   render(
-    <>
+    <QueryClientProvider
+      client={
+        new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      }
+    >
       <VoiceFeaturesSection />
       <MessageContextSettings />
       <NotificationsSection />
-    </>,
+    </QueryClientProvider>,
   );
 }
 
@@ -170,7 +186,7 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
 
   test('names the Station while checking and then describes who receives audio', () => {
     speech.value = { ...ready, activeSTT: null, dictationStatus: 'checking' };
-    const view = render(<VoiceFeaturesSection />);
+    const view = render(<VoiceFeaturesSection />, { wrapper: Queries });
     const checking = screen.getByRole('status', {
       name: 'Checking speech on Studio',
     });
@@ -204,19 +220,19 @@ describe('VoiceFeaturesSection / NotificationsSection — one native switch per 
     expect(selectSpeech).not.toHaveBeenCalled();
   });
 
-  test.each([
-    [false, 'on', true, 'which is off'],
-    [true, 'on', true, 'You review your words before sending'],
-    [false, 'off', false, 'which is off'],
-  ])(
-    'with Station Voice %s and Local speech %s, Talk and Manage follow their own switch',
-    (stationVoice, localSpeech, manages, talk) => {
+  // Station Voice graduated (2026-12-21): Talk and Manage are offered with
+  // Local speech on or off.
+  test.each(['on', 'off'] as const)(
+    'with Local speech %s, Talk and Manage speech services are offered',
+    (localSpeech) => {
       speech.value = { ...ready, localSpeech };
-      render(<VoiceFeaturesSection stationVoice={stationVoice} />);
+      render(<VoiceFeaturesSection />, { wrapper: Queries });
       expect(
         screen.queryAllByRole('link', { name: 'Manage speech services' }),
-      ).toHaveLength(manages ? 1 : 0);
-      expect(document.querySelector('#talk')?.textContent).toContain(talk);
+      ).toHaveLength(1);
+      expect(document.querySelector('#talk')?.textContent).toContain(
+        'You review your words before sending',
+      );
       expect(screen.queryByLabelText('Playback speed')).toBeNull();
     },
   );

@@ -191,10 +191,7 @@ import { type StationPeopleSources } from '../../services/access/station-people.
 import { stationPeopleSources } from '../../services/access/station-people-sources.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
-import {
-  bindGitHubAutomationObservationsPreview,
-  bindGitHubNewItemsPreview,
-} from '../../services/automation/github-poll.js';
+import { composeGitHubNewItemsSetting } from '../../services/automation/github-poll.js';
 import { ruleChatRefusal } from '../../services/automation/owners-chat.js';
 import {
   type BrowserProjectAuthorizer,
@@ -531,7 +528,6 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import type { LaunchableModelInventory } from '@kontourai/station-contracts/model-inventory';
 import type { TerminalProcessSummary } from '@kontourai/station-contracts/orchestration';
-import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
@@ -722,7 +718,7 @@ import { createKnowledgeStoreRoutes } from '../../routes/knowledge/knowledge-sto
 import {
   createMemoryRoutes,
   isMemoryRootId,
-  MEMORY_PREVIEW_DISABLED,
+  MEMORY_SETTING_DISABLED,
 } from '../../routes/knowledge/memory-routes.js';
 import { createNeo4jGraphRoutes } from '../../routes/knowledge/neo4j-graph-routes.js';
 import { createStationControlCallerRoutes } from '../../routes/mcp/station-control-caller-route.js';
@@ -1072,11 +1068,14 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
+import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  booleanSettingSwitch,
+  keepRetiredPreviewSetting,
+  observeSavedSettings,
+  settingDisabledRefusal,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -1163,10 +1162,7 @@ import {
   wireConversationResolutionReopen,
 } from '../../services/orchestration/conversation-resolution-reopen.js';
 import { startConversationRetention } from '../../services/orchestration/conversation-retention-job.js';
-import {
-  createSettleWhenMerged,
-  settleWhenMergedPreviewsOn,
-} from '../../services/orchestration/conversation-settle-when-merged.js';
+import { createSettleWhenMerged } from '../../services/orchestration/conversation-settle-when-merged.js';
 import { ConversationWorkStateStore } from '../../services/orchestration/conversation-work-state-store.js';
 import {
   type CoordinatorWakeDelivery,
@@ -1480,11 +1476,7 @@ import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
 } from '../agents/request-delegation.js';
-import {
-  bindAutomationStepsPreview,
-  bindGitHubAutomationActionsPreview,
-  type createAutomationActionsRuntime,
-} from '../automation-actions-runtime.js';
+import { type createAutomationActionsRuntime } from '../automation-actions-runtime.js';
 import {
   accountBoundProjectRouteMayPass,
   installAccountBoundDeviceGate,
@@ -1658,7 +1650,6 @@ type HonoApp = StationHttpApp;
  */
 function hostReachabilityRouteOptions(
   context: ConfigureRuntimeRoutesContext,
-  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector,
   localClientsOnly: boolean,
 ): StationReachabilityRouteOptions {
   const ingress = publicIngressOriginResolver(context.port);
@@ -1679,7 +1670,6 @@ function hostReachabilityRouteOptions(
     environmentId,
   });
   return {
-    preview,
     localClientsOnly: () => localClientsOnly,
     apiPort: context.port,
     routes: async () => (await resolveRoutes()).routes,
@@ -1799,11 +1789,9 @@ export interface ConfigureRuntimeRoutesContext {
   localAccounts?: LoadedLocalAccounts;
   /** #4305: Settings-controlled Project sharing; absent in embedders that do not offer it. */
   accountSharing?: () => import('../../routes/system/account-sharing-routes.js').AccountSharingRuntimeState;
-  /** #4305: the Feature Preview that offers that route. */
-  accountSharingPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   dynamicRoutesEnabled?: () => boolean;
-  /** #6048: the Feature Preview behind Connect a device's reachability fix. */
-  hostReachabilityPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6048: serve Connect a device's reachability fix; never on a hosted runtime. */
+  hostReachability?: boolean;
   applicationSessions?: ApplicationSessionService;
   nativeRelayEnrollment?: NativeRelayEnrollmentService;
   nativeSurfaceRegistry?: NativeSurfaceRegistry;
@@ -1847,7 +1835,8 @@ export interface ConfigureRuntimeRoutesContext {
   getReviewedTariffConfiguration?: () =>
     | import('../../analytics/reviewed-tariff-config.js').ReviewedTariffConfigurationService
     | undefined;
-  reviewedTariffsEnabled?: () => boolean;
+  /** Personal Stations serve reviewed tariff sources; hosted ones do not. */
+  reviewedTariffsServed?: () => boolean;
   usageAggregator?: any;
   usageTelemetry?: UsageTelemetryService;
   /** Late-bound: the service is constructed after routes are registered. */
@@ -2013,15 +2002,16 @@ export interface ConfigureRuntimeRoutesContext {
     | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
     | undefined
   >;
-  localV1GatewayPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** The `localV1Gateway` setting; absent where the gateway is not served. */
+  localV1GatewayEnabled?: () => boolean;
   providerFailoverEnabled?: () => boolean;
   stationAgentPromptPolicy?: import('../bootstrap/runtime-initialize.js').InitializeRuntimeDeps['stationAgentPromptPolicy'];
   timers?: NodeJS.Timeout[];
   /** #3628: bound by the runtime, absent on a hosted Station. */
-  coordinatorSessionPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #6067: the `station-default-tools` switch; absent on a hosted Station. */
-  stationDefaultToolsPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
-  /** #5062/#5065/#5068: the `project-coordination` preview's composition. */
+  coordinatorChatSetting?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
+  /** #6067: the Station tools in chats setting; absent on a hosted Station. */
+  stationDefaultToolsEnabled?: () => boolean;
+  /** #5062/#5065/#5068: Project memory, models and usage. */
   projectCoordination?: import('../project-coordination-runtime.js').ProjectCoordinationRuntime;
   projectWorkingConfiguration?: import('../project-working-configuration-runtime.js').ProjectWorkingRuntime;
   learningReview?: import('../learning-review-runtime.js').LearningReviewRuntime;
@@ -2369,6 +2359,12 @@ export function configureRuntimeRoutes(
     | Pick<TaskFollowUpWake, 'placementRefusal'>
     | undefined;
   let pullRequestFeedback: ReturnType<typeof composePullRequestFeedbackRuntime>;
+  /**
+   * The `pullRequestAgentFeedback` setting (default off), read from the
+   * stored app config at each use. Throws when it cannot be read.
+   */
+  const pullRequestAgentFeedbackOn = () =>
+    context.configLoader.readAppConfigSync().pullRequestAgentFeedback === true;
   // #5869: one reader for every route that would copy a chat elsewhere or
   // give it to another chat's Agent, and for the narrow read that keeps the
   // chat's menus to what it allows. Composed first, so every route sees it.
@@ -2407,18 +2403,36 @@ export function configureRuntimeRoutes(
     undefined,
     securityAuditLog,
   );
-  const automationObservationsPreview = bindGitHubAutomationObservationsPreview(
+  const automationNewItemsSetting = composeGitHubNewItemsSetting(
     context.featurePreviews,
+    context.configLoader,
     isHostedTenantExecutionRequired(),
   );
-  const automationActionsPreview = bindGitHubAutomationActionsPreview(
-    context.featurePreviews,
-    isHostedTenantExecutionRequired(),
+  // Rules, and rules in steps, start Tasks only while the default-off
+  // `githubAutomationTasks` setting is on. Clients offer steps only while
+  // the graduated `automation-steps` entry reads as on.
+  const automationTasksSetting = booleanSettingSwitch(
+    context.configLoader,
+    'githubAutomationTasks',
   );
-  const automationNewItemsPreview = bindGitHubNewItemsPreview(
-    context.featurePreviews,
-    isHostedTenantExecutionRequired(),
-  );
+  context.featurePreviews.keepGraduated({
+    id: 'automation-steps',
+    label: 'Automation steps',
+    description:
+      'Now part of the GitHub automation Tasks setting in Settings → Agent runs. This switch can no longer be changed.',
+    enabled: () => automationTasksSetting.enabled(),
+  });
+  // Webhook sources, reactive watches and post-to-thread rules read the same
+  // two settings; a hosted Station serves none of them.
+  const automationObservationsSetting = isHostedTenantExecutionRequired()
+    ? undefined
+    : booleanSettingSwitch(
+        context.configLoader,
+        'githubAutomationObservations',
+      );
+  const servedAutomationTasksSetting = isHostedTenantExecutionRequired()
+    ? undefined
+    : automationTasksSetting;
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -2435,7 +2449,8 @@ export function configureRuntimeRoutes(
   let reviewEnabled = () => false;
   let sharedReviewModule: TaskReviewModule | undefined;
   let sharedAgentHost: ReturnType<typeof createSharedTaskHost> | undefined;
-  let keepAnswersInBrief: (() => boolean) | undefined;
+  // Task rooms serve answer handoff wherever they are composed.
+  let keepAnswersInBrief = false;
   let taskCaptureService: TaskBrowserCapture | undefined;
   const taskCaptureBlobs = createTaskCaptureBlobStoreFactory({
     logger: context.logger,
@@ -2581,7 +2596,6 @@ export function configureRuntimeRoutes(
     | undefined;
   let deviceLoopEnabled = () => false;
   let accessProposals: DeviceAccessProposals | undefined;
-  let accessProposalsEnabled = () => false;
   let deviceHostRegistry: DeviceHostRegistry | undefined;
   let remoteDeviceHosts: RemoteDeviceHostServices | undefined;
   let browserProjectAuthorizer: BrowserProjectAuthorizer | undefined;
@@ -2752,7 +2766,7 @@ export function configureRuntimeRoutes(
   // mount below. Personal mode has no configured registry and is unchanged.
   const hostedTenantRegistry = loadHostedTenantRegistryFromEnvironment();
   const coordinatorSessionEnabled = () =>
-    context.coordinatorSessionPreview?.select({
+    context.coordinatorChatSetting?.select({
       enabled: () => true,
       disabled: () => false,
     }) === true;
@@ -3900,7 +3914,6 @@ export function configureRuntimeRoutes(
   const { service: agentStewardship, routes: agentStewardshipRoutes } =
     composeAgentStewardship({
       home: context.configLoader.getProjectHomeDir(),
-      preview: context.featurePreviews.taskCollaboration,
       membership: context.projectMembership,
       orchestration: context.orchestrationService,
       voice: context.voiceService,
@@ -4406,7 +4419,7 @@ export function configureRuntimeRoutes(
       relayEnrollmentRoutes.fetch(c.req.raw),
     );
   }
-  // Publication is request-scoped. Recheck the live preview and managed
+  // Publication is request-scoped. Recheck the live setting and managed
   // policy before returning any addresses or accepting a probe result.
   const dynamicRoutesEnabled = () =>
     !!context.consentChannel?.publication &&
@@ -4494,7 +4507,6 @@ export function configureRuntimeRoutes(
       ),
       {
         peers: peerCredentialStore,
-        preview: context.featurePreviews.stationFleet,
       },
     ),
   );
@@ -4550,25 +4562,16 @@ export function configureRuntimeRoutes(
   // These are the only unauthenticated HTTP routes. Register them before the
   // fail-closed middleware so a future business mount cannot accidentally
   // inherit public access from a broad path prefix.
-  const peerChatPreview = hostedTenantRegistry
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'paired-station-chats',
-        label: 'Paired Station chats',
-        description:
-          'Start and continue chats on paired Stations. Messages use the selected Station’s providers and credits.',
-      });
+  // Chats on paired Stations are served by personal Stations, never hosted
+  // ones. The handshake advertises them, and their routes refuse, from this.
+  const pairedStationChats = !hostedTenantRegistry;
   const sharedProjectRooms = Boolean(
     context.projectMembership || context.deploymentAuthentication,
   );
   configureRuntimePublicRoutes(
     context.app,
     context.environmentSecurityService,
-    () =>
-      peerChatPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
+    () => pairedStationChats,
     sharedProjectRooms,
   );
   // Shared between the public local-grant route below and the authenticated
@@ -5048,7 +5051,8 @@ export function configureRuntimeRoutes(
     createReactiveWatchRoutes({
       isInternalRequest: isStationInternalRequest,
       scope: stationControlDispatchScope,
-      preview: automationActionsPreview,
+      preview: servedAutomationTasksSetting,
+      observations: automationObservationsSetting,
       get watches() {
         return reactiveWatches;
       },
@@ -5129,7 +5133,6 @@ export function configureRuntimeRoutes(
           }),
         isInternalRequest: isStationInternalRequest,
         scope: stationControlDispatchScope,
-        enabled: projectCoordination.enabled,
         memory: projectCoordination.memory,
         projectOfSession: (sessionId) => {
           const slug =
@@ -5191,6 +5194,11 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      // The Browser and Device panes' host: never a shared tenant.
+      personalHost:
+        hostedTenantRegistry === undefined &&
+        !isHostedTenantExecutionRequired(),
+      pairedStationChats,
       coordinatorNotes:
         servesCoordinatorSession({
           hosted: hostedTenantRegistry !== undefined,
@@ -5202,6 +5210,9 @@ export function configureRuntimeRoutes(
         : async () =>
             (await context.configLoader.loadAppConfig())
               .chatServerLogApproval === true,
+      desktopNearbyDiscovery: async () =>
+        (await context.configLoader.loadAppConfig()).desktopNearbyDiscovery ===
+        true,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
@@ -5282,11 +5293,10 @@ export function configureRuntimeRoutes(
             .environmentId,
         runner: createTailscaleRunner(),
       },
-      ...(context.hostReachabilityPreview
+      ...(context.hostReachability
         ? {
             reachability: hostReachabilityRouteOptions(
               context,
-              context.hostReachabilityPreview,
               localClientsOnly,
             ),
           }
@@ -5439,10 +5449,7 @@ export function configureRuntimeRoutes(
         ...systemRouteDeps,
         invitationRoutes: getInvitationRoutes,
         stationStorage: hostSettings
-          ? createStationStorageProbe(
-              context.configLoader.getProjectHomeDir(),
-              context.featurePreviews.stationFleet,
-            )
+          ? createStationStorageProbe(context.configLoader.getProjectHomeDir())
           : undefined,
         keepAwake: context.keepAwake,
         dataFolder: hostSettings
@@ -5939,12 +5946,6 @@ export function configureRuntimeRoutes(
         );
       },
       {
-        preview: context.featurePreviews.bind({
-          id: 'usage-by-agent',
-          label: 'Usage by agent',
-          description:
-            'Group recorded usage on this Station by the Agent that ran each turn.',
-        }),
         listAgents: () => context.agentService.listAgents(),
       },
       {
@@ -5976,7 +5977,7 @@ export function configureRuntimeRoutes(
     '/api/analytics',
     createReviewedTariffRoutes({
       service: () => context.getReviewedTariffConfiguration?.(),
-      enabled: () => context.reviewedTariffsEnabled?.() ?? false,
+      served: () => context.reviewedTariffsServed?.() === true,
       authorize: async (requestContext) => {
         const request = requestContext.req.raw;
         if (
@@ -6075,36 +6076,24 @@ export function configureRuntimeRoutes(
     const answered = await chatLogApproval.current();
     return answered.enabled && answered.revision === opened.revision;
   };
-  const storagePreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'storage-report',
-        label: 'Database storage report',
-        description:
-          'Inspect database sizes and keep one local size sample per day.',
-      });
   const boards = new BoardStore(
     join(context.configLoader.getProjectHomeDir(), 'boards'),
   );
-  const retentionPreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'conversation-retention',
-        label: 'Conversation database retention',
-        description:
-          'Move older settled conversations to local archive storage. Database compaction can briefly increase disk activity.',
-      });
-  if (retentionPreview && context.timers && context.orchestrationEventStore) {
+  // The `conversationRetention` setting (default off; it replaced the
+  // `conversation-retention` preview on 2026-12-21), read before every pass.
+  if (
+    !isHostedTenantExecutionRequired() &&
+    context.timers &&
+    context.orchestrationEventStore
+  ) {
     const store = context.orchestrationEventStore;
     store.onClosing(
       startConversationRetention({
         store,
         path: store.databasePath,
         enabled: () =>
-          retentionPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
+          (context.getLiveAppConfig?.() ?? context.appConfig)
+            .conversationRetention === true,
         idle: () =>
           context.orchestrationService.isConversationMaintenanceIdle(),
         runtimeBlocker: () => {
@@ -6118,11 +6107,21 @@ export function configureRuntimeRoutes(
       }),
     );
   }
-  const storageReport = storagePreview
-    ? createStorageReport(context.configLoader.getProjectHomeDir())
-    : undefined;
-  if (storagePreview && storageReport && context.timers)
-    scheduleStorageSamples(storagePreview, storageReport, context.timers);
+  // Hosted Stations offer no storage report. The daily sampler runs only
+  // while the operator turns `storageSizeSamples` on.
+  const storageReport = isHostedTenantExecutionRequired()
+    ? undefined
+    : createStorageReport(context.configLoader.getProjectHomeDir());
+  if (storageReport && context.timers)
+    scheduleStorageSamples(
+      () =>
+        booleanSettingSwitch(
+          context.configLoader,
+          'storageSizeSamples',
+        ).enabled(),
+      storageReport,
+      context.timers,
+    );
   context.app.route(
     '/api/diagnostics',
     createDiagnosticsRoutes(
@@ -6143,14 +6142,7 @@ export function configureRuntimeRoutes(
         ),
       }),
       {
-        ...(storagePreview && storageReport
-          ? {
-              storage: {
-                preview: storagePreview,
-                report: storageReport.report,
-              },
-            }
-          : {}),
+        ...(storageReport ? { storage: { report: storageReport.report } } : {}),
         agentGrant: (sessionId) =>
           unattendedGrantStore.isGranted(
             JSON.stringify({ kind: 'diagnostics-session', sessionId }),
@@ -6279,14 +6271,17 @@ export function configureRuntimeRoutes(
         resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
         deploymentAuthentication: context.deploymentAuthentication,
         store: context.orchestrationEventStore,
-        preview: context.featurePreviews.bind({
-          id: 'linked-conversation-history',
-          label: 'Linked conversation history',
-          description:
-            'Read personal chats on the same device over direct and Tailscale connections.',
-        }),
       }),
     );
+    // Graduated 2026-12-21. History and Station offer Linked history only
+    // while this entry reads as on, so it is kept only where the routes serve.
+    context.featurePreviews.keepGraduated({
+      id: 'linked-conversation-history',
+      label: 'Linked conversation history',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   }
   context.app.route(
     '/api/secret-bindings',
@@ -6314,16 +6309,23 @@ export function configureRuntimeRoutes(
   // #5995, #6085: one engine choice for the direct install, the registry
   // install and update.
   const pluginAgentEngineChoice = context.describePluginAgentEngineChoice
-    ? {
-        preview: context.featurePreviews.bind({
-          id: 'plugin-agent-engine-choice',
-          label: 'Plugin Agent engine choice',
-          description:
-            "Installing a plugin puts each of its Agents that names no engine on the engine your Station's Agent uses, and lets you pick another first.",
-        }),
-        describe: context.describePluginAgentEngineChoice,
-      }
+    ? { describe: context.describePluginAgentEngineChoice }
     : undefined;
+  // Plugin updates (graduated 2026-12-21) check only apps a person chose to
+  // follow, and only on personal Stations. A plugin's Updates panel shows
+  // only while this entry reads as on, so it is kept only where they serve.
+  const pluginRolloutsServed =
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    Boolean(context.timers);
+  if (pluginRolloutsServed)
+    context.featurePreviews.keepGraduated({
+      id: 'plugin-updates',
+      label: 'Plugin updates',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   context.app.route(
     '/api/plugins',
     createPluginRoutes(
@@ -6332,16 +6334,8 @@ export function configureRuntimeRoutes(
       context.eventBus,
       {
         rollouts:
-          !hostedTenantRegistry &&
-          !isHostedTenantExecutionRequired() &&
-          context.timers
+          pluginRolloutsServed && context.timers
             ? {
-                preview: context.featurePreviews.bind({
-                  id: 'plugin-updates',
-                  label: 'Plugin updates',
-                  description:
-                    'Choose signed publisher updates, pin versions and check automations before replacing an app.',
-                }),
                 timers: context.timers,
                 busy: () =>
                   context.orchestrationService.listActiveTurnThreadIds()
@@ -6357,12 +6351,6 @@ export function configureRuntimeRoutes(
             : undefined,
         browserRecovery: context.pluginBrowserRecovery,
         operationalContributions: context.pluginOperationalContributions,
-        recoveryInventoryPreview: context.featurePreviews.bind({
-          id: 'plugin-recovery-inventory',
-          label: 'Plugin recovery inventory',
-          description:
-            'List retained plugin recovery material and manual recovery guidance.',
-        }),
         ...(pluginAgentEngineChoice
           ? { agentEngineChoice: pluginAgentEngineChoice }
           : {}),
@@ -6699,10 +6687,8 @@ export function configureRuntimeRoutes(
       toolLibrary.reviewAgentTools,
       {
         actor: toolLibrary.actor,
-        generation: () =>
-          sharedAgentHost?.enabled()
-            ? context.featurePreviews.generation('shared-task-agents')
-            : undefined,
+        // Shared Task agents graduated: one generation while offered.
+        generation: () => (sharedAgentHost?.enabled() ? 0 : undefined),
         providers: context.storageAdapter,
         generations: () =>
           context.orchestrationEventStore?.sharedComputeGenerations(),
@@ -6740,11 +6726,15 @@ export function configureRuntimeRoutes(
   const taskAnswerSupport = isHostedTenantExecutionRequired()
     ? undefined
     : createPersonalTaskAnswerSupportModule(context);
-  const htmlReplyChoicesPreview = context.featurePreviews.bind({
-    id: 'html-reply-choices',
+  // Visual reply actions graduated on 2026-12-21. A chat reads this entry
+  // from its own Station, so an older Station that can still refuse them
+  // answers with its own preview choice instead.
+  context.featurePreviews.keepGraduated({
+    id: HTML_REPLY_CHOICES_PREVIEW_ID,
     label: 'Visual reply actions',
     description:
-      'Show choices and artifact actions beneath HTML replies and actions beneath MCP App previews.',
+      'Now part of visual replies. This switch can no longer be changed.',
+    enabled: () => true,
   });
   const { taskOutputs, taskBasis, taskToolResultReferences } =
     createTaskBasisRuntimeComposition({
@@ -6922,25 +6912,32 @@ export function configureRuntimeRoutes(
       : {}),
   });
   if (!hostedTenantRegistry && !isHostedTenantExecutionRequired()) {
-    const delegationGrantsPreview = context.featurePreviews.bind({
-      id: 'delegation-grants',
-      label: 'Delegation grants',
-      description: 'Manage the access granted to named delegations.',
-    });
     const delegationGrants = new DelegationGrantStore(
       context.configLoader.getProjectHomeDir(),
       context.logger,
     );
-    readDelegationGrants = () =>
-      delegationGrantsPreview.select({
-        enabled: () => delegationGrants.list(),
-        disabled: () => [],
-      });
+    readDelegationGrants = () => delegationGrants.list();
+    // Graduated 2026-12-21 with Autopilot mode: clients released before then
+    // show the grant controls only while the catalog lists these as on, and
+    // a current client reads the entries as "this host serves the routes".
+    context.featurePreviews.keepGraduated({
+      id: 'delegation-grants',
+      label: 'Delegation grants',
+      description:
+        'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'autopilot-mode',
+      label: 'Autopilot mode',
+      description:
+        'Now part of Settings → Permissions and safety and the chat composer. This switch can no longer be changed.',
+      enabled: () => true,
+    });
     context.app.route(
       '/config/delegation-grants',
       createDelegationGrantRoutes(
         delegationGrants,
-        delegationGrantsPreview,
         isRequestPrincipalCurrent,
         (id) => context.orchestrationService.delegationGrantChildren(id),
         (id) => context.orchestrationService.delegationGrantPosture(id),
@@ -6952,12 +6949,6 @@ export function configureRuntimeRoutes(
           ),
       ),
     );
-    const autopilotPreview = context.featurePreviews.bind({
-      id: 'autopilot-mode',
-      label: 'Autopilot mode',
-      description:
-        'Allow bounded prompt-free execution for a chat tree or all your chats across engines.',
-    });
     const autopilotGrants = new AutopilotGrantStore(
       context.configLoader.getProjectHomeDir(),
       context.logger,
@@ -6972,23 +6963,14 @@ export function configureRuntimeRoutes(
           );
     const autopilotMakers = grantMakers('autopilot');
     context.orchestrationService.setAutopilotGrantResolver((target) =>
-      autopilotPreview
-        ? autopilotPreview.select({
-            enabled: () =>
-              autopilotGrants
-                .activeGrantsFor(target)
-                .filter(
-                  (grant) => !grantEndedWithMaker(autopilotMakers, grant.id),
-                ),
-            disabled: () => [],
-          })
-        : [],
+      autopilotGrants
+        .activeGrantsFor(target)
+        .filter((grant) => !grantEndedWithMaker(autopilotMakers, grant.id)),
     );
     context.app.route(
       '/config/autopilot-grants',
       createAutopilotGrantRoutes(
         autopilotGrants,
-        autopilotPreview,
         isRequestPrincipalCurrent,
         LOCAL_OPERATOR_PRINCIPAL_ID,
         (id) => context.orchestrationService.autopilotPosture(id),
@@ -6996,40 +6978,34 @@ export function configureRuntimeRoutes(
       ),
     );
   }
-  const githubUpdates =
+  // Issue write-back (GitHub Task updates, Jira and Linear) uses the host's
+  // own logins and keeps its history in the orchestration event store, so a
+  // hosted Station never serves it. Both graduated from Feature Previews on
+  // 2026-12-21; each send is still reviewed by the operator in person.
+  const taskWriteBackServed =
     !hostedTenantRegistry &&
     !isHostedTenantExecutionRequired() &&
-    context.orchestrationEventStore
-      ? context.featurePreviews.bind({
-          id: 'github-task-updates',
-          label: 'GitHub Task updates',
-          description:
-            'Review and send an individual comment or status label change from a linked Task with this Station’s GitHub login.',
-        })
-      : undefined;
-  const githubUpdatesEnabled = () =>
-    githubUpdates?.select({ enabled: () => true, disabled: () => false }) ===
-    true;
-  const repositoryAuthDetails = context.featurePreviews.bind({
-    id: 'repository-auth-details',
-    label: 'Repository sign-in details',
-    description:
-      'Show the Station’s GitHub CLI sign-in and scopes. Repository access remains unchecked.',
-  });
-  const trackerPreview =
-    !hostedTenantRegistry &&
-    !isHostedTenantExecutionRequired() &&
-    context.orchestrationEventStore
-      ? context.featurePreviews.bind({
-          id: 'tracker-issues',
-          label: 'Jira and Linear',
-          description:
-            'Connect a board in Project Tasks. Review each comment or status change before sending.',
-        })
-      : undefined;
-  const trackerEnabled = () =>
-    trackerPreview?.select({ enabled: () => true, disabled: () => false }) ??
-    false;
+    Boolean(context.orchestrationEventStore);
+  if (taskWriteBackServed) {
+    // This Station's clients show the Task controls only while these entries
+    // read as on, so they are kept only where the routes serve.
+    context.featurePreviews.keepGraduated({
+      id: 'github-task-updates',
+      label: 'GitHub Task updates',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'tracker-issues',
+      label: 'Jira and Linear',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+  }
+  const githubUpdatesEnabled = () => taskWriteBackServed;
+  const trackerEnabled = () => taskWriteBackServed;
   const trackerAllowed = (request: Request) =>
     trackerEnabled() &&
     isOperatorInPersonNotAgent(request) &&
@@ -7053,11 +7029,6 @@ export function configureRuntimeRoutes(
     '/api/integrations/status',
     createIntegrationStatusRoutes({
       readStatus: integrationStatus,
-      githubAuthenticationEnabled: () =>
-        repositoryAuthDetails.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
       mayRead: (request) =>
         isOperatorInPersonNotAgent(request) &&
         isRequestPrincipalCurrent(request),
@@ -7067,20 +7038,13 @@ export function configureRuntimeRoutes(
   // never a shared tenant: neither is mounted on a hosted deployment.
   const isPersonalHost =
     !hostedTenantRegistry && !isHostedTenantExecutionRequired();
-  const browserExperiencePreview = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'browser-experience',
-        label: 'Browser experience',
-        description:
-          'Try Browser zoom and appearance, Device commands, and visible agent actions in both panes.',
-      })
-    : undefined;
-  const browserExperienceEnabled = () =>
-    browserExperiencePreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  // Browser zoom and appearance, Device commands and visible agent actions
+  // (graduated from the `browser-experience` preview on 2026-12-21): served
+  // wherever the Browser pane is, on a personal host.
+  const browserExperienceEnabled = () => isPersonalHost;
   const mediaTools = context.mediaTools;
+  // Walkthroughs stays a preview; Local speech is a graduated entry. Both
+  // only on a personal host, where the media routes are mounted.
   const localMediaPreviews = isPersonalHost
     ? bindLocalMediaPreviews(context.featurePreviews)
     : undefined;
@@ -7187,20 +7151,9 @@ export function configureRuntimeRoutes(
   // Mobile devices (#1969 snapshots, #1970 live sessions, toolchain and
   // shares): personal operator hosts only, never a shared tenant.
   if (isPersonalHost) {
-    const labPreview = context.featurePreviews.bind({
-      id: 'device-lab',
-      label: 'Device lab',
-      description:
-        'Reserve disposable devices and use approved provider accounts from the Device pane. Remote runs can incur charges.',
-    });
-    const deviceLoopPreview = context.featurePreviews.bind({
-      id: 'device-developer-loop',
-      label: 'Device developer loop',
-      description:
-        'Try app diagnostics and Task evidence for simulators and emulators.',
-    });
-    deviceLoopEnabled = () =>
-      deviceLoopPreview.select({ enabled: () => true, disabled: () => false });
+    // App-filtered logs, Device clips and agent-open auto-float (graduated
+    // from the `device-developer-loop` preview on 2026-12-21).
+    deviceLoopEnabled = () => true;
     // The device helper address resolves through the settings registry —
     // this Station's stored config, then the STATION_MOBILE_DEVICE_HUB_URL
     // environment variable — instead of a direct env read, so the Settings
@@ -7252,14 +7205,6 @@ export function configureRuntimeRoutes(
         : {}),
     });
     deviceToolchainService = devices;
-    const accessPreview = context.featurePreviews.bind({
-      id: 'device-access-chat-approval',
-      label: 'Device access requests in chat',
-      description:
-        'Let agents ask the Station operator to allow device control.',
-    });
-    accessProposalsEnabled = () =>
-      accessPreview.select({ enabled: () => true, disabled: () => false });
     // D12: devices belong to the operator; admins/owners of a Project use
     // only the devices the operator shared with it. The membership authority
     // is declared further down; these closures read it per request.
@@ -7448,7 +7393,8 @@ export function configureRuntimeRoutes(
       const sessions = deviceSessions;
       deviceLab = new DeviceLab(
         context.configLoader.getProjectHomeDir(),
-        () => labPreview.select({ enabled: () => true, disabled: () => false }),
+        // Graduated from the `device-lab` preview on 2026-12-21.
+        () => true,
         labDriver(deviceHost, sessions, !configuredDeviceHubUrl),
         (id) => context.projectService.listProjects().some((p) => p.id === id),
       );
@@ -7502,7 +7448,6 @@ export function configureRuntimeRoutes(
           deviceLoopEnabled,
           agentAccessEnabled: () => devices.agentAccessEnabled(),
           accessProposals,
-          accessProposalsEnabled,
           isInternalRequest: isStationInternalRequest,
           resolveCaller: (request) =>
             resolveStationControlCallerForRequest(
@@ -7905,12 +7850,6 @@ export function configureRuntimeRoutes(
     // full `initialize()` — re-running init re-binds the HTTP + voice-WS ports
     // (EADDRINUSE → uncaughtException → the server shuts itself down).
     createToolRoutes(context.mcpService, context.reloadAgents, {
-      appDataPreview: context.featurePreviews.bind({
-        id: 'connected-app-data',
-        label: 'Connected app data',
-        description:
-          'Let trusted apps read private JSON from selected MCP sources using your account. Refreshes contact the source.',
-      }),
       authorizeOperator: authorizeIntegrationOperator,
       integrationIconAssets: new IntegrationIconAssets(
         context.configLoader.getProjectHomeDir(),
@@ -7995,13 +7934,6 @@ export function configureRuntimeRoutes(
   // `/api/tasks/*` prime below runs before the Task routes that serve it.
   if (!isHostedTenantExecutionRequired() && context.orchestrationEventStore)
     context.app.use('/api/tasks', primeRoomRequestPrincipal);
-  function authorizeVisualReplyPreview() {
-    requireFeaturePreview(
-      htmlReplyChoicesPreview,
-      HTML_REPLY_CHOICES_PREVIEW_ID,
-      'Visual reply actions',
-    );
-  }
   function visualReplyTask(sessionId: string) {
     const store = runtimeContext.orchestrationEventStore;
     const tasks = context.taskGraphService;
@@ -8096,10 +8028,7 @@ export function configureRuntimeRoutes(
       return undefined;
     const event = recordedMcpApp(source);
     if (!event) return undefined;
-    const actions = htmlReplyChoicesPreview.select({
-      enabled: () => visualReplyActions(source.sessionId, request),
-      disabled: () => undefined,
-    });
+    const actions = visualReplyActions(source.sessionId, request);
     return {
       reference: source,
       toolRef: event.toolName,
@@ -8116,7 +8045,6 @@ export function configureRuntimeRoutes(
     board: BoardReference,
     request: Request,
   ) {
-    authorizeVisualReplyPreview();
     if (
       !canActOnVisualReply(source.sessionId, request) ||
       !runtimeRequestPrincipalMayAccessHttpRoute(
@@ -8144,7 +8072,6 @@ export function configureRuntimeRoutes(
     reference: HtmlReplyReference,
     request: Request,
   ) {
-    authorizeVisualReplyPreview();
     const pages = runtimeContext.orchestrationEventStore.htmlReplyPages();
     if (
       isHostedTenantExecutionRequired() ||
@@ -8158,7 +8085,6 @@ export function configureRuntimeRoutes(
       ? {
           page,
           current: () => {
-            authorizeVisualReplyPreview();
             const actual = visualReplyTask(reference.sessionId);
             return (
               canActOnVisualReply(reference.sessionId, request) &&
@@ -8185,29 +8111,30 @@ export function configureRuntimeRoutes(
       resolveProjectWorkspace: resolveWorkspacePath,
     }),
   );
-  const issuePreview =
+  // A hosted Station has no host GitHub login to browse issues with.
+  const githubIssueImport =
     !hostedTenantRegistry && !isHostedTenantExecutionRequired()
-      ? context.featurePreviews.bind({
-          id: 'github-issue-import',
-          label: 'GitHub issue import',
-          description:
-            'Browse open issues with this Station’s GitHub login. Add one to the backlog or shape it in chat.',
-        })
+      ? {
+          operator: (request: Request) =>
+            isOperatorInPersonNotAgent(request) &&
+            isRequestPrincipalCurrent(request),
+          repository: (projectId: string) =>
+            resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
+          firstPrompt: (sessionId: string) =>
+            context.orchestrationEventStore?.firstPersonPromptPrefix(sessionId),
+          reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
+        }
       : undefined;
-  const githubIssueImport = issuePreview
-    ? {
-        enabled: () =>
-          issuePreview.select({ enabled: () => true, disabled: () => false }),
-        operator: (request: Request) =>
-          isOperatorInPersonNotAgent(request) &&
-          isRequestPrincipalCurrent(request),
-        repository: (projectId: string) =>
-          resolveRemoteTaskRepository(resolveWorkspacePath(projectId)),
-        firstPrompt: (sessionId: string) =>
-          context.orchestrationEventStore?.firstPersonPromptPrefix(sessionId),
-        reader: new GitHubWorkItemObserver({ cacheTtlMs: 0 }),
-      }
-    : undefined;
+  // Graduated 2026-12-21. Clients show issue import only while the catalog
+  // lists this entry as on, so it is listed only where the routes serve it.
+  if (githubIssueImport)
+    context.featurePreviews.keepGraduated({
+      id: 'github-issue-import',
+      label: 'GitHub issue import',
+      description:
+        'Now part of Station. Browse open issues from a local Project’s Tasks. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   // The ordinary Start Task path still requires the Project's board to
   // list the ref (#4003). Explicit imports use the origin check above.
   const workItemProviderService =
@@ -8536,14 +8463,7 @@ export function configureRuntimeRoutes(
       ...(context.orchestrationEventStore
         ? {
             prepareQuestionInbox: async (request) => {
-              if (
-                !projectTaskRoomRuntime ||
-                isHostedTenantExecutionRequired() ||
-                !context.featurePreviews.taskInboxActions.select({
-                  enabled: () => true,
-                  disabled: () => false,
-                })
-              )
+              if (!projectTaskRoomRuntime || isHostedTenantExecutionRequired())
                 return;
               return runQuestionsFor(request);
             },
@@ -8649,21 +8569,23 @@ export function configureRuntimeRoutes(
         createPersonalTaskAnswerSupportModule(context),
     }),
   );
-  // #4554: resume an ended Task, behind the `task-resume` Feature Preview.
-  // Personal mode only: hosted mode neither binds the preview nor mounts the
-  // route, and `taskResume` is withdrawn from its handshake (one predicate).
+  // #4554: resume an ended Task. Personal mode only: hosted mode does not
+  // mount the route, and `taskResume` is withdrawn from its handshake (one
+  // predicate).
   if (
     servesTaskResume({
       hosted:
         hostedTenantRegistry !== undefined || isHostedTenantExecutionRequired(),
     })
   ) {
-    const taskResumePreview = context.featurePreviews.bind({
-      // A literal, as docs:feature-previews:check reads it.
+    // Graduated 2026-12-21: older clients show Resume only while this entry
+    // reads as on.
+    context.featurePreviews.keepGraduated({
       id: 'task-resume',
       label: 'Resume ended Tasks',
       description:
-        'Lets the Station operator, in person, move a done Task on a GitHub item back to ready within 14 days of its end, after reading follow-ups.',
+        'Now part of ended Tasks. This switch can no longer be changed.',
+      enabled: () => true,
     });
     const taskResumeEvents = context.orchestrationEventStore;
     const taskResumeLeadConversation = (sessionId: string) =>
@@ -8673,11 +8595,6 @@ export function configureRuntimeRoutes(
       '/api/tasks',
       createTaskResumeRoutes({
         service: context.taskGraphService,
-        enabled: () =>
-          taskResumePreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
         cameFrom: deviceCameFrom,
         inPersonPrincipal: (request) => {
           try {
@@ -9684,24 +9601,21 @@ export function configureRuntimeRoutes(
     );
     context.app.route(
       '/api/tasks',
-      sharedTaskHttp(() => sharedAgentHost, {
-        module: taskReviewModule,
-        enabled: () => reviewEnabled(),
-        generation: () => context.featurePreviews.generation('task-review'),
-      }),
+      sharedTaskHttp(() => sharedAgentHost, { module: taskReviewModule }),
     );
-    const taskAnswerHandoff = context.featurePreviews.bind({
+    keepAnswersInBrief = true;
+    // Graduated 2026-12-21: older clients offer "Include this answer" only
+    // while this entry reads as on.
+    context.featurePreviews.keepGraduated({
       id: 'task-answer-handoff',
       label: 'Task answer handoff',
       description:
-        'Choose which answers future agents receive in a Task brief.',
+        'Now part of Task questions. This switch can no longer be changed.',
+      enabled: () => true,
     });
-    keepAnswersInBrief = () =>
-      taskAnswerHandoff.select({ enabled: () => true, disabled: () => false });
     context.app.route(
       '/api/tasks',
       createProjectTaskRoomRoutes(roomRuntime, {
-        keepAnswersInBrief,
         listAgentRequests: async (taskId, request) => {
           const principal = roomRequestPrincipals.get(request);
           const initial =
@@ -9748,7 +9662,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/home-authority/rooms',
     createHomeTransferRoomRoutes({
-      preview: context.featurePreviews.stationFleet,
       security: context.environmentSecurityService,
       roomRuntime: projectTaskRoomRuntime,
     }),
@@ -9779,18 +9692,6 @@ export function configureRuntimeRoutes(
   // turn-checkpoint-capture.ts). The read-only list route stays available
   // at any flag state; it serves the index truthfully (empty when capture
   // never ran).
-  const parallelWorktreePreview = context.featurePreviews.bind({
-    id: 'parallel-worktree',
-    label: 'Parallel worktree changes',
-    description:
-      'Check active worktrees for overlapping files and review or undo a turn’s workspace changes.',
-  });
-  const requireParallelWorktreePreview = () =>
-    requireFeaturePreview(
-      parallelWorktreePreview,
-      'parallel-worktree',
-      'Parallel worktree changes',
-    );
   const checkpointHome = context.configLoader.getProjectHomeDir();
   const checkpointIndexStore = new CheckpointIndexStore(checkpointHome);
   const chatWorkspacePreview = context.featurePreviews.chatWorkspace;
@@ -9801,7 +9702,6 @@ export function configureRuntimeRoutes(
       'chat-workspace',
       'Chat workspace',
     );
-    requireParallelWorktreePreview();
   };
   const checkpointRefStore = new CheckpointRefStore();
   const checkpointRetentionService = new CheckpointRetentionService(
@@ -10747,14 +10647,25 @@ export function configureRuntimeRoutes(
     }
   })();
 
-  const peerDelegationRecoveryPreview = isPersonalHost
-    ? context.featurePreviews.bind({
+  // The `peerDelegationRecovery` setting (was the `peer-delegation-recovery`
+  // preview), read at each tracked request and Task read. Personal only.
+  const peerDelegationRecoveryEnabled = isPersonalHost
+    ? () =>
+        booleanSettingSwitch(
+          context.configLoader,
+          'peerDelegationRecovery',
+        ).enabled()
+    : undefined;
+  if (peerDelegationRecoveryEnabled)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
         id: 'peer-delegation-recovery',
         label: 'Remote delegation recovery',
-        description:
-          'Recover portable delegations after this Station restarts. Station checks pending attempts on the paired runner and returns verified results to the calling Task.',
-      })
-    : undefined;
+        settingsPlace: 'Agent runs',
+      },
+      peerDelegationRecoveryEnabled,
+    );
   const peerDelegationRecovery = (() => {
     const eventStore = context.orchestrationEventStore;
     if (!isPersonalHost || !eventStore || !delegationResults) return;
@@ -10801,22 +10712,19 @@ export function configureRuntimeRoutes(
 
   const peerDelegationEvents = context.orchestrationEventStore;
   if (
-    peerDelegationRecoveryPreview &&
+    peerDelegationRecoveryEnabled &&
     peerDelegationRecovery &&
     peerDelegationEvents
   ) {
     context.app.get('/api/tasks/:taskId/remote-delegations', (c) => {
       c.header('Cache-Control', 'private, no-store');
-      const enabled = peerDelegationRecoveryPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-      if (!enabled)
+      if (!peerDelegationRecoveryEnabled())
         return c.json(
-          new FeaturePreviewDisabledError(
-            'peer-delegation-recovery',
+          settingDisabledRefusal(
+            'peerDelegationRecovery',
             'Remote delegation recovery',
-          ).refusal,
+            { section: 'Agent runs' },
+          ),
           404,
         );
       const request = c.req.raw;
@@ -10921,7 +10829,6 @@ export function configureRuntimeRoutes(
         pairing: context.environmentSecurityService.devicePairing,
       },
       personalHost: () => !isHostedTenantExecutionRequired(),
-      previews: context.featurePreviews,
       nudge: (id) => threadInbox.nudge(id),
       task: (id) => context.taskGraphService.readTaskView(id),
       async readBrief(request, taskId) {
@@ -10930,6 +10837,16 @@ export function configureRuntimeRoutes(
         return resolveTaskRoomContext(taskId, request, principal);
       },
       planGiven: (taskId) => context.taskGraphService.planGiven(taskId),
+    });
+    // Graduated 2026-12-21: clients from before then offer shared Task agent
+    // setup only while this entry reads as on.
+    const sharedHost = sharedAgentHost;
+    context.featurePreviews.keepGraduated({
+      id: 'shared-task-agents',
+      label: 'Shared Task agents',
+      description:
+        'Now part of Project settings → Agents. This switch can no longer be changed.',
+      enabled: () => sharedHost.enabled(),
     });
   }
   // Automations that target a conversation run there as a framed Station
@@ -11004,22 +10921,16 @@ export function configureRuntimeRoutes(
     });
 
   // #4512: after boot, unattended work a restart cut off (Task-dispatched or
-  // delegated turns) continues once through the same inbox, behind its
-  // preview. The person's Continue names the same inbox key.
+  // delegated turns) continues once through the same inbox, while the
+  // default-off `continueUnattendedAfterRestart` setting is on. The person's
+  // Continue names the same inbox key. Hosted Stations have no inbox.
   if (threadInbox && context.orchestrationEventStore) {
-    // Offered only where it can run: hosted Stations have no inbox.
-    const restartContinuationPreview = context.featurePreviews.bind({
-      id: 'continue-unattended-after-restart',
-      label: 'Continue unattended work after restart',
-      description:
-        'After a restart, continue Task and delegated work it cut off, once, with a note to check what already happened.',
-    });
+    const restartContinuationSetting = booleanSettingSwitch(
+      context.configLoader,
+      'continueUnattendedAfterRestart',
+    );
     const continuation = new RestartContinuation({
-      enabled: () =>
-        restartContinuationPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      enabled: () => restartContinuationSetting.enabled(),
       eventStore: context.orchestrationEventStore,
       currentConversationSessionId: (conversationId) =>
         context.orchestrationService.currentConversationSessionId(
@@ -11081,13 +10992,10 @@ export function configureRuntimeRoutes(
     projectExists: projectLifecycle.projectHold.projectExists,
     principalMayInProject,
     // #5070: a Project schedule is proposable only where Project runs exist
-    // and the `project-schedules` preview is on.
+    // and the default-off `projectSchedules` setting is on.
     projectSchedulesEnabled: () =>
       scheduledProjectRuns !== undefined &&
-      projectLifecycle.schedulesPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      }),
+      projectLifecycle.schedulesSetting.enabled(),
     // #4830: an agent proposes Automation sources and rules; a person
     // confirms. Not hosted: Automations have no tenant binding.
     ...(hostedTenantRegistry === undefined
@@ -11102,19 +11010,15 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
-            observationsPreview: automationObservationsPreview,
-            actionsPreview: automationActionsPreview,
-            newItemsPreview: automationNewItemsPreview,
+            newItemsSetting: automationNewItemsSetting,
+            observationsSetting: automationObservationsSetting,
+            tasksSetting: servedAutomationTasksSetting,
             conversationSessionIds: (conversationId: string) =>
               context.orchestrationEventStore
                 ?.conversationSessions(conversationId)
                 .map((session) => session.sessionId) ?? [],
             ...automationRuleChat,
-            stepsEnabled: () =>
-              bindAutomationStepsPreview(context.featurePreviews).select({
-                enabled: () => true,
-                disabled: () => false,
-              }),
+            stepsEnabled: () => automationTasksSetting.enabled(),
             steppedEngine: composeSteppedEngine(context).check,
             projectSlugForId: (projectId: string) =>
               context.projectService
@@ -11205,12 +11109,6 @@ export function configureRuntimeRoutes(
     logger: context.logger,
   });
   const agentWakeUps = agentSchedule.delivery;
-  const sessionGoalsPreview = context.featurePreviews.bind({
-    id: 'session-goals',
-    label: 'Session goals',
-    description:
-      'Inspect engine Goals and save paused objectives. Automatic goal execution is unavailable.',
-  });
   // #4771: what became of a worktree Session's output, recorded once.
   context.app.route(
     '/api/orchestration',
@@ -11233,7 +11131,6 @@ export function configureRuntimeRoutes(
     '/api/orchestration',
     createSessionGoalRoutes({
       orchestration: context.orchestrationService,
-      preview: sessionGoalsPreview,
       authority: conversationReadAuthorityForRequest,
       current: isRequestPrincipalCurrent,
     }),
@@ -11248,8 +11145,8 @@ export function configureRuntimeRoutes(
   );
   // #3628: a person's coordinator Session, woken through the same inbox when
   // work they can read needs them, finished or failed. Not on a hosted
-  // Station (no inbox there). Everything below waits on the
-  // `coordinator-session` preview, bound by the runtime.
+  // Station (no inbox there). Everything below waits on the default-off
+  // `coordinatorChat` setting, composed by the runtime.
   const coordinatorStore = servesCoordinatorSession({
     hosted: hostedTenantRegistry !== undefined,
   })
@@ -11303,7 +11200,7 @@ export function configureRuntimeRoutes(
     '/api/orchestration',
     createCoordinatorRoutes({
       store: coordinatorStore,
-      preview: context.coordinatorSessionPreview,
+      setting: context.coordinatorChatSetting,
       revokeCoordinatorCredentials: (conversationId) => {
         const sessions =
           context.orchestrationEventStore?.conversationSessions(
@@ -11427,17 +11324,6 @@ export function configureRuntimeRoutes(
     conversationIdOf: conversationIdForResolution,
     logger: context.logger,
   });
-  const startWorkspaceChoice = context.featurePreviews.bind({
-    id: 'start-workspace-choice',
-    label: 'Chat workspace choice',
-    description:
-      'Choose the folder or a separate copy for a Project chat on this Station.',
-  });
-  const stagedHandoffPreview = context.featurePreviews.bind({
-    id: 'staged-agent-changes',
-    label: STAGED_CONVERSATION_HANDOFF_PREVIEW.label,
-    description: STAGED_CONVERSATION_HANDOFF_PREVIEW.description,
-  });
   context.app.route(
     '/api/orchestration',
     createOrchestrationRoutes(context.orchestrationService, {
@@ -11497,8 +11383,7 @@ export function configureRuntimeRoutes(
           known(async () => {
             const slug =
               store.readConversationProjectScope(conversationId)?.projectSlug;
-            if (!slug || !context.projectCoordination?.enabled())
-              return undefined;
+            if (!slug || !context.projectCoordination) return undefined;
             const notes =
               await context.projectCoordination.memory.listNotes(slug);
             return notes.filter(
@@ -11520,12 +11405,6 @@ export function configureRuntimeRoutes(
         ? {
             cliSessionGroups: {
               home: context.configLoader.getProjectHomeDir(),
-              preview: context.featurePreviews.bind({
-                id: 'cli-session-groups',
-                label: 'Session groups',
-                description:
-                  'Create, run and inspect groups of Tasks for local external engines. Running a group can spend provider credits.',
-              }),
             },
           }
         : {}),
@@ -11544,10 +11423,7 @@ export function configureRuntimeRoutes(
       ...(delegationResults ? { delegationResults } : {}),
       peerDelegationRecovery,
       peerDelegationRecoveryEnabled: () =>
-        peerDelegationRecoveryPreview?.select({
-          enabled: () => true,
-          disabled: () => false,
-        }) ?? false,
+        peerDelegationRecoveryEnabled?.() ?? false,
       ...(threadInbox ? { threadInbox } : {}),
       ...(memoryContinuation && threadInbox ? { memoryContinuation } : {}),
       logger: context.logger,
@@ -11634,22 +11510,13 @@ export function configureRuntimeRoutes(
         ),
       automationChatHold,
       mayReadWriterTask: canonicalTaskSourceMayRead,
-      workspaceCollisionWarnings: async (threadId, authority) => {
-        requireParallelWorktreePreview();
-        const warnings =
-          await context.orchestrationService.readWorkspaceFileCollisionWarnings(
-            threadId,
-            authority,
-          );
-        requireParallelWorktreePreview();
-        return warnings;
-      },
-      readTurnCheckpointDiff: async (input) => {
-        requireParallelWorktreePreview();
-        const patch = await checkpointRestoreService.readTurnDiff(input);
-        requireParallelWorktreePreview();
-        return patch;
-      },
+      workspaceCollisionWarnings: (threadId, authority) =>
+        context.orchestrationService.readWorkspaceFileCollisionWarnings(
+          threadId,
+          authority,
+        ),
+      readTurnCheckpointDiff: (input) =>
+        checkpointRestoreService.readTurnDiff(input),
       turnPatchComments: {
         store: turnPatchComments,
         readPatch: async (input) => {
@@ -11658,36 +11525,23 @@ export function configureRuntimeRoutes(
         },
         requirePreview: requireTurnPatchComments,
       },
-      previewThreadCheckpointRestore: async (input) => {
-        if (input.phase === 'undo') requireParallelWorktreePreview();
-        const preview = await checkpointRestoreService.preview(input);
-        if (preview.undoTurn) requireParallelWorktreePreview();
-        return preview;
-      },
+      previewThreadCheckpointRestore: (input) =>
+        checkpointRestoreService.preview(input),
       restoreThreadCheckpoint: async (input) => {
-        const { repoRoot, undoTurn } = checkpointRestoreService.restoreBinding(
+        const { repoRoot } = checkpointRestoreService.restoreBinding(
           input.previewId,
           input.ownerKey,
         );
-        if (undoTurn) requireParallelWorktreePreview();
         const identity = await resolveWorkspaceIdentity(repoRoot);
         if (identity.kind !== 'git')
           throw new Error('workspace_checkpoint_unsupported');
         return context.orchestrationService.runWorkspaceRestore(
           identity.key,
-          () => {
-            if (undoTurn) requireParallelWorktreePreview();
-            return checkpointRestoreService.restore({
+          () =>
+            checkpointRestoreService.restore({
               ...input,
-              isAuthorized: () =>
-                input.isAuthorized?.() !== false &&
-                (!undoTurn ||
-                  parallelWorktreePreview.select({
-                    enabled: () => true,
-                    disabled: () => false,
-                  })),
-            });
-          },
+              isAuthorized: () => input.isAuthorized?.() !== false,
+            }),
         );
       },
       listCheckpointRestoreEvents: (threadId) =>
@@ -11917,12 +11771,6 @@ export function configureRuntimeRoutes(
           references,
           binding,
         ),
-      startWorkspaceChoice,
-      stagedHandoffEnabled: () =>
-        stagedHandoffPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
       handoffConversation: stationServerEntry((input) =>
         handoffExecutionTargetMessage(
           { ...input, readAuthority: readAuthorityForExecution(input.userId) },
@@ -12068,15 +11916,6 @@ export function configureRuntimeRoutes(
       hostedTenantRegistry,
     }),
   );
-  // #3427: the person-facing Session reads (`station sessions wait|digest`,
-  // `station activity`). Bound here, at composition, so the preview is
-  // offered whether or not it is enabled.
-  const sessionPersonReadsPreview = context.featurePreviews.bind({
-    id: 'session-cli-reads',
-    label: 'Session reads from the station CLI',
-    description:
-      'Lets a person wait on, digest and list their own Sessions from the station CLI (station sessions wait, station sessions digest, station activity). Read-only.',
-  });
   // One Session wait per Station: the agent leaf and the person leaf share
   // its caps.
   const sessionTurnWaiter = context.orchestrationEventStore
@@ -12179,12 +12018,11 @@ export function configureRuntimeRoutes(
         projectIdForSlug,
         personMayView,
         personViewsEveryProject,
-        preview: sessionPersonReadsPreview,
       }),
     );
     // #5868: the milestone feed, an ordinary read for the Station's operator.
-    // It holds nothing between requests, and a hosted Station neither binds
-    // the preview nor mounts the route (`servesMilestoneFeed`).
+    // It holds nothing between requests, and a hosted Station does not mount
+    // the route (`servesMilestoneFeed`).
     if (
       servesMilestoneFeed({
         hostedTenantRegistry,
@@ -12194,12 +12032,6 @@ export function configureRuntimeRoutes(
       context.app.route(
         '/api/orchestration/milestones',
         createMilestoneFeedPersonRoutes({
-          preview: context.featurePreviews.bind({
-            id: 'milestone-feed',
-            label: 'Milestone feed',
-            description:
-              'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only, from the events still in Station’s live record. Chats attached from outside Station are not in it yet, and a turn that ends again after more than 200 of its own events shows twice. Read-only.',
-          }),
           operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
           resolvePrincipal: resolveOrchestrationRequestPrincipal,
           operatorStanding: createOperatorStanding(
@@ -12243,7 +12075,6 @@ export function configureRuntimeRoutes(
           hostedTenantRegistry,
           waiter: sessionTurnWaiter,
           personSeesSession: personScope.seesSession,
-          preview: sessionPersonReadsPreview,
         }),
       );
     }
@@ -12441,20 +12272,14 @@ export function configureRuntimeRoutes(
       installations: installing.installations,
     }),
   );
-  // docs/decisions/remote-task-engines.md: cloud coding agents. Bound here
-  // unconditionally so the preview is offered; every route, the tracker's
-  // polls and the service's vendor calls read the selector at each use.
+  // docs/decisions/remote-task-engines.md: cloud coding agents. Every
+  // connection needs its own acknowledgement and token before anything is
+  // sent, and the managed policy can turn a vendor off.
   const remoteTaskService = new RemoteTaskEngineService({
     homeDir: context.configLoader.getProjectHomeDir(),
     credentials: new RemoteTaskCredentials(
       () => engineHostAuth()?.vault ?? null,
     ),
-    preview: context.featurePreviews.bind({
-      id: 'remote-task-engines',
-      label: 'Remote task engines',
-      description:
-        "Send coding tasks to cloud agents (Devin, GitHub Copilot cloud agent, Cursor Cloud Agents) that run on the vendor's machines. Prompts and repository code leave this computer, and each task spends your vendor account's credits.",
-    }),
     managedPolicy: () => context.managedPolicy ?? null,
     fetch: (input, init) => fetch(input, init),
     logger: context.logger,
@@ -12464,9 +12289,9 @@ export function configureRuntimeRoutes(
     logger: context.logger,
   });
   // The remote task engine as a chat: one engine whose model picker lists
-  // the ready connections. Registered always (the preview gates every start
-  // and turn); its engine connection and Agent are adopted into the registry
-  // once a connection is ready, so nothing shows before the person set one up.
+  // the ready connections. Registered always; its engine connection and
+  // Agent are adopted into the registry once a connection is ready, so
+  // nothing shows before the person set one up.
   registerProviderAdapter(
     new RemoteTaskAdapter({
       service: remoteTaskService,
@@ -12486,14 +12311,6 @@ export function configureRuntimeRoutes(
       }),
     );
   adoptRemoteTaskEngine();
-  // Offer the Agent when the preview is enabled after startup.
-  let previewEnabled = remoteTaskService.previewEnabled();
-  const remoteTaskPreviewWatch = setInterval(() => {
-    const enabled = remoteTaskService.previewEnabled();
-    if (enabled && !previewEnabled) adoptRemoteTaskEngine();
-    previewEnabled = enabled;
-  }, 60_000);
-  remoteTaskPreviewWatch.unref?.();
   context.app.route(
     '/remote-task-engines',
     createRemoteTaskEngineRoutes({
@@ -12511,11 +12328,7 @@ export function configureRuntimeRoutes(
       // #6067: the Agent editor's Station tools row reads what a new chat
       // would get, from the switch and resolver a start uses.
       agentStationToolsRouteDeps({
-        enabled: () =>
-          context.stationDefaultToolsPreview?.select({
-            enabled: () => true,
-            disabled: () => false,
-          }) === true,
+        enabled: () => context.stationDefaultToolsEnabled?.() === true,
         hosted: () =>
           Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
         loadAgent: (slug) => context.agentService.getAgent(slug),
@@ -12817,7 +12630,7 @@ export function configureRuntimeRoutes(
   );
   // #4305: the same operator authority as account administration above, so
   // any operator step-up added to that check applies here too.
-  if (context.accountSharing && context.accountSharingPreview) {
+  if (context.accountSharing) {
     const accountSharingState = context.accountSharing;
     const sharingIngressByRequest = new WeakMap<Request, string | null>();
     context.app.route(
@@ -12828,7 +12641,6 @@ export function configureRuntimeRoutes(
         requireOperator: (request) =>
           projectMembershipAuthority(request).operator(),
         state: accountSharingState,
-        preview: context.accountSharingPreview,
         origins: async (c) => {
           if (!sharingIngressByRequest.has(c.req.raw)) {
             sharingIngressByRequest.set(
@@ -13133,29 +12945,24 @@ export function configureRuntimeRoutes(
   // #90 Browser pane: personal hosts only (same gate as the device routes),
   // and every request is authorized per Project (operator or Project admin).
   if (isPersonalHost) {
-    // Media routes also need the previews, bound only on a personal host.
-    if (localMediaPreviews) {
-      context.app.route(
-        '/api/media-tools',
-        createMediaToolsRoutes({
-          tools: mediaTools,
-          preview: localMediaPreviews.mediaToolsPreview,
-          authorizeOperator: createBrowserOperatorAuthorizer({
-            operator: (request) =>
-              projectMembershipAuthority(request).operator(),
-          }),
-          isRequestPrincipalCurrent,
+    // Walkthroughs and Local speech are served only on a personal host.
+    context.app.route(
+      '/api/media-tools',
+      createMediaToolsRoutes({
+        tools: mediaTools,
+        authorizeOperator: createBrowserOperatorAuthorizer({
+          operator: (request) => projectMembershipAuthority(request).operator(),
         }),
-      );
-      context.app.route(
-        '/api/transcription',
-        createTranscriptionRoutes({
-          transcriber: context.walkthroughImportDependencies.transcriber,
-          preview: localMediaPreviews.localSpeechPreview,
-          isRequestPrincipalCurrent,
-        }),
-      );
-    }
+        isRequestPrincipalCurrent,
+      }),
+    );
+    context.app.route(
+      '/api/transcription',
+      createTranscriptionRoutes({
+        transcriber: context.walkthroughImportDependencies.transcriber,
+        isRequestPrincipalCurrent,
+      }),
+    );
     const browserMembership = context.projectMembership;
     const browserAccess = {
       operator: (request: Request) =>
@@ -13167,17 +12974,9 @@ export function configureRuntimeRoutes(
     const authorizeBrowserProject =
       createBrowserProjectAuthorizer(browserAccess);
     browserProjectAuthorizer = authorizeBrowserProject;
-    const browserArtifactsPreview = context.featurePreviews.bind({
-      id: 'browser-artifacts',
-      label: 'Browser artifacts',
-      description:
-        'Try Browser annotations, recording and network diagnostics.',
-    });
-    const browserArtifactsEnabled = () =>
-      browserArtifactsPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
+    // Annotation, chat attachment, recording and network diagnostics
+    // (graduated from the `browser-artifacts` preview on 2026-12-21).
+    const browserArtifactsEnabled = () => true;
     const recordingLimiter = new RecordingLimiter();
     browserService = createBrowserService({
       stationHome: context.configLoader.getProjectHomeDir(),
@@ -13608,7 +13407,7 @@ export function configureRuntimeRoutes(
       createDeviceToolchainRoutes({
         ...(deviceLab ? { lab: deviceLab } : {}),
         service: deviceToolchainService!,
-        ...(accessProposals ? { accessProposals, accessProposalsEnabled } : {}),
+        ...(accessProposals ? { accessProposals } : {}),
         access: deviceShareAccess!,
         shares: deviceShareStore!,
         ...(deviceHostRegistry
@@ -13659,17 +13458,9 @@ export function configureRuntimeRoutes(
     createProjectContributionRoutes(receiverContributionServiceFor(), {
       capacity: () =>
         hostSettings
-          ? context.featurePreviews.stationFleet.select({
-              enabled: () => context.orchestrationEventStore?.runnerCapacity,
-              disabled: () => undefined,
-            })
+          ? context.orchestrationEventStore?.runnerCapacity
           : undefined,
-      reviewEnabled: () =>
-        !hostedTenantRegistry &&
-        context.featurePreviews.stationFleet.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      reviewEnabled: () => !hostedTenantRegistry,
       canManage: canManageProjectContribution,
       canQuery: (request) => {
         return delegationContributionQueryAuthorized(request, {
@@ -13738,18 +13529,10 @@ export function configureRuntimeRoutes(
       context.deploymentAuthentication &&
       !isHostedTenantExecutionRequired()
     ) {
-      const preview = context.featurePreviews.bind({
-        id: 'shared-task-presence',
-        label: 'Shared Task presence',
-        description:
-          'Let guests choose to show when they are here. Other members see a participant label while the Task is open.',
-      });
+      // Graduated from the `shared-task-presence` preview on 2026-12-21.
+      // Guests still start hidden and choose to show themselves.
       const host = createSharedTaskPresence({
-        enabled: () =>
-          !isHostedTenantExecutionRequired() &&
-          preview.select({ enabled: () => true, disabled: () => false }),
-        generation: () =>
-          context.featurePreviews.generation('shared-task-presence'),
+        enabled: () => !isHostedTenantExecutionRequired(),
         owners: {
           accounts: context.deploymentAuthentication.service,
           pairing: context.environmentSecurityService.devicePairing,
@@ -13765,14 +13548,10 @@ export function configureRuntimeRoutes(
             },
           ),
       });
-      const unsubscribe = context.featurePreviews.subscribe((id) => {
-        if (id === 'shared-task-presence') host.refresh();
-      });
       const leave = context.projectMembership.subscribe(() => host.refresh());
       registerConversationDeliveryShutdown(context.orchestrationService, {
         name: 'sharedTaskPresence',
         stop() {
-          unsubscribe();
           leave();
           host.stop();
         },
@@ -13783,11 +13562,6 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/projects',
       createProjectSharedTaskRoutes({
-        factsEnabled: () =>
-          context.featurePreviews.taskCollaboration.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
         mayOpenPublication: (request, slug, id) =>
           runtimeRequestPrincipalMayAccessHttpRoute(
             request,
@@ -13869,7 +13643,6 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/projects',
       createProjectMemoryRoutes({
-        enabled: projectCoordination.enabled,
         memory: projectCoordination.memory,
         projectExists: (slug) =>
           context.projectService
@@ -14245,12 +14018,7 @@ export function configureRuntimeRoutes(
     return false;
   };
   const fleetPlacement: Parameters<typeof createFleetPlacementRoutes>[0] = {
-    enabled: () =>
-      !hostedTenantRegistry &&
-      context.featurePreviews.stationFleet.select({
-        enabled: () => true,
-        disabled: () => false,
-      }),
+    enabled: () => !hostedTenantRegistry,
     owner: canManageProjectContribution,
     matches: (input) => {
       try {
@@ -14481,7 +14249,6 @@ export function configureRuntimeRoutes(
     manifests: contributionResolution.manifests as ProjectManifestStore,
     peers: peerCredentialStore,
     security: context.environmentSecurityService,
-    preview: context.featurePreviews.stationFleet,
   };
   const manualMirror =
     personalRoom && mirrorPath
@@ -14489,11 +14256,7 @@ export function configureRuntimeRoutes(
       : undefined;
   const managedMirror =
     personalRoom && !mirrorPath
-      ? createRoomStandbySetup({
-          ...mirrorDependencies,
-          generation: () =>
-            context.featurePreviews.generation('station-fleet-dashboard'),
-        })
+      ? createRoomStandbySetup(mirrorDependencies)
       : undefined;
   if (manualMirror)
     context.app.route('/', createProjectRoomContinuityRoutes(manualMirror));
@@ -14583,17 +14346,20 @@ export function configureRuntimeRoutes(
       });
     },
   );
-  const roomCoordinatorPreview = servesProjectRoomCoordinator({
+  const roomCoordinatorServed = servesProjectRoomCoordinator({
     hosted: Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
     sharedProjectRooms,
-  })
-    ? context.featurePreviews.bind({
-        id: 'project-room-coordinator',
-        label: 'Coordinator in #general',
-        description:
-          "Make the Agent you ask in a Project's #general its coordinator: it answers, proposes Tasks you start from a card, or passes your message to a running Task, and posts each result back. Each Task runs an agent and can spend model credits.",
-      })
-    : undefined;
+  });
+  // Graduated 2026-12-21. Clients show the coordinator only while the
+  // catalog lists this entry as on, so it is listed only where it serves.
+  if (roomCoordinatorServed)
+    context.featurePreviews.keepGraduated({
+      id: 'project-room-coordinator',
+      label: 'Coordinator in #general',
+      description:
+        'Now part of Project rooms. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   const coordinatorScope = (
     slug: string,
   ): ProjectMembershipScope | undefined => {
@@ -14618,10 +14384,9 @@ export function configureRuntimeRoutes(
     ? undefined
     : () => ({ id: LOCAL_OPERATOR_PRINCIPAL_ID });
   const roomCoordinator =
-    roomCoordinatorPreview && threadInbox && context.orchestrationEventStore
+    roomCoordinatorServed && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({
           home: roomHome,
-          preview: roomCoordinatorPreview,
           rooms: roomStore.store,
           owner: roomOwner,
           getProject: (slug) => {
@@ -14789,7 +14554,6 @@ export function configureRuntimeRoutes(
         ...(roomCoordinator
           ? {
               coordinator: {
-                enabled: roomCoordinator.enabled,
                 service: roomCoordinator.coordinator,
                 personalWork: (request) =>
                   workFollowUp?.allowed(request) &&
@@ -14991,20 +14755,11 @@ export function configureRuntimeRoutes(
   // The person's own custom appearance. Station-control requests resolve to
   // the session's recorded owner, so an agent proposes into its person's
   // document; the route refuses agents every step but read and propose.
-  const appearanceStudioPreview = context.featurePreviews.bind({
-    id: 'appearance-studio',
-    label: 'Appearance studio',
-    description:
-      'Adjust panel opacity, rounding and text size, save and share themes, and preview agent proposals in chat. Backgrounds are available in Appearance. Accepted themes remain when this is turned off.',
-  });
   context.app.route(
     '/api/me',
     createCustomAppearanceRoutes({
-      studioEnabled: () =>
-        appearanceStudioPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      // Graduated from the `appearance-studio` preview on 2026-12-21.
+      studioEnabled: () => true,
       resolveDelegatedAppearanceOwner: (request) =>
         connectedAccountOwnerIdForTurnAccount(
           resolveStationControlCallerForRequest(
@@ -15562,14 +15317,6 @@ export function configureRuntimeRoutes(
     context.configLoader.getProjectHomeDir(),
     context.storageAdapter,
   );
-  // Bound at composition so the preview is offered before it is enabled; the
-  // route selects on every read.
-  const checkoutFreshnessPreview = context.featurePreviews.bind({
-    id: 'stale-project-checkout',
-    label: 'Stale checkout warning',
-    description:
-      "Warn when a Project's checkout is far behind its upstream branch, from local git refs. Station never fetches or updates it.",
-  });
   const checkoutFreshnessReader = createProjectCheckoutFreshnessReader();
   context.app.route(
     '/api/projects',
@@ -15581,8 +15328,7 @@ export function configureRuntimeRoutes(
         repositoryAcquisitions: context.repositoryAcquisitions,
         libraryUploads: projectLibrary?.project.uploads,
         checkoutFreshness: {
-          preview: checkoutFreshnessPreview,
-          read: (project) =>
+          read: async (project) =>
             checkoutFreshnessReader.read(
               project.workingDirectory?.trim()
                 ? resolve(expandTilde(project.workingDirectory.trim()))
@@ -15606,11 +15352,6 @@ export function configureRuntimeRoutes(
             locked ? undefined : project.defaultWorkspaceIsolation,
             await context.orchestrationService.resolveStationDefaultWorkspaceIsolation?.(),
           );
-          const showChoice = startWorkspaceChoice.select({
-            enabled: () => true,
-            disabled: () => false,
-          });
-          if (!showChoice && defaultMode !== 'worktree') return view;
           const worktreeBase = await readProjectChatWorktreeBase(project);
           return {
             ...view,
@@ -15620,9 +15361,7 @@ export function configureRuntimeRoutes(
                     worktreeBase === 'not-git' ? 'unchecked' : worktreeBase,
                 }
               : {}),
-            ...(showChoice
-              ? { workspaceChoice: { defaultMode, locked, worktreeBase } }
-              : {}),
+            workspaceChoice: { defaultMode, locked, worktreeBase },
           };
         },
         identityMutationCurrent: (request, choosingDirectory) => {
@@ -15657,8 +15396,7 @@ export function configureRuntimeRoutes(
         endProjectTerminals: async (projectId) =>
           scopedTerminals.sessions?.endProject(projectId),
         projectLifecycle: projectLifecycle.lifecycle,
-        projectLifecyclePreview: projectLifecycle.pauseArchivePreview,
-        roomCoordinatorPreview,
+        roomCoordinatorServed,
         projectSchedules: {
           list: async (projectId) =>
             ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
@@ -15819,14 +15557,16 @@ export function configureRuntimeRoutes(
       connectionService: context.connectionService,
     }),
   );
-  // The same definition the registry's constructor offers, bound here for the
-  // two routes that save an engine's program. Only choosing a program is the
-  // preview's; their command-authority checks apply whether it is on or off.
-  const engineLaunchSettingsPreview = context.featurePreviews.bind({
+  // Engine program and environment graduated on 2026-12-21. The engine page
+  // shows its Program field and Environment editor while the host lists this
+  // entry as on, which an older host does only while its preview is on (and
+  // only then accepts a program change).
+  context.featurePreviews.keepGraduated({
     id: 'engine-launch-settings',
     label: 'Engine program and environment',
     description:
-      'On the engine page, choose the program an engine starts and, for Claude Code and Codex, add write-only environment variables. Changing either needs permission to run commands.',
+      'Now part of each engine page. This switch can no longer be changed.',
+    enabled: () => true,
   });
   context.app.route(
     '/api/connections',
@@ -15837,7 +15577,6 @@ export function configureRuntimeRoutes(
         ) === 'delegation',
       applyConfigurationMutation: context.applyAgentConfigurationMutation,
       requestCurrent: isRequestPrincipalCurrent,
-      engineLaunchPreview: engineLaunchSettingsPreview,
       lists: connectionLists,
     }),
   );
@@ -16021,23 +15760,31 @@ export function configureRuntimeRoutes(
   // #5105: a chat of the Station operator's is settled at the moment the
   // pull request poller first records one of its linked pull requests as
   // merged, if every one of them is then recorded merged
-  // (`conversation-settle-when-merged.ts`). The preview is the opt-in:
-  // there is no setting. It makes no read of its own and owns no timer.
-  // Not registered on a hosted Station, where it would do nothing.
+  // (`conversation-settle-when-merged.ts`). It rides on the
+  // `pullRequestAgentFeedback` setting, whose poll it reads; it makes no
+  // read of its own and owns no timer. Nothing settles on a hosted Station.
+  /**
+   * Agent feedback on, on a self-hosted Station, read at every use. Throws
+   * when the setting cannot be read.
+   */
+  const settleWhenMergedEnabled = () =>
+    hostedTenantRegistry === undefined && pullRequestAgentFeedbackOn();
+  // Graduated 2026-12-21: clients from before then show automatic settles
+  // only while this entry reads as on.
   if (hostedTenantRegistry === undefined)
-    context.featurePreviews.bind({
+    context.featurePreviews.keepGraduated({
       id: 'settle-when-done',
       label: 'Settle when merged',
       description:
-        'Settles a chat of the Station operator’s when the last of its linked pull requests is seen to merge. Only pull requests Station already checks for that chat’s agent feedback, and only a merge Station saw happen. Self-hosted Stations only. Needs Open and Settled inbox.',
+        'Now part of Pull request agent feedback in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => {
+        try {
+          return settleWhenMergedEnabled();
+        } catch {
+          return false;
+        }
+      },
     });
-  /**
-   * Both previews on, on a self-hosted Station: one read of the preview
-   * file for both answers, made at every use. Throws when it cannot be read.
-   */
-  const settleWhenMergedEnabled = () =>
-    hostedTenantRegistry === undefined &&
-    settleWhenMergedPreviewsOn(context.featurePreviews);
   const settleSessionReaders = context.orchestrationEventStore
     ? createFeedbackSessionReaders({
         eventStore: context.orchestrationEventStore,
@@ -16217,11 +15964,12 @@ export function configureRuntimeRoutes(
     coordination: delegationResults,
     homeDir: context.configLoader.getProjectHomeDir(),
     hosted: hostedTenantRegistry !== undefined,
+    agentFeedbackEnabled: pullRequestAgentFeedbackOn,
     featurePreviews: context.featurePreviews,
     eventStore: context.orchestrationEventStore,
     inbox: threadInbox,
     // #5105: the poller calls this after a poll's deliveries, and only
-    // when that poll saw a pull request merge. The previews are read then,
+    // when that poll saw a pull request merge. The choices are read then,
     // once, inside `evaluate`; never during a read.
     onMerged: (reports) => settleWhenMerged.evaluate(reports),
     orchestration: context.orchestrationService,
@@ -16283,7 +16031,7 @@ export function configureRuntimeRoutes(
         taskReadable: canonicalTaskSourceMayRead,
         coordinatorSlots: (request, project) => {
           if (
-            !roomCoordinator?.enabled() ||
+            !roomCoordinator ||
             !runtimeRequestPrincipalMayAccessHttpRoute(
               request,
               context.environmentSecurityService,
@@ -16340,11 +16088,6 @@ export function configureRuntimeRoutes(
           ),
         }),
     );
-  const pullRequestWorkspaceEnabled = () =>
-    context.featurePreviews.pullRequestWorkspace.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
   context.app.route(
     '/api/pull-requests',
     createPullRequestRoutes(
@@ -16404,16 +16147,7 @@ export function configureRuntimeRoutes(
       },
       {
         guides: reviewGuides,
-        workspaceEnabled: pullRequestWorkspaceEnabled,
-        references: {
-          preview: context.featurePreviews.bind({
-            id: 'pull-request-references',
-            label: 'Pull request references',
-            description:
-              "Type # in a chat reply to find a pull request, add a link to it and link it to the chat. Each search reads the repository's forge.",
-          }),
-          reads: new PullRequestReferenceReads(),
-        },
+        references: { reads: new PullRequestReferenceReads() },
         linkOpened: async (request, thread, identity, actor) => {
           const conversationId = conversationIdForResolution(thread) ?? thread;
           await conversationPullRequestLinks.link(
@@ -16423,7 +16157,6 @@ export function configureRuntimeRoutes(
             () =>
               isRequestPrincipalCurrent(request) &&
               ownerIdentityForRequest(request) === actor &&
-              pullRequestWorkspaceEnabled() &&
               (conversationIdForResolution(thread) ?? thread) ===
                 conversationId &&
               canReadConversation(request, conversationId),
@@ -16446,12 +16179,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/security',
     createSecurityPostureRoutes({
-      preview: context.featurePreviews.bind({
-        id: 'security-posture',
-        label: 'Security posture and audit',
-        description:
-          'Allow operators to inspect security posture and verified audit events. Each read verifies the full local audit log.',
-      }),
       auditLog: securityAuditLog,
       unattendedGrantStore,
       ...(context.readConfinementPreflight
@@ -16495,7 +16222,6 @@ export function configureRuntimeRoutes(
       store: peerCredentialStore,
       readiness: peerReadiness,
       current: isRequestPrincipalCurrent,
-      preview: context.featurePreviews.stationFleet,
     }),
   );
   context.app.route(
@@ -16504,7 +16230,6 @@ export function configureRuntimeRoutes(
       store: peerCredentialStore,
       load: new PeerMachineLoadService({ readiness: peerReadiness }),
       current: isRequestPrincipalCurrent,
-      preview: context.featurePreviews.stationFleet,
     }),
   );
   // station#1123 slice 2: outbound peer-credential admin routes. Gated to
@@ -16538,12 +16263,6 @@ export function configureRuntimeRoutes(
       peerReadiness,
       !hostedTenantRegistry && !isHostedTenantExecutionRequired()
         ? new PeerEnrollmentReview(
-            context.featurePreviews.bind({
-              id: 'owner-task-connections',
-              label: 'Local task connections',
-              description:
-                'Review a new task destination in the desktop app or local browser before requesting access.',
-            }),
             context.consentChannel,
             context.environmentSecurityService,
             hostname(),
@@ -16562,29 +16281,16 @@ export function configureRuntimeRoutes(
       remote: remoteStations,
       current: isRequestPrincipalCurrent,
       owner: isBoundRuntimeOwner,
-      preview: peerChatPreview,
-      previewGeneration: () =>
-        context.featurePreviews.generation('paired-station-chats'),
+      served: pairedStationChats,
       handoff: {
-        patchPreview: parallelWorktreePreview,
         readPatch: async (c, input) => {
-          const generation =
-            context.featurePreviews.generation('parallel-worktree');
           const current = () => {
             const authority = conversationReadAuthorityForContext(c);
-            return (
-              generation ===
-                context.featurePreviews.generation('parallel-worktree') &&
-              parallelWorktreePreview.select({
-                enabled: () => true,
-                disabled: () => false,
-              }) &&
-              context.orchestrationService.canUserEndSession(
-                input.threadId,
-                authority.userId,
-                authority.tenantExecutionContext,
-                isNarrowedDeviceRequest(c.req.raw),
-              )
+            return context.orchestrationService.canUserEndSession(
+              input.threadId,
+              authority.userId,
+              authority.tenantExecutionContext,
+              isNarrowedDeviceRequest(c.req.raw),
             );
           };
           if (!current()) return undefined;
@@ -16634,17 +16340,6 @@ export function configureRuntimeRoutes(
     const worktreeSizes = createProjectWorktreeSizer(filesystemBudget, (id) =>
       context.orchestrationService.hasActiveTurn(sessionId(id)),
     );
-    const keptWorktreeSizesPreview = context.featurePreviews.bind({
-      id: 'kept-worktree-sizes',
-      label: 'Kept worktree sizes',
-      description:
-        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
-    });
-    const unsubscribePreview = context.featurePreviews.subscribe(
-      (id, enabled) => {
-        if (id === 'kept-worktree-sizes' && !enabled) worktreeSizes.clear();
-      },
-    );
     const unsubscribeTurns = context.eventBus.subscribe((frame) => {
       if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
       const event = frame.data?.event as
@@ -16658,7 +16353,6 @@ export function configureRuntimeRoutes(
       }
     });
     stopWorktreeSizes = () => {
-      unsubscribePreview();
       unsubscribeTurns();
       worktreeSizes.stop();
     };
@@ -16684,7 +16378,6 @@ export function configureRuntimeRoutes(
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
         canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
-        sizesPreview: keptWorktreeSizesPreview,
         worktreeSizes,
         canReadUnrecorded: (request) =>
           isPersonalHost &&
@@ -17041,21 +16734,14 @@ export function configureRuntimeRoutes(
     }),
   );
   if (!isHostedTenantExecutionRequired()) {
-    const taskReviewPreview = context.featurePreviews.bind({
+    // Task review graduated on 2026-12-21: served wherever this composes.
+    reviewEnabled = () => true;
+    context.featurePreviews.keepGraduated({
       id: 'task-review',
       label: 'Task review',
-      description:
-        'Review Task plans, outputs and Screens with anchored comments and send them to the lead agent.',
+      description: 'Now part of Tasks. This switch can no longer be changed.',
+      enabled: () => true,
     });
-    reviewEnabled = () =>
-      taskReviewPreview.select({ enabled: () => true, disabled: () => false });
-    const assertTaskCodeReviewEnabled = () => {
-      if (!reviewEnabled())
-        throw new TaskCodeReviewError(
-          'feature_preview_disabled',
-          'Enable Task review in Settings → Advanced → Feature previews.',
-        );
-    };
     const taskCodeReviews = new TaskCodeReviewModule({
       reviews: reviewEvidence,
       submissions: reviewStore,
@@ -17090,7 +16776,6 @@ export function configureRuntimeRoutes(
             c as Parameters<typeof resolveOrchestrationRequestPrincipal>[0],
           );
           if (heldToRoles(principal.id)) return undefined;
-          assertTaskCodeReviewEnabled();
           const access = await room.personTaskReviewAccess({
             taskId,
             request: c.req.raw,
@@ -17112,7 +16797,6 @@ export function configureRuntimeRoutes(
           const owner = sessionOwnerForRequest(principal.id, c.req.raw);
           const directory = context.taskGraphService.taskWorkingDirectory(task);
           const assertCurrent = () => {
-            assertTaskCodeReviewEnabled();
             const currentProject = context.projectService.getProject(
               project.slug,
             );
@@ -17330,7 +17014,7 @@ export function configureRuntimeRoutes(
     createWorkItemRoutes(workItemProviderService, {
       githubIssueImport,
       tracker:
-        trackerPreview &&
+        taskWriteBackServed &&
         projectTaskRoomRuntime &&
         context.orchestrationEventStore
           ? {
@@ -17531,34 +17215,33 @@ export function configureRuntimeRoutes(
     if (authority) knowledgeReadAuthorities.set(c.req.raw, authority);
     await next();
   });
-  const scopedRecall = context.featurePreviews.bind({
-    id: 'scoped-recall',
-    label: 'Scoped recall',
-    description:
-      'Limit agent Knowledge tools to the current Project or personal stores. Search local records without embeddings.',
-  });
-  const scopedRecallEnabled = () =>
-    scopedRecall.select({ enabled: () => true, disabled: () => false }) ===
-    true;
+  // Scoped recall graduated on 2026-12-21: agent Knowledge tools are always
+  // limited to the current Project or personal stores, and Markdown folders
+  // are always offered.
   context.knowledgeStoreProvider.registerAdapter(
     createMarkdownFolderDescriptor(
       context.configLoader.getProjectHomeDir(),
-      scopedRecallEnabled,
+      () => true,
     ),
   );
-  const privateMemoryPreview = isPersonalHost
-    ? context.featurePreviews.bind({
+  // Private memory is the default-off `privateMemory` setting (2026-12-24):
+  // both collection and chat briefs need the operator’s opt-in. It
+  // replaced the `private-memory` preview, whose saved "on" startup carries
+  // over once. Hosted Stations do not offer it.
+  const privateMemorySetting = isPersonalHost
+    ? booleanSettingSwitch(context.configLoader, 'privateMemory')
+    : undefined;
+  const memoryEnabled = () => privateMemorySetting?.enabled() === true;
+  if (isPersonalHost)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
         id: 'private-memory',
         label: 'Private memory',
-        description:
-          'Private memory you can check, search and delete. New chats start with what you confirmed.',
-      })
-    : undefined;
-  const memoryEnabled = () =>
-    privateMemoryPreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+        settingsPlace: 'Your knowledge',
+      },
+      memoryEnabled,
+    );
   // A room execution can share a person’s principal without sharing their
   // audience. Its durable binding also applies after an engine change.
   const boundRoomProject = (id: string) =>
@@ -17650,7 +17333,7 @@ export function configureRuntimeRoutes(
     s3Sources: (project) =>
       projectS3SourcesEnabled() ? projectS3Sources.list(project) : [],
     store: () => context.orchestrationEventStore?.delegationResultStore(),
-    enabled: scopedRecallEnabled,
+    enabled: () => true,
   });
   memoryBriefProvider = createMemoryBriefProvider({
     ...memoryAccessDeps,
@@ -17664,7 +17347,7 @@ export function configureRuntimeRoutes(
     next: () => Promise<void>,
   ) => {
     if (!memoryEnabled() && isMemoryRootId(c.req.param('rootId')))
-      return c.json(MEMORY_PREVIEW_DISABLED, 404);
+      return c.json(MEMORY_SETTING_DISABLED, 404);
     await next();
   };
   context.app.use('/api/knowledge/roots/:rootId', memoryRootPreviewGuard);
@@ -17750,17 +17433,12 @@ export function configureRuntimeRoutes(
   ) => {
     const authority = stationControlRequestAuthority(request);
     if (!authority || authority.kind === 'server') return true;
-    const scoped = scopedRecallEnabled();
-    if (authority.kind !== 'caller') return !scoped;
+    if (authority.kind !== 'caller') return false;
     const { delegated, shared } = toolScope(
       request,
       authority.caller.sessionId,
     );
     if (shared && shared.projectId !== projectId) return false;
-    if (!scoped) {
-      if (delegated) return false;
-      if (!shared) return true;
-    }
     if (delegated && registration && !registration.registrationId) return false;
     const caller = resolveStationControlCallerForRequest(
       request,
@@ -17792,8 +17470,6 @@ export function configureRuntimeRoutes(
   ): Promise<boolean> => {
     if (
       !root ||
-      (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID &&
-        !scopedRecallEnabled()) ||
       !inRecallScope(
         request,
         root.scope.kind === 'project' ? (root.projectId ?? '') : undefined,
@@ -18106,7 +17782,6 @@ export function configureRuntimeRoutes(
         return mayUseKnowledgeRoot(request, root, 'view');
       },
       guardReadResponse: guardKnowledgeReadResponse,
-      scopedRecallEnabled,
       indexProvider: knowledgeIndexProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       getEmbedder: () => context.resolveEmbeddingProvider(),
@@ -18118,7 +17793,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeStoreRoutes({
-      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       dataDir: context.configLoader.getProjectHomeDir(),
       projectIdForSlug: (slug) => {
@@ -18326,7 +18000,6 @@ export function configureRuntimeRoutes(
   context.app.route(
     '/api/knowledge',
     createKnowledgeRecordRoutes({
-      scopedRecallEnabled,
       store: context.knowledgeStoreProvider,
       guardReadResponse: guardKnowledgeReadResponse,
       mayUseRoot: async (request, rootId, action) =>
@@ -18431,6 +18104,7 @@ export function configureRuntimeRoutes(
         isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
       async (config, telemetryConfirmationVia) => {
         chatLogApproval?.observe(config.chatServerLogApproval === true);
+        observeSavedSettings(context.configLoader, config);
         const telemetry = context.getUsageTelemetry?.();
         telemetry?.reconfigure(config, true);
         reconfigureOtelTelemetryDelivery(config);
@@ -18516,7 +18190,6 @@ export function configureRuntimeRoutes(
         listConnections: () =>
           context.providerService.listProviderConnections(),
       },
-      engineLaunchSettingsPreview,
     ),
   );
   context.app.route(
@@ -18643,11 +18316,11 @@ export function configureRuntimeRoutes(
       },
     }),
   );
-  if (isPersonalHost && context.localV1GatewayPreview) {
+  if (isPersonalHost && context.localV1GatewayEnabled) {
     context.app.route(
       '/v1',
       createLocalV1GatewayRoutes(
-        context.localV1GatewayPreview,
+        context.localV1GatewayEnabled,
         new LocalV1Gateway(
           context.providerService,
           () => context.configLoader.loadAppConfig(),
@@ -18727,14 +18400,6 @@ export function configureRuntimeRoutes(
   );
   if (nativeForkStoredReadMount?.kind === 'unavailable')
     context.logger.warn('Native fork stored-read mount unavailable');
-  // #5865: a fork that asks to be a side chat selects this at the fork route.
-  // An ordinary fork never reads it.
-  const sideChatsPreview = context.featurePreviews.bind({
-    id: 'side-chats',
-    label: 'Side chats',
-    description:
-      'Open a side chat from a chat. It is an empty fork that opens in place of the first, listed under it, and re-reads that chat on its first message.',
-  });
   context.app.route(
     '/agents',
     createConversationRoutes(
@@ -18793,19 +18458,20 @@ export function configureRuntimeRoutes(
         context.environmentSecurityService.identifyDevice(credential),
       ),
       isCurrentConversationPerson,
-      sideChatsPreview,
-      isRequestPrincipalCurrent,
-      peerChatPreview,
-      automationChatHold,
-      delegationTargets,
-      forgetInKnowledge,
-      (principalId, projectSlug) => {
-        try {
-          const id = context.storageAdapter.getProject(projectSlug).id;
-          return !!id && principalMayInProject(principalId, id, 'execute');
-        } catch {
-          return isOperatorOwnerId(principalId);
-        }
+      {
+        isRequestPrincipalCurrent,
+        pairedStationCheckpoints: pairedStationChats,
+        automationChatHold,
+        delegationTargets,
+        forgetInKnowledge,
+        mayStartInProject: (principalId, projectSlug) => {
+          try {
+            const id = context.storageAdapter.getProject(projectSlug).id;
+            return !!id && principalMayInProject(principalId, id, 'execute');
+          } catch {
+            return isOperatorOwnerId(principalId);
+          }
+        },
       },
     ),
   );
@@ -18819,7 +18485,6 @@ export function configureRuntimeRoutes(
     '/api/html-replies',
     createHtmlReplyRoutes({
       pages: runtimeContext.orchestrationEventStore.htmlReplyPages(),
-      choicesPreview: htmlReplyChoicesPreview,
       actions: visualReplyActions,
       capturePublisher: (sessionId) =>
         context.orchestrationService.captureHtmlReplyPublisher(sessionId),
@@ -18885,12 +18550,6 @@ export function configureRuntimeRoutes(
         ),
     }),
   );
-  const conversationResolutionPreview = context.featurePreviews.bind({
-    id: 'conversation-resolution',
-    label: 'Open and Settled inbox',
-    description:
-      'Keep conversations open until you settle them. Resolution syncs across your devices; no provider work.',
-  });
   const conversationReadDeps = conversationReferenceReadDeps({
     memoryAdapters: context.memoryAdapters,
     sessions: context.orchestrationService,
@@ -18908,7 +18567,6 @@ export function configureRuntimeRoutes(
     typeof createConversationWorkStateRoutes
   >[0] = {
     store: conversationWorkStateStore,
-    preview: conversationResolutionPreview,
     ...(isPersonalHost ? { tasks: personalTasks } : {}),
     authorityFor: conversationReadAuthorityForRequest,
     isOwnerDevice: ownerDevicePredicate(() =>
@@ -19208,7 +18866,6 @@ export function configureRuntimeRoutes(
           }),
         );
       },
-      sideChatsPreview,
       // The automation a dedicated chat belongs to, under the same job read
       // rule the scheduler's own routes hold to. A hosted Station has no
       // conversation targets (see `conversationAutomations`).
@@ -19303,9 +18960,9 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    automationObservationsPreview,
-    automationActionsPreview,
-    automationNewItemsPreview,
+    automationNewItemsSetting,
+    automationObservationsSetting,
+    automationTasksSetting: servedAutomationTasksSetting,
     pullRequestProviders: () =>
       listProviders('pullRequest').map((entry) => entry.provider),
     ...(scheduledConversationRuns
@@ -19553,7 +19210,6 @@ export function configureRuntimeRoutes(
         readMcpAppPreview,
         authorizeMcpAppPreviewPin,
         resolveHtmlReplyPin: (page, board, request) => {
-          authorizeVisualReplyPreview();
           if (!canActOnVisualReply(page.sessionId, request)) return undefined;
           if (board.kind === 'session') {
             if (board.id !== page.sessionId) return undefined;
@@ -19925,7 +19581,7 @@ export function configureRuntimeRoutes(
       ...(scheduledProjectRuns
         ? {
             maySetProjectJob: agentSchedule.maySetProjectJob,
-            projectJobsPreview: projectLifecycle.schedulesPreview,
+            projectJobsSetting: projectLifecycle.schedulesSetting,
           }
         : {}),
     }),
@@ -20084,8 +19740,8 @@ export function configureRuntimeRoutes(
                   );
               },
               actionsUnavailable: () => automationActions?.unavailable(),
-              stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
-              newItemsPreview: automationNewItemsPreview,
+              stepsSetting: automationTasksSetting,
+              newItemsSetting: automationNewItemsSetting,
               steppedEngine: composeSteppedEngine(context).check,
               ...automationRuleChat,
               teamRuns: (rules) => automationActions?.teamRuns(rules),

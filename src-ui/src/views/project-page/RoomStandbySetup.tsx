@@ -15,6 +15,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from 'react';
@@ -24,7 +25,6 @@ import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { StatusSummary } from '../../components/StatusSummary';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { clockTime } from '../../utils/relativeTime';
 import './RoomStandbySetup.css';
@@ -67,8 +67,6 @@ export function roomStandbySetupKey(
 }
 
 export function RoomStandbySetup(props: Props) {
-  const flags = useSurfaceVisibilityFlags();
-  if (!flags.has('station-fleet-dashboard')) return null;
   const { requestScope, projectId, slug, empty } = props;
   const key = [...roomStandbySetupKey(requestScope, projectId, slug), empty];
   return <Setup key={JSON.stringify(key)} {...props} />;
@@ -126,7 +124,8 @@ function Setup({
       change.isPending ||
       (change.isError && change.variables.kind === 'allow') ||
       (view != null && view.phase !== 'choose'));
-  useEffect(() => {
+  // Keep Open room out of the first paint while the copy check owns the room.
+  useLayoutEffect(() => {
     if (!reserved || !onReservedChange) return;
     onReservedChange(true);
     return () => onReservedChange(false);

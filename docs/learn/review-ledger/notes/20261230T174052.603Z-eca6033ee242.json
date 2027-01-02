@@ -1,0 +1,7 @@
+{
+  "revision": "964bc0053dc706c67a14856cb2defc03758f57f8",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"The lock has no es-toolkit package or snapshot. The workspace override remains in the settings and will still constrain a future dependency.","inputs":["docs/guides/dependency-security.md"]}
+  ]
+}

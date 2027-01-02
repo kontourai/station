@@ -13,7 +13,7 @@ import type { Page, Route } from '@playwright/test';
 export async function repairsCannotWorkHere(
   page: Page,
 ): Promise<() => Promise<void>> {
-  const url = '**/api/feature-previews';
+  const url = /\/api\/config\/app(?:\?.*)?$/;
   const answer = async (route: Route) => {
     const response = await route.fetch();
     const body = await response.json();
@@ -21,11 +21,11 @@ export async function repairsCannotWorkHere(
       response,
       json: {
         ...body,
-        data: body.data.map((preview: { id: string }) =>
-          preview.id === 'isolated-github-repairs'
-            ? { ...preview, unavailable: DOCKER_REPAIRS_ON_WINDOWS }
-            : preview,
-        ),
+        data: {
+          ...body.data,
+          isolatedGitHubRepairs: false,
+          isolatedGitHubRepairsUnavailable: DOCKER_REPAIRS_ON_WINDOWS,
+        },
       },
     });
   };

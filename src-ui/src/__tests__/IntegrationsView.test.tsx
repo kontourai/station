@@ -15,9 +15,6 @@ const refetchIntegrations = vi.fn();
 let pathname = '/customize/tools';
 let detail: any;
 const refetchDetail = vi.fn(async () => ({ data: detail }));
-// true: offered and on; false: not offered; 'off': offered and off;
-// 'loading': no preview data yet.
-let trustPreview: boolean | 'off' | 'loading' = false;
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // The REAL save and trust-review hooks, so requests travel the real
@@ -37,19 +34,6 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useAgentsQuery: () => ({ data: [] }),
   useIntegrationQuery: () => ({ data: detail, refetch: refetchDetail }),
   useSaveToolServerEnvironmentMutation: () => ({ reset: vi.fn() }),
-  useFeaturePreviewsQuery: () => ({
-    data:
-      trustPreview === 'loading'
-        ? undefined
-        : trustPreview === false
-          ? []
-          : [
-              {
-                id: 'integration-content-trust',
-                enabled: trustPreview === true,
-              },
-            ],
-  }),
   useDeleteIntegrationMutation: () => ({ mutate: vi.fn() }),
   useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
   useSetIntegrationRenderPermissionMutation: () => ({ mutate: vi.fn() }),
@@ -106,7 +90,6 @@ describe('IntegrationsView (#771)', () => {
     integrationsError = null;
     pathname = '/customize/tools';
     detail = undefined;
-    trustPreview = false;
     refetchIntegrations.mockReset();
     navigateMock.mockClear();
   });
@@ -342,7 +325,6 @@ describe('IntegrationsView (#771)', () => {
     });
 
     test('a newer permission is compared before replacing it', async () => {
-      trustPreview = true;
       const page = await openPage(outOfDate);
       const theirs = {
         ...opened,
@@ -431,7 +413,6 @@ describe('IntegrationsView (#771)', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     pathname = '/customize/tools/mail';
-    trustPreview = true;
     detail = {
       id: 'mail',
       kind: 'mcp',
@@ -462,64 +443,8 @@ describe('IntegrationsView (#771)', () => {
     expect(JSON.parse(request.body)).not.toHaveProperty('contentTrust');
   });
 
-  test.each([
-    { preview: false, state: 'not offered' },
-    { preview: 'off', state: 'offered and off' },
-    { preview: 'loading', state: 'still loading' },
-  ] as const)(
-    'hides trust controls and omits trust fields on save when the preview is $state',
-    async ({ preview }) => {
-      const { _setApiBase } = await vi.importActual<
-        typeof import('@kontourai/station-sdk')
-      >('@kontourai/station-sdk');
-      _setApiBase('http://localhost');
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ success: true }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      );
-      vi.stubGlobal('fetch', fetchMock);
-      pathname = '/customize/tools/mail';
-      trustPreview = preview;
-      detail = {
-        id: 'mail',
-        kind: 'mcp',
-        transport: 'stdio',
-        command: 'node',
-        contentTrust: 'untrusted',
-        untrustedContentPermissions: { default: 'deny' },
-        trustReadOnlyHints: true,
-      };
-      integrations = [detail];
-      renderView();
-      fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-      // The rest of Advanced renders, so the absence below is the gate.
-      fireEvent.change(screen.getByLabelText('Description'), {
-        target: { value: 'Reads mail' },
-      });
-      expect(
-        screen.queryByRole('heading', { name: 'Content and tool permissions' }),
-      ).toBeNull();
-      expect(screen.queryByLabelText('Content classification')).toBeNull();
-      expect(
-        screen.queryByLabelText('Default after untrusted content'),
-      ).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
-      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-      const [url, request] = fetchMock.mock.calls[0];
-      expect(url).toBe('http://localhost/integrations/mail');
-      const body = JSON.parse(request.body);
-      expect(body).toMatchObject({ description: 'Reads mail' });
-      expect(body).not.toHaveProperty('contentTrust');
-      expect(body).not.toHaveProperty('untrustedContentPermissions');
-      expect(body).not.toHaveProperty('trustReadOnlyHints');
-    },
-  );
-
-  test('shows the saved trust policy in its controls once the preview is on', () => {
+  test('shows the saved trust policy in its controls', () => {
     pathname = '/customize/tools/mail';
-    trustPreview = true;
     detail = {
       id: 'mail',
       kind: 'mcp',
@@ -548,58 +473,54 @@ describe('IntegrationsView (#771)', () => {
     );
   });
 
-  test.each([false, true])(
-    'legacy trust settings ask for review (preview %s), are not editable, and keeping them posts the decision',
-    async (preview) => {
-      trustPreview = preview;
-      const { _setApiBase } = await vi.importActual<
-        typeof import('@kontourai/station-sdk')
-      >('@kontourai/station-sdk');
-      _setApiBase('http://localhost');
-      const fetchMock = vi.fn().mockResolvedValue(
-        new Response(JSON.stringify({ success: true }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
-      );
-      vi.stubGlobal('fetch', fetchMock);
-      pathname = '/customize/tools/mail';
-      detail = {
-        id: 'mail',
-        kind: 'mcp',
-        transport: 'stdio',
-        command: 'node',
-        enabled: false,
-        trustReview: {
-          fields: [
-            {
-              field: 'permissions',
-              value: { default: 'allow', tools: { send_reply: 'deny' } },
-            },
-            { field: 'trustReadOnlyHints', value: true },
-          ],
-        },
-      };
-      integrations = [detail];
-      renderView();
-      fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
-      expect(await screen.findByText('Needs your review')).toBeTruthy();
-      expect(screen.getByText('default allow, send_reply deny')).toBeTruthy();
-      expect(screen.getByText('Trusted')).toBeTruthy();
-      // Settings that are not loaded are not editable, preview or not.
-      expect(
-        screen.queryByLabelText('Default after untrusted content'),
-      ).toBeNull();
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Keep these settings' }),
-      );
-      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-      const [url, request] = fetchMock.mock.calls[0];
-      expect(url).toBe('http://localhost/integrations/mail/trust-review');
-      expect(request.method).toBe('POST');
-      expect(JSON.parse(request.body)).toEqual({ decision: 'keep' });
-    },
-  );
+  test('legacy trust settings ask for review, are not editable, and keeping them posts the decision', async () => {
+    const { _setApiBase } = await vi.importActual<
+      typeof import('@kontourai/station-sdk')
+    >('@kontourai/station-sdk');
+    _setApiBase('http://localhost');
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ success: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    pathname = '/customize/tools/mail';
+    detail = {
+      id: 'mail',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'node',
+      enabled: false,
+      trustReview: {
+        fields: [
+          {
+            field: 'permissions',
+            value: { default: 'allow', tools: { send_reply: 'deny' } },
+          },
+          { field: 'trustReadOnlyHints', value: true },
+        ],
+      },
+    };
+    integrations = [detail];
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(await screen.findByText('Needs your review')).toBeTruthy();
+    expect(screen.getByText('default allow, send_reply deny')).toBeTruthy();
+    expect(screen.getByText('Trusted')).toBeTruthy();
+    // Settings that are not loaded are not editable.
+    expect(
+      screen.queryByLabelText('Default after untrusted content'),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Keep these settings' }),
+    );
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    const [url, request] = fetchMock.mock.calls[0];
+    expect(url).toBe('http://localhost/integrations/mail/trust-review');
+    expect(request.method).toBe('POST');
+    expect(JSON.parse(request.body)).toEqual({ decision: 'keep' });
+  });
 
   test('opens the unchecked tool server from its list row', () => {
     integrations = [

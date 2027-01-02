@@ -233,7 +233,8 @@ describe('Tool Routes', () => {
         stageFrame = resolve;
       });
       let sourceSignal: AbortSignal | undefined;
-      vi.spyOn(service, 'readMCPEventStream').mockImplementation(
+      const readStream = vi.spyOn(service, 'readMCPEventStream');
+      readStream.mockImplementation(
         async (_server, _input, publish, signal) => {
           sourceSignal = signal;
           const assertCurrent = () => {
@@ -280,6 +281,7 @@ describe('Tool Routes', () => {
           'approved-cursor',
         );
         await pendingFrame;
+        expect(readStream.mock.calls[0]?.[0]).toBe('mcp-1');
         if (owner === 'operator') operator = false;
         else integration = false;
         expect(await reader.read()).toEqual({ done: true, value: undefined });

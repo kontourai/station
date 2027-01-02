@@ -5,13 +5,11 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { build } from 'esbuild';
-import { FeaturePreviewRegistry } from '../src-server/services/feature-previews/feature-preview-registry.ts';
 import { EventStore } from '../src-server/services/orchestration/event-store.ts';
 import { PluginBrowserRecovery } from '../src-server/services/plugins/plugin-browser-recovery.ts';
 import { computePluginContentDigest } from '../src-server/services/plugins/plugin-content-integrity.ts';
 import { PluginOperationalContributions } from '../src-server/services/plugins/plugin-operational-contributions.ts';
 import { grantPermissions } from '../src-server/services/plugins/plugin-permissions.ts';
-import { createLogger } from '../src-server/utils/logger.ts';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 
 assert(process.env.BUZZ_SRC, 'Set BUZZ_SRC to the pinned Buzz checkout');
@@ -130,23 +128,12 @@ async function probe(buzz, ack) {
         chatChannels: [{ id: 'buzz', version: 1 }],
       }),
     );
-    const registry = new FeaturePreviewRegistry(
-      homeDir,
-      createLogger({ name: 'buzz-probe' }),
-    );
-    const id = 'plugin-operational-contributions';
     const host = new PluginOperationalContributions({
       homeDir,
       journal: events.createPackageMcpAdmissionJournal(),
       recovery: new PluginBrowserRecovery(homeDir, false),
-      preview: registry.bind({
-        id,
-        label: 'Plugin operational contributions',
-        description: 'Local probe',
-      }),
     });
     await grantPermissions(homeDir, plugin, ['chat.channels.register']);
-    await registry.setEnabled(id, true);
     const communityId = '483d7d64-3327-4837-a713-976c05099342';
     const adapter = {
       id: app,

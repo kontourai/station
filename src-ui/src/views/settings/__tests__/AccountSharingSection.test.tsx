@@ -45,9 +45,7 @@ vi.mock('../../../platform/native/accountSharingConsent', () => ({
   accountSharingConsentReviewMode: () => review.mode(),
 }));
 const previews = vi.hoisted(() => ({
-  data: [{ id: 'project-sharing-setting', enabled: true }] as
-    | Array<{ id: string; enabled: boolean }>
-    | undefined,
+  data: [] as Array<{ id: string; enabled: boolean }> | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: previews.data }),
@@ -60,7 +58,6 @@ beforeEach(() => {
   review.show.mockReset().mockResolvedValue(undefined);
   review.close.mockReset();
   review.mode.mockReturnValue('browser');
-  previews.data = [{ id: 'project-sharing-setting', enabled: true }];
   setClientCredentialResolver(() => ({
     origin: host.apiBase,
     requestAuthority: { ...host, isCurrent: () => true },
@@ -1751,24 +1748,6 @@ test('a caller that is not the operator is told so, and an uncertain apply is ch
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   expect(await screen.findByText('Checking')).toBeTruthy();
-});
-
-test('the section is absent until its Feature Preview is on, and asks for nothing', async () => {
-  const fetch = vi.fn(async () => reply(off));
-  vi.stubGlobal('fetch', fetch);
-  for (const data of [
-    undefined,
-    [],
-    [{ id: 'project-sharing-setting', enabled: false }],
-  ]) {
-    previews.data = data;
-    const rendered = mount();
-    expect(
-      screen.queryByText('Project sharing with local accounts'),
-    ).toBeNull();
-    rendered.unmount();
-  }
-  expect(fetch).not.toHaveBeenCalled();
 });
 
 test('a server that refuses the preview says where to turn it on', async () => {

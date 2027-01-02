@@ -50,6 +50,15 @@ export function AgentStationToolsRow({
         view.unavailable && (
           <>
             {view.unavailable.message}
+            {action?.kind === 'station-tools-setting' && (
+              <>
+                {' '}
+                <InlineLink to="/settings?view=permissions&highlight=station-default-tools">
+                  {action.label}
+                </InlineLink>
+              </>
+            )}
+            {/* An older Station still offers the preview switch. */}
             {action?.kind === 'feature-previews' && (
               <>
                 {' '}

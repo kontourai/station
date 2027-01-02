@@ -1,0 +1,19 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked every citing page: only the descriptions of githubAutomationObservations and githubAutomationTasks changed; types and defaults are unchanged.","inputs":["schemas/app.schema.json"]}
+  ]
+}

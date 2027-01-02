@@ -4,7 +4,6 @@ import type {
   AccountSharingOriginOption,
   AccountSharingSettingView,
 } from '@kontourai/station-contracts/local-accounts';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   applyAccountSharingSetting,
@@ -101,22 +100,16 @@ function SignInAddress({ origin }: { origin: string }) {
   );
 }
 
-/** The Station-wide Feature Preview that offers this section. */
-export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
 const sharingRow = settingsRow('project-sharing');
 
 /**
- * #4305: Settings → Advanced → System → Project sharing with local accounts. Operator
- * only; applying restarts the Station through its process supervisor. Shown
- * only while its Feature Preview is on; the server refuses otherwise too.
+ * #4305: Settings → Advanced → System → Project sharing with local accounts.
+ * Operator only; applying restarts the Station through its process
+ * supervisor.
  */
 export function AccountSharingSection() {
   const authority = useHostRequestAuthorityScope();
-  const previews = useFeaturePreviewsQuery();
-  const offered = previews.data?.some(
-    (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
-  );
-  return authority && offered ? (
+  return authority ? (
     <div {...sharingRow} tabIndex={-1}>
       <SharingControls
         key={`${authority.apiBase}:${authority.authorityKey}`}

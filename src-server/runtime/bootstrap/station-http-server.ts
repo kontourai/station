@@ -56,8 +56,7 @@ export interface StationHttpServer {
  * tracked for a supervisor drain but not held across generations.
  *
  * `pinnedHost`, when given, may add the pinned TLS listener for the Station
- * app and CLI on this computer (the `pinned-local-host` Feature Preview,
- * #6019). It serves this same app too and is held the same way.
+ * app and CLI on this computer (the `pinnedLocalHost` setting, #6019). It serves this same app too and is held the same way.
  */
 export function stationHttpServer(
   config: StationHttpServerConfig,

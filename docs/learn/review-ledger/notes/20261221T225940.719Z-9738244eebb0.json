@@ -1,0 +1,15 @@
+{
+  "revision": "efcae3e937e5c641c3f091541f849dc4aa734a2b",
+
+  "notes": [
+    {"path":"docs/decisions/personal-coordinator-session.md","note":"Retirement of 19 Feature Previews (lane proj-1). Re-checked after coordinator-wake-dispatch.test.ts moved to the coordinatorChat setting port: the decision's off-state claims (routes refuse, wakes dropped, designations kept) match coordinator.ts and the test.","inputs":["docs/decisions/personal-coordinator-session.md","src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Retirement of 19 Feature Previews (lane proj-1). Re-checked after project-worktree-chat-route.test.ts dropped its sizes preview fixture: kept worktree sizes are always served under the route's read checks.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Retirement of 19 Feature Previews (lane proj-1). station-docs-content.ts was regenerated with npm run docs:mcp:generate from the reviewed docs; the reference's description of the generated bundle is unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/user/houston.md","note":"Retirement of 19 Feature Previews (lane proj-1). Re-checked after coordinator-wake-dispatch.test.ts moved to the coordinatorChat setting: turning Coordinator chat off keeps the chosen chat and sends no wakes.","inputs":["docs/user/houston.md","src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts"]},
+
+    {"path":"docs/learn/media/agent-efficiency-supervision.png","note":"Retirement of 19 Feature Previews (lane proj-1). TaskSupervisionPanel.tsx changed only the unavailable-state error string (Coordinator chat instead of a Feature Preview); the captured supervision panel is unchanged.","inputs":["docs/learn/media/agent-efficiency-supervision.png","src-ui/src/views/task-workspace/TaskSupervisionPanel.tsx"]}
+  ]
+}

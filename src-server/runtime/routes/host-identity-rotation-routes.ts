@@ -47,11 +47,10 @@ import {
 import { pinnedHostScopePin } from '../../security/pinned-host-scope.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import {
-  PINNED_LOCAL_HOST_PREVIEW,
+  PINNED_LOCAL_HOST_OFF,
   PinnedHostIdentityChangedError,
   type PinnedHostListener,
 } from '../../services/connections/pinned-host-listener.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { StationHttpApp } from '../bootstrap/station-http-app.js';
 
 export const HOST_IDENTITY_ROTATION_PATH = '/api/pairing/local-host/identity';
@@ -110,16 +109,8 @@ export function configureHostIdentityRotationRoutes(
       };
     }
     const listener = options.listener();
-    if (!listener?.previewEnabled()) {
-      return {
-        refusal: c.json(
-          new FeaturePreviewDisabledError(
-            PINNED_LOCAL_HOST_PREVIEW.id,
-            PINNED_LOCAL_HOST_PREVIEW.label,
-          ).refusal,
-          404,
-        ),
-      };
+    if (!listener?.switchedOn()) {
+      return { refusal: c.json(PINNED_LOCAL_HOST_OFF, 404) };
     }
     const pin = listener.pin();
     if (pin === undefined) {

@@ -133,7 +133,6 @@ import { recordProposalCompletion } from './plugin-proposal-routes.js';
  * Station's own engine); `connectionIds` are the engines an Agent may name.
  */
 export interface PluginAgentEngineChoiceDeps {
-  preview: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   describe(): Promise<{
     defaultConnectionId: EngineConnectionId | null;
     connectionIds: readonly string[];
@@ -143,7 +142,6 @@ export interface PluginAgentEngineChoiceDeps {
 interface PluginInstallRouteDeps {
   hasActiveTurns?: () => boolean;
   browserRecovery?: PluginBrowserRecovery;
-  recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   agentEngineChoice?: PluginAgentEngineChoiceDeps;
   installationHost?: PluginInstallationHost;
   /** Install trust policy; absent in production, which uses the default. */
@@ -204,14 +202,13 @@ interface PluginInstallRouteDeps {
 }
 
 /**
- * #5995: the engine the preview offers each Agent that names none, or
- * `undefined` while the `plugin-agent-engine-choice` preview is off.
+ * #5995: the engine the install preview offers each Agent that names none,
+ * or `undefined` where no engine choice is composed.
  */
 async function offeredAgentEngine(
   choice: PluginAgentEngineChoiceDeps | undefined,
 ): Promise<{ defaultConnectionId: EngineConnectionId | null } | undefined> {
-  if (!choice?.preview.select({ enabled: () => true, disabled: () => false }))
-    return undefined;
+  if (!choice) return undefined;
   return { defaultConnectionId: (await choice.describe()).defaultConnectionId };
 }
 
@@ -238,8 +235,8 @@ function choosesPluginAgentEngine(
  * #5995: the engine each contributed Agent that names none is installed on.
  * The request's `agentEngines` (an engine connection id, or `null` for
  * Station's own engine) wins; otherwise the engine Station's default Agent
- * uses. With the preview off the request's choice is ignored and nothing is
- * recorded, as before.
+ * uses. Where no engine choice is composed, the request's choice is ignored
+ * and nothing is recorded.
  */
 export async function installAgentEngineChoice(
   choice: PluginAgentEngineChoiceDeps | undefined,
@@ -248,8 +245,7 @@ export async function installAgentEngineChoice(
   engineFor?: (slug: string) => EngineConnectionId | null | undefined;
   refused?: string;
 }> {
-  if (!choice?.preview.select({ enabled: () => true, disabled: () => false }))
-    return {};
+  if (!choice) return {};
   const { defaultConnectionId, connectionIds } = await choice.describe();
   const chosen = requested ?? {};
   for (const [slug, connectionId] of Object.entries(chosen))
@@ -295,21 +291,6 @@ export function registerPluginInstallRoutes(
     )
       return c.json(
         { success: false, error: 'Operator credential required' },
-        403,
-      );
-    if (
-      !deps.recoveryInventoryPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      })
-    )
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          error:
-            'Enable Plugin recovery inventory in Settings → Advanced → Feature previews.',
-        },
         403,
       );
     try {

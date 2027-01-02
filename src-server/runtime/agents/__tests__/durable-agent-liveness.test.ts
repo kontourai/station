@@ -28,7 +28,7 @@ it('the real Station owner executes journal steps without probing its own proces
   const owner = stationAgentRuntimeOwner(temp('durable-local-live-'));
   cleanup.push(() => owner.pause());
   owner.configure({
-    preview: { select: (branches) => branches.enabled() },
+    enabled: () => true,
     failed: (error) => {
       throw error;
     },

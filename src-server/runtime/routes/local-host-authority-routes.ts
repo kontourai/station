@@ -20,7 +20,6 @@
  *   nothing and answers the same.
  */
 import { HOST_DEVICE_PROOF_NONCE_PATH } from '@kontourai/station-shared/host-device-proof';
-import type { Context } from 'hono';
 import { UNREADABLE_LOCAL_HOST_CUTOVER } from '../../security/local-host-cutover.js';
 import { pinnedHostScopePin } from '../../security/pinned-host-scope.js';
 import {
@@ -28,10 +27,9 @@ import {
   isCurrentDesktopOperator,
 } from '../../security/runtime-request-security.js';
 import {
-  PINNED_LOCAL_HOST_PREVIEW,
+  PINNED_LOCAL_HOST_OFF,
   type PinnedHostListener,
 } from '../../services/connections/pinned-host-listener.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import {
   DevicePairingError,
   type DevicePairingService,
@@ -59,16 +57,6 @@ export interface LocalHostAuthorityRouteOptions {
   now?: () => number;
 }
 
-function previewRefusal(c: Context): Response {
-  return c.json(
-    new FeaturePreviewDisabledError(
-      PINNED_LOCAL_HOST_PREVIEW.id,
-      PINNED_LOCAL_HOST_PREVIEW.label,
-    ).refusal,
-    404,
-  );
-}
-
 export function configureLocalHostAuthorityRoutes(
   app: StationHttpApp,
   options: LocalHostAuthorityRouteOptions,
@@ -79,7 +67,7 @@ export function configureLocalHostAuthorityRoutes(
     c.header('Cache-Control', 'no-store');
     const listener = options.listener();
     const nonces = listener?.deviceProofNonces();
-    if (!listener || !nonces) return previewRefusal(c);
+    if (!listener || !nonces) return c.json(PINNED_LOCAL_HOST_OFF, 404);
     const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
     const pin = pinnedHostScopePin();
     if (
@@ -143,11 +131,12 @@ export function configureLocalHostAuthorityRoutes(
     }
     // The replacement must be serving before the old way is retired.
     const listener = options.listener();
-    if (!listener?.previewEnabled() || listener.port() === undefined) {
+    if (!listener?.switchedOn() || listener.port() === undefined) {
       return c.json(
         {
           error: 'pinned_local_host_required',
-          previewId: PINNED_LOCAL_HOST_PREVIEW.id,
+          previewId: PINNED_LOCAL_HOST_OFF.previewId,
+          setting: PINNED_LOCAL_HOST_OFF.setting,
         },
         409,
       );
@@ -181,7 +170,7 @@ export function configureLocalHostAuthorityRoutes(
     const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
     const pin = pinnedHostScopePin();
     if (
-      !listener?.previewEnabled() ||
+      !listener?.switchedOn() ||
       pin === undefined ||
       pin !== listener.pin() ||
       principal?.authority !== 'device-credential' ||

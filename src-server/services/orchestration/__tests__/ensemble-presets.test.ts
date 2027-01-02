@@ -226,14 +226,16 @@ describe('Ensemble file preparation', () => {
         const read = file.read.bind(file);
         vi.spyOn(file, 'read').mockImplementationOnce(async (...readArgs) => {
           injected = true;
-          // The rewrite keeps the size, so only a later file time shows it.
+          // A rewrite of a different length, after the next file time: Linux
+          // stamps file times from a coarse clock, so a same-length rewrite
+          // within one tick would leave size, mtime and ctime unchanged.
           waitForNextFileTime(
             fixture.path,
             join(fixture.directory, 'clock-probe'),
           );
           await writeFile(
             fixture.path,
-            fixture.json.replace('"name": "Team"', '"name": "Peer"'),
+            fixture.json.replace('"name": "Team"', '"name": "Peer team"'),
           );
           return read(...readArgs);
         });

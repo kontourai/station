@@ -6,6 +6,7 @@ import { chromium, type Page } from '@playwright/test';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { expect, test, vi } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
 import { NotificationSoundSettings } from '../views/settings/NotificationSoundSettings';
 
@@ -51,7 +52,7 @@ async function checkSettingsFields(page: Page, width: number) {
       }),
     );
   expect(fields.filter((field) => field.checkbox)).toHaveLength(3);
-  expect(fields.filter((field) => !field.checkbox)).toHaveLength(10);
+  expect(fields.filter((field) => !field.checkbox)).toHaveLength(11);
   if (width >= 600) return;
   for (const field of fields) {
     expect
@@ -95,6 +96,7 @@ test('notification choices fit and Settings editors stay readable with full phon
         <NotificationSoundSettings />
       </section>
     </main>,
+    { wrapper: NavigationProvider },
   );
   fireEvent.click(screen.getByRole('button', { name: 'Device alerts (1)' }));
   const browser = await chromium.launch();
@@ -135,6 +137,9 @@ test('notification choices fit and Settings editors stay readable with full phon
         ),
       ).toBeGreaterThan(0);
     }
+    expect(
+      await page.getByRole('combobox', { name: 'Show alerts' }).isVisible(),
+    ).toBe(true);
     const sound = page.getByRole('switch', { name: 'Needs you sound' });
     expect(await sound.locator('.station-toggle__thumb').isVisible()).toBe(
       true,

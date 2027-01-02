@@ -1,5 +1,4 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { InlineLink } from '../../components/InlineLink';
 import { PageGroup } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
 import { SpeechReadiness } from '../../components/voice/SpeechReadiness';
@@ -38,14 +37,11 @@ export function SpeechServices({
         <SpeechEndpointSetup scope={scope} voice={voice} />
       )}
       {!local ? (
+        // Local speech graduated; a Station that does not list it (a hosted
+        // one) does not serve its tools.
         <PageRow
           label="Station speech"
-          description="Enable the local speech preview to check or download tools."
-          control={
-            <InlineLink to="/settings?view=feature-previews&highlight=feature-previews">
-              Feature previews
-            </InlineLink>
-          }
+          description="Speech tools run on a personal Station."
         />
       ) : scope ? (
         <SpeechReadiness

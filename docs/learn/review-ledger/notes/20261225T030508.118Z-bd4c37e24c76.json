@@ -1,0 +1,7 @@
+{
+  "revision": "80d850012e156dbfc5c4d62f4b6d2e40846784b3",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Read the merged page: #6913's cap of 15, the retired previews section and the 14 kept previews; the servedOn link now points to useSurfaceVisibilityFlags.ts, where the helper moved. Main's task-review and task-collaboration sentences stay out, both retired.","inputs":["docs/guides/feature-previews.md"]}
+  ]
+}

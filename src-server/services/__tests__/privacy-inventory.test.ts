@@ -178,13 +178,19 @@ describe('privacy inventory', () => {
     );
   });
 
-  test('declares the owner-linked private-memory preview and its pending exclusion', () => {
+  test('declares private memory ownership, retention and pending exclusions', () => {
     const policy = renderPrivacyPolicy();
     expect(policy).toContain(
       '| `private-memory` | Other User Content | true | false | App Functionality |',
     );
     expect(policy).toContain(
       'Pending proposals are excluded from ordinary record lists and index rebuilds.',
+    );
+    expect(policy).toContain(
+      'Rejecting a proposal keeps its text in Decided until the owner deletes it.',
+    );
+    expect(policy).toContain(
+      'Turning off Private memory stops collection and new chat briefs while retaining proposals and decisions.',
     );
   });
 

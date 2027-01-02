@@ -5,15 +5,11 @@ import { KNOWLEDGE_SNAPSHOTS } from '@kontourai/station-contracts/knowledge-stor
 import {
   optionalValueFlag,
   type ParsedCoreArgs,
-  requestJson,
   requirePositional,
 } from './core-api.js';
 import { readSnapshot } from './knowledge-source-readers.js';
 
-export async function runKnowledgeSnapshot(
-  apiBase: string,
-  parsed: ParsedCoreArgs,
-) {
+export async function runKnowledgeSnapshot(parsed: ParsedCoreArgs) {
   const provider = requirePositional(parsed, 1, 'source');
   const source = KNOWLEDGE_SNAPSHOTS.find((item) => item.id === provider);
   if (!source)
@@ -31,17 +27,6 @@ export async function runKnowledgeSnapshot(
     throw new Error(
       'Provide one reference and at most one --out=<new-directory>.',
     );
-  const previews = await requestJson<{ id: string; enabled: boolean }[]>(
-    apiBase,
-    '/api/feature-previews',
-  );
-  if (
-    !Array.isArray(previews) ||
-    !previews.some(
-      (item) => item.id === 'scoped-recall' && item.enabled === true,
-    )
-  )
-    throw new Error('Enable Scoped recall in Feature previews first.');
   // The current working directory may itself be a shared source. The folder
   // adapter refuses user-home roots, so a new sibling of existing folders is private.
   const folder = output

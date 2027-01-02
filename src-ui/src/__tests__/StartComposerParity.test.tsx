@@ -903,7 +903,6 @@ test.each(['projectsLoading', 'projectsError'] as const)(
 );
 
 test('the Station menu takes an unsent Home draft to Fleet without submitting it', () => {
-  state.featurePreviews = [{ id: 'station-fleet-dashboard', enabled: true }];
   const ui = renderBoth();
   expect(openFleet()).toBe(true);
   fireEvent.change(
@@ -1134,6 +1133,7 @@ describe('a first chat with no engine here', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        savedStationCount: 1,
         scope: state.requestScope,
         otherStations: () => [],
         resolve: async () => ({ connection, release: () => {} }),
@@ -2727,10 +2727,6 @@ describe('Home and the dock start the same way', () => {
   test.each(['home', 'dock'] as const)(
     'on %s, tapping Runs on opens the Station choice with another Station to run on',
     async (surface) => {
-      state.featurePreviews.push({
-        id: 'station-fleet-dashboard',
-        enabled: true,
-      });
       state.peers = [
         {
           environmentId: 'env-attic-media',
@@ -3705,11 +3701,10 @@ describe('Home and the dock start the same way', () => {
     ui.cleanupListener();
   }, 30_000);
 
-  describe('Copy link to this draft (Prompt links preview)', () => {
+  describe('Copy link to this draft', () => {
     const copied: string[] = [];
     beforeEach(() => {
       copied.length = 0;
-      state.featurePreviews = [{ id: 'prompt-links', enabled: true }];
       vi.stubGlobal('navigator', {
         ...navigator,
         clipboard: {
@@ -3817,27 +3812,6 @@ describe('Home and the dock start the same way', () => {
           ?.textContent,
       ).toBe('Write the request first');
       expect(copied).toEqual([]);
-      ui.cleanupListener();
-    });
-
-    test('with the preview off, neither composer has the row', async () => {
-      state.featurePreviews = [];
-      const ui = renderBoth();
-      // Home keeps its ⋯ for visual skills, without the link row.
-      const home = formOf(screen.getByTestId('home'));
-      fireEvent.click(
-        within(home).getByRole('button', { name: 'More start options' }),
-      );
-      await screen.findByText('Use a visual skill');
-      expect(
-        screen.queryByRole('menuitem', { name: 'Copy link to this draft' }),
-      ).toBeNull();
-      // With no visual skill installed, the dock has nothing for a ⋯.
-      expect(
-        within(formOf(ui.dock())).queryByRole('button', {
-          name: 'More start options',
-        }),
-      ).toBeNull();
       ui.cleanupListener();
     });
   });

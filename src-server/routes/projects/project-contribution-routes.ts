@@ -6,7 +6,6 @@ import {
   FileStorageNotFoundError,
 } from '../../domain/project-file-transactions.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { RunnerCapacityStore } from '../../services/orchestration/runner-capacity.js';
 import {
   type ProjectContributionService,
@@ -123,10 +122,10 @@ export function createProjectContributionRoutes(
   );
   const reviewDisabled = (c: Context) =>
     c.json(
-      new FeaturePreviewDisabledError(
-        'station-fleet-dashboard',
-        'Station Fleet',
-      ).refusal,
+      {
+        success: false,
+        error: 'Project task folders are not available on this Station.',
+      },
       404,
     );
   // Owner check without a Project is used before attaching the first copy.

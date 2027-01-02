@@ -13,12 +13,16 @@ import { REACTIVE_PR_WATCH_UNTIL } from '@kontourai/station-contracts/pull-reque
 import { type Context, Hono } from 'hono';
 import { z } from 'zod/v3';
 import {
-  GITHUB_AUTOMATION_ACTIONS_PREVIEW_REFUSAL,
-  githubAutomationActionsPreviewEnabled,
+  GITHUB_AUTOMATION_TASKS_REFUSAL,
+  githubAutomationTasksEnabled,
 } from '../../runtime/automation-actions-runtime.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import {
+  GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL,
+  githubAutomationObservationsEnabled,
+} from '../../services/automation/github-poll.js';
 import type { ReactiveWatchService } from '../../services/automation/reactive-watch-service.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { isOperatorOwner } from '../../services/identity/operator-owner.js';
@@ -62,8 +66,14 @@ export interface ReactiveWatchRoutesDeps {
   isInternalRequest(request: Request): boolean;
   scope: StationControlDispatchScope | undefined;
   watches: ReactiveWatchService | undefined;
-  /** Live `github-automation-actions` Feature Preview selector. */
+  /** The default-off `githubAutomationTasks` setting, read live. */
   preview?: FeaturePreviewSelector | undefined;
+  /**
+   * The default-off `githubAutomationObservations` setting, read live. Wakes
+   * arrive only as signed deliveries, which it gates, so a watch set while it
+   * is off could never wake.
+   */
+  observations?: FeaturePreviewSelector | undefined;
 }
 
 async function readJsonBody(request: Request): Promise<unknown> {
@@ -115,8 +125,14 @@ export function createReactiveWatchRoutes(deps: ReactiveWatchRoutesDeps) {
       remote: false,
     }));
     if (refused) return refused;
-    if (deps.preview && !githubAutomationActionsPreviewEnabled(deps.preview)) {
-      return c.json(GITHUB_AUTOMATION_ACTIONS_PREVIEW_REFUSAL, 404, NO_STORE);
+    if (deps.preview && !githubAutomationTasksEnabled(deps.preview)) {
+      return c.json(GITHUB_AUTOMATION_TASKS_REFUSAL, 404, NO_STORE);
+    }
+    if (
+      deps.observations &&
+      !githubAutomationObservationsEnabled(deps.observations)
+    ) {
+      return c.json(GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL, 404, NO_STORE);
     }
     if (!deps.watches) {
       return c.json(

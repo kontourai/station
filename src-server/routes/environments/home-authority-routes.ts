@@ -14,8 +14,6 @@ import { createPersonalRuntimeRequestGuard } from '../../runtime/bootstrap/runti
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
 import { currentHomeTransferDevice } from '../../security/home-transfer-request.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   createHomeTransferRoomBindingService,
   type HomeTransferRoomBindingServiceOptions,
@@ -56,7 +54,6 @@ export function createHomeAuthorityRoutes(
     probe?: HomeTransferRoomBindingServiceOptions['probe'];
     readSeal?: typeof readHomeTransferRoomSeal;
     transferReplica?: typeof transferHomeRoomReplica;
-    preview?: FeaturePreviewSelector;
   },
 ) {
   function projectDecision(
@@ -614,19 +611,6 @@ export function createHomeAuthorityRoutes(
       if (input === 'too-large')
         return c.json({ kind: 'invalid-request' }, 413);
       if (!input) return c.json({ kind: 'invalid-request' }, 400);
-      const enabled = () =>
-        roomBindings?.preview?.select({
-          enabled: () => true,
-          disabled: () => false,
-        }) === true;
-      if (action !== 'advance' && !enabled())
-        return c.json(
-          new FeaturePreviewDisabledError(
-            'station-fleet-dashboard',
-            'Station Fleet',
-          ).refusal,
-          404,
-        );
       const result = await decision<HomeTransferDecisionAdvanceObservation>(
         c.req.raw,
         async (_authority, principal, database, controllerEnvironmentId) => {
@@ -643,7 +627,8 @@ export function createHomeAuthorityRoutes(
           const advanced = await coordinator.advance(
             principal,
             c.req.param('operationId')!,
-            action !== 'advance' ? enabled : undefined,
+            // Replicate and activate move the room; advance only plans it.
+            action !== 'advance' ? () => true : undefined,
             action === 'activate' ? 'activation' : undefined,
           );
           if (

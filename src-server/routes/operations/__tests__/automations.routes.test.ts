@@ -77,8 +77,8 @@ describe('GET /automations/deliveries', () => {
     const response = await app.request('/deliveries');
     expect(response.status).toBe(404);
     expect(await json(response)).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'github-automation-observations',
+      code: 'setting_disabled',
+      setting: 'githubAutomationObservations',
     });
     expect(reads).toBe(0);
   });
@@ -381,7 +381,7 @@ async function operatorSurface(
         select: (branches) =>
           previewOn ? branches.enabled() : branches.disabled(),
       },
-      newItemsPreview: {
+      newItemsSetting: {
         select: ({ enabled, disabled }) =>
           newItemsOn ? enabled() : disabled(),
       },
@@ -488,8 +488,8 @@ describe('Automation operator surface (#4513)', () => {
     const expectDisabled = async (response: Response) => {
       expect(response.status).toBe(404);
       expect(await json(response)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'github-automation-new-items',
+        code: 'setting_disabled',
+        setting: 'githubAutomationObservations',
       });
     };
 
@@ -570,8 +570,8 @@ describe('Automation operator surface (#4513)', () => {
     const off = await reset();
     expect(off.status).toBe(404);
     expect(await json(off)).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'github-automation-new-items',
+      code: 'setting_disabled',
+      setting: 'githubAutomationObservations',
     });
     s.setNewItemsPreview(true);
     // An agent, or anyone not the operator in person, is refused.
@@ -757,7 +757,7 @@ describe('Automation operator surface (#4513)', () => {
     });
     expect(enable.status).toBe(404);
     expect(await json(enable)).toMatchObject({
-      code: 'feature_preview_disabled',
+      code: 'setting_disabled',
     });
     expect((await s.send('PUT', `/rules/${rule.id}/disable`)).status).toBe(200);
     expect((await s.send('DELETE', `/rules/${rule.id}`)).status).toBe(200);

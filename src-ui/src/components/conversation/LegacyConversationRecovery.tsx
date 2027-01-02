@@ -91,7 +91,7 @@ export function LegacyConversationRecovery({
           (legacy
             ? enabled
               ? 'Its original connection could not be identified.'
-              : 'Enable Paired Station chats in Settings → Advanced → Feature previews to reconnect.'
+              : 'Only a personal Station reconnects chats on paired Stations.'
             : undefined)
         }
         action={

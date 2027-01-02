@@ -26,6 +26,7 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   screen,
@@ -54,6 +55,10 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
 } from '../views/settings/settings-catalog';
+import {
+  SETTINGS_PAGES,
+  settingsSectionsForView,
+} from '../views/settings/settings-pages';
 import {
   RESETTABLE_STATION_SETTING_KEYS,
   TERMINAL_HISTORY_OVERRIDES,
@@ -142,6 +147,32 @@ vi.mock(
     }),
   }),
 );
+/**
+ * Settings opens to the Overview, and each real page mounts only its own
+ * sections. Row tests here edit rows from several pages in one draft, so they
+ * open a test-only page that mounts every section through the same page body.
+ * The catalog guards below walk the real pages instead.
+ */
+const EVERY_SECTION_VIEW = 'every-section';
+vi.mock('../views/settings/settings-pages', async (importOriginal) => {
+  const original =
+    await importOriginal<typeof import('../views/settings/settings-pages')>();
+  const sections = original.SETTINGS_PAGES.flatMap((page) => [
+    ...page.sections,
+    ...('behind' in page ? page.behind : []),
+  ]);
+  return {
+    ...original,
+    SETTINGS_PAGES: [
+      ...original.SETTINGS_PAGES,
+      { id: 'every-section', title: 'Every section', sections },
+    ],
+    settingsSectionsForView: (view: string) =>
+      view === 'every-section'
+        ? sections
+        : original.settingsSectionsForView(view),
+  };
+});
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
@@ -166,13 +197,8 @@ vi.mock('../views/settings/ApprovalGuardianEditor', async (importOriginal) => {
 const stationHealth = vi.hoisted(() => ({
   current: { status: 'connected' } as { status: string; reason?: string },
 }));
-vi.mock('@kontourai/station-connect', async () => ({
-  // The real wording table, so a test reads the sentence a person reads.
-  connectionFailureCopy: (
-    await vi.importActual<typeof import('@kontourai/station-connect')>(
-      '@kontourai/station-connect',
-    )
-  ).connectionFailureCopy,
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   QRDisplay: () => <div />,
   useConnections: () => ({
     activeConnection: {
@@ -200,8 +226,6 @@ vi.mock('@kontourai/station-connect', async () => ({
   requestedScopeTokens: (scope: string) => scope.split(' ').filter(Boolean),
 }));
 let storagePreviewEnabled = false;
-let overviewPreviewEnabled = false;
-let permissionsPreviewEnabled = false;
 let legacyBudgetDisabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let activeOverviewUrl = 'http://station.test';
@@ -223,6 +247,8 @@ vi.mock('@kontourai/station-sdk', async () => {
   );
   return {
     authenticatedFetch: vi.fn(),
+    // Voice playback preferences read the speech provider through it.
+    noopSubscribe: () => () => {},
     // #4519: Pairing reads the managed policy; this host has none.
     useManagedPolicyStatusQuery: () => ({ data: { state: 'none' } }),
     useApiQuery: () => ({ data: undefined, isFetching: false, isError: false }),
@@ -350,7 +376,10 @@ vi.mock('@kontourai/station-sdk', async () => {
                   ],
                 },
               },
-    usePluginsQuery: () => ({ data: [] }),
+    // Privacy only shows Plugin visibility when there is a plugin to share.
+    usePluginsQuery: () => ({
+      data: [{ name: 'calendar', displayName: 'Calendar' }],
+    }),
     useSetPluginVisibilityMutation: () => ({ mutate: vi.fn(), isError: false }),
     // Discriminates on the refusal, not on "any error": a failure that is not
     // a refusal must stay distinguishable, or the failed-operator case below
@@ -505,18 +534,20 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'An engine-offered preview.',
           enabled: false,
         },
-        {
-          id: 'settings-overview',
-          label: 'Settings overview',
-          description: 'Show the overview',
-          enabled: overviewPreviewEnabled,
-        },
         // A host that serves Third-party history as a setting.
         // A personal Station lists Log requests in chat as graduated, which
         // shows its setting in Permissions and safety.
         {
           id: 'chat-server-log-approval',
           label: 'Log requests in chat',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
+        // ...and Station tools in chats, which shows its setting there too.
+        {
+          id: 'station-default-tools',
+          label: 'Station tools in chats',
           description: '',
           enabled: false,
           graduated: true,
@@ -538,36 +569,99 @@ vi.mock('@kontourai/station-sdk', async () => {
               },
             ]
           : []),
-        ...(permissionsPreviewEnabled
-          ? [
-              {
-                id: 'permissions-preview',
-                label: 'Preview approval modes',
-                description: 'Try an example.',
-                enabled: true,
-              },
-            ]
-          : []),
-        ...(projectSharingPreviewEnabled
-          ? [
-              {
-                id: 'project-sharing-setting',
-                label: 'Project sharing setting',
-                description: 'Show project sharing setup.',
-                enabled: true,
-              },
-            ]
-          : []),
-        ...(storagePreviewEnabled
-          ? [
-              {
-                id: 'storage-report',
-                label: 'Database storage report',
-                description: 'Show database sizes.',
-                enabled: true,
-              },
-            ]
-          : []),
+        // Graduated entries a personal Station lists: Settings shows the
+        // settings that replaced these previews only beside them.
+        {
+          id: 'storage-report',
+          label: 'Database storage report',
+          description: 'Show database sizes.',
+          enabled: storagePreviewEnabled,
+          graduated: true,
+        },
+        {
+          id: 'plugin-tool-gateway',
+          label: 'Plugin tools for external engines',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'codex-bound-browser-device-tools',
+          label: 'Codex browser and device tools',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'durable-station-agent',
+          label: 'Crash-durable Station Agent',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'peer-delegation-recovery',
+          label: 'Remote delegation recovery',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'fleet-consumer-probes',
+          label: 'Fleet consumer probes',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'dynamic-route-publications',
+          label: 'Dynamic HTTPS routes',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'local-v1-gateway',
+          label: 'Local API gateway',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'member-passkeys',
+          label: 'Member passkeys',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'private-memory',
+          label: 'Private memory',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'isolated-github-repairs',
+          label: 'Isolated GitHub repairs',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'pull-request-agent-feedback',
+          label: 'Pull request agent feedback',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'task-tracker-follow-ups',
+          label: 'Task tracker follow-ups',
+          description: 'Now a setting.',
+          enabled: false,
+          graduated: true,
+        },
       ],
       refetch: vi.fn(),
     }),
@@ -963,6 +1057,23 @@ const saveRetry = () =>
     { name: 'Save' },
   );
 
+const originalMatchMedia = Object.getOwnPropertyDescriptor(
+  window,
+  'matchMedia',
+);
+
+/** A device that matches every media query, for highlight scrolling. */
+function stubMatchMedia() {
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    value: (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }),
+  });
+}
 /** Rows keep an empty status region ready, so the page has several. */
 const statusText = () =>
   screen
@@ -971,10 +1082,14 @@ const statusText = () =>
     .join(' ');
 
 describe('settings catalog completeness', () => {
+  afterEach(() => {
+    if (originalMatchMedia)
+      Object.defineProperty(window, 'matchMedia', originalMatchMedia);
+    else Reflect.deleteProperty(window, 'matchMedia');
+  });
+
   beforeEach(() => {
     storagePreviewEnabled = false;
-    overviewPreviewEnabled = false;
-    permissionsPreviewEnabled = false;
     projectSharingPreviewEnabled = false;
     deviceSetupScope = null;
     settingsObservation = {
@@ -1025,7 +1140,7 @@ describe('settings catalog completeness', () => {
     setDeviceSetting.mockClear();
     resetDeviceSetting.mockClear();
     resetDeviceSettings.mockClear();
-    window.history.replaceState({}, '', '/settings?view=overview');
+    window.history.replaceState({}, '', `/settings?view=${EVERY_SECTION_VIEW}`);
     workloadCleanup.current = {
       pending: [],
       abandoned: [],
@@ -1083,7 +1198,6 @@ describe('settings catalog completeness', () => {
   ] as const)(
     'shows the Station row without URL.parse for %s',
     async (url, host) => {
-      overviewPreviewEnabled = true;
       activeOverviewUrl = url;
       window.history.replaceState({}, '', '/settings');
       class WebViewURL extends URL {}
@@ -1103,7 +1217,6 @@ describe('settings catalog completeness', () => {
   );
 
   test('the Settings landing groups cards by scope and opens their owning pages', async () => {
-    overviewPreviewEnabled = true;
     settingsObservation = {
       schemaVersion: 'station.authority-observation/v1',
       environmentId: 'local-station',
@@ -1228,51 +1341,45 @@ describe('settings catalog completeness', () => {
     }
   });
 
-  test.each([true, false])(
-    'a Member sees only their own settings, not the Station’s permissions, with Overview %s',
-    async (overviewEnabled) => {
-      overviewPreviewEnabled = overviewEnabled;
-      permissionsPreviewEnabled = true;
-      pluginVisibilityRefused = true;
-      settingsObservation = {
-        schemaVersion: 'station.authority-observation/v1',
-        environmentId: 'local-station',
-        principal: { kind: 'human', id: 'human:account:member' },
-        grant: {
-          kind: 'device',
-          deviceId: 'paired-device',
-          grantedScopes: ['config:read'],
-        },
-      };
-      configSnapshot = {
-        config: {
-          ...INITIAL_CONFIG,
-          defaultApprovalMode: 'ask',
-          approvalGuardian: { enabled: true },
-        },
-        dataUpdatedAt: 2,
-      };
-      window.history.replaceState({}, '', '/settings?view=permissions');
-      const { container } = await renderSettings();
-      // Their own sections stay; the Station's approval settings, and the
-      // preview that lists the owner's Projects and agents, are the owner's.
-      await waitFor(() =>
-        expect(screen.getAllByText('Appearance').length).toBeGreaterThan(0),
-      );
-      expect(container.querySelector('#section-permissions')).toBeNull();
-      expect(
-        screen.queryByRole('combobox', { name: 'Default approval mode' }),
-      ).toBeNull();
-      expect(
-        screen.queryByRole('combobox', { name: 'Preview engine' }),
-      ).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-      expect(updateConfig).not.toHaveBeenCalled();
-    },
-  );
+  test('a Member sees only their own settings, not the Station’s permissions', async () => {
+    pluginVisibilityRefused = true;
+    settingsObservation = {
+      schemaVersion: 'station.authority-observation/v1',
+      environmentId: 'local-station',
+      principal: { kind: 'human', id: 'human:account:member' },
+      grant: {
+        kind: 'device',
+        deviceId: 'paired-device',
+        grantedScopes: ['config:read'],
+      },
+    };
+    configSnapshot = {
+      config: {
+        ...INITIAL_CONFIG,
+        defaultApprovalMode: 'ask',
+        approvalGuardian: { enabled: true },
+      },
+      dataUpdatedAt: 2,
+    };
+    window.history.replaceState({}, '', '/settings?view=permissions');
+    const { container } = await renderSettings();
+    // Their own sections stay; the Station's approval settings, and the
+    // preview that lists the owner's Projects and agents, are the owner's.
+    await waitFor(() =>
+      expect(screen.getAllByText('Appearance').length).toBeGreaterThan(0),
+    );
+    expect(container.querySelector('#section-permissions')).toBeNull();
+    expect(
+      screen.queryByRole('combobox', { name: 'Default approval mode' }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('combobox', { name: 'Preview engine' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(updateConfig).not.toHaveBeenCalled();
+  });
 
   test('saved Stations use their own verified access when listed in Overview', async () => {
-    overviewPreviewEnabled = true;
     const remote: SavedConnection = {
       profileVersion: 4,
       id: 'shared',
@@ -1340,6 +1447,7 @@ describe('settings catalog completeness', () => {
         });
       },
     }));
+    window.history.replaceState({}, '', '/settings?view=overview');
     try {
       await renderSettings();
       expect(await screen.findByText('Member')).toBeTruthy();
@@ -1426,7 +1534,9 @@ describe('settings catalog completeness', () => {
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
-    if (projectSharingPreviewEnabled) {
+    const view = new URLSearchParams(window.location.search).get('view') ?? '';
+    const sections = settingsSectionsForView(view);
+    if (projectSharingPreviewEnabled && sections.includes('system')) {
       await screen.findByRole('switch', {
         name: 'Project sharing with local accounts',
       });
@@ -1434,6 +1544,25 @@ describe('settings catalog completeness', () => {
     return [
       ...container.querySelectorAll<HTMLElement>('[data-catalog-id]'),
     ].map((node) => node.dataset.catalogId!);
+  }
+
+  /**
+   * The guard: open every real Settings page in turn, as a person would from
+   * the navigation, and collect what each one renders.
+   */
+  async function renderedCatalogIdsOnEveryPage(): Promise<string[]> {
+    const rendered: string[] = [];
+    const views: readonly string[] = SETTINGS_PAGES.flatMap((page) => [
+      page.id,
+      ...('behind' in page ? page.behind : []),
+    ]);
+    for (const view of views) {
+      if (view === EVERY_SECTION_VIEW) continue;
+      window.history.replaceState({}, '', `/settings?view=${view}`);
+      rendered.push(...(await renderedCatalogIds()));
+      cleanup();
+    }
+    return rendered;
   }
 
   // Shown only while this device holds choices its account does not have; the
@@ -1514,7 +1643,6 @@ describe('settings catalog completeness', () => {
       // Chat and Advanced can still be open before the member's access
       // has been verified. Afterwards only the device sections are selectable.
       if (view === 'chat' || view === 'advanced') settingsObservation = null;
-      overviewPreviewEnabled = view === 'overview';
       window.history.replaceState(
         {},
         '',
@@ -1838,7 +1966,7 @@ describe('settings catalog completeness', () => {
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
     enableProjectSharingSetting();
-    const rendered = await renderedCatalogIds();
+    const rendered = await renderedCatalogIdsOnEveryPage();
     const expected = visibleCatalogIds({
       isMobile: false,
       isDesktop,
@@ -2175,7 +2303,7 @@ describe('settings catalog completeness', () => {
   test('the rendered mobile Settings view and catalog enumerate the same exact ids', async () => {
     isMobile = true;
     enableProjectSharingSetting();
-    const rendered = await renderedCatalogIds();
+    const rendered = await renderedCatalogIdsOnEveryPage();
     const expected = visibleCatalogIds({
       isMobile: true,
       isDesktop,
@@ -2573,6 +2701,47 @@ describe('settings catalog completeness', () => {
     );
   });
 
+  describe('Private memory (privateMemory)', () => {
+    test('renders in the Your knowledge card, off on a fresh home, and saving writes privateMemory', async () => {
+      window.history.replaceState(
+        {},
+        '',
+        '/settings?view=knowledge&highlight=private-memory',
+      );
+      updateConfig.mockResolvedValueOnce(undefined);
+      const { container } = await renderSettings();
+      const card = container.querySelector('#section-knowledge');
+      if (!card) throw new Error('Missing the Your knowledge card');
+      const row = card.querySelector('[data-catalog-id="private-memory"]');
+      if (!(row instanceof HTMLElement))
+        throw new Error('Missing the private memory row');
+      expect(
+        within(row).getByText(
+          /Rejecting a memory keeps its text.*delete it in Your saved memories/,
+        ),
+      ).toBeTruthy();
+      const toggle = within(row).getByRole('switch', {
+        name: 'Private memory',
+      });
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
+      fireEvent.click(toggle);
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(1));
+      expect(updateConfig).toHaveBeenCalledWith({ privateMemory: true });
+    });
+
+    test('a home whose preview was on shows it on', async () => {
+      configSnapshot.config = { ...INITIAL_CONFIG, privateMemory: true };
+      window.history.replaceState({}, '', '/settings?view=knowledge');
+      await renderSettings();
+      expect(
+        screen
+          .getByRole('switch', { name: 'Private memory' })
+          .getAttribute('aria-checked'),
+      ).toBe('true');
+    });
+  });
+
   test('imported settings save without transferring first-run progress', async () => {
     configSnapshot.config = {
       ...INITIAL_CONFIG,
@@ -2837,27 +3006,23 @@ describe('settings catalog completeness', () => {
     );
   });
 
-  test('an unknown ?view= falls back to General and strips itself', async () => {
+  test('an unknown ?view= falls back to the Overview and strips itself', async () => {
     window.history.replaceState({}, '', '/settings?view=not-a-section');
-    const rendered = await renderedCatalogIds();
-    expectExactCatalog(
-      rendered,
-      SETTINGS_CATALOG.filter((entry) =>
-        ['account-preferences', 'agent-runs'].includes(entry.section),
-      ).map((entry) => entry.id),
-    );
+    const { container } = await renderSettings();
+    expect(
+      await screen.findByRole('region', { name: 'This device' }),
+    ).toBeTruthy();
+    expect(container.querySelector('#section-agent-runs')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Overview' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
     expect(window.location.search).toBe('');
   });
 
   test('a row deep link focuses once and strips only highlight', async () => {
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: () => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }),
-    });
+    stubMatchMedia();
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
       {},
@@ -2974,14 +3139,7 @@ describe('settings catalog completeness', () => {
 
   test('the desktop-only update row deep-links and pulses when desktop', async () => {
     isDesktop = true;
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: () => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }),
-    });
+    stubMatchMedia();
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
       {},
@@ -3008,14 +3166,7 @@ describe('settings catalog completeness', () => {
 
   test('the tray update destinations land on their catalog highlights through the real navigation store', async () => {
     isDesktop = true;
-    Object.defineProperty(window, 'matchMedia', {
-      configurable: true,
-      value: () => ({
-        matches: true,
-        addEventListener: vi.fn(),
-        removeEventListener: vi.fn(),
-      }),
-    });
+    stubMatchMedia();
     Element.prototype.scrollIntoView = vi.fn();
     const { trayNavigationTarget } = await import('../lib/trayNavigation');
     const { navigationStore } = await import('../contexts/navigation-store');
@@ -3066,21 +3217,6 @@ describe('settings catalog completeness', () => {
     await waitFor(() => expect(window.location.search).toBe('?view=system'));
     expect(container.querySelector('#desktop-app-updates')).toBeNull();
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
-  });
-
-  test('a sharing highlight with its Feature Preview off strips itself as unavailable', async () => {
-    Element.prototype.scrollIntoView = vi.fn();
-    window.history.replaceState(
-      {},
-      '',
-      '/settings?view=system&highlight=project-sharing',
-    );
-    const { container } = await renderSettings();
-    await waitFor(() => expect(window.location.search).toBe('?view=system'));
-    expect(container.querySelector('#project-sharing')).toBeNull();
-    expect(
-      screen.getByText('That Settings target is no longer available.'),
-    ).toBeTruthy();
   });
 
   test('repeats the same mounted leaf request and focuses its editable control', async () => {
@@ -3273,14 +3409,14 @@ describe('settings catalog completeness', () => {
     window.history.replaceState({}, '', '/settings?view=agent-defaults');
     const { container } = await renderSettings();
 
-    // Every section renders, which IS the overview — not the one section the
-    // stale link named. `useSectionNavigation` also drops the unresolvable
-    // `view` from the URL (it preserves any other query state), so nothing is
-    // left saying the reader asked for somewhere else.
-    await waitFor(() =>
-      expect(container.querySelector('#section-agent-runs')).toBeTruthy(),
-    );
-    expect(container.querySelector('#section-appearance')).toBeNull();
+    // The Overview, not the one section the stale link named.
+    // `useSectionNavigation` also drops the unresolvable `view` from the URL
+    // (it preserves any other query state), so nothing is left saying the
+    // reader asked for somewhere else.
+    expect(
+      await screen.findByRole('region', { name: 'This device' }),
+    ).toBeTruthy();
+    expect(container.querySelector('#section-agent-runs')).toBeNull();
     await waitFor(() => expect(window.location.search).toBe(''));
     // No announcement: nothing failed from the reader's point of view, and
     // that silence is exactly what makes this a soft break rather than an
@@ -3300,10 +3436,22 @@ describe('settings catalog completeness', () => {
     ).toContain('experimental feature opt-ins');
   });
 
-  test('opens General by default and switches topics without leaving Settings', async () => {
+  test('opens the Overview by default and switches topics without leaving Settings', async () => {
     window.history.replaceState({}, '', '/settings');
     const { container } = await renderSettings();
-    expect(container.querySelector('#section-agent-runs')).toBeTruthy();
+    expect(
+      await screen.findByRole('region', { name: 'This device' }),
+    ).toBeTruthy();
+    expect(container.querySelector('#section-agent-runs')).toBeNull();
+    expect(
+      screen
+        .getByRole('link', { name: 'Overview' })
+        .getAttribute('aria-current'),
+    ).toBe('location');
+    fireEvent.click(screen.getByRole('link', { name: 'General' }));
+    await waitFor(() =>
+      expect(container.querySelector('#section-agent-runs')).toBeTruthy(),
+    );
     expect(container.querySelector('#section-permissions')).toBeNull();
     expect(container.querySelector('#section-system')).toBeNull();
     expect(
@@ -3398,7 +3546,6 @@ describe('settings catalog completeness', () => {
   );
 
   test('keeps the Settings filter focused while a result editor loads', async () => {
-    overviewPreviewEnabled = true;
     configSnapshot = {
       config: { ...INITIAL_CONFIG, approvalGuardian: { enabled: true } },
       dataUpdatedAt: 1,
@@ -3519,10 +3666,9 @@ describe('settings catalog completeness', () => {
       ),
     );
     await waitFor(() => expect(window.location.search).toBe(''));
-    // Overview: every section on screen, rather than the reader stranded on
-    // the one the dead `view` named.
+    // Sections on screen, rather than the reader stranded on the one the
+    // dead `view` named.
     expect(container.querySelector('#section-agent-runs')).toBeTruthy();
-    expect(container.querySelector('#section-permissions')).toBeNull();
   });
 
   // #2144 slice 4 renamed these, and nothing asserted them — so the rename was
@@ -3533,7 +3679,7 @@ describe('settings catalog completeness', () => {
   // name something other than a storage location: `Control` is an authority
   // relationship and `Knowledge` is a topic.
   test('each scope group is a landmark named for what it holds', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
+    window.history.replaceState({}, '', `/settings?view=${EVERY_SECTION_VIEW}`);
     const { container } = await renderSettings();
 
     await waitFor(() =>
@@ -4095,9 +4241,9 @@ describe('settings catalog completeness', () => {
   );
 
   test('choices for both receivers are saved one by one', async () => {
-    window.history.replaceState({}, '', '/settings?view=overview');
     withChoices({ kontour: 'off', operator: 'off' });
     await renderSettings();
+    fireEvent.click(screen.getByText(/^Usage numbers to your own receiver/));
     for (const receiver of ['kontour', 'operator'] as const)
       fireEvent.click(receiverChoice(receiver, 'Daily report'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -4120,6 +4266,7 @@ describe('settings catalog completeness', () => {
     fireEvent.change(screen.getByLabelText('Default chat font size'), {
       target: { value: '18' },
     });
+    fireEvent.click(screen.getByText(/^Usage numbers to your own receiver/));
     fireEvent.click(receiverChoice('operator', 'Send nothing'));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(updateConfig).toHaveBeenCalledTimes(2));
@@ -4886,7 +5033,9 @@ describe('settings catalog completeness', () => {
       };
       await renderSettings();
       await waitFor(() =>
-        expect(document.activeElement?.id).toBe('section-overview'),
+        expect(document.activeElement?.id).toBe(
+          `section-${EVERY_SECTION_VIEW}`,
+        ),
       );
 
       selectAtlas();

@@ -216,7 +216,7 @@ export function registerSessionSearchTools(server: StationControlToolRegistry) {
 
   server.tool(
     'settle_conversation',
-    'Only on a person’s request, mark done or reopen in their Open and Settled inbox (preview). Default tools reach only this chat and tasks it delegated. Leave pending questions and approvals to the person.',
+    'Only on a person’s request, mark done or reopen in their Open and Settled inbox. Default tools reach only this chat and tasks it delegated. Leave pending questions and approvals to the person.',
     {
       conversationId: z.string().min(1).max(512),
       settled: z.boolean().describe('true to settle, false to reopen'),

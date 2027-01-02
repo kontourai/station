@@ -1,5 +1,7 @@
 import type { OrchestrationConversationEventWindow } from '@kontourai/station-contracts/orchestration';
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import type { StationStateScope } from '../../connections/station-state';
+import { deviceBuffer } from './semanticDeliveryBuffer';
 import {
   readSequencedLiveEvents,
   subscribeSequencedLiveEvents,
@@ -56,4 +58,28 @@ export function useTranscriptLiveEvents(
   );
   const liveEvents = useSyncExternalStore(subscribeLive, readLive, readLive);
   return { liveEvents, subscribeLive, threadIds };
+}
+
+// Both a live frame and its copy in a refreshed window can reach a reader.
+// Keep the canonical sequence intact and withhold only the pending batch
+// from display. A mode change can release it without another stream frame.
+export function useVisibleTranscriptEvents(
+  events: LiveEvents,
+  subscribeLive: (listener: () => void) => () => void,
+  apiBase: string,
+  threadId: string,
+  station?: StationStateScope,
+) {
+  const read = () => deviceBuffer?.heldIds(apiBase, threadId, station);
+  const held = useSyncExternalStore(subscribeLive, read, read);
+  return useMemo(
+    () =>
+      held
+        ? events.filter(
+            ({ event }) =>
+              event.threadId !== threadId || !held.has(event.eventId),
+          )
+        : events,
+    [events, held, threadId],
+  );
 }

@@ -165,6 +165,7 @@ import {
 import {
   AGENT_RUNS_KEYS,
   StationConfigSection,
+  servedStationSettingKeys,
 } from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
 import { StationSettingsFailure } from './settings/StationSettingsFailure';
@@ -339,16 +340,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const { apiBase: currentApiBase } = useApiBase();
   const { observation } = useAuthorityPersistence();
   const previews = useFeaturePreviewsQuery();
-  const overviewEnabled =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'settings-overview' && enabled,
-    ) === true;
-  // The System sharing row renders only while its Feature Preview is on.
-  const projectSharingSetting =
-    previews.data?.some(
-      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
-    ) === true;
-  const previewsPending = previews.data === undefined && previews.isPending;
   // Older hosts always report workload status but refuse writes while the
   // former preview is off. Drop this check when those hosts age out.
   const budgetEditorAvailable =
@@ -498,15 +489,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [highlightAnnouncement, setHighlightAnnouncement] = useState('');
   const { activeSection, hrefForSection, navigateToSection } =
-    useSectionNavigation(
-      ALL_SETTINGS_VIEWS,
-      overviewEnabled ? 'overview' : 'general',
-      {
-        queryKey: 'view',
-        legacyQueryKey: 'section',
-        clearHighlightOnNavigate: true,
-      },
-    );
+    useSectionNavigation(ALL_SETTINGS_VIEWS, 'overview', {
+      queryKey: 'view',
+      legacyQueryKey: 'section',
+      clearHighlightOnNavigate: true,
+    });
   // Keyed on the objects: a search key or an unrelated state write
   // re-renders the page without serializing either config again.
   const configJson = useMemo(() => JSON.stringify(config), [config]);
@@ -619,7 +606,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
         chatWorkspaceEnabled: chatWorkspace,
-        projectSharingSettingEnabled: projectSharingSetting,
       })
     : null;
   const matches =
@@ -671,16 +657,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
-    // Wait for the previews answer before calling a preview row unavailable.
-    if (entry?.conditional === 'project-sharing-setting' && previewsPending)
-      return;
     if (
       !highlight ||
       !entry ||
       (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
-      (entry.id === 'closed-panel-bar' && isMobile) ||
-      (entry.conditional === 'project-sharing-setting' &&
-        !projectSharingSetting)
+      (entry.id === 'closed-panel-bar' && isMobile)
     ) {
       if (highlight) {
         const url = new URL(window.location.href);
@@ -840,8 +821,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerFeatures.trust,
     stationRoutesEnabled,
     chatWorkspace,
-    previewsPending,
-    projectSharingSetting,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -1288,10 +1267,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   };
 
   const showOverview =
-    overviewEnabled &&
-    activeSection === 'overview' &&
-    !searchQuery.trim() &&
-    !highlightRequest.id;
+    activeSection === 'overview' && !searchQuery.trim() && !highlightRequest.id;
   const renderAccountNotice = (variant?: 'compact') =>
     accountRefusal == null ? null : (
       <AccountIdentityConflict
@@ -1315,7 +1291,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         {highlightNotice}
         <div className="section-nav-rail">
           <SettingsSectionNav
-            overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
             onSearchChange={(query) => {
@@ -1381,8 +1356,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     !stationSettingsUnavailable && groupVisible(group);
   const stationSectionVisible = (section: string) =>
     !stationSettingsUnavailable && sectionVisible(section);
-  // A member can land on General with every row filtered out when
-  // Overview is off. A search with no matches has its own empty state.
+  // A member can land on General with every row filtered out.
+  // A search with no matches has its own empty state.
   const accountHidesPage =
     accountRefusal != null && !searchQuery.trim() && visibleSections.size === 0;
   const stationSettingsHidden =
@@ -1662,6 +1637,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             and one heading. */}
               <StationConfigSection
                 section="host-runtime"
+                settingKeys={servedStationSettingKeys(
+                  'host-runtime',
+                  previews.data,
+                )}
                 embedded
                 config={config}
                 provenance={provenance}
@@ -1839,7 +1818,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             whether it is checkpointed. */}
                 <StationConfigSection
                   section="agent-runs"
-                  settingKeys={AGENT_RUNS_KEYS.rest}
+                  settingKeys={servedStationSettingKeys(
+                    'agent-runs',
+                    previews.data,
+                  ).filter(
+                    (key) =>
+                      !(AGENT_RUNS_KEYS.first as readonly string[]).includes(
+                        key,
+                      ),
+                  )}
                   embedded
                   config={config}
                   provenance={provenance}
@@ -2131,13 +2118,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
 
           {sectionVisible('notifications') && <NotificationsSection />}
 
-          {sectionVisible('voice') && (
-            <VoiceFeaturesSection
-              stationVoice={previews.data?.some(
-                (p) => p.id === 'station-voice' && p.enabled,
-              )}
-            />
-          )}
+          {sectionVisible('voice') && <VoiceFeaturesSection />}
 
           {/* #2182: pairing is not a voice feature, and now says so. */}
           {sectionVisible('pairing') && <PairingSection />}
@@ -2196,6 +2177,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             >
               <StationConfigSection
                 section="knowledge"
+                settingKeys={servedStationSettingKeys(
+                  'knowledge',
+                  previews.data,
+                )}
                 embedded
                 config={config}
                 provenance={provenance}
@@ -2296,7 +2281,6 @@ export function settingsSectionNavItems(
 }
 
 function SettingsSectionNav({
-  overviewEnabled,
   activeSection,
   hrefForSection,
   navigateToSection,
@@ -2304,7 +2288,6 @@ function SettingsSectionNav({
   searchQuery,
   onSearchChange,
 }: {
-  overviewEnabled: boolean;
   activeSection: string;
   hrefForSection: (section: string) => string;
   navigateToSection: (section: string) => void;
@@ -2317,13 +2300,11 @@ function SettingsSectionNav({
     ...item,
     label: locale.text(item.label),
   }));
-  if (overviewEnabled) {
-    items.unshift({
-      key: 'overview',
-      label: locale.text('Overview'),
-      href: hrefForSection('overview'),
-    });
-  }
+  items.unshift({
+    key: 'overview',
+    label: locale.text('Overview'),
+    href: hrefForSection('overview'),
+  });
   const activePage =
     SETTINGS_PAGES.find((page) => page.id === activeSection) ??
     settingsPageForSection(activeSection);

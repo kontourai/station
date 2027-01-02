@@ -270,16 +270,16 @@ verifies its backend: the app talks only to a TLS listener whose certificate
 chains to an identity key in the owner-only Station home, which answers the
 prior failed designs that #212 recorded under
 [#566](https://github.com/kontourai/station/issues/566). The owner had it built
-behind the `pinned-local-host` Feature Preview, which is off by default: the
-host side in #6683, L10's connection in #6689, its sockets, uploads and
+behind the `pinned-local-host` Feature Preview, which is off by default (since
+2026-12-21 the default-off `pinnedLocalHost` setting): the host side in #6683, L10's connection in #6689, its sockets, uploads and
 connection check in #6698, and the CLI in #6711.
 
 **Still open.** The design is not approved as the default. That waits on the
 evidence items S3, S4 and S7 of its plan and on independent security
 confirmation. Background mode keeps waiting on #6021 and #6022. Retiring
 `local-grant.secret` has no compatibility window _(owner decision,
-2026-12-20)_: an older client updates at the preview's cutover, an explicit
-step that is never the default. Its server side is built behind the preview
+2026-12-20)_: an older client updates at cutover, an explicit
+step that is never the default. It requires a running private listener
 ([migration](../design/local-host-trust.md#migration-local-grantsecret-station-open-and-the-sidecar)).
 Host-enrolled records keep their 90-day idle expiry _(owner decision,
 2026-12-20)_. The app's own sidecar does not use the pinned listener yet.
@@ -363,8 +363,9 @@ opting in through Settings or the tray.
 
 - [#6019](https://github.com/kontourai/station/issues/6019): credential
   provisioning security design (L9), including the single-use mint for a
-  service already running (L10). Its design is built behind the
-  `pinned-local-host` preview, which unblocks L10. It still blocks the
+  service already running (L10). Its design is built behind the default-off
+  `pinnedLocalHost` setting (formerly the `pinned-local-host` preview), which
+  unblocks L10. It still blocks the
   background option in #6020 and the app's connection in #6021 and #6022.
 - [#6020](https://github.com/kontourai/station/issues/6020): first-run
   connect flow and **Add Station → On this computer** (L1, L2, L10's UX).

@@ -303,7 +303,7 @@ describe('who may read and act (D12: view vs drive)', () => {
     await pending;
     expect(observed).toBe(true);
   });
-  test('logs are unavailable while the developer-loop preview is off', async () => {
+  test('logs are unavailable in a composition without the developer loop', async () => {
     const { call, calls } = setup(() => false);
     const response = await call(
       'GET',
@@ -311,9 +311,9 @@ describe('who may read and act (D12: view vs drive)', () => {
       'operator',
     );
     expect(response.status).toBe(404);
-    expect(await readJson(response)).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'device-developer-loop',
+    expect(await readJson(response)).toEqual({
+      success: false,
+      code: 'unavailable',
     });
     expect(calls).toEqual([]);
   });

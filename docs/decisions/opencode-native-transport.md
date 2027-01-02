@@ -1,6 +1,6 @@
 ---
 status: current
-subject: OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback, behind a Feature Preview
+subject: OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback
 decided: 2026-11-17
 evidence:
   - kind: doc
@@ -43,7 +43,8 @@ evidence:
 
 OpenCode becomes its own engine, `opencode`
 ([`OpenCodeAdapter`](../../src-server/providers/adapters/opencode-adapter.ts)),
-behind the off-by-default `opencode-native-engine` Feature Preview. It picks a
+which shipped behind the `opencode-native-engine` Feature Preview and became
+ordinary behavior on 2026-12-21. It picks a
 transport for each session when the session starts or resumes:
 
 - **Native**, for OpenCode 2.x: Station starts `opencode serve` and drives it
@@ -53,7 +54,7 @@ transport for each session when the session starts or resumes:
   OpenCode adapter owns under the `opencode` id. That covers OpenCode 1.x (npm
   `opencode-ai`), which stays ACP-only, a 2.x server whose API is not on the
   allowlist, a 2.x server that does not start, a session that asks for an
-  `effort` setting, and every session while the preview is off. A session
+  `effort` setting. A session
   started as an Agent runs natively: Station's staged pre-tool policy runs on
   its asks there as ACP runs it on permission requests (see
   [Governance](#governance)).
@@ -63,13 +64,11 @@ Saved connections stay ACP connection records. The adapter runs the ones
 command whose executable is `opencode` launched as `opencode acp`. It adopts no
 session.
 
-The preview decides which provider a **new** chat on such a connection gets
-(`claimsAcpConnection`) and whether native may run (checked at every start and
-resume, and by the pool before every spawn). A chat keeps the provider it
-started with (`keepConversationProvider`). Chats from before the preview stay
-`acp`, and no stored record is rewritten. Turning the preview off makes
-existing `opencode` chats run over ACP. The adapter is always registered, so
-those chats still have an engine.
+A **new** chat on such a connection gets the `opencode` provider
+(`claimsAcpConnection`). A chat keeps the provider it started with
+(`keepConversationProvider`). Chats from before the engine existed stay
+`acp`, and no stored record is rewritten. The adapter keeps its
+`nativeEnabled` seam, which runtime composition now always answers yes.
 
 ## Why native first, with ACP as the fallback
 
@@ -439,8 +438,7 @@ Natively ([rules](../../src-server/services/acp/opencode-approval-native.ts)):
 
 ## Managed policy (R5′)
 
-`opencode` is not a managed-policy engine id. OpenCode, on either transport and
-with the preview on or off, is governed by the policy's `acp` entry
+`opencode` is not a managed-policy engine id. OpenCode, on either transport, is governed by the policy's `acp` entry
 (`managedPolicyEngineId` maps `opencode` to `acp`) and pinned by `instances.acp`.
 `acpRegistryAgents: false` covers it the same way. The native path applies the
 `acp` pin's binary and environment to `serve`. Pinned arguments belong to the
@@ -451,7 +449,7 @@ read from its user-controlled id and command, so an `opencode` entry could be
 bypassed and could not pin a binary. That waits for OpenCode to have a verified
 identity, such as a pinned single-binary install.
 [`opencode-identity-policy.test.ts`](../../src-server/providers/__tests__/opencode-identity-policy.test.ts)
-covers that turning the preview on neither widens nor narrows a policy.
+covers that the native engine neither widens nor narrows a policy.
 
 ## Generic seams lifted
 
@@ -485,8 +483,8 @@ features:
   `agentInfo.name`. OpenCode 1.x names itself the same and keeps cancel and
   re-prompt. Only that channel's `{outcome: 'promptRequired'}` answer is read
   as a decline.
-- **`listedInProviderInventory`.** An adapter behind an off preview leaves the
-  provider inventory (`GET /api/orchestration/providers`).
+- **`listedInProviderInventory`.** An adapter whose native engine is off
+  leaves the provider inventory (`GET /api/orchestration/providers`).
 - **`connectionBacking: 'acp-registry'`.** An adapter that runs saved ACP
   records reserves no connection id (#3355). It is not inspected or listed as
   an engine connection of its own, and it has no readiness of its own. The
@@ -513,7 +511,7 @@ features:
 - **Code Mode `opencode.worktree_create`** asserts no permission, and it can
   run the project's configured `commands.start`. Station does not see it as an
   ask, so neither its rules nor an Agent's staged policy can stop it.
-  Accepted for this preview.
+  Accepted for now.
 - **A moved session's resume cursor** is written when the move is followed,
   but reaches Station's store only with the next `sendTurn` answer: the
   adapter shape has no seam to update a live session's cursor. A resume

@@ -1,10 +1,8 @@
 /**
  * Remote task engine routes, mounted under `/remote-task-engines`
- * (docs/decisions/remote-task-engines.md). Every route is behind the
- * `remote-task-engines` Feature Preview, which the service reads at each call;
- * an off preview answers 404 `feature_preview_disabled` before any feature
- * state is read or written. Removing a connection, clearing its credential
- * and withdrawing its acknowledgement stay available with the preview off.
+ * (docs/decisions/remote-task-engines.md). Removing a connection, clearing
+ * its credential and withdrawing its acknowledgement stay available while the
+ * managed policy turns a vendor off.
  *
  * Who may call (scopes in `pairing-route-scopes.ts`): reads are
  * `orchestration:read`, changes `orchestration:operate`, and setting a token
@@ -16,7 +14,6 @@ import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import { RemoteTaskError } from '../../services/remote-task-engines/remote-task-error.js';
 import type { RemoteTaskEngineService } from '../../services/remote-task-engines/service.js';
 import type { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js';
@@ -79,8 +76,6 @@ export function createRemoteTaskEngineRoutes(
   const app = new Hono();
 
   const refusal = (c: Context, error: unknown) => {
-    if (error instanceof FeaturePreviewDisabledError)
-      return c.json(error.refusal, 404);
     if (!(error instanceof RemoteTaskError)) {
       // Never forward an unexpected error's text: it may carry vendor detail.
       logger.error('Remote task engine request failed', {

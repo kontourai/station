@@ -1,0 +1,7 @@
+{
+  "revision": "f5d6f7eccf90b1431a4a2dcd7306c78c9bd190d3",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Corrects the earlier note on this page: the landing-tax paragraph still named the retired Pull request agent feedback preview; it now names the default-off pullRequestAgentFeedback setting and its 404 setting_disabled refusal, matching analytics.ts.","inputs":["docs/reference/api.md"]}
+  ]
+}

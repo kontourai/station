@@ -69,13 +69,15 @@ afterEach(async () => {
 async function startStation(
   options: {
     homeDir?: string;
-    preview?: boolean;
+    privateConnection?: boolean;
     onProbe?: (request: Request) => void | Promise<void>;
   } = {},
 ) {
   const station = await startPinnedHostStation({
     homeDir: options.homeDir ?? makeTempDir('station-pinned-host-'),
-    ...(options.preview === undefined ? {} : { preview: options.preview }),
+    ...(options.privateConnection === undefined
+      ? {}
+      : { privateConnection: options.privateConnection }),
     ...(options.onProbe ? { onProbe: options.onProbe } : {}),
   });
   cleanups.push(() => station.stop());
@@ -464,7 +466,7 @@ describe('#6019 pinned local listener', () => {
       now: () => state.time,
     });
     cleanups.push(() => pinned.detach());
-    pinned.setPreview(() => state.preview);
+    pinned.setSwitch(() => state.preview);
     await pinned.attach({
       fetch: () => new Response(null),
       configure: () => {},
@@ -483,7 +485,7 @@ describe('#6019 pinned local listener', () => {
     await pinned.reconcile();
     expect(listen).toHaveBeenCalledTimes(1);
 
-    // Choosing the preview anew does not wait.
+    // Choosing the private connection anew does not wait.
     state.preview = false;
     await pinned.reconcile();
     state.preview = true;
@@ -500,12 +502,12 @@ describe('#6019 pinned local listener', () => {
     expect(pinned.lastFailure()).toBeUndefined();
   });
 
-  test('turning the preview off closes the listener and refuses enrollment; turning it on brings both back', async () => {
+  test('turning the private connection off closes the listener and refuses enrollment; turning it on brings both back', async () => {
     const station = await startStation();
     const host = resolvePinnedHost(station.homeDir);
     const enrolled = await enroll(station);
 
-    await station.setPreview(false);
+    await station.setPrivateConnection(false);
 
     expect(existsSync(hostTlsEndpointPath(station.homeDir))).toBe(false);
     expect(await failure(() => probe(host, enrolled.credential))).toBe(
@@ -515,14 +517,14 @@ describe('#6019 pinned local listener', () => {
       PinnedHostError,
     );
 
-    await station.setPreview(true);
+    await station.setPrivateConnection(true);
 
     const reopened = resolvePinnedHost(station.homeDir, enrolled.pin);
     expect((await probe(reopened, enrolled.credential)).status).toBe(200);
   });
 
-  test('a Station that never had the preview on creates no key and binds no listener', async () => {
-    const station = await startStation({ preview: false });
+  test('a Station that never had the private connection on creates no key and binds no listener', async () => {
+    const station = await startStation({ privateConnection: false });
 
     expect(station.pinned.port()).toBeUndefined();
     expect(existsSync(hostIdentityPaths(station.homeDir).keyPath)).toBe(false);

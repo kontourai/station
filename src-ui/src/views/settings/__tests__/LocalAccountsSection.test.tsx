@@ -8,6 +8,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import {
@@ -227,7 +228,7 @@ test('external account management exposes provider guidance instead of local mut
 });
 
 test('a refused connection explains account-management access without exposing raw scope codes or mutation controls', async () => {
-  const requests = vi.fn(async () =>
+  const requests = vi.fn(async (_url: string) =>
     Response.json(
       { success: false, error: 'insufficient_scope' },
       { status: 403 },
@@ -235,78 +236,20 @@ test('a refused connection explains account-management access without exposing r
   );
   vi.stubGlobal('fetch', requests);
   mount();
-  await screen.findByText(/This device can’t manage accounts/);
-  expect(screen.getByRole('status').textContent).toContain(
+  // Project sharing, above the accounts, reports its own refusal.
+  const refusal = await screen.findByText(/This device can’t manage accounts/);
+  expect(refusal.getAttribute('role')).toBe('status');
+  expect(refusal.textContent).toContain(
     'Open Settings on the computer running Station',
   );
   expect(screen.queryByText('insufficient_scope')).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Disable sign-in' })).toBeNull();
-  expect(requests).toHaveBeenCalledTimes(1);
-});
-
-test('an operator can reveal setup from Accounts without enabling sign-in or sharing a Project', async () => {
-  const preview = {
-    id: 'project-sharing-setting',
-    label: 'Project sharing setting',
-    description: 'Show setup',
-    enabled: false,
-  };
-  previews.data = [preview];
-  const requests = vi.fn(async (url: string) =>
-    url.endsWith('/api/operator/accounts')
-      ? reply({ kind: 'none' })
-      : reply({
-          source: 'setting',
-          lockedBy: [],
-          active: {
-            projectSharing: false,
-            localAccounts: false,
-            externalProvider: false,
-          },
-          origins: [
-            {
-              origin: 'https://team.example.test',
-              sources: ['allowed-origin'],
-            },
-          ],
-          restart: 'supervised',
-        }),
-  );
-  vi.stubGlobal('fetch', requests);
-  const rendered = mount();
-  const setup = await screen.findByRole('button', {
-    name: 'Show setup',
-  });
-  expect(requests).toHaveBeenCalledTimes(1);
-  fireEvent.click(setup);
-  expect(previews.mutate).toHaveBeenCalledWith(
-    { id: preview.id, enabled: true },
-    expect.anything(),
-  );
   expect(
-    screen.queryByRole('switch', {
-      name: 'Project sharing with local accounts',
-    }),
-  ).toBeNull();
-  previews.data = [{ ...preview, enabled: true }];
-  rendered.rerender(
-    <QueryClientProvider client={clients[0]!}>
-      <LocalAccountsSection />
-    </QueryClientProvider>,
-  );
-  const toggle = await screen.findByRole('switch', {
-    name: 'Project sharing with local accounts',
-  });
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
-  fireEvent.click(toggle);
-  expect(screen.getByRole('radio', { name: /team.example.test/ })).toBeTruthy();
-  expect(screen.getByText('Unsaved')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Show setup' })).toBeNull();
-  expect(requests).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(toggle.getAttribute('aria-checked')).toBe('false');
-  expect(screen.queryByRole('radio')).toBeNull();
+    requests.mock.calls.filter(([url]) =>
+      url.endsWith('/api/operator/accounts'),
+    ),
+  ).toHaveLength(1);
 });
 
 test('the operator sees the sign-in choices advertised to members and can retry without losing account controls', async () => {
@@ -345,7 +288,11 @@ test('the operator sees the sign-in choices advertised to members and can retry 
   });
   vi.stubGlobal('fetch', requests);
   mount();
-  const retry = await screen.findByRole('button', { name: 'Retry' });
+  // Project sharing, above, has a Retry of its own for its failed read.
+  const methodsFailure = (
+    await screen.findByText("Couldn't load sign-in methods")
+  ).closest('.error-state') as HTMLElement;
+  const retry = within(methodsFailure).getByRole('button', { name: 'Retry' });
   expect(screen.getByRole('button', { name: 'Disable sign-in' })).toBeTruthy();
   ready = true;
   fireEvent.click(retry);

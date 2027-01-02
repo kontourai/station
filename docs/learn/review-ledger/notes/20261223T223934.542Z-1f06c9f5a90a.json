@@ -1,0 +1,7 @@
+{
+  "revision": "c8b2936793fa337a0abdff654e5c36565f19a2f1",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"The December 21 table listed local-v1-gateway as graduated; it became the default-off localV1Gateway setting with a one-time carry of a saved on (RETIRED_PREVIEW_SETTINGS in retired-preview-choices.ts). Compared every table outcome with that list: no other setting row says graduated; chat-server-log-approval has no row because #6685 retired it before December 21.","inputs":["docs/plans/feature-preview-review.md"]}
+  ]
+}

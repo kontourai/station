@@ -492,9 +492,18 @@ test('a Station this page cannot probe shows no state it has not learned', () =>
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
+test('with one Station, Manage fleet does not appear', () => {
+  openMenu([station]);
+  expect(screen.queryByRole('menuitem', { name: 'Manage fleet' })).toBeNull();
+});
+
+test('a second saved Station brings Manage fleet, whatever the host lists', () => {
+  openMenu([station, laptop]);
+  expect(screen.getByRole('menuitem', { name: 'Manage fleet' })).toBeTruthy();
+});
+
 test('Manage fleet opens the current Station’s Fleet without switching profiles', () => {
-  previews.add('station-fleet-dashboard');
-  const { close, select } = openMenu([station]);
+  const { close, select } = openMenu([station, laptop]);
   fireEvent.click(row('Manage fleet'));
   expect(navigationStore.getSnapshot().pathname).toBe('/station/fleet');
   expect(close).toHaveBeenCalledOnce();
@@ -502,7 +511,6 @@ test('Manage fleet opens the current Station’s Fleet without switching profile
 });
 
 test('Manage fleet explains why it kept a draft on Home', () => {
-  previews.add('station-fleet-dashboard');
   const toast = vi.spyOn(toastStore, 'upsert');
   const block = (event: WindowEventMap['station:manage-fleet']) => {
     event.preventDefault();
@@ -510,7 +518,7 @@ test('Manage fleet explains why it kept a draft on Home', () => {
   };
   window.addEventListener('station:manage-fleet', block);
   try {
-    openMenu([station]);
+    openMenu([station, laptop]);
     const before = navigationStore.getSnapshot().pathname;
     fireEvent.click(row('Manage fleet'));
     expect(navigationStore.getSnapshot().pathname).toBe(before);
@@ -523,7 +531,7 @@ test('Manage fleet explains why it kept a draft on Home', () => {
   }
 });
 
-test('with Fleet off, offers only Connect a device and Manage Station beside the Stations', async () => {
+test('beside the Stations, offers Connect a device, Manage fleet and Manage Station', async () => {
   const connect = vi.fn();
   access.grant = { kind: 'operator' };
   // The test now waits for the eligibility answer, long enough for the Laptop
@@ -541,7 +549,7 @@ test('with Fleet off, offers only Connect a device and Manage Station beside the
     within(menu)
       .getAllByRole('menuitem')
       .map((item) => item.textContent?.replace(/ (Checking…|Online)$/, '')),
-  ).toEqual(['Laptop', 'Connect a device', 'Manage Station']);
+  ).toEqual(['Laptop', 'Connect a device', 'Manage fleet', 'Manage Station']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Connect a device' }));
   expect(connect).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();

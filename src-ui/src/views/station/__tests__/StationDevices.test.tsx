@@ -38,7 +38,6 @@ const state = vi.hoisted(() => ({
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
-  preview: false,
   managedLimit: undefined as unknown,
 }));
 
@@ -83,9 +82,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk')>()
   ).StationHttpError,
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'conversation-mcp', enabled: state.preview }],
-  }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useAttentionQuery: () => ({
     ...state.attentionRead,
     data: state.attentionRead.isLoading
@@ -283,7 +280,6 @@ beforeEach(() => {
   state.authorityKey = 'a';
   state.current = true;
   state.hostLocal = true;
-  state.preview = false;
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.readPeople = undefined;
@@ -1304,12 +1300,9 @@ describe('Devices with access', () => {
     });
   });
 
-  it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
+  it('opens MCP setup from Devices, and only with device access', async () => {
     const { refresh } = renderDevices();
     const setup = { name: /Use Station in another app/ };
-    expect(screen.queryByRole('button', setup)).toBeNull();
-    state.preview = true;
-    refresh();
     fireEvent.click(await screen.findByRole('button', setup));
     expect(await screen.findByLabelText('Connection name')).toBeTruthy();
     state.managedLimit = true;
@@ -1319,7 +1312,6 @@ describe('Devices with access', () => {
   });
 
   it('puts MCP setup last, where loading late moves nothing', async () => {
-    state.preview = true;
     renderDevices();
     const setup = await screen.findByRole('button', {
       name: /Use Station in another app/,
@@ -2380,9 +2372,10 @@ describe('Devices with access', () => {
           name: 'Change access for Windows · Chrome',
         }),
       );
-      const editor = document.querySelector(
-        '.station-access-editor',
-      ) as HTMLElement;
+      // The device's own editor: the MCP access section shares the class.
+      const editor = screen
+        .getByRole('radio', { name: /Delegation/ })
+        .closest('.station-access-editor') as HTMLElement;
       expect(editor.textContent).toContain(
         'role caps this device to Read-only',
       );

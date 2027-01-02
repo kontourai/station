@@ -48,13 +48,12 @@ import {
 } from '../../services/knowledge/recall-ranking.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
-import { MEMORY_PREVIEW_DISABLED } from './memory-routes.js';
+import { MEMORY_SETTING_DISABLED } from './memory-routes.js';
 
 interface KnowledgeIndexRouteDeps {
   store: KnowledgeStoreProvider;
   previewDisabledForRoot?: (rootId: string) => boolean;
   indexProvider: KnowledgeIndexProvider;
-  scopedRecallEnabled?: () => boolean;
   /** Station home dir — the root both pre-index trees and K2 store roots hang off
    * (`migratePreIndexKnowledge`'s `dataDir`). */
   dataDir: string;
@@ -224,7 +223,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           ? body.rootId
           : undefined;
       if (requestedRootId && deps.previewDisabledForRoot?.(requestedRootId))
-        return c.json(MEMORY_PREVIEW_DISABLED, 404);
+        return c.json(MEMORY_SETTING_DISABLED, 404);
       const embedder = deps.getEmbedder();
       if (!embedder) return c.json(NO_EMBEDDER_REFUSAL, 400);
       const rootIds = requestedRootId
@@ -468,30 +467,14 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       }
 
       if (rootIds?.some((id) => deps.previewDisabledForRoot?.(id)))
-        return c.json(MEMORY_PREVIEW_DISABLED, 404);
-      const scoped = deps.scopedRecallEnabled?.() === true;
+        return c.json(MEMORY_SETTING_DISABLED, 404);
       const chatPermission =
         deps.automaticConversations?.captureSearchPermission();
-      const directWithoutModel =
-        deps.automaticConversations && !deps.getEmbedder();
       const local = body.localRegistrationId !== undefined;
       const requestedHybrid = Array.isArray(body.indexedRegistrationId);
       const indexed =
         !requestedHybrid && body.indexedRegistrationId !== undefined;
       const pinned = local || indexed || requestedHybrid;
-      if (pinned && !scoped)
-        return c.json(
-          {
-            success: false,
-            code: 'feature_preview_disabled',
-            previewId: 'scoped-recall',
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-            error:
-              'Enable Scoped recall in Settings → Advanced → Feature previews.',
-          },
-          404,
-        );
       const pins = pinned
         ? registrationPins(
             rootIds,
@@ -526,18 +509,17 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           success: true,
           data: [],
           index: {
-            ...(scoped && { mode: 'local', skippedRoots: [] }),
+            mode: 'local',
+            skippedRoots: [],
             staleRoots: [],
             staleRecords: 0,
             scanLimitReached: false,
           },
         });
       if (rootIds?.length === 0) return emptySearch();
-      const selectReadableRoots = scoped || !!deps.automaticConversations;
-      let embedder = selectReadableRoots ? null : deps.getEmbedder();
+      let embedder: IEmbeddingProvider | null = null;
       let folders: KnowledgeStoreRoot[] = [];
       const query = body.query;
-      const rootReadable = new Map<string, boolean>();
       const visibleRoots = new Map<string, KnowledgeStoreRoot>();
       const chatGrantEnded = () =>
         visibleRoots.has(CONVERSATION_ROOT_ID) &&
@@ -555,39 +537,9 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             )
           : response;
       const mayReadRoot = async (rootId: string): Promise<boolean> => {
-        if (scoped) {
-          const root = visibleRoots.get(rootId);
-          return !!root && root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID;
-        }
-        let readable = rootReadable.get(rootId);
-        if (readable === undefined) {
-          const root = await deps.store.getRoot(rootId);
-          // An unregistered root decides nothing: fail closed.
-          readable =
-            !!root &&
-            root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID &&
-            (!deps.mayReadHitRoot ||
-              (await deps.mayReadHitRoot(c.req.raw, root)));
-          if (readable && root) visibleRoots.set(rootId, root);
-          rootReadable.set(rootId, readable);
-        }
-        return readable;
+        const root = visibleRoots.get(rootId);
+        return !!root && root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID;
       };
-
-      if (!selectReadableRoots && embedder && rootIds?.length) {
-        // A client can retain a folder selection across preview changes.
-        // Treat disabled folders exactly like absent roots, without sending
-        // a folder-only query to the model or widening it to the whole index.
-        const requested = new Set(rootIds);
-        rootIds = (await deps.store.listRoots())
-          .filter(
-            (root) =>
-              requested.has(root.id) &&
-              root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID,
-          )
-          .map((root) => root.id);
-        if (!rootIds.length) return emptySearch();
-      }
       const direct = async (report?: {
         semanticUnavailable?: true;
         emptyIndex?: true;
@@ -606,7 +558,6 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         if (chatGrantEnded()) return emptySearch();
         if (
           !result ||
-          (scoped && !deps.scopedRecallEnabled?.()) ||
           ((folders.length || pinned) &&
             roots.length === result.index.skippedRoots.length)
         )
@@ -624,81 +575,69 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         });
         return deliver(response);
       };
-      if (selectReadableRoots) {
-        const requested = rootIds ? new Set(rootIds) : undefined;
-        for (const root of await deps.store.listRoots()) {
-          if (
-            !scoped &&
-            ((directWithoutModel && !canReadDirectly(root)) ||
-              root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID)
-          )
-            continue;
-          if (requested && !requested.has(root.id)) continue;
-          if (deps.previewDisabledForRoot?.(root.id)) continue;
-          if (
-            !deps.mayReadHitRoot ||
-            (await deps.mayReadHitRoot(c.req.raw, root))
-          )
-            visibleRoots.set(root.id, root);
-        }
-        const roots = [...visibleRoots.values()];
+      const requested = rootIds ? new Set(rootIds) : undefined;
+      for (const root of await deps.store.listRoots()) {
+        if (requested && !requested.has(root.id)) continue;
+        if (deps.previewDisabledForRoot?.(root.id)) continue;
         if (
-          pins &&
-          (roots.length !== pins.size ||
-            roots.some(
-              (root) =>
-                pins.get(root.id) !== root.registrationId ||
-                root.readPolicy ||
-                root.adapterId === 'conversation-store' ||
-                (requestedHybrid && !canReadDirectly(root)),
-            ))
+          !deps.mayReadHitRoot ||
+          (await deps.mayReadHitRoot(c.req.raw, root))
         )
-          return c.json(
-            {
-              success: false,
-              error: 'Source changed or unavailable. Refresh your sources.',
-            },
-            409,
-          );
-        folders = roots.filter(
-          (root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID,
-        );
-        if (indexed && folders.length)
-          return c.json(
-            { success: false, error: 'Use text search for a Markdown folder.' },
-            400,
-          );
-        rootIds = roots
-          .filter((root) => root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID)
-          .map((root) => root.id);
-        // sqlite-vec treats an empty root list as an unfiltered search. Never
-        // send a folder-only query to the embedding connection.
-        if (!rootIds.length && !scoped) return emptySearch();
-        if (!local && !directWithoutModel && rootIds.length)
-          embedder = deps.getEmbedder();
-        if (indexed && !embedder)
-          return c.json(
-            {
-              success: false,
-              error: 'Choose a search model to use the index.',
-            },
-            503,
-          );
-        if (!embedder)
-          return direct(
-            requestedHybrid && rootIds.length
-              ? { semanticUnavailable: true }
-              : undefined,
-          );
+          visibleRoots.set(root.id, root);
       }
-      if (!embedder) return c.json(NO_EMBEDDER_REFUSAL, 400);
+      const roots = [...visibleRoots.values()];
+      if (
+        pins &&
+        (roots.length !== pins.size ||
+          roots.some(
+            (root) =>
+              pins.get(root.id) !== root.registrationId ||
+              root.readPolicy ||
+              root.adapterId === 'conversation-store' ||
+              (requestedHybrid && !canReadDirectly(root)),
+          ))
+      )
+        return c.json(
+          {
+            success: false,
+            error: 'Source changed or unavailable. Refresh your sources.',
+          },
+          409,
+        );
+      folders = roots.filter(
+        (root) => root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID,
+      );
+      if (indexed && folders.length)
+        return c.json(
+          { success: false, error: 'Use text search for a Markdown folder.' },
+          400,
+        );
+      rootIds = roots
+        .filter((root) => root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID)
+        .map((root) => root.id);
+      // sqlite-vec treats an empty root list as an unfiltered search. Never
+      // send a folder-only query to the embedding connection.
+      if (!local && rootIds.length) embedder = deps.getEmbedder();
+      if (indexed && !embedder)
+        return c.json(
+          {
+            success: false,
+            error: 'Choose a search model to use the index.',
+          },
+          503,
+        );
+      if (!embedder)
+        return direct(
+          requestedHybrid && rootIds.length
+            ? { semanticUnavailable: true }
+            : undefined,
+        );
       // Agent and CLI searches use both rankings when the current host can
       // lease direct reads. Filters and explicit index requests stay strict.
       const directRoots = [...visibleRoots.values()].filter(canReadDirectly);
       const hybrid =
         requestedHybrid ||
-        (scoped &&
-          !pinned &&
+        (!pinned &&
           !localError &&
           !!deps.store.withRootRevision &&
           directRoots.some(
@@ -839,7 +778,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           }
           if (!current) continue; // K3's "never treat a hit as the record" rule — module doc.
           const { record } = current;
-          if (scoped && !isCurrentKnowledgeRecord(record)) continue;
+          if (!isCurrentKnowledgeRecord(record)) continue;
           // The excerpt is current only while the record still produces it.
           if (!current.chunks.has(hit.text)) {
             staleRecordKeys.add(recordKey);
@@ -904,11 +843,6 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
         }
       }
       if (chatGrantEnded()) return emptySearch();
-      if (scoped && !deps.scopedRecallEnabled?.())
-        return c.json(
-          { success: false, error: 'Scoped recall is no longer available.' },
-          409,
-        );
       const response = c.json({
         success: true,
         data,

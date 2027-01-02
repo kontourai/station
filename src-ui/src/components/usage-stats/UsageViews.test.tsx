@@ -30,7 +30,6 @@ import { UsageViews } from './UsageViews';
 
 const fixture = vi.hoisted(() => ({
   observation: null as AuthorityObservation | null,
-  agentEnabled: true,
   fleet: false,
   authorityKey: 'attic',
   partial: false,
@@ -179,12 +178,6 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
-  useFeaturePreviewsQuery: () => ({
-    data: [
-      { id: 'usage-by-agent', enabled: fixture.agentEnabled },
-      { id: 'station-fleet-dashboard', enabled: fixture.fleet },
-    ],
-  }),
   useConversationUsageTreeQuery: () => ({}),
 }));
 vi.mock('../../contexts/ApiBaseContext', () => ({
@@ -193,6 +186,9 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
     authorityKey: fixture.authorityKey,
     isCurrent: () => true,
   }),
+}));
+vi.mock('../../hooks/useSecondStation', () => ({
+  useFleetVisible: () => fixture.fleet,
 }));
 vi.mock('../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Attic',
@@ -251,7 +247,6 @@ beforeEach(() => {
     grant: { kind: 'operator' },
   };
   setShowEstimatedCosts(true);
-  fixture.agentEnabled = true;
   fixture.fleet = false;
   fixture.authorityKey = 'attic';
   fixture.partial = false;
@@ -388,31 +383,6 @@ test('two models that read alike stay apart in usage by model', () => {
   expect(screen.getByRole('tooltip').textContent).toBe('Model ID: gpt-6');
 });
 
-test('turning off the server preview hides the Agent preset and grouping', () => {
-  const view = renderViews();
-  fireEvent.click(screen.getByRole('tab', { name: 'By agent' }));
-  fixture.agentEnabled = false;
-  fixture.queries.length = 0;
-  view.rerender(<UsageViews />);
-  expect(screen.queryByRole('tab', { name: 'By agent' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Over, Day' }));
-  expect(
-    screen.getByRole('menuitemradio', { name: 'Day', checked: true }),
-  ).toBeTruthy();
-  expect(screen.queryByRole('menuitemradio', { name: 'Agent' })).toBeNull();
-  expect(
-    screen.getByRole('tab', { name: 'By day', selected: true }),
-  ).toBeTruthy();
-  expect(fixture.queries.length).toBeGreaterThan(0);
-  expect(
-    fixture.queries.every((query) =>
-      ['day', 'project', 'provider', 'connection'].includes(
-        query.groupBy ?? '',
-      ),
-    ),
-  ).toBe(true);
-});
-
 const savedViewsKey =
   'station-usage-views:v1|env=attic|principal=human:human%3Aaccount%3Aalice';
 const savedAgentView = {
@@ -425,26 +395,6 @@ const savedAgentView = {
   projectSlug: '',
   chart: 'table',
 };
-
-test('an edited Agent tab falls back to By day when its preview turns off while open', () => {
-  const view = renderViews();
-  fireEvent.click(screen.getByRole('tab', { name: 'By agent' }));
-  change('Over', 'Model');
-  fixture.agentEnabled = false;
-  view.rerender(<UsageViews />);
-  expect(screen.queryByRole('tab', { name: 'By agent' })).toBeNull();
-  const selected = screen.getByRole('tab', { selected: true });
-  expect(selected.textContent).toBe('By day');
-  expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(
-    selected.id,
-  );
-  fixture.agentEnabled = true;
-  view.rerender(<UsageViews />);
-  expect(
-    screen.getByRole('tab', { name: 'By agent', selected: true }),
-  ).toBeTruthy();
-  expect(screen.getByRole('button', { name: 'Over, Model' })).toBeTruthy();
-});
 
 test('only presets are offered and old saved views are left untouched', () => {
   const saved = JSON.stringify([savedAgentView]);

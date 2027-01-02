@@ -110,7 +110,6 @@ function finishedRow(page: Page) {
 }
 
 const PREFERENCES = `${API}/api/me/preferences`;
-const SPLIT_INBOX = `${API}/api/feature-previews/notification-inbox`;
 
 /** Keeps a picture with the run, and where a review run collects them. */
 function evidenceCapture(page: Page, testInfo: TestInfo) {
@@ -127,20 +126,18 @@ function evidenceCapture(page: Page, testInfo: TestInfo) {
   };
 }
 
-/** Reads the person's choices; the result turns the split inbox off again. */
+/** Restore the person's original alert and motion choices. */
 async function preferencesToRestore(request: AuthenticatedE2ERequest) {
   const before = await request.get(PREFERENCES);
   expect(before.ok()).toBe(true);
   const original = (await before.json()).data.values;
   return async () => {
-    const off = await request.put(SPLIT_INBOX, { data: { enabled: false } });
     const restored = await request.patch(PREFERENCES, {
       data: {
         theme: original.theme ?? null,
         motion: original.motion ?? null,
       },
     });
-    expect(off.ok()).toBe(true);
     expect(restored.ok()).toBe(true);
   };
 }
@@ -165,17 +162,7 @@ test.describe('Inbox with persisted Station updates', () => {
     const capture = evidenceCapture(page, testInfo);
     const restore = await preferencesToRestore(authenticatedRequest);
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/settings?view=feature-previews');
-    const toggle = page.getByRole('switch', {
-      name: 'Enable Notification inbox',
-      exact: true,
-    });
-    await expect(toggle).not.toBeChecked();
     try {
-      await toggle.click();
-      await expect(toggle).toBeChecked();
-      await page.reload();
-      await expect(toggle).toBeChecked();
       await page.goto('/settings?view=notifications');
       const alerts = page.getByRole('combobox', { name: 'Show alerts' });
       await expect(alerts).toHaveValue('all');

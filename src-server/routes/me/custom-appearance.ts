@@ -131,12 +131,11 @@ export function createCustomAppearanceRoutes(deps: {
 }) {
   const app = new Hono();
   const studioEnabled = () => deps.studioEnabled?.() === true;
+  // A composition without the studio's styles, themes and proposals.
   const disabled = () => ({
     success: false,
-    code: 'feature_preview_disabled',
-    previewId: 'appearance-studio',
-    settingsPath: '/settings/advanced',
-    error: 'Enable Appearance Studio in Feature Previews to use this feature.',
+    code: 'unavailable',
+    error: 'Appearance studio is not available here.',
   });
   const handle =
     <T>(

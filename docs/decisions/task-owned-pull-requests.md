@@ -19,8 +19,9 @@ requests** / **Stop watching** on the Task). A watching Task wakes its agent
 when CI fails or a reviewer writes, counts the fix attempts it sends, reports
 when the pull request is ready for the person, and refuses the agent anything
 that would take merging away from the person. Everything sits behind the
-`pull-request-agent-feedback` Feature Preview and its `pullRequestFeedback`
-capability flag, so hosted Stations do not offer it.
+`pullRequestAgentFeedback` setting (the `pull-request-agent-feedback`
+Feature Preview until 2026-12-21) and its `pullRequestFeedback` capability
+flag, so hosted Stations do not offer it.
 
 ## Decisions
 

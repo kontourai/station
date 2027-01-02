@@ -11,7 +11,7 @@ vi.mock('../../../hooks/useServerCapabilities', () => ({
   useServerCapabilities: () => {},
 }));
 vi.mock('../useLocalSpeechProvider', () => ({
-  useLocalSpeechProvider: () => ({ stationVoice: false, localSpeech: 'off' }),
+  useLocalSpeechProvider: () => ({ stationVoice: true, localSpeech: 'off' }),
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
   useActiveStationName: () => 'Studio',

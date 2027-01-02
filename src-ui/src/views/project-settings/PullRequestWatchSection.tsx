@@ -40,8 +40,8 @@ export function PullRequestWatchSection({
     <>
       {!preview && (
         <p>
-          Turn on Pull request agent feedback in Settings → Feature previews to
-          use this.
+          Turn on Pull request agent feedback in Settings → Agent runs to use
+          this.
         </p>
       )}
       <PageRow

@@ -504,15 +504,13 @@ syncBuiltinESMExports();
         serverPort: live.serverPort,
         uiOrigin: live.ui,
       });
-      for (const preview of ['task-review', 'walkthroughs']) {
-        expect(
-          await apiJson(page, `/api/feature-previews/${preview}`, {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ enabled: true }),
-          }),
-        ).toMatchObject({ success: true });
-      }
+      expect(
+        await apiJson(page, '/api/feature-previews/walkthroughs', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: true }),
+        }),
+      ).toMatchObject({ success: true });
       const repo = join(root, 'project');
       await createRepository(repo, 'review-demo');
       commit = (
@@ -755,7 +753,6 @@ syncBuiltinESMExports();
           }),
           path,
         ).toMatchObject({ success: true });
-      await post('/api/feature-previews/task-review', { enabled: true }, 'PUT');
       const repo = join(root, 'pricing');
       await createRepository(repo, 'main');
       await createProject(page, 'pricing', repo);

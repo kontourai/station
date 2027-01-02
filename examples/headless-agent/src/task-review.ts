@@ -110,7 +110,7 @@ export function taskReviewer(input: {
       )
     )
       throw new Error(
-        'Enable Task review in Settings → Advanced → Feature previews',
+        'Task review is unavailable on this Station. Check that both Stations support Task review.',
       );
   }
 

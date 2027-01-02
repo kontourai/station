@@ -53,14 +53,16 @@ afterEach(async () => {
 async function startStation(
   options: {
     homeDir?: string;
-    preview?: boolean;
+    privateConnection?: boolean;
     onProbe?: (request: Request) => void;
   } = {},
 ): Promise<PinnedHostStation> {
   const station = await startPinnedHostStation({
     homeDir: options.homeDir ?? makeTempDir('station-pinned-proof-'),
     localGrant: true,
-    ...(options.preview === undefined ? {} : { preview: options.preview }),
+    ...(options.privateConnection === undefined
+      ? {}
+      : { privateConnection: options.privateConnection }),
     ...(options.onProbe ? { onProbe: options.onProbe } : {}),
   });
   cleanups.push(() => station.stop());
@@ -469,8 +471,8 @@ describe('#6019 device proof for the Station app', () => {
     const issued = (
       await nonce(resolvePinnedHost(station.homeDir), enrolled.credential)
     ).body.nonce;
-    await station.setPreview(false);
-    await station.setPreview(true);
+    await station.setPrivateConnection(false);
+    await station.setPrivateConnection(true);
     expect(
       await appRequest(
         resolvePinnedHost(station.homeDir),
@@ -503,13 +505,13 @@ describe('#6019 cutover from the per-boot secret', () => {
     expect(byLegacy.status).toBe(403);
     expect(station.security.devicePairing.legacyAccessRetired()).toBe(false);
 
-    await station.setPreview(false);
+    await station.setPrivateConnection(false);
     const offline = await fetch(`${station.plain}${LOCAL_HOST_CUTOVER_PATH}`, {
       method: 'POST',
       headers: { authorization: `Bearer ${operatorCredential(station)}` },
     });
     expect(offline.status).toBe(409);
-    await station.setPreview(true);
+    await station.setPrivateConnection(true);
 
     const taken = await appRequest(
       resolvePinnedHost(station.homeDir),
@@ -676,7 +678,7 @@ describe('#6019 cutover from the per-boot secret', () => {
     expect(exchange.status).toBe(410);
   });
 
-  test('holds after a restart with the preview off and a registry restored from before it', async () => {
+  test('holds after a restart with the private connection off and a registry restored from before it', async () => {
     const homeDir = makeTempDir('station-pinned-cutover-');
     const first = await startStation({ homeDir });
     const legacy = await legacyCredential(first);
@@ -692,7 +694,7 @@ describe('#6019 cutover from the per-boot secret', () => {
 
     copyFileSync(backup, registry);
     chmodSync(registry, 0o600);
-    const second = await startStation({ homeDir, preview: false });
+    const second = await startStation({ homeDir, privateConnection: false });
     expect(await plainProbe(second, legacy)).toBe(401);
     expect(existsSync(secretPath(second))).toBe(false);
     expect(second.security.devicePairing.legacyAccessRetired()).toBe(true);

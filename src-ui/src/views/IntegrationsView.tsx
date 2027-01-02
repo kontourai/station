@@ -8,7 +8,6 @@ import {
   type IntegrationViewModel,
   useApplyIntegrationToolsMutation,
   useDeleteIntegrationMutation,
-  useFeaturePreviewsQuery,
   useIntegrationQuery,
   useIntegrationsQuery,
   useSaveIntegrationMutation,
@@ -271,7 +270,6 @@ function ToolServerEditor({
   onDirtyChange?: (dirty: boolean) => void;
 }) {
   const detail = useIntegrationQuery(id);
-  const previews = useFeaturePreviewsQuery();
   // What the person edited, and the saved version they edited it from.
   const [draft, setDraftVersions] = useState<{
     base: IntegrationViewModel;
@@ -694,10 +692,6 @@ function ToolServerEditor({
         }}
         onUpdate={(update) => setDraft(update(form))}
         onUnlock={() => setUnlocked(true)}
-        trustControlsEnabled={previews.data?.some(
-          (preview) =>
-            preview.id === 'integration-content-trust' && preview.enabled,
-        )}
       />
       {actions.confirmation}
       {removeOpen && (

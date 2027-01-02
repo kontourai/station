@@ -19,7 +19,7 @@ const fixture = vi.hoisted(() => ({
   name: 'mcp-test-48211',
   transport: vi.fn(),
   credential: vi.fn(),
-  enabled: true,
+  catalog: {} as Record<string, boolean> | null,
   operate: true,
 }));
 vi.mock('@modelcontextprotocol/server/stdio', () => ({
@@ -77,9 +77,17 @@ const run = (...args: string[]) =>
   ]);
 const call = (name: string, args: Record<string, unknown> = {}) =>
   client.callTool({ name, arguments: args });
+function catalogResponse() {
+  if (!fixture.catalog) return null;
+  return Object.entries(fixture.catalog).map(([id, enabled]) => ({
+    id,
+    enabled,
+  }));
+}
+
 beforeEach(() => {
   fixture.remote = 'https://remote.example.test';
-  fixture.enabled = true;
+  fixture.catalog = {};
   fixture.operate = true;
   fixture.credential.mockReset().mockReturnValue('paired-only');
   calls.length = 0;
@@ -116,8 +124,7 @@ beforeEach(() => {
       const path = target.pathname + target.search;
       const body = init.body ? JSON.parse(String(init.body)) : undefined;
       const ok = (data: unknown) => Response.json({ success: true, data });
-      if (path === '/api/feature-previews')
-        return ok([{ id: 'conversation-mcp', enabled: fixture.enabled }]);
+      if (path === '/api/feature-previews') return ok(catalogResponse());
       if (path === '/api/auth/authority') return deviceAuthority();
       calls.push({ path, body });
       if (target.pathname === '/agents/helper/conversations')
@@ -281,13 +288,13 @@ test('each read-only request gets its own identity and refuses an expanded grant
   ).toEqual(ids);
   expect(set).not.toHaveBeenCalled();
 });
-test('requires a paired profile and live preview before opening stdio', async () => {
+test('requires a paired profile and a Station that answers before opening stdio', async () => {
   await expect(run('--credential=override')).rejects.toThrow(
     /Pair a separate device/,
   );
   expect(fixture.credential).not.toHaveBeenCalled();
-  fixture.enabled = false;
-  await expect(run()).rejects.toThrow(/feature_preview_disabled/);
+  fixture.catalog = null;
+  await expect(run()).rejects.toThrow(/station_unavailable/);
   expect(fixture.transport).not.toHaveBeenCalled();
   expect(calls).toEqual([]);
 });
@@ -360,13 +367,14 @@ test('read-only excludes direct writes, reads a page, and honors live withdrawal
   expect(calls).toEqual([
     { path: '/api/conversations/one/read?from=end&limit=2', body: undefined },
   ]);
-  fixture.enabled = false;
+  // The same CLI also connects to hosts that still offer the switch.
+  fixture.catalog = { 'conversation-mcp': false };
   expect((await client.listTools()).tools).toEqual([]);
   expect(
     await call('read_conversation', { conversationId: 'one' }),
   ).toMatchObject({
     isError: true,
-    content: [{ text: expect.stringContaining('feature_preview_disabled') }],
+    content: [{ text: expect.stringContaining('station_unavailable') }],
   });
   expect(calls).toHaveLength(1);
 });
@@ -510,7 +518,7 @@ test('control sends only typed chat commands and targets an observed turn', asyn
   const refused = await call('list_projects');
   expect(refused.isError).toBe(true);
   expect(JSON.stringify(refused)).not.toContain('private server error');
-  fixture.enabled = false;
+  fixture.catalog = null;
   expect(
     (await call('send_message', { ...input, conversationId: 'one' })).isError,
   ).toBe(true);
@@ -559,9 +567,7 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
     if (remote && !online) throw new Error('sensitive network failure');
     const ok = (data: unknown) => Response.json({ success: true, data });
     if (pathname === '/api/feature-previews')
-      return ok([
-        { id: 'conversation-mcp', enabled: !remote || fixture.enabled },
-      ]);
+      return ok(remote ? catalogResponse() : []);
     if (pathname === '/api/auth/authority') return deviceAuthority();
     if (pathname === '/api/search')
       return ok({
@@ -642,7 +648,7 @@ test('scopes searches, writes and withdrawal independently across local and HTTP
   ).toBe(false);
   expect((await send('remote')).isError).toBe(true);
   fixture.operate = true;
-  fixture.enabled = false;
+  fixture.catalog = null;
   expect((await send('remote')).isError).toBe(true);
   expect(
     (await client.listTools()).tools.some((t) => t.name === 'send_message'),

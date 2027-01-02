@@ -77,7 +77,7 @@ async function installShell(
   await mockChatShell(page);
   await installMockOrchestrationSse(page);
   const reads = new Map<string, unknown>([
-    ['/api/feature-previews', [{ id: 'browser-experience', enabled: true }]],
+    ['/api/feature-previews', []],
     [
       '/api/browser/projects/default/access',
       {
@@ -105,6 +105,8 @@ async function installShell(
       { hasBuilderRun: false },
     ],
     ['/api/me/notifications', []],
+    // Open and Settled inbox graduated: every shell reads the settled state.
+    ['/api/conversations/work-state', { settled: {} }],
   ]);
   await page.route('**/api/**', (route) => {
     const pathname = new URL(route.request().url()).pathname;
@@ -489,7 +491,7 @@ function checkScrollports(width: number) {
     expect(shell.pageErrors).toEqual([]);
   });
 
-  test(`ordinary flow pages retain outer scrolling at ${width}px`, async ({
+  test(`a long Inbox list keeps wheel scrolling at ${width}px`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 600 });

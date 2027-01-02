@@ -1,0 +1,7 @@
+{
+  "revision": "c7e5a4b25f8ed21c092233e72193288d8860805d",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the browser draft-link action, project coordinator runtime, Station tools and route settings, pull request picker and automatic settlement policy. Verified pin and snooze sync against the current authority and local fallbacks. Kept developer-only row and swipe switches, earlier-host behavior and the Chat workspace preview.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

@@ -1,7 +1,4 @@
-import {
-  PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-  type ProjectCheckoutFreshness,
-} from '@kontourai/station-contracts/project-checkout-freshness';
+import type { ProjectCheckoutFreshness } from '@kontourai/station-contracts/project-checkout-freshness';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { useWarningVisibility } from '../../components/notifications/hidden-warnings';
@@ -9,7 +6,6 @@ import { PageCallout } from '../../components/PageCallout';
 import { ErrorState } from '../../components/state';
 import { WarningNote } from '../../components/state/WarningNote';
 import { useScopedProjectCheckoutFreshnessQuery } from '../../contexts/ProjectsContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { copyToClipboard } from '../../lib/clipboard';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { plural } from '../../utils/plural';
@@ -96,12 +92,12 @@ export function ProjectCheckoutStaleCallout({
 }
 
 /**
- * Shown in a Project's Workspace settings while the Stale checkout warning
- * preview is on and the checkout reads as stale. A checkout Station tried
- * and failed to read says so in one quiet line. Nothing renders while the
- * preview is off, while the read is pending, when the checkout is not stale,
- * or when there is nothing to compare (no git checkout, a detached HEAD, no
- * upstream).
+ * Shown in a Project's Workspace settings while the checkout reads as stale.
+ * A checkout Station tried and failed to read says so in one quiet line.
+ * Nothing renders while the read is pending, when the checkout is not stale,
+ * when there is nothing to compare (no git checkout, a detached HEAD, no
+ * upstream), or when the host does not answer (an older host with its
+ * preview off).
  */
 export function ProjectCheckoutFreshnessNotice({
   slug,
@@ -110,11 +106,8 @@ export function ProjectCheckoutFreshnessNotice({
   slug: string;
   projectName: string;
 }) {
-  const enabled = useSurfaceVisibilityFlags().has(
-    PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID,
-  );
-  const query = useScopedProjectCheckoutFreshnessQuery(slug, { enabled });
-  const freshness = enabled ? query.data : undefined;
+  const query = useScopedProjectCheckoutFreshnessQuery(slug);
+  const freshness = query.data;
   const unchecked =
     freshness?.status === 'unknown' &&
     (freshness.reason === 'config-refused' ||
@@ -144,7 +137,6 @@ export function ProjectCheckoutFreshnessNotice({
           ? null
           : undefined,
   );
-  if (!enabled) return null;
   if (query.error && !query.data) {
     return (
       <ErrorState

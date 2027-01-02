@@ -1733,6 +1733,8 @@ describe('the start composer in the dock', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        // Only this Station is saved: the peer is reached through it.
+        savedStationCount: 1,
         scope: undefined,
         otherStations: () => [],
         resolve: async () => ({

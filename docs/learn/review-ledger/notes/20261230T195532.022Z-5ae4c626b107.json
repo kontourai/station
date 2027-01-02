@@ -1,0 +1,55 @@
+{
+  "revision": "cb56b24ed76e9711f8961952597e4c57523f6084",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the runtime support composition. IsolatedRepairController still owns the worker and ledger, and its existence now advertises the setting through the preview registry.","inputs":["docs/architecture/module-map.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The maintenance example in the preview guide now uses the repair setting. It changes neither desktop host enrollment nor the separate local listener policy.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/decisions/task-tracker-followups.md","note":"Checked the personal and hosted composition cases. The poller and its graduated entry are absent on hosted Stations, and the additional repair test uses its own setting.","inputs":["docs/decisions/task-tracker-followups.md","src-server/runtime/routes/__tests__/runtime-route-support-task-follow-ups.test.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Followed the observation selector, Task and step selectors, personal repair controller and operator refusals. Updated the Settings path and retained the old GitHub intake anchor. Publication still requires its own grant.","inputs":["docs/design/automations.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the phone Details and patch test. Chat workspace stays selectable, parallel worktree no longer needs a second preview. Corrected the host requirements for paired chat starts and transfers.","inputs":["docs/design/chat-composer.md","tests/chat-settings-and-task-notices.spec.ts"]},
+
+    {"path":"docs/design/multi-station-workspace.md","note":"Compared savedStationCount, useFleetVisible and the Station menu with the relay test. Paired chats remain a host capability. The proposed cross-Station workspace remains future work.","inputs":["docs/design/multi-station-workspace.md","src-ui/src/components/header/StationSwitcherMenu.tsx","src-ui/src/connections/StationConnectionsContext.tsx","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The shared API still requires a direct local account, participating browser and Project execute permission. Updating review eligibility does not make discussion or a draft an Agent command.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Only the repair controller advertises the replacement setting. The task dispatch preflight, project reader and scheduler admission paths have not moved.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared createSharedTaskHost, shared answer reads and the answer support journey. Current personal-host and review checks supersede preview checks. Project execute access, publication identity and model approval still apply.","inputs":["docs/design/task-room-agent-requests.md","tests/task-answer-support.spec.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The API edits concern shared answer availability. The routes, terminal connection, shell selection, ownership and write controls are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked the follow-up poller and its hosted exclusion alongside the independent repair control. The tracker identity and follow-up wake rules are unaffected.","inputs":["docs/design/tracker-backed-tasks.md","docs/decisions/task-tracker-followups.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the repair config write and operator routes against Settings. Windows refuses a new opt-in and can save off. Execution profile, rule and separate publication checks still apply.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The personal Settings fixture now declares an available repair setting. No desktop packaging, installer, host handoff or build inputs changed in this fixture.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The Project form test waits for the paused worktree measurement before measuring the row. It still checks retention, discard and narrow form containment, and claims no live size measurement.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-forms.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the lifecycle list and graduated catalog entry. Repair maintenance remains available after the operator disables new runs. Setup still rechecks the ordinary setting.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The shared answer API now distinguishes older preview refusals from current host eligibility. Integrators must still authenticate and recheck uncertain writes. No new endpoint or deployment prerequisite.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Compared rejection help and the recorded human outcome to the queue and owner deletion routes. Decided retains the text outside recall until an owner deletes it. The old retry key still identifies the original decision.","inputs":["docs/guides/knowledge.md","src-ui/src/views/settings/MemoryReview.tsx","src-ui/src/views/settings/__tests__/MemoryReview.test.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The new runtime catalog entry depends only on a personal repair controller. It does not alter the web push capability predicate, subscriptions or delivery.","inputs":["docs/guides/web-push-notifications.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Checked the retired repair ID, operator maintenance and personal-host setting against the recorded decision. The 14 retained lifecycle files and the Chat workspace review date stand.","inputs":["docs/plans/feature-preview-review.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The repair maintenance example clarifies where to turn work off. Coverage for preview refusal, persisted choices, direct entry and authority changes is still required.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked shared request and review availability against the personal host and review ports, including loss of eligibility. Kept the legacy preview refusal distinct from current access checks.","inputs":["docs/reference/api.md","src-server/routes/system/config.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The runtime appends a read-only graduated entry only when it serves repairs. Existing catalog consumers retain that entry and the SDK wire shape and mutation contract are unchanged.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-route-support.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The Agent runs visibility filter now checks for the repair capability. It does not read, write or infer a telemetry tier or change consent.","inputs":["docs/reference/usage-telemetry.md","src-server/routes/system/config.ts","src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Inbox journey now checks persisted Station updates without toggling a retired preview and still restores the original preferences. The quickstart needs no preview setup.","inputs":["docs/user/getting-started.md","tests/notifications-attention.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked agent-runs filtering, the Windows availability reason and operator-only configuration. Current personal hosts offer repairs, hosted Stations omit them and Windows still permits switching off.","inputs":["docs/user/settings.md"]}
+  ]
+}

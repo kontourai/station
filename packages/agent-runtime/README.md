@@ -4,7 +4,8 @@
 for an authorized generation. The existing VoltAgent or Strands loop continues
 to choose model calls. This private workspace package is experimental Tier 1;
 it is not a released package. Station adopts its agent-turn protocol behind
-the **Crash-durable Station Agent** Feature Preview (off by default).
+the **Crash-durable Station Agent** setting (`durableStationAgent`, off by
+default).
 
 The root entry exports the twelve model commands, coordinator, staged memory
 adapter, fixed policy and ordered outbox drain. `/sqlite` uses a host-supplied
@@ -23,7 +24,7 @@ approval waits and provider transports. Disconnect transfers stream and native
 turn cleanup to the owner; explicit Stop records cancellation. Recovery waits
 for the original agent definition and Session, reauthorizes current access,
 then re-enters the framework with its retained history. Changed or unavailable
-configuration holds recovery. Only text turns are admitted by this preview.
+configuration holds recovery. Only text turns are admitted by this setting.
 Writer 5 adds cancellation requests, terminal timestamps and retained transport
 frames. Writer 6 pins canonical Conversation affinity separately from the
 execution Session coordinate. It validates exact schemas from writers 1–5, preserves existing record

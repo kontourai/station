@@ -1,10 +1,5 @@
 import { Hono } from 'hono';
 import { readBoundedRequestBody } from '../security/bounded-request-body.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../services/feature-previews/feature-preview-registry.js';
 import type { MediaToolsAcquisition } from '../services/media-tools/media-tools-acquisition.js';
 import type { MediaToolComponent } from '../services/media-tools/media-tools-pins.js';
 
@@ -17,7 +12,6 @@ const operatorRequired = {
 
 export function createMediaToolsRoutes(deps: {
   tools: Pick<MediaToolsAcquisition, 'status' | 'startDownload'>;
-  preview: FeaturePreviewSelector;
   authorizeOperator(request: Request): Promise<boolean>;
   isRequestPrincipalCurrent(request: Request): boolean;
 }) {
@@ -37,23 +31,6 @@ export function createMediaToolsRoutes(deps: {
   });
   app.on(['GET', 'POST'], '*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
-    try {
-      requireFeaturePreview(
-        deps.preview,
-        'walkthroughs',
-        'Walkthroughs or Local speech',
-      );
-    } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(
-          {
-            ...error.refusal,
-            ...(c.req.method === 'POST' ? { persisted: false } : {}),
-          },
-          404,
-        );
-      throw error;
-    }
     await next();
   });
   app.get('/status', async (c) =>
@@ -98,17 +75,6 @@ export function createMediaToolsRoutes(deps: {
       );
     if (!deps.isRequestPrincipalCurrent(c.req.raw))
       return c.json(operatorRequired, 403);
-    try {
-      requireFeaturePreview(
-        deps.preview,
-        'walkthroughs',
-        'Walkthroughs or Local speech',
-      );
-    } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json({ ...error.refusal, persisted: false }, 404);
-      throw error;
-    }
     const { status } = await deps.tools.startDownload({
       consent: true,
       components: value.components as MediaToolComponent[] | undefined,

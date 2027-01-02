@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { defaultNotificationPreferences } from '@kontourai/station-contracts/notification-preferences';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
@@ -14,7 +13,6 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import NotificationDeliverySettings from '../views/settings/NotificationDeliverySettings';
 
@@ -25,6 +23,7 @@ const scope = {
 };
 vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationActions: () => ({ navigate: vi.fn() }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
@@ -635,21 +634,6 @@ test.each([
   },
 );
 
-/** An account page that has opted into the provider's allowance reading. */
-function WarningPreviewFromQuery({ children }: { children: React.ReactNode }) {
-  const { data } = useFeaturePreviewsQuery();
-  return (
-    <HiddenWarningsPreviewContext.Provider
-      value={
-        data?.some(({ id, enabled }) => id === 'hidden-warnings' && enabled) ??
-        false
-      }
-    >
-      {children}
-    </HiddenWarningsPreviewContext.Provider>
-  );
-}
-
 async function renderOptedInAccount(
   engineOn: boolean,
   warningScenario?: {
@@ -661,10 +645,6 @@ async function renderOptedInAccount(
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   if (warningScenario) {
-    client.setQueryData(
-      ['feature-previews', 'default'],
-      [{ id: 'hidden-warnings', enabled: false }],
-    );
     client.setQueryData(
       ['notification-preferences', 'default'],
       defaultNotificationPreferences(),
@@ -752,13 +732,7 @@ async function renderOptedInAccount(
     </AuthorityPersistenceContext.Provider>
   );
   const tree = (
-    <QueryClientProvider client={client}>
-      {warningScenario ? (
-        <WarningPreviewFromQuery>{account}</WarningPreviewFromQuery>
-      ) : (
-        account
-      )}
-    </QueryClientProvider>
+    <QueryClientProvider client={client}>{account}</QueryClientProvider>
   );
   const mounted = render(tree);
   await screen.findByRole('heading', { name: 'Default account' });
@@ -811,13 +785,6 @@ test('a hidden allowance warning survives the same fact and remount, then return
 
   try {
     expect(await screen.findByText(warning)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: hide })).toBeNull();
-    act(() => {
-      page.client.setQueryData(
-        ['feature-previews', 'default'],
-        [{ id: 'hidden-warnings', enabled: true }],
-      );
-    });
     fireEvent.click(await screen.findByRole('button', { name: hide }));
     expect(screen.queryByText(warning)).toBeNull();
     expect(screen.getByText(/Last reading/)).toBeTruthy();
@@ -895,12 +862,6 @@ test('a failed or empty refresh preserves a hidden exhausted allowance until a c
 
   try {
     await screen.findByText(warning);
-    act(() => {
-      page.client.setQueryData(
-        ['feature-previews', 'default'],
-        [{ id: 'hidden-warnings', enabled: true }],
-      );
-    });
     fireEvent.click(
       await screen.findByRole('button', { name: 'Hide until it changes' }),
     );

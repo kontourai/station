@@ -543,7 +543,7 @@ describe('/api/me/appearance', () => {
     ] as const) {
       const refused = await f.call(method, path, body);
       expect(refused.status).toBe(404);
-      expect(refused.json.code).toBe('feature_preview_disabled');
+      expect(refused.json.code).toBe('unavailable');
     }
     const changedScene = {
       ...visual,

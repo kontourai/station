@@ -123,10 +123,7 @@ async function run(
   try {
     const failures: unknown[] = [];
     owner.configure({
-      preview: {
-        select: (branches) =>
-          durable ? branches.enabled() : branches.disabled(),
-      },
+      enabled: () => durable,
       failed: (error) => failures.push(error),
     });
     let calls = 0;

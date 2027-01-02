@@ -69,11 +69,7 @@ const device = vi.hoisted(() => ({
     stationName?: string;
   },
 }));
-const previews = vi.hoisted(() => new Set<string>());
 const observation = vi.hoisted(() => ({ dataUpdatedAt: 0, isFetching: false }));
-vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => previews,
-}));
 const retries = vi.hoisted(() => ({ ssh: vi.fn(), peers: vi.fn() }));
 
 const OPERATOR: AuthorityObservationGrant = { kind: 'operator' };
@@ -182,7 +178,6 @@ const sshEnvironment = (verifiedProjectPath: string | null, id = 'ssh-1') => ({
 });
 
 beforeEach(() => {
-  previews.clear();
   device.current = { hostName: 'kontour' };
   observation.dataUpdatedAt = Date.now();
   observation.isFetching = false;
@@ -261,8 +256,15 @@ describe('StartStationControl', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  test('Fleet makes setup reachable before the first remote Station is added', () => {
-    previews.add('station-fleet-dashboard');
+  test('with one Station, Fleet adds no Runs on choice', () => {
+    render(<StartStationControl canChoose onOpen={vi.fn()} />);
+    expect(
+      screen.queryByRole('button', { name: /Runs on kontour/ }),
+    ).toBeNull();
+  });
+
+  test('a paired Station makes Runs on a choice that offers Manage fleet', () => {
+    reads.peers = { isSuccess: true, isError: false, data: [PAIRED] };
     const open = vi.fn();
     render(<StartStationControl canChoose onOpen={open} />);
     fireEvent.click(screen.getByRole('button', { name: /Runs on kontour/ }));
@@ -541,6 +543,7 @@ describe('the start menus wire the Station choice to the start', () => {
       setExecutionEnvironment: vi.fn(),
     };
     const setMenu = vi.fn();
+    const onSetup = vi.fn();
     const trigger = document.createElement('button');
     render(
       <StartPickerMenus
@@ -557,7 +560,7 @@ describe('the start menus wire the Station choice to the start', () => {
         search=""
         onSearch={vi.fn()}
         onFeedbackClear={vi.fn()}
-        onSetup={vi.fn()}
+        onSetup={onSetup}
         onRepair={vi.fn()}
         enablePending={false}
         onChooseProject={vi.fn()}
@@ -565,7 +568,7 @@ describe('the start menus wire the Station choice to the start', () => {
         accents={new Map()}
       />,
     );
-    return { agent, start, setMenu, trigger };
+    return { agent, start, setMenu, trigger, onSetup };
   }
 
   test('a failed SSH read withholds paired choices until their route can be verified', () => {
@@ -688,7 +691,7 @@ describe('the start menus wire the Station choice to the start', () => {
   });
 
   test('only a verified peer says Online, while a peer without a reading stays selectable', () => {
-    renderMenus(undefined, false, [
+    const { onSetup } = renderMenus(undefined, false, [
       { ...PAIRED, readiness: { status: 'online', checkedAt: Date.now() } },
       { ...PAIRED, environmentId: 'env-old', label: 'old-host' },
     ]);
@@ -697,7 +700,8 @@ describe('the start menus wire the Station choice to the start', () => {
     expect(within(online).getByText('Online')).toBeTruthy();
     expect(within(unknown).queryByText('Online')).toBeNull();
     expect(within(unknown).getByText('Not checked')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Manage fleet' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Manage fleet' }));
+    expect(onSetup).toHaveBeenCalledExactlyOnceWith('fleet');
     for (const name of [/attic-media/, /old-host/])
       expect(
         (screen.getByRole('button', { name }) as HTMLButtonElement).disabled,

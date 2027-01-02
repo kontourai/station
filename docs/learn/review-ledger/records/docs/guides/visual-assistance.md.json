@@ -10,8 +10,6 @@
   "limits": "Browser journeys used controlled model replies and media. Physical devices, live model quality, microphone permissions and desktop guidance remain unverified.",
 
   "sources": [
-    "config/feature-previews/visual-assistance.json",
-
     "src-server/routes/agents/invoke.ts",
 
     "src-server/routes/agents/invoke-global.ts",

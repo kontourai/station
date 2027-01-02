@@ -15,8 +15,10 @@ vi.mock('../views/settings/KeepAwakeNow', () => ({
 
 import {
   AGENT_RUNS_KEYS,
+  RETIRED_PREVIEW_SETTINGS,
   STATION_SETTING_KEYS_BY_SECTION,
   StationConfigSection,
+  servedStationSettingKeys,
 } from '../views/settings/StationConfigSection';
 import { SETTINGS_CATALOG } from '../views/settings/settings-catalog';
 
@@ -40,6 +42,7 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'defaultChatFontSize',
   'terminalShell',
   'mcpUiHost',
+  'pinnedLocalHost',
   'surfaceTrustFromVeritasEvidence',
   'disableDefaultSkillRegistries',
   'workspaceCheckpoints',
@@ -66,6 +69,16 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'claudeArtifactsEnabled',
   // Graduated from the chat-host-images preview.
   'chatHostImages',
+  // Replaced retired Feature Previews; each off by default.
+  'continueUnattendedAfterRestart',
+  'coordinatorChat',
+  'projectSchedules',
+  'githubAutomationObservations',
+  'githubAutomationTasks',
+  'isolatedGitHubRepairs',
+  // Became settings when their previews retired on 2026-12-21.
+  'pullRequestAgentFeedback',
+  'taskTrackerFollowUps',
   // #3386: whether Activity follows conversations outside every project.
   'attachedSessionsOutsideProjects',
   'reviewGuidesEnabled',
@@ -81,6 +94,25 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'pastChatSearchDestination',
   // Agents asking in chat to read the server logs (was a Feature Preview).
   'chatServerLogApproval',
+  // Were the conversation-retention and desktop-nearby Feature Previews.
+  'conversationRetention',
+  'desktopNearbyDiscovery',
+  // Retired Feature Previews that became settings on 2026-12-21.
+  'codexBoundTools',
+  'durableStationAgent',
+  'peerDelegationRecovery',
+  'fleetConsumerProbes',
+  'dynamicRoutePublications',
+  'localV1Gateway',
+  'memberPasskeys',
+  // Retired Feature Previews that became settings on 2026-12-21.
+  'pluginToolGateway',
+  'storageSizeSamples',
+  // Station tools in each new chat (was a Feature Preview).
+  'stationDefaultTools',
+  // Private memory, in the Your knowledge card (was a Feature Preview,
+  // 2026-12-24); off by default.
+  'privateMemory',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {
@@ -115,6 +147,37 @@ test('#2182: a key renders under the section its deep link names', () => {
   // A row rendered in one card while `?view=` names another sends a reader
   // who follows the link to a card the control is not on, with no error.
   expect(disagreements).toEqual([]);
+});
+
+test('a remote Windows Station explains the restriction and permits switching repairs off', () => {
+  const onChange = vi.fn();
+  const reason = 'Docker repairs unavailable on the host';
+  const editor = (enabled: boolean) => (
+    <StationConfigSection
+      containerScope="station"
+      section="agent-runs"
+      settingKeys={['isolatedGitHubRepairs']}
+      config={{
+        isolatedGitHubRepairs: enabled,
+        isolatedGitHubRepairsUnavailable: reason,
+      }}
+      onChange={onChange}
+    />
+  );
+  const page = render(editor(false));
+  const control = () =>
+    screen.getByRole('switch', {
+      name: 'Isolated GitHub repairs',
+      description: reason,
+    });
+  expect(control().hasAttribute('disabled')).toBe(true);
+  fireEvent.click(control());
+  expect(onChange).not.toHaveBeenCalled();
+  page.rerender(editor(true));
+  fireEvent.click(control());
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ isolatedGitHubRepairs: false }),
+  );
 });
 
 test('Keep terminal history is the only retention control even with saved limits', () => {
@@ -363,6 +426,27 @@ test('#2144 slice 6: a stored value is what the row shows', () => {
   ).toBe('never');
 });
 
+test.each([
+  ['Pull request agent feedback', 'pullRequestAgentFeedback'],
+  ['Task tracker follow-ups', 'taskTrackerFollowUps'],
+] as const)('%s is an off-by-default switch in Agent runs', (name, key) => {
+  const onChange = vi.fn();
+  render(
+    <StationConfigSection
+      containerScope="station"
+      section="agent-runs"
+      config={{}}
+      onChange={onChange}
+    />,
+  );
+  const toggle = screen.getByRole('switch', { name });
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  fireEvent.click(toggle);
+  expect(onChange).toHaveBeenCalledWith(
+    expect.objectContaining({ [key]: true }),
+  );
+});
+
 test('log requests in chat is an off-by-default switch that says the access you grant a chat is separate', () => {
   const onChange = vi.fn();
   render(
@@ -456,4 +540,39 @@ test('an address the operator set shows in its field, which stays open', () => {
   rerender(view('https://mine.example.com'));
   expect(field.value).toBe('https://mine.example.com');
   expect(screen.queryByText(/the operator’s address/)).toBeNull();
+});
+
+test('a retired-preview setting shows only where the host lists its preview as graduated', () => {
+  const retired = Object.keys(RETIRED_PREVIEW_SETTINGS);
+  // A hosted Station, which ignores these settings, lists none of them.
+  expect(
+    servedStationSettingKeys('agent-runs', []).filter((key) =>
+      retired.includes(key),
+    ),
+  ).toEqual([]);
+  // An older host still offers the preview itself: its switch, not a setting.
+  expect(
+    servedStationSettingKeys('host-runtime', [
+      { id: 'local-v1-gateway' },
+    ]).includes('localV1Gateway'),
+  ).toBe(false);
+  expect(
+    servedStationSettingKeys('agent-runs', [{ id: 'isolated-github-repairs' }]),
+  ).not.toContain('isolatedGitHubRepairs');
+  expect(
+    servedStationSettingKeys('agent-runs', [
+      { id: 'isolated-github-repairs', graduated: true },
+    ]),
+  ).toContain('isolatedGitHubRepairs');
+  // A current personal host lists the graduated entry.
+  const served = servedStationSettingKeys('host-runtime', [
+    { id: 'local-v1-gateway', graduated: true },
+  ]);
+  expect(served).toContain('localV1Gateway');
+  expect(served).not.toContain('memberPasskeys');
+  // Ordinary settings never depend on the catalog.
+  expect(served).toContain('terminalShell');
+  const withoutCatalog = servedStationSettingKeys('agent-runs', undefined);
+  expect(withoutCatalog).toContain('keepAwakeWhileAgentsWork');
+  expect(withoutCatalog).not.toContain('isolatedGitHubRepairs');
 });

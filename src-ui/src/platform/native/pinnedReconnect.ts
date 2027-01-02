@@ -37,7 +37,7 @@ const REFUSALS: Record<string, string> = {
     'Something else answered, and Station sent it nothing. Run “station service stop”, then “station service start”.',
   unreachable: 'The local Station isn’t responding. Start it, then try again.',
   'preview-disabled':
-    'App connections are off on this Station. Run “station open”, then turn on Private connection in Feature previews.',
+    'App connections are off. In a signed-in browser, turn on Private connection for the Station app under Settings → Advanced → Host options.',
   'enrollment-expired': 'Reconnecting took too long. Try again.',
   'enrollment-limited':
     'Too many connection attempts. Wait a minute, then try again.',

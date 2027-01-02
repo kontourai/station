@@ -10,7 +10,9 @@
  * `request-pairing`, which opens one pending device pairing request as a
  * phone asking to connect does, `request-login-pairing`, which includes a
  * Tailnet requester, and `requests`, which lists every request
- * with its status), answering each with one JSON line. It stops when stdin closes.
+ * with its status), answering each with one JSON line. The first two commands
+ * switch the `pinnedLocalHost` setting and keep the names Rust tests send.
+ * It stops when stdin closes.
  */
 import { createInterface } from 'node:readline';
 import { startPinnedHostStation } from './pinned-host-station.js';
@@ -32,7 +34,7 @@ const lines = createInterface({ input: process.stdin });
 lines.on('line', async (line) => {
   const command = line.trim();
   if (command === 'preview-off' || command === 'preview-on') {
-    await station.setPreview(command === 'preview-on');
+    await station.setPrivateConnection(command === 'preview-on');
     say({ event: command, tlsPort: station.pinned.port() ?? null });
   } else if (command === 'devices') {
     say({

@@ -17,7 +17,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [browser-agent-actions-and-bound-channel](./browser-agent-actions-and-bound-channel.md) | current | Browser Agent actions and cross-engine binding |
 | [browser-viewport-is-shared-fit-is-per-viewer](./browser-viewport-is-shared-fit-is-per-viewer.md) | current | The Browser page has one size for every viewer, which fits the person in control; each viewer's picture and pinch zoom are local |
 | [ci-guardian](./ci-guardian.md) | current | Keep merge protection while validating repository-owned CI recovery |
-| [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI, behind a Feature Preview |
+| [copilot-sdk-engine](./copilot-sdk-engine.md) | current | GitHub Copilot as a vendor-native engine through the Copilot SDK, run on the person's own Copilot CLI |
 | [custom-appearance](./custom-appearance.md) | current | A person's own palette and CSS; agents propose, the person previews and keeps |
 | [delegation-grants](./delegation-grants.md) | current | Operator-controlled access for delegated sessions |
 | [desktop-host-lifecycle](./desktop-host-lifecycle.md) | current | The desktop app connects to a local or remote Station; a local Station's lifetime is a reversible setting, with the background service recommended |
@@ -30,7 +30,7 @@ Numbered ADRs under `docs/adr/` are frozen history and are not listed here.
 | [managed-policy](./managed-policy.md) | current | A machine-level managed policy that Station loads at startup and fails closed on |
 | [mcp-app-transcript-previews](./mcp-app-transcript-previews.md) | current | Display recorded MCP app results in chat without granting session actions |
 | [nightly-is-a-channel](./nightly-is-a-channel.md) | current | Nightly is a channel of the one Station app and `station` command, not a separate app |
-| [opencode-native-transport](./opencode-native-transport.md) | current | OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback, behind a Feature Preview |
+| [opencode-native-transport](./opencode-native-transport.md) | current | OpenCode 2.x runs as its own engine over a verified `opencode serve`, with ACP as the fallback |
 | [personal-boards](./personal-boards.md) | current | Retire Personal Boards before launch and keep private views on personal Layouts |
 | [personal-coordinator-session](./personal-coordinator-session.md) | current | One coordinator Session per person, woken from delivered attention notifications through the conversation inbox |
 | [process-supervisor](./process-supervisor.md) | current | Station process ownership and the process supervisor |

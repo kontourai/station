@@ -28,10 +28,8 @@ import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import * as models from '../../../runtime/frameworks/framework-model-factory.js';
 import { createTaskMemberAdmission } from '../../../runtime/routes/task-member-admission.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { createLogger } from '../../../utils/logger.js';
 import { agentDefinitionFingerprint } from '../../agents/agent-definition-fingerprint.js';
 import { AgentService } from '../../agents/agent-service.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { ProjectTaskRoomRuntime } from '../../orchestration/project-task-room-runtime.js';
 import { hasPendingProjectTaskRoomExecution } from '../../orchestration/project-task-room-source-seal.js';
@@ -2574,10 +2572,6 @@ function reviewHost(
 ) {
   const { h, pairing, file, project, shareId, brief } = stores;
   const { room, reviews, closeRoom } = openAnswerRoom(stores);
-  const previews = new FeaturePreviewRegistry(
-    h.stateDirectory,
-    createLogger({ name: 'review-restart', level: 'error' }),
-  );
   const nudge = vi.fn();
   const { events, agents, providers, access, task } = stores;
   const host = createSharedTaskHost({
@@ -2590,12 +2584,10 @@ function reviewHost(
     room,
     work: new TaskRoomWorkModule(file),
     nudge,
-    previews,
     personalHost: () => true,
     review: {
       module: reviews,
-      current: () =>
-        previews.list().some((p) => p.id === 'task-review' && p.enabled),
+      current: () => true,
     },
     task: (id) =>
       id === task.taskId
@@ -2621,7 +2613,6 @@ function reviewHost(
   };
   return {
     reviews,
-    previews,
     store,
     open,
     drive,
@@ -2640,8 +2631,6 @@ test('a pending feedback selection survives host shutdown and a lost acknowledge
   const { f, second, other } = await twoWriters();
   const send = stubWriter(f.modelId);
   const first = reviewHost(f);
-  await first.previews.setEnabled('task-review', true);
-  await first.previews.setEnabled('shared-task-agents', true);
   const author = first.open(f.request);
   const input = initialRequest(f);
   const accepted = await author.submit(input);

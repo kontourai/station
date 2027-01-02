@@ -71,7 +71,10 @@ vi.mock('@kontourai/station-sdk', async () => ({
 
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
-import { handleOrchestrationEvent } from '../hooks/orchestration/eventHandlers';
+import {
+  handleOrchestrationEvent,
+  settleSemanticDeliveryBuffer,
+} from '../hooks/orchestration/eventHandlers';
 import {
   clearSequencedLiveEvents,
   raiseSequencedLiveFloor,
@@ -90,6 +93,7 @@ import {
   useActiveChatTranscript,
 } from '../hooks/orchestration/useActiveChatTranscript';
 import { buildOutgoingUserMessage } from '../hooks/useActiveChatSessions.helpers';
+import { deviceSettingsStore } from '../lib/device-settings-store';
 
 const baseSession = {
   id: 'thread-1',
@@ -534,24 +538,62 @@ describe('useActiveChatTranscript', () => {
       expect(renders).toBe(beforeUnrelated);
       expect(view.result.current.messages).toBe(messages);
       expect(view.result.current.events).toBe(events);
-      act(() =>
-        recordSequencedLiveEvent(
+      // A sequenced frame is available for recovery immediately, even while
+      // this device withholds it from the projected transcript.
+      const settings = deviceSettingsStore.get('featureSettings');
+      const deliver = (position: number, delta: string) =>
+        handleOrchestrationEvent(
           apiBase,
           {
-            ...event('e5', 'content.text-delta', {
-              threadId: id,
-              turnId: 'turn-fresh',
-              itemId: 'answer',
-              delta: 'C',
-            }).event,
-          } as Parameters<typeof recordSequencedLiveEvent>[1],
-          5,
-        ),
-      );
-      expect(
-        view.result.current.messages.find((row) => row.role === 'assistant')
-          ?.content,
-      ).toBe('ABC');
+            eventId: `e${position}`,
+            provider: 'codex',
+            createdAt: '2026-09-24T00:00:01.000Z',
+            method: 'content.text-delta',
+            threadId: id,
+            turnId: 'turn-fresh',
+            itemId: 'answer',
+            delta,
+          },
+          undefined,
+          undefined,
+          position,
+        );
+      try {
+        act(() => {
+          deviceSettingsStore.set('featureSettings', {
+            ...settings,
+            bufferedDelivery: true,
+          });
+          deliver(5, 'C');
+          deliver(6, 'D');
+        });
+        expect(
+          view.result.current.events
+            .slice(-2)
+            .map(({ event }) => event.eventId),
+        ).toEqual(['e5', 'e6']);
+        expect(
+          view.result.current.messages.find((row) => row.role === 'assistant')
+            ?.content,
+        ).toBe('AB');
+        act(() => settleSemanticDeliveryBuffer(apiBase, false));
+        await waitFor(() =>
+          expect(
+            view.result.current.messages.find((row) => row.role === 'assistant')
+              ?.content,
+          ).toBe('ABCD'),
+        );
+        act(() => {
+          deliver(7, 'discard');
+          settleSemanticDeliveryBuffer(apiBase, true);
+        });
+        expect(
+          view.result.current.messages.find((row) => row.role === 'assistant')
+            ?.content,
+        ).toBe('ABCD');
+      } finally {
+        act(() => deviceSettingsStore.set('featureSettings', settings));
+      }
       act(() => clearSequencedLiveEvents(apiBase));
       expect(
         view.result.current.messages.find((row) => row.role === 'assistant')

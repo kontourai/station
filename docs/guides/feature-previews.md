@@ -120,15 +120,9 @@ Omit `defaultEnabled` (the registry defaults to off), or set it to `false`.
 Do not make binding conditional on the enabled choice: the operator must be
 able to discover an offered preview before enabling it.
 
-Built-in UI-only previews such as `task-review` are registered as UI
-consumers in the registry and read through `useSurfaceVisibilityFlags`.
-`task-collaboration` has both a UI consumer and a server one. It shows members
-in the Task workspace and adds an audience review before sharing a private
-Task. The host rechecks a submitted review before publishing. The server reads
-it before a new Agent maintainer, suspension or saved team, and never to lift
-a suspension, so turning it off cannot strand a held Agent.
-Room admission and server routes retain their independent authority checks.
-Toggling the preview leaves membership and existing Task shares unchanged.
+Built-in UI-only previews are registered as UI
+consumers in the registry and read through `useSurfaceVisibilityFlags`. Server
+routes keep their own authority checks whatever the choice.
 
 ```ts
 const preview = featurePreviews.bind({
@@ -156,12 +150,13 @@ serialized definition, so property order also matters. Reuse the one selector
 instead of duplicating definitions. Do not rename an ID to change its label:
 the ID owns the persisted operator choice.
 
-The existing composition example is
-[`bindFleetConsumerProbesPreview` and `fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts).
-Its disabled branch skips optional probe work and continues ordinary routing.
+[`fleetProbes`](../../src-server/runtime/bootstrap/station-runtime.ts) shows
+the consuming shape: fleet probes were a composition-bound preview until
+2026-12-21, when they became the `fleetConsumerProbes` setting. Its off branch
+skips optional probe work and continues ordinary routing.
 
-A preview with no server branch, whose only consumer is the UI
-(`send-and-start-another`), is offered by the
+A preview with no server branch, whose only consumer is the UI, is offered
+by the
 [registry's](../../src-server/services/feature-previews/feature-preview-registry.ts)
 own constructor through `rememberConsumer`, not a composition bind. The UI reads
 its choice from the catalog at each entry point; any server operation it uses
@@ -190,10 +185,10 @@ bypass the UI. Complete the applicable items before shipping:
   operator audit, disable, revoke, cancellation, unknown-effect resolution and
   archival routes available after it is turned off. They must retain current
   operator authority and cannot start a provider, create a new grant or enable
-  configuration. The [isolated repair preview](agent-efficiency.md#run-an-isolated-github-repair)
-  uses this exception so disabling work does not make its unknown effects
-  impossible to inspect or settle. New setup/enable writes still select the
-  preview inside the mutation lock.
+  configuration. [Isolated repairs](agent-efficiency.md#run-an-isolated-github-repair)
+  kept this exception when the preview became a setting. The operator can
+  inspect or settle unknown effects after disabling repairs. Setup and
+  enable writes still check the setting inside the mutation lock.
 - **Station Control MCP tools:** gate tool advertisement/registration where
   appropriate and select again in the handler. A cached tool list or direct
   call must not bypass the switch. Return a tool error (`isError: true` at the
@@ -227,13 +222,12 @@ work omitted. Document and test that fallback explicitly. A direct request
 for the preview-only capability receives a refusal rather than empty success.
 
 For example, [Shared Task presence](../reference/api.md#shared-task-presence)
-adds optional hints to an existing history stream. Guests choose whether
-to show a label and, separately, whether to share typing while replying.
-Clients without typing support still receive the original roster. With the
-preview off, ordinary Brief and Chat updates continue without a roster,
-typing indicator or renewal timer.
-A direct GET or POST to the presence route returns the disabled response.
-The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+adds optional hints to an existing history stream. Before it graduated on
+2026-12-21, ordinary Brief and Chat updates continued without a roster,
+typing indicator or renewal timer while its preview was off, and a direct
+GET or POST to the presence route returned the disabled response. Where
+presence is not served, the route still refuses and the history stream is
+unchanged. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
 check both paths and the removal of a queued hint after access changes.
 
 ### Disabled HTTP refusal
@@ -378,8 +372,20 @@ setting once at startup and mark the old entry with `migratedTo: <setting>`,
 so clearing the setting later does not restore the old choice. Keep the
 entry's `enabled` value for older builds that read the same home.
 [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)
-does this for Server log approvals in chat, which became **Log requests in
-chat** on December 18, 2026.
+owns this: add the preview, its setting and any previews it absorbs to
+`RETIRED_PREVIEW_SETTINGS`, and the one startup lift carries a saved "on"
+into the unset key (a saved "off" for a default-on setting). It never
+replaces an operator's own value, and an entry that fails is logged while the
+rest run. Consumers read the setting through `booleanSettingSwitch`, whose
+generation advances with each change, and a route answers its
+`settingDisabledRefusal` while it is off. **Log requests in chat** was the
+first such setting, on December 18, 2026; the December 21 retirement added
+the rest.
+
+A graduation must not quietly turn back on background work or data sharing
+that a saved "off" was holding back. Settle that choice once with
+`settleRetiredPreviewChoice` before the work can start: Wi-Fi connections,
+Installation analytics, Provider failover and Plugin updates do.
 
 ## Promote or remove
 
@@ -390,8 +396,13 @@ it hardened. Promotion makes the feature ordinary supported behavior: remove
 the bind, selector plumbing, disabled branches, preview-only registrations and
 `previewFlag`; retain ordinary access checks. Move the usage and cost guidance
 into its canonical user guide and remove the offered-preview row. Delete its
-lifecycle record. Revisit tests for the supported behavior and run the sync
-check and documentation review.
+lifecycle record and add its id to
+[`config/retired-feature-previews.json`](../../config/retired-feature-previews.json)
+(with its registry `selector`, if it had one) in the same change. Revisit tests
+for the supported behavior and run the sync check and documentation review.
+
+Then follow [Retired previews](#retired-previews): the check fails while
+source still reads the id.
 
 Check both upgrade directions. An older client may still require an enabled
 catalog entry to open the feature. If so, return a read-only entry with
@@ -427,3 +438,36 @@ lifecycle record, and
 updates incoming docs links. Explain handling of persisted feature data and
 queued work. Removing the binding hides the preview even if an old saved
 choice remains; do not reuse its ID for a different capability.
+
+## Retired previews
+
+A retired preview's id is listed in
+[`config/retired-feature-previews.json`](../../config/retired-feature-previews.json)
+and nothing reads it. Read what replaced it:
+
+| It became | Read instead |
+| --- | --- |
+| A setting | The setting: `booleanSettingSwitch(config, '<key>')` on the server, with the key from `RETIRED_PREVIEW_SETTINGS` in [`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts). A route answers `settingDisabledRefusal` (`setting_disabled`) while it is off. |
+| Served only by some hosts | A capability flag in [`station-capability-flags.ts`](../../src-server/capabilities/station-capability-flags.ts), which clients check with `hasCapability` ([server scope](../../src-server/AGENTS.md)). For an entry the catalog lists only where it is served, such as the personal-host Browser and Device entries, use [`servedOn(previews, id)`](../../src-ui/src/hooks/useSurfaceVisibilityFlags.ts): the entry must be listed and on. A missing entry means not served. |
+| On everywhere | Nothing. Delete the check and keep the feature on (owner rule 15). |
+
+No helper reads a missing entry as on: a feature on everywhere needs no read
+at all. New code never reads a preview id for something that is a setting or
+a capability. Catalog entries that follow a setting or that only some hosts
+serve stay for released clients, and their existing `servedOn` reads stay.
+New code checks the setting or a capability flag instead of adding a reader.
+
+`npm run docs:feature-previews:check` fails while source still reads a
+retired preview, and each failure names the replacement:
+
+- a `featurePreviews.<selector>` access;
+- a `setEnabled` or `bind` of its id. A test may expect the refusal
+  (`expect(…).rejects`), or bind and set the id on its own registry to save
+  an older build's choice;
+- a read of an id no catalog entry still lists, which silently reads as off;
+- a catalog entry that lists a retired preview as on everywhere.
+
+It follows literals and exported string constants, and ignores the same words
+used as an agent slug or pane id. A catalog id it cannot resolve fails.
+Only the catalog, the retired-choice lift and the tests that save an older
+build's choices may name retired ids freely.

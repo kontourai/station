@@ -16,7 +16,14 @@ import {
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { Input } from '@kontourai/ui/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -135,6 +142,8 @@ function QueueCard({
   const [value, setValue] = useState('');
   const card = useRef<HTMLLIElement>(null);
   const decided = item.status === 'decided';
+  const retentionId = useId();
+  const rejectLabel = item.current ? 'Keep current' : 'Don’t save';
   const warn = item.reasons.some(
     (reason) =>
       reason.rule === 'visibility-widening' ||
@@ -202,6 +211,12 @@ function QueueCard({
         </div>
       )}
       {open && !decided && (
+        <p id={retentionId} className="memory-review__note">
+          If you choose “{rejectLabel}”, Station keeps the text in Decided. To
+          remove it, choose Delete.
+        </p>
+      )}
+      {open && !decided && (
         <ActionRow
           className="memory-review__choices"
           label="Decide"
@@ -216,8 +231,12 @@ function QueueCard({
             </Button>
           }
           secondary={
-            <Button disabled={busy} onClick={() => onDecide('reject')}>
-              {item.current ? 'Keep current' : 'Don’t save'}
+            <Button
+              disabled={busy}
+              aria-describedby={retentionId}
+              onClick={() => onDecide('reject')}
+            >
+              {rejectLabel}
             </Button>
           }
           overflow={[
@@ -414,12 +433,17 @@ function MemoryReviewPanel({
       onError: onFailure,
       onSuccess: (result) => {
         // "Not sure" already shows its own badge, so it needs no message.
-        const message = result.promoted
-          ? 'Saved.'
-          : result.reviewerKind === 'agent'
-            ? 'Saved as a note. Decide this directly on your Station to change your memory.'
-            : null;
-        if (message) announce(message);
+        if (result.reviewerKind === 'agent') {
+          announce(
+            'Saved as a note. Decide this directly on your Station to change your memory.',
+          );
+        } else if (result.promoted) {
+          announce(
+            result.outcome === 'reject'
+              ? 'Not remembered. You can delete the text in Decided.'
+              : 'Saved.',
+          );
+        }
         // The decided card leaves the list, and its buttons with it.
         section.current?.focus();
       },

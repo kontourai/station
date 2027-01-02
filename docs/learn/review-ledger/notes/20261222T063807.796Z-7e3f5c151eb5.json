@@ -1,0 +1,41 @@
+{
+  "revision": "7ac2e19cb71031ade89acf1beac8efeecb3b4586",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Only the Side chat entry changed: it drops the default-off preview clause. Documents citing the glossary for other terms are unaffected; checked that none relies on side chats being a preview.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Only the Side chat entry changed: it drops the default-off preview clause. Documents citing the glossary for other terms are unaffected; checked that none relies on side chats being a preview.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Only the Side chat entry changed: it drops the default-off preview clause. Documents citing the glossary for other terms are unaffected; checked that none relies on side chats being a preview.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Only the Side chat entry changed: it drops the default-off preview clause. Documents citing the glossary for other terms are unaffected; checked that none relies on side chats being a preview.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/README.md","note":"Only the paired Station chats paragraph changed: chats are personal-only and graduated, with a catalog entry listed only where served. Documents citing this design for the connection model are unaffected.","inputs":["docs/design/station-connection.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only the side chat paragraph changed: recording a side chat no longer needs a preview, and read_conversation still names the parent without the marker. Citing documents do not rely on the removed preview wording.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the side chat paragraph changed: recording a side chat no longer needs a preview, and read_conversation still names the parent without the marker. Citing documents do not rely on the removed preview wording.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/automations.md","note":"Only the toast plan sentence changed: it applies without the Notification inbox preview. Citing documents are unaffected.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only the side chat marker passage changed: no gateSideChatMarker, the version source still asks for no side chats. Citing documents do not rely on the removed gate.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Changed only the side chat marker admission, the peer tunnel's personal-host sentence and the handoff admission's hosted 404. Citing documents do not rely on the removed preview wording.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Changed only the side chat marker admission, the peer tunnel's personal-host sentence and the handoff admission's hosted 404. Citing documents do not rely on the removed preview wording.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Changed only the side chat marker admission, the peer tunnel's personal-host sentence and the handoff admission's hosted 404. Citing documents do not rely on the removed preview wording.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Removed four Feature preview rows (settings-overview, notification-inbox, paired-station-chats, side-chats), the Paired Station chats paragraph and the overview-preview wording. Citing documents do not rely on those rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Removed four Feature preview rows (settings-overview, notification-inbox, paired-station-chats, side-chats), the Paired Station chats paragraph and the overview-preview wording. Citing documents do not rely on those rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Removed four Feature preview rows (settings-overview, notification-inbox, paired-station-chats, side-chats), the Paired Station chats paragraph and the overview-preview wording. Citing documents do not rely on those rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Only the Expressive alert feedback sentence changed: it no longer needs a preview. Citing documents are unaffected.","inputs":["docs/guides/theming.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Changed only the side chat relation and marker paragraph and the paired-Station sentence; no SDK export or signature changed. Citing documents are unaffected.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Changed only the side chat relation and marker paragraph and the paired-Station sentence; no SDK export or signature changed. Citing documents are unaffected.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

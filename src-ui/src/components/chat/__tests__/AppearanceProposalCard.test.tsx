@@ -165,7 +165,7 @@ beforeEach(() => {
         reads.push(url);
         return response(
           url.endsWith('/feature-previews')
-            ? [{ id: 'appearance-studio', enabled: true }]
+            ? []
             : structuredClone(documentState),
         );
       }

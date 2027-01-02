@@ -1,0 +1,7 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the GitHub automation entries against the merged code: webhooks need observations; Tasks lets rules start Tasks or write in a chat and agents wait for pull requests and runs; a watch also needs observations; a rule's message waits until the person is done in that chat; a single watch can't be seen or stopped yet. Both off by default.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

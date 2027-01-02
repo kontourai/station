@@ -88,18 +88,16 @@ export function createUsageTelemetryDisclosureRoutes(
         503,
       );
     const analytics = service.installationAnalytics;
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req
+      .json<Record<string, unknown> | null>()
+      .catch(() => null);
     const status = analytics?.status();
     if (!analytics || (!status?.enrolled && !status?.available))
       return c.json(
         {
           success: false,
           error:
-            'Enable Installation analytics in Settings → Advanced → Feature previews and choose the daily report.',
-          code: 'feature_preview_disabled',
-          previewId: 'installation-analytics',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+            'Installation analytics needs a supported official build and confirmed anonymous usage counts.',
         },
         404,
       );

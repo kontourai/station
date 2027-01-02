@@ -33,7 +33,7 @@ export function clearSequencedLiveEvents(apiBase: string): void {
   partition.events = EMPTY;
   partition.truncatedThrough = 0;
   partition.liveFloor = 0;
-  for (const listener of partition.listeners) listener();
+  notifyTranscriptReaders(apiBase);
 }
 
 export function readSequencedLiveTruncation(apiBase: string): number {
@@ -63,6 +63,21 @@ export function raiseSequencedLiveFloor(
   const partition = partitionFor(apiBase);
   if (sequence <= partition.liveFloor) return;
   partition.liveFloor = sequence;
+  notifyTranscriptReaders(apiBase);
+}
+
+export function notifyTranscriptReaders(
+  apiBase: string,
+  discarded?: ReadonlySet<string>,
+): void {
+  const partition = partitions.get(apiBase);
+  if (!partition) return;
+  // A parked stream can retain frames after losing authority. Dropping a
+  // batch must not reveal it through the transcript when the buffer empties.
+  if (discarded?.size)
+    partition.events = partition.events.filter(
+      ({ event }) => !discarded.has(event.eventId),
+    );
   for (const listener of partition.listeners) listener();
 }
 
@@ -116,5 +131,5 @@ export function recordSequencedLiveEvent(
   } else {
     partition.events = ordered;
   }
-  for (const listener of partition.listeners) listener();
+  notifyTranscriptReaders(apiBase);
 }

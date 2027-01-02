@@ -11,10 +11,10 @@ Limits, storage, routes and evidence live in the
 
 Walkthroughs is a Feature Preview, off by default. The operator turns on
 **Walkthroughs** in **Settings → Advanced → Feature previews**. It applies to
-everyone on this Station. While it is off, imports and reads are refused.
-Imports transcribe narration without the separate **Local speech** preview,
-which controls only dictation. Neither preview downloads media tools without
-your explicit consent.
+everyone on this Station, and only a personal Station offers it. While it is
+off, imports, reads and Task clips are refused. Imports transcribe narration
+with the same recognizer as dictation, which needs no preview. Station never
+downloads media tools without your explicit consent.
 
 ## Import and read
 
@@ -46,13 +46,12 @@ import list.
 
 - **Browser:** choose **Capture → Record**, then **Add to Task clips**. See
   [Record a Task walkthrough](browser-workspace.md#record-a-task-walkthrough).
-- **Device:** choose **Capture → Record to Task** with the **Device developer loop** preview
-  on. See [Device recording](mobile-device-workspace.md#capture-a-device-screen-to-a-task).
+- **Device:** choose **Capture → Record to Task**. See [Device recording](mobile-device-workspace.md#capture-a-device-screen-to-a-task).
 - **Agents:** a Task-bound Session can call `browser_record_to_task` or
   `device_record_to_task`.
 
 Commit your Task workspace first. Clips need FFmpeg and last at most 30
-seconds. With **Task review** on, open them from **Task → Review → Screens**.
+seconds. Open them from **Task → Review → Screens**.
 See [Task clip details](../reference/browser-and-devices.md#record-a-task-clip).
 
 ## Limits and storage

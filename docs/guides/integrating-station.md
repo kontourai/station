@@ -82,7 +82,7 @@ out of scope.
 
 ### Review and confirm one reply
 
-1. Enable **Plugin operational contributions**, install a version 1
+1. Install a version 1
    [channel declaration](plugins.md#operational-source-declarations) and
    grant `chat.channels.register` for the reviewed package digest. Supply a
    [host adapter](../../src-server/services/chat-apps/chat-channel-adapter-registry.ts)

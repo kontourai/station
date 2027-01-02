@@ -148,7 +148,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
       isLoading: noticesLoading,
     }),
     useFeaturePreviewsQuery: () => ({
-      data: [{ id: 'attention-snooze', enabled: true }],
+      data: [],
     }),
     useSchedulerJobs: () => ({
       data: jobs,

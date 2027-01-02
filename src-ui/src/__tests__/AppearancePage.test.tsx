@@ -35,7 +35,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 vi.mock('../hooks/useAppearanceStudioEnabled', () => ({
   useAppearancePreviews: () => ({
     studioEnabled: false,
-    notificationInboxEnabled: true,
   }),
 }));
 

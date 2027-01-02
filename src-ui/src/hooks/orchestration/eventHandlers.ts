@@ -42,6 +42,10 @@ import {
 } from './queueDrain';
 import { recordReplayRuntime } from './replay/capture-tap';
 import { isReplayThread } from './replay/replay-registry';
+import {
+  createDeviceSemanticDeliveryBuffer,
+  deviceBuffer,
+} from './semanticDeliveryBuffer';
 import { recordSequencedLiveEvent } from './sequencedLiveEvents';
 import {
   handleApprovalModeSetEvent,
@@ -72,43 +76,13 @@ import {
 import type { OrchestrationEvent } from './types';
 import { handleTokenUsageUpdatedEvent } from './usageHandlers';
 
-let semanticDelivery:
-  | import('./semanticDeliveryBuffer').SemanticDeliveryBuffer
-  | undefined;
-let semanticDeliveryLoading = false;
-function bufferedDeliveryEnabled() {
-  return deviceSettingsStore.get('featureSettings').bufferedDelivery;
-}
-
-function loadSemanticDelivery(): void {
-  if (!bufferedDeliveryEnabled() || semanticDelivery || semanticDeliveryLoading)
-    return;
-  semanticDeliveryLoading = true;
-  void import('./semanticDeliveryBuffer').then(
-    ({ createDeviceSemanticDeliveryBuffer }) => {
-      semanticDeliveryLoading = false;
-      if (!bufferedDeliveryEnabled() || semanticDelivery) return;
-      semanticDelivery = createDeviceSemanticDeliveryBuffer(
-        (apiBase, event, provenance, station) =>
-          dispatchProjectedOrchestrationEvent(
-            apiBase,
-            event,
-            provenance,
-            station,
-          ),
-      );
-    },
-    () => (semanticDeliveryLoading = false),
-  );
-}
-
 /** Flush device-local presentation state before a stream replacement/stop. */
 export function settleSemanticDeliveryBuffer(
   apiBase: string,
   terminal?: boolean,
 ): void {
-  if (terminal === undefined) semanticDelivery?.flushApiBase(apiBase);
-  else semanticDelivery?.interruptApiBase(apiBase, terminal);
+  if (terminal === undefined) deviceBuffer?.flushApiBase(apiBase);
+  else deviceBuffer?.interruptApiBase(apiBase, terminal);
 }
 
 export function handleOrchestrationEvent(
@@ -213,10 +187,13 @@ export function handleOrchestrationEvent(
     return;
   }
   drainUnroutedConversationTurnEnd(apiBase, event, conversation, station);
-  if (bufferedDeliveryEnabled()) {
-    if (semanticDelivery)
-      return semanticDelivery.offer(event, apiBase, provenance, station);
-    loadSemanticDelivery();
+  if (deviceSettingsStore.get('featureSettings').bufferedDelivery) {
+    // A delta can be the first event after enabling buffering. Install the
+    // buffer synchronously so even that delta waits for its action boundary.
+    const buffer =
+      deviceBuffer ??
+      createDeviceSemanticDeliveryBuffer(dispatchProjectedOrchestrationEvent);
+    return buffer.offer(event, apiBase, provenance, station);
   }
   dispatchProjectedOrchestrationEvent(apiBase, event, provenance, station);
 }
