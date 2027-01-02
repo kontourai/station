@@ -109,7 +109,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: node .main/scripts/browser-specs-by-hand.mjs wait --minutes=5
       - uses: kontourai/station/.github/actions/setup-verified-pnpm@382b4af65e5f8bc5e3d62bd64ef1eba8653af50f
-      - run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      # Lab builds omit HOME. Only the Linux container has mounted checkouts.
+      - name: Trust both checkouts inside the container
+        if: runner.os == 'Linux'
+        run: |
+          git config --system --add safe.directory "$GITHUB_WORKSPACE"
+          git config --system --add safe.directory "$GITHUB_WORKSPACE/.main"
       - if: runner.os == 'Linux'
         run: bash .main/scripts/install-ci-ubuntu-packages.sh build-essential python3
       - run: npm run dependencies:ci
