@@ -1,0 +1,9 @@
+{
+  "revision": "90948725551a1e91db27646bf6180fc52b72d102",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the guard after switching to the typed menu. Only the device-language resolver still calls it. The saved values, supported languages, region selection and fallback to English have not changed.","inputs":["src-ui/src/i18n/language.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked the guard after switching to the typed menu. Only the device-language resolver still calls it. The saved values, supported languages, region selection and fallback to English have not changed.","inputs":["src-ui/src/i18n/language.ts"]}
+  ]
+}
