@@ -146,7 +146,7 @@ export class FeaturePreviewRegistry {
       id: 'apps-library',
       label: 'Apps library',
       description:
-        'Browse, search and personalize your Boards in an app launcher.',
+        'Find your saved views and apps, edit details and inspect saved content.',
     });
     // UI-only: Task Details shows the capability and evidence path while
     // this reads on. It stays a preview; Release 05's "Was it checked?" on

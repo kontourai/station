@@ -376,6 +376,7 @@ import {
   buildRuntimeAgentInstance,
   prepareRuntimeAgentInstance,
   type RuntimeAgentPreparationState,
+  registerGlobalTools,
 } from '../agents/runtime-agent-builder.js';
 import {
   reloadRuntimeAgents,
@@ -5027,7 +5028,7 @@ export class StationRuntime {
             count === 0 ? '0' : count === 1 ? '1' : count <= 3 ? '2-3' : '4+';
           const profile = new DistributionProfileService(
             homeDir,
-            undefined,
+            snapshot.config.distributionProfile,
             this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
           );
           const home = deriveWorkspaceHomeRoleStatus({
@@ -5383,13 +5384,8 @@ export class StationRuntime {
         .filter(([slug]) => slug !== 'default')
         .map(([, tools]) => tools),
     ];
-    for (const tools of ordered) {
-      for (const tool of tools) {
-        if (!this.globalToolRegistry.has(tool.name)) {
-          this.globalToolRegistry.set(tool.name, tool);
-        }
-      }
-    }
+    for (const tools of ordered)
+      registerGlobalTools(this.globalToolRegistry, tools);
   }
 
   private async bootstrapVoiceAgent(): Promise<void> {

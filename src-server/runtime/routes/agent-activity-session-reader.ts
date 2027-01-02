@@ -65,11 +65,9 @@ export interface AgentActivitySessionReaderDeps {
    * Whether this reader has put off the session's chat. `since` is when it
    * came to need them, absent while it asks nothing.
    */
-  isSnoozed?(
+  snoozesForRead?(
     authority: SessionReadAuthority,
-    sessionId: string,
-    since: string | undefined,
-  ): boolean;
+  ): (sessionId: string, since: string | undefined) => boolean;
 }
 
 export function createAgentActivitySessionReader(
@@ -101,13 +99,14 @@ export function createAgentActivitySessionReader(
         });
         // A chat this person has snoozed is off the card until its time, or
         // until it newly needs them.
+        const isSnoozed = deps.snoozesForRead?.(authority);
         const sessions = readable.filter((session) => {
           const { state } = sessionAttentionDisposition(session);
           const since =
             state === 'awaiting' || state === 'failed'
               ? (session.lifecycleChangedAt ?? session.updatedAt)
               : undefined;
-          return deps.isSnoozed?.(authority, session.threadId, since) !== true;
+          return isSnoozed?.(session.threadId, since) !== true;
         });
         const projects = deps.projectNames();
         const finish: AgentActivityFinishFacts | undefined =

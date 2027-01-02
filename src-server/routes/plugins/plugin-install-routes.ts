@@ -7,6 +7,7 @@ import type {
 } from '@kontourai/station-contracts/plugin';
 import { isCanonicalPluginId } from '@kontourai/station-contracts/plugin';
 import type { ServerEventName } from '@kontourai/station-contracts/runtime-events';
+import { inspectPluginReview } from '@kontourai/station-shared/agent-plugin-review';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { hasPluginAgentEngineOverride } from '../../domain/plugin-agent-operator-overrides.js';
@@ -54,6 +55,7 @@ import {
   capturePluginRegistryAcquisition,
   installPluginFromSource,
   type PluginInstallTransactionDeps,
+  PluginReviewBusyError,
   pluginRemovalRevision,
   previewInstalledPluginRecovery,
   readPluginAgentDeclaredExecution,
@@ -138,6 +140,7 @@ export interface PluginAgentEngineChoiceDeps {
 }
 
 interface PluginInstallRouteDeps {
+  hasActiveTurns?: () => boolean;
   browserRecovery?: PluginBrowserRecovery;
   agentEngineChoice?: PluginAgentEngineChoiceDeps;
   installationHost?: PluginInstallationHost;
@@ -621,6 +624,7 @@ export function registerPluginInstallRoutes(
   });
 
   const recoveryDependencies: PluginInstallTransactionDeps = {
+    hasActiveTurns: deps.hasActiveTurns,
     agentsDir,
     pluginsDir,
     projectHomeDir,
@@ -841,6 +845,22 @@ export function registerPluginInstallRoutes(
             },
             400,
           );
+        }
+        if (read.reviewDeclared) {
+          try {
+            inspectPluginReview(tempDir);
+          } catch {
+            return c.json(
+              {
+                valid: false,
+                error:
+                  'Invalid no-code review. Check the selected Skills and remove undeclared files, code or permissions.',
+                components: [],
+                conflicts: [],
+              },
+              400,
+            );
+          }
         }
         const { manifest, format } = read;
         // Preview refuses exactly what install refuses, through the SAME scan
@@ -1135,6 +1155,9 @@ export function registerPluginInstallRoutes(
           manifest,
           hasBundle: existsSync(join(tempDir, 'dist', 'bundle.js')),
           installationRevision,
+          // Older hosts can treat the same files as inherited Skills. A review
+          // restore must positively identify a reader that keeps them dormant.
+          inertReviewId: read.stationExtension?.reviewId,
           registryTrustRevision,
           registryTrust: pluginRegistryTrust({
             state: 'observed',
@@ -1300,6 +1323,7 @@ export function registerPluginInstallRoutes(
               packageMcpJournal: deps.packageMcpJournal,
               installationHost: deps.installationHost,
               ...(deps.installTrust ? { installTrust: deps.installTrust } : {}),
+              hasActiveTurns: deps.hasActiveTurns,
               beginConfigurationMutation: beginMutation,
               buildPlugin: (pluginDir, name, manifest) =>
                 buildPlugin(pluginDir, name, logger, manifest),
@@ -1381,6 +1405,8 @@ export function registerPluginInstallRoutes(
         const { status, message, ...fields } = trustRefusal;
         return c.json({ success: false, ...fields, error: message }, status);
       }
+      if (error instanceof PluginReviewBusyError)
+        return c.json({ success: false, error: errorMessage(error) }, 409);
       if (error instanceof PluginInstallationPending)
         return c.json(
           {

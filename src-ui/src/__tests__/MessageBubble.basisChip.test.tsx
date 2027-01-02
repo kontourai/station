@@ -296,15 +296,19 @@ describe('MessageBubble answer Basis chip', () => {
 
   it('names each chip for its own answer, and each opens its own turn', async () => {
     renderTranscript([
-      answer('turn-a', { content: 'First answer about deploys.' }),
-      answer('turn-b', { content: 'Second answer about tests.' }),
+      answer('turn-a', {
+        content: `\uFEFFFirst${'\u2003'.repeat(500)}${'a'.repeat(42)}\n\t`,
+      }),
+      answer('turn-b', {
+        content: `Second\n\t${'b'.repeat(39)}\u00a0${'x'.repeat(50_000)}`,
+      }),
     ]);
 
     const first = await screen.findByRole('button', {
-      name: 'Basis for the answer “First answer about deploys.”',
+      name: `Basis for the answer “First ${'a'.repeat(42)}”`,
     });
     const second = screen.getByRole('button', {
-      name: 'Basis for the answer “Second answer about tests.”',
+      name: `Basis for the answer “Second ${'b'.repeat(39)}…”`,
     });
     expect(first.textContent).toBe('Basis');
     fireEvent.click(second);
@@ -572,14 +576,14 @@ describe('answerBasisLabels', () => {
       answer: 'the answer “Short answer.”',
     });
     expect(
-      answerBasisLabels('', Date.parse('2026-08-01T00:00:00Z')).answer,
+      answerBasisLabels('\t\u2028 ', Date.parse('2026-08-01T00:00:00Z')).answer,
     ).toMatch(/^the answer at \S/);
     expect(answerBasisLabels('', Number.NaN)).toEqual({
       answer: 'this answer',
     });
-    const long = answerBasisLabels('word '.repeat(40), Number.NaN).answer;
-    expect(long.startsWith('the answer “word word')).toBe(true);
-    expect(long.endsWith('…”')).toBe(true);
-    expect(long.length).toBeLessThan(70);
+    const prefix = 'a'.repeat(46);
+    expect(answerBasisLabels(`${prefix}😀!`, Number.NaN).answer).toBe(
+      `the answer “${prefix}\uD83D…”`,
+    );
   });
 });

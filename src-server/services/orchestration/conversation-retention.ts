@@ -137,14 +137,17 @@ export class ConversationRetention {
     return this.markerStatement.get(threadId) as Marker | undefined;
   }
 
-  read<T>(threadId: string, query: (db: SqliteDatabase) => T): T {
+  read<T>(
+    threadId: string,
+    query: (db: SqliteDatabase, archived: boolean) => T,
+  ): T {
     for (let attempt = 0; attempt < 3; attempt++) {
       const marker = this.marker(threadId);
       const cold = marker
         ? new DatabaseSync(this.archivePath, { readOnly: true, timeout: 0 })
         : undefined;
       try {
-        const result = query(cold ?? this.hot);
+        const result = query(cold ?? this.hot, cold !== undefined);
         if (marker?.archived_at === this.marker(threadId)?.archived_at)
           return result;
       } finally {

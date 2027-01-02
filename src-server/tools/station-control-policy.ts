@@ -512,18 +512,6 @@ export const STATION_CONTROL_TOOL_POLICY = {
     personOnly: 'never',
     routes: [post('/api/board/move')],
   },
-  list_personal_boards: { ...SELF_READ, routes: [get('/api/me/layouts')] },
-  get_personal_board: {
-    ...SELF_READ,
-    routes: [get('/api/me/boards/:layoutSlug')],
-  },
-  propose_personal_board: {
-    assurance: 'any',
-    role: 'self',
-    toolClass: 'mutating',
-    personOnly: 'never',
-    routes: [post('/api/me/boards/:layoutSlug/proposal')],
-  },
   board_read: {
     ...SELF_READ,
     routes: [get('/api/board')],
@@ -2417,9 +2405,6 @@ export const RESTRICTED_NETWORK_STATION_CONTROL_TOOLS: ReadonlySet<string> =
     'board_pin',
     'board_unpin',
     'board_move',
-    'list_personal_boards',
-    'get_personal_board',
-    'propose_personal_board',
     'board_read',
     'get_appearance',
     'propose_appearance',

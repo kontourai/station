@@ -2700,6 +2700,10 @@ export interface ConversationReadStateUnavailable {
  */
 export interface ConversationListItem {
   id: string;
+  /** The current execution was read from Station's retention archive. */
+  archived?: boolean;
+  /** The current execution carries Station delegation provenance. */
+  delegated?: boolean;
   pullRequests?: ConversationPullRequestLinkObservation[];
   observedWorkspace?: ObservedSessionWorkspace;
   source: 'runtime' | 'store';

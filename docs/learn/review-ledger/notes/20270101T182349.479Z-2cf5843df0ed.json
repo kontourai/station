@@ -1,0 +1,7 @@
+{
+  "revision": "94cc1ef25b08a7b93a97e10fd68451b1f81b1a42",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced TaskReviewTab through ReviewDocumentView to ReviewItemList. The outline indexes normalized lines once for open block comments. Summary anchors, quote relocation, revision identity, rail counts and access checks are unchanged. ReviewComponents and TaskReviewTab passed 79 focused tests, including heading boundaries and missing quote locations. This UI check does not verify shared publication or server authorization.","inputs":["src-ui/src/views/task-workspace/review/ReviewDocumentView.tsx"]}
+  ]
+}

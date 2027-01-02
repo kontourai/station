@@ -2,20 +2,22 @@
 
 [Issue #6294](https://github.com/kontourai/station/issues/6294) tracks decisions.
 Use the [current records](../../config/feature-previews/) for deadlines and
-promotion criteria; the December 21 retirement below removed most of them; 14 stay previews. A build can offer fewer previews. Device experiments and
-the desktop installer have separate controls.
+promotion criteria. Fifteen previews remain. A build can offer fewer.
+Device experiments and the desktop installer have separate controls.
 
 ## December 21 retirement
 
-On December 21, 2026 the owner retired every Feature Preview but **Chat
-workspace**; later decisions, noted below as Postponed, kept 13 more as
-previews. Seven lanes removed 115 switches, their lifecycle records and
-their settings rows. Previews whose behavior can spend credits, share data,
-widen access or start work by itself became Station settings, off by default
-and carried over once from a saved "on". The rest graduated into ordinary
-behavior. Clients released before the retirement still find each graduated
-id listed as on, as a read-only `graduated` catalog entry where its host
-serves it. Where graduating would quietly turn back on background work or
+On December 21, 2026 the owner chose to keep **Chat workspace** and retire
+the other previews. Later decisions kept 14 more switches. Of the original
+129, this change retires 114. Of those, 86 become ordinary behavior and
+28 move to settings, including the existing Wi-Fi listener setting.
+
+The new settings start off by default. They cover work that can spend credits,
+share data, widen access or run unattended. Startup carries each saved choice
+over once. Current clients no longer check a preview for a feature that is
+available everywhere. Older clients may hide that feature until updated.
+Host-specific capabilities and settings can still appear as read-only
+`graduated` entries. Where graduating would quietly turn back on background work or
 data sharing that a saved "off" held back, startup keeps it off once
 ([`retired-preview-choices.ts`](../../src-server/services/feature-previews/retired-preview-choices.ts)).
 
@@ -42,17 +44,17 @@ over whatever is useful in it.
 Postponed: Visual assistance and Walkthroughs stay previews; they become one
 feature, "Show it", after the first Stable.
 
-Postponed: Context compaction stays a preview; Station's own automatic
-shortening replaces it (always on, no setting).
+Context compaction stays a preview. Making automatic shortening the default
+still requires a billing policy and a way to honor saved opt-outs.
 
 Postponed: the four Open Factory previews stay previews pending the owner's
 decision on whether they remain in Station's screens.
 
-Postponed: Work map stays a preview until Release 01's All work page.
-`work-follow-up` opened above the Inbox and a Project's "What should we do?"
-box and pushed both down, listed unstarted Tasks as in progress and showed
-short IDs instead of Project names. Release 01's All work page at `/tasks`
-replaces it and retires the preview.
+Work map stays a preview. It includes private follow-ups and inactive review
+drafts under All Tasks. A draft grants no authority and starts no schedule.
+
+Portable setup bundles stays in preview while the CLI review-copy and restore
+flows are validated for private text, inactive imports and explicit overwrites.
 
 New settings: `continueUnattendedAfterRestart`, `coordinatorChat`,
 `projectSchedules`, `githubAutomationObservations`, `githubAutomationTasks`,
@@ -159,7 +161,6 @@ preview" outcomes are superseded.
 | `session-cli-reads` | Session reads from the station CLI | Engines | Graduated. |
 | `session-goals` | Session goals | Engines | Graduated. |
 | `settle-when-done` | Settle when merged | Projects | Folded into `pullRequestAgentFeedback`. A saved "off" holds that setting off. |
-| `setup-bundles` | Portable setup bundles | Engines | Graduated. |
 | `several-model-start` | Start on several models | Projects | Graduated. |
 | `shared-task-agents` | Shared Task agents | Projects | Graduated. |
 | `shared-task-presence` | Shared Task presence | December additions | Graduated. |

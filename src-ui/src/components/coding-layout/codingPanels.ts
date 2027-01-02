@@ -36,7 +36,7 @@ export const CODING_SIDE_DEFAULT_WIDTH = 440;
  * transcript's own floor (`transcriptMeasure.ts`, where its derivation is).
  */
 export const CODING_TRANSCRIPT_MIN_WIDTH = TRANSCRIPT_MIN_WIDTH;
-/** The inbox's own width rule (`ChatDockInboxPanel.css`), for an unmeasured one. */
+/** The inbox's own width rule (the workspace in `index.css`), for an unmeasured one. */
 const CODING_INBOX_WIDTH = { min: 240, fraction: 0.24, max: 360 };
 /** Below Chat's transcript and composer, the lower panel stops here. */
 const CODING_CHAT_MIN_HEIGHT = 240;

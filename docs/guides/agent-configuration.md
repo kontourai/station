@@ -26,6 +26,8 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
+| `skills` | Skill names. An empty list disables the Station catalog and overrides connection defaults. |
+| `skillBindings` | Reviewed source identities and how the list was chosen. See [Skill assignment](#skill-assignment). |
 | Step cap | Top-level `maxSteps` for VoltAgent, 1–100 |
 | `guardrails` | `maxTokens`, `temperature` |
 | `audience` | Who besides the operator may list, read and use the Agent; absent means operator only ([reference](../reference/config.md#audience)) |
@@ -42,6 +44,32 @@ In **Runs on**, select the engine or provider name to inspect its connection.
 For a verified Claude Code or Codex subscription, the weekly balance uses
 the Agent’s selected account or the engine’s active account. Open the
 [subscription](connections.md) to see each reported limit and reset time.
+
+### Skill assignment
+
+In **Customize › Agents › Skills**, select individual skills or choose
+**Inherit current skills** on Station’s engine. Inheritance takes a snapshot
+of the names and sources shown for review. Removing an entry changes that
+snapshot to an individual selection. Adding a package never extends either
+list. A copy keeps the saved sources. Choose **Use no skills** to clear them.
+
+This changes prelaunch behavior. Previously, omitting `skills` on Station’s
+engine exposed every discovered skill. Station now reads an omitted list as
+none there. Old explicit lists without source identities still select by name.
+Review and reattach those entries to bind them to specific sources. On Claude,
+an older omitted field still lets the connection supply its configured
+defaults. New and copied agents start without that fallback. Engines may
+independently provide native capabilities. Global slash commands remain
+available separately on engines that accept them.
+
+Station checks the saved sources at disclosure and activation. Local edits
+in the same directory keep the assignment. A local override takes precedence
+in discovery, so a package assignment becomes unavailable while the override
+is present. A new selection can use that override. Restoring the original
+package and content restores its assignment. Recreating a local directory
+requires a new selection. To switch sources, remove the unavailable row and
+add the intended skill. See [Skills](../user/skills.md) and the
+[SDK contract](../reference/sdk.md#agent-skill-assignment).
 
 ### Choose or repair an engine
 
@@ -261,9 +289,7 @@ Copilot SDK engine receive that small set and no other tool server from
 Station: the tool servers an Agent lists are still not delivered to them. If changing the engine or owning
 Project makes a tool setting unavailable, Save explains what must be reviewed
 before applying the change. The check includes the destination Project's
-inherited tools. For Board authoring, use an authorized chat and review the
-private proposal before applying it in the Board. See
-[Personal Boards](../user/personal-boards.md).
+inherited tools.
 
 That small set is a row in the Agent's **Tools** tab, **Station tools**, beside
 the Agent's other tool servers. Station adds it to every Agent and marks it

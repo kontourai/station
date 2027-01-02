@@ -15,7 +15,7 @@
 | [ProjectTaskRoom](#projecttaskroom) | Present one Task's shared text document, presence, and cursors through the server-owned task room. | `src-server/services/orchestration/project-task-room-runtime.ts` |
 | [BrowserSessionService](#browsersessionservice) | Own browser acquisition, profile-scoped sessions and authorized automation independently of viewers. | `src-server/services/browser/browser-service.ts` |
 | [Shared live surface](#shared-live-surface) | Fan out current frames and arbitrate input through producer-owned authorization and a fenced lease. | `src-server/services/live-surface/registry.ts` |
-| [Personal Board authoring](#personal-board-authoring) | Preview, edit and publish personal dashboards through user and chat authoring. | `src-server/services/layouts/personal-board-authoring.ts` |
+| [Personal layouts](#personal-layouts) | Open private views and installed apps, inspect saved content and manage placement. | `src-server/services/layouts/personal-layout-service.ts` |
 | [Custom appearance](#custom-appearance) | Let a person, or an agent proposing for them, restyle Station with a palette and sandboxed CSS. | `src-server/services/identity/custom-appearance.ts` |
 | [Personal Work Board](#personal-work-board) | Arrange exact work references without copying their owners' state. | `src-server/services/spatial-board/spatial-board-store.ts` |
 | [TerminalView](#terminalview) | Render a terminal session with Station's surface over Ghostty's libghostty-vt WebAssembly. | `packages/sdk/src/terminal-view/TerminalView.tsx` |
@@ -52,7 +52,7 @@ Rules that hold between them:
 - A project owns layouts, knowledge configuration, agent scope, and working directory.
 - A project owns durable Tasks; each Task remains distinct from the Sessions that may execute it.
 - A Task workspace composes references and local inspection without owning Flow, Builder, Knowledge, or Console semantics. It can hold several Panes; it is not itself one Pane.
-- Task experience names retain their intended owners: Station (Direct), Builder Kit (Deliver), Knowledge Kit (Learn), and Console (Operate). [The current selector](../../../src-ui/src/views/task-experiences.ts) treats an enabled plugin's manifest capability as enough to list an optional mode as `available`. That is a declaration, not verification of a trusted owner contract. Generic Task external references do not enable modes. Optional modes currently show the owning product and a one-line description ("From Builder Kit"), plus an explanation and link when the product isn't connected, rather than invoking the declaring plugin.
+- [Task apps](../../../src-ui/src/views/task-workspace/TaskApps.tsx) use installed Workspace Pane contributions. A Task reference or manifest capability cannot supply a renderer, establish publisher identity or grant access.
 - Only an `available` revalidated Task workspace binding permits local file or diff inspection. An `ambiguous` or `unavailable` snapshot remains visible for identity and recovery.
 - The shell owns regions. Each dock region retains ordered surface tabs and a selected occupant; the main region holds at most one. A region or Layout composition mounts a Pane host, whose document arranges exact Pane instances in tabs and splits. The current move operation removes a surface from its previous region. The saved-record parser's tolerance for future duplicate instance placements does not mean this build offers copy-to-region behavior.
 - A Workspace Pane descriptor owns identity, renderer reference, supported placement, mode-specific context requirements, actions, provenance, lifecycle and an optional alternative renderer. Each mode says which Project, Task, Session, run, workspace and source identities it needs; the instance records the exact bound identities. Neither replaces `LayoutDefinition`/`LayoutTab` persistence or render dispatch. The dock chooser enables a surface only when its code-owned instance factory can bind the current context; projectless Device and Project-bound coding panes therefore differ.
@@ -197,16 +197,15 @@ and stay unticked until the page is reloaded.
   records approval/rejection/supersession; that decision store does not itself
   apply a filesystem patch. Tool execution approval is a separate authority.
 
-**Task experiences.** A named inspection mode inside the Task workspace Details tab. Overview,
-Chat, Review (while the `task-review` preview is enabled) and Plan remain
-independent of that selection.
-Overview shows status, completion criteria, recent activity, linked Agent chats
-and subtasks. Chat hosts the shared Task room, Review holds anchored discussion,
-and Plan edits the shared document. See [the Review preview](../../user/settings.md#feature-previews). Direct mounts Station's
-local inspection composition. Deliver, Learn and Operate name external product boundaries.
-The current UI shows those optional modes when an enabled installed plugin
-declares the corresponding capability; selecting one renders an explanatory
-boundary and alternative link, not a product renderer or verified owner state.
+**Task experiences.** [Task workspace](../../../src-ui/src/views/TaskWorkspaceView.tsx)
+keeps Direct inspection in Details. The **Plugin apps** preview adds optional
+[Task destinations](../../guides/workspace-pane-authoring.md#task-destinations)
+there. The Project catalog supplies a Project-bound instance, source and
+availability facts. Station supplies the selected Task, checks the mode and
+installed renderer, then mounts the chosen pane in its own error boundary.
+The SDK target is a selector. Data reads still need authorization. Losing
+the app discards its selection. Overview, Chat, Plan and the optional
+[Review tab](../../user/settings.md#feature-previews) remain independent.
 
 ## Local speech and media tools
 
@@ -1654,7 +1653,7 @@ nothing is persisted except the opt-in.
 scripted driver. They do not establish behavior against a real desktop; see
 the [operator guide](../../guides/computer-access.md).
 
-## Personal Board authoring
+## Personal layouts
 
 The same personal Layout route family also serves subject-bound Project layouts
 (#2996). `layoutSubject` derives Project subjects, including implicit subjects on
@@ -1666,54 +1665,35 @@ template opening binds a response only. Shared layout writes and promotion use
 `manage-layouts`, while policy changes use `manage-extensions`. See the
 [contract and evidence owners](../../reference/contracts.md#personal-project-layouts-2996).
 
-Personal Boards are principal-owned Layouts. The [authoring service](../../../src-server/services/layouts/personal-board-authoring.ts)
-uses the existing owned Layout store and a [shared operation queue](../../../src-server/services/layouts/personal-layout-operation.ts)
-for edits, proposals, deletion and promotion. Queue identity uses principal ID,
-not display name. Saved definitions and pending proposals occupy separate config
-fields; a whole-record revision precondition is checked inside the storage
-mutation. Apply saves exactly the reviewed definition and clears the proposal.
-This serializes one running Station process over its store; it is not a claim
-of cross-process coordination.
+The [personal layout service](../../../src-server/services/layouts/personal-layout-service.ts)
+serializes writes by owner and slug. It refuses to copy or promote saved
+dashboards and proposals. Metadata edits leave those values untouched.
+[Startup recovery](../../guides/deployment.md#personal-board-recovery-before-launch)
+stages private copies without changing the live record or its audience.
 
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
 request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
-that needs no project as one such Board, idempotently, recording
+that needs no project as a personal layout, idempotently, recording
 `config.paneApp`.
 `POST /api/me/layouts/from-plugin-layout` does the same for an installed plugin
 layout that needs no repository (#5462), and `POST /api/me/layouts/reorder`
-stores the order the caller's Boards list in, per person, beside them (#5463).
+stores each person’s layout order (#5463).
 `GET .../from-plugin-pane/boards` and `POST .../from-plugin-pane/remove` name
 and delete the caller's unchanged pane apps after the plugin is removed
 ([helper](../../../src-server/services/layouts/plugin-pane-app-boards.ts)).
-Agent tools can list,
-read and propose through
-[dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
-and the canonical SDK transport. Agent-originated requests cannot publish.
-The [runtime schema](../../../packages/sdk/src/personal-board.ts) bounds section
-kinds, count, sizing, text and URL schemes. Generic Layout writes cannot replace
-reserved dashboard fields. Promotion refuses unpublished proposals.
+Agent requests cannot mutate personal layouts.
 
-The [visual authoring host](../../../src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx)
-and [shared dashboard renderer](../../../src-ui/src/views/personal-board/PersonalBoardDashboard.tsx)
-serve editing and preview in Main, while `LayoutRenderer` supports the same saved
-content in docked Boards and promoted Project Layouts. Legacy Layout tabs are
-retained. Live sections read scoped Task, attention, recent-work and Project
-queries; the Board persists configuration rather than copies of their records.
+The [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx) preview adds
+search and editing of name, icon and description. The [shared inspection control](../../../src-ui/src/views/apps/SavedLayoutContent.tsx)
+rechecks the current layout on open. It displays saved content and drafts as
+read-only JSON without interpreting sections or running a query for each one.
+The [original route](../../../src-ui/src/views/PersonalBoardView.tsx), Project
+layout host and dock keep their tabs, including unavailable references.
 
-The preview-gated [Apps library](../../../src-ui/src/views/apps/AppsLibrary.tsx)
-is a discovery and metadata surface over the existing personal-layout queries
-and mutations. The sidebar owns its entry and canonical Board navigation;
-[details editing](../../../src-ui/src/views/apps/AppDetailsDialog.tsx) sends only
-name, icon and description. It does not replace dashboard configuration or plugin
-hosting. The existing layout routes retain owner and plugin authority.
-
-See [Personal Boards](../../user/personal-boards.md) and the
-[SDK contract](../../reference/sdk.md#personal-board-authoring). Route tests cover
-ownership, revision conflicts, publication, rename and move. Browser journeys
-cover desktop/phone authoring, live Task visibility, persistence and explicit
-proposal Apply. These are controlled runtime journeys, not physical multi-device
-or external Agent-provider evidence.
+See [personal views](../../user/personal-boards.md), the [SDK changes](../../reference/sdk.md#personal-layouts),
+[upgrade tests](../../../src-server/domain/__tests__/personal-board-recovery.test.ts)
+and [managed browser journeys](../../../tests/personal-layouts.spec.ts).
 
 ## Custom appearance
 

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setImmediate as yieldToEventLoop } from 'node:timers/promises';
@@ -24,7 +24,9 @@ import {
 } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { ConversationForkContextError } from '../../../services/orchestration/conversation-fork-context.js';
 import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
+import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { dedicatedConversationOwnersFrom } from '../../../services/scheduling/scheduled-conversation-runs.js';
+import { createConversationIntentSummaryEvidenceCatalog } from '../../../services/session-summary/conversation-intent-summary-source.js';
 import { resolveRuntimeAgent } from '../../agents/runtime-agent-resolver.js';
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
@@ -490,7 +492,7 @@ describe('Conversation Routes', () => {
     );
   });
 
-  test('persists cataloged Task/turn refs as related evidence, never verification, and rechecks source watermark', async () => {
+  test('rechecks saved Task evidence after link, permission and watermark changes', async () => {
     const adapter = createMockAdapter();
     adapter.getMessages.mockResolvedValue([
       { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'ship it' }] },
@@ -501,31 +503,48 @@ describe('Conversation Routes', () => {
       },
     ]);
     const summaries = new Map<string, any>();
-    const catalog = {
-      observe: vi.fn().mockResolvedValue([
+    const home = makeForkDir('station-summary-');
+    const taskGraph = new TaskGraphService(home, {
+      resolveProjectWorkspace: () => home,
+    });
+    await taskGraph.createTask({ projectId: 'demo', title: 'Plan' });
+    await taskGraph.createTask({ projectId: 'demo', title: 'Ship' });
+    const [task, laterTask] = taskGraph.listTasks();
+    const turn = {
+      kind: 'turn',
+      sessionId: 'session-1',
+      turnId: 'turn-1',
+    } as const;
+    await taskGraph.createTaskReference(task.id, {
+      ...turn,
+      sessionId: 'other',
+    });
+    const graphPath = join(home, 'task-graph.json');
+    const unrelated = readFileSync(graphPath);
+    await taskGraph.createTaskReference(task.id, turn);
+    const readAssistantTurn = vi.fn().mockResolvedValue({
+      status: 'found',
+      projectSlug: 'demo',
+    });
+    const catalog = createConversationIntentSummaryEvidenceCatalog({
+      taskGraph,
+      sessionQueries: { readAssistantTurn },
+    });
+    const window = {
+      watermark: 10,
+      events: [
         {
-          kind: 'task-turn',
-          taskId: 'task-1',
-          turnId: 'turn-1',
-          eventId: 'event-1',
-          authorized: true,
+          event: {
+            eventId: 'event-1',
+            threadId: 'session-1',
+            turnId: 'turn-1',
+            method: 'turn.completed',
+          },
         },
-      ]),
+      ],
     };
     const reader = {
-      readConversationEventWindow: vi.fn().mockResolvedValue({
-        watermark: 10,
-        events: [
-          {
-            event: {
-              eventId: 'event-1',
-              threadId: 'session-1',
-              turnId: 'turn-1',
-              method: 'turn.completed',
-            },
-          },
-        ],
-      }),
+      readConversationEventWindow: vi.fn().mockResolvedValue(window),
     };
     vi.mocked(generateSessionSummary).mockResolvedValueOnce({
       version: 2,
@@ -592,7 +611,7 @@ describe('Conversation Routes', () => {
     expect(generated.data.relatedEvidenceRefs).toEqual([
       {
         kind: 'task-turn',
-        taskId: 'task-1',
+        taskId: task.id,
         turnId: 'turn-1',
         eventId: 'event-1',
       },
@@ -604,15 +623,31 @@ describe('Conversation Routes', () => {
         unavailableReason: 'not-captured-by-station',
       },
     ]);
-    expect(catalog.observe).toHaveBeenCalled();
+    const stale = async () => {
+      const response = await app.request('/station/conversations/c1/summary');
+      expect(response.status).toBe(200);
+      return (await json(response)).data.stale;
+    };
+    readAssistantTurn.mockClear();
+    writeFileSync(graphPath, unrelated);
+    expect(await stale()).toBe(true);
+    expect(readAssistantTurn).not.toHaveBeenCalled();
+    await taskGraph.createTaskReference(task.id, turn);
+    expect(await stale()).toBe(false);
+    readAssistantTurn.mockResolvedValueOnce({ status: 'not-found' });
+    expect(await stale()).toBe(true);
     reader.readConversationEventWindow.mockResolvedValueOnce({
+      ...window,
       watermark: 11,
-      events: [],
     });
-    expect(
-      (await json(await app.request('/station/conversations/c1/summary'))).data
-        .stale,
-    ).toBe(true);
+    expect(await stale()).toBe(true);
+
+    // A later Task can gain a reference during an earlier answer lookup.
+    readAssistantTurn.mockImplementationOnce(async () => {
+      await taskGraph.createTaskReference(laterTask.id, turn);
+      return { status: 'found', projectSlug: 'demo' };
+    });
+    expect(await stale()).toBe(true);
   });
 
   test('uses the event window current successor Session for the quiescence gate', async () => {
@@ -3728,7 +3763,10 @@ describe('Global Conversation Routes', () => {
       await new Promise((done) => setTimeout(done, 3));
     }
     const createMemoryAdapter = vi.fn(() => adapter);
-    const reader = { listConversationHistoryPage: vi.fn() };
+    const reader = {
+      listConversationHistoryPage: vi.fn(),
+      isRuntimeConversation: (id: string) => id === 'newest' || id === 'middle',
+    };
     const routes = (authority?: typeof alphaAuthority) =>
       createGlobalConversationRoutes(
         // No agent has been used in this process.
@@ -3765,6 +3803,23 @@ describe('Global Conversation Routes', () => {
       hasMore: false,
     });
     expect(second.data.nextCursor).toBeUndefined();
+    const fileOnly = await json(
+      await app.request('/?source=store&excludeRuntime=true&limit=2'),
+    );
+    expect(fileOnly.data).toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: first.data.nextCursor,
+    });
+    const rest = await json(
+      await app.request(
+        `/?source=store&excludeRuntime=true&limit=2&cursor=${fileOnly.data.nextCursor}`,
+      ),
+    );
+    expect(rest.data).toMatchObject({
+      items: [{ id: 'oldest' }],
+      hasMore: false,
+    });
     expect(reader.listConversationHistoryPage).not.toHaveBeenCalled();
 
     expect((await app.request('/?source=store&cursor=nonsense')).status).toBe(
@@ -4105,6 +4160,52 @@ describe('Global Conversation Routes', () => {
       operation: 'inventory_list',
       outcome: 'available',
     });
+  });
+
+  test('personal runtime inventory pages across agents without mixing file cursors', async () => {
+    const adapter = createMockAdapter();
+    const reader = {
+      readSessionConversation: vi.fn(),
+      listConversationHistoryPage: vi.fn().mockResolvedValue({
+        items: [],
+        hasMore: true,
+        nextCursor: 'older',
+      }),
+    };
+    const app = createGlobalConversationRoutes(
+      new Map([['default', adapter]]) as any,
+      { getConversation: vi.fn().mockReturnValue(null) } as any,
+      mockLogger,
+      undefined,
+      reader,
+      () => 'bound-user',
+    );
+    const cursor = Buffer.from(
+      JSON.stringify({
+        threadId: 'x'.repeat(512),
+        updatedAt: '2026-07-20T00:00:00Z',
+      }),
+    ).toString('base64url');
+    const page = await json(
+      await app.request(`/?source=runtime&cursor=${cursor}&limit=2`),
+    );
+    expect(page.data).toEqual({
+      items: [],
+      hasMore: true,
+      nextCursor: 'older',
+      fileHistoryAvailable: true,
+    });
+    expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ mode: 'personal', userId: 'bound-user' }),
+      {
+        limit: 2,
+        cursor,
+        signal: expect.any(AbortSignal),
+        includeExecutionFlags: true,
+      },
+    );
+    expect(adapter.queryConversations).not.toHaveBeenCalled();
+    expect((await app.request('/?cursor=latest')).status).toBe(400);
   });
 
   test('GET / excludes another user file-store conversations at the adapter boundary', async () => {
@@ -4744,6 +4845,8 @@ describe('Global Conversation Routes', () => {
           title: 'Stale project title',
         })),
       };
+      const observe = vi.fn(() => new Map([['runtime', { branch: 'fix' }]]));
+      const prs = vi.fn(() => new Map());
       const makeApp = (user: string) =>
         createGlobalConversationRoutes(
           new Map([['agent', adapter]]) as any,
@@ -4752,12 +4855,34 @@ describe('Global Conversation Routes', () => {
           undefined,
           reader as any,
           () => user,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          prs,
+          observe,
         );
-      const response = await makeApp(user).request('/runtime');
+      const app = makeApp(user);
+      const plain = await app.request('/runtime');
+      expect(observe).not.toHaveBeenCalled();
+      expect(prs).not.toHaveBeenCalled();
+      const response = await app.request('/runtime?includeWorkspace=true');
       if (user === 'allowed') {
-        expect((await json(response)).data.title).toBe('Generated title');
+        expect((await json(plain)).data.title).toBe('Generated title');
+        expect((await json(response)).data).toMatchObject({
+          title: 'Generated title',
+          observedWorkspace: { branch: 'fix' },
+          canRename: false,
+        });
+        expect(prs).toHaveBeenCalledOnce();
+        expect(observe).toHaveBeenCalledOnce();
       } else {
+        expect(plain.status).toBe(404);
         expect(response.status).toBe(404);
+        expect(prs).not.toHaveBeenCalled();
+        expect(observe).not.toHaveBeenCalled();
       }
     },
   );

@@ -16,7 +16,9 @@ import {
   getConversationMessages,
   listAgentConversationPage,
   listAgentConversations,
+  listChatInventory,
   listConversationInventory,
+  renameChat,
 } from '../client/conversations';
 import type { ApiRequestScope } from '../client/http';
 import type { ConnectionReadTarget } from '../connection-read-target';
@@ -314,31 +316,37 @@ export async function fetchConversationInventory(
     limit?: number;
     signal?: AbortSignal;
     requestScope?: ApiRequestScope;
-    source?: 'store';
+    source?: 'store' | 'runtime' | 'history';
   },
 ): Promise<{
   items: ConversationListItem[];
   hasMore: boolean;
   nextCursor?: string;
+  partial?: boolean;
 }> {
   const resolvedApiBase = await resolveApiBase(apiBase);
-  // station#1778: the assertion below is over HTTP, not a validation — see
-  // `normalizeRequestAnswerability`. Same version-skew surface as the
-  // orchestration fetches.
-  const page = (await listConversationInventory(resolvedApiBase, {
-    limit: options?.limit ?? 100,
-    ...(options?.cursor ? { cursor: options.cursor } : {}),
-    ...(options?.source ? { source: options.source } : {}),
-    ...(options?.signal ? { signal: options.signal } : {}),
-    ...(options?.requestScope ? { requestScope: options.requestScope } : {}),
-  })) as {
-    items: ConversationListItem[];
-    hasMore: boolean;
-    nextCursor?: string;
-  };
+  const { source, limit = 100, ...request } = options ?? {};
+  if (source === 'history' || source === 'runtime') {
+    const page = await listChatInventory(resolvedApiBase, {
+      ...request,
+      limit,
+      source,
+    });
+    return {
+      items: page.items.map(withNormalizedAnswerability),
+      hasMore: page.nextCursor !== null,
+      ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
+      partial: page.partial,
+    };
+  }
+  const page = await listConversationInventory(resolvedApiBase, {
+    ...request,
+    limit,
+    source,
+  });
   return {
     items: page.items
-      .filter((item) => !options?.source || item.source === options.source)
+      .filter((item) => !source || item.source === source)
       .map(withNormalizedAnswerability),
     hasMore: page.hasMore,
     ...(page.nextCursor ? { nextCursor: page.nextCursor } : {}),
@@ -367,24 +375,7 @@ export async function renameConversation(
   /** An empty name clears the one a person gave an engine's chat. */
   title: string,
 ): Promise<{ title?: string }> {
-  const apiBase = await _getApiBase();
-  const response = await authenticatedFetch(
-    `${apiBase}/agents/${encodeURIComponent(agentSlug)}/conversations/${encodeURIComponent(conversationId)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ title }),
-    },
-  );
-  const result = (await response.json()) as {
-    success: boolean;
-    data?: unknown;
-    error?: string;
-  };
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to rename conversation'));
-  }
-  return result.data as { title?: string };
+  return renameChat(await _getApiBase(), agentSlug, conversationId, title);
 }
 
 export async function regenerateConversationTitle(
@@ -527,16 +518,17 @@ export function useConversationsQuery(
 
 export function useConversationInventoryQuery(
   config?: QueryConfig<ConversationListItem[]> & {
-    /** Only the chats saved as files (see `ConversationInventoryOptions`). */
-    source?: 'store';
+    /** Default recent mix, files only, recorded chats only, or both in sequence. */
+    source?: 'store' | 'runtime' | 'history';
   },
 ) {
   const readTarget = captureConnectionReadTarget(config?.readTarget);
   const queryClient = useQueryClient();
   const source = config?.source;
-  const read = source
-    ? conversationQueries.fileChats(readTarget)
-    : conversationQueries.inventory(readTarget);
+  const read =
+    source === 'store'
+      ? conversationQueries.fileChats(readTarget)
+      : conversationQueries.inventory(readTarget, source);
   const { queryKey } = read;
   const enabled = config?.enabled ?? true;
   const query = useInfiniteQuery({
@@ -566,10 +558,22 @@ export function useConversationInventoryQuery(
   });
   useCancelWhenInactive(queryKey, enabled, config?.cancelWhenInactive);
   const pages = query.data?.pages;
-  const data = useMemo(() => pages?.flatMap((page) => page.items), [pages]);
+  const data = useMemo(() => {
+    const items = pages?.flatMap((page) => page.items);
+    if (source !== 'history' && source !== 'runtime') return items;
+    // Chat identity survives handoffs and promotion from file to runtime.
+    // Keep the first (recorded) row if the inventory changed mid-read.
+    const seen = new Set<string>();
+    return items?.filter(({ id }) => {
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+  }, [pages, source]);
   return {
     ...query,
     data,
+    partial: pages?.some((page) => page.partial) ?? false,
     hasMore: query.hasNextPage,
     loadingMore: query.isFetchingNextPage,
     loadMoreError: query.isFetchNextPageError,

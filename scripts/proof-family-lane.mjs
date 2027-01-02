@@ -12,6 +12,7 @@ import {
   collectCiWorkflowGovernanceFindings,
   collectStatusWriterFindings,
 } from './ci-workflow-governance.mjs';
+import { recordVerifiedCheck } from './lib/local-verified-sha.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { collectPublicContributionSurfaceFindings } from './public-contribution-surfaces.mjs';
 import { collectRouteErrorEgressFindings } from './route-error-egress-gate.mjs';
@@ -727,6 +728,9 @@ function main() {
     process.exit(2);
   }
 
+  if (args.lane === 'repo-governance') {
+    recordVerifiedCheck('proof:repo-governance', { cwd: rootDir });
+  }
   console.log(`Proof family lane passed: ${args.lane}`);
   console.log(`proof-family sidecar: ${sidecarPath}`);
 }

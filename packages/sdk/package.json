@@ -50,7 +50,6 @@
     "./client": "./src/client/index.ts",
     "./engine-setup": "./src/engine-setup.ts",
     "./track-changes": "./src/track-changes.ts",
-    "./personal-board": "./src/personal-board.ts",
     "./setup-imports": "./src/client/setup-imports.ts",
     "./setup-imports-query": "./src/query-domains/setupImports.ts",
     "./linked-conversation-history-query": "./src/query-domains/linkedConversationHistory.ts",

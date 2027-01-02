@@ -122,7 +122,7 @@ const answerPart = {
 describe('the streaming row renders reasoning through ReasoningSection', () => {
   test.each([false, true])(
     'a step being thought is a closed Thinking row with its headline under it (phone: %s)',
-    (isMobile) => {
+    async (isMobile) => {
       viewport.isMobile = isMobile;
       renderStreamingRow({ parts: [reasoningPart], showReasoning: true });
 
@@ -134,6 +134,15 @@ describe('the streaming row renders reasoning through ReasoningSection', () => {
       expect(
         document.querySelector('.live-thought[data-open="true"]')?.textContent,
       ).toBe(REASONING);
+
+      const grown = `${REASONING} carefully`;
+      act(() => stream([{ type: 'reasoning', content: grown }]));
+      expect(
+        await screen.findByRole('button', { name: 'Thinking · 10 words' }),
+      ).toBeTruthy();
+      expect(
+        document.querySelector('.live-thought[data-open="true"]')?.textContent,
+      ).toBe(grown);
     },
   );
 

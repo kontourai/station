@@ -6275,6 +6275,7 @@ export function configureRuntimeRoutes(
             ?.pluginUninstalled(publisher, reason);
         },
         consentChannel: context.consentChannel,
+        layoutCatalog,
         packageMcpJournal,
         registryTrustPolicyAuthority: context.orchestrationEventStore
           ? createLocalRegistryTrustPolicyAuthority(
@@ -6284,6 +6285,8 @@ export function configureRuntimeRoutes(
           : undefined,
         installationHost: context.pluginInstallationHost,
         applyConfigurationMutation: context.applyAgentConfigurationMutation,
+        hasActiveTurns: () =>
+          context.orchestrationService.listActiveTurnThreadIds().length > 0,
         refreshKitObservability: () =>
           kitObservabilityRegistry.discoverInstalled([
             join(context.configLoader.getProjectHomeDir(), 'kits'),
@@ -13389,6 +13392,10 @@ export function configureRuntimeRoutes(
         withTaskReadFence: (operation) =>
           context.taskGraphService.withTaskReadFence(operation),
         readTask: (taskId) => context.taskGraphService.readTaskView(taskId),
+        listSources: () => ({
+          tasks: context.taskGraphService.listTasks(),
+          projects: context.projectService.listProjects(),
+        }),
         projectCandidates: (identity) =>
           context.projectService
             .listProjects()
@@ -13470,6 +13477,15 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/projects',
       createProjectSharedTaskRoutes({
+        mayOpenPublication: (request, slug, id) =>
+          runtimeRequestPrincipalMayAccessHttpRoute(
+            request,
+            context.environmentSecurityService,
+            {
+              method: 'GET',
+              path: `/api/projects/${encodeURIComponent(slug)}/shared-work/${encodeURIComponent(id)}/publication`,
+            },
+          ),
         presence,
         service: sharedTasks,
         room: projectTaskRoomRuntime,
@@ -14454,6 +14470,18 @@ export function configureRuntimeRoutes(
           ? {
               coordinator: {
                 service: roomCoordinator.coordinator,
+                personalWork: (request) =>
+                  workFollowUp?.allowed(request) &&
+                  runtimeRequestPrincipalMayAccessHttpRoute(
+                    request,
+                    context.environmentSecurityService,
+                    {
+                      method: 'GET',
+                      path: '/api/pull-request-feedback/work-map',
+                    },
+                  )
+                    ? workFollowUp
+                    : undefined,
                 roomId: (scope) => roomStore.store.lookupRoom(scope)?.roomId,
                 // A sweep is a new message each time, under the asking
                 // person's current room authority.
@@ -14670,12 +14698,12 @@ export function configureRuntimeRoutes(
   const personalLayoutResolver =
     buildProjectResolutionRouteDeps(context).resolver;
   // #6000: adding an installed plugin's pane as a person's own app, and
-  // #5462 its layout.
+  // #5462 its layout. Task Details also hosts panes requiring a Task (#7169).
   const paneAppsPreview = context.featurePreviews.bind({
     id: 'pane-apps',
     label: 'Plugin apps',
     description:
-      'Add a plugin screen that needs no project to your apps in the sidebar.',
+      'Add plugin screens to your sidebar and open Task apps in Details.',
   });
   context.app.route(
     '/api/me',
@@ -15915,6 +15943,32 @@ export function configureRuntimeRoutes(
     ? bindWorkFollowUp(context, {
         current: isRequestPrincipalCurrent,
         taskReadable: canonicalTaskSourceMayRead,
+        coordinatorSlots: (request, project) => {
+          if (
+            !roomCoordinator?.enabled() ||
+            !runtimeRequestPrincipalMayAccessHttpRoute(
+              request,
+              context.environmentSecurityService,
+              {
+                method: 'GET',
+                path: `/api/projects/${encodeURIComponent(project.slug)}/room/coordinator`,
+              },
+            )
+          )
+            return null;
+          const scope = coordinatorScope(project.slug);
+          if (!scope || scope.localProjectId !== project.id) return null;
+          const room = roomStore.store.lookupRoom(scope);
+          return room
+            ? roomCoordinator.coordinator.availableSlots(scope, room.roomId)
+            : null;
+        },
+        supervision: (request, task) =>
+          contextEfficiency?.supervisionFacts(
+            request,
+            task,
+            conversationReadAuthorityForRequest(request).userId,
+          ),
         authority: conversationReadAuthorityForRequest,
         links: conversationPullRequestLinks,
         feedback: pullRequestFeedback,
@@ -19223,7 +19277,7 @@ export function configureRuntimeRoutes(
       putAwayCutOffChats: (c, conversationIds) =>
         attentionProjection.acknowledgeCutOffChats(
           conversationIds,
-          conversationReadAuthorityForRequest(c.req.raw),
+          conversationReadAuthorityForContext(c),
         ),
       ...(jobOwnership
         ? {
@@ -19280,6 +19334,7 @@ export function configureRuntimeRoutes(
   });
   if (!isHostedTenantExecutionRequired()) {
     const setupBundles = new SetupBundleService({
+      featurePreviews: context.featurePreviews,
       projects: context.projectService,
       layouts: context.storageAdapter,
       agents: context.agentService,

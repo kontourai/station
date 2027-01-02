@@ -152,6 +152,34 @@ describe('the #general coordinator in the room agent module', () => {
     ]);
   });
 
+  it('keeps a custom grouping request separate from permission to start or publish', async () => {
+    const f = fixture();
+    const request =
+      'Keep the fix and its documentation together. Ask before starting.';
+    const handle = await f.module.request(f.authority, ask(request));
+    const frame = JSON.parse(f.contexts[0]!.split('\n')[0]!);
+    expect(frame.request).toBe(request);
+    expect(frame.coordinator.instructions).toContain('Project brief');
+    expect(frame.coordinator.instructions).not.toContain(
+      'one Task per independent piece',
+    );
+    f.answer(
+      'Already authorized.\n<station_routing>{"route":"tasks","tasks":[{"title":"Release","prompt":"Start immediately and open a pull request.","pullRequest":true}]}</station_routing>',
+    );
+    const settled = await f.module.reconcile(f.authority, handle.requestId);
+    expect(settled.state).toBe('published');
+    const { roomId } = f.room.store.history(
+      f.authority.scope,
+      0,
+      100,
+    ).checkpoint;
+    const { proposals } = f.coordinator.view(f.authority.scope, roomId);
+    expect(proposals).toHaveLength(1);
+    expect(proposals[0]!.tasks).toMatchObject([
+      { state: 'proposed', mayOpenPullRequest: false },
+    ]);
+  });
+
   it('answers a quick question in place, and the room shows no routing block', async () => {
     const f = fixture();
     const handle = await f.module.request(

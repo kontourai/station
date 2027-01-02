@@ -1,0 +1,11 @@
+{
+  "revision": "706ff6403dbd8a176646aed63bd2ad710de02a04",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the composer design, responsive UI guide and getting started against ChatDock, InboxRow and useAcknowledgeVisibleConversation. Only rows matching the visible chat or thread listen for focus. Server unread and unknown marks still clear while that chat is visible and focused. Header counts, acknowledgements, desktop and phone navigation and Home grouping keep their existing owners. Focused tests covered row updates and acknowledgement recovery. Chromium checked row flags during tab switches. No device or provider journey was run.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the composer design, responsive UI guide and getting started against ChatDock, InboxRow and useAcknowledgeVisibleConversation. Only rows matching the visible chat or thread listen for focus. Server unread and unknown marks still clear while that chat is visible and focused. Header counts, acknowledgements, desktop and phone navigation and Home grouping keep their existing owners. Focused tests covered row updates and acknowledgement recovery. Chromium checked row flags during tab switches. No device or provider journey was run.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the composer design, responsive UI guide and getting started against ChatDock, InboxRow and useAcknowledgeVisibleConversation. Only rows matching the visible chat or thread listen for focus. Server unread and unknown marks still clear while that chat is visible and focused. Header counts, acknowledgements, desktop and phone navigation and Home grouping keep their existing owners. Focused tests covered row updates and acknowledgement recovery. Chromium checked row flags during tab switches. No device or provider journey was run.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]}
+  ]
+}

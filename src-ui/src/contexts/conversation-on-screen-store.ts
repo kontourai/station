@@ -56,10 +56,9 @@ export function usePublishConversationOnScreen(chatId: string | null): void {
 export function useConversationOnScreen(
   item: Pick<HomeWorkItem, 'chatSessionId' | 'orchestrationThreadId'>,
 ): boolean {
-  const chatId = useSyncExternalStore(
+  return useSyncExternalStore(
     conversationOnScreenStore.subscribe,
-    conversationOnScreenStore.current,
-    () => null,
+    () => isCurrentInboxItem(item, conversationOnScreenStore.current()),
+    () => false,
   );
-  return isCurrentInboxItem(item, chatId);
 }

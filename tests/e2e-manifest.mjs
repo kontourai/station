@@ -573,7 +573,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/model-visibility.spec.ts',
     'tests/pull-request-review.spec.ts',
     'tests/conversation-pull-request-links.spec.ts',
-    'tests/work-follow-up.spec.ts',
     'tests/image-preview-inspection.spec.ts',
     'tests/pdf-canvas-preview.spec.ts',
     'tests/diagnostics-bundle.spec.ts',
@@ -608,7 +607,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/ssh-environments-ui.spec.ts',
     'tests/connect-retry.spec.ts',
     'tests/connect-remote-auth-recovery.spec.ts',
-    'tests/connect-reconnect-banner.spec.ts',
     'tests/plugin-update.spec.ts',
     'tests/schedule-runs.spec.ts',
     'tests/schedule.spec.ts',
@@ -649,6 +647,8 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/connections-computers-ssh.spec.ts',
   ],
   sharedInstanceExclusive: [
+    // The private review installs a pane and changes two Station previews.
+    'tests/work-follow-up.spec.ts',
     // Starts two real chats, and measures pages that other specs' data would move.
     'tests/appearing-messages.spec.ts',
     // #5869: retains the held automation chat captures.
@@ -680,6 +680,9 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // authenticated API, because the claim under test is that the surface
     // renders the SERVER's answer rather than a fixture's.
     'tests/agents-readiness-board.spec.ts',
+    // The phone journeys save model and tool connections and change the
+    // shared Knowledge data directory, even with the transport mocked.
+    'tests/connect-reconnect-banner.spec.ts',
     // Seeds and deletes a live agent bound to a missing engine connection, and
     // opens a SECOND browser context whose credential is the runner's own
     // browser session — the one every other spec's cookie is.
@@ -729,7 +732,7 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // attention item to get a deterministic bell count. Both Board journeys
     // change the live Project list and create layouts in the shared home.
     'tests/notifications-attention.spec.ts',
-    'tests/personal-board-authoring.spec.ts',
+    'tests/personal-layouts.spec.ts',
     'tests/board-visibility.spec.ts',
     // Turns the apps preview on and off for the whole instance.
     'tests/undo-finishes.spec.ts',
@@ -875,6 +878,16 @@ export const e2eManifest = [
     primary: true,
     rationale:
       'A chat with a name, a message, a file and a result did a Task’s work, and the Task was renamed and moved meanwhile. After its deletion every file and every table of the Station’s folder is searched for its words, also after a new start. Live because only the real Station has all its stores. The engine is a stand-in program.',
+    exceptions: [],
+  },
+  {
+    path: 'tests/minimal-host.spec.ts',
+    bucket: 'extended',
+    surface: 'Chat / Orchestration',
+    tierTarget: 'full',
+    primary: true,
+    rationale:
+      'Owns an isolated Station and a stand-in engine. Withdraw starter layouts, answer a question in Chat, restart and stop the next turn through the live shell.',
     exceptions: [],
   },
   {
@@ -2320,7 +2333,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct/Deliver/Learn/Operate authority and unavailable-state boundaries (including hostile owner-shaped metadata), task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
+      'Real isolated Station lifecycle proof for durable Task workspace binding, inline local references and diff inspection, Direct inspection with untrusted references, installed Task app execution and withdrawal, task switching isolation, plus a real Ollama-generated project answer pinned through the keyboard-safe Task basis UI and reopened after same-home restart.',
     exceptions: [],
   },
   {
@@ -2540,7 +2553,7 @@ export const e2eManifest = [
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Production follow-ups with HTTP fixtures covers reminder persistence, desktop and phone navigation, and explicit Task creation from a GitHub board. The host captures chat and room targets. No live tracker writes.',
+      'HTTP fixtures cover reminders, Task creation and navigation. The private review installs a separate pane on the managed Station, saves a personal Layout and checks fallback after removal. No live tracker writes.',
     exceptions: [],
   },
   {
@@ -2673,13 +2686,13 @@ export const e2eManifest = [
     exceptions: [],
   },
   {
-    path: 'tests/personal-board-authoring.spec.ts',
+    path: 'tests/personal-layouts.spec.ts',
     bucket: 'product',
-    surface: 'Personal Boards',
+    surface: 'Personal layouts',
     tierTarget: 'full',
     primary: true,
     rationale:
-      'Real owner-scoped API and desktop/mobile authoring: template, edit, preview-before-save, reload persistence, arriving proposal and explicit Apply.',
+      'Owner-scoped app details, saved links, tab fallback, removal and read-only inspection of a seeded dashboard and draft.',
     exceptions: [],
   },
   {

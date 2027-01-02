@@ -37,7 +37,7 @@ third and always writes it with its qualifier.
 | Term | Meaning | State |
 | --- | --- | --- |
 | Release distribution | How Station binaries and hosts reach users: trains, channels as signed pointers, the installer ([ADR 0020](../adr/0020-distribution-two-trains-channels-as-pointers.md)) | accepted, being implemented |
-| **Distribution profile** | Layout-catalog policy in app configuration: which catalog entries are visible, preinstalled and enabled ([guide](../guides/distribution-profiles.md), [`DistributionProfile`](../../packages/contracts/src/distribution.ts)) | exists |
+| **Distribution profile** | App configuration for layout catalog visibility, installation defaults and an optional Work map review order ([guide](../guides/distribution-profiles.md), [`DistributionProfile`](../../packages/contracts/src/distribution.ts)) | exists |
 | **Distribution manifest** | A plugin package that names plugins with pinned versions and keys, and sets defaults, setup, branding and policy for a Station (this record) | designed, not built |
 
 A distribution manifest is a superset of a distribution profile. The
@@ -638,8 +638,7 @@ behavior.
     when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
-  - The palette has no "New Board" entry; the Apps library's New Board button
-    asks for a name first.
+  - The palette and Apps library have no New Board entry. See [the cutover](../decisions/personal-boards.md).
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).

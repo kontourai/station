@@ -19,6 +19,11 @@ import {
   type ProjectSharedTaskAdmission,
   ProjectSharedTaskRefusal,
 } from '../../services/projects/project-shared-task-store.js';
+import {
+  WorkFactsChanged,
+  workFactsPage,
+  workFactsQuery,
+} from '../../services/projects/project-work-facts.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
 import {
   guardSharedTaskHint,
@@ -31,6 +36,7 @@ import {
 
 export function createProjectSharedTaskRoutes(deps: {
   service: ProjectSharedTaskService;
+  mayOpenPublication?(request: Request, slug: string, taskId: string): boolean;
   presence?: Parameters<typeof presenceFor>[0];
   room: Pick<
     ProjectTaskRoomRuntime,
@@ -184,6 +190,58 @@ export function createProjectSharedTaskRoutes(deps: {
     try {
       const scope = await deps.scope(c.req.raw, c.req.param('slug'));
       const authority = await deps.authority(c.req.raw);
+      if (c.req.query('projection') === 'work-facts') {
+        const query = workFactsQuery(c.req.query());
+        const projectId = c.req.query('projectId');
+        if (!query || !projectId)
+          return c.json(
+            { success: false, error: 'Invalid Project or page.' },
+            400,
+          );
+        const mayOpen = deps.mayOpenPublication;
+        if (!mayOpen || scope.localProjectId !== projectId) return missing();
+        const read = async () => {
+          const observedAt = new Date().toISOString();
+          const shared = await deps.service.list(scope, authority);
+          const projectSlug = scope.localProjectSlug;
+          return workFactsPage(
+            {
+              audience: 'room',
+              projectId,
+              projectSlug,
+              coordinatorSlots: null,
+              claims: null,
+              tasks: shared
+                .filter(({ task }) => mayOpen(c.req.raw, projectSlug, task.id))
+                .map(({ task, shareId }) => ({
+                  taskId: task.id,
+                  taskCreatedAt: task.createdAt,
+                  title: task.title,
+                  status: task.status,
+                  shareId,
+                  evidence: `/api/projects/${encodeURIComponent(projectSlug)}/shared-work/${encodeURIComponent(task.id)}/publication`,
+                })),
+            },
+            query,
+            observedAt,
+          );
+        };
+        const actor = (await authority.current()).principalId;
+        const data = await read();
+        return guardProjectResponse(
+          c.json({ success: true, data }),
+          async () => {
+            try {
+              return (
+                (await read()).revision === data.revision &&
+                (await authority.current()).principalId === actor
+              );
+            } catch {
+              return false;
+            }
+          },
+        );
+      }
       const data = await deps.service.list(scope, authority);
       if (
         Buffer.byteLength(JSON.stringify({ success: true, data })) >
@@ -212,6 +270,11 @@ export function createProjectSharedTaskRoutes(deps: {
         },
       );
     } catch (error) {
+      if (error instanceof WorkFactsChanged)
+        return c.json(
+          { success: false, error: 'Work changed. Refresh the first page.' },
+          409,
+        );
       return failure(error);
     }
   });

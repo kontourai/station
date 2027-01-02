@@ -142,6 +142,28 @@ async function seed(page: Page) {
     },
   ]);
   await seedDeclaredDevStack(page, DRILL_INS);
+  // The shared workspace is an untracked folder. This patch belongs to a repo.
+  await page.route('**/api/coding/repos?**', (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          workspace: '/tmp/test',
+          workspaceIsRepo: true,
+          repos: [
+            {
+              root: '/tmp/test',
+              name: 'test',
+              relativePath: '.',
+              branch: 'main',
+            },
+          ],
+        },
+      },
+    });
+  });
   // The Changes pane reads `/api/coding/git/diff` (`fetchCodingDiff`); the
   // shared seed answers it with an empty patch, so this one change is
   // registered after it and wins.
@@ -908,9 +930,8 @@ test.describe('Coding stack — wide (1440px): one bar, the inbox, a file from F
       bar(page).getByRole('button', { name: 'New chat' }),
     ).toHaveCount(0);
     await expect(create).toBeVisible();
-    // No words, and no Open beside it: the inbox sits beside Chat. No
-    // session count either; the inbox enumerates the chats.
-    await expect(create).toHaveText('');
+    // The label adapts to column width. The action is only in Chats.
+    await expect(create).toHaveCount(1);
     await expect(
       bar(page).getByRole('button', { name: /^Open conversation/ }),
     ).toHaveCount(0);
@@ -1247,7 +1268,9 @@ test.describe('Coding stack — wide (1440px): links and reloads', () => {
     const expectPreviewBesideChat = async () => {
       await expect(preview).toHaveCount(1);
       await expect(codingViewItem(page, 'app.ts')).toHaveCount(0);
-      await expect(preview.getByText('app.ts', { exact: true })).toBeVisible();
+      await expect(
+        preview.getByRole('tab', { name: 'app.ts', exact: true }),
+      ).toBeVisible();
       await expect(source).toContainText('export const app = true;');
       await expect(centreChat(page)).toBeVisible();
       const chatBox = (await centreChat(page).boundingBox())!;
@@ -1279,7 +1302,9 @@ test.describe('Coding stack — wide (1440px): links and reloads', () => {
     await expect(sidePanel(page).locator('.file-tree-panel')).toBeVisible();
 
     // Nothing beside Chat.
-    await preview.getByRole('button', { name: 'Hide File preview' }).click();
+    await preview
+      .getByRole('button', { name: 'Close app.ts', exact: true })
+      .click();
     await expect(preview).toBeHidden();
     await codingViewItem(page, 'Files').click();
     await expect(sidePanel(page)).toBeHidden();

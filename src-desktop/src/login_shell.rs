@@ -47,6 +47,12 @@ static LOGIN_PATH: LoginPath = LoginPath(std::sync::Mutex::new(LoginPathState {
 }));
 
 pub(super) fn cached_path() -> String {
+    // The WebDriver runner already chose Node and filtered out host engines.
+    // A login shell can put system tools back ahead of that isolated PATH.
+    #[cfg(all(feature = "webdriver", debug_assertions))]
+    if std::env::var("STATION_DISABLE_LOGIN_PATH_RESOLVE").as_deref() == Ok("1") {
+        return std::env::var("PATH").unwrap_or_default();
+    }
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     LOGIN_PATH.resolve(&shell)
 }

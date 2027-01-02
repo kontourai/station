@@ -1,0 +1,9 @@
+{
+  "revision": "1f80c1649cd3be07652b2586f46f1286d47654c4",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Traced getWorkReviewSelection from the SDK reference through the owner-scoped Project client. The optional ranking is independent of Project facts, execution, grants and the personal Layout.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the review-selection response with WorkReviewSelection and the private draft route. The optional manifest supplies source, question and order. Copying one order leaves the existing draft revision protocol unchanged.","inputs":["docs/reference/api.md","packages/contracts/src/work-review.ts"]}
+  ]
+}

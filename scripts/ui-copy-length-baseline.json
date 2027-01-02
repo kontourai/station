@@ -222,10 +222,6 @@
     "src-ui/src/views/monitoring/ContextDiagnostics.tsx": {
       "multi-sentence:text:p": 1
     },
-    "src-ui/src/views/personal-board/PersonalBoardWorkspace.tsx": {
-      "long-copy:literal:const": 1,
-      "multi-sentence:literal:const": 1
-    },
     "src-ui/src/views/plugin-management/InstallPreviewModal.tsx": {
       "long-copy:literal:return": 1
     },

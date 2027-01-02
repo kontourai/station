@@ -1,0 +1,9 @@
+{
+  "revision": "2a82b2659eb4f3128259958cad00e689633e74bf",
+
+  "notes": [
+    {"path":"docs/reference/agent-plugins.md","note":"Reviewed the formatted assertion that rejects confirmation for an identical copy in a different folder. The canonical source check and transfer behavior are unchanged. Both plugin and chat CLI reference owners are preserved after integration.","inputs":["packages/cli/src/__tests__/plugin-share.test.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed the formatted assertion that rejects confirmation for an identical copy in a different folder. The canonical source check and transfer behavior are unchanged. Both plugin and chat CLI reference owners are preserved after integration.","inputs":["packages/cli/src/__tests__/plugin-share.test.ts"]}
+  ]
+}

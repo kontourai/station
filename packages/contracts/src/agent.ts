@@ -560,6 +560,24 @@ export interface MemberAgentView {
   project: string;
 }
 
+/** A reviewed snapshot. Discovery never adds a name to this list. */
+export interface AgentSkillBindings {
+  mode: 'inherit' | 'selected';
+  sources: Record<string, string>;
+}
+
+export function matchesSkillSource(
+  skill: { name: string; sourceId?: string },
+  bindings?: AgentSkillBindings,
+): boolean {
+  return (
+    !bindings ||
+    (skill.sourceId !== undefined &&
+      Object.prototype.hasOwnProperty.call(bindings.sources, skill.name) &&
+      bindings.sources[skill.name] === skill.sourceId)
+  );
+}
+
 export interface AgentSpec {
   name: string;
   prompt: string;
@@ -577,7 +595,9 @@ export interface AgentSpec {
   maxSteps?: number | null;
   guardrails?: AgentGuardrails;
   tools?: AgentTools;
+  /** Empty disables delivery. Older omitted lists have no Station catalog. */
   skills?: string[];
+  skillBindings?: AgentSkillBindings;
   commands?: Record<string, SlashCommand>;
   ui?: AgentUIConfig;
   /** How this otherwise ordinary, editable definition was first created. */

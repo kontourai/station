@@ -1,0 +1,93 @@
+{
+  "revision": "08b23de749ae15801d629e66b10688892f194e1d",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["README.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Review reads ordinary Markdown Skills. The new action leaves doctor migration and Skill command handling intact.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","note":"The conditional review validation uses the shared author build without introducing Agent execution or changing SDK entry points.","inputs":["docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md","packages/shared/src/build.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the additive Node-only review subpath. Existing exports, platform imports, install policy and package dependencies are unchanged.","inputs":["docs/architecture.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The new local authoring exemption leaves Task resume authority and the existing CLI versus Station Control split intact.","inputs":["docs/design/ended-task-resume.md","scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","packages/shared/src/build.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["docs/guides/agent-development.md","packages/shared/src/build.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Verified plugin experience inspect and review remain distinct actions from the new plugin review branch. No change to the receipt or Skill library.","inputs":["docs/guides/authoring-skill-experiences.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the CLI action, build branch and additive Node subpath. Existing scaffold, Pane bundles and development server retain their original behavior.","inputs":["docs/guides/build-your-first-plugin.md","packages/cli/src/cli.ts","packages/shared/package.json#/exports","packages/shared/src/build.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the additive Node-only review subpath. Existing exports, platform imports, install policy and package dependencies are unchanged.","inputs":["docs/guides/dependency-security.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/guides/native-shell-verification.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the build and admission paths. The new local author check runs only for a declared review and leaves the existing executable plugin and permission lifecycles intact.","inputs":["docs/guides/plugins.md","packages/shared/src/build.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the additive Node-only review subpath. Existing exports, platform imports, install policy and package dependencies are unchanged.","inputs":["docs/guides/responsive-ui.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the additive Node-only review subpath. Existing exports, platform imports, install policy and package dependencies are unchanged.","inputs":["docs/guides/theming.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the additive Node-only review subpath. Existing exports, platform imports, install policy and package dependencies are unchanged.","inputs":["docs/patterns/backend.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the additive Node-only review subpath. Existing exports, platform imports, install policy and package dependencies are unchanged.","inputs":["docs/patterns/frontend.md","packages/shared/package.json#/exports"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked review v1 against the closed extension, per-role selection and dependency checks, author build, digest and offline export. Installed activation and runtime ranking remain separate.","inputs":["docs/reference/agent-plugins.md","packages/contracts/src/agent-plugin.ts","packages/shared/src/agent-plugin-validators.generated.mjs","packages/shared/src/build.ts","schemas/agent-plugins/io.kontourai.station-1.0.schema.json"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the CLI parity delta. Review is exempt for local files and creates no HTTP or Station Control action.","inputs":["docs/reference/api.md","scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/reference/cli.md","note":"Verified the bundled CLI help and action list. Ran local inspection, two bindings via public catalog fixtures, portable export, reread and stale digest refusal.","inputs":["docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Node-only agent-plugin-review export, its directory and binding inputs and its conditional author build integration. Other entries retain their prior paths.","inputs":["docs/reference/shared.md","packages/shared/package.json#/exports","packages/shared/src/build.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked that review is optional and its closed shape only applies to packages declaring it. Existing experience declarations, validation and inventory semantics are unchanged.","inputs":["docs/reference/skill-experiences.md","packages/contracts/src/agent-plugin.ts","packages/shared/src/build.ts","schemas/agent-plugins/io.kontourai.station-1.0.schema.json"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked plugin authoring and validation guidance. Existing manifest-only tool, installation consent and UI build boundaries remain unchanged. Review authoring uses explicit local CLI files.","inputs":["docs/reference/station-docs.md","packages/contracts/src/agent-plugin.ts","packages/shared/src/build.ts"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/user/native-recovery.md","packages/cli/src/cli.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["docs/user/workspace-checkpoints.md","packages/cli/src/cli.ts"]},
+
+    {"path":"examples/README.md","note":"Confirmed the new index destination and two local binding examples. All 37 examples pass structure checks.","inputs":["examples/README.md"]},
+
+    {"path":"examples/enterprise-layout/README.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["examples/enterprise-layout/README.md","packages/shared/src/build.ts"]},
+
+    {"path":"examples/freefall/README.md","note":"The index adds only a Workspace and Review example. Freefall setup and its verification limits remain unchanged.","inputs":["examples/freefall/README.md","examples/README.md"]},
+
+    {"path":"examples/getting-started-starter/README.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["examples/getting-started-starter/README.md","packages/cli/src/cli.ts"]},
+
+    {"path":"examples/knowledge-docs-starter/README.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["examples/knowledge-docs-starter/README.md","packages/shared/src/build.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["examples/meeting-transcription/README.md","packages/shared/src/build.ts"]},
+
+    {"path":"examples/rich-skill-experience/README.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["examples/rich-skill-experience/README.md","packages/cli/src/cli.ts","packages/shared/src/build.ts"]},
+
+    {"path":"examples/unblock-review/README.md","note":"Ran the CLI against both bindings, inspected the temporary HTTP fixture requests and checked reviewer-only export, reread and stale revision refusal.","inputs":["examples/unblock-review/README.md","examples/unblock-review/bindings/release.json","examples/unblock-review/bindings/research.json","examples/unblock-review/package/plugin.json","examples/unblock-review/package/skills/coordinate/SKILL.md","examples/unblock-review/package/skills/evidence-review/SKILL.md","examples/unblock-review/package/skills/release-review/SKILL.md","packages/cli/src/commands/plugin-review.ts","packages/shared/src/agent-plugin-review.ts"]},
+
+    {"path":"examples/unblock-review/package/skills/coordinate/SKILL.md","note":"Read the author instructions and verified name and directory agreement in the example. Inspection does not execute these instructions or prove model behavior.","inputs":["examples/unblock-review/package/skills/coordinate/SKILL.md"]},
+
+    {"path":"examples/unblock-review/package/skills/evidence-review/SKILL.md","note":"Read the author instructions and verified name and directory agreement in the example. Inspection does not execute these instructions or prove model behavior.","inputs":["examples/unblock-review/package/skills/evidence-review/SKILL.md"]},
+
+    {"path":"examples/unblock-review/package/skills/release-review/SKILL.md","note":"Read the author instructions and verified name and directory agreement in the example. Inspection does not execute these instructions or prove model behavior.","inputs":["examples/unblock-review/package/skills/release-review/SKILL.md"]},
+
+    {"path":"examples/visual-skill-experience/README.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["examples/visual-skill-experience/README.md","packages/shared/src/build.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked that only a manifest declaring review takes the added validation path. Existing bundle preparation, SDK imports and provider behavior are unchanged.","inputs":["packages/sdk/README.md","packages/shared/src/build.ts"]},
+
+    {"path":"packages/shared/README.md","note":"Traced the new Node leaf and build validation. The CLI owns the opt-in host reads. The visual experience path remains separate.","inputs":["packages/shared/README.md","packages/shared/package.json#/exports","packages/shared/src/build.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Checked the isolated plugin review dispatch and matching reference. Existing CLI targets, lifecycle, troubleshooting and recovery paths retain their commands and flags.","inputs":["packages/shared/src/troubleshoot-playbook.md","packages/cli/src/cli.ts","packages/cli/src/help.ts"]}
+  ]
+}

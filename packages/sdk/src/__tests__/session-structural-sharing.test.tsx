@@ -8,7 +8,6 @@ import { _setApiBase } from '../api-core';
 import { setClientCredentialResolver } from '../client/http';
 import { useApiQueryWithSharing } from '../query-core';
 import { useOrchestrationSessionsQuery } from '../query-domains/chatRuntimeOrchestration';
-import { useBoardRecentWorkQuery } from '../query-domains/personalBoards';
 import { shareSessionReadModel } from '../query-domains/sessionStructuralSharing';
 
 const first = '2026-10-17T12:00:00.000Z';
@@ -44,109 +43,96 @@ afterEach(() => {
   setClientCredentialResolver();
 });
 
-test.each([
-  ['sessions', () => useOrchestrationSessionsQuery()],
-  [
-    'board recent work',
-    () =>
-      useBoardRecentWorkQuery({
-        apiBase: 'http://station.test',
-        authorityKey: 'personal',
-      }),
-  ],
-] as const)(
-  '%s retains rows across observation clocks but exposes changed verdicts and work',
-  async (_name, useSessions) => {
-    _setApiBase('http://station.test');
-    setClientCredentialResolver(() => ({
-      origin: 'http://station.test',
-      requestAuthority: {
-        apiBase: 'http://station.test',
-        authorityKey: 'personal',
-        isCurrent: () => true,
+test('sessions retain rows across observation clocks but expose changed verdicts and work', async () => {
+  _setApiBase('http://station.test');
+  setClientCredentialResolver(() => ({
+    origin: 'http://station.test',
+    requestAuthority: {
+      apiBase: 'http://station.test',
+      authorityKey: 'personal',
+      isCurrent: () => true,
+    },
+  }));
+  let response = sessions(first);
+  const fetcher = vi.fn(async () =>
+    Response.json({ success: true, data: response }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const view = renderHook(() => useOrchestrationSessionsQuery(), {
+    wrapper: ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    ),
+  });
+  try {
+    await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
+    const before = view.result.current.data!;
+    response = sessions(second);
+    let refetched: OrchestrationSessionSummary[] | undefined;
+    await act(async () => {
+      refetched = (await view.result.current.refetch()).data;
+    });
+    expect(refetched).toBe(before);
+    expect(view.result.current.data).toBe(before);
+    for (const [index, row] of before.entries())
+      expect(view.result.current.data![index]).toBe(row);
+    expect(view.result.current.data![0].answerability).toMatchObject({
+      observedAt: first,
+    });
+
+    response = sessions(third);
+    response[0].lifecycleState = 'idle';
+    response[0].status = 'ready';
+    response[0].answerability = {
+      answerable: false,
+      qualification: 'provider_absent',
+      observedBy: 'station-A',
+      observedAt: third,
+    };
+    response[1].answerability = {
+      answerable: false,
+      qualification: 'past_resume',
+      observedBy: 'station-B',
+      observedAt: third,
+    };
+    response[2].answerability = { answerable: true };
+    response[3].childWork = {
+      children: {
+        observability: 'not-reported',
+        reason: 'Engine stopped reporting',
       },
-    }));
-    let response = sessions(first);
-    const fetcher = vi.fn(async () =>
-      Response.json({ success: true, data: response }),
-    );
-    vi.stubGlobal('fetch', fetcher);
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+    };
+    await act(async () => {
+      refetched = (await view.result.current.refetch()).data;
     });
-    const view = renderHook(useSessions, {
-      wrapper: ({ children }: { children: ReactNode }) => (
-        <QueryClientProvider client={client}>{children}</QueryClientProvider>
-      ),
+    await waitFor(() => expect(view.result.current.data).toBe(refetched));
+    const changed = view.result.current.data!;
+    expect(refetched).toBe(changed);
+    expect(changed).not.toBe(before);
+    for (const index of [0, 1, 2, 3])
+      expect(changed[index]).not.toBe(before[index]);
+    expect(changed[0].answerability).toEqual(response[0].answerability);
+    expect(changed[1].answerability).toEqual(response[1].answerability);
+    expect(changed[2].answerability).toEqual({ answerable: true });
+    expect(changed[3].childWork).toEqual(response[3].childWork);
+    expect(changed[4]).toBe(before[4]);
+
+    response = [...response].reverse();
+    await act(async () => {
+      refetched = (await view.result.current.refetch()).data;
     });
-    try {
-      await waitFor(() => expect(view.result.current.isSuccess).toBe(true));
-      const before = view.result.current.data!;
-      response = sessions(second);
-      let refetched: OrchestrationSessionSummary[] | undefined;
-      await act(async () => {
-        refetched = (await view.result.current.refetch()).data;
-      });
-      expect(refetched).toBe(before);
-      expect(view.result.current.data).toBe(before);
-      for (const [index, row] of before.entries())
-        expect(view.result.current.data![index]).toBe(row);
-      expect(view.result.current.data![0].answerability).toMatchObject({
-        observedAt: first,
-      });
-
-      response = sessions(third);
-      response[0].lifecycleState = 'idle';
-      response[0].status = 'ready';
-      response[0].answerability = {
-        answerable: false,
-        qualification: 'provider_absent',
-        observedBy: 'station-A',
-        observedAt: third,
-      };
-      response[1].answerability = {
-        answerable: false,
-        qualification: 'past_resume',
-        observedBy: 'station-B',
-        observedAt: third,
-      };
-      response[2].answerability = { answerable: true };
-      response[3].childWork = {
-        children: {
-          observability: 'not-reported',
-          reason: 'Engine stopped reporting',
-        },
-      };
-      await act(async () => {
-        refetched = (await view.result.current.refetch()).data;
-      });
-      await waitFor(() => expect(view.result.current.data).toBe(refetched));
-      const changed = view.result.current.data!;
-      expect(refetched).toBe(changed);
-      expect(changed).not.toBe(before);
-      for (const index of [0, 1, 2, 3])
-        expect(changed[index]).not.toBe(before[index]);
-      expect(changed[0].answerability).toEqual(response[0].answerability);
-      expect(changed[1].answerability).toEqual(response[1].answerability);
-      expect(changed[2].answerability).toEqual({ answerable: true });
-      expect(changed[3].childWork).toEqual(response[3].childWork);
-      expect(changed[4]).toBe(before[4]);
-
-      response = [...response].reverse();
-      await act(async () => {
-        refetched = (await view.result.current.refetch()).data;
-      });
-      await waitFor(() => expect(view.result.current.data).toBe(refetched));
-      expect(view.result.current.data).not.toBe(changed);
-      for (const [index, row] of changed.entries())
-        expect(view.result.current.data![4 - index]).toBe(row);
-      expect(fetcher).toHaveBeenCalledTimes(4);
-    } finally {
-      view.unmount();
-      client.clear();
-    }
-  },
-);
+    await waitFor(() => expect(view.result.current.data).toBe(refetched));
+    expect(view.result.current.data).not.toBe(changed);
+    for (const [index, row] of changed.entries())
+      expect(view.result.current.data![4 - index]).toBe(row);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
+});
 
 // This case is enforced by typecheck:sdk; the invalid hook is never mounted.
 test('session sharing rejects a query returning unrelated data', () => {

@@ -913,6 +913,73 @@ test('a disabled global find option cannot run by click or Enter', async () => {
   expect(runCommand).not.toHaveBeenCalled();
 });
 
+test('search finds a recorded branch and pages to file history without repeating a continued chat', async () => {
+  const recorded = {
+    id: 'durable',
+    source: 'runtime',
+    title: 'Release prep',
+    agentSlug: 'writer',
+    observedWorkspace: { branch: 'fix/cobalt' },
+    updatedAt: '2026-12-02',
+  };
+  let attempts = 0;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+    const url = new URL(String(input));
+    if (url.pathname === '/api/search')
+      return reply({ ...search(), results: [] });
+    if (url.pathname !== '/api/conversations') throw new Error(url.pathname);
+    if (url.searchParams.get('source') === 'runtime')
+      return reply({
+        items: [recorded],
+        hasMore: false,
+        fileHistoryAvailable: true,
+      });
+    if (
+      url.searchParams.get('source') === 'store' &&
+      url.searchParams.get('excludeRuntime') === 'true'
+    ) {
+      if (attempts++ === 0) return reply({}, 503);
+      return reply({
+        items: [
+          {
+            id: 'durable',
+            source: 'store',
+            title: 'Cobalt stale file',
+            updatedAt: '2026-12-01',
+          },
+          {
+            id: 'saved',
+            source: 'store',
+            title: 'Cobalt draft',
+            updatedAt: '2026-11-28',
+          },
+        ],
+        hasMore: false,
+      });
+    }
+    return reply({ items: [], hasMore: true });
+  });
+  mount(undefined, undefined, findShell);
+  expect(
+    await screen.findByRole('option', { name: /Release prep/ }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole('option', { name: /Release prep/ }).textContent,
+  ).toContain('fix/cobalt');
+  fireEvent.click(screen.getByRole('button', { name: 'Load more chats' }));
+  const retry = await screen.findByRole('button', { name: 'Retry chats' });
+  expect(screen.getByRole('option', { name: /Release prep/ })).toBeTruthy();
+  fireEvent.click(retry);
+  expect(
+    await screen.findByRole('option', { name: /Cobalt draft/ }),
+  ).toBeTruthy();
+  expect(screen.getByRole('option', { name: /Release prep/ })).toBeTruthy();
+  expect(
+    screen.queryByRole('option', { name: /Cobalt stale file/ }),
+  ).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Load more chats' })).toBeNull();
+});
+
 test('older chats remain visible while the next inventory page loads in All and after clearing the Chats filter', async () => {
   const chat = (index: number) => ({
     id: String(index),

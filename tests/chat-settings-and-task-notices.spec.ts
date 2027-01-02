@@ -670,7 +670,8 @@ async function finishDelayedOpen(
   release: () => void,
 ) {
   release();
-  await expect(composer).toHaveAttribute('placeholder', /^Write a message/);
+  // The selected chat is still working and can accept a follow-up.
+  await expect(composer).toHaveAttribute('placeholder', 'Type a message…');
   await expect(composer).toBeEditable();
   await page.evaluate(
     () =>
@@ -1487,22 +1488,15 @@ test('Details’ Work lists the files an answer changed, with only Chat workspac
   await expect(panel.getByText('tests/capture/fonts.ts')).toBeVisible();
 });
 
-test('without Chat workspace, Details keeps the copy actions reachable without unfolding Work', async ({
+test('without Chat workspace, Chat actions offers both IDs on the phone', async ({
   page,
 }) => {
   await page.setViewportSize(PHONE);
   await seedChat(page);
   await openChat(page, PHONE);
-  // Without the preview the chat's menus carry no copy rows; the card does.
   await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: /^Details\b/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'Details', exact: true });
-  await expect(dialog).toBeVisible();
-  await expect(
-    dialog.getByRole('button', { name: 'Work', exact: true }),
-  ).toHaveAttribute('aria-expanded', 'false');
   for (const name of ['Copy chat ID', 'Copy session ID']) {
-    const copy = dialog.getByRole('button', { name, exact: true });
+    const copy = page.getByRole('menuitem', { name, exact: true });
     await copy.scrollIntoViewIfNeeded();
     await expect(copy).toBeVisible();
     expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);

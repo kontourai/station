@@ -78,6 +78,19 @@ describe('the history a paired-Station handoff carries', () => {
     ).toBe(true);
   });
 
+  test('keeps whole code points at both cuts and counts the omitted ones', () => {
+    // The five-digit marker reserves 55 bytes. The head leaves one byte
+    // of its half unused, so the tail can keep all 32,742 encoded bytes.
+    const head = `${'x'.repeat(32_733)}"🙂`;
+    const tail = `🚀\u0001${'y'.repeat(32_732)}`;
+    const carried = boundCarriedMessages([
+      text('mixed', `${head}${'🌍'.repeat(20_000)}${tail}`),
+    ]);
+    expect(carried.messages[0]!.text).toBe(
+      `${head}\n[… 20000 characters left out of this message …]\n${tail}`,
+    );
+  });
+
   test('carries only user and assistant text, counting rows without any', () => {
     const carried = boundCarriedMessages([
       text('u', 'question'),

@@ -643,7 +643,7 @@ test.describe('Paired-device chat round trip', () => {
             // The last text chunk can paint before the turn releases the composer.
             await expect(
               peer.getByRole('button', {
-                name: 'This chat — Idle',
+                name: 'Details — Idle',
                 exact: true,
               }),
             ).toBeVisible({ timeout: 30_000 });

@@ -1,0 +1,13 @@
+{
+  "revision": "bd3cdfb2b670a34cad61d4d11c332e83c564bf03",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked ChatMessageList and both rail paths. Reusing the tick list during pointer previews preserves per-turn labels, focus and Escape handling, the 560px column threshold and the existing connection and jump owners. Focused Chromium tests exercised keyboard and pointer previews, scrolling and phone navigation. No native device or live provider checks.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked ChatMessageList and both rail paths. Reusing the tick list during pointer previews preserves per-turn labels, focus and Escape handling, the 560px column threshold and the existing connection and jump owners. Focused Chromium tests exercised keyboard and pointer previews, scrolling and phone navigation. No native device or live provider checks.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked ChatMessageList and both rail paths. Reusing the tick list during pointer previews preserves per-turn labels, focus and Escape handling, the 560px column threshold and the existing connection and jump owners. Focused Chromium tests exercised keyboard and pointer previews, scrolling and phone navigation. No native device or live provider checks.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked ChatMessageList and both rail paths. Reusing the tick list during pointer previews preserves per-turn labels, focus and Escape handling, the 560px column threshold and the existing connection and jump owners. Focused Chromium tests exercised keyboard and pointer previews, scrolling and phone navigation. No native device or live provider checks.","inputs":["src-ui/src/components/chat/TranscriptTurnRail.tsx"]}
+  ]
+}

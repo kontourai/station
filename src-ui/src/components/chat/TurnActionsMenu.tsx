@@ -5,6 +5,7 @@ import {
   useContext,
   useId,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -32,6 +33,8 @@ const loadConnectedAttachUserInputToTaskButton = () =>
 const loadReplySignatureCustomization = () =>
   import('./ReplySignatureCustomization');
 
+const loadWorkReview = () =>
+  import('../../views/work-follow-up/WorkReviewDialog');
 const loadFollowUp = () =>
   import('../../views/work-follow-up/WorkEditor').then((m) => ({
     default: m.WorkEditor,
@@ -255,6 +258,7 @@ export default function TurnActionsMenu({
     | 'provenance'
     | 'reasoning'
     | 'customize'
+    | 'review'
     | 'follow'
   >('closed');
   const open = view === 'menu';
@@ -266,7 +270,11 @@ export default function TurnActionsMenu({
   // closes the sheet too.
   const closeSheet = useContext(MessageDetailsCloseContext);
 
-  const reasoningWordCount = reasoning ? countWords(reasoning.content) : 0;
+  const reasoningContent = reasoning?.content;
+  const reasoningWordCount = useMemo(
+    () => (reasoningContent ? countWords(reasoningContent) : 0),
+    [reasoningContent],
+  );
   const voice = useOptionalVoiceProviderContext();
   const canRead = voice?.activeTTS?.isSupported && readText;
   const follow = taskTarget?.followUpMessageId;
@@ -278,7 +286,7 @@ export default function TurnActionsMenu({
     Number(Boolean(onCopyText)) +
     (reasoning && reasoningWordCount > 0 ? 1 : 0) +
     (taskTarget ? 1 : 0) +
-    (follow ? 1 : 0) +
+    (follow ? 2 : 0) +
     (onRegenerate ? 1 : 0) +
     (forkSource && onForkFromTurn ? 1 : 0) +
     (withheld
@@ -383,6 +391,9 @@ export default function TurnActionsMenu({
             `${withheldId}-reason`,
             itemRole,
           )
+        : null,
+      follow
+        ? item('review', 'Review blocked Tasks…', () => setView('review'))
         : null,
       follow
         ? item('follow', 'Keep follow-up…', () => setView('follow'))
@@ -490,6 +501,16 @@ export default function TurnActionsMenu({
 
   const dialogs = (
     <>
+      {view === 'review' && follow && taskTarget && (
+        <LazyBoundary
+          load={loadWorkReview}
+          opens={{ title: 'Review blocked Tasks', closeLabel: 'Close review' }}
+          componentProps={{
+            projectSlug: taskTarget.projectId,
+            onClose: closeDialog,
+          }}
+        />
+      )}
       {view === 'follow' && follow && taskTarget && (
         <LazyBoundary
           load={loadFollowUp}
@@ -610,7 +631,10 @@ export default function TurnActionsMenu({
   );
 }
 
+const loadReviewDraft = () => import('../../views/work-follow-up/ReviewDraft');
+
 export interface UserMessageActionsMenuProps {
+  reviewMessage?: string;
   restorePoint?: RestorePoint;
   onCopyText?: () => void;
   redesigned?: boolean;
@@ -658,6 +682,7 @@ export interface UserMessageActionsMenuProps {
 /** Overflow for a user bubble: fork or a new-chat seed (#2216). Copy is the
  * bubble's own icon button, never a second entry here. */
 export function UserMessageActionsMenu({
+  reviewMessage,
   restorePoint,
   onCopyText,
   redesigned = false,
@@ -675,9 +700,9 @@ export function UserMessageActionsMenu({
   const withheldId = useId();
   // 'picker': the Task dialog is open and this owner stays mounted (with the
   // menu hidden) until it settles, exactly as the answer menu does.
-  const [view, setView] = useState<'closed' | 'menu' | 'picker' | 'restore'>(
-    'closed',
-  );
+  const [view, setView] = useState<
+    'closed' | 'menu' | 'picker' | 'restore' | 'review'
+  >('closed');
   const open = view === 'menu';
   const triggerRef = useRef<HTMLButtonElement>(null);
   const close = () =>
@@ -690,6 +715,7 @@ export function UserMessageActionsMenu({
       ? onNewChatFromMessage
       : undefined;
   const rowCount =
+    Number(Boolean(reviewMessage)) +
     (pinsToTask ? 1 : 0) +
     (onEditAndResend ? 1 : 0) +
     (canFork ? 1 : 0) +
@@ -753,6 +779,7 @@ export function UserMessageActionsMenu({
       );
     return (
       <>
+        {reviewMessage && item('Draft review…', () => setView('review'))}
         {pinsToTask && taskTarget && (
           <LazyBoundary
             load={loadConnectedAttachUserInputToTaskButton}
@@ -857,11 +884,27 @@ export function UserMessageActionsMenu({
       </>
     );
   };
+  const review = view === 'review' && reviewMessage && (
+    <LazyBoundary
+      load={loadReviewDraft}
+      opens={{ title: 'Draft review', closeLabel: 'Close review' }}
+      componentProps={{
+        message: reviewMessage,
+        onClose: () => setView('closed'),
+      }}
+    />
+  );
   if (inline)
     return (
-      <fieldset className="message-details__menu" aria-label="Message actions">
-        {rows(() => {})}
-      </fieldset>
+      <>
+        <fieldset
+          className="message-details__menu"
+          aria-label="Message actions"
+        >
+          {rows(() => {})}
+        </fieldset>
+        {review}
+      </>
     );
   return (
     <span className="turn-footer__actions-menu">
@@ -876,6 +919,7 @@ export function UserMessageActionsMenu({
       >
         <MoreActionsGlyph />
       </button>
+      {review}
       {view !== 'closed' && (
         <AnchoredMenu
           open={open}

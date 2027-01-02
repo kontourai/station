@@ -1,0 +1,47 @@
+{
+  "revision": "ac9fc22d2b24f6af230c40c9daddd21810dc00b7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The personal route still resolves owner and subject. LayoutWorkspacePane still resolves a dock identity. Its private review branch passes that ID to the revalidating reader.","inputs":["docs/architecture/module-map.md","src-server/routes/me/personal-layouts.ts","src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Compared both Main and dock entry points to SavedWorkReview, including a changed ID at the same slug. The dock leaves page framing to Main.","inputs":["docs/design/placement.md","src-ui/src/views/PersonalBoardView.tsx","src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The personal list and promotion response changes do not change the linked shared Task request or approval API.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the route, owner list and move service against the sidebar. Ordinary Board moves remain available. A private review is a distinct personal Layout that cannot move.","inputs":["docs/design/shell-ownership-and-boards.md","packages/contracts/src/layout.ts","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the new personalOnly list field and both sidebar menus. Subject policy and the ordinary plugin and Board move paths are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","packages/contracts/src/layout.ts","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the linked terminal operator transport and session references. The new list flag is specific to personal Layouts.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Verified that the private review description preserves the distinction between principal ownership and a Project subject. Milestone terminology is unchanged.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The optional personal list flag supplies no distribution default, package entitlement or Project visibility.","inputs":["docs/guides/distribution-profiles.md","packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the three public references against the scoped Layout client and unchanged API family. No new credentials or transport are required.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked personal pane creation, list metadata and both app menus. Independent installed panes still use pluginPaneApps and the existing app endpoints.","inputs":["docs/guides/plugins.md","src-server/routes/me/personal-layouts.ts","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the owner list projects personalOnly for workReview and authorized promotion maps the move conflict to 409 before publishing. Reviewed SDK exports and subject admission.","inputs":["docs/reference/api.md","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts","packages/sdk/src/client/index.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the private arrangement schema, Project identity checks, per-Project comparison, optional app and fresh Task open against the public contracts.","inputs":["docs/reference/contracts.md","packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified getPersonalLayout and createPersonalLayout signatures, client barrel exports, request scope and optional LayoutSubject input. The flag is list metadata.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/shared.md","note":"LayoutMetadata adds an optional response field. WorkspaceBinding and Project subject derivation remain separate and unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/layout.ts"]},
+
+    {"path":"docs/reviews/personal-boards-20261016/README.md","note":"This historical authoring evidence covers the dashboard path. Private work review settings do not use that editor or change its evidence.","inputs":["docs/reviews/personal-boards-20261016/README.md","src-server/routes/me/personal-layouts.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked chat and All Tasks entry labels, 50 Task cap, local ranking, grouping, private copy and independent app against the reader and installed journey. No live qualification is claimed.","inputs":["docs/user/getting-started.md","tests/work-follow-up.spec.ts"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the menu and host split. Existing authored dashboards keep their move and delete controls. The private review reader is separate from dashboard editing.","inputs":["docs/user/personal-boards.md","src-server/routes/me/personal-layouts.ts","src-server/services/layouts/personal-layout-service.ts","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/views/PersonalBoardView.tsx"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"The eligible answer menu adds review beside follow-up. Share actions, shared content and recipient access are unchanged.","inputs":["docs/user/sharing-answers.md","src-ui/src/components/chat/TurnActionsMenu.tsx"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified the private review description and additive LayoutMetadata response flag follow the existing public layout subpath.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked direct personal Layout client exports and owner scope against the SDK reference. No React import was added to the client entry.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/decisions/personal-boards.md","note":"Compared the personal Layout contract, list response and move guard to the decision. The private review keeps owner and subject separate, needs no dashboard and leaves direct app access in place.","inputs":["docs/decisions/personal-boards.md","packages/contracts/src/layout.ts","src-server/routes/me/personal-layouts.ts"]}
+  ]
+}

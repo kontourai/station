@@ -254,9 +254,8 @@ proposal remains a chat, without an accepted Task.
 
 This path currently uses Station's prompt/proposal format. It does not claim
 to invoke Builder Kit, pass its breakdown gate, or file a provider work item.
-Builder skills are discoverable from the installed Flow Agents package;
-selected-agent delivery and a published structured shaping-result contract
-are separate integration requirements.
+Builder skills require an explicit source. Installing Flow Agents alone
+leaves them out of the Skills catalog.
 
 A task carries typed references — to files, artifacts, receipts, sessions, runs, or external work items — and those references preserve exact identity. Similar titles or paths are not treated as correlation.
 
@@ -316,12 +315,23 @@ Notifications are provider-based: subsystems and plugins contribute notification
 
 A skill is a reusable bundle of instructions and behavior that an agent adopts — a way to give several agents the same competence without duplicating a prompt.
 
+New agents start with no Station skills. In **Customize › Agents › Skills**,
+select individual skills or inherit the current list on Station’s engine.
+Later installs stay off. An unavailable source stays unavailable until you
+restore it or explicitly choose another. Global slash commands and the
+engine’s own capabilities are separate.
+
 Skills are a capability Station owns for agents it runs. For an agent bound to an external engine, whether the skill reaches the engine depends on that engine having a delivery channel for skills. Some engines do; others do not.
 
 When an engine has no channel for an authored skill, Station records that as undelivered rather than silently dropping it, and the agent editor says that the engine cannot look up skills by itself. The agent's skills stay editable there: a skill you call with `/` still works, because Station sends its text as your message.
 
 Explicit conversation engine overrides refuse undeliverable required skills
 rather than starting without them. Saved Agent defaults remain unchanged.
+
+Station lists local and Project skills, installed skills, and skills from an
+operator-selected package directory. Flow and Knowledge work without adding
+their instruction files to this list. Removing an app withdraws its skills.
+Check affected agents and Task references before choosing a replacement.
 
 Open **Customize › Skills** to write, import, browse or use a skill. **Browse**
 shows published skills from the same sources as **Apps › Discover**.

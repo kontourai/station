@@ -1,0 +1,155 @@
+{
+  "revision": "4466e5effde812b4177d387f57f2b96b03604eaf",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"The Agent read models carry the saved Skill list and bindings through the existing service. Service ownership and caller boundaries are unchanged.","inputs":["CONTEXT-MAP.md","src-server/services/agents/agent-service.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["deploy/public-ingress/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"The new Skill list and source validation affects Agent writes only. The historical merge decision and unrelated schemas are unchanged.","inputs":["docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","src-server/routes/schemas/schema-definitions/content.ts"]},
+
+    {"path":"docs/architecture.md","note":"Per-Agent activation is included before framework creation and excluded from global registration. The composition and runtime ownership diagrams still apply.","inputs":["docs/architecture.md","src-server/runtime/agents/runtime-agent-builder.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The new fields concern Agent Skill selection only. The documented settings organization and architecture boundaries are unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/guides/commands.md","docs/reference/config.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Followed Agent edits through the existing route, loader, skill registry and framework adapters. The same modules own discovery and execution.","inputs":["docs/architecture/module-map.md","packages/contracts/src/catalog.ts","src-server/domain/config-loader-agents.ts","src-server/routes/agents/agents.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-server/services/agents/agent-service.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/architecture/modules/plugins.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Agent-scoped activation now enters the framework before existing tool guards. Policy resolution and enforcement for tool servers are unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","src-server/runtime/agents/runtime-agent-builder.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/decisions/pull-request-guide-generation.md","note":"Both frameworks include the Agent activation tool before applying guards. The adapter interface for model calls, streaming and other tools is unchanged.","inputs":["docs/decisions/pull-request-guide-generation.md","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"The resolver checks assigned sources before Claude delivery and keeps the existing connection fallback for an older omitted list. The historical migration sequence still applies.","inputs":["docs/design/agent-engine-unification.md","packages/contracts/src/agent.ts","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/agent-interaction-capabilities.md","note":"The optional source map is passed only when resolving Skill directories. Session routing, tool delivery and other capability channels retain their contracts.","inputs":["docs/design/agent-interaction-capabilities.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Skill directory lookup now verifies an optional saved source. Other bootstrap wiring and connection setup are unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","docs/reference/config.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-server/runtime/types.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/ai-sdk-engine.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-server/runtime/types.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Both frameworks include the Agent activation tool before applying guards. The adapter interface for model calls, streaming and other tools is unchanged.","inputs":["docs/design/chat-composer.md","src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/conduit-runtime-integration.md","note":"Both frameworks include the Agent activation tool before applying guards. The adapter interface for model calls, streaming and other tools is unchanged.","inputs":["docs/design/conduit-runtime-integration.md","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/connections-onboarding.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/entity-hierarchy.md","note":"The original restructuring proposal remains historical. The linked Agent guide now explains reviewed sources and the distinction between command and lookup.","inputs":["docs/design/entity-hierarchy.md","src-ui/src/__tests__/AgentEditorForm.test.tsx","src-ui/src/views/AgentEditorForm.tsx"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/extensibility-audit.md","src-server/domain/config-loader-agents.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The optional source map is passed only when resolving Skill directories. Session routing, tool delivery and other capability channels retain their contracts.","inputs":["docs/design/harness-conduit-alignment.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/hosted-execution-isolation.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/mcp-ui-host.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/operator-device-access.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/principals.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/project-membership.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/registry-trust-policy.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The new fields concern Agent Skill selection only. The documented settings organization and architecture boundaries are unchanged.","inputs":["docs/design/settings-architecture.md","docs/reference/config.md"]},
+
+    {"path":"docs/design/strands-migration.md","note":"Skill directory lookup now verifies an optional saved source. Other bootstrap wiring and connection setup are unchanged.","inputs":["docs/design/strands-migration.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/frameworks/strands-adapter.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/task-dispatcher.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The guide now covers explicit empty lists, a reviewed snapshot, existing omissions on Station and Claude, and source changes. Verified against Agent writes, reload, disclosure and activation.","inputs":["docs/guides/agent-configuration.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-server/runtime/agents/runtime-agent-builder.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/voltagent-adapter.ts","src-server/services/agents/skill-service.ts","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/guides/agent-development.md","note":"Agent Skill bindings are optional alongside the existing name list. Other Agent fields, identity and configuration ownership are unchanged.","inputs":["docs/guides/agent-development.md","packages/contracts/src/agent.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"The command offer checks the saved source on attached Skills. Global commands still bypass Agent assignment, independently of prompt lookup.","inputs":["docs/guides/commands.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-server/routes/agents/enriched-agents.ts","src-ui/src/__tests__/skill-commands.test.ts","src-ui/src/utils/skill-command-catalog.ts","src-ui/src/views/AgentEditorForm.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed connection defaults against the resolver. The Claude fallback still applies to omitted lists and an explicit empty list overrides it.","inputs":["docs/guides/connections.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-server/routes/agents/enriched-agents.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/guides/deployment.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Skill directory lookup now verifies an optional saved source. Other bootstrap wiring and connection setup are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/guides/feature-previews.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK guide adds assignment semantics for existing Agent reads and writes. Integration setup and package ownership are unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/guides/operator-passkeys.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/guides/plugins.md","packages/contracts/src/catalog.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Agent route now binds selected Skill names to sources. The existing route shape, mutation boundary and UI conventions still apply.","inputs":["docs/guides/responsive-ui.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/guides/self-configuring-agent.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"The Agent route now binds selected Skill names to sources. The existing route shape, mutation boundary and UI conventions still apply.","inputs":["docs/guides/theming.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Both frameworks include the Agent activation tool before applying guards. The adapter interface for model calls, streaming and other tools is unchanged.","inputs":["docs/guides/visual-assistance.md","src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The Agent route now binds selected Skill names to sources. The existing route shape, mutation boundary and UI conventions still apply.","inputs":["docs/patterns/backend.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The Agent route now binds selected Skill names to sources. The existing route shape, mutation boundary and UI conventions still apply.","inputs":["docs/patterns/frontend.md","src-server/routes/agents/agents.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"Agent Skill bindings are optional alongside the existing name list. Other Agent fields, identity and configuration ownership are unchanged.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md","docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Package discovery now supplies opaque source identities for Agent assignments. Installation, validation and package contributions keep their documented contract.","inputs":["docs/reference/agent-plugins.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The recording model exercise covers local VoltAgent activation. It supplies no live provider invocation evidence for the confidence table.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/agents.ts","src-server/routes/agents/enriched-agents.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/agents/agent-service.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Documented create defaults, clear, retained names and source-preserving copies against the Agent route schemas, write handlers and catalog reads.","inputs":["docs/reference/api.md","packages/contracts/src/agent.ts","packages/contracts/src/catalog.ts","src-server/domain/config-loader-agents.ts","src-server/routes/agents/agents.ts","src-server/routes/agents/enriched-agents.ts","src-server/routes/schemas/schema-definitions/content.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The Agent field table now describes skills and skillBindings. Verified the empty-list behavior and source map against the schema, config merge and runtime.","inputs":["docs/reference/config.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-server/runtime/agents/runtime-agent-builder.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/frameworks/strands-adapter.ts","src-server/runtime/frameworks/voltagent-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/reference/contracts.md","packages/contracts/src/agent.ts","packages/contracts/src/enriched-agent.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/reference/env-vars.md","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the raw Agent writers and catalog and detail reads through the SDK to the persisted skill list and source bindings.","inputs":["docs/reference/sdk.md","packages/contracts/src/catalog.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Agent Skill bindings are optional alongside the existing name list. Other Agent fields, identity and configuration ownership are unchanged.","inputs":["docs/reference/shared.md","packages/contracts/src/agent.ts","packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Skill discovery supplies source identities and delivery uses the saved list. Package installation, registry ownership and separate experience behavior are unchanged.","inputs":["docs/reference/skill-experiences.md","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified the shipped Skills explanation against the regenerated topic, Agent projection, source matching and delivery checks.","inputs":["docs/reference/station-docs.md","src-server/routes/agents/enriched-agents.ts","src-server/services/agents/skill-service.ts","src-server/services/orchestration/session-agent-resolution.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Skill directory lookup now verifies an optional saved source. Other bootstrap wiring and connection setup are unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The list of attached Agents checks source identity. The steps for browsing, adding and editing Skills are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"The optional source map is passed only when resolving Skill directories. Session routing, tool delivery and other capability channels retain their contracts.","inputs":["docs/user/html-replies.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["docs/user/settings.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Checked the Skills tab, Use no skills, current source snapshot, local override and global command behavior against the editor and service.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The global tool rebuild skips Agent-specific activation. It does not change startup, transport, access policy or the other services composed here.","inputs":["examples/fieldwork-review/README.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Skill directory lookup now verifies an optional saved source. Other bootstrap wiring and connection setup are unchanged.","inputs":["examples/self-configuring-agent/README.md","packages/contracts/src/agent.ts","schemas/agent.schema.json","src-server/domain/config-loader-agents.ts","src-server/runtime/bootstrap/runtime-initialize.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK guide adds assignment semantics for existing Agent reads and writes. Integration setup and package ownership are unchanged.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"The optional source map is passed only when resolving Skill directories. Session routing, tool delivery and other capability channels retain their contracts.","inputs":["scripts/evals/station-control-tool-use/README.md","src-server/services/orchestration/session-agent-resolution.ts"]},
+
+    {"path":"docs/decisions/terminal-same-origin-only.md","note":"The new API guidance covers Agent Skill writes only. Terminal, shared task and integration endpoints are unchanged.","inputs":["docs/decisions/terminal-same-origin-only.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The new API guidance covers Agent Skill writes only. Terminal, shared task and integration endpoints are unchanged.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The new API guidance covers Agent Skill writes only. Terminal, shared task and integration endpoints are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"The new API guidance covers Agent Skill writes only. Terminal, shared task and integration endpoints are unchanged.","inputs":["docs/strategy/kontour-integration-surface.md"]}
+  ]
+}

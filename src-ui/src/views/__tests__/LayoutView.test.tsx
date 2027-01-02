@@ -61,7 +61,9 @@ vi.mock('@kontourai/station-sdk', () => ({
     <>{children}</>
   ),
   StationHttpError,
+  usePersonalLayoutQuery: () => ({ data: undefined }),
   useProjectLayoutQuery: () => ({
+    isFetchedAfterMount: true,
     ...layoutQueryState,
     refetch: refetchLayoutMock,
   }),
@@ -424,6 +426,29 @@ describe('LayoutView terminal states (4-HOME-009)', () => {
     view.rerender(<LayoutView projectSlug="audit-alpha" layoutSlug="coding" />);
 
     expect(screen.getByRole('alert').textContent).toContain('Layout not found');
+  });
+
+  test('a promoted dashboard with no tabs reopens in its Project without the default chat prompt', () => {
+    const dashboard = {
+      name: 'Release',
+      sections: [{ body: 'Ship on Friday' }],
+    };
+    layoutQueryState.data = {
+      projectSlug: 'audit-alpha',
+      slug: 'published',
+      id: 'project-copy',
+      name: 'Published',
+      config: { dashboard },
+    };
+    render(<LayoutView projectSlug="audit-alpha" layoutSlug="published" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Inspect saved content' }),
+    );
+    const field = screen.getByRole('textbox', {
+      name: 'Saved dashboard',
+    }) as HTMLTextAreaElement;
+    expect(JSON.parse(field.value)).toEqual(dashboard);
+    expect(renderedLayout.value).toBeUndefined();
   });
 
   test('a failed refresh of a loaded layout keeps the layout', () => {

@@ -21,6 +21,7 @@ import {
 } from '../routes/chat/session-summary-generation.js';
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
+import { runtimeRequestPrincipalMayAccessHttpRoute } from '../security/runtime-request-security.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
 import { settingDisabledRefusal } from '../services/feature-previews/retired-preview-choices.js';
 import { sameOwner } from '../services/identity/operator-owner.js';
@@ -1273,6 +1274,63 @@ export function composeContextEfficiencyRuntime(
   return {
     compactions,
     supervision,
+    // Only called for operator-readable Work map Tasks. Do not run the
+    // observer, inspect a transcript or return a binding or conversation ID.
+    supervisionFacts(
+      request: Request,
+      task: TaskRecord,
+      userId: string | undefined,
+    ) {
+      if (
+        !supervisionEnabled() ||
+        !userId ||
+        !runtimeRequestPrincipalMayAccessHttpRoute(
+          request,
+          context.environmentSecurityService,
+          {
+            method: 'GET',
+            path: `/api/tasks/${encodeURIComponent(task.id)}/supervision`,
+          },
+        )
+      )
+        return;
+      const intent = supervisors.read(
+        projectSupervisionKey({
+          projectId: task.projectId,
+          taskId: task.id,
+          taskCreatedAt: task.createdAt,
+        }),
+      );
+      if (
+        !intent ||
+        !sameOwner(intent.ownerUserId, userId) ||
+        intent.sourceGrant !== sourceGrant(task) ||
+        !canUseTaskSource(context, task, userId) ||
+        coordinator.designation(userId)?.conversationId !==
+          intent.coordinatorConversationId
+      )
+        return;
+      const { state, generation, hold, attention, observation } = intent;
+      return {
+        state,
+        generation,
+        hold,
+        attention,
+        observation: observation && {
+          wait: observation.wait,
+          observedAt: observation.observedAt,
+          checkpointRevision: observation.checkpointRevision,
+          uncertainEffect: observation.uncertainEffect,
+          nextEligibleAt:
+            observation.observedAt &&
+            observation.observedAt >= Date.parse(task.updatedAt) &&
+            !observation.uncertainEffect &&
+            (observation.nextEligibleAt ?? 0) > Date.now()
+              ? observation.nextEligibleAt
+              : undefined,
+        },
+      };
+    },
     reconcile,
     start() {
       if (timer || closed) return;

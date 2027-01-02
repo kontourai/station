@@ -1,7 +1,7 @@
 ---
 status: current
-subject: Agents keep tracker items current through comments and PR links, not status sync
-decided: 2026-10-21
+subject: Drafting a tracker update requires a request and publishing requires separate approval
+decided: 2026-12-30
 evidence:
   - kind: doc
     ref: docs/design/work-plane-composition.md
@@ -17,29 +17,29 @@ evidence:
     ref: src-server/routes/orchestration/task-write-back.ts
   - kind: issue
     ref: https://github.com/kontourai/station/issues/4003
+  - kind: issue
+    ref: https://github.com/kontourai/station/issues/7168
 ---
 
-# Agents keep tracker items current through comments and PR links
+# Drafting and publishing a tracker update
 
-The owner decided this on 2026-10-21.
+This revises the 2026-10-21 decision that let an Agent choose when to
+comment using the host login, even unattended.
 
 [Work-plane Decision 4](../design/work-plane-composition.md#decisions-owner-ratified-2026-07-20)
 says that two-way work-item sync (status and field updates, conflict policy)
 is an upstream Flow Agents contract, and that Station never builds its own.
 That decision still stands. This record defines what falls outside it:
 
-- An Agent may post a short progress comment on its Task’s linked GitHub
-  issue at a milestone and link a pull request with `Closes #N`. The Agent
-  decides when these updates are useful. They do not mirror a field.
-- For these GitHub writes, Agent Sessions use the host’s authenticated `gh`
-  login, including when the person leaves the Session unattended. Station
-  stores no separate GitHub token for this path. The restriction on GitHub
-  write credentials for [automation-dispatched Sessions](../design/automations.md)
-  still applies.
-- An Agent must not close, reopen, retitle, relabel or reprioritize an issue
-  or change a Station Task’s status. A merged pull request can close the
-  issue. Task status remains a person’s choice, with the existing option
-  to close the Task on merge.
+- A Task link supplies context. A person can request a draft with an
+  [optional Skill](../user/skills.md#draft-a-task-update). Neither the link
+  nor the draft authorizes a comment or a closing pull request link.
+- Any later write needs separate authority and confirmation of the target
+  and content. The restriction on GitHub write credentials for
+  [automation-dispatched Sessions](../design/automations.md) still applies.
+- An Agent must not close, reopen, retitle, relabel, reassign or reprioritize
+  an issue or change Task status. A person can still opt into closing a
+  Task on merge.
 
 ## Updates a person approves
 

@@ -348,9 +348,12 @@ test('Task inspection keeps the diff and room history usable together and return
   }
   await page.getByRole('tab', { name: 'Overview', exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === `/tasks/${task.id}`);
-  await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
+  const overviewGoal = page
+    .getByRole('tabpanel', { name: 'Overview', exact: true })
+    .getByText(fixtureGoal, { exact: true });
+  await expect(overviewGoal).toBeVisible();
   await page.reload();
-  await expect(page.getByText(fixtureGoal, { exact: true })).toBeVisible();
+  await expect(overviewGoal).toBeVisible();
   await page.getByRole('tab', { name: 'Details', exact: true }).click();
   await expect(panel).toContainText(
     'Uncommitted changes are outside this review.',

@@ -96,65 +96,56 @@ function message(
       : // This lead has neither tool. The number is the one the owner sees.
         `Answer in this chat. Start each answer with the comment it is for, such as "Comment #${threads[0]?.ordinal ?? 1}", so the owner can match them. The owner resolves the comments. Commit only the files you changed, before claiming a commit, and say what you checked.`,
   ].join('\n');
+  let length = introduction.length;
   const sections = threads.map((thread) => {
-    const bodies = thread.events.flatMap((event) =>
+    const [opening = '', ...replies] = thread.events.flatMap((event) =>
       'body' in event
         ? [
             `${event.kind} by ${JSON.stringify(event.author)}:\n${quotedBody(event.body)}`,
           ]
         : [],
     );
-    return {
-      header: [
-        canReply
-          ? `Thread ${JSON.stringify(thread.threadId)}`
-          : `Comment #${thread.ordinal}`,
-        `Artifact: ${JSON.stringify(thread.artifact)}`,
-        `Anchor: ${JSON.stringify(thread.anchor)}`,
-        'Quoted anchor:',
-        quotedBody(
-          thread.quote ??
-            (thread.anchor.kind === 'text-quote'
-              ? thread.anchor.exact
-              : JSON.stringify(thread.anchor)),
-        ),
-      ].join('\n'),
-      bodies,
-      firstRecent: Math.min(1, bodies.length),
-    };
-  });
-  const render = (section: (typeof sections)[number]) =>
-    [
-      section.header,
-      section.bodies[0],
-      ...(section.firstRecent > 1
-        ? [`[earlier replies omitted, ${section.firstRecent - 1}]`]
-        : []),
-      ...section.bodies.slice(section.firstRecent),
+    const header = [
+      canReply
+        ? `Thread ${JSON.stringify(thread.threadId)}`
+        : `Comment #${thread.ordinal}`,
+      `Artifact: ${JSON.stringify(thread.artifact)}`,
+      `Anchor: ${JSON.stringify(thread.anchor)}`,
+      'Quoted anchor:',
+      quotedBody(
+        thread.quote ??
+          (thread.anchor.kind === 'text-quote'
+            ? thread.anchor.exact
+            : JSON.stringify(thread.anchor)),
+      ),
+      opening,
     ].join('\n');
-  const rendered = sections.map(render);
-  let length =
-    introduction.length +
-    rendered.reduce((total, section) => total + 1 + section.length, 0);
-  // Remove the oldest replies first, retaining the opening and latest comment.
+    length += 1 + header.length;
+    for (const reply of replies) length += 1 + reply.length;
+    return { header, replies, omitted: 0, marker: '' };
+  });
+  // Each removal drops a line and replaces the previous omission marker,
+  // whose length changes when the count gains a digit.
   while (length > SEND_MESSAGE_MAX_CHARS) {
     let removed = false;
-    for (
-      let i = 0;
-      i < sections.length && length > SEND_MESSAGE_MAX_CHARS;
-      i++
-    ) {
-      const section = sections[i]!;
-      if (section.firstRecent >= section.bodies.length - 1) continue;
-      section.firstRecent++;
-      const next = render(section);
-      length += next.length - rendered[i]!.length;
-      rendered[i] = next;
+    for (const section of sections) {
+      if (section.omitted >= section.replies.length - 1) continue;
+      const reply = section.replies[section.omitted]!;
+      section.omitted++;
+      const marker = `\n[earlier replies omitted, ${section.omitted}]`;
+      length -= 1 + reply.length;
+      length += marker.length - section.marker.length;
+      section.marker = marker;
       removed = true;
+      if (length <= SEND_MESSAGE_MAX_CHARS) break;
     }
     if (!removed) return undefined;
   }
-  return [introduction, ...rendered].join('\n');
+  const lines = [introduction];
+  for (const { header, replies, omitted, marker } of sections) {
+    lines.push(header + marker, ...replies.slice(omitted));
+  }
+  return lines.join('\n');
 }
 
 /** The review intent commits before the inbox effect; the inbox owns turn placement. */

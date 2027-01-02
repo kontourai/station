@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   groupRows,
   ROOM_GROUP_WINDOW_MS,
+  roomDayLabel,
   roomFullTime,
   roomShortTime,
 } from '../groupRows';
@@ -123,7 +124,25 @@ describe('groupRows', () => {
   });
 });
 
+test('day dividers use local dates and include the year only across years', () => {
+  const now = new Date(2027, 0, 3, 0, 1).getTime();
+  const jan = new Date(2027, 0, 1, 0, 1);
+  const dec = new Date(2026, 11, 31, 23, 59);
+  const day = { weekday: 'long', month: 'long', day: 'numeric' } as const;
+  expect(roomDayLabel(dec.toISOString(), now)).toBe(
+    dec.toLocaleDateString(undefined, { ...day, year: 'numeric' }),
+  );
+  expect(roomDayLabel(jan.toISOString(), now)).toBe(
+    jan.toLocaleDateString(undefined, day),
+  );
+  expect(roomDayLabel(new Date(2027, 0, 2, 23, 59).toISOString(), now)).toBe(
+    'Yesterday',
+  );
+  expect(roomDayLabel(new Date(now).toISOString(), now)).toBe('Today');
+});
+
 test('invalid room timestamps retain the native date fallback', () => {
+  expect(roomDayLabel('not a time', 0)).toBe('Invalid Date');
   expect(roomShortTime('not a time')).toBe('Invalid Date');
   expect(roomFullTime('not a time')).toBe('Invalid Date');
 });

@@ -68,7 +68,10 @@ const RECENT_COMPLETE_TURN_LIMIT = 8;
  */
 export function createConversationIntentSummaryEvidenceCatalog(input: {
   taskGraph: {
-    listTasks(): readonly { id: string }[];
+    listRecentTaskIdsIfTurnReferenced(
+      matches: (targetId: string) => boolean,
+      limit: number,
+    ): readonly string[];
     readTaskTurnReferenceScope(taskId: string): { projectId: string } | null;
     readTaskTurnReferenceLinks(
       taskId: string,
@@ -102,20 +105,25 @@ export function createConversationIntentSummaryEvidenceCatalog(input: {
         observed.set(`${event.threadId}\u0000${event.turnId}`, event.eventId);
       }
       if (observed.size === 0) return [];
+      const observedTurn = (targetId: string) => {
+        const tuple = parseTaskTurnReference(targetId);
+        if (!tuple) return;
+        const eventId = observed.get(`${tuple.sessionId}\u0000${tuple.turnId}`);
+        if (eventId) return { tuple, eventId };
+      };
+      const taskIds = input.taskGraph.listRecentTaskIdsIfTurnReferenced(
+        (targetId) => Boolean(observedTurn(targetId)),
+        MAX_SUMMARY_TASKS,
+      );
       const admitted = new Map<string, SummaryRelatedEvidenceObservation>();
-      for (const task of input.taskGraph
-        .listTasks()
-        .slice(0, MAX_SUMMARY_TASKS)) {
-        const scope = input.taskGraph.readTaskTurnReferenceScope(task.id);
-        const links = input.taskGraph.readTaskTurnReferenceLinks(task.id);
+      for (const taskId of taskIds) {
+        const scope = input.taskGraph.readTaskTurnReferenceScope(taskId);
+        const links = input.taskGraph.readTaskTurnReferenceLinks(taskId);
         if (!scope || !links || links.length > MAX_TASK_TURN_LINKS) continue;
         for (const link of links) {
-          const tuple = parseTaskTurnReference(link.targetId);
-          if (!tuple) continue;
-          const eventId = observed.get(
-            `${tuple.sessionId}\u0000${tuple.turnId}`,
-          );
-          if (!eventId) continue;
+          const turn = observedTurn(link.targetId);
+          if (!turn) continue;
+          const { tuple, eventId } = turn;
           const answer = await input.sessionQueries.readAssistantTurn(
             {
               type: 'assistant-turn',
@@ -130,10 +138,10 @@ export function createConversationIntentSummaryEvidenceCatalog(input: {
               answer.projectSlug !== scope.projectId)
           )
             continue;
-          const key = `${task.id}\u0000${tuple.sessionId}\u0000${tuple.turnId}`;
+          const key = `${taskId}\u0000${tuple.sessionId}\u0000${tuple.turnId}`;
           admitted.set(key, {
             kind: 'task-turn',
-            taskId: task.id,
+            taskId,
             turnId: tuple.turnId,
             eventId,
             authorized: true,

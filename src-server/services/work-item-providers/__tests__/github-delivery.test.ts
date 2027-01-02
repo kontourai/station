@@ -36,6 +36,7 @@ async function fixture() {
   };
   const state = {
     account: 'sam',
+    push: true,
     enabled: true,
     visible: true,
     canRead: true,
@@ -83,7 +84,7 @@ async function fixture() {
                 full_name: 'acme/demo',
                 archived: false,
                 has_issues: true,
-                permissions: { push: true },
+                permissions: { push: state.push },
               }
             : path === 'repos/acme/demo/issues/4'
               ? {
@@ -191,6 +192,17 @@ test('an unserved Station, missing authority and a changed origin cannot read th
   expect((await f.post()).status).toBe(422);
   expect(f.reads()).toBe(0);
   expect(f.history()).toEqual([]);
+});
+
+test('an account with read access alone cannot apply a status change, even with the preview revision', async () => {
+  const f = await fixture();
+  f.state.push = false;
+  const preview = await f.post(undefined, '');
+  expect(preview.data?.blocked).toContain('lacks repository triage access');
+  expect(f.history()).toEqual([]);
+  expect((await f.post(preview.data!.revision, '')).status).toBe(200);
+  expect(f.history()).toMatchObject([{ state: 'failed' }]);
+  expect(f.writes).toEqual([]);
 });
 
 test('the reviewed actor, issue identity and text must still match before sending', async () => {

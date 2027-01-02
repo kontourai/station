@@ -298,6 +298,15 @@ only device setup with guidance; see
 release signer seals `station-node` with Kontour's Developer ID and only the JIT
 entitlement; the outer app stays entitlement-free.
 
+The [local conversation server](../reference/cli.md#local-conversation-server)
+ships as `dist-server/station-mcp.js`. The full desktop app resolves the
+installed script and private Node executable for the setup panel. Pairing
+runs this script against the active Station, sends the matching number to
+the main window and saves the approved read-only credential in the OS keyring.
+The MCP client launches the same script over stdio. Reconnecting after an
+in-place update loads the new version. Debug shells, AppImage mounts and
+builds without the bundled runtime offer CLI setup.
+
 The frontend remains a production Vite build embedded in Tauri. The backend
 ships compiled JavaScript plus its external runtime dependencies, native
 libraries, schemas, skills, and licenses. Desktop staging omits backend source
@@ -496,6 +505,9 @@ Check the workflow run for the revision under review.
 ## Startup cost and Linux graphics
 
 Desktop caches a successful login-shell PATH lookup for the app process.
+In debug WebDriver builds on Unix, the shell test runner sets
+`STATION_DISABLE_LOGIN_PATH_RESOLVE=1` to keep its filtered PATH for the
+registry and server. This keeps the runner's Node first and host engines out.
 A failed lookup uses the current inherited PATH and retries on the next call
 after a 30-second floor, so a slow shell cannot run on every request. An explicit
 built-in server restart clears both the cache and retry floor before the next launch; quitting

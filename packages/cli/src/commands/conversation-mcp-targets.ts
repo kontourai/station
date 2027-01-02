@@ -1,3 +1,5 @@
+import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contracts/environment-security';
+import { getAuthorityObservation } from '@kontourai/station-sdk/authority-observation';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import {
   cliRequestScope,
@@ -114,8 +116,8 @@ export function bindConversationTargets(
 }
 
 /**
- * Whether this Station answers its catalog, so it can serve chats to MCP
- * apps (Station in other apps graduated on 2026-12-21).
+ * Current Stations omit the retired switch. An older Station can still
+ * withdraw access between calls, including after stdio has opened.
  */
 export async function conversationEnabled(base: string, signal: AbortSignal) {
   const previews = await requestJson<Array<{ id: string; enabled: boolean }>>(
@@ -126,5 +128,34 @@ export async function conversationEnabled(base: string, signal: AbortSignal) {
       redirect: 'error',
     },
   );
-  return Array.isArray(previews);
+  if (!Array.isArray(previews)) return false;
+  const legacyChoices = new Map(
+    previews.map(({ id, enabled }) => [id, enabled === true]),
+  );
+  return legacyChoices.get('conversation-mcp') ?? true;
+}
+
+/** The launch option caps access. Only a current device observation can enable writes. */
+export async function conversationAccess(
+  target: ConversationTarget,
+  signal: AbortSignal,
+): Promise<ConversationTarget['access']> {
+  if (target.access === 'read-only') return 'read-only';
+  try {
+    const { grant } = await getAuthorityObservation(target.base, {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+      redirect: 'error',
+      maxResponseBytes: 64 * 1024,
+      requestScope: cliRequestScope(target.base),
+    });
+    if (
+      grant.kind === 'device' &&
+      grant.grantedScopes.includes(PAIRING_SCOPE_ORCHESTRATION_OPERATE)
+    )
+      return 'control';
+  } catch {
+    signal.throwIfAborted();
+    // Older hosts may still serve authorized history without an observation.
+  }
+  return 'read-only';
 }

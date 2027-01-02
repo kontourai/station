@@ -1,0 +1,15 @@
+{
+  "revision": "3c7b299469fd21235d9b7d68a4256ebacaffbe14",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Reconciled the Skill discovery and assignment row with the production operator root, plugin installation and saved source matching. Task draft and template dispositions remain intact.","inputs":["docs/decisions/removable-station-defaults.md","src-server/services/flow/flow-agents-skills-source.ts","src-server/services/plugins/agent-plugin-loader.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"Reviewed the bound catalog and activation paths and the original name-only baseline. Rebinding guidance now distinguishes saved source identities from legacy records.","inputs":["docs/design/skill-package-inventory.md","src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts","src-server/services/agents/skill-service.ts"]},
+
+    {"path":"examples/task-updates/README.md","note":"Verified that the draft-a-task-update anchor and local import and private draft instructions remain present after joining the source and assignment guidance.","inputs":["examples/task-updates/README.md","docs/user/skills.md"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"The managed package example uses the same artifact and no grants. The extended case saves real Agent route bindings across removal and same-name replacement. No CLI or provider proof inferred.","inputs":["src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]},
+
+    {"path":"examples/search-before-building/README.md","note":"The managed package example uses the same artifact and no grants. The extended case saves real Agent route bindings across removal and same-name replacement. No CLI or provider proof inferred.","inputs":["src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts"]}
+  ]
+}

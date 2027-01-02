@@ -38,6 +38,10 @@ import {
 import type { ProjectRoomMutationGuard } from '../../services/projects/project-room-service.js';
 import { ProjectRoomService } from '../../services/projects/project-room-service.js';
 import { ProjectRoomRefusal } from '../../services/projects/project-room-store.js';
+import {
+  WorkFactsChanged,
+  workFactsQuery,
+} from '../../services/projects/project-work-facts.js';
 import { createLogger } from '../../utils/logger.js';
 import { roomAttachmentUploadItemsSchema } from '../orchestration/task-room-attachment-http.js';
 import { streamSSE } from '../sse-response.js';
@@ -89,10 +93,15 @@ export interface ProjectRoomAgentRoutes {
 export interface ProjectRoomCoordinatorRoutes {
   service: Pick<
     ProjectRoomCoordinator,
-    'view' | 'start' | 'sweep' | 'proposeAnswer'
+    'view' | 'start' | 'sweep' | 'proposeAnswer' | 'workFacts'
   >;
   /** The Project's `#general` room, or undefined before it is opened. */
   roomId(scope: ProjectRoomAgentAuthority['scope']): string | undefined;
+  personalWork?(
+    request: Request,
+  ):
+    | import('../../services/projects/work-follow-up.js').WorkFollowUp
+    | undefined;
   /** Post as the coordinator under the request's current authority. */
   post(authority: ProjectRoomAgentAuthority, text: string): string;
 }
@@ -148,7 +157,10 @@ export function createProjectRoomRoutes(
         !isProjectAccessUnanswered(error)
       )
         return c.json({ error: { code: 'project_room_access_changed' } }, 403);
-      if (error instanceof CoordinatorRefusal && error.code === 'conflict')
+      if (
+        error instanceof WorkFactsChanged ||
+        (error instanceof CoordinatorRefusal && error.code === 'conflict')
+      )
         return c.json({ error: { code: 'project_room_conflict' } }, 409);
       if (error instanceof CoordinatorRefusal)
         return c.json({ error: { code: 'project_room_not_found' } }, 404);
@@ -310,16 +322,43 @@ export function createProjectRoomRoutes(
         return roomId;
       };
       app.get('/:slug/room/coordinator', (c) =>
-        perform(c, () =>
-          runAgent(
+        perform(c, async () => {
+          if (c.req.query('projection') === 'work-facts') {
+            const query = workFactsQuery(c.req.query());
+            const projectId = c.req.query('projectId');
+            if (!query || !projectId) throw new InvalidRoomInput();
+            const work = coordinator.personalWork?.(c.req.raw);
+            if (!work) throw new ProjectRoomRefusal('not_found');
+            return runAgent(
+              c,
+              'view',
+              undefined,
+              async (authority) => {
+                general(authority);
+                if (authority.scope.localProjectId !== projectId)
+                  throw new ProjectRoomRefusal('not_found');
+                const facts = await coordinator.service.workFacts(
+                  work,
+                  c.req.raw,
+                  authority.scope,
+                  query,
+                );
+                if (!coordinator.personalWork?.(c.req.raw))
+                  throw new ProjectRoomRefusal('not_found');
+                return facts;
+              },
+              undefined,
+            );
+          }
+          return runAgent(
             c,
             'view',
             undefined,
             (authority) =>
               coordinator.service.view(authority.scope, general(authority)),
             undefined,
-          ),
-        ),
+          );
+        }),
       );
       app.post('/:slug/room/coordinator/proposals', (c) =>
         perform(c, async () => {

@@ -1,0 +1,15 @@
+{
+  "revision": "121f56d16972978a68e7ec77ca9c537f9beb1d0b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Browser capture and keyboard pin journey against Task Review, Settings, the coverage matrix and Daily Driver. On each return from Appearance the test now checks the Screen content response before inspecting the rendered image. The preview, clean workspace requirement, capture route, pin, themes, widths and evidence requirements remain the same.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Browser capture and keyboard pin journey against Task Review, Settings, the coverage matrix and Daily Driver. On each return from Appearance the test now checks the Screen content response before inspecting the rendered image. The preview, clean workspace requirement, capture route, pin, themes, widths and evidence requirements remain the same.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Browser capture and keyboard pin journey against Task Review, Settings, the coverage matrix and Daily Driver. On each return from Appearance the test now checks the Screen content response before inspecting the rendered image. The preview, clean workspace requirement, capture route, pin, themes, widths and evidence requirements remain the same.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the Browser capture and keyboard pin journey against Task Review, Settings, the coverage matrix and Daily Driver. On each return from Appearance the test now checks the Screen content response before inspecting the rendered image. The preview, clean workspace requirement, capture route, pin, themes, widths and evidence requirements remain the same.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Browser capture and keyboard pin journey against Task Review, Settings, the coverage matrix and Daily Driver. On each return from Appearance the test now checks the Screen content response before inspecting the rendered image. The preview, clean workspace requirement, capture route, pin, themes, widths and evidence requirements remain the same.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

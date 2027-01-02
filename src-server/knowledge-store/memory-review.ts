@@ -107,9 +107,13 @@ interface Snapshot extends MemoryReviewProjection {
 }
 
 function truncateUtf8(text: string, maxBytes: number): string {
-  if (Buffer.byteLength(text) <= maxBytes) return text;
+  if (text.length <= maxBytes && Buffer.byteLength(text) <= maxBytes)
+    return text;
+  // Each UTF-16 code unit costs at least one UTF-8 byte, even in a pair.
+  const prefixBytes = maxBytes - 3;
   let end = text.length;
-  while (end > 0 && Buffer.byteLength(text.slice(0, end)) > maxBytes - 3)
+  if (end > prefixBytes) end = Math.max(0, Math.floor(prefixBytes));
+  while (end > 0 && Buffer.byteLength(text.slice(0, end)) > prefixBytes)
     end -= 1;
   return `${text.slice(0, end)}...`;
 }

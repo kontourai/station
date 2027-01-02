@@ -1,0 +1,27 @@
+{
+  "path": "docs/guides/qualifying-station-defaults.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The transfer control follows Skill authoring, selected setup export, preview, import and re-export. The comparison protocol defines independent observations and failure criteria.",
+
+  "limits": "The control uses test principals and separate local stores. The conditional order comparison, installable builds, human trials, replay, restart and phone behavior require separate evidence.",
+
+  "sources": [
+    "packages/cli/src/__tests__/setup-bundle-transfer.test.ts",
+
+    "packages/cli/src/commands/core.ts",
+
+    "packages/cli/src/commands/setup-bundle.ts",
+
+    "src-server/routes/agents/skills.ts",
+
+    "src-server/runtime/routes/setup-bundle-routes.ts",
+
+    "src-server/services/setup-bundle/setup-bundle-service.ts"
+  ],
+
+  "checks": []
+}

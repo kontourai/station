@@ -18,6 +18,7 @@ import {
 } from '../lib/product-laws.mjs';
 import {
   observeLawTest,
+  productLawGateConcurrency,
   runProductLawGate,
   structuredLawObservationVerdict,
 } from '../product-law-gate.mjs';
@@ -330,5 +331,21 @@ describe('productLawGateExitCode (station#4132)', () => {
     expect(productLawGateExitCode('NOT_VERIFIED')).toBe(2);
     expect(productLawGateExitCode('FAILED')).toBe(1);
     expect(productLawGateExitCode(undefined)).toBe(1);
+  });
+
+  test('caps default product-law Vitest concurrency to 2 on Windows and honors STATION_GATE_CONCURRENCY', () => {
+    expect(
+      productLawGateConcurrency({ env: {}, platform: 'win32', cpuCount: 8 }),
+    ).toBe(2);
+    expect(
+      productLawGateConcurrency({ env: {}, platform: 'linux', cpuCount: 8 }),
+    ).toBe(4);
+    expect(
+      productLawGateConcurrency({
+        env: { STATION_GATE_CONCURRENCY: '1' },
+        platform: 'win32',
+        cpuCount: 8,
+      }),
+    ).toBe(1);
   });
 });

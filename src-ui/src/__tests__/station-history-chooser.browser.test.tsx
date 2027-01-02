@@ -130,7 +130,12 @@ test('Global History browses only the chosen sign-in and guards the switch befor
           });
         if (url.pathname === '/api/conversations') {
           reads.push(`${url.host} ${profile}`);
-          if (principal === 'empty') return ok({ items: [], hasMore: false });
+          if (principal === 'empty')
+            return ok({
+              items: [],
+              hasMore: false,
+              fileHistoryAvailable: false,
+            });
           const chat = {
             id: 'shared-id',
             source: 'runtime',
@@ -144,6 +149,16 @@ test('Global History browses only the chosen sign-in and guards the switch befor
             updatedAt: '2026-12-12T09:00:00.000Z',
             environmentId: 'studio',
           };
+          if (url.searchParams.get('cursor') === 'older')
+            return ok({
+              items: [{ ...chat, id: 'older-chat', title: 'Earlier review' }],
+              hasMore: false,
+              fileHistoryAvailable: true,
+            });
+          const more =
+            url.searchParams.get('source') === 'runtime' &&
+            principal === 'original' &&
+            profile === 'Studio';
           return ok({
             items: [
               chat,
@@ -155,7 +170,9 @@ test('Global History browses only the chosen sign-in and guards the switch befor
               },
               { ...chat, id: 'store', title: 'File history', source: 'store' },
             ],
-            hasMore: false,
+            hasMore: more,
+            nextCursor: more ? 'older' : undefined,
+            fileHistoryAvailable: true,
           });
         }
         if (url.pathname === '/api/conversations/shared-id') {
@@ -204,7 +221,12 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await button('Close Station history').focus();
     await page.keyboard.press('Tab');
     await expectBrowser(button('Release notes')).toBeFocused();
-    for (const width of [390, 1440]) {
+    await button('Older chats').click();
+    await expectBrowser(button('Earlier review')).toBeVisible();
+    await expectBrowser(button('Release notes')).toBeVisible();
+    await expectBrowser(button('Older chats')).toHaveCount(0);
+    expect(reads).toEqual(['studio.test Studio', 'studio.test Studio']);
+    for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       for (const theme of ['light', 'dark']) {
         await page.evaluate((value) => {
@@ -222,6 +244,7 @@ test('Global History browses only the chosen sign-in and guards the switch befor
     await page.evaluate('window.hidden(true)');
     await expectBrowser(dialog).not.toContainText('Release notes');
     await expect.poll(() => cached('Release notes')).toBe(false);
+    await expect.poll(() => cached('Earlier review')).toBe(false);
     principal = 'after-resume';
     await page.evaluate('window.hidden(false)');
     await expectBrowser(button('New account chat')).toBeVisible();

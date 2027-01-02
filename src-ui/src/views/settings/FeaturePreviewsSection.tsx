@@ -160,8 +160,8 @@ export function FeaturePreviewsSection() {
           entry sits on the section body in every state.
 
           `id`/`tabIndex` are what `PageRow` gives every other catalog entry,
-          and `?highlight=` is a live pattern (CoreUpdateLaunchCheck,
-          views/task-experiences.ts) that resolves through
+          and `?highlight=` is a live pattern (CoreUpdateLaunchCheck)
+          that resolves through
           `document.getElementById(<catalog id>)` and silently does nothing
           when the element is absent — this was the only entry not going
           through `PageRow`, so its highlight link went nowhere. */}

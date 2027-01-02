@@ -1,0 +1,13 @@
+{
+  "revision": "e4445b7dd65e28d3fbf1d73766517b12d88d9bda",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the saved reading position on chat switches and when the Inbox covers the reader. Scroll to bottom requests the newest message, so an intermediate animation frame must not become a saved reading position. Fresh reader input still cancels the animation and retains the resulting place. The composer layout, action surfaces, preview settings and Station scope are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the saved reading position on chat switches and when the Inbox covers the reader. Scroll to bottom requests the newest message, so an intermediate animation frame must not become a saved reading position. Fresh reader input still cancels the animation and retains the resulting place. The composer layout, action surfaces, preview settings and Station scope are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the saved reading position on chat switches and when the Inbox covers the reader. Scroll to bottom requests the newest message, so an intermediate animation frame must not become a saved reading position. Fresh reader input still cancels the animation and retains the resulting place. The composer layout, action surfaces, preview settings and Station scope are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the saved reading position on chat switches and when the Inbox covers the reader. Scroll to bottom requests the newest message, so an intermediate animation frame must not become a saved reading position. Fresh reader input still cancels the animation and retains the resulting place. The composer layout, action surfaces, preview settings and Station scope are unchanged.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

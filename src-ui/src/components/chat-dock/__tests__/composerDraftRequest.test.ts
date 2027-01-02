@@ -90,7 +90,7 @@ test('a plain project-chat request is not claimed here', () => {
   expect(opened).toEqual([]);
 });
 
-test('a Personal Board draft is claimed only by an unbound pane on its captured Station', () => {
+test('a projectless draft is claimed only by an unbound pane on its captured Station', () => {
   const opened: string[] = [];
   mountPane(
     'other-station',

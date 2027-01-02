@@ -1515,6 +1515,11 @@ does not make. An id the list no longer carries — a Board promoted, a Layout
 deleted — renders "not found" in the tab; the tab stays, because closing a
 tab is the user's act.
 
+**Private work reviews.** A personal Layout containing a Work map review
+uses the same reader in Main and in a dock. The reader checks the Layout
+again on a cache hit and matches its ID to the dock instance. Each mount
+reads current Project work. The dock leaves the Main page heading alone.
+
 **Personal dashboard content.** The same `LayoutRenderer` also renders a
 Board's saved dashboard definition through `PersonalBoardDashboard`, including
 when it is docked or promoted into a Project Layout. Existing Layout tabs remain
