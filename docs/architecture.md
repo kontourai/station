@@ -204,6 +204,12 @@ drain deadline. If an operation is still running at its deadline, shutdown
 reports failure and retains the Station home runtime lease. See
 [StationRuntime shutdown](../src-server/runtime/bootstrap/station-runtime.ts).
 
+The same deadline bounds local startup work. Shutdown cancels pending
+ACP configuration and registry lookups without waiting for an engine to
+answer. It waits for those reads and any startup notice writes before
+closing the plugin journal and releasing the home. If time runs out,
+shutdown reports the pending work and keeps the home leased for a retry.
+
 On a personal Station the title model names only the owner's chats. Other
 chats keep the title derived from the first message. Runtime shutdown also
 stops admitting automatic conversation titles. A title

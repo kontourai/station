@@ -1025,6 +1025,8 @@ export class StationRuntime {
   private configurationReconciliationAttempt = 0;
   private reconciliationChurnWindowStartMs = 0;
   private reconciliationChurnCount = 0;
+  private readonly acpPreparationLifetime = new AbortController();
+  private readonly startupHomeOperations = new Set<Promise<void>>();
   private readonly nativeEngineAdoptionAbort = new AbortController();
   /**
    * The in-flight adoption window, held so shutdown can wait for it
@@ -5514,7 +5516,7 @@ export class StationRuntime {
             });
           });
       }
-      void this.usageTelemetry?.stationStarted();
+      this.trackStartupWork(this.usageTelemetry?.stationStarted());
     } catch (error) {
       virtualApplication?.stop();
       const cleanupErrors: unknown[] = [];
@@ -6043,6 +6045,10 @@ export class StationRuntime {
           // background. Re-resolve the reserved Station role once that live
           // evidence exists so a persisted OpenCode/Kiro choice does not stay
           // failed-safe on Station's native engine until another config write.
+          acpPreparation: {
+            signal: this.acpPreparationLifetime.signal,
+            track: (work) => this.trackStartupWork(work),
+          },
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
           hostImagesEnabled: () => this.chatHostImages.enabled(),
@@ -8114,6 +8120,7 @@ export class StationRuntime {
     // Optional-chained: prototype-built test doubles (Object.create) have no
     // constructor-initialized fields, and shutdown must never throw for them.
     this.nativeEngineAdoptionAbort?.abort();
+    this.acpPreparationLifetime?.abort();
     // Same moment, same reason (station#1586 M2), same optional chaining for
     // prototype-built doubles: the boot-time prerequisite priming must settle
     // rather than outlive the runtime.
@@ -8153,6 +8160,15 @@ export class StationRuntime {
     return this.selfHostedBrokerShutdown;
   }
 
+  // Boot does not wait for local preparation or notice writes. The runtime
+  // must still own them if optional network shutdown exhausts its budget.
+  private trackStartupWork(work: Promise<void> | undefined): void {
+    if (!work) return;
+    this.startupHomeOperations.add(work);
+    const settled = () => this.startupHomeOperations.delete(work);
+    void work.then(settled, settled);
+  }
+
   private trackTaskLifecycleWrite(
     pending: Set<Promise<void>>,
     operation: () => Promise<void>,
@@ -8178,7 +8194,7 @@ export class StationRuntime {
     );
   }
 
-  private async drainTaskLifecycleWrites(
+  private async drainHomeOperations(
     pending: Set<Promise<void>> | undefined,
     deadline: number,
     name: string,
@@ -8201,12 +8217,12 @@ export class StationRuntime {
     this.stopTaskLifecycleEvents?.();
     this.stopTaskLifecycleEvents = undefined;
     const sessionExitWrites = await Promise.allSettled([
-      this.drainTaskLifecycleWrites(
+      this.drainHomeOperations(
         this.sessionExitFinalizations,
         taskLifecycleDeadline,
         'Session exit finalizations',
       ),
-      this.drainTaskLifecycleWrites(
+      this.drainHomeOperations(
         this.assignmentClaimUpdates,
         taskLifecycleDeadline,
         'assignment claim updates',
@@ -8228,7 +8244,7 @@ export class StationRuntime {
     this.taskWorktreeRetryAdmissionClosed = true;
     const taskLifecycleDeadline = performance.now() + this.drainGraceMs();
     const [taskWorktreeRetries, configuration] = await Promise.allSettled([
-      this.drainTaskLifecycleWrites(
+      this.drainHomeOperations(
         this.taskWorktreeRetries,
         taskLifecycleDeadline,
         'deferred Task worktree retries',
@@ -8442,6 +8458,21 @@ export class StationRuntime {
         );
       }
       failures.push(error);
+    }
+    // The startup notice still needs the plugin journal after optional
+    // network delivery expires. Keep the stores, loader and lease for retry.
+    try {
+      await this.drainHomeOperations(
+        this.startupHomeOperations,
+        taskLifecycleDeadline,
+        'startup home operations',
+      );
+    } catch (error) {
+      if (failures.length === 0) throw error;
+      throw new AggregateError(
+        [...failures, error],
+        'Runtime shutdown cleanup was incomplete.',
+      );
     }
     try {
       const subscriptions =

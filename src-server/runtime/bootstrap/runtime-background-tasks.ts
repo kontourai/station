@@ -129,7 +129,9 @@ export function scheduleRuntimeEngineSpawnTmpReaping(
   );
 }
 
-export function startRuntimeACPConnections(context: {
+/** Resolves when home reads finish. The bridge owns the longer handshake. */
+export async function startRuntimeACPConnections(context: {
+  signal?: AbortSignal;
   loadACPConfig: () => Promise<{ connections: any[] }>;
   loadRegisteredRuntimeConnectionIds?: () => Promise<ReadonlySet<string>>;
   /** Whether the ACP switch is on; absent reads as on. */
@@ -139,47 +141,50 @@ export function startRuntimeACPConnections(context: {
   listProvidersFn?: typeof listProviders;
   /** Re-resolve role bindings after slow ACP handshakes publish readiness. */
   onReady?: () => void | Promise<void>;
-}): void {
-  const listProvidersFn = context.listProvidersFn || listProviders;
+}): Promise<void> {
+  const { signal, logger, acpBridge } = context;
+  const reportFailure = (error: unknown) => {
+    if (signal?.aborted && error === signal.reason) return;
+    logger.warn('[Runtime] ACP startup failed', { error: errorMessage(error) });
+  };
+  try {
+    if (signal?.aborted) return;
+    const acpConfig = await context.loadACPConfig();
+    if (signal?.aborted) return;
+    const merged = mergeRuntimeACPConnections(
+      acpConfig.connections,
+      (context.listProvidersFn ?? listProviders)('acpConnections'),
+    );
+    const registeredIds = await context.loadRegisteredRuntimeConnectionIds?.();
+    if (signal?.aborted) return;
+    const acpSwitchOn = await context.loadACPSwitchOn?.();
+    if (signal?.aborted) return;
 
-  context
-    .loadACPConfig()
-    .then(async (acpConfig) => {
-      const merged = mergeRuntimeACPConnections(
-        acpConfig.connections,
-        listProvidersFn('acpConnections'),
-      );
-      const registeredIds =
-        await context.loadRegisteredRuntimeConnectionIds?.();
-      // archive#3404: `'background'`. This whole chain is fire-and-forget —
-      // no HTTP request awaits it and it takes no configuration-mutation
-      // lock — and it is where Station first meets an engine that has not
-      // been started since boot, whose `initialize` was measured at 40s.
-      // That is the one place the cold first-contact budget belongs.
-      return context.acpBridge.startAll(
+    // archive#3404: first contact can take 40s. Shutdown stops the bridge
+    // independently and must never wait here for an engine to answer.
+    void acpBridge
+      .startAll(
         admitBackgroundACPConnections(merged, {
           ...(registeredIds ? { registeredIds } : {}),
-          acpSwitchOn: await context.loadACPSwitchOn?.(),
+          acpSwitchOn,
         }),
         'background',
-      );
-    })
-    .then(async () => {
-      if (!context.acpBridge.isConnected()) return;
-      context.logger.info('[Runtime] ACP connections established');
-      try {
-        await context.onReady?.();
-      } catch (error: any) {
-        context.logger.warn('[Runtime] ACP-ready reconciliation failed', {
-          error: error.message,
-        });
-      }
-    })
-    .catch((error: any) => {
-      context.logger.warn('[Runtime] ACP startup failed', {
-        error: error.message,
-      });
-    });
+      )
+      .then(async () => {
+        if (signal?.aborted || !acpBridge.isConnected()) return;
+        logger.info('[Runtime] ACP connections established');
+        try {
+          await context.onReady?.();
+        } catch (error) {
+          logger.warn('[Runtime] ACP-ready reconciliation failed', {
+            error: errorMessage(error),
+          });
+        }
+      })
+      .catch(reportFailure);
+  } catch (error) {
+    reportFailure(error);
+  }
 }
 
 export function scheduleRuntimePluginUpdateCheck(

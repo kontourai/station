@@ -772,18 +772,6 @@
     },
     {
       "file": "src-server/runtime/bootstrap/runtime-initialize.ts",
-      "rule": "as-any",
-      "fingerprint": "3ea446e121d9f1da2c1f06a3415058aa8b98ccee2e0f397cabe2d994fdce4347",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/bootstrap/runtime-initialize.ts",
-      "rule": "as-any",
-      "fingerprint": "e679e82fbfbb9ee27e780d16833d2c203a3ecd3d08e65418c2a5fa6909f72755",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/bootstrap/runtime-initialize.ts",
       "rule": "as-unknown",
       "fingerprint": "481f60abeacd7992f3a7a6c1ab1fbb0ef6f724e600c476186fb88667cd3243da",
       "reason": "legacy-cast"
