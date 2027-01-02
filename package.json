@@ -326,7 +326,7 @@
     "content:excluded-names": "node scripts/excluded-names-gate.mjs",
     "gate:naming": "npm run noun-consistency:gate && npm run station-vocabulary:gate && npm run coding-composition:gate",
     "mobile-css:ratchet": "node scripts/mobile-css-ratchet.mjs",
-    "i18n:check": "tsx scripts/check-ui-messages.ts",
+    "i18n:check": "node scripts/ui-message-gate.mjs",
     "gate:ui-contracts": "node scripts/independent-gates.mjs gate:ui-contracts",
     "gate:platform": "node scripts/independent-gates.mjs gate:platform",
     "a11y:ratchet": "node scripts/a11y-ratchet.mjs",

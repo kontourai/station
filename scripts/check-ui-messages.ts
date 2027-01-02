@@ -3,7 +3,6 @@
 // keeps its placeholders. A missing translation shows in English, so it is
 // counted here and never fails the check.
 import { globSync, readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
 import ts from 'typescript-api';
 import ar from '../src-ui/src/i18n/catalog.ar';
 import { enUSCatalog } from '../src-ui/src/i18n/catalog.en-US';
@@ -209,7 +208,7 @@ export function untranslatedByFile(
   });
 }
 
-function main() {
+export function checkUiMessages() {
   const list = process.argv.includes('--list');
   const files = globSync(['src-ui/src/**/*.tsx', 'packages/*/src/**/*.tsx'])
     .map((file) => file.replaceAll('\\', '/'))
@@ -252,6 +251,3 @@ function main() {
   for (const problem of problems) console.error(`FAIL: ${problem}`);
   if (problems.length) process.exitCode = 1;
 }
-
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)
-  main();
