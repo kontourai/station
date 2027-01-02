@@ -1,3 +1,5 @@
+import type { OrchestrationConversationStreamBinding } from '@kontourai/station-contracts/orchestration';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page, test } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
@@ -47,6 +49,7 @@ const AGENTS = [
 ];
 
 type ExecutionRequest = {
+  clientTurnId?: string;
   conversationId?: string;
   message?: string;
   target?: { agent?: string };
@@ -65,6 +68,7 @@ async function listApproval(
   page: Page,
   threadId: string,
   requestId: string,
+  requestType: 'permission' | 'approval',
 ): Promise<{ settle(): void }> {
   let open = true;
   const reference = {
@@ -105,7 +109,7 @@ async function listApproval(
             state: open ? 'open' : 'resolved',
             message: 'This request was answered.',
             reference,
-            requestType: 'permission',
+            requestType,
             provider: 'claude',
             title: 'Approve tool use',
             toolName: 'delete_file',
@@ -577,6 +581,91 @@ async function openRuntimeSession(
     .toContain(runtimeName);
 }
 
+/** Stream the same identified turn that Start submitted. Its frames must
+ * survive an event-window catch-up while the dock is opening. */
+async function startClaudeTool(
+  page: Page,
+  requests: ExecutionRequest[],
+  tool: 'list_files' | 'delete_file',
+) {
+  const prompt = tool === 'list_files' ? 'use a tool' : 'delete a file';
+  await installMockOrchestrationSse(page);
+  await seedRuntimeRoutes(page, requests);
+  await openRuntimeSession(page, 'Claude Runtime', prompt);
+  await waitForMockOrchestrationSse(page);
+  const threadId = await waitForExecutionThread(requests, prompt);
+  const clientTurnId = requests.find((r) => r.message === prompt)?.clientTurnId;
+  expect(clientTurnId).toEqual(expect.stringMatching(/\S/));
+  const turnId = 'turn-1';
+  const startedAt = '2026-04-12T00:00:00.000Z';
+  let sequence = 0;
+  const emit = async (
+    method: CanonicalRuntimeEvent['method'],
+    fields: Record<string, unknown>,
+  ) => {
+    sequence++;
+    await emitMockOrchestrationEvent(
+      page,
+      'orchestration:event',
+      {
+        conversation: {
+          conversationId: threadId,
+          currentSessionId: threadId,
+          activity: {
+            conversationId: threadId,
+            currentThreadId: threadId,
+            asOfSequence: sequence,
+            openTurn:
+              method === 'runtime.error'
+                ? undefined
+                : { threadId, turnId, startedAt },
+          },
+        } satisfies OrchestrationConversationStreamBinding,
+        event: {
+          provider: 'claude',
+          threadId,
+          turnId,
+          eventId: `${turnId}-${sequence}`,
+          createdAt: new Date(
+            Date.parse(startedAt) + (sequence - 1) * 1000,
+          ).toISOString(),
+          method,
+          ...fields,
+        },
+      },
+      { sequence },
+    );
+  };
+  await emit('turn.started', { prompt, clientTurnId });
+  await emit('tool.started', {
+    itemId: 'item-1',
+    toolCallId: 'call-1',
+    toolName: tool,
+    arguments: { path: tool === 'list_files' ? '.' : 'secret.txt' },
+  });
+  return { threadId, emit };
+}
+
+async function openToolApproval(
+  page: Page,
+  { threadId, emit }: Awaited<ReturnType<typeof startClaudeTool>>,
+  requestId: string,
+  requestType: 'permission' | 'approval',
+) {
+  const approval = await listApproval(page, threadId, requestId, requestType);
+  await seedRunningSession(page, threadId, 'delete a file');
+  await emit('request.opened', {
+    eventId: `${requestId}-opened`,
+    requestId,
+    requestType,
+    title: 'Approve tool use',
+    payload: { toolName: 'delete_file', toolCallId: 'call-1' },
+    allowedDecisions: approvalDecisions(),
+  });
+  await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
+  return approval;
+}
+
 async function waitForExecutionThread(
   requests: ExecutionRequest[],
   message: string,
@@ -950,55 +1039,18 @@ test.describe('Built-in runtime chat workflows', () => {
     page,
   }) => {
     const commandBodies: any[] = [];
-    await installMockOrchestrationSse(page);
-    await seedRuntimeRoutes(page, commandBodies);
-    await openRuntimeSession(page, 'Claude Runtime', 'use a tool');
-    await waitForMockOrchestrationSse(page);
-
-    const threadId = await waitForExecutionThread(commandBodies, 'use a tool');
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:00.000Z',
-        method: 'tool.started',
-        itemId: 'item-1',
-        toolCallId: 'call-1',
-        toolName: 'list_files',
-        arguments: { path: '.' },
-      },
+    const { emit } = await startClaudeTool(page, commandBodies, 'list_files');
+    await emit('tool.completed', {
+      itemId: 'item-1',
+      toolCallId: 'call-1',
+      toolName: 'list_files',
+      status: 'success',
+      output: 'a.txt',
     });
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:01.000Z',
-        method: 'tool.completed',
-        itemId: 'item-1',
-        toolCallId: 'call-1',
-        toolName: 'list_files',
-        status: 'success',
-        output: 'a.txt',
-      },
-    });
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:02.000Z',
-        method: 'runtime.error',
-        severity: 'error',
-        message: 'model timeout',
-      },
-    });
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:03.000Z',
-        method: 'turn.completed',
-        turnId: 'turn-1',
-      },
+    // runtime.error itself ends the turn. A second terminal event replays the tool.
+    await emit('runtime.error', {
+      severity: 'error',
+      message: 'model timeout',
     });
 
     // archive#2652 redesign: the settled activity renders inline as a quiet
@@ -1018,67 +1070,23 @@ test.describe('Built-in runtime chat workflows', () => {
     page,
   }, testInfo) => {
     const commandBodies: any[] = [];
-    await installMockOrchestrationSse(page);
-    await seedRuntimeRoutes(page, commandBodies);
-    await openRuntimeSession(page, 'Claude Runtime', 'delete a file');
-    await waitForMockOrchestrationSse(page);
-    const threadId = await waitForExecutionThread(
-      commandBodies,
-      'delete a file',
-    );
+    const turn = await startClaudeTool(page, commandBodies, 'delete_file');
     await page.setViewportSize({ width: 390, height: 844 });
-    await listApproval(page, threadId, 'req-phone');
-    await seedRunningSession(page, threadId, 'delete a file');
-    // Station names every event it sends; a card answers by that name.
-    for (const event of [
-      {
-        eventId: 'phone-started',
-        method: 'session.started',
-        sessionId: threadId,
-      },
-      {
-        eventId: 'phone-turn',
-        method: 'turn.started',
-        turnId: 'turn-1',
-        prompt: 'delete a file',
-      },
-      {
-        eventId: 'phone-tool',
-        method: 'tool.started',
-        turnId: 'turn-1',
-        itemId: 'item-1',
-        toolCallId: 'call-1',
-        toolName: 'delete_file',
-        arguments: { path: 'secret.txt' },
-      },
-      {
-        eventId: 'req-phone-opened',
-        method: 'request.opened',
-        requestId: 'req-phone',
-        requestType: 'permission',
-        title: 'Approve tool use',
-        payload: { toolName: 'delete_file' },
-        allowedDecisions: approvalDecisions(),
-      },
-    ])
-      await emitMockOrchestrationEvent(page, 'orchestration:event', {
-        event: {
-          provider: 'claude',
-          threadId,
-          createdAt: '2026-04-12T00:00:01.000Z',
-          ...event,
-        },
-      });
+    const chats = page.getByRole('button', { name: 'Chats', exact: true });
+    await expect(chats).toBeVisible();
+    await openToolApproval(page, turn, 'req-phone', 'permission');
 
-    // The stream says that it is up to date, or the pill goes on saying that
-    // it catches up.
-    await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
-
-    // In the chat, the composer pill presents the approval, and nothing floats
-    // a second copy over the page.
-    const pill = page.getByRole('button', { name: 'Needs approval · Review' });
-    await expect(pill).toBeVisible({ timeout: 10_000 });
+    // A new request opens its sheet once. Dismiss it without deciding.
+    const sheet = page.getByRole('dialog', { name: 'Needs approval' });
+    await expect(
+      sheet.getByRole('button', { name: 'Delete secret.txt Needs approval' }),
+    ).toBeVisible();
     const floating = page.locator('.notification-container');
+    await expect(floating).toHaveCount(0);
+    await sheet.getByRole('button', { name: 'Close and answer later' }).click();
+    await expect(sheet).toBeHidden();
+    const pill = page.getByRole('button', { name: 'Needs approval · Review' });
+    await expect(pill).toBeVisible();
     await expect(floating).toHaveCount(0);
     const pillBox = await pill.boundingBox();
     expect(pillBox?.height).toBeGreaterThanOrEqual(44);
@@ -1088,7 +1096,7 @@ test.describe('Built-in runtime chat workflows', () => {
     });
 
     // Nor over the Chats list, which covers the chat: the bell counts it.
-    await page.getByRole('button', { name: 'Chats', exact: true }).click();
+    await chats.click();
     await expect(pill).toBeHidden();
     await expect(floating).toHaveCount(0);
     await page.screenshot({
@@ -1108,79 +1116,11 @@ test.describe('Built-in runtime chat workflows', () => {
     page,
   }) => {
     const commandBodies: any[] = [];
-    await installMockOrchestrationSse(page);
-    await seedRuntimeRoutes(page, commandBodies);
-    await openRuntimeSession(page, 'Claude Runtime', 'delete a file');
-    await waitForMockOrchestrationSse(page);
+    const turn = await startClaudeTool(page, commandBodies, 'delete_file');
+    const { threadId, emit } = turn;
+    const approval = await openToolApproval(page, turn, 'req-1', 'approval');
 
-    const threadId = await waitForExecutionThread(
-      commandBodies,
-      'delete a file',
-    );
-
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:00.000Z',
-        eventId: 'approval-started',
-        method: 'session.started',
-        sessionId: threadId,
-      },
-    });
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:00.500Z',
-        eventId: 'approval-turn',
-        method: 'turn.started',
-        turnId: 'turn-1',
-        prompt: 'delete a file',
-      },
-    });
-    // A tool starts running...
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:01.000Z',
-        eventId: 'approval-tool',
-        method: 'tool.started',
-        turnId: 'turn-1',
-        itemId: 'item-1',
-        toolCallId: 'call-1',
-        toolName: 'delete_file',
-        arguments: { path: 'secret.txt' },
-      },
-    });
-    // ...and the runtime opens an approval request for it.
-    const approval = await listApproval(page, threadId, 'req-1');
-    await seedRunningSession(page, threadId, 'delete a file');
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:02.000Z',
-        // Station names every event it sends; a card answers by that name.
-        eventId: 'req-1-opened',
-        method: 'request.opened',
-        turnId: 'turn-1',
-        requestId: 'req-1',
-        requestType: 'approval',
-        title: 'Approve tool use',
-        payload: { toolName: 'delete_file', toolCallId: 'call-1' },
-        // Station stamps the published choices on every approval it
-        // publishes; the card offers only those (#6104).
-        allowedDecisions: approvalDecisions(),
-      },
-    });
-
-    await emitMockOrchestrationEvent(page, 'orchestration:caughtUp', {});
-
-    // The status pill leads to the request's card, whose approve/deny actions
-    // must render. The running tool names its target; its verb is not asserted
-    // (the product currently words delete_file as a read, filed separately).
+    // The transcript names the target and Review leads to the published choices.
     await expect(
       page.getByRole('log', { name: 'Conversation transcript' }),
     ).toContainText('secret.txt');
@@ -1214,16 +1154,7 @@ test.describe('Built-in runtime chat workflows', () => {
 
     // Resolving the request clears the approval prompt.
     approval.settle();
-    await emitMockOrchestrationEvent(page, 'orchestration:event', {
-      event: {
-        provider: 'claude',
-        threadId,
-        createdAt: '2026-04-12T00:00:03.000Z',
-        method: 'request.resolved',
-        requestId: 'req-1',
-        status: 'approved',
-      },
-    });
+    await emit('request.resolved', { requestId: 'req-1', status: 'approved' });
     await expect(page.getByRole('button', { name: 'Allow once' })).toHaveCount(
       0,
     );
