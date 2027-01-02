@@ -439,6 +439,12 @@ describe('a GitLab merge request', () => {
     const review = await screen.findByRole('region', {
       name: 'Merge request review',
     });
+    const tools = within(review).getByRole('group', {
+      name: 'Merge request tools',
+    });
+    expect(
+      within(tools).getByRole('button', { name: 'Back to merge requests' }),
+    ).toBeTruthy();
     expect(
       await within(review).findByRole('tablist', {
         name: 'Merge request views',
@@ -448,6 +454,7 @@ describe('a GitLab merge request', () => {
     expect(drafts.get('agent:123')).toBe(
       `Review kontourai/station !2049 at ${HEAD}: ${MR_URL}`,
     );
+    fireEvent.click(within(review).getByRole('tab', { name: 'Checks' }));
     const row = (await screen.findByText('Windows PR portable floor')).closest(
       'li',
     ) as HTMLElement;

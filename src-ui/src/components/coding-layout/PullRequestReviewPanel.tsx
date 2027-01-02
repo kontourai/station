@@ -1,4 +1,7 @@
-import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   PullRequest,
   PullRequestCheck,
@@ -159,7 +162,7 @@ function readiness(data: PullRequestReviewSnapshot) {
       (landing.position !== undefined
         ? ` · Position ${landing.position}`
         : '') +
-      ' · Checks below cover the PR head'
+      ` · Checks below cover the ${pullRequestWording(pr).abbreviation} head`
     );
   if (pr.reviewDecision === 'changes_requested') return 'Changes requested';
   if (jobs.some((c) => c.blockedBy?.length)) return 'Checks blocked';
@@ -509,6 +512,7 @@ function ReviewOwner({
   const { getDraft, setDraft, updateChat } = useActiveChatActions();
   // A GitLab target is merge request `!42`; every label names it that way.
   const wording = pullRequestWording(target);
+  const backLabel = `Back to ${pullRequestListWording([target]).plural}`;
   const reference = `${target.owner}/${target.repository} ${wording.reference}`;
   const {
     text: body,
@@ -963,17 +967,17 @@ function ReviewOwner({
     <section
       ref={panel}
       className="pull-request-review pull-request-review--preview"
-      aria-label="Pull request review"
+      aria-label={`${wording.headingNoun} review`}
     >
       <fieldset
         className="pull-request-review__bar"
-        aria-label="Pull request tools"
+        aria-label={`${wording.headingNoun} tools`}
       >
         {onBack && (
           <IconButton
             className="pull-request-review__icon"
-            aria-label="Back to pull requests"
-            title="Back to pull requests"
+            aria-label={backLabel}
+            title={backLabel}
             onClick={() => guard(onBack)}
           >
             <ArrowLeftGlyph />

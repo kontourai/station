@@ -826,6 +826,7 @@ describe('pull request status', () => {
         checks: { state: 'available', partial: false, checks },
       } as Parameters<typeof base>[0]);
       mount();
+      await openTab('Checks');
       const label = await screen.findByText(text);
       expect(label.closest('summary')).toBeTruthy();
       expect(screen.queryByText(/Show (the other )?1 /)).toBeNull();
@@ -833,7 +834,6 @@ describe('pull request status', () => {
   );
 
   test('a failed check in the readiness line reads as a notice, with its icon', async () => {
-    snapshot.workspacePreview = true;
     snapshot.current = base({
       // Mergeable, so the failed check is what the line leads with (a
       // conflict would come first).
