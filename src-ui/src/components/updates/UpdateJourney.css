@@ -1,0 +1,15 @@
+.update-journey__overlay,
+.update-journey {
+  position: fixed;
+  inset: 0;
+  z-index: var(--layer-dialog);
+}
+
+.update-journey .station-preparing__message {
+  min-block-size: 2lh;
+  text-wrap: balance;
+}
+
+.update-journey .station-preparing__stage {
+  gap: var(--k-space-4);
+}
