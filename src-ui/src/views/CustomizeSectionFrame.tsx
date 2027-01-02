@@ -12,12 +12,12 @@ import {
   PageHeaderScope,
   usePageHeader,
 } from '../components/page-frame';
+import { focusProviderLink } from '../components/page-frame/provider-breadcrumb-focus';
 import {
   SplitPaneReturnFocusProvider,
   useSplitPaneExternalReturnFocus,
 } from '../components/split-pane-return-focus-context';
 import { useNavigation } from '../contexts/NavigationContext';
-import { navigationStore } from '../contexts/navigation-store';
 import {
   CONNECTION_SECTIONS,
   type ConnectionSectionId,
@@ -61,10 +61,6 @@ const SECTION_COPY: Readonly<
     subtitle: 'What agents can look up',
   },
 };
-
-function focusProviderLink(link: HTMLSpanElement | null) {
-  link?.focus({ preventScroll: true });
-}
 
 /** What an item's own page names in the frame's header, in place of the item. */
 interface CustomizeDetailHeader {
@@ -151,10 +147,6 @@ function CustomizeSectionFrameInner({
     null,
   );
   const named = creating || detail || published !== null;
-  const focusProviderBreadcrumb =
-    sectionId === 'providers' &&
-    !navigationStore.captureLocation().pathname.endsWith('/new') &&
-    navigationStore.adjacentLocation(-1)?.pathname === section.path;
   const eyebrow = useMemo(
     () => (
       <PageEyebrowTrail
@@ -165,24 +157,16 @@ function CustomizeSectionFrameInner({
                 {
                   label: section.title,
                   onClick: () => navigate(section.path),
-                  ref: focusProviderBreadcrumb ? focusProviderLink : undefined,
+                  ref:
+                    sectionId === 'providers' ? focusProviderLink : undefined,
                 },
               ]
             : []),
         ]}
       />
     ),
-    [navigate, named, focusProviderBreadcrumb, section.title, section.path],
+    [navigate, named, sectionId, section.title, section.path],
   );
-  // On a computer the top bar shows the way instead of the eyebrow, and its
-  // last link is the one back to this list.
-  useLayoutEffect(() => {
-    if (!focusProviderBreadcrumb) return;
-    const links = document.querySelectorAll<HTMLElement>(
-      '.app-toolbar__breadcrumb-link',
-    );
-    links[links.length - 1]?.focus({ preventScroll: true });
-  }, [focusProviderBreadcrumb]);
   usePageHeader({
     eyebrow,
     title: published

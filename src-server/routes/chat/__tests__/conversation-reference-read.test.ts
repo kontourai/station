@@ -88,6 +88,26 @@ describe('read_conversation bounds hold on the serialized bytes', () => {
     expect(seen).toEqual([0, 1, 2, 3, 4, 5]);
   });
 
+  test('keeps the longest whole prefix across escapes, lone surrogates and pairs', () => {
+    const ending = '"\\\n\u001b\ud800界\udc00';
+    const padding =
+      READ_CONVERSATION_MESSAGE_TEXT_MAX_BYTES -
+      Buffer.byteLength(JSON.stringify(`${ending}🙂`));
+    const prefix = 'x'.repeat(padding) + ending;
+    const exact = `${prefix}🙂`;
+    const page = readConversationPage(
+      [message(0, exact), message(1, `${exact}!`), message(2, `${prefix}a🙂`)],
+      0,
+      3,
+    );
+    expect(page.messages.map((entry) => entry.text)).toEqual([
+      exact,
+      exact,
+      `${prefix}a`,
+    ]);
+    expect(page.messages[0]!.textTruncated).toBeUndefined();
+  });
+
   test('tool names are bounded serialized too', () => {
     const page = readConversationPage(
       [

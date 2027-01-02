@@ -36,7 +36,31 @@
 
     "src-ui/src/hooks/useServerEventsListener.ts",
 
-    "src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx"
+    "src-ui/src/workspace-panes/WorkspacePaneRouteView.tsx",
+
+    "examples/registry/reviews/unblock/plugin.json",
+
+    "examples/unblock-review/oldest-first/plugin.json",
+
+    "src-server/services/plugins/distribution-review.ts",
+
+    "src-server/routes/orchestration/__tests__/work-follow-up.test.ts",
+
+    "scripts/lib/bundled-registry.mjs",
+
+    "src-ui/src/views/work-follow-up/WorkReview.tsx",
+
+    "src-ui/src/views/work-follow-up/ReviewObservation.tsx",
+
+    "src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx",
+
+    "src-server/runtime/__tests__/minimal-host-startup.test.ts",
+
+    "tests/minimal-host.spec.ts",
+
+    "src-server/routes/plugins/plugin-home-role-routes.ts",
+
+    "src-server/services/plugins/workspace-home-role-service.ts"
   ],
 
   "checks": [

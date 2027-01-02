@@ -64,6 +64,7 @@ import {
   principalLayoutStorageKey,
 } from './layout-owner-storage.js';
 import { withoutLockedProjectOverrides } from './managed-settings.js';
+import { forgetPersonalBoardSnapshot } from './migrations/personal-board-recovery.js';
 import {
   FileStorageConflictError,
   FileStorageNotFoundError,
@@ -500,15 +501,28 @@ export class FileStorageAdapter implements IStorageAdapter {
     }
     assertSafeLayoutPathSegment('layout slug', layoutSlug);
     const path = this.#ownedLayoutPath(owner, layoutSlug);
+    let release: (() => Promise<void>) | undefined;
     try {
+      if (owner.kind === 'principal') {
+        release = await acquireFileMutationLockAsync(`${path}.mutation`);
+        forgetPersonalBoardSnapshot(
+          this.projectHomeDir,
+          this.getOwnedLayout(owner, layoutSlug),
+        );
+      }
       rmSync(path);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      if (
+        (error as NodeJS.ErrnoException).code === 'ENOENT' &&
+        !lstatSync(path, { throwIfNoEntry: false })
+      ) {
         throw new FileStorageNotFoundError(
           `Layout '${layoutSlug}' not found for ${describeLayoutOwner(owner)}`,
         );
       }
       throw error;
+    } finally {
+      await release?.();
     }
   }
 
@@ -552,6 +566,7 @@ export class FileStorageAdapter implements IStorageAdapter {
       );
     }
     assertSafeLayoutPathSegment('layout slug', layoutSlug);
+    let previous: LayoutConfig | undefined;
     const published = await mutateJsonFile<unknown>(
       this.#ownedLayoutPath(owner, layoutSlug),
       MISSING_LAYOUT,
@@ -574,6 +589,7 @@ export class FileStorageAdapter implements IStorageAdapter {
           layoutSlug,
         );
         if (current !== undefined) {
+          previous = current;
           for (const field of OWNED_LAYOUT_IMMUTABLE_FIELDS) {
             if (next[field] !== current[field]) {
               throw new Error(
@@ -584,7 +600,14 @@ export class FileStorageAdapter implements IStorageAdapter {
         }
         return next;
       },
-      { maxBytes: OWNED_LAYOUT_MAX_BYTES, label: 'layout record' },
+      {
+        maxBytes: OWNED_LAYOUT_MAX_BYTES,
+        label: 'layout record',
+        assertCurrent: () => {
+          if (previous)
+            forgetPersonalBoardSnapshot(this.projectHomeDir, previous);
+        },
+      },
     );
     return parseLayoutConfig(published);
   }

@@ -1,0 +1,15 @@
+{
+  "revision": "70484bac3e8b8cc1ead6ba30fd45b9ee31ca21df",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced local invocation acknowledgment, decoded SSE reads, event mapping and failure cleanup. The relay checks the pending text plus the whole read before dispatch, restoring Node’s string limit. Admission, durable custody, engine events, Knowledge turn scope and SDK delivery contracts remain accurate. Checked with the adapter and local relay refusal suites and fragmented Response fixtures. No live model or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Traced local invocation acknowledgment, decoded SSE reads, event mapping and failure cleanup. The relay checks the pending text plus the whole read before dispatch, restoring Node’s string limit. Admission, durable custody, engine events, Knowledge turn scope and SDK delivery contracts remain accurate. Checked with the adapter and local relay refusal suites and fragmented Response fixtures. No live model or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Traced local invocation acknowledgment, decoded SSE reads, event mapping and failure cleanup. The relay checks the pending text plus the whole read before dispatch, restoring Node’s string limit. Admission, durable custody, engine events, Knowledge turn scope and SDK delivery contracts remain accurate. Checked with the adapter and local relay refusal suites and fragmented Response fixtures. No live model or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced local invocation acknowledgment, decoded SSE reads, event mapping and failure cleanup. The relay checks the pending text plus the whole read before dispatch, restoring Node’s string limit. Admission, durable custody, engine events, Knowledge turn scope and SDK delivery contracts remain accurate. Checked with the adapter and local relay refusal suites and fragmented Response fixtures. No live model or browser exercise.","inputs":["src-server/providers/adapters/station-agent-adapter.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the cited production SSE writer tests still distinguish quota exhaustion from rate limiting. Added adapter coverage for a decoded read at the string limit and for cumulative overflow with and without a newline. The smaller test limit is local to the fixture. The public failure contract is unchanged.","inputs":["src-server/providers/__tests__/station-agent-adapter.test.ts"]}
+  ]
+}

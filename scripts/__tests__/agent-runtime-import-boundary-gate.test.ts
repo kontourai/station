@@ -44,6 +44,16 @@ it('Station consumers use only declared root and host integration entry points',
   expect(
     scan("await import('../../packages/agent-runtime/src/index.js');"),
   ).toHaveLength(1);
+  // Encoded and line-continued specifiers must never bypass the consumer prefilter.
+  expect(
+    scan("import { x } from '@kontourai/\\u0061gent-runtime/src/internal';"),
+  ).toHaveLength(1);
+  expect(
+    scan("await import('../../packages/%61gent-runtime/src/index.js');"),
+  ).toHaveLength(1);
+  expect(
+    scan("import { x } from '@kontourai/agent-\\\nruntime/src/turn-runtime';"),
+  ).toHaveLength(1);
 });
 
 it('both native adapters refuse a raw tool callback outside the execution port', () => {

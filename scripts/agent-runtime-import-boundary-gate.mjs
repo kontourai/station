@@ -71,10 +71,37 @@ export function runtimeImportFindings(files, readText) {
   }
   return findings;
 }
+/**
+ * Sound prefilter for Station-side consumer checks: a specifier outside
+ * `packages/agent-runtime/` can reach `@kontourai/agent-runtime/...` or
+ * `packages/agent-runtime/...` only if the text spells `agent-runtime`
+ * (plain, percent-encoded, JS string-escaped, or across a line continuation).
+ */
+function mentionsAgentRuntime(content) {
+  if (content.toLowerCase().includes('agent-runtime')) return true;
+  if (!content.includes('%') && !content.includes('\\')) return false;
+  const decoded = content
+    .replace(/\\\r?\n/g, '')
+    .replace(/%([0-9a-f]{2})/gi, (_, hex) =>
+      String.fromCharCode(Number.parseInt(hex, 16)),
+    )
+    .replace(
+      /\\u\{([0-9a-f]+)\}|\\u([0-9a-f]{4})|\\x([0-9a-f]{2})/gi,
+      (match, a, b, c) => {
+        const code = Number.parseInt(a ?? b ?? c, 16);
+        return code <= 0x10ffff ? String.fromCodePoint(code) : match;
+      },
+    );
+  return decoded.toLowerCase().includes('agent-runtime');
+}
+
 export function stationRuntimeImportFindings(files, readText) {
   return files.flatMap((file) => {
     if (!/\.[cm]?[jt]sx?$/.test(file)) return [];
-    return moduleReferences(file, readText(file)).flatMap((ref) => {
+    const content = readText(file);
+    if (!file.startsWith(`${root}/`) && !mentionsAgentRuntime(content))
+      return [];
+    return moduleReferences(file, content).flatMap((ref) => {
       const name = ref.specifier;
       if (typeof name !== 'string') return [];
       const internal =

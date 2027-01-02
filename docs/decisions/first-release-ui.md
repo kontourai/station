@@ -40,8 +40,10 @@ every screen and its numbered changes; the
   stats modal, the inventory pane, the Basis pane and the chat settings
   dialog. After an engine change, usage is shown per engine and never summed.
 - **Apps.** An app is something a person adds that has its own screen. Apps
-  live in the sidebar with Discover, Library and Updates; boards are one
-  built-in kind. "Plugin" stays as the packaging and developer word.
+  live in the sidebar with Discover, Library and Updates. "Plugin" stays
+  as the packaging and developer word. The [Personal Boards decision](personal-boards.md)
+  supersedes the built-in dashboard app and sets a preview requirement for
+  the new saved-view journey.
 - **Inbox, automations and settings.** Mark done replaces Settle, Dismiss and
   Hide. Automations show the next seven days, recent runs and a labelled
   Pause. Settings is a grouped, searchable list.
@@ -59,8 +61,8 @@ The open questions were settled as recommended:
 - "A new task in a project" ships as an automation result only if such a
   schedule can be edited and deleted from Automations; otherwise the first
   release offers "Its own chat" only.
-- Each area lands complete without a flag, except the sidebar change, which
-  sits behind one preview until its phase is whole.
+- Each area lands complete without a flag, except the sidebar change
+  and the later #7153 saved-view and cutover journeys.
 
 ## Records this changes
 

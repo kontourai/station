@@ -1,0 +1,15 @@
+{
+  "revision": "4c2e999dce4a5382b6158ca4f49640606a8a5fe0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task review capture sequence against the browser and coverage guides, Settings, module map and Daily Driver requirements. The trace showed navigation aborting the last Screen save. The journey now confirms creation for each capture before leaving Review. The four Timeline images, screen counts, themes, keyboard pin and real Browser session are still required.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Task review capture sequence against the browser and coverage guides, Settings, module map and Daily Driver requirements. The trace showed navigation aborting the last Screen save. The journey now confirms creation for each capture before leaving Review. The four Timeline images, screen counts, themes, keyboard pin and real Browser session are still required.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Task review capture sequence against the browser and coverage guides, Settings, module map and Daily Driver requirements. The trace showed navigation aborting the last Screen save. The journey now confirms creation for each capture before leaving Review. The four Timeline images, screen counts, themes, keyboard pin and real Browser session are still required.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the Task review capture sequence against the browser and coverage guides, Settings, module map and Daily Driver requirements. The trace showed navigation aborting the last Screen save. The journey now confirms creation for each capture before leaving Review. The four Timeline images, screen counts, themes, keyboard pin and real Browser session are still required.","inputs":["tests/task-review.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Task review capture sequence against the browser and coverage guides, Settings, module map and Daily Driver requirements. The trace showed navigation aborting the last Screen save. The journey now confirms creation for each capture before leaving Review. The four Timeline images, screen counts, themes, keyboard pin and real Browser session are still required.","inputs":["tests/task-review.spec.ts"]}
+  ]
+}

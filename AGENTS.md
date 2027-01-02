@@ -5,29 +5,29 @@ Lead with outcomes, hierarchy, icons and charts. Review full screens against a p
 ## Start here
 
 - GitHub owns live work state. Check `git status -sb` against `origin/main`.
-- Work only in a sibling worktree (`../station-worktrees/<lane>`), never the primary checkout or a nested worktree. Preserve intentional changes; never use `git stash`; after review begins, integrate upstream with `git merge origin/main`, not rebase.
-- Match `.nvmrc` and `packageManager` before `dependencies:ci`. Unshallow before checking docs freshness. Use a sole provided checkout and branch. Without `gh`, use the GitHub connector for auto-merge.
-- Use an isolated Station home, instance name, and non-default ports. Ports 3141 and 3000 belong to the user.
-- At handoff, mint a single-use `station open --print` sign-in link. Never give a bare `localhost` URL. See [development](docs/guides/development.md).
-- Arm Git hooks with `npm run dependencies:ci` (pinned pnpm, never raw npm installs). Check Codex setup with `npm run doctor:hooks`.
-- Before editing run `npm run gate:for -- <paths...>` and find the existing owner. After each coherent edit run [`npm run check:implementation`](docs/guides/code-quality.md#during-implementation), then `npm run test:focused -- <file...>`. Avoid ad-hoc `npx vitest`.
-- Never `git push --no-verify`: no required CI check re-runs the pre-push gates. The transfer gate uses `STATION_TRANSFER_BASELINE_ROOT`; slow captures use `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` ([testing](docs/guides/testing.md#pre-push-orchestration-transfer-gate)).
-- Use focused tests and hooks. CI owns integration and full typechecking. Explanations, deferrals (`test:changed` exit 3) and reruns cannot prove completion. Run local `ci:fast` only for a specific failure or explicit request, never `full:regression` merely because `main` moved. Never background a full `typecheck` or `ci:fast` to poll its sentinel. [Verification](docs/guides/development.md#verification) covers lanes and exact-SHA receipts. Distinguish focused, hosted and Nightly proof.
+- Work only in a sibling worktree (`../station-worktrees/<lane>`), never the primary checkout or a nested one. Keep intentional edits; never `git stash`; once review starts, merge `origin/main` (no rebase).
+- Match `.nvmrc` and `packageManager` before `dependencies:ci`; unshallow before docs-freshness checks; use a sole provided checkout/branch; without `gh`, use the GitHub connector for auto-merge.
+- Use an isolated Station home, instance name and non-default ports (3141 and 3000 belong to the user).
+- At handoff, mint a single-use `station open --print` link, never a bare `localhost` URL ([development](docs/guides/development.md)).
+- Arm hooks via `npm run dependencies:ci` (pinned pnpm, never raw npm installs); check Codex hooks via `npm run doctor:hooks`.
+- Run `npm run gate:for -- <paths...>` before editing to find the owner; after edits run [`npm run check:implementation`](docs/guides/code-quality.md#during-implementation) and `npm run test:focused -- <file...>` (avoid ad-hoc `npx vitest`).
+- Never `git push --no-verify`: CI skips pre-push gates. Transfer env: `STATION_TRANSFER_BASELINE_ROOT`, `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` ([testing](docs/guides/testing.md#pre-push-orchestration-transfer-gate)).
+- Use focused tests/hooks; CI owns integration and full typechecking. Explanations, deferrals (`test:changed` exit 3) and reruns prove nothing. Run `ci:fast` only on failure/request, never `full:regression` just because `main` moved, and never background/poll `typecheck` or `ci:fast`. See [Verification](docs/guides/development.md#verification) for lanes, receipts and focused/hosted/Nightly proof.
 - Diagnose the failure rather than rerun-to-green. Red is a signal to diagnose, not a request to rerun until green. For identical digests, join or reuse the existing lease.
-- A new Station Control tool or `station` CLI action needs a counterpart or exemption in `scripts/cli-mcp-parity.json` ([parity](docs/guides/development.md#cli-and-station-control-parity)).
+- New Station Control tools or `station` CLI actions need parity or exemption in `scripts/cli-mcp-parity.json` ([parity](docs/guides/development.md#cli-and-station-control-parity)).
 - If an explicit submission handoff is active, freeze the worktree. Never use shell background or relaunch loops, and do not edit or remove a worktree with a live handoff.
 
 ## Landing a pull request
 
-Check overlap and conflicts. Batch edits in a draft. For startup changes, measure Cold Home and leave headroom. Mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`) without a method flag and confirm once. Never merge by hand or arm another lane's PR. Only `MERGED` is done. Use host watches or report armed with link and blockers. Never busy-poll. After dequeue, check the first failure on the composed candidate against its base. Avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) and the ruleset.
+Check overlap/conflicts; batch edits in draft; measure Cold Home for startup changes; mark ready once. Arm auto-merge (`gh pr merge <n> --repo kontourai/station --auto`, no method flag) and confirm once—never merge by hand or arm another lane's PR. Only `MERGED` is done; watch via host tools or report armed with link and blockers (never busy-poll). After dequeue, check the first composed failure against base; avoid main-only refreshes. See [landing](docs/guides/development.md#landing-a-pull-request) and the ruleset.
 
 ## Review the change
 
-Trace changed actions across entry points, clients, engines, connections and automation. Check visibility, reversal and recovery. Explain omissions. Before removal or tightening, inventory base-revision readers and verify compatibility. For review findings, search for sibling defects and fix the shared cause in scope. Revisit the design if it recurs.
+Trace changed actions across entry points, clients, engines, connections and automation; check visibility, reversal and recovery; explain omissions. Before removing or tightening, check base-revision readers for compatibility. Fix sibling defects and shared causes for review findings; revisit design if recurring.
 
 ## Test evidence
 
-Test the named behavior through real callers. Broken behavior, caught errors and missing prerequisites must never pass. For fault injection, commit and confirm a clean tree first, preserve intervening edits, and report baseline, injected failure, and restored outcomes. See [fixture, cleanup and performance rules](docs/guides/testing.md#fixture-fidelity-and-test-effectiveness).
+Test named behavior through real callers; broken behavior, caught errors and missing prerequisites must never pass. Pass the [test-audit](.agents/skills/test-audit/SKILL.md) authoring gate before adding tests: extend an existing owner-boundary or table-driven test file instead of creating a new `*.test.ts`, reject implementation-coupled, source-grep or duplicate-layer tests, and delete obsolete tests and test-only seams in the same PR. For fault injection, start from a clean commit, preserve intervening edits, and report baseline, failure and restored outcomes. See [fixture, cleanup and performance rules](docs/guides/testing.md#fixture-fidelity-and-test-effectiveness).
 
 ## Issue references
 

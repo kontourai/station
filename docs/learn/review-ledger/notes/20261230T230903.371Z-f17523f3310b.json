@@ -1,0 +1,77 @@
+{
+  "revision": "227150dd97a80727a159a218d9a6aa555567adab",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Traced both rule-only manifests through CLI inspection, the profile resolver, the personal Work map read and the scoped SDK. Checked the two printed digests and local versus bundled locations. The offer does not establish installed UI behavior.","inputs":["docs/guides/distribution-profiles.md","packages/contracts/src/distribution.ts","src-server/services/plugins/distribution-profile-service.ts","examples/registry/reviews/unblock/plugin.json","examples/unblock-review/oldest-first/plugin.json","src-server/services/plugins/distribution-review.ts","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","scripts/lib/bundled-registry.mjs"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked getWorkReviewSelection on the public client export against its explicit scope, rejected legacy snapshots, nullable response and supported orders.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/project-work-facts.test.ts","packages/sdk/src/client/project-work-facts.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked WorkReviewSelection attribution, digest and order against the separate personal read. Work facts and their revision remain independent.","inputs":["docs/reference/contracts.md","packages/contracts/src/work-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the review-selection projection through the personal Work map runtime binding, preview and current owner checks, including the null response for unavailable packages and separate facts route.","inputs":["docs/reference/api.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","src-server/routes/orchestration/work-follow-up.ts","src-server/runtime/routes/__tests__/reserved-session-readers.routes.test.ts","src-server/runtime/routes/runtime-work-follow-up.ts","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the bounded byte reader and one-file plugin tree framing against the manifest-only inspection path.","inputs":["docs/reference/shared.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the optional SDK read uses the existing Work map preview, owner and personal-host boundaries. No change to the schedule or saved reminders.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-work-follow-up.ts","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the new optional distribution profile pin against the design distinction between current policy and future distribution manifests.","inputs":["docs/design/shell-plugins-distributions.md","packages/contracts/src/distribution.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the distribution profile entry against the optional order pin and unchanged layout catalog policy.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The distribution definition now includes an optional Work map offer. Tracking terms and the repository map retain their meanings.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The distribution definition now includes an optional Work map offer. Tracking terms and the repository map retain their meanings.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"The distribution definition now includes an optional Work map offer. Tracking terms and the repository map retain their meanings.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The personal review-selection GET reads a package separately. No terminal endpoint, shared Task route or integration authentication changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The personal review-selection GET reads a package separately. No terminal endpoint, shared Task route or integration authentication changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The personal review-selection GET reads a package separately. No terminal endpoint, shared Task route or integration authentication changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"The additive work-review projection preserves the existing domain imports and integration contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The additive work-review projection preserves the existing domain imports and integration contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The additive work-review projection preserves the existing domain imports and integration contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new scoped selection read uses the existing client entry point. No package import or integration guidance changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The new scoped selection read uses the existing client entry point. No package import or integration guidance changed.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The Work map description adds an owner-only package read. No shared audience, preview lifecycle or cost policy changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The Work map description adds an owner-only package read. No shared audience, preview lifecycle or cost policy changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Work map description adds an owner-only package read. No shared audience, preview lifecycle or cost policy changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"examples/unblock-review/README.md","note":"The one-file inspection digest uses the exact manifest read. Skill packages still use the full tree and the two sample bindings are unchanged.","inputs":["packages/shared/src/agent-plugin-review.ts"]},
+
+    {"path":"examples/registry/signed-package/README.md","note":"The single-file helper uses the existing tree framing. The signed-package digest format and full-tree traversal are unchanged.","inputs":["packages/shared/src/plugin-tree-digest.ts"]},
+
+    {"path":"packages/shared/README.md","note":"The single-file helper uses the existing tree framing. The signed-package digest format and full-tree traversal are unchanged.","inputs":["packages/shared/src/plugin-tree-digest.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The text reader delegates to the same nonblocking regular-file read with byte limits before UTF-8 decoding. Existing Skill file safeguards remain.","inputs":["packages/shared/src/regular-file.ts"]},
+
+    {"path":"docs/decisions/telemetry-tiers.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/config.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the optional inline distributionProfile.review source, name and digest were added. Checked the example and rejected a traversal name. Registry trust, installation, engine and telemetry settings retain their schemas.","inputs":["schemas/app.schema.json"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The staging fixture adds a tracked review manifest while preserving desktop build and runtime layout expectations.","inputs":["scripts/__tests__/server-build-portability.test.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"The review directory is staged beside existing manifest sources. Integration entries still resolve from the same catalog with the same tracked-file checks.","inputs":["scripts/lib/bundled-registry.mjs"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"The review directory is staged beside existing manifest sources. Integration entries still resolve from the same catalog with the same tracked-file checks.","inputs":["scripts/lib/bundled-registry.mjs"]}
+  ]
+}

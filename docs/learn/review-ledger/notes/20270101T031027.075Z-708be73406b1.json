@@ -1,0 +1,7 @@
+{
+  "revision": "ba0b8ee2ca74cb69d38f812418929acc4bb5e55a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the revised Project ID and slug key and the saved-view read against the same Ranking and Save a private copy journey. No package is required to reopen a personal copy.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx"]}
+  ]
+}

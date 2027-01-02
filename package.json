@@ -241,7 +241,7 @@
     "build": "npm run build:connect && npm run build:sdk && npm run build:basis-pane && npm run build:board-pane && npm run build:server && npm run build:ui",
     "test": "npm run test:prepush",
     "test:changed": "node scripts/heavy-check-slot.mjs test:changed scripts/run-changed-verification.mjs",
-    "test:focused": "node scripts/heavy-check-slot.mjs test:focused scripts/run-focused-tests.mjs",
+    "test:focused": "node scripts/run-focused-tests.mjs",
     "perf:server-scenario": "node scripts/bench/server-scenario.mjs",
     "perf:station-weight": "node scripts/bench/station-weight.mjs",
     "test:repo-scans": "npm run build:cli && node scripts/run-repo-scan-suites.mjs",

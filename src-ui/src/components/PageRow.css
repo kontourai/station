@@ -1,10 +1,6 @@
 /* The row itself is in views/page-layout.css; this is only for a row that can
    show a notice, so it loads with the row and not with every first page. */
 
-/* A notice may use the row's free width. */
-.page-row--notice > .page-row__content {
-  flex: 1 1 auto;
-}
 /* The row is as tall as one that never shows a notice. A notice takes the gaps
    above and below the description instead: the small one twice. */
 .page-row--notice > .page-row__content > .attached-notice {

@@ -1,0 +1,11 @@
+{
+  "revision": "7a741c97352b82f80c2453e5b1a5ac59a6075f97",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Removed the deleted scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts entry from scripts/vitest-resource-manifest.mjs; disjoint resource classification rules documented in docs/guides/testing.md, scripts/AGENTS.md, and scripts/README.md are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Removed the deleted scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts entry from scripts/vitest-resource-manifest.mjs; disjoint resource classification rules documented in docs/guides/testing.md, scripts/AGENTS.md, and scripts/README.md are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Removed the deleted scripts/__tests__/dogfood-reconcile-scenario-parity.test.ts entry from scripts/vitest-resource-manifest.mjs; disjoint resource classification rules documented in docs/guides/testing.md, scripts/AGENTS.md, and scripts/README.md are unchanged.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

@@ -297,6 +297,16 @@ For an uncertain wake, **Check original delivery** reads the receipt and
 **Open original chat** opens the conversation that received the request.
 Neither action sends another wake.
 
+A supervision observation records the checkpoint wait and, when available,
+the time Station checked it. The separate `hold` explains the last wake
+decision. A duplicate needs a different update. Pending delivery needs
+the original receipt. Unconfirmed delivery needs review and cannot be
+resent. The minimum interval can show the next eligible time if it falls
+before supervision stops. The total wake limit requires reviewing the
+policy and restarting supervision. The no-progress limit requires a new
+checkpoint. A timestamp describes eligibility at the last observation.
+Recheck the source and original receipt before acting on an old observation.
+
 Task-question versions are also a durable wake outbox. A restart between the
 question commit and inbox submission can recover the original version and key.
 Each attempt rechecks the lead and its current source access. Failed versions

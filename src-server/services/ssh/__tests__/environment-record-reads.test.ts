@@ -1,11 +1,12 @@
 import { createHmac } from 'node:crypto';
-import {
+import fs, {
   existsSync,
   readFileSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -300,6 +301,49 @@ describe('a read that meets a replacement', () => {
     environmentId: '33333333-3333-4333-8333-333333333333',
     credential: Buffer.alloc(32, 7).toString('base64url'),
   };
+
+  test.each([0, 2])(
+    'a handshake sees %i links until the reader yields',
+    async (links) => {
+      const { service, recordPath, record } = await station();
+      const lstat = fs.lstatSync;
+      const observed = new Set<number>();
+      let replacing = true;
+      const spy = vi.spyOn(fs, 'lstatSync').mockImplementation(function (
+        this: typeof fs,
+        ...args
+      ) {
+        const status = lstat.apply(this, args);
+        if (args[0] === recordPath && status) {
+          if (!observed.size) {
+            queueMicrotask(() => {
+              replacing = false;
+            });
+          }
+          if (replacing) Object.assign(status, { nlink: links });
+          observed.add(Number(status.nlink));
+        }
+        return status;
+      });
+      syncBuiltinESMExports();
+      try {
+        const handshake = service.getPublicHandshake();
+        if (links === 0) {
+          await expect(handshake).resolves.toMatchObject({
+            environmentId: record.environmentId,
+          });
+        } else {
+          await expect(handshake).rejects.toThrow(
+            'Unsafe environment security record type',
+          );
+        }
+        expect([...observed]).toEqual(links === 0 ? [0, 1] : [2]);
+      } finally {
+        spy.mockRestore();
+        syncBuiltinESMExports();
+      }
+    },
+  );
 
   test.each(['EPERM', 'EACCES', 'EBUSY', 'ENOENT'])(
     'tries again after %s',

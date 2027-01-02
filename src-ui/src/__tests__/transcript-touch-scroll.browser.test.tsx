@@ -477,6 +477,29 @@ test.each(SIZES)(
   },
 );
 
+test('leaving during Scroll to bottom reopens at the newest message', async () => {
+  const { browser, page, errors } = await phoneChat({
+    readerPositions: true,
+    reducedMotion: 'no-preference',
+    turns: 30,
+  });
+  try {
+    await drag(page, 600);
+    const before = await distanceFromEnd(page);
+    await scrollToBottom(page).tap();
+    await frames(page, 2);
+    const remaining = await distanceFromEnd(page);
+    expect(remaining).toBeLessThan(before);
+    expect(remaining).toBeGreaterThan(STILL_PX);
+    await leaveAndReturn(page);
+    expect(await distanceFromEnd(page)).toBeLessThanOrEqual(1);
+    expect(await readerAway(page)).toBe(false);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
 /** Grows the newest row by `px` with no input, as late rendering does. */
 const lateGrowth = (page: Page, px: number) =>
   page.evaluate((height) => {

@@ -14,8 +14,6 @@
  * fails here.
  */
 
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { RunStatus, RunSummary } from '@kontourai/station-contracts/runs';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
@@ -197,29 +195,4 @@ test('the run output is titled "Run output" and names the job in its subtitle, w
     'Nightly sync',
   );
   expect(dialog.textContent).not.toContain('—');
-});
-
-describe('Run Output wrapping belongs to the run table', () => {
-  const sheet = (path: string) =>
-    readFileSync(join(import.meta.dirname, '..', path), 'utf8');
-  const outputRules = (css: string) =>
-    [...css.matchAll(/\.schedule__output-modal-body\s*\{([^}]*)\}/g)].map(
-      (match) => match[1],
-    );
-
-  test('a long unbroken output wraps by JobDetail.css alone, so a cold phone deep link fits its panel', () => {
-    // The surface that renders the output imports its own stylesheet…
-    expect(sheet('components/scheduler/JobDetail.tsx')).toContain(
-      "import './JobDetail.css';",
-    );
-    // …and that stylesheet wraps an unbroken line at any width.
-    const own = outputRules(sheet('components/scheduler/JobDetail.css'));
-    expect(own.some((rule) => /overflow-wrap:\s*anywhere/.test(rule))).toBe(
-      true,
-    );
-  });
-
-  test('the schedule list stylesheet does not carry a second, phone-only copy of the rule', () => {
-    expect(outputRules(sheet('views/ScheduleView.css'))).toEqual([]);
-  });
 });

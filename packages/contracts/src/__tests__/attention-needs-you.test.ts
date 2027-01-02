@@ -84,6 +84,23 @@ test('a chat counts once, however much is open in it', () => {
   expect(needs.requestsOf(['third'])).toBe(1);
 });
 
+test('aliases match each entry once, even when the same request appears twice', () => {
+  const request = question('one', { conversationId: 'chat', sessionId: 'run' });
+  const read = {
+    items: [request, request, question('two', { sessionId: 'run' })],
+  };
+  const needs = needsYou(read);
+  const ids = ['run', undefined, 'chat', 'run'];
+  expect(needs.requestsOf(ids.values())).toBe(3);
+  expect(needs.chatsOf(ids.values())).toBe(2);
+
+  read.items.splice(0, 2);
+  const next = needsYou(read);
+  expect(next.requestsOf(ids.values())).toBe(1);
+  expect(next.requestsOf(['chat'])).toBe(0);
+  expect(needs.requestsOf(['chat'])).toBe(2);
+});
+
 test('a heading counts the chats of its own rows as the total does', () => {
   const needs = needsYou({
     items: [

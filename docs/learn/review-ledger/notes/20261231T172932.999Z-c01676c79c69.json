@@ -1,0 +1,19 @@
+{
+  "revision": "d1db3c425e8731e8132ceb04e4cafd6adb2fc400",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI target and credential entry point. The linked reference now explains attached waits and count sources without changing targeting or installation.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The documented Sessions MCP fixture observes authenticated session listings. Chat count provenance and attached chat waits do not alter that example or its evidence limits.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the CLI reference change against diagnostics and triage. The update only describes conversation reads and introduces no diagnostics input, consent or output change.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The local conversation server link still resolves to the paired stdio guide. Attached waits use the existing authorized read surface and require no new scope.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced list and search summaries to history estimates and focus reads to transcript counts. Verified both count sources and the same idle cursor for chat and session waits on an attached chat. Mode changes still require a resolved open response. Checked reconnect copy against the desktop setup.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/chat-inspection.test.ts","packages/cli/src/commands/chat-controls.ts","packages/cli/src/commands/chat-inspection-lineage.ts","packages/cli/src/commands/chat-inspection-summary.ts","packages/cli/src/commands/chat-inspection-views.ts","packages/cli/src/commands/chat-inspection.ts","packages/cli/src/commands/chat-settings.ts","src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Station in other apps row against desktop setup. The new reconnect reminder retains the same preview, update behavior and device authorization.","inputs":["docs/user/settings.md","src-ui/src/views/station/ConversationMcpSetup.tsx"]},
+
+    {"path":"packages/cli/README.md","note":"Verified the pairing and reconnection guidance and the list to read and lineage examples against the built MCP. The extra count source field and attached wait keep those calls and permissions unchanged.","inputs":["packages/cli/README.md","docs/reference/cli.md"]}
+  ]
+}

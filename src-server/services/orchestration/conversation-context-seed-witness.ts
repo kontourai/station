@@ -2,7 +2,10 @@ import { createHash } from 'node:crypto';
 import type { TurnDeduplicator } from '@kontourai/monument';
 import type { ConversationHandoffEffectStatus } from '@kontourai/station-contracts/orchestration';
 import { z } from 'zod';
-import type { EventStore } from './event-store.js';
+import { canonicalTerminalOutcome } from './canonical-terminal-outcome.js';
+import type { EventStore, PersistedRuntimeEvent } from './event-store.js';
+import { INTERRUPTED_TURN_ABORT_EVENT_PREFIX } from './interrupted-turn-recovery.js';
+import { isInvocationlessRecoveryAbort } from './session-lifecycle-service.js';
 
 const witnessSchema = z
   .object({
@@ -65,6 +68,33 @@ export function readConversationSeedWitness(
   }
 }
 
+// Boot recovery ends the turn without attributing its abort to an invocation.
+// Only the exact prepared boundary can bridge that gap. A recycled provider
+// turn id alone must never cause a seed to be sent again.
+function recoveredSeedAbort(
+  store: EventStore,
+  threadId: string,
+  invocationId: string,
+  providerTurnId: string,
+  events: PersistedRuntimeEvent[],
+) {
+  const start = events.find((event) => event.method === 'turn.started');
+  if (!start || events.some((event) => canonicalTerminalOutcome(event.payload)))
+    return false;
+  const boundary = store.closedPreparedBoundaryId(threadId, invocationId);
+  if (!boundary) return false;
+  const abort = store.eventById(
+    threadId,
+    `${INTERRUPTED_TURN_ABORT_EVENT_PREFIX}${boundary}`,
+  );
+  return (
+    abort !== undefined &&
+    abort.sequence > start.sequence &&
+    abort.turnId === providerTurnId &&
+    isInvocationlessRecoveryAbort(abort.payload)
+  );
+}
+
 /** Read-only observation; the caller must authorize the owning context first. */
 export async function observeConversationSeedTurn(input: {
   store: EventStore;
@@ -108,19 +138,26 @@ export async function observeConversationSeedTurn(input: {
               event.payload.invocationId === invocationId),
         )
     : [];
-  const terminal =
-    disposition && disposition.kind !== 'found'
-      ? undefined
-      : disposition?.kind === 'found'
-        ? events.find((event) => event.id === disposition.fact.terminalEventId)
-            ?.method
-        : events
-            .filter((event) =>
-              ['turn.completed', 'turn.aborted', 'runtime.error'].includes(
-                event.method,
-              ),
-            )
-            .at(-1)?.method;
+  let terminal: string | undefined;
+  if (disposition?.kind === 'found') {
+    terminal = events.find(
+      (event) => event.id === disposition.fact.terminalEventId,
+    )?.method;
+  } else if (!disposition) {
+    terminal = events
+      .filter((event) =>
+        ['turn.completed', 'turn.aborted', 'runtime.error'].includes(
+          event.method,
+        ),
+      )
+      .at(-1)?.method;
+  } else if (
+    invocationId &&
+    providerTurnId &&
+    recoveredSeedAbort(store, threadId, invocationId, providerTurnId, events)
+  ) {
+    terminal = 'turn.aborted';
+  }
   const status: ConversationHandoffEffectStatus =
     terminal === 'turn.completed'
       ? 'completed'

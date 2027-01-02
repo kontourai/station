@@ -1,0 +1,13 @@
+{
+  "revision": "d00acdaac2ec06a191c5e0f041531d250d70d540",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Verified against scripts/typecheck-aggregate.mjs: all 16 TYPECHECK_LANES still run to completion, peak-memory server-tests/ui compilers stay solo on statics (#7124), and lightweight/example projects respect STATION_TYPECHECK_SLOTS; prose remains accurate.","inputs":["scripts/typecheck-aggregate.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified against scripts/typecheck-aggregate.mjs: all 16 TYPECHECK_LANES still run to completion, peak-memory server-tests/ui compilers stay solo on statics (#7124), and lightweight/example projects respect STATION_TYPECHECK_SLOTS; prose remains accurate.","inputs":["scripts/typecheck-aggregate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Verified against scripts/typecheck-aggregate.mjs: all 16 TYPECHECK_LANES still run to completion, peak-memory server-tests/ui compilers stay solo on statics (#7124), and lightweight/example projects respect STATION_TYPECHECK_SLOTS; prose remains accurate.","inputs":["scripts/typecheck-aggregate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified against scripts/typecheck-aggregate.mjs: all 16 TYPECHECK_LANES still run to completion, peak-memory server-tests/ui compilers stay solo on statics (#7124), and lightweight/example projects respect STATION_TYPECHECK_SLOTS; prose remains accurate.","inputs":["scripts/typecheck-aggregate.mjs"]}
+  ]
+}

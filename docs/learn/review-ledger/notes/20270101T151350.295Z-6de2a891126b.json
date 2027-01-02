@@ -1,0 +1,17 @@
+{
+  "revision": "f2256d20f5a5ffaaa167e6af903bfd8c18758ce0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Project route after retaining a promoted dashboard without tabs. It opens inspection alone, avoiding the empty layout chat prompt. Tabs still use LayoutRenderer.","inputs":["src-ui/src/views/LayoutView.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the Project route after retaining a promoted dashboard without tabs. It opens inspection alone, avoiding the empty layout chat prompt. Tabs still use LayoutRenderer.","inputs":["src-ui/src/views/LayoutView.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Project route after retaining a promoted dashboard without tabs. It opens inspection alone, avoiding the empty layout chat prompt. Tabs still use LayoutRenderer.","inputs":["src-ui/src/views/LayoutView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Confirmed that the dock matches the route for a tabless dashboard or draft. Ordinary tabbed layouts and private work reviews keep their own readers.","inputs":["src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Confirmed that the dock matches the route for a tabless dashboard or draft. Ordinary tabbed layouts and private work reviews keep their own readers.","inputs":["src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Confirmed that the dock matches the route for a tabless dashboard or draft. Ordinary tabbed layouts and private work reviews keep their own readers.","inputs":["src-ui/src/workspace-panes/LayoutWorkspacePane.tsx"]}
+  ]
+}

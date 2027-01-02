@@ -1,0 +1,9 @@
+{
+  "revision": "1ea8363d0c4d2ca26a7a8822337e042207ace0a6",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"The model picker now shows GPT 5.3 Codex. Verified all seven cases on a Mac with Arial, with the same draft, focus, geometry, fallback and loaded font requirements. No Windows qualification is claimed.","inputs":["tests/home-font-swap.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The model picker now shows GPT 5.3 Codex. Verified all seven cases on a Mac with Arial, with the same draft, focus, geometry, fallback and loaded font requirements. No Windows qualification is claimed.","inputs":["tests/home-font-swap.spec.ts"]}
+  ]
+}

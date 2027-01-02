@@ -83,6 +83,40 @@ describe('nextSevenDays', () => {
       expect(localWallClock(time, DENVER)).toBe('8:00 AM');
   });
 
+  test('keeps both 1:30 runs when clocks fall back and counts each instant once per reader day', () => {
+    const now = Date.parse('2026-11-01T05:00:00.000Z');
+    const hourly: SchedulerJob = {
+      ...daily,
+      schedule: { kind: 'every', everyMs: 3_600_000 },
+      nextRun: '2026-11-01T05:30:00.000Z',
+    };
+    const weeks = forecast([hourly], DENVER, now);
+    const denver = nextSevenDays({
+      weeks: [...weeks, weeks[0]],
+      now,
+      zone: DENVER,
+    });
+    const utc = nextSevenDays({
+      weeks: forecast([hourly], 'UTC', now),
+      now,
+      zone: 'UTC',
+    });
+    if (denver.kind !== 'known' || utc.kind !== 'known')
+      throw new Error('expected both forecasts');
+
+    expect(denver.days[0]!.key).toBe('2026-10-31');
+    expect(denver.days[0]!.runs.map((run) => run.time)).toEqual([
+      '2026-11-01T05:30:00.000Z',
+    ]);
+    expect(denver.days[1]!.runs.slice(0, 3).map((run) => run.time)).toEqual([
+      '2026-11-01T06:30:00.000Z',
+      '2026-11-01T07:30:00.000Z',
+      '2026-11-01T08:30:00.000Z',
+    ]);
+    expect(utc.days[0]!.key).toBe('2026-11-01');
+    expect(utc.days[0]!.runs[0]!.time).toBe('2026-11-01T05:30:00.000Z');
+  });
+
   test('puts each run on the reader’s day when the rule is written in another zone', () => {
     const tokyo = {
       ...daily,

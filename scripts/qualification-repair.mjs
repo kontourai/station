@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-import { execFileSync } from 'node:child_process';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
-import { validateRepairPaths } from '../packages/contracts/src/qualification-repair-policy.mjs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 import { github, listGithub } from './qualification-evidence.mjs';
 import {
@@ -9,8 +7,6 @@ import {
   qualificationFailureSignal,
   signalMode,
 } from './qualification-failure-signal.mjs';
-
-export { validateRepairPaths } from '../packages/contracts/src/qualification-repair-policy.mjs';
 
 const TITLE = 'Main qualification repair';
 const MARKER = /<!-- station-qualification:(\{[^\n]*\}) -->/;
@@ -30,26 +26,29 @@ export function repairState(body) {
     throw new Error('Invalid repair episode');
   return state;
 }
-const REPAIR_AGENTS = ['codex'];
+const REPAIR_AGENTS = ['station'];
 export const NO_AGENT_REASON =
-  'No automated repair agent is configured (QUALIFICATION_REPAIR_AGENT); a person or a Station agent repairs this.';
+  'No automated CI repair agent runs (QUALIFICATION_REPAIR_AGENT); a person or a Station agent repairs this.';
+export const STATION_AGENT_REASON =
+  'Station or a maintainer owns repair (QUALIFICATION_REPAIR_AGENT=station); CI opens and tracks the durable episode issue only.';
 /**
- * Resolve the QUALIFICATION_REPAIR_AGENT selector. Unset or blank means no
- * automated agent (null); anything but a known agent fails closed.
+ * Resolve the QUALIFICATION_REPAIR_AGENT selector. Unset/blank or `station`
+ * hands off via the durable episode issue (no in-CI agent execution); anything
+ * else — including retired `codex` — fails closed.
  */
 export function repairAgent(value) {
   const agent = (value ?? '').trim();
   if (!agent) return null;
   if (!REPAIR_AGENTS.includes(agent))
     throw new Error(
-      `Unknown QUALIFICATION_REPAIR_AGENT "${agent}"; expected one of: ${REPAIR_AGENTS.join(', ')} (or unset for no automated agent)`,
+      `Unknown QUALIFICATION_REPAIR_AGENT "${agent}"; expected one of: ${REPAIR_AGENTS.join(', ')} (or unset for durable issue handoff; in-CI codex repair is retired)`,
     );
   return agent;
 }
 export function nextRepairState(
   previous,
   run,
-  { retry = false, agent = true, capacityDeferred = false } = {},
+  { capacityDeferred = false } = {},
 ) {
   if (
     previous &&
@@ -64,26 +63,10 @@ export function nextRepairState(
     failedRun: run.id,
     failedSha: run.head_sha,
     lastStartedAt: run.run_started_at,
-    repairState: previous?.repairState || 'claimed',
-    // Legacy episodes have no reliable unconsumed-attempt proof; retain their
-    // existing no-automatic-retry behavior until explicit owner retry.
+    repairState: capacityDeferred ? 'capacity-deferred' : 'needs-owner',
     attemptConsumed: previous?.attemptConsumed ?? Boolean(previous),
   };
-  if (capacityDeferred) {
-    state.repairState = 'capacity-deferred';
-    return { state, action: 'update' };
-  }
-  // Without an agent nothing owns the episode: record needs-owner, never a claim.
-  if (!agent) {
-    state.repairState = 'needs-owner';
-    return { state, action: 'update' };
-  }
-  const claim = !state.attemptConsumed || retry;
-  if (claim) {
-    state.repairState = 'claimed';
-    state.attemptConsumed = true;
-  }
-  return { state, action: claim ? 'claim' : 'update' };
+  return { state, action: 'update' };
 }
 /**
  * The job that decides qualification inside a Main qualification run: the
@@ -155,18 +138,16 @@ function issueBody(state, run, jobs, agent, classification = []) {
         `- ${job.name}: ${job.conclusion || job.status} (${job.html_url})`,
     )
     .join('\n');
+  const ownerLine =
+    agent === 'station'
+      ? `Owner: Station / maintainer; state: **${state.repairState}**. ${STATION_AGENT_REASON}\n`
+      : `Owner: none assigned; state: **${state.repairState}**. ${NO_AGENT_REASON}\n`;
   return (
     `Scheduled full qualification is red or incomplete. Release promotion remains blocked.\n\n` +
-    (agent
-      ? `Owner: automated qualification repair; state: **${state.repairState}**.\n`
-      : `Owner: none assigned; state: **${state.repairState}**. ${NO_AGENT_REASON}\n`) +
+    ownerLine +
     `Repair deadline: ${new Date(Date.parse(state.openedAt) + 24 * 60 * 60_000).toISOString()}.\n` +
     `Latest failed source: \`${state.failedSha}\`.\nRun: ${run.html_url}\n\n${failures}\n\n` +
-    (agent
-      ? `One bounded sweep owns this episode. Repeated runs update this report without starting another agent. ` +
-        `Escalate startup, build, authentication, or data-integrity regressions immediately. ` +
-        `Use the manual repair workflow with retry=true only after reviewing the previous attempt.\n\n`
-      : `Repeated runs update this report. Escalate startup, build, authentication, or data-integrity regressions immediately.\n\n`) +
+    `Repeated runs update this report. Escalate startup, build, authentication, or data-integrity regressions immediately.\n\n` +
     (classification.length ? `${classification.join('\n')}\n\n` : '') +
     'Only a green qualification run or a person closes this episode.\n\n' +
     `<!-- station-qualification:${JSON.stringify(state)} -->\n`
@@ -214,11 +195,7 @@ async function prepare() {
   const decision = nextRepairState(
     previous,
     { ...run, conclusion: qualificationConclusion(run, jobs) },
-    {
-      retry: process.env.RETRY === 'true',
-      agent: Boolean(agent),
-      capacityDeferred,
-    },
+    { capacityDeferred },
   );
   output('claim', 'false');
   if (['ignore', 'stale'].includes(decision.action)) return;
@@ -244,7 +221,7 @@ async function prepare() {
   if (signal) process.stdout.write(`${classification.join('\n')}\n`);
   if (mode === 'enforce' && signal?.knownOnly) {
     // Known failures only: open nothing, never close, and keep an open
-    // episode's report current without claiming another agent attempt.
+    // episode's report current without changing its state.
     if (issue?.state === 'open' && previous)
       await github(`issues/${issue.number}`, {
         method: 'PATCH',
@@ -266,173 +243,13 @@ async function prepare() {
   }
   const body =
     (capacityDeferred
-      ? 'Capacity admission deferred before corpus execution. No automated source-repair attempt is launched; source remains unqualified.\n\n'
+      ? 'Capacity admission deferred before corpus execution. Source remains unqualified.\n\n'
       : '') + issueBody(decision.state, run, jobs, agent, classification);
   const saved = await github(issue ? `issues/${issue.number}` : 'issues', {
     method: issue ? 'PATCH' : 'POST',
     body: { title: TITLE, body, state: 'open', labels: ['bug', 'P1'] },
   });
   output('issue', saved.number);
-  if (decision.action !== 'claim') return;
-  output('claim', 'true');
-  const attempt = `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT || '1'}`;
-  if (!/^[1-9][0-9]*-[1-9][0-9]*$/.test(attempt))
-    throw new Error('Invalid repair attempt identity');
-  const base = await github('branches/main');
-  const context = {
-    episode: decision.state.episode,
-    issue: saved.number,
-    failedRun: id,
-    failedSha: run.head_sha,
-    baseSha: base.commit.sha,
-    attempt,
-    branch: `repair/qualification-${decision.state.episode}-${attempt}`,
-    runUrl: run.html_url,
-    failures: jobs
-      .filter((job) => job.conclusion !== 'success')
-      .map((job) => ({
-        name: job.name,
-        conclusion: job.conclusion,
-        url: job.html_url,
-      })),
-  };
-  writeFileSync('repair-context.json', `${JSON.stringify(context, null, 2)}\n`);
-  // The failed run is trusted main evidence. gh masks credentials and only
-  // this read-only step has a GitHub token; the agent receives the log as data.
-  const log = execFileSync(
-    'gh',
-    [
-      'run',
-      'view',
-      String(id),
-      '--repo',
-      process.env.GITHUB_REPOSITORY,
-      '--log-failed',
-    ],
-    {
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-      timeout: 90_000,
-      windowsHide: true,
-    },
-  );
-  writeFileSync('qualification-failures.log', log);
-  output('base_sha', context.baseSha);
-  output('branch', context.branch);
-  output('claim', 'true');
-}
-async function publish() {
-  const context = JSON.parse(readFileSync(process.env.REPAIR_CONTEXT, 'utf8'));
-  if (
-    !Number.isSafeInteger(context.issue) ||
-    !Number.isSafeInteger(context.episode) ||
-    !/^[0-9a-f]{40}$/.test(context.baseSha) ||
-    !/^\d+-\d+$/.test(context.attempt) ||
-    context.branch !==
-      `repair/qualification-${context.episode}-${context.attempt}`
-  )
-    throw new Error('Invalid repair context');
-  const issueOptions = {
-    env: {
-      ...process.env,
-      GH_TOKEN: process.env.ISSUE_TOKEN || process.env.GH_TOKEN,
-    },
-  };
-  const issue = await github(`issues/${context.issue}`, issueOptions);
-  const state = repairState(issue.body);
-  if (issue.state !== 'open' || state?.episode !== context.episode) {
-    console.log('Repair episode already resolved or superseded');
-    return;
-  }
-  const git = (...args) =>
-    execFileSync('git', args, { encoding: 'utf8', windowsHide: true });
-  if (git('rev-parse', 'HEAD').trim() !== context.baseSha)
-    throw new Error('Repair base does not match checkout');
-  git('apply', '--check', process.env.REPAIR_PATCH);
-  git('apply', '--index', process.env.REPAIR_PATCH);
-  const paths = git('diff', '--name-only', 'HEAD')
-    .trim()
-    .split('\n')
-    .filter(Boolean);
-  validateRepairPaths(paths);
-  git('diff', '--check');
-  for (const line of git('diff', '--raw', 'HEAD').trim().split('\n')) {
-    const mode = line.split(' ')[1];
-    if (!['100644', '100755', '000000'].includes(mode))
-      throw new Error('Repair cannot introduce symlinks or submodules');
-  }
-  git('config', 'user.name', 'github-actions[bot]');
-  git(
-    'config',
-    'user.email',
-    '41898282+github-actions[bot]@users.noreply.github.com',
-  );
-  git('add', '--', ...paths);
-  git(
-    'commit',
-    '-m',
-    `fix: repair scheduled qualification episode ${context.episode}`,
-  );
-  // Token exists only in this publishing job, never in the agent job or Git config.
-  const auth = Buffer.from(`x-access-token:${process.env.GH_TOKEN}`).toString(
-    'base64',
-  );
-  execFileSync('git', ['push', 'origin', `HEAD:refs/heads/${context.branch}`], {
-    env: {
-      ...process.env,
-      GIT_CONFIG_COUNT: '1',
-      GIT_CONFIG_KEY_0: 'http.https://github.com/.extraheader',
-      GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${auth}`,
-    },
-    stdio: 'pipe',
-    timeout: 90_000,
-    windowsHide: true,
-  });
-  const pr = await github('pulls', {
-    method: 'POST',
-    body: {
-      title: 'fix: repair scheduled main qualification',
-      head: context.branch,
-      base: 'main',
-      body:
-        `Repairs failures collected by ${context.runUrl}.\n\nQualification episode: #${context.issue}. ` +
-        `Failed source: \`${context.failedSha}\`; repair base: \`${context.baseSha}\`.\n\n` +
-        `The agent was bounded to one sweep. Required PR checks and independent review decide readiness. ` +
-        `Fresh full qualification must pass after landing before release promotion.`,
-    },
-  });
-  state.repairState = 'pr-open';
-  await github(`issues/${context.issue}`, {
-    ...issueOptions,
-    method: 'PATCH',
-    body: {
-      body: `${issue.body.replace(
-        MARKER,
-        `<!-- station-qualification:${JSON.stringify(state)} -->`,
-      )}\nRepair PR: ${pr.html_url}\n`,
-    },
-  });
-  console.log(pr.html_url);
-}
-async function settle() {
-  const issueNumber = Number(process.env.REPAIR_ISSUE);
-  if (!Number.isSafeInteger(issueNumber) || issueNumber <= 0) return;
-  const issue = await github(`issues/${issueNumber}`);
-  const state = repairState(issue.body);
-  if (issue.state !== 'open' || !state || state.repairState !== 'claimed')
-    return;
-  state.repairState = 'needs-owner';
-  await github(`issues/${issueNumber}`, {
-    method: 'PATCH',
-    body: {
-      body:
-        issue.body.replace(
-          MARKER,
-          `<!-- station-qualification:${JSON.stringify(state)} -->`,
-        ) +
-        `\nBounded attempt finished without a repair PR. Inspect repair workflow run ${process.env.GITHUB_RUN_ID}; manual retry requires explicit retry=true.\n`,
-    },
-  });
 }
 async function afterMerge() {
   const { workflow_run: run } = JSON.parse(
@@ -466,13 +283,8 @@ async function afterMerge() {
 }
 async function main() {
   if (process.argv[2] === 'prepare') await prepare();
-  else if (process.argv[2] === 'publish') await publish();
-  else if (process.argv[2] === 'settle') await settle();
   else if (process.argv[2] === 'after-merge') await afterMerge();
-  else
-    throw new Error(
-      'Usage: qualification-repair.mjs prepare|publish|settle|after-merge',
-    );
+  else throw new Error('Usage: qualification-repair.mjs prepare|after-merge');
 }
 if (invokedDirectly(import.meta.url))
   main().catch((error) => {

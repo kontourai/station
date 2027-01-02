@@ -1,13 +1,15 @@
 # Deterministic PR browser smoke
 
-The `fast-checks-statics` job runs `npm run test:e2e:pr-smoke` for
-same-repository runtime changes and viable merge-group candidates. Metadata
-edits do not repeat browser verification. Every heavy run executes the full
-smoke, on pull requests too. With `STATION_PR_HEAVY_CHECKS=when-armed`
-an unarmed pull request skips the smoke until it is armed, and the source
-policy keeps that head pending
-([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). On full runs,
-`fast-checks` requires statics and the affected-test plan to succeed. It
+The `fast-checks-journeys` job runs `npm run test:e2e:pr-smoke` on
+`merge_group`, coalesced `push: main`, `workflow_dispatch`, and same-repository
+pull requests carrying `full-checks`. Ordinary slim PR runs skip browser smoke
+to keep the PR inner loop fast; coalesced pushes to `main` and daily `Main:
+Browser journeys` guard `main`. Metadata edits do not repeat browser
+verification. With `STATION_PR_HEAVY_CHECKS=when-armed` an unarmed pull request
+skips all heavy work until armed, and the source policy keeps that head pending
+([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). On
+heavy runs, `fast-checks` requires the plan and `fast-checks-statics` to
+succeed, and requires `fast-checks-journeys` to succeed whenever it runs. It
 validates shard receipts against the plan or independently verifies that
 the plan is empty. Fresh browser startup builds the candidate UI and enforces its entry CSS budget. Fork pull requests
 use a separate isolated job. The smoke runner creates its own Station instance,
@@ -80,7 +82,7 @@ health policy for every admitted journey, including expected connection refusals
 
 The runner uses one worker and zero Playwright retries. The
 [required CI step](../../.github/workflows/ci.yml) allows 18 minutes for the
-browser journeys within the 66-minute statics job. The local command has no
+browser journeys within the 60-minute `fast-checks-journeys` job. The local command has no
 aggregate deadline. Test-specific timeouts and bounded retries through product
 controls still apply. A failure blocks the lane. Diagnose the cause before
 rerunning it. CI attempts to retain reports, traces, and failure screenshots

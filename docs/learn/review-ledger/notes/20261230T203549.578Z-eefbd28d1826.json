@@ -1,0 +1,7 @@
+{
+  "revision": "e493365096ad5fc4db1366b830267e75dc792a79",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Confirmed the lineage and title tests use the owning SQLite connection. This assertion checks that the title probe observes the actual database. It changes neither history projection nor event-content storage and retrieval.","inputs":["src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts"]}
+  ]
+}

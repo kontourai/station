@@ -370,7 +370,9 @@ test.describe('Command palette', () => {
     await expect(page).toHaveURL(/\/automations$/);
 
     const deferredOverlays = (url: URL) =>
-      /\/DeferredAppOverlays(?:-[\w-]+\.js|\.tsx)$/.test(url.pathname);
+      /\/(?:start-rest-[\w-]+\.js|DeferredAppOverlays\.tsx)$/.test(
+        url.pathname,
+      );
     let allowOverlays!: () => void;
     const releaseOverlays = new Promise<void>((resolve) => {
       allowOverlays = resolve;
@@ -391,10 +393,15 @@ test.describe('Command palette', () => {
         page.getByRole('heading', { name: 'Automations', exact: true }),
       ).toBeVisible();
       await openSearch.click();
-      await expect(input).toBeFocused();
+      // The shell accepts the click immediately. Search itself imports
+      // shared code from the delayed pack, so its input mounts on release.
+      await expect(
+        page.getByRole('status', { name: 'Opening search' }),
+      ).toBeVisible();
     } finally {
       allowOverlays();
     }
+    await expect(input).toBeFocused();
     await input.pressSequentially('a');
     await expect(input).toHaveValue('a');
     const preferredOrder = await palette

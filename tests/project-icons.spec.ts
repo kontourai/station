@@ -286,14 +286,22 @@ test.describe('project icons', () => {
 
     // --- Home row for the session in that project ------------------------
     const homeRow = page
-      .getByRole('region', { name: 'Continue', exact: true })
-      .getByRole('button', {
-        name: /^Say hello for the project icon journey\./,
+      .getByRole('region', { name: 'Your projects' })
+      .getByRole('listitem')
+      .filter({
+        has: page.getByRole('button', {
+          name: /^Say hello for the project icon journey\./,
+        }),
       });
     await expect(homeRow).toBeVisible({ timeout: 30_000 });
-    await expect(
-      homeRow.locator('.inbox-row__project-accent img'),
-    ).toHaveAttribute('src', expectedIcon);
+    const homeProject = homeRow.getByRole('link', {
+      name: projectName,
+      exact: true,
+    });
+    await expect(homeProject.locator('img')).toHaveAttribute(
+      'src',
+      expectedIcon,
+    );
 
     // --- The dock's project switcher --------------------------------------
     await page.goto(`/projects/${projectSlug}?dock=open`);

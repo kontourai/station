@@ -5,8 +5,10 @@ import { DatabaseSync } from 'node:sqlite';
 import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
+  tenantId,
 } from '@kontourai/station-contracts/tenancy';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { registerHistoryTitle } from '../conversation-history-query.js';
 import { ConversationHistoryReadService } from '../conversation-history-read-service.js';
 import { ConversationTurnActivityProjection } from '../conversation-turn-activity.js';
 import { EventStore } from '../event-store.js';
@@ -107,6 +109,102 @@ describe('ConversationHistoryReadService', () => {
       expect(facts).not.toHaveBeenCalled();
     } finally {
       scans.mockRestore();
+      peer.close();
+    }
+  });
+
+  test('a prior Session leaving the tenant during projection loses its title and counts', async () => {
+    const alpha = tenantId('alpha');
+    const hosted = sessionReadAuthorityFromRequest(
+      authority.userId,
+      { tenantId: alpha },
+      hostedRegistry,
+    );
+    const earlier = '2026-08-08T12:00:00.000Z';
+    const later = '2026-08-08T12:01:00.000Z';
+    for (const [threadId, createdAt, prompt] of [
+      ['root', earlier, 'Continue'],
+      ['successor', later, 'Current session title'],
+    ] as const) {
+      if (threadId === 'successor')
+        eventStore.reserveNextConversationSession({
+          conversationId: 'root',
+          predecessorSessionId: 'root',
+          proposedSessionId: threadId,
+          createdAt,
+        });
+      const base = { threadId, createdAt, provider: 'claude' };
+      eventStore.upsertSession({
+        ...base,
+        updatedAt: createdAt,
+        status: 'ready',
+        tenantExecutionContext: { tenantId: alpha, source: 'session' },
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-started`,
+        method: 'session.started',
+        sessionId: threadId,
+        metadata: {
+          userId: authority.userId,
+          agentSlug: 'claude',
+          environmentId: 'local',
+        },
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-turn`,
+        method: 'turn.started',
+        turnId: threadId,
+        prompt,
+      });
+    }
+    // Assign it after continuation so the successor has an independent title.
+    expect(
+      eventStore.recordGeneratedConversationTitle(
+        'root',
+        'Earlier session title',
+      ),
+    ).toBe(true);
+    const root = eventStore.readSessionByThread('root');
+    if (!root) throw new Error('Expected a seeded root');
+    const options = readServiceOptions(eventStore);
+    const peer = new EventStore(join(directory, 'orchestration.sqlite'));
+    try {
+      const reader = new ConversationHistoryReadService({
+        ...options,
+        canReadSession: (id) =>
+          eventStore.readSessionByThread(id)?.tenantExecutionContext
+            ?.tenantId === alpha,
+        observeAnswerability: vi
+          .fn(options.observeAnswerability)
+          .mockImplementationOnce(() => {
+            peer.upsertSession({
+              ...root,
+              tenantExecutionContext: {
+                tenantId: tenantId('bravo'),
+                source: 'session',
+              },
+            });
+            return options.observeAnswerability();
+          }),
+      });
+      const input = { authority: hosted, limit: 1 };
+      expect(reader.readPage(input).records[0]).toMatchObject({
+        threadId: 'successor',
+        title: 'Earlier session title',
+        messageCount: 2,
+        createdAt: earlier,
+      });
+      expect((await reader.list(input)).items).toMatchObject([
+        {
+          id: 'root',
+          title: 'Current session title',
+          messageCount: 1,
+          createdAt: later,
+        },
+      ]);
+    } finally {
       peer.close();
     }
   });
@@ -588,6 +686,189 @@ describe('ConversationHistoryReadService', () => {
     expect(canReadSession).not.toHaveBeenCalledWith('unrelated-run', authority);
   });
 
+  test('a short page ranks complete lineages and skips unrelated old titles', async () => {
+    const root = seed('a-root');
+    const title = 'Review the release notes';
+    eventStore.appendEvent({
+      ...root,
+      eventId: 'first-turn',
+      method: 'turn.started',
+      turnId: 'first',
+      prompt: title,
+    });
+    eventStore.reserveNextConversationSession({
+      conversationId: root.threadId,
+      predecessorSessionId: root.threadId,
+      proposedSessionId: 'z-child',
+      createdAt: root.createdAt,
+    });
+    seed('z-child');
+    // Equal timestamps order by thread id. The root lies outside the
+    // candidate prefix along with this unrelated conversation.
+    for (const id of ['y', 'x', 'w']) seed(id);
+    const other = seed('b');
+    const unrelated = 'Inspect the unrelated backlog';
+    eventStore.appendEvent({
+      ...other,
+      eventId: 'other-turn',
+      method: 'turn.started',
+      turnId: 'other',
+      prompt: unrelated,
+    });
+
+    const database = Reflect.get(eventStore, 'db');
+    if (!(database instanceof DatabaseSync))
+      throw new Error('Expected the owning SQLite connection');
+    const inspected = new Set<unknown>();
+    registerHistoryTitle({
+      function(name, options, fn) {
+        database.function(name, options, (value) => {
+          inspected.add(value);
+          return fn(value);
+        });
+      },
+    });
+    const reader = new ConversationHistoryReadService(
+      readServiceOptions(eventStore),
+    );
+    const first = reader.readPage({ authority, limit: 1 });
+    expect(first.records).toMatchObject([
+      { threadId: 'z-child', title, messageCount: 1 },
+    ]);
+    expect(inspected.has(title)).toBe(true);
+    expect(inspected.has(unrelated)).toBe(false);
+
+    const rest = await reader.list({
+      authority,
+      limit: 4,
+      cursor: first.nextCursor,
+    });
+    expect(rest.items.map((item) => item.id)).toEqual(['y', 'x', 'w', 'b']);
+    expect(rest.hasMore).toBe(false);
+  });
+
+  test('a prefix filled by a single lineage still finds the next conversation', async () => {
+    seed('older');
+    const root = seed('z0');
+    let predecessorSessionId = root.threadId;
+    for (const child of ['z1', 'z2', 'z3', 'z4']) {
+      eventStore.reserveNextConversationSession({
+        conversationId: root.threadId,
+        predecessorSessionId,
+        proposedSessionId: child,
+        createdAt: root.createdAt,
+      });
+      seed(child);
+      predecessorSessionId = child;
+    }
+    const reader = new ConversationHistoryReadService(
+      readServiceOptions(eventStore),
+    );
+    const first = await reader.list({ authority, limit: 1 });
+    expect(first.items.map((item) => item.id)).toEqual(['z0']);
+    expect(first.hasMore).toBe(true);
+    const second = await reader.list({
+      authority,
+      limit: 1,
+      cursor: first.nextCursor,
+    });
+    expect(second.items.map((item) => item.id)).toEqual(['older']);
+    expect(second.hasMore).toBe(false);
+  });
+
+  test('tied cursors preserve scoped winners across fallback and short history pages', () => {
+    const createdAt = '2026-08-08T12:00:00.000Z';
+    const owner = authority.userId;
+    const untagged = { userId: owner, agentSlug: 'claude' };
+    const local = { ...untagged, environmentId: 'local' };
+    for (const [threadId, predecessorSessionId, metadata, tenant = 'alpha'] of [
+      ['t', undefined, local],
+      ['u', 't', local],
+      ['v', 'u', local],
+      ['w', 'v', untagged],
+      ['x', 'w', { ...untagged, agentSlug: 'codex' }],
+      ['y', 'x', untagged, 'bravo'],
+      ['z', 'y', { ...untagged, userId: 'paired' }],
+      ['s', undefined, local],
+      ['r', undefined, local],
+      ['q', undefined, local],
+    ] as const) {
+      if (predecessorSessionId) {
+        eventStore.reserveNextConversationSession({
+          conversationId: 't',
+          predecessorSessionId,
+          proposedSessionId: threadId,
+          createdAt,
+        });
+      }
+      const base = { threadId, provider: 'claude', createdAt };
+      eventStore.upsertSession({
+        ...base,
+        tenantExecutionContext: {
+          tenantId: tenantId(tenant),
+          source: 'session',
+        },
+        status: 'ready',
+        updatedAt: createdAt,
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-started`,
+        method: 'session.started',
+        sessionId: threadId,
+        metadata,
+      });
+      eventStore.appendEvent({
+        ...base,
+        eventId: `${threadId}-turn`,
+        method: 'turn.started',
+        turnId: threadId,
+        // Keep distinct child titles instead of inheriting a named root.
+        prompt: threadId === 't' ? 'Continue' : `Inspect session ${threadId}`,
+      });
+    }
+    const reader = new ConversationHistoryReadService({
+      ...readServiceOptions(eventStore),
+      ownerUserIdsFor: () => ['paired', owner, 'paired'],
+    });
+    const hosted = sessionReadAuthorityFromRequest(
+      owner,
+      { tenantId: tenantId('alpha') },
+      hostedRegistry,
+    );
+    // Hosted excludes y and z before ranking. In the unnamed environment
+    // x then wins over w, so the agent filter hides that whole group.
+    for (const [scope, winners] of [
+      [hosted, ['v', 's', 'r', 'q']],
+      [authority, ['z', 'v', 's', 'r', 'q']],
+    ] as const) {
+      const query = { authority: scope, agentSlug: 'claude' };
+      const whole = reader.readPage({ ...query, limit: 10 });
+      expect(whole.records.map((row) => row.threadId)).toEqual(winners);
+      expect(whole.records.find((row) => row.threadId === 'v')).toMatchObject({
+        environmentId: 'local',
+        messageCount: 3,
+        title: 'Inspect session u',
+      });
+      if (scope === authority)
+        expect(whole.records[0]).toMatchObject({
+          messageCount: 4,
+          title: 'Inspect session w',
+        });
+
+      // The first four eligible sessions are siblings. After v the
+      // prefix contains two siblings and exactly two guaranteed winners.
+      let cursor: string | undefined;
+      for (const [index, record] of whole.records.entries()) {
+        const page = reader.readPage({ ...query, limit: 1, cursor });
+        expect(page.records).toEqual([record]);
+        expect(page.hasMore).toBe(index + 1 < winners.length);
+        cursor = page.nextCursor;
+      }
+      expect(cursor).toBeUndefined();
+    }
+  });
+
   test('projects child Sessions into Environment-scoped conversation rows with the newest accepted model', async () => {
     eventStore.upsertSession({
       provider: 'claude',
@@ -706,8 +987,7 @@ describe('ConversationHistoryReadService', () => {
         String(sql).includes('appliedModel')
       )
         modelQueries.push(String(sql));
-      if (String(sql).includes('WITH ranked AS'))
-        historyQueries.push(String(sql));
+      if (String(sql).includes('AS row_rank')) historyQueries.push(String(sql));
       return prepare(sql);
     });
     const page = await reader.list({
@@ -740,7 +1020,7 @@ describe('ConversationHistoryReadService', () => {
     expect(historyQueries).toHaveLength(1);
     const historyPlan = database
       .prepare(`EXPLAIN QUERY PLAN ${historyQueries[0]}`)
-      .all('owner-alpha', 11)
+      .all({ take: 11 }, 'owner-alpha')
       .map((row) => String(row.detail))
       .join('\n');
     expect(historyPlan).toContain(

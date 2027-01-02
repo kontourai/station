@@ -82,6 +82,13 @@ test('a forbidden move gives both status codes and both 409 refusals leave the s
   const projected = await current.json();
   expect(projected).toMatchObject({ data: { task: { statusLocked: true } } });
   expect(projected).not.toHaveProperty('data.task.dispatchReservation');
+  const opened = await route.request(`/${starting.id}`);
+  expect(opened.status).toBe(200);
+  const detail = await opened.json();
+  expect(detail).toMatchObject({
+    data: { id: starting.id, statusLocked: true },
+  });
+  expect(detail).not.toHaveProperty('data.dispatchReservation');
 
   const missing = await change('missing-fixture');
   expect(missing.status).toBe(404);

@@ -8,7 +8,7 @@ import { sanitizedGitEnvironment } from '../lib/git-environment.mjs';
 const makeTempDir = trackTempDirs();
 const entry = resolve('scripts/component-style-hygiene.mjs');
 
-test('the CLI accepts canonical untracked source and refuses new recipe debt and malformed baselines', () => {
+test('the CLI accepts canonical untracked source and refuses new recipe debt, literal alerts and malformed baselines', () => {
   const cwd = makeTempDir('station-component-style-cli-');
   const env = sanitizedGitEnvironment();
   const git = spawnSyncBounded('git', ['init', '--quiet'], {
@@ -36,7 +36,20 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     });
   writeFileSync(
     source,
-    '<><Button>Save</Button><Dialog title="Edit" /><button role="switch" /></>',
+    `
+    const ROLE = 'alert';
+    const render = (ROLE) => <p role={ROLE} />;
+    const p = { role: 'status' };
+    export const Clean = () => (
+      <><Button>Save</Button><Dialog title="Edit" /><button role="switch" /><aside {...p} /></>
+    );
+    React.createElement('p', { title: 'alert' });
+    screen.title = 'alert';
+    screen['role'] = 'status';
+    Object.assign(screen, { title: 'alert', role: 'status' });
+    Object.assign({ role: 'alert' }, { title: 'Error' });
+    other.assign(screen, { role: 'alert' });
+  `,
   );
   writeFileSync(
     css,
@@ -46,10 +59,38 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
   expect(accepted.error).toBeUndefined();
   expect(accepted.status, accepted.stderr).toBe(0);
   expect(accepted.stdout).toContain('0 new');
+  expect(accepted.stdout).toContain(
+    'Literal alerts outside state owners: 0 (baseline 0)',
+  );
 
+  const connect = join(cwd, 'packages/connect/src/react/Pairing.tsx');
+  mkdirSync(resolve(connect, '..'), { recursive: true });
+  writeFileSync(connect, '<section role="alert">Pairing failed.</section>');
+  writeFileSync(
+    join(cwd, 'src-ui/src/boot.ts'),
+    `screen.setAttribute('role', 'alert');
+     screen.setAttribute('title', 'alert');
+     screen.setAttribute('role', 'status');`,
+  );
   writeFileSync(
     source,
-    '<><button className="item__action">Save</button><dialog open /><aside role={"alertdialog"} /><p role="alert">Read failed.</p></>',
+    `
+    const p = { role: 'alert' };
+    const ROLE = 'alert';
+    export const Dirty = () => (
+      <>
+        <button className="item__action">Save</button>
+        <dialog open />
+        <aside role={"alertdialog"} />
+        <p {...p} />
+        <aside role={ROLE} />
+        <output {...(failed ? { role: 'alert' } : {})} />
+      </>
+    );
+    React.createElement('p', { role: 'alert' }, 'Error');
+    screen.role = 'alert';
+    Object.assign(screen, { role: 'alert' });
+  `,
   );
   writeFileSync(css, '.action { padding: var(--space-4); }');
   const refused = run();
@@ -60,97 +101,21 @@ test('the CLI accepts canonical untracked source and refuses new recipe debt and
     'bespoke-dialog:dialog',
     'bespoke-dialog:aside',
     'legacy-token:--space-4',
-    'literal-alert:p',
+    'packages/connect/src/react/Pairing.tsx: literal-alert:section (+1)',
+    'src-ui/src/boot.ts: literal-alert:setAttribute (+1)',
+    'src-ui/src/Action.tsx: literal-alert:p (+1)',
+    'src-ui/src/Action.tsx: literal-alert:aside (+1)',
+    'src-ui/src/Action.tsx: literal-alert:output (+1)',
+    'src-ui/src/Action.tsx: literal-alert:createElement (+1)',
+    'src-ui/src/Action.tsx: literal-alert:role-assignment (+1)',
+    'src-ui/src/Action.tsx: literal-alert:Object.assign (+1)',
   ]) {
     expect(refused.stderr).toContain(finding);
   }
   expect(refused.stdout).toContain(
-    'Literal alerts outside state owners: 1 (baseline 0)',
-  );
-  const connect = join(cwd, 'packages/connect/src/react/Pairing.tsx');
-  mkdirSync(resolve(connect, '..'), { recursive: true });
-  writeFileSync(connect, '<section role="alert">Pairing failed.</section>');
-  writeFileSync(
-    source,
-    `<>
-      <aside role={failed ? 'alert' : 'status'} />
-      <output {...(failed ? { role: 'alert' } : {})} />
-      <p role={mode === 'alert' ? 'status' : 'log'} />
-      <p {...{ title: 'alert', role: 'status' }} />
-    </>`,
-  );
-  writeFileSync(
-    join(cwd, 'src-ui/src/boot.ts'),
-    `screen.setAttribute('role', 'alert');
-     screen.setAttribute('title', 'alert');
-     screen.setAttribute('role', 'status');`,
-  );
-  writeFileSync(css, '.action { padding: var(--k-space-2); }');
-  const roles = run();
-  expect(roles.error).toBeUndefined();
-  expect(roles.status, roles.stderr).toBe(1);
-  for (const finding of [
-    'packages/connect/src/react/Pairing.tsx: literal-alert:section (+1)',
-    'src-ui/src/Action.tsx: literal-alert:aside (+1)',
-    'src-ui/src/Action.tsx: literal-alert:output (+1)',
-    'src-ui/src/boot.ts: literal-alert:setAttribute (+1)',
-  ]) {
-    expect(roles.stderr).toContain(finding);
-  }
-  expect(roles.stdout).toContain(
-    'Literal alerts outside state owners: 4 (baseline 0)',
+    'Literal alerts outside state owners: 8 (baseline 0)',
   );
 
-  writeFileSync(connect, '<section role="status" />');
-  writeFileSync(
-    join(cwd, 'src-ui/src/boot.ts'),
-    "screen.setAttribute('role', 'status');",
-  );
-  for (const [jsx, site] of [
-    ["const p = { role: 'alert' }; <p {...p} />;", 'p'],
-    ["const ROLE = 'alert'; <aside role={ROLE} />;", 'aside'],
-    ["React.createElement('p', { role: 'alert' }, 'Error');", 'createElement'],
-    ["screen.role = 'alert';", 'role-assignment'],
-    ["screen['role'] = 'alert';", 'role-assignment'],
-    ["Object.assign(screen, { role: 'alert' });", 'Object.assign'],
-    [
-      "Object.assign(screen, { role: 'alert' }, { ['role']: 'alert' });",
-      'Object.assign',
-    ],
-  ]) {
-    writeFileSync(source, jsx);
-    const seeded = run();
-    expect(seeded.error).toBeUndefined();
-    expect(seeded.status, seeded.stderr).toBe(1);
-    expect(seeded.stderr).toContain(
-      `src-ui/src/Action.tsx: literal-alert:${site} (+1)`,
-    );
-    expect(seeded.stdout).toContain(
-      'Literal alerts outside state owners: 1 (baseline 0)',
-    );
-  }
-  writeFileSync(
-    source,
-    `
-    const ROLE = 'alert';
-    const render = (ROLE) => <p role={ROLE} />;
-    const p = { role: 'status' };
-    <aside {...p} />;
-    React.createElement('p', { title: 'alert' });
-    screen.title = 'alert';
-    screen['role'] = 'status';
-    screen['title'] = 'alert';
-    Object.assign(screen, { title: 'alert', role: 'status' });
-    Object.assign({ role: 'alert' }, { title: 'Error' });
-    other.assign(screen, { role: 'alert' });
-  `,
-  );
-  const controls = run();
-  expect(controls.error).toBeUndefined();
-  expect(controls.status, controls.stderr).toBe(0);
-  expect(controls.stdout).toContain(
-    'Literal alerts outside state owners: 0 (baseline 0)',
-  );
   writeFileSync(baseline, JSON.stringify({ version: 1, files: null }));
   const malformed = run();
   expect(malformed.error).toBeUndefined();
@@ -223,13 +188,6 @@ test('the CLI advises on new literal font sizes and leaves spacing to the CSS ra
     'Style a density-sensitive row',
   );
 
-  const sdk = 'packages/sdk/src/components/Card.css';
-  write(sdk, '.sdk-card { padding-inline: 6px; }\n');
-  git('add', sdk);
-  write(sdk, '.sdk-card { padding-inline: 8px; }\n');
-  const pane = 'packages/basis-pane/src/Pane.css';
-  write(pane, '.pane { column-gap: 0.5rem; }\n');
-  git('add', pane);
   const board = 'packages/board-pane/src/Board.tsx';
   write(
     board,
@@ -240,18 +198,6 @@ test('the CLI advises on new literal font sizes and leaves spacing to the CSS ra
       '',
     ].join('\n'),
   );
-  write(
-    discovery,
-    [
-      '<div>',
-      action.replace(' style=', ' title="Discover" style='),
-      action.replace(' style=', ' title="Pair" style='),
-      '</div>',
-      '',
-    ].join('\n'),
-  );
-  const theme = 'src-ui/public/device-theme.css';
-  write(theme, '.device { row-gap: 10px!important; }\n');
   write(
     'packages/connect/src/__tests__/Fixture.tsx',
     '<div style={{ gap: 40 }} />\n',

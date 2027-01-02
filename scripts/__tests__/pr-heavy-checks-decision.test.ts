@@ -8,6 +8,7 @@ import {
   decideHeavyChecks,
   HEAD_STATUS_PERMISSION,
   HEAVY_CHECKS_OPT_IN_LABEL,
+  hasFullChecksOptIn,
   main,
 } from '../pr-heavy-checks-decision.mjs';
 
@@ -223,14 +224,50 @@ describe('heavy pull-request check decision entry point', () => {
     };
   };
 
+  test('hasFullChecksOptIn checks live labels first, then event payload labels', () => {
+    expect(hasFullChecksOptIn({ pullRequest: pullRequest(), live: null })).toBe(
+      false,
+    );
+    expect(
+      hasFullChecksOptIn({
+        pullRequest: pullRequest({ labels: [HEAVY_CHECKS_OPT_IN_LABEL] }),
+        live: null,
+      }),
+    ).toBe(true);
+    expect(
+      hasFullChecksOptIn({
+        pullRequest: pullRequest(),
+        live: pullRequest({ labels: [HEAVY_CHECKS_OPT_IN_LABEL] }),
+      }),
+    ).toBe(true);
+    expect(
+      hasFullChecksOptIn({
+        pullRequest: pullRequest({ labels: [HEAVY_CHECKS_OPT_IN_LABEL] }),
+        live: pullRequest({ labels: [] }),
+      }),
+    ).toBe(false);
+  });
+
   test('writes heavy=false with its reason for an unarmed push under when-armed', async () => {
     const result = await run(
       'when-armed',
       { action: 'synchronize', pull_request: pullRequest() },
       async () => pullRequest(),
     );
-    expect(result.output).toBe('heavy=false\n');
+    expect(result.output).toBe('heavy=false\nfull-checks=false\n');
     expect(result.logged).toContain('Heavy pull-request checks: deferred');
+  });
+
+  test('writes full-checks=true when the pull request carries the full-checks label', async () => {
+    const result = await run(
+      'when-armed',
+      {
+        action: 'synchronize',
+        pull_request: pullRequest({ labels: [HEAVY_CHECKS_OPT_IN_LABEL] }),
+      },
+      async () => pullRequest({ labels: [HEAVY_CHECKS_OPT_IN_LABEL] }),
+    );
+    expect(result.output).toBe('heavy=true\nfull-checks=true\n');
   });
 
   test('writes heavy=true for arming, and never reads the API with the switch off', async () => {
@@ -246,13 +283,13 @@ describe('heavy pull-request check decision entry point', () => {
           read,
         )
       ).output,
-    ).toBe('heavy=true\n');
+    ).toBe('heavy=true\nfull-checks=false\n');
     const off = await run(
       undefined,
       { action: 'synchronize', pull_request: pullRequest() },
       read,
     );
-    expect(off.output).toBe('heavy=true\n');
+    expect(off.output).toBe('heavy=true\nfull-checks=false\n');
     expect(read).toHaveBeenCalledTimes(1);
   });
 
@@ -287,7 +324,9 @@ describe('heavy pull-request check decision entry point', () => {
     );
     expect(verified).toHaveBeenCalledWith(expect.anything(), HEAD);
     expect(decision.heavy).toBe(false);
-    expect(readFileSync(output, 'utf8')).toBe('heavy=false\n');
+    expect(readFileSync(output, 'utf8')).toBe(
+      'heavy=false\nfull-checks=false\n',
+    );
     const pushed = await run(
       undefined,
       { action: 'synchronize', pull_request: pullRequest() },
@@ -377,7 +416,7 @@ describe('heavy pull-request check decision entry point', () => {
           '2',
         )
       ).output,
-    ).toBe('heavy=true\n');
+    ).toBe('heavy=true\nfull-checks=false\n');
     const dir = makeTempDir('heavy-decision-');
     const output = join(dir, 'output');
     writeFileSync(join(dir, 'event.json'), '{not json');
@@ -391,6 +430,8 @@ describe('heavy pull-request check decision entry point', () => {
       },
       failing,
     );
-    expect(readFileSync(output, 'utf8')).toBe('heavy=true\n');
+    expect(readFileSync(output, 'utf8')).toBe(
+      'heavy=true\nfull-checks=false\n',
+    );
   });
 });

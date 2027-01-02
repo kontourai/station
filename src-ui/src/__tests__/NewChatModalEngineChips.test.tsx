@@ -282,7 +282,9 @@ describe('NewChatModal engine chips', () => {
       );
 
       fireEvent.click(
-        screen.getByRole('button', { name: /Model: shared-model/ }),
+        screen.getByRole('button', {
+          name: 'Model: Shared model · Provider two',
+        }),
       );
 
       expect(
@@ -322,7 +324,9 @@ describe('NewChatModal engine chips', () => {
       );
 
       fireEvent.click(
-        screen.getByRole('button', { name: /Model: Shared model/ }),
+        screen.getByRole('button', {
+          name: 'Model: Shared model · Provider one',
+        }),
       );
       const reopened = within(
         await screen.findByRole('dialog', { name: pickerTitle }),
@@ -358,6 +362,8 @@ describe('NewChatModal engine chips', () => {
         ) as HTMLButtonElement,
       );
 
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(onSelect.mock.calls[0]?.[4]).toBe('shared-model');
       expect(onSelect.mock.calls[0]?.[9]).toBe('provider-two');
       expect(onSelect.mock.calls[0]?.[10]).toBe('ollama');
       expect(onSelect.mock.calls[0]?.[8]).not.toHaveProperty('effort');

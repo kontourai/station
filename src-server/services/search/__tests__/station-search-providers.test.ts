@@ -360,27 +360,40 @@ describe('Station unified-search providers', () => {
     ]);
   });
 
-  test('reports a bounded partial Task window instead of implying completeness', async () => {
-    const tasks = Array.from({ length: 12 }, (_, index) =>
-      task({ id: `task-${index}`, title: `Parser task ${index}` }),
-    );
+  test('ranks the partial Task window stably and keeps each match’s observation time', async () => {
+    const tasks = [
+      task({ id: 'first', description: 'First finding' }),
+      task({ id: 'second', description: 'Second finding' }),
+      task({ id: 'last', title: 'Parser fix', description: 'Best finding' }),
+    ];
+    let tick = 0;
     const provider = createPersonalTaskSearchProvider({
       stationId: 'station-home-a',
       source: { listAuthorizedTasks: () => tasks },
-      now,
+      now: () => new Date(Date.parse(now()) + tick++).toISOString(),
     });
 
     const page = await provider.search(
-      { version: UNIFIED_SEARCH_V1, query: 'parser', limit: 8 },
+      { version: UNIFIED_SEARCH_V1, query: 'parser', limit: 2 },
       new AbortController().signal,
     );
 
     expect(page).toMatchObject({
       state: 'partial',
       reason: 'result-window',
+      results: [
+        {
+          id: 'last',
+          snippet: 'Best finding',
+          currentness: { observedAt: '2026-09-03T00:00:00.002Z' },
+        },
+        {
+          id: 'first',
+          snippet: 'First finding',
+          currentness: { observedAt: now() },
+        },
+      ],
     });
-    if (!('results' in page)) throw new Error('expected results');
-    expect(page.results).toHaveLength(8);
   });
 
   test('does not call a source excluded by an explicit kind filter', async () => {

@@ -184,11 +184,21 @@ const taskWorkspaceAuthorityScope = vi.hoisted(() => ({
   isCurrent: (): boolean => true,
 }));
 
-// AW-4: the optional Task experiences are now derived from this
-// Station's installed plugins, so the view reads the plugin inventory too.
 const pluginsResult: {
   data: Array<{ enabled?: boolean; manifest?: { capabilities?: string[] } }>;
 } = { data: [] };
+const readPlugins = vi.fn(() => ({
+  ...pluginsResult,
+  isFetchedAfterMount: true,
+}));
+vi.mock('../workspace-panes/resolvedWorkspacePaneCatalog', () => ({
+  useResolvedWorkspacePaneCatalog: () => ({
+    projectId: 'project-alpha',
+    projectSlug: 'alpha',
+    entries: [],
+    isFetchedAfterMount: true,
+  }),
+}));
 const bindStarterWork = vi.hoisted(() => vi.fn());
 const chatHold = vi.hoisted(() => ({ held: false, reads: [] as string[] }));
 const answerAutomationStep = vi.hoisted(() => vi.fn());
@@ -369,7 +379,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useTaskOutputsQuery: () => taskOutputsResult,
   useCreateTaskOutputMutation: () => createOutputMutation,
   useDeleteTaskOutputMutation: () => deleteOutputMutation,
-  usePluginsQuery: () => pluginsResult,
+  usePluginsQuery: () => readPlugins(),
   useProjectsQuery: () => projectsResult,
 }));
 vi.mock('@kontourai/station-sdk/task-user-input-references', () => ({
@@ -793,6 +803,7 @@ describe('TaskWorkspaceView', () => {
     appendOutputFeedback.mockReset();
     vi.stubGlobal('crypto', webcrypto);
     pluginsResult.data = [];
+    readPlugins.mockClear();
     roomHistoryPages = [];
     roomDiscoveryResult = {
       data: { kind: 'unavailable' },
@@ -2091,7 +2102,11 @@ describe('TaskWorkspaceView', () => {
         state: 'available',
         sessionId: 'session-a',
         turnId: 'turn-a',
-        answer: { role: 'assistant', content: 'A', turnId: 'turn-a' },
+        answer: {
+          role: 'assistant',
+          content: '## **Review**\r\n\r\n- Details follow',
+          turnId: 'turn-a',
+        },
         support: { state: 'unassessed' },
       },
       {
@@ -2099,7 +2114,18 @@ describe('TaskWorkspaceView', () => {
         state: 'available',
         sessionId: 'session-b',
         turnId: 'turn-b',
-        answer: { role: 'assistant', content: 'B', turnId: 'turn-b' },
+        answer: {
+          role: 'assistant',
+          content: [
+            '  ~~~',
+            '  > **Changes:**  ',
+            'See the report below.',
+            '> - Quoted example',
+            '- [](empty)',
+            '  1) Update `README`',
+          ].join('\r\n'),
+          turnId: 'turn-b',
+        },
         support: { state: 'unassessed' },
       },
     ];
@@ -2109,9 +2135,14 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('dialog').querySelector('.station-dialog__subtitle')
         ?.textContent,
-    ).toBe('A');
+    ).toBe('Review');
     expect(screen.queryByText(/Session session-|turn turn-/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'B' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Changes: Update README' }),
+    );
+    expect(
+      screen.getByRole('article', { name: 'Answer: Changes: Update README' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(createAnswerSupportMutation.mutateAsync).not.toHaveBeenCalled();
   });
@@ -2513,58 +2544,40 @@ describe('TaskWorkspaceView', () => {
     expect(within(results).queryByRole('button')).toBeNull();
   });
 
-  // AW-4: the three optional experiences used to be filtered out by a
-  // hardcoded `id === 'direct'` — collapsed, but not driven by anything. An
-  // installed, ENABLED producer that declares the contract must make its
-  // experience appear.
-  test('shows an optional experience once an installed plugin declares it', () => {
+  test('capability strings cannot create Task apps or confer a publisher identity', async () => {
+    featurePreviews = [{ id: 'pane-apps', enabled: true }];
     pluginsResult.data = [
       {
         enabled: true,
-        manifest: { capabilities: ['station.task-experience.deliver'] },
+        manifest: {
+          capabilities: [
+            'station.task-experience.deliver',
+            'station.task-experience.review',
+          ],
+        },
       },
     ];
-    render(<TaskWorkspaceView taskId="task-alpha" />);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />);
 
+    await waitFor(() => expect(readPlugins).toHaveBeenCalled());
+    expect(screen.queryByRole('region', { name: 'Task apps' })).toBeNull();
     expect(
-      screen.getByRole('heading', { name: 'Task experiences' }),
-    ).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Deliver/i })).toBeTruthy();
-    // The other two still have no producer and stay behind the affordance.
-    expect(screen.queryByRole('button', { name: /^Learn/i })).toBeNull();
-  });
-
-  test('an attached, available experience opens without a not-connected callout', () => {
-    pluginsResult.data = [
-      {
-        enabled: true,
-        manifest: { capabilities: ['station.task-experience.deliver'] },
-      },
-    ];
-    render(<TaskWorkspaceView taskId="task-alpha" />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Deliver/i }));
-    expect(
-      screen.getByRole('heading', { name: 'Deliver experience' }),
-    ).toBeTruthy();
-    expect(screen.getByText('Continue delivery in Builder Kit.')).toBeTruthy();
-    expect(screen.queryByText(/isn't connected/)).toBeNull();
-    expect(screen.queryByRole('link', { name: 'Open Library' })).toBeNull();
-  });
-
-  test('a disabled producer is not a producer this page can open', () => {
-    pluginsResult.data = [
-      {
-        enabled: false,
-        manifest: { capabilities: ['station.task-experience.deliver'] },
-      },
-    ];
-    render(<TaskWorkspaceView taskId="task-alpha" />);
-
+      screen.queryByRole('button', { name: /Deliver from Builder Kit/i }),
+    ).toBeNull();
     expect(
       screen.getByRole('heading', { name: 'Task inspection' }),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Deliver/i })).toBeNull();
+    expect(screen.getByText('Local references')).toBeTruthy();
+
+    queryResult = {
+      ...queryResult,
+      error: new Error('HTTP 404'),
+    };
+    readPlugins.mockClear();
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.getByText('Task not found')).toBeTruthy();
+    expect(screen.queryByText('Local references')).toBeNull();
+    expect(readPlugins).not.toHaveBeenCalled();
   });
 
   test('shows exact Task and workspace bindings without inferring missing values', () => {
@@ -2581,8 +2594,6 @@ describe('TaskWorkspaceView', () => {
         { selector: 'dt' },
       ).nextElementSibling?.textContent;
     expect(row('Project Git top-level')).toBe('Unavailable');
-    // Missing workspace facts remain visibly unavailable; the hidden items
-    // are only the three product experiences that cannot actually open.
     expect(screen.getAllByText('Unavailable')).toHaveLength(4);
     expect(screen.getByText('/task')).toBeTruthy();
 
@@ -2663,15 +2674,18 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('link', { name: 'Find apps' }).getAttribute('href'),
     ).toBe('/apps/discover');
-    expect(screen.queryByRole('button', { name: /Deliver/i })).toBeNull();
+    expect(
+      screen.getByText('You can still inspect local files and changes.'),
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Task apps' })).toBeNull();
   });
 
-  test('hides unavailable product experiences behind one capability affordance', () => {
+  test('keeps native inspection available without reading apps when the preview is off', () => {
     render(<TaskWorkspaceView taskId="task-alpha" />);
     expect(screen.getAllByText('Inspect the workspace')).toHaveLength(2);
     expect(screen.getByText('task-alpha')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Find apps' })).toBeTruthy();
-    expect(screen.queryByText('Task experiences')).toBeNull();
+    expect(readPlugins).not.toHaveBeenCalled();
     expect(
       within(screen.getByRole('tabpanel', { name: 'Details' })).queryByText(
         /^(complete|completed|done)$/i,
@@ -2703,7 +2717,7 @@ describe('TaskWorkspaceView', () => {
     expect(
       screen.getByRole('button', { name: /attacker\.example/i }),
     ).toBeTruthy();
-    expect(screen.queryByText('From Builder Kit')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Task apps' })).toBeNull();
     expect(
       within(screen.getByRole('tabpanel', { name: 'Details' })).queryByText(
         /^(complete|completed|done)$/i,

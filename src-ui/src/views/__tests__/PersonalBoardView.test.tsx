@@ -2,37 +2,6 @@
  * @vitest-environment jsdom
  */
 
-/**
- * #2062 / #2082 — the Board host, smoke-tested.
- *
- * This view had no test at all, which mattered more once the command-palette
- * "New Board" entry started sending first-time users straight at it: on a
- * Station where nobody has made a Board, the palette is the only way in, and
- * this is where it lands.
- *
- * Three cases:
- *
- * 1. The view hands the Board through `layoutWorkspaceShape` — the real one,
- *    it is not stubbed — so the stored `config.tabs` arrive as the renderer's
- *    top-level `tabs` rather than the view reimplementing the translation.
- *    `LayoutRenderer` IS stubbed, so this proves the shape the renderer is
- *    handed and NOT that the real renderer accepts it; see the gap noted
- *    below.
- * 2. A 404 is reported as a missing Board rather than as a failure, and
- *    WITHOUT a retry affordance — retrying a Board that no longer exists
- *    cannot succeed, and the ordinary way a Board's URL stops resolving is
- *    the user promoting it into a project.
- * 3. A failure that is not a 404 keeps its retry — the discriminating half,
- *    without which a view that answered "Board not found" for every error
- *    would pass case 2.
- *
- * NOT COVERED (#2062 review L5): no test in this repo renders a Board through
- * the REAL `LayoutRenderer`. `LayoutView.test.tsx` stubs it too, so neither
- * host proves the renderer accepts its own input. What is true by
- * construction is that both hosts import the same renderer module and call
- * the same derivation; what is unproven is the renderer's behaviour on a
- * Board-shaped layout.
- */
 import { render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
@@ -49,6 +18,7 @@ const StationHttpError = vi.hoisted(
 );
 
 const boardQuery = vi.hoisted(() => ({
+  refetch: vi.fn(),
   state: {
     data: undefined as unknown,
     isLoading: false,
@@ -72,7 +42,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     <>{children}</>
   ),
   StationHttpError,
-  usePersonalLayoutQuery: () => ({ ...boardQuery.state, refetch: vi.fn() }),
+  usePersonalLayoutQuery: () => ({
+    ...boardQuery.state,
+    refetch: boardQuery.refetch,
+  }),
 }));
 
 const route = vi.hoisted(() => ({
@@ -226,26 +199,6 @@ describe('PersonalBoardView (#2062, #2082)', () => {
     ).toBeNull();
   });
 
-  test("a person's own Board with tabs still offers Build dashboard", () => {
-    boardQuery.state = {
-      data: {
-        slug: 'daily',
-        name: 'Daily brief',
-        config: {
-          tabs: [{ id: 'overview', label: 'Overview', component: 'standard' }],
-        },
-      },
-      isLoading: false,
-      error: undefined,
-    };
-
-    render(<PersonalBoardView boardSlug="daily" />);
-
-    expect(
-      screen.getByRole('button', { name: 'Build dashboard' }),
-    ).toBeTruthy();
-  });
-
   test('a 404 reads as a missing Board, with no retry to offer', () => {
     boardQuery.state = {
       data: undefined,
@@ -255,7 +208,7 @@ describe('PersonalBoardView (#2062, #2082)', () => {
 
     render(<PersonalBoardView boardSlug="gone" />);
 
-    expect(screen.getByText('Board not found')).toBeTruthy();
+    expect(screen.getByText('View not found')).toBeTruthy();
     // Named, because it is the case a user reaches by promoting their own
     // Board into a project.
     expect(screen.getByText(/moved into a project/)).toBeTruthy();
@@ -273,7 +226,28 @@ describe('PersonalBoardView (#2062, #2082)', () => {
 
     render(<PersonalBoardView boardSlug="daily" />);
 
-    expect(screen.getByText('Could not open this Board')).toBeTruthy();
+    expect(screen.getByText('Could not open this view')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
+});
+
+test('a cached private definition stays hidden until admission and remains hidden on refusal', () => {
+  const data = {
+    slug: 'mine',
+    name: 'Private plan',
+    config: { workReview: { version: 1 } },
+  };
+  boardQuery.refetch.mockClear();
+  boardQuery.state = { data, isLoading: false, error: undefined };
+  const ui = render(<PersonalBoardView boardSlug="mine" />);
+  expect(
+    screen.getByRole('status', { name: 'Checking private view' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Private plan')).toBeNull();
+  expect(boardQuery.refetch).toHaveBeenCalledTimes(1);
+  boardQuery.state.error = new StationHttpError(403);
+  ui.rerender(<PersonalBoardView boardSlug="mine" />);
+  expect(screen.getByText('Private view unavailable')).toBeTruthy();
+  expect(screen.queryByText('Private plan')).toBeNull();
+  expect(screen.queryByTestId('layout-renderer')).toBeNull();
 });
