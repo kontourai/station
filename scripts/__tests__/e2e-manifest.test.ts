@@ -219,6 +219,7 @@ describe('e2e manifest', () => {
         'tests/appearing-messages.spec.ts',
         'tests/conversation-surfaces.spec.ts',
         'tests/agents-readiness-board.spec.ts',
+        'tests/connect-reconnect-banner.spec.ts',
         'tests/paired-device-presentation.spec.ts',
         'tests/agents-copy-existing.spec.ts',
         'tests/composer-capabilities.spec.ts',

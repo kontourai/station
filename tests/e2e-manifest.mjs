@@ -607,7 +607,6 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     'tests/ssh-environments-ui.spec.ts',
     'tests/connect-retry.spec.ts',
     'tests/connect-remote-auth-recovery.spec.ts',
-    'tests/connect-reconnect-banner.spec.ts',
     'tests/plugin-update.spec.ts',
     'tests/schedule-runs.spec.ts',
     'tests/schedule.spec.ts',
@@ -681,6 +680,9 @@ export const PRODUCT_E2E_EXECUTION_PROFILE = {
     // authenticated API, because the claim under test is that the surface
     // renders the SERVER's answer rather than a fixture's.
     'tests/agents-readiness-board.spec.ts',
+    // The phone journeys save model and tool connections and change the
+    // shared Knowledge data directory, even with the transport mocked.
+    'tests/connect-reconnect-banner.spec.ts',
     // Seeds and deletes a live agent bound to a missing engine connection, and
     // opens a SECOND browser context whose credential is the runner's own
     // browser session — the one every other spec's cookie is.
