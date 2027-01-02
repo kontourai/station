@@ -253,6 +253,38 @@ test('a session grant from the "Allow for this session" menu answers the exact r
   });
 });
 
+test('an allow that cannot load the full request says where to answer it, and Deny still works', async () => {
+  const fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
+    if (init?.method === 'POST')
+      return ok(null, {
+        receipt: {
+          commandId: 'receipt-a',
+          status: 'accepted',
+          threadId: reference.threadId,
+          commandType: 'respondToRequest',
+        },
+      });
+    return String(url).endsWith('/content-binding')
+      ? new Response(JSON.stringify({ success: false, error: 'Unavailable' }), {
+          status: 503,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      : ok({ ...open, approvalContentDigest: `sha256-${'a'.repeat(64)}` });
+  });
+  vi.stubGlobal('fetch', fetch);
+  wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
+
+  expect(
+    await screen.findByText('Open the chat to load the full request.'),
+  ).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Deny' }));
+  expect(await screen.findByText(/Denied/)).toBeTruthy();
+});
+
 test('a conversation row folds the request to one line until Review unfolds its decision', async () => {
   vi.stubGlobal(
     'fetch',
