@@ -18,7 +18,7 @@ import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageFrame } from '../../components/page-frame';
 import { InvitationAccess } from '../../components/people/InvitationAccess';
 import { ROLE_NAMES } from '../../components/people/projectRoles';
-import { ErrorState, SkeletonList } from '../../components/state';
+import { ErrorState, LastingState, SkeletonList } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
 import { announceAccountChange } from '../../lib/accountChange';
@@ -646,7 +646,9 @@ export function AccountEntryView({
           }}
         >
           {initialFlow.lostSignInLink && !destination && (
-            <p role="status">Open the link you were sent again.</p>
+            <LastingState>
+              <p role="status">Open the link you were sent again.</p>
+            </LastingState>
           )}
           {invitationView && invitation && mode !== 'reset' && (
             <div className="account-entry__invitation">

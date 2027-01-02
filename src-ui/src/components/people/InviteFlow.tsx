@@ -1,6 +1,6 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { ProjectMemberRole } from '@kontourai/station-contracts/project-membership';
-import { Popover, Select } from '@kontourai/ui/react';
+import { Popover } from '@kontourai/ui/react';
 import {
   type ReactNode,
   type Ref,
@@ -15,14 +15,14 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
+import { ChoiceMenu } from '../ChoiceMenu';
 import {
   ArrowDownGlyph,
   CopyGlyph,
   InfoGlyph,
   LockGlyph,
-  WarningGlyph,
 } from '../icons/Glyph';
-import { ReadFailure } from '../state';
+import { AttachedNotice, type AttachedNoticeMessage } from '../state';
 import type { InvitationRoutes } from './InvitationRoutes';
 import { ProjectRolePicker, TaskInvitationRoles } from './ProjectRolePicker';
 import './people.css';
@@ -54,7 +54,9 @@ export function invitationLink(
 function InvitationAddress({
   invitationOrigin,
   addressAction,
+  notice,
 }: {
+  notice: AttachedNoticeMessage | null;
   invitationOrigin?: string;
   addressAction?: ReactNode;
 }) {
@@ -71,10 +73,12 @@ function InvitationAddress({
               </p>
             ))
           ) : (
-            <p>
-              Guests must be able to reach this address. Creating a link does
-              not make this Station public.
-            </p>
+            <AttachedNotice notice={notice}>
+              <p>
+                Guests must be able to reach this address. Creating a link does
+                not make this Station public.
+              </p>
+            </AttachedNotice>
           )}
         </>
       ) : (
@@ -145,98 +149,104 @@ export function InviteFlow({
   const assignable = canGrant(role);
   const canInvite = !unavailable && assignable && !removed && !needsDefault;
 
+  let notice: AttachedNoticeMessage | null = null;
+  if (routes?.failure) {
+    const { retryable, retrying, detail } = routes.failure;
+    notice = {
+      tone: retryable ? 'warning' : 'danger',
+      text: "Couldn't load routes",
+      detail,
+      action: retryable
+        ? {
+            label: 'Retry',
+            pending: retrying,
+            onClick: () => {
+              setRouteFailed(false);
+              focusAfterRetry.current = true;
+              routes.retry();
+            },
+          }
+        : undefined,
+    };
+  } else if (routeIssue) {
+    notice = {
+      tone: 'warning',
+      text: routeIssue,
+      action: unavailable
+        ? undefined
+        : {
+            label: 'Use default',
+            onClick: () => {
+              setRoute(undefined);
+              setRouteFailed(false);
+              document.getElementById(addressId)?.focus();
+            },
+          },
+    };
+  }
+
   const linkSettings = (
     <>
       {invitationOrigin && (route || routes?.origins.length) ? (
-        <label className="invite-flow__route" htmlFor={addressId}>
+        <div className="invite-flow__route">
           <span className="invite-flow__caption">
-            <span id={`${addressId}-label`}>Guest sign-in address</span>
+            <label htmlFor={addressId}>Guest sign-in address</label>
             {route && !routeIssue && (
-              <span
-                className="invite-flow__method"
-                id={`${addressId}-method`}
-                role="status"
-              >
+              <span className="invite-flow__method" id={`${addressId}-method`}>
                 <LockGlyph /> Password only
               </span>
             )}
           </span>
-          <Select
-            id={addressId}
-            aria-labelledby={`${addressId}-label`}
-            aria-describedby={[
-              `${addressId}-hint`,
-              routeIssue
+          <ChoiceMenu
+            fieldId={addressId}
+            label="Guest sign-in address"
+            describedBy={
+              notice
                 ? `${addressId}-issue`
                 : route
-                  ? `${addressId}-method`
-                  : undefined,
-            ]
-              .filter(Boolean)
-              .join(' ')}
-            invalid={!!routeIssue}
+                  ? `${addressId}-hint ${addressId}-method`
+                  : `${addressId}-hint`
+            }
             value={route ?? invitationOrigin}
             disabled={unavailable}
-            onChange={(event) => {
-              const value = event.target.value;
+            options={[
+              {
+                id: invitationOrigin,
+                label: `${new URL(invitationOrigin).host} · Default`,
+              },
+              ...(removed
+                ? [
+                    {
+                      id: route,
+                      label: loadFailed
+                        ? new URL(route).host
+                        : 'Route unavailable',
+                      unavailable: routeIssue,
+                    },
+                  ]
+                : []),
+              ...(routes?.origins ?? []).map((id) => ({
+                id,
+                label: new URL(id).host,
+              })),
+            ]}
+            onChange={(value) => {
               setRoute(value === invitationOrigin ? undefined : value);
               setRouteFailed(false);
             }}
-          >
-            <option value={invitationOrigin}>
-              {new URL(invitationOrigin).host} · Default
-            </option>
-            {removed && (
-              <option disabled value={route}>
-                {routes?.failure ? new URL(route).host : 'Route unavailable'}
-              </option>
-            )}
-            {routes?.origins.map((origin) => (
-              <option key={origin} value={origin}>
-                {new URL(origin).host}
-              </option>
-            ))}
-          </Select>
-          <small id={`${addressId}-hint`}>
-            Guests must be able to reach this address.
-          </small>
-        </label>
+          />
+          <AttachedNotice notice={notice} id={`${addressId}-issue`}>
+            <small id={`${addressId}-hint`}>
+              Guests must be able to reach this address.
+            </small>
+          </AttachedNotice>
+        </div>
       ) : (
         <InvitationAddress
           invitationOrigin={invitationOrigin}
           addressAction={addressAction}
+          notice={notice}
         />
-      )}
-      {routes?.failure && (
-        <div id={`${addressId}-issue`}>
-          <ReadFailure
-            thing="routes"
-            failure={routes.failure}
-            onRetry={() => {
-              setRouteFailed(false);
-              focusAfterRetry.current = true;
-              routes.retry();
-            }}
-          />
-        </div>
-      )}
-      {!loadFailed && routeIssue && (
-        <div className="invite-flow__issue">
-          <span role="status" id={`${addressId}-issue`}>
-            <WarningGlyph /> {routeIssue}
-          </span>
-          <Button
-            type="button"
-            disabled={unavailable}
-            onClick={() => {
-              setRoute(undefined);
-              setRouteFailed(false);
-              document.getElementById(addressId)?.focus();
-            }}
-          >
-            Use default
-          </Button>
-        </div>
       )}
       <Checkbox
         checked={restrictEmail}

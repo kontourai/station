@@ -1052,23 +1052,38 @@ function inviteViaRoutes(enabled = true) {
   return state;
 }
 
+function findAddressPicker() {
+  return screen.findByRole('button', { name: /^Guest sign-in address,/ });
+}
+
+function chooseAddress(picker: HTMLElement, hostName: string) {
+  fireEvent.click(picker);
+  fireEvent.click(screen.getByRole('menuitemradio', { name: hostName }));
+}
+
 test.each([undefined, share])(
   'a checked route changes only the invitation URL (%s)',
   async (id) => {
     const state = inviteViaRoutes();
     mount(id);
     if (id) fireEvent.click(await screen.findByText('Link settings'));
-    const picker = await screen.findByRole('combobox', {
-      name: 'Guest sign-in address',
-    });
-    expect(picker).toHaveProperty('value', host.apiBase);
+    const picker = await findAddressPicker();
+    fireEvent.click(picker);
+    const choices = screen.getAllByRole('menuitemradio');
+    expect(choices.map((item) => item.textContent)).toEqual([
+      'station.example.test · Default',
+      'lan.example',
+      'tail.example',
+    ]);
+    expect(choices.map((item) => item.getAttribute('aria-checked'))).toEqual([
+      'true',
+      'false',
+      'false',
+    ]);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'lan.example' }));
     expect(
-      [...picker.querySelectorAll('option')].map((option) => option.value),
-    ).toEqual([host.apiBase, 'https://lan.example', 'https://tail.example']);
-    fireEvent.change(picker, { target: { value: 'https://lan.example' } });
-    expect(
-      screen.getByRole('combobox', {
-        name: 'Guest sign-in address',
+      screen.getByRole('button', {
+        name: 'Guest sign-in address, lan.example',
         description: 'Guests must be able to reach this address. Password only',
       }),
     ).toBe(picker);
@@ -1085,9 +1100,10 @@ test.each([undefined, share])(
     expect(state.invites[0].role).toBe(id ? 'commenter' : 'viewer');
     if (!id) {
       fireEvent.click(screen.getByRole('button', { name: 'Invite another' }));
-      expect(
-        await screen.findByRole('combobox', { name: 'Guest sign-in address' }),
-      ).toHaveProperty('value', host.apiBase);
+      expect(await findAddressPicker()).toHaveProperty(
+        'textContent',
+        'station.example.test · Default',
+      );
     }
   },
 );
@@ -1112,11 +1128,9 @@ test.each([undefined, share])(
       state.routeStatus = 200;
       fireEvent.click(reload);
     }
-    const picker = await screen.findByRole('combobox', {
-      name: 'Guest sign-in address',
-    });
+    const picker = await findAddressPicker();
     const alternate = 'https://tail.example';
-    fireEvent.change(picker, { target: { value: alternate } });
+    chooseAddress(picker, 'tail.example');
     if (id)
       fireEvent.click(screen.getByText('tail.example', { selector: 'bdi' }));
     state.routeStatus = 503;
@@ -1126,9 +1140,9 @@ test.each([undefined, share])(
     state.routeStatus = 200;
     fireEvent.click(recover);
     await waitFor(() => expect(create).toHaveProperty('disabled', false));
-    expect(screen.getByLabelText('Guest sign-in address')).toHaveProperty(
-      'value',
-      alternate,
+    expect(await findAddressPicker()).toHaveProperty(
+      'textContent',
+      'tail.example',
     );
     expect(state.checks).toEqual([]);
     expect(state.invites).toEqual([]);
@@ -1156,10 +1170,8 @@ test.each([
 ])('a %s alternate route cannot create an invitation', async (outcome) => {
   const state = inviteViaRoutes();
   mount();
-  const picker = await screen.findByRole('combobox', {
-    name: 'Guest sign-in address',
-  });
-  fireEvent.change(picker, { target: { value: 'https://tail.example' } });
+  const picker = await findAddressPicker();
+  chooseAddress(picker, 'tail.example');
   if (outcome === 'withdrawn') state.origins = [];
   else if (outcome === 'other-host') state.environmentId = 'other';
   else state.outcome = outcome;
@@ -1183,7 +1195,7 @@ test.each([200, 401, 403, 404])(
     await waitFor(() => expect(clients[0].isFetching()).toBe(0));
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
     expect(
-      screen.queryByRole('combobox', { name: 'Guest sign-in address' }),
+      screen.queryByRole('button', { name: /^Guest sign-in address,/ }),
     ).toBeNull();
     fireEvent.click(create);
     expect(
@@ -1206,10 +1218,8 @@ test('leaving during the route handshake cancels the invite', async () => {
     String(url).endsWith('/endpoint-check') ? pending : original(url, init),
   );
   const section = mount();
-  const picker = await screen.findByRole('combobox', {
-    name: 'Guest sign-in address',
-  });
-  fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+  const picker = await findAddressPicker();
+  chooseAddress(picker, 'lan.example');
   fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
   await waitFor(() =>
     expect(
@@ -1235,15 +1245,13 @@ test('leaving during the route handshake cancels the invite', async () => {
 test('switching to a password route preserves an email restriction and requires the default address', async () => {
   const state = inviteViaRoutes();
   mount();
-  const picker = await screen.findByRole('combobox', {
-    name: 'Guest sign-in address',
-  });
+  const picker = await findAddressPicker();
   fireEvent.click(
     screen.getByRole('checkbox', { name: 'Require a verified email address' }),
   );
   const email = screen.getByRole('textbox', { name: 'Email address' });
   fireEvent.change(email, { target: { value: 'guest@example.test' } });
-  fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+  chooseAddress(picker, 'lan.example');
   expect(
     screen.getByText('Verified email needs the default address.'),
   ).toBeTruthy();
@@ -1251,7 +1259,10 @@ test('switching to a password route preserves an email restriction and requires 
   expect(create).toHaveProperty('disabled', true);
   expect(state.invites).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Use default' }));
-  expect(picker).toHaveProperty('value', host.apiBase);
+  expect(picker).toHaveProperty(
+    'textContent',
+    'station.example.test · Default',
+  );
   expect(document.activeElement).toBe(picker);
   expect(email).toHaveProperty('value', 'guest@example.test');
   expect(state.invites).toEqual([]);
@@ -1277,10 +1288,8 @@ test('Dynamic HTTPS routes off keeps the configured invitation address and makes
 test('turning off Dynamic HTTPS routes clears a selected address without losing the role', async () => {
   const state = inviteViaRoutes();
   mount();
-  const picker = await screen.findByRole('combobox', {
-    name: 'Guest sign-in address',
-  });
-  fireEvent.change(picker, { target: { value: 'https://lan.example' } });
+  const picker = await findAddressPicker();
+  chooseAddress(picker, 'lan.example');
   fireEvent.change(screen.getByLabelText('Project role'), {
     target: { value: 'commenter' },
   });
