@@ -572,7 +572,7 @@ test('a retired-preview setting shows only where the host lists its preview as g
   expect(served).not.toContain('memberPasskeys');
   // Ordinary settings never depend on the catalog.
   expect(served).toContain('terminalShell');
-  expect(servedStationSettingKeys('agent-runs', undefined)).toContain(
-    'defaultMaxTurns',
-  );
+  const withoutCatalog = servedStationSettingKeys('agent-runs', undefined);
+  expect(withoutCatalog).toContain('keepAwakeWhileAgentsWork');
+  expect(withoutCatalog).not.toContain('isolatedGitHubRepairs');
 });
