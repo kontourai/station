@@ -8,7 +8,8 @@
  * on stdin (`preview-on`, `preview-off`, `devices`, `revoke <device id>`,
  * which revokes as the operator does from the Devices list,
  * `request-pairing`, which opens one pending device pairing request as a
- * phone asking to connect does, and `requests`, which lists every request
+ * phone asking to connect does, `request-login-pairing`, which includes a
+ * Tailnet requester, and `requests`, which lists every request
  * with its status), answering each with one JSON line. It stops when stdin closes.
  */
 import { createInterface } from 'node:readline';
@@ -64,7 +65,7 @@ lines.on('line', async (line) => {
               login: 'collaborator@example.test',
             },
           }
-        : {}),
+        : { source: 'same-origin' as const }),
     });
     say({
       event: 'pairing-requested',
