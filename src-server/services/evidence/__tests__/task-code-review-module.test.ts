@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readdir, readFile, realpath, writeFile } from 'node:fs/promises';
+import { readFile, realpath, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -112,7 +112,11 @@ describe('Task code review producer and consumer', () => {
     const replacement = await realpath(
       makeTempDir('station-replacement-review-'),
     );
-    f.execute.mockImplementationOnce(async () => {
+    const worktrees = () => f.git('worktree', 'list', '--porcelain');
+    const before = await worktrees();
+    let reviewRoot = '';
+    f.execute.mockImplementationOnce(async ({ workspace }) => {
+      reviewRoot = await realpath(workspace.root);
       f.replaceWorkspace(replacement);
       return {
         kind: 'completed',
@@ -123,11 +127,9 @@ describe('Task code review producer and consumer', () => {
     await expect(f.module.run(f.scope, f.request)).rejects.toThrow();
     expect(f.execute).toHaveBeenCalledTimes(1);
     expect(existsSync(join(replacement, '.station'))).toBe(false);
-    expect(
-      (await readdir(join(f.root, 'review-workspaces'))).filter((name) =>
-        name.startsWith('review-'),
-      ),
-    ).toEqual([]);
+    expect(reviewRoot).toBeTruthy();
+    expect(existsSync(reviewRoot)).toBe(false);
+    expect(await worktrees()).toBe(before);
   });
 
   it('rechecks Task authority at the actual receipt publication seam', async () => {
