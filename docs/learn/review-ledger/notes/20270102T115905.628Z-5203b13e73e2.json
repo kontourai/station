@@ -1,0 +1,7 @@
+{
+  "revision": "0c6df906161ec294857d3f21b94c7c831a6c3d1b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"useStationPeopleQuery no longer keeps an earlier people list while another loads, with or without a request scope. The reference does not promise that the list is kept, and the query's scope, cache key and refusal handling described here are unchanged.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/stationPeople.ts"]}
+  ]
+}
