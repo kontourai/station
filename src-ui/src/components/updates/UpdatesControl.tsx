@@ -89,8 +89,9 @@ export function UpdatesControl({
       setOpen(true);
     }
   }, [request.sequence]);
+  // Keep the label with the download ring when the app only has an offer.
   const status =
-    desktop.status ??
+    (desktop.offerOnly && progress ? null : desktop.status) ??
     (progress
       ? `Server downloading ${progress.text}`
       : notices.some((notice) => notice.updateAvailable)

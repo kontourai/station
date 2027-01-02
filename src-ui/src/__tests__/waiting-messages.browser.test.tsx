@@ -72,7 +72,11 @@ const drawn = (page: Page, selector: string) =>
       const frame = getComputedStyle(element, '::before');
       const width = Math.max(box.width, Number.parseFloat(frame.width) || 0);
       const middle = box.left + box.width / 2;
-      return { left: middle - width / 2, right: middle + width / 2 };
+      return {
+        left: middle - width / 2,
+        right: middle + width / 2,
+        targetSize: Math.min(box.width, box.height),
+      };
     }),
   );
 
@@ -91,6 +95,9 @@ test.each([
       expect(steers).toHaveLength(2);
       for (const [index, menu] of menus.entries())
         expect(menu.right).toBeLessThanOrEqual(steers[index]!.left);
+      if (touch)
+        for (const button of [...menus, ...steers])
+          expect(button.targetSize).toBeGreaterThanOrEqual(44);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

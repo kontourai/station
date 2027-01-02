@@ -1043,7 +1043,9 @@ test.describe('Ambient chat dock host at 390x844', () => {
     await expect(
       slot
         .getByRole('tabpanel')
-        .getByText('No agent work yet', { exact: true }),
+        .getByText('Open a chat to see the work it set running.', {
+          exact: true,
+        }),
     ).toBeVisible();
     await expect(
       slot.getByRole('button', { name: 'Back to Chat', exact: true }),
@@ -1077,7 +1079,9 @@ test.describe('Ambient chat dock host at 390x844', () => {
     await expect(
       slot
         .getByRole('tabpanel')
-        .getByText('No agent work yet', { exact: true }),
+        .getByText('Open a chat to see the work it set running.', {
+          exact: true,
+        }),
     ).toHaveCount(0);
     await expect(
       slot.getByRole('button', { name: 'Back to Chat', exact: true }),

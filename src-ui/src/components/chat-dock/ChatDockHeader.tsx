@@ -50,7 +50,8 @@ export interface ChatDockHeaderChatControls {
   /** What the pane holds, for `dockChromeActions`. A chat when absent. */
   showing?: Exclude<DockChromeShowing, 'inbox'>;
   /** Opens the chat's Details; absent while there is no chat to describe. */
-  onOpenDetails?: () => void;
+  onOpenDetails?: (trigger: HTMLButtonElement) => void;
+  detailsGearRef?: React.RefObject<HTMLButtonElement | null>;
 }
 
 /**
@@ -400,9 +401,10 @@ export function ChatDockHeader({
         <button
           type="button"
           className="chat-dock__icon-btn chat-dock__settings-btn"
+          ref={chatControls.detailsGearRef}
           aria-label="Open chat details"
           title="Details"
-          onClick={chatControls.onOpenDetails}
+          onClick={(event) => chatControls.onOpenDetails?.(event.currentTarget)}
         >
           <SettingsGlyph />
         </button>

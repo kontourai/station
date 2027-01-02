@@ -29,9 +29,8 @@ export function chatDockInboxSizeStyle(
  * panel will take, so the conversation beside it does not move when it
  * arrives. Empty: the panel brings its own surface and entrance.
  *
- * Its rule is the panel's own (`ChatDockInboxPanel.css`), which reaches the
- * dock with the inbox rows it already loads. Importing the sheet here split
- * it into a chunk of its own: one more request on a cold Home.
+ * Both boxes use the workspace rules in index.css, available before the
+ * Inbox rows or panel load.
  */
 export function ChatDockInboxSlot({ maxWidth }: { maxWidth?: number }) {
   const { chatInboxWidth } = useDeviceSettings();

@@ -12,7 +12,8 @@ import {
 // Use the real docked pane and phone sheet. Only the authorized session read
 // and the shell destination are fixtures. Every mouse, touch and key press
 // below goes to a real control.
-const fixture = `
+const fixture = (workspace: boolean) => `
+import { ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW } from '@/app-shell/chat-workspace-preview';
 import { peerRecordSummary } from '@/__tests__/fixtures/peer-delegation-record';
 import { projectDelegateChildWork } from '@kontourai/station-contracts/child-work';
 import { ConnectionsProvider } from '@kontourai/station-connect';
@@ -50,7 +51,7 @@ const native=(index, name)=>({
 const children=threadId=>({
   observability:'reported',observedAt:startedAt,
   running:titles.flatMap((name,index)=>!delegates.includes(index)&&parent(index)===threadId?[native(index,name)]:[]),
-  settled:threadId===rootId ? [1,2,3,4,5].map(i=>({
+  settled:threadId===rootId ? [5,3,4,2,1].map(i=>({
     ...native(20+i,i===1 ? undefined : 'Storage check '+i),
     endedAt:new Date(Date.now()-(i-1)*180000-1000).toISOString(),
     ...(i===2 ? {model:{id:'Custom model with a long name for offline map analysis',source:'child-thread'}} : {}),
@@ -96,6 +97,9 @@ function Shell(){
    setRemote(true);
    setOpen(true);
  };
+ const [inspect,setInspect]=useState(false);
+ window.showInspector=()=>setInspect(true);
+ if(inspect)return <div style={{maxWidth:476}}><AgentsWorkspacePane runningFor={rootId}/></div>;
  const phone=window.innerWidth<600;
  return <div key={remote?"remote":"local"} style={{display:'flex',height:'100dvh',background:'var(--k-bg)'}}>
    <main style={{flex:1,padding:16}}><strong>{title}</strong> <button type="button" onClick={()=>setOpen(true)}>Agents</button></main>
@@ -105,17 +109,24 @@ function Shell(){
 }
 createRoot(document.getElementById('root')).render(<QueryClientProvider client={client}>
  <ConnectionsProvider defaultUrl={location.origin}><NavigationProvider><ToastProvider>
+  <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled:${workspace}}}>
   <DialogHistoryHostBoundary><ModelNameContext.Provider value={id=>id==='claude-sonnet-5-5'?'Claude Sonnet 5.5':id==='gemini-3-pro'?'Gemini 3 Pro':id==='gpt-5.4'?'GPT 5.4':id}><Shell/></ModelNameContext.Provider></DialogHistoryHostBoundary>
+  </ChatWorkspacePreviewContext.Provider>
  </ToastProvider></NavigationProvider></ConnectionsProvider>
 </QueryClientProvider>);
 `;
 
-test.each([320, 390, 1440])(
-  'Agents fits at %i px with the full family and operable controls',
-  async (width) => {
+test.each(
+  [320, 390, 1440].flatMap((width) =>
+    [false, true].map((workspace) => ({ width, workspace })),
+  ),
+)(
+  'Agents fits at $width px with Chat workspace $workspace and operable controls',
+  async ({ width, workspace }) => {
+    const prefix = workspace ? 'workspace-' : '';
     const mobile = width < 600;
     const { browser, page, errors } = await scrollBrowserFixture(
-      fixture,
+      fixture(workspace),
       [
         fixtureRequestScope,
         {
@@ -215,6 +226,14 @@ test.each([320, 390, 1440])(
       });
       await active.waitFor();
       expect(await finished.count()).toBe(1);
+      const resultTitles = panel
+        .getByRole('list', { name: 'Finished agents in this chat' })
+        .locator('.agent-line__heading strong');
+      expect(await resultTitles.allTextContents()).toEqual([
+        'general-purpose',
+        'Storage check 2',
+        'Storage check 3',
+      ]);
       if (mobile) {
         expect((await active.boundingBox())!.height).toBeGreaterThanOrEqual(44);
         await active.tap();
@@ -647,14 +666,14 @@ test.each([320, 390, 1440])(
           mkdirSync(out, { recursive: true });
           await captureSettledScreenshot(
             page,
-            resolve(out, `panel-${width}-${theme}.png`),
+            resolve(out, `${prefix}panel-${width}-${theme}.png`),
           );
           await panel
             .getByText('Storage check 3', { exact: true })
             .scrollIntoViewIfNeeded();
           await captureSettledScreenshot(
             page,
-            resolve(out, `results-${width}-${theme}.png`),
+            resolve(out, `${prefix}results-${width}-${theme}.png`),
           );
           await target.scrollIntoViewIfNeeded();
         }
@@ -678,6 +697,13 @@ test.each([320, 390, 1440])(
       if (mobile) await more.tap();
       else await more.press('Enter');
       await panel.getByText('Storage check 5', { exact: true }).waitFor();
+      expect(await resultTitles.allTextContents()).toEqual([
+        'general-purpose',
+        'Storage check 2',
+        'Storage check 3',
+        'Storage check 4',
+        'Storage check 5',
+      ]);
       if (mobile) await retry.tap();
       else await retry.press('Enter');
       expect(
@@ -748,7 +774,7 @@ test.each([320, 390, 1440])(
           }, theme);
           await captureSettledScreenshot(
             page,
-            resolve(out, `remote-${width}-${theme}.png`),
+            resolve(out, `${prefix}remote-${width}-${theme}.png`),
           );
         }
       if (mobile) await peer.tap();
@@ -760,6 +786,73 @@ test.each([320, 390, 1440])(
       expect(
         await page.evaluate(() => Reflect.get(window, 'focusedChats')),
       ).toEqual([]);
+      await page.evaluate(() => {
+        Reflect.deleteProperty(window, 'opened');
+        Reflect.get(window, 'showInspector')();
+      });
+      const inspector = page.getByRole('list', {
+        name: 'Running background tasks',
+      });
+      await inspector
+        .getByText('Studio Mac', { exact: true })
+        .waitFor({ timeout: 3000 });
+      expect(
+        await inspector
+          .getByText('Can’t stop here', { exact: true })
+          .isVisible(),
+      ).toBe(true);
+      const clocks = await inspector
+        .locator('.agent-line__elapsed')
+        .evaluateAll((times) =>
+          times.map((time) => time.getBoundingClientRect().right),
+        );
+      expect(clocks.length).toBeGreaterThanOrEqual(2);
+      expect(Math.max(...clocks) - Math.min(...clocks)).toBeLessThan(1);
+      expect(
+        await inspector.evaluate(
+          (list) => list.scrollWidth <= list.clientWidth,
+        ),
+      ).toBe(true);
+      const stop = inspector.getByRole('button', {
+        name: 'Stop Save map tiles',
+      });
+      expect((await stop.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+      if (mobile) await stop.tap({ trial: true });
+      else await stop.click({ trial: true });
+      expect(
+        await inspector
+          .getByRole('button', { name: 'Open chat', exact: true })
+          .count(),
+      ).toBe(0);
+      const save = inspector.getByRole('button', {
+        name: /^Open .*Save map tiles/,
+      });
+      expect(
+        await save.evaluate(
+          (button) =>
+            button.closest('li')?.clientHeight === button.clientHeight,
+        ),
+      ).toBe(true);
+      expect(
+        await save
+          .locator('.agent-line__timing .live-status-glyph')
+          .isVisible(),
+      ).toBe(mobile);
+      if (out) {
+        await inspector.screenshot({
+          path: resolve(out, `${prefix}inspector-${width}-light.png`),
+          animations: 'disabled',
+        });
+      }
+      const openWork = inspector.getByRole('button', {
+        name: /^Open .*Review trail conditions/,
+      });
+      if (mobile) await openWork.tap();
+      else await openWork.press('Enter');
+      expect(await page.evaluate(() => Reflect.get(window, 'opened'))).toEqual({
+        id: 'chat',
+        intent: { session: 'peer-delegation:1' },
+      });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

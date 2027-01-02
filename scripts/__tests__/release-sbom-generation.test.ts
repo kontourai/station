@@ -459,7 +459,7 @@ describe('release SBOM generation', () => {
         'pkg:npm/libxmljs2@0.37.0',
         'pkg:npm/node-pty@1.2.0-beta.18',
         'pkg:npm/protobufjs@7.6.6',
-        'pkg:npm/ssh2@1.17.0',
+        'pkg:npm/ssh2@2.0.0',
       ],
     });
   });
@@ -797,7 +797,7 @@ describe('release SBOM generation', () => {
     'pkg:npm/libxmljs2@0.37.0',
     'pkg:npm/node-pty@1.1.0',
     'pkg:npm/protobufjs@7.6.5',
-    'pkg:npm/ssh2@1.17.0',
+    'pkg:npm/ssh2@2.0.0',
   ];
 
   it.each(requiredContainerLifecyclePurls)(

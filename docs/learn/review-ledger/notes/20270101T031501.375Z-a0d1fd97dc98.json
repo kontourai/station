@@ -1,0 +1,7 @@
+{
+  "revision": "3dfff38f6700eb9feb261d27ef8ae7c7abe0b2b9",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Traced the managed All Tasks journey through copying the weekly starter, inactive save, reload at phone width, editing just the day and restoring the previous draft. The test checks job and grant records independently of the preview. These steps need no conversation.","inputs":["docs/user/getting-started.md","tests/work-follow-up.spec.ts"]}
+  ]
+}

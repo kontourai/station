@@ -300,7 +300,7 @@ function AgentsPane({
         agent={agent}
         delegateModel={delegateModel(session)}
         branch={conversation?.observedWorkspace?.branch}
-        compact={!runningFor}
+        surface={runningFor ? 'inspector' : 'agents'}
         outcome={result}
         footer={
           !runningFor &&
@@ -308,7 +308,6 @@ function AgentsPane({
           session?.status === 'closed' && <DelegateBranches session={session} />
         }
         showProvenance={false}
-        inChatPanel={!!runningFor}
         onOpenSession={(threadId) => showSurface('chat', { session: threadId })}
         onOpenChild={open}
       />
@@ -325,32 +324,37 @@ function AgentsPane({
       (entry) => entry.source === 'tool-event' && !spawned.has(entry.id),
     );
     const live = view.running.filter((row) => row.item.status === 'running');
-    return jobs.length || live.length ? (
-      <ul
-        className="background-tasks-sheet__list"
-        aria-label="Running background tasks"
-      >
-        {jobs.map((entry) => (
-          <TickingTaskRow
-            key={entry.id}
-            entry={entry}
-            station={station}
-            outcomeChip={entry.state}
-            onOpenTranscript={(threadId) =>
-              showSurface('chat', { session: threadId })
-            }
-          />
-        ))}
-        {live.map(renderRow)}
-      </ul>
-    ) : null;
+    const empty = !jobs.length && !live.length;
+    return (
+      <div className="agent-rows" ref={ref} data-layout={layout} hidden={empty}>
+        {!empty && (
+          <ul
+            className="background-tasks-sheet__list"
+            aria-label="Running background tasks"
+          >
+            {jobs.map((entry) => (
+              <TickingTaskRow
+                key={entry.id}
+                entry={entry}
+                station={station}
+                outcomeChip={entry.state}
+                onOpenTranscript={(threadId) =>
+                  showSurface('chat', { session: threadId })
+                }
+              />
+            ))}
+            {live.map(renderRow)}
+          </ul>
+        )}
+      </div>
+    );
   }
   const nothing = !view.running.length && !view.finished.length;
   const pending = !!chatKey && sessionsQuery.data === undefined;
   const showHeading = view.running.length + view.finished.length > 1;
   const older = Math.max(0, view.finished.length - 3);
   return (
-    <div className="agents-pane" ref={ref} data-layout={layout}>
+    <div className="agents-pane agent-rows" ref={ref} data-layout={layout}>
       {nothing && pending && !sessionsQuery.isError && (
         <SkeletonBlock count={3} label="Loading agent work" />
       )}

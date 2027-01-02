@@ -1,0 +1,17 @@
+{
+  "revision": "2ba4173f576b083901f58bc580fdee1fcc60c982",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced EventStore reopen through ownership recovery and cancellation replay. Both confirmed and reserved parent lookups remain in the same transaction. Explicit requests still validate the turn and fence the caller. Skipping empty walks leaves delegation authority, interruption scope and pending stop delivery unchanged.","inputs":["src-server/services/orchestration/cancellation-fence.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced EventStore reopen through ownership recovery and cancellation replay. Both confirmed and reserved parent lookups remain in the same transaction. Explicit requests still validate the turn and fence the caller. Skipping empty walks leaves delegation authority, interruption scope and pending stop delivery unchanged.","inputs":["src-server/services/orchestration/cancellation-fence.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced EventStore reopen through ownership recovery and cancellation replay. Both confirmed and reserved parent lookups remain in the same transaction. Explicit requests still validate the turn and fence the caller. Skipping empty walks leaves delegation authority, interruption scope and pending stop delivery unchanged.","inputs":["src-server/services/orchestration/cancellation-fence.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed reopen coverage for a request without children, a reserved child and malformed terminal rollback. The cases exercise existing stop and admission rules without changing who can interrupt a delegated task or how ownership is represented.","inputs":["src-server/services/orchestration/__tests__/cancellation-fence.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed reopen coverage for a request without children, a reserved child and malformed terminal rollback. The cases exercise existing stop and admission rules without changing who can interrupt a delegated task or how ownership is represented.","inputs":["src-server/services/orchestration/__tests__/cancellation-fence.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed reopen coverage for a request without children, a reserved child and malformed terminal rollback. The cases exercise existing stop and admission rules without changing who can interrupt a delegated task or how ownership is represented.","inputs":["src-server/services/orchestration/__tests__/cancellation-fence.test.ts"]}
+  ]
+}

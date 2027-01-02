@@ -29,6 +29,12 @@ function treeHasher() {
   return { entryFrame, finish: () => `sha256:${hash.digest('hex')}` };
 }
 
+export function manifestOnlyPluginDigest(bytes: Buffer): string {
+  const hash = treeHasher();
+  hash.entryFrame('F', 'plugin.json', bytes);
+  return hash.finish();
+}
+
 function* treeEntries(
   dir: string,
   parent = '',

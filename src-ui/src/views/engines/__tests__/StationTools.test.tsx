@@ -157,6 +157,52 @@ test('Git is missing: one press installs it, Stop ends it, and then the row is q
   expect(buttons('Git')).toEqual([]);
 });
 
+test('a replacement Git installer needs its own confirmation after a poll', async () => {
+  const { installation } = host({ git: false });
+  const start = () => {
+    expect(
+      installation.becomes({ kind: 'start', tool: { id: 'git', name: 'Git' } }),
+    ).toBe(true);
+    installation.begin();
+    expect(installation.becomes({ kind: 'unclear' })).toBe(true);
+  };
+  const ask = () => {
+    fireEvent.click(row('Git').getByRole('button', { name: 'It has ended' }));
+    return within(screen.getByRole('dialog'));
+  };
+  start();
+  mount();
+  // The row reads the installation once the tools section has loaded.
+  await tick();
+  await tick();
+  ask();
+  const reads = installation.requested('GET').length;
+  await tick(1_200);
+  expect(installation.requested('GET').length).toBeGreaterThan(reads);
+  expect(screen.getByRole('dialog')).toBeTruthy();
+
+  // Another device clears the first installer and starts a second one.
+  expect(installation.becomes({ kind: 'clear' })).toBe(true);
+  start();
+  const replacement = installation.record.number;
+  await tick(1_200);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(installation.requested('POST', '/clear')).toEqual([]);
+
+  fireEvent.click(ask().getByRole('button', { name: 'Cancel' }));
+  await tick();
+  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(installation.requested('POST', '/clear')).toEqual([]);
+  expect(installation.record.unclear).toBe(true);
+
+  fireEvent.click(ask().getByRole('button', { name: 'It has ended' }));
+  await tick();
+  expect(installation.requested('POST', '/clear')).toMatchObject([
+    { body: { number: replacement } },
+  ]);
+  expect(installation.record.result?.cleared).toBe(true);
+});
+
 test('GitHub isn’t set up: one press fetches the tool, and the sign-in follows', async () => {
   const state = host({ tool: {} });
   mount();

@@ -449,15 +449,6 @@ export function planEventContentSpill<T extends object>(
       original ?? (unescapeRuntimeEventContent(candidate.value) as Json),
     );
     setChild(candidate.parent, candidate.key, ref);
-    for (const [digest, entry] of spills) {
-      for (const path of entry.paths)
-        if (
-          path.startsWith(`${candidate.path}.`) ||
-          path.startsWith(`${candidate.path}[`)
-        )
-          entry.paths.delete(path);
-      if (entry.paths.size === 0) spills.delete(digest);
-    }
     const entry = spills.get(planned.digest) ?? { planned, paths: new Set() };
     entry.paths.add(candidate.path);
     spills.set(planned.digest, entry);
@@ -535,6 +526,17 @@ export function planEventContentSpill<T extends object>(
       );
     for (const { candidate, original } of remaining) {
       if (total <= target) break;
+      // Roots are disjoint, walkRoot stops at a structural spill, and
+      // strings are leaves. Only this pass can replace earlier references.
+      for (const [digest, entry] of spills) {
+        for (const path of entry.paths)
+          if (
+            path.startsWith(`${candidate.path}.`) ||
+            path.startsWith(`${candidate.path}[`)
+          )
+            entry.paths.delete(path);
+        if (entry.paths.size === 0) spills.delete(digest);
+      }
       total -= spill(candidate, original!.parent[original!.key]!);
     }
   }

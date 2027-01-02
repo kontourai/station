@@ -1011,6 +1011,31 @@ on All Tasks opens your saved reminders and linked work. Choose a Project
 first to use its saved grouping. Choose **Open room** for a Task’s
 conversation or **Plan** for the goal and decisions.
 
+With **Work map** on, choose **Review blocked Tasks…** from an answer’s
+actions in Project chat or from All Tasks. Choose one or two Projects.
+Station checks the first 50 Tasks in each and marks incomplete results.
+Open a Task to check the recorded blocker in its conversation.
+
+On a standard Station, **What can I unblock?** starts with the most chats
+waiting. Expand **Suggested by** to see the package and revision. Change
+**Ranking** to **Oldest wait first** or **No ranking** to make your own
+choice. A saved view keeps its own ranking. If the
+[optional package](https://github.com/kontourai/station/blob/main/docs/guides/distribution-profiles.md#offer-a-review-order)
+is missing, you can still inspect the Tasks and choose a ranking.
+
+**Ranking** proposes a Task in each Project using the recorded wait time
+or the number of readable chats waiting on a linked change. Tasks without
+enough evidence stay separate in the grouped view. **Presentation** switches
+between groups and a compact list using the same result. Neither choice
+starts a model turn, assigns work or grants access. Choose **Refresh** to
+read current work again.
+
+You can close the answer without saving. **Save as my view** keeps the
+Project references and display choices under your account. Each visit checks
+access and reads the work again. To keep another arrangement, change the
+settings and choose **Save a private copy**. A separate installed app opens
+on its own. If it disappears, you can still inspect the Tasks in your view.
+
 Choose **Graph** to trace the selected item. Follow a parent or subtask to
 refocus the graph, open a linked conversation, or select a PR to review it
 when the review pane is available. Tracker and knowledge links find related
@@ -1200,6 +1225,54 @@ phone, **Edit and resend** is in the message's sheet and **Regenerate** is a row
 of the answer's sheet. For the message that started a chat, both start a new
 chat with the same Agent and Project. When earlier messages have no completed
 answer to fork from, neither is offered; **New chat from this message** remains.
+
+### Draft a private review
+
+On a personal Station, turn on **Work map** in **Settings → Advanced →
+Feature previews**. Open **All Tasks → More review actions (⋯) → Draft review…** to
+start without a chat or model. Choose **Check suggestion** to see whether
+your Station offers a ranking. Inspect the question, author and version.
+**Copy ranking** changes only the order. You can choose a ranking yourself
+even when the package is missing. Set **When** to **Weekly** separately if
+you want to record a weekly preference.
+
+Or open the actions on your own sent chat message and choose **Draft review…**.
+Try “Put customer-impacting blockers first, leave out internal tooling and
+show it to me every Monday.” Check the three proposed choices. Station matches
+a few phrases locally and ignores other wording. Sending the original chat
+message is a normal model turn. Opening the draft adds no turn.
+Customer impact and internal tooling need a source. Unknowns stay visible.
+
+For a weekly digest, try “A weekly digest with a check of the evidence.”
+Review **Weekly** and **Evidence review Skill**. Keep source notes in chat.
+The draft stores the two choices. It cannot summarize notes, approve
+publication or schedule a reminder. Use [Automations](automations.md)
+separately for a reminder.
+
+1. Change any choice. To revise just one later, try “Use the evidence reviewer”
+   or “Show a grouped list” from another message.
+2. Choose **Review changes**. Switch **Example** to check missing access or
+   an empty Project. The examples use sample data. **Back** lets you correct
+   the choices. **Cancel** lets you discard them.
+3. **Save inactive** keeps one private draft on this Station. It grants
+   nothing, installs no Skills and schedules no work. Turning off Work map
+   hides the draft and keeps it for when you return.
+4. Reopen from **All Tasks → More review actions (⋯)**.
+   **Restore previous draft** previews the last
+   saved choices. Review and save to finish. After an interrupted save, retry
+   the same choices. If another device saved first, choose **Compare latest**
+   and check the differences.
+
+Choose **Preview draft → Ranking and view** to copy a sentence with just the
+ranking and destination. This works with oldest block or most waiting chats
+first. Nothing is sent automatically. On their own Station the recipient can
+use the sentence in chat or open **Draft review…** under **More review actions** and
+select those choices directly. The sentence carries no package, Project,
+agent, tool, filter, schedule or list presentation.
+
+With a saved ranking, choose **Preview draft → Try on live Tasks…** and
+select a Project. This uses only the ranking and list presentation. The
+draft stays inactive. You can return to it with **Back to draft**.
 
 ### Use the Chat workspace preview
 
@@ -1637,8 +1710,9 @@ on, a pin is yours on all your devices; pins from this browser move over by
 themselves. Pins of third-party sessions and of work on another Station stay on
 this device. Pinning a snoozed row wakes it.
 
-On mobile, hold a row or choose **Select conversations** from **Actions for
-Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
+On mobile, hold a row to select just that chat, even if others were selected.
+Tap other rows to add or remove them. You can also start with **Select
+conversations** in **Actions for Chats**. The bottom tray offers **Snooze**, **Mark done**, and **Pin** or
 **Unpin** for the selection when the Inbox row actions preview is on. **More**
 holds the rest: **Delete…** for the selected chats and, with one row selected,
 **Details** and, with the preview on, copying its ID. Use **Filter chats**

@@ -15,7 +15,10 @@ import { activeChatsStore } from '../../contexts/active-chats-store';
 import { navigationStore } from '../../contexts/NavigationContext';
 import { stripAnsi, toastStore } from '../../contexts/ToastContext';
 import { deriveSessionTitle } from '../../utils/derive-session-title';
-import { isChatSnoozed } from '../../utils/snoozed-chats';
+import {
+  isChatSnoozed,
+  subscribeSnoozedChats,
+} from '../../utils/snoozed-chats';
 import { isChatInForeground, subscribeForegroundChat } from './chatForeground';
 import { isReplayThread } from './replay/replay-registry';
 
@@ -255,16 +258,15 @@ function isOwnStop(key: string, turnId: string, chatKey?: string): boolean {
 }
 
 /** The chats a notice still speaks for, by the thread that ended. */
-const unread = new Map<string, { chatKey: string; threadId: string }>();
-let stopWatching: (() => void) | undefined;
-
-function onScreen({
-  chatKey,
-  threadId,
-}: {
+type UnreadChat = {
   chatKey: string;
   threadId: string;
-}) {
+  snoozeIds?: readonly (string | undefined)[];
+};
+const unread = new Map<string, UnreadChat>();
+let stopWatching: (() => void) | undefined;
+
+function onScreen({ chatKey, threadId }: UnreadChat) {
   return isChatInForeground({
     chatKey,
     threadId,
@@ -272,11 +274,13 @@ function onScreen({
   });
 }
 
-/** A chat the person has opened, or come back to, leaves the notice about it. */
+/** Opening a chat clears any notice. Snoozing it clears only host answers. */
 function dismissRead(): void {
   toastStore.settleTurns((threadId) => {
     const chat = unread.get(threadId);
-    if (!chat || !onScreen(chat)) return false;
+    if (!chat) return false;
+    const snoozed = chat.snoozeIds && isChatSnoozed(chat.snoozeIds);
+    if (!snoozed && !onScreen(chat)) return false;
     unread.delete(threadId);
     return true;
   });
@@ -286,13 +290,15 @@ function dismissRead(): void {
   stopWatching = undefined;
 }
 
-function dismissOnceRead(chat: { chatKey: string; threadId: string }): void {
+function dismissOnceRead(chat: UnreadChat): void {
   unread.set(chat.threadId, chat);
   if (stopWatching) return;
   const stopChats = subscribeForegroundChat(dismissRead);
+  const stopSnoozes = subscribeSnoozedChats(dismissRead);
   globalThis.document?.addEventListener('visibilitychange', dismissRead);
   stopWatching = () => {
     stopChats();
+    stopSnoozes();
     globalThis.document?.removeEventListener('visibilitychange', dismissRead);
   };
 }
@@ -313,12 +319,11 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
   if (onScreen({ chatKey, threadId: terminal.threadId })) return;
   const answered = outcome === 'finished' || outcome === 'replied';
   // Snoozed on the host: the answer waits in the chat list and the Inbox.
-  if (
-    answered &&
-    (!station || station.binding.affinity.kind === 'host') &&
-    isChatSnoozed([chat?.conversationId, terminal.threadId])
-  )
-    return;
+  const snoozeIds =
+    answered && (!station || station.binding.affinity.kind === 'host')
+      ? [chat?.conversationId, terminal.threadId]
+      : undefined;
+  if (snoozeIds && isChatSnoozed(snoozeIds)) return;
   const who = agentLabel(chat, terminal.provider);
   const navigateTo = chat?.conversationId ?? chatKey;
   const open = () => {
@@ -362,7 +367,7 @@ function show(terminal: TurnTerminal & { turnId: string }): void {
     failed: !answered,
     onNavigate: open,
   });
-  dismissOnceRead({ chatKey, threadId: terminal.threadId });
+  dismissOnceRead({ chatKey, threadId: terminal.threadId, snoozeIds });
 }
 
 /**

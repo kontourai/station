@@ -1,0 +1,29 @@
+{
+  "path": "docs/design/skill-package-inventory.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Flow Agents 11.5.1 inventory, source cutover, recovery and an optional Agent Plugin example.",
+
+  "limits": "Catalog and activation measurements describe an isolated local home. The task comparison excludes live provider execution and independent user trials.",
+
+  "sources": [
+    "src-server/runtime/bootstrap/runtime-service-bootstrap.ts",
+
+    "src-server/services/flow/flow-agents-skills-source.ts",
+
+    "src-server/services/agents/skill-service.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/services/__tests__/flow-agents-skills.test.ts",
+
+    "src-server/runtime/bootstrap/__tests__/skill-package-enrollment.integration.test.ts",
+
+    "examples/search-before-building/plugin.json"
+  ],
+
+  "checks": []
+}

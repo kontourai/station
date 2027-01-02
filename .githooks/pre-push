@@ -37,16 +37,19 @@ fi
 # zero-OID line and skipped every check.
 has_updates=0
 push_ref_lines=()
+push_local_shas=()
 while read -r _local_ref local_sha _remote_ref _remote_sha; do
   if [[ "$local_sha" =~ ^0+$ ]]; then
     continue
   fi
   has_updates=1
   push_ref_lines+=("${_local_ref} ${local_sha} ${_remote_ref} ${_remote_sha}")
+  push_local_shas+=("${local_sha}")
 done
 if [[ "$has_updates" -eq 0 ]]; then
   exit 0
 fi
+export STATION_PREPUSH_LOCAL_SHAS="${push_local_shas[*]}"
 
 # #6676: git opened the connection to the remote before it started this hook,
 # and it stays open and idle until the hook exits. GitHub closes an SSH
@@ -90,6 +93,18 @@ fi
 # is unknown or the merge is clean. scripts/prepush-main-conflict.mjs.
 printf '%s\n' "${push_ref_lines[@]}" | node scripts/prepush-main-conflict.mjs || true
 
+# Exact-SHA Veritas readiness receipt sharing: when Veritas readiness already
+# passed on this exact clean HEAD/tree/base within the freshness window, reuse
+# its verdict for the overlapping checks (`lint:check`, `proof:repo-governance`,
+# `docs:freshness:check`, and overlapping static ratchets). Fail-closed on any
+# mismatch, dirty tree, stale receipt, or STATION_PREPUSH_NO_REUSE=1.
+veritas_verified_checks="$(printf '%s\n' "${push_ref_lines[@]}" | node scripts/lib/local-verified-sha.mjs --check || true)"
+export STATION_VERITAS_VERIFIED_CHECKS="$veritas_verified_checks"
+
+veritas_check_verified() {
+  [[ -n "$veritas_verified_checks" && ",${veritas_verified_checks}," == *",$1,"* ]]
+}
+
 # Only seconds-scale checks belong here. `ci:fast` stays the bounded feedback
 # lane and `full:regression` stays the sole completion receipt; what runs here
 # is the subset that is cheap enough to run on every push and whose failure
@@ -97,8 +112,10 @@ printf '%s\n' "${push_ref_lines[@]}" | node scripts/prepush-main-conflict.mjs ||
 # ~4s. Formatting and organize-imports break every lane's verify:static the
 # moment they reach main, and the fix is three seconds for whoever wrote it
 # and a whole gate cycle for whoever finds it (#3141).
-echo "[station pre-push] biome check (lint, formatting, organized imports)"
-npm run --silent lint:check
+if ! veritas_check_verified "lint:check"; then
+  echo "[station pre-push] biome check (lint, formatting, organized imports)"
+  npm run --silent lint:check
+fi
 
 # ~4s of source reads. The governance proof was composed ONLY by
 # `full:regression:raw`, and full-regression.yml declares no push,
@@ -110,8 +127,10 @@ npm run --silent lint:check
 # merge gap; running it here as well is the same reasoning the steps below
 # use — four seconds for whoever wrote it, a whole gate cycle for whoever
 # finds it.
-echo "[station pre-push] repository governance proof"
-npm run --silent proof:repo-governance
+if ! veritas_check_verified "proof:repo-governance"; then
+  echo "[station pre-push] repository governance proof"
+  npm run --silent proof:repo-governance
+fi
 
 # #3101 slice F: a push that only merges origin/main, cleanly, onto the tip
 # the remote already holds adds no content of the author's. The remote tip is
@@ -189,12 +208,14 @@ prepush_step_verdict "push range" "$step_status"
 # outdated by a later edit or a missed page, which CI's docs:truth:gate
 # refused at least 4 times in 3 days. Otherwise it warns and says why.
 # scripts/check-prepush-docs-freshness.mjs owns the rule.
-echo "[station pre-push] documentation review freshness"
-set +e
-printf '%s\n' "${push_ref_lines[@]}" | node scripts/check-prepush-docs-freshness.mjs
-step_status=${PIPESTATUS[1]}
-set -e
-prepush_step_verdict "documentation review freshness" "$step_status"
+if ! veritas_check_verified "docs:freshness:check"; then
+  echo "[station pre-push] documentation review freshness"
+  set +e
+  printf '%s\n' "${push_ref_lines[@]}" | node scripts/check-prepush-docs-freshness.mjs
+  step_status=${PIPESTATUS[1]}
+  set -e
+  prepush_step_verdict "documentation review freshness" "$step_status"
+fi
 
 echo "[station pre-push] orchestration transfer budgets"
 # Each script checks its diff first and takes a host-wide heavy-check slot

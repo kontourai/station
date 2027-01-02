@@ -1346,11 +1346,15 @@ the row, not in it, because it has a control of its own, **Show changes**, and
 the row is one button. The line counts commits and names no branch. The names
 are in the view that Show changes opens.
 
-**Open-on-tap amendment (2026-11-29).** Every Agents row whose work has a
-chat opens it on a tap: an engine subagent with a transcript, and a Station
-delegate whether running or settled, as a `ChildWorkRow` or as This chat's
-delegated-task `TaskRow` (whose separate Open chat action is retired).
-Other rows (commands, monitors and tool calls) expand onto their details.
+**Opening agent work.** Agents and the chat inspector’s Work section use
+the same [agent row](../../src-ui/src/workspace-panes/agents/ChildWorkRow.tsx).
+Tap the row to open the delegate’s chat or the engine subagent’s transcript.
+Stop has its own target. The inspector shows only running work and can
+also show its latest tool and progress. Commands, monitors and tool calls
+keep their own controls. In the transcript, the
+[card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx) title expands
+details, so **Open chat** remains a separate action there.
+
 One opener, `workspace-panes/agents/useOpenChildWork.ts`, opens the child
 over its parent in place when the pane is that chat's sheet, and otherwise
 through Chat with the parent beneath it, using the background-tasks store's
@@ -1359,21 +1363,10 @@ chat of its own. On a peer, or a Station that is no longer current, a
 `TaskRow` expands again and explains where to open it. A background command
 or monitor shows a terminal mark and names its kind on its meta line, never
 its engine's mark: it is not an agent.
-`ChildWorkRow` is one line of anatomy: the main button opens the child (its
-session, or its transcript in the dock) or, for work with nothing to open,
-toggles its details; then identity, a two-line title, model and kind, the
-running activity or finished preview, a status-and-time column and a chevron,
-with the composer's round stop beside it (`ConversationStopControl`
-`iconLabel`). This replaces the 2026-11-16 rule that actions wrap below the
-text and its shared status pill for child rows; `TaskRow` keeps both. While a
-child covers the chat, the dock header hides the parent's activity chip and
+
+While a child covers the chat, the dock header hides the parent's activity chip and
 the child's own "Subagent of …" row, since the header's breadcrumb (or the
 phone header's second line) is the way back.
-
-The chat inspector's running child work uses the same
-[delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
-as the transcript. **Open chat** is available from the collapsed card when
-the child has a chat the reader can open. The title opens the child's details.
 
 **Delegate rollup amendment (2026-12-22, #5780).** A card in the
 background-tasks store keeps the thread its event named: the execution
@@ -1381,11 +1374,7 @@ session for a tool call, the parent conversation for a delegate. Neither need
 be the chat's store key, so `hooks/useBackgroundTasks.ts` resolves the chat's
 key to every id that names it (key, current session, conversation, and the
 sessions the snapshot bound to it). Tool cards, delegate cards, running engine
-subagents and the running count all select by that one set. Under This chat the
-rows are grouped as **Needs you**, **Working**, **Failed** and **Finished**
-(`workspace-panes/agents/chatRollup.ts`), below one count line when the chat
-has more than one child. Needs you holds delegates whose session record waits
-on a person; an engine subagent reports no such fact. A delegate's row names
+subagents and the running count all select by that one set. A delegate's row names
 its agent and shows one short result (its last reply, or its failure) and its
 linked pull request with the check state. Those come from reads the client
 already makes: the session list, the row's activity read, and the cached
@@ -1525,6 +1514,11 @@ in (`App.tsx`). `tasks`, `session-board` and `review` are route-shaped pages
 does not make. An id the list no longer carries — a Board promoted, a Layout
 deleted — renders "not found" in the tab; the tab stays, because closing a
 tab is the user's act.
+
+**Private work reviews.** A personal Layout containing a Work map review
+uses the same reader in Main and in a dock. The reader checks the Layout
+again on a cache hit and matches its ID to the dock instance. Each mount
+reads current Project work. The dock leaves the Main page heading alone.
 
 **Personal dashboard content.** The same `LayoutRenderer` also renders a
 Board's saved dashboard definition through `PersonalBoardDashboard`, including

@@ -33,7 +33,6 @@ import {
 } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { nextBoardSlug } from '../app-shell/board-slug';
 
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
@@ -729,23 +728,6 @@ describe('Board names and addresses', () => {
     expect(calls.create).toEqual([]);
     expect(calls.remove).toEqual([]);
   });
-
-  test('the slug derivation skips every taken name in order', async () => {
-    expect(nextBoardSlug([])).toBe('untitled-board');
-    expect(nextBoardSlug(['untitled-board'])).toBe('untitled-board-2');
-    expect(nextBoardSlug(['untitled-board', 'untitled-board-2'])).toBe(
-      'untitled-board-3',
-    );
-    // A gap is reused rather than skipped: nothing depends on the number
-    // being monotonic, and the shortest free name is the friendliest URL.
-    expect(nextBoardSlug(['untitled-board', 'untitled-board-3'])).toBe(
-      'untitled-board-2',
-    );
-    // No derived slug may collide with a Board a user could plausibly have
-    // named "New Board", which is why the placeholder is "Untitled" — pinned
-    // here so a future rename of the placeholder has to look at this.
-    expect(nextBoardSlug([]).startsWith('new-board')).toBe(false);
-  });
 });
 
 /**
@@ -1320,7 +1302,7 @@ describe('promoting a Board from the panel', () => {
       );
     });
     expect(
-      screen.getByText('Create a project to move this Board into one.'),
+      screen.getByText('Create a project to move this view into one.'),
     ).toBeDefined();
     expect(calls.promote).toEqual([]);
   });

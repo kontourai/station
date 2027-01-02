@@ -306,23 +306,7 @@ export default function ProjectSidebarBoards({
     setMode((current) => (isRowMenu(current) ? { kind: 'rest' } : current));
   }, [collapsed]);
 
-  /**
-   * Focuses the rename input WHEN IT MOUNTS.
-   *
-   * Not an effect keyed on `mode`, which is what this was and which never
-   * fired for the `+` gesture: the create mutation's `onSuccess` runs in the
-   * same commit as `invalidateQueries`, which only SCHEDULES a refetch
-   * (`packages/sdk/src/query-domains/personalLayouts.ts`), so the new Board is
-   * not in `rows` yet, no row renders, there is no input to focus — and the
-   * effect does not run again when the row arrives, because `mode` has not
-   * changed. A callback ref is called by React at the moment the node enters
-   * the tree, whenever that turns out to be, which is the only event that
-   * actually answers "the input exists now".
-   *
-   * Stable identity on purpose: a ref recreated each render would be detached
-   * and reattached on every keystroke, re-selecting the text the user is
-   * trying to edit.
-   */
+  // A stable ref avoids reselecting text on each keystroke.
   const focusRenameInput = useCallback((node: HTMLInputElement | null) => {
     if (!node) return;
     node.focus();
@@ -615,7 +599,7 @@ export default function ProjectSidebarBoards({
                     Add to a project as a view…
                   </button>
                 )}
-                {!board.plugin && (
+                {!board.plugin && !board.personalOnly && (
                   <button
                     type="button"
                     className="menu-row"
@@ -703,16 +687,18 @@ export default function ProjectSidebarBoards({
                 >
                   Rename
                 </button>
-                <button
-                  type="button"
-                  className="menu-row"
-                  role="menuitem"
-                  onClick={() =>
-                    setMode({ kind: 'pick-project', slug: board.slug })
-                  }
-                >
-                  Move to project…
-                </button>
+                {!board.personalOnly && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-project', slug: board.slug })
+                    }
+                  >
+                    Move to project…
+                  </button>
+                )}
                 {/* WHERE this Board can go: after the row that already
                     answers "where does this live" and BEFORE the destructive
                     one, which stays last.
@@ -869,7 +855,7 @@ export default function ProjectSidebarBoards({
                   // would pull the primitive into the panel's eager bundle to
                   // say less.
                   <p className="sidebar__board-confirm">
-                    Create a project to move this Board into one.
+                    Create a project to move this view into one.
                   </p>
                 ) : (
                   projects.map((project) => (

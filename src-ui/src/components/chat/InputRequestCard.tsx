@@ -22,6 +22,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { DateField } from '../DateField';
 import { DecisionChoices } from '../DecisionChoices';
 import { LastingState } from '../state/LastingState';
 import {
@@ -463,6 +464,7 @@ export function InputRequestCard({
         </fieldset>
       );
     }
+    const type = inputType(field);
     const numeric = field.kind === 'number' || field.kind === 'integer';
     const control = {
       ref: register(field, true),
@@ -482,10 +484,12 @@ export function InputRequestCard({
         {description(field)}
         {guided && field.kind === 'string' && !field.secret && !field.format ? (
           <textarea {...control} rows={2} />
+        ) : type === 'date' ? (
+          <DateField {...control} />
         ) : (
           <input
             {...control}
-            type={inputType(field)}
+            type={type}
             {...(numeric
               ? {
                   step: field.kind === 'integer' ? 1 : 'any',

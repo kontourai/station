@@ -35,6 +35,19 @@ const renderHeader = (event: MonitoringEvent) =>
     />,
   );
 
+const instant = new Date('2026-10-19T00:15:42Z');
+test.each([
+  [
+    instant.toISOString(),
+    instant.toLocaleString(undefined, { dateStyle: 'full', timeStyle: 'long' }),
+  ],
+  ['not a time', 'Invalid Date'],
+  ['', 'No timestamp'],
+])('shows the local timestamp tooltip for "%s"', (timestamp, title) => {
+  renderHeader(row({ timestamp }));
+  expect(screen.getByTitle(title)).toBeTruthy();
+});
+
 describe('EventEntryHeader producer label', () => {
   test('names the telemetry producer on a producer row', () => {
     renderHeader(row({ [K.TELEMETRY_PRODUCER]: 'flow-agents-codex' }));

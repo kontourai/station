@@ -222,15 +222,17 @@ normalized JS reference stays visible in every ordinary build. [#6061](https://g
 ### Attribute entry bundle growth
 
 The [entry bundle delta report](../../scripts/ui-bundle-delta-report.mjs)
-runs on same-repository PRs alongside `fast-checks`. It scopes itself before
+runs on `merge_group`, coalesced `push: main`, `workflow_dispatch`, and
+same-repository PRs carrying the `full-checks` label (skipped on ordinary PR
+runs to keep the PR inner loop fast). It scopes itself before
 installing, using UI sources, workspace dependencies and build inputs. It
 compares the PR's head with its merge base. Each build has
 its own dependency install. The hosted job reports the normalized gzip
 delta and reuses both builds for the
-[cold Home probe](development.md#cold-home-first-paint). The aggregate blocks
-confirmed growth past the pre-paint request and byte limits without owner
-approval.
-The gzip delta stays advisory. Measurement failures appear in the job log. With `STATION_PR_HEAVY_CHECKS=when-armed`, the report waits for arming.
+[cold Home probe](development.md#cold-home-first-paint). When it runs, the
+aggregate blocks confirmed growth past the pre-paint request and byte limits
+without owner approval.
+The gzip delta stays advisory. Measurement failures appear in the job log.
 
 ```bash
 STATION_UI_BUNDLE_DELTA_BASE=origin/main node scripts/ui-bundle-delta-report.mjs
@@ -420,9 +422,12 @@ lifecycle content and contract examples. Veritas readiness also selects the
 full `docs:truth:gate` as required evidence, including recorded review
 freshness for source-only changes: a stale record blocks when the change's own
 diff touches it ([keep reviews fresh](documentation-review-ledger.md#keep-reviews-fresh)).
-The separate **Repository source scans** job is not a required check on a pull
-request, but `Landing proof` needs it. In the merge queue the required
-`Merge-queue regression` check fails when it fails. It only reports freshness. It installs the pinned Chromium on GitHub Actions because
+The separate **Repository source scans** job runs on `merge_group`, coalesced
+`push: main`, `workflow_dispatch`, and PRs carrying `full-checks` (skipped on
+ordinary slim PR runs). When it runs, `Landing proof` requires it to succeed,
+and in the merge queue the required `Merge-queue regression` check fails when
+it fails. It only reports freshness. It installs the pinned Chromium on GitHub
+Actions because
 the overlay scan measures every discovered dialog panel in a real browser.
 For a local run, use `npm run install:playwright` before `npm run test:repo-scans`
 or point `PLAYWRIGHT_BROWSERS_PATH` at an existing matching installation.

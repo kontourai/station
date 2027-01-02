@@ -1,0 +1,7 @@
+{
+  "revision": "32365637557d31fa69948b98164c3dc31199a407",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Verified both sets of managed journey selectors after the shared menu merge. The private draft still requires an explicit Project choice for the first live read, and returning to it leaves both the saved draft and the live Task unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/views/work-follow-up/WorkReview.tsx","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]}
+  ]
+}

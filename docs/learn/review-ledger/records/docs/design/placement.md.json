@@ -224,7 +224,9 @@
 
     "src-ui/src/workspace-panes/agents/chatRollup.ts",
 
-    "src-ui/src/workspace-panes/agents/DelegateOutcome.tsx"
+    "src-ui/src/workspace-panes/agents/DelegateOutcome.tsx",
+
+    "src-ui/src/components/chat/DelegatedWorkCard.tsx"
   ],
 
   "checks": [

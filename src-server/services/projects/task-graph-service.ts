@@ -105,7 +105,10 @@ import type {
   AssignmentClaimService,
 } from '../evidence/assignment-claim-service.js';
 import type { WorkflowSidecarService } from '../evidence/workflow-sidecar-service.js';
-import { AgentCatalogRefreshingError } from '../execution-target/execution-target-resolver.js';
+import {
+  AgentCatalogRefreshingError,
+  resolveOnceAgentsAreRead,
+} from '../execution-target/execution-target-resolver.js';
 import { JsonFileStore } from '../infra/json-store.js';
 import { captureExecutionWorkspaceBinding } from '../orchestration/execution-workspace-binding.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
@@ -2104,6 +2107,18 @@ function createTaskGraphStore(storePath: string, maxReadBytes?: number) {
   );
 }
 
+function mostRecentlyUpdatedFirst(a: TaskRecord, b: TaskRecord): number {
+  return b.updatedAt.localeCompare(a.updatedAt);
+}
+
+function isTaskTurnReferenceLink(link: RelationGraphLink): boolean {
+  return (
+    link.sourceType === 'task' &&
+    link.targetType === 'turn' &&
+    link.relationType === 'references_turn'
+  );
+}
+
 /** Owner-private worker read: the same canonical parser and recovery as TaskGraph. */
 export function readTaskGraphForIsolatedSearch(
   storePath: string,
@@ -2113,7 +2128,7 @@ export function readTaskGraphForIsolatedSearch(
     createTaskGraphStore(storePath, maxReadBytes).read(),
     storePath,
   );
-  return data.tasks.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  return data.tasks.sort(mostRecentlyUpdatedFirst);
 }
 
 // One serialized document plus its validated snapshot, at most 4 MiB of UTF-16 text.
@@ -2373,18 +2388,17 @@ export class TaskGraphService {
   }
 
   /** Content equality reuses validation, never a filesystem or authorization decision. */
-  private loadStoreForRead(): TaskGraphStoreData {
+  private loadStoreForRead<T>(select: (data: TaskGraphStoreData) => T): T {
     let source: string | undefined;
-    let hit = false;
+    let hit: { snapshot: T } | undefined;
     let cloneFailed = false;
     try {
       const value = this.store.read((text) => {
         source = text;
         if (this.readCache?.text === text) {
           try {
-            const snapshot = structuredClone(this.readCache.data);
-            hit = true;
-            return snapshot;
+            hit = { snapshot: structuredClone(select(this.readCache.data)) };
+            return this.readCache.data;
           } catch {
             cloneFailed = true;
           }
@@ -2392,7 +2406,7 @@ export class TaskGraphService {
         this.readCache = undefined;
         return JSON.parse(text);
       });
-      if (hit) return value;
+      if (hit) return hit.snapshot;
       const data = validateTaskGraphStoreData(value, this.storePath);
       this.readCache = undefined;
       if (
@@ -2406,7 +2420,7 @@ export class TaskGraphService {
           // Valid JSON can exceed structuredClone's stack limit. Retention is optional.
         }
       }
-      return data;
+      return select(data);
     } catch (error) {
       this.readCache = undefined;
       throw error;
@@ -2746,19 +2760,42 @@ export class TaskGraphService {
   }
 
   private readStore(): TaskGraphStoreData {
-    return this.loadStoreForRead();
+    return this.loadStoreForRead((data) => data);
   }
 
   /** Read-only task lookup used by capability descriptors. */
   private readStoreView(): TaskGraphStoreData {
-    return this.loadStoreForRead();
+    return this.loadStoreForRead((data) => data);
   }
 
   listTasks(projectId?: string): TaskRecord[] {
-    const tasks = this.readStore().tasks;
-    return tasks
-      .filter((task) => !projectId || task.projectId === projectId)
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const selected = this.loadStoreForRead(({ tasks }) =>
+      projectId ? tasks.filter((task) => task.projectId === projectId) : tasks,
+    );
+    return selected.sort(mostRecentlyUpdatedFirst);
+  }
+
+  /**
+   * Only rule out an empty reverse lookup. A match needs the entire recent
+   * Task window in list order: later Tasks can gain or lose links while
+   * the caller awaits authorization for an earlier one.
+   */
+  listRecentTaskIdsIfTurnReferenced(
+    matches: (targetId: string) => boolean,
+    limit: number,
+  ): string[] {
+    return this.loadStoreForRead(({ tasks, links }) => {
+      if (
+        !links.some(
+          (link) => isTaskTurnReferenceLink(link) && matches(link.targetId),
+        )
+      )
+        return [];
+      return [...tasks]
+        .sort(mostRecentlyUpdatedFirst)
+        .slice(0, limit)
+        .map((task) => task.id);
+    });
   }
 
   countProjectTasks(projectRefs: readonly string[]): number {
@@ -2797,26 +2834,25 @@ export class TaskGraphService {
 
   /** Cache derived roots only after the owner has read and validated current bytes. */
   listWorkspaceRoots(): readonly string[] {
-    const data = this.readStore();
+    const paths = this.loadStoreForRead(({ tasks }) => {
+      if (this.readCache?.workspaceRoots) return [];
+      return tasks.flatMap((task) => {
+        const binding = task.workspaceBinding;
+        return [
+          typeof binding?.workingDirectory === 'string'
+            ? resolve(expandTilde(binding.workingDirectory))
+            : undefined,
+          typeof binding?.repoRoot === 'string'
+            ? resolve(expandTilde(binding.repoRoot))
+            : undefined,
+          typeof binding?.worktreePath === 'string'
+            ? resolve(expandTilde(binding.worktreePath))
+            : undefined,
+        ].filter((path): path is string => typeof path === 'string');
+      });
+    });
     if (this.readCache?.workspaceRoots) return this.readCache.workspaceRoots;
-    const roots = Object.freeze([
-      ...new Set(
-        data.tasks.flatMap((task) => {
-          const binding = task.workspaceBinding;
-          return [
-            typeof binding?.workingDirectory === 'string'
-              ? resolve(expandTilde(binding.workingDirectory))
-              : undefined,
-            typeof binding?.repoRoot === 'string'
-              ? resolve(expandTilde(binding.repoRoot))
-              : undefined,
-            typeof binding?.worktreePath === 'string'
-              ? resolve(expandTilde(binding.worktreePath))
-              : undefined,
-          ].filter((path): path is string => typeof path === 'string');
-        }),
-      ),
-    ]);
+    const roots = Object.freeze([...new Set(paths)]);
     if (this.readCache) this.readCache.workspaceRoots = roots;
     return roots;
   }
@@ -2830,8 +2866,14 @@ export class TaskGraphService {
     return createIsolatedTaskSearch({ storePath: this.storePath, stationId });
   }
 
+  private readStoredTask(taskId: string): PersistedTaskRecord | null {
+    return this.loadStoreForRead(
+      (data) => data.tasks.find((task) => task.id === taskId) ?? null,
+    );
+  }
+
   readTask(taskId: string): TaskRecord | null {
-    return this.readStore().tasks.find((task) => task.id === taskId) ?? null;
+    return this.readStoredTask(taskId);
   }
 
   /**
@@ -2842,8 +2884,10 @@ export class TaskGraphService {
    */
   readTaskTurnReferenceScope(taskId: string): { projectId: string } | null {
     try {
-      const task = this.readStore().tasks.find((item) => item.id === taskId);
-      return task ? { projectId: task.projectId } : null;
+      return this.loadStoreForRead(({ tasks }) => {
+        const task = tasks.find((item) => item.id === taskId);
+        return task ? { projectId: task.projectId } : null;
+      });
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
       const raw = this.store.read() as unknown;
@@ -2867,13 +2911,11 @@ export class TaskGraphService {
 
   /** Non-persisting counterpart to `readTask` for capability intent binding. */
   readTaskView(taskId: string): TaskRecord | null {
-    return (
-      this.readStoreView().tasks.find((task) => task.id === taskId) ?? null
-    );
+    return this.readStoredTask(taskId);
   }
 
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
-    const stored = this.readStore().tasks.find((item) => item.id === taskId);
+    const stored = this.readStoredTask(taskId);
     if (!stored) return null;
     const { dispatchReservation, ...task } = stored;
     const status = dispatchReservation ? { statusLocked: true as const } : {};
@@ -4799,17 +4841,15 @@ export class TaskGraphService {
    * runtime-route composition seam.
    */
   readTaskTurnReferenceLinks(taskId: string): RelationGraphLink[] | null {
-    let links: RelationGraphLink[];
+    let links: RelationGraphLink[] | null;
     try {
-      const data = this.readStore();
-      if (!data.tasks.some((task) => task.id === taskId)) return null;
-      links = data.links.filter(
-        (link) =>
-          link.sourceType === 'task' &&
-          link.sourceId === taskId &&
-          link.targetType === 'turn' &&
-          link.relationType === 'references_turn',
-      );
+      links = this.loadStoreForRead((data) => {
+        if (!data.tasks.some((task) => task.id === taskId)) return null;
+        return data.links.filter(
+          (link) => link.sourceId === taskId && isTaskTurnReferenceLink(link),
+        );
+      });
+      if (!links) return null;
     } catch (error) {
       if (!(error instanceof TaskGraphStoreShapeError)) throw error;
       const raw = this.store.read() as unknown;
@@ -5426,18 +5466,23 @@ export class TaskGraphService {
               ? { modelOptions: input.runtimeConfig.modelOptions }
               : {}),
           };
-          agentStart = await resolveAgentStart(startInput);
-          // #5068: the Project's Task model and effort, where the dispatch
-          // chose none and the Agent's engine takes them.
-          const withDefaults = withProjectTaskDefaults(
-            startInput,
-            agentStart.provider,
-            projectTaskDefaults?.(projectSlug),
-          );
-          if (withDefaults) agentStart = await resolveAgentStart(withDefaults);
+          agentStart = await resolveOnceAgentsAreRead(async () => {
+            const resolved = await resolveAgentStart(startInput);
+            // Recompute Project defaults for the current engine on each read.
+            const withDefaults = withProjectTaskDefaults(
+              startInput,
+              resolved.provider,
+              projectTaskDefaults?.(projectSlug),
+            );
+            return withDefaults ? resolveAgentStart(withDefaults) : resolved;
+          }, input.signal);
         } catch (error) {
           if (error instanceof AgentCatalogRefreshingError)
-            return { kind: 'unavailable' as const, reason: error.message };
+            return {
+              kind: 'unavailable' as const,
+              reason:
+                'The Agent catalog is still refreshing. Try dispatching the Task again.',
+            };
           return {
             kind: 'refused' as const,
             reason: `Agent '${agentId}' cannot start this Task: ${errorMessage(error)}`,
@@ -6666,10 +6711,10 @@ export class TaskGraphService {
       const listed = this.taskWorktrees.listState();
       if (listed.state === 'listed') {
         this.deferredTaskWorktreesLoaded = true;
+        // Discovery is synchronous. Finalization rechecks each Task under custody.
+        const tasks = listed.entries.length ? this.readStore().tasks : [];
         for (const { taskId, entry } of listed.entries) {
-          const task = this.readStore().tasks.find(
-            (item) => item.id === taskId,
-          );
+          const task = tasks.find((item) => item.id === taskId);
           if (
             (entry.kept === undefined ||
               entry.kept.reason === 'session-running') &&

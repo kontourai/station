@@ -603,14 +603,24 @@ describe('chatRuntimeStream', () => {
     ).not.toHaveProperty('ambientContext');
   });
 
-  it('accepts conversation-started events when streaming', async () => {
+  it('delivers fragmented chat events in order and ignores an unfinished line at EOF', async () => {
     const encoder = new TextEncoder();
-    const body = new ReadableStream({
+    const output = `${'log entry\n'.repeat(250)}🙂`;
+    const tool = { type: 'tool-result', toolCallId: 'call-1', output };
+    const finish = { type: 'finish', finishReason: 'stop' };
+    const body = new ReadableStream<Uint8Array>({
       start(controller) {
         controller.enqueue(
           encoder.encode(
-            'data: {"type":"conversation-started","conversationId":"conv-1","title":"Hello"}\n\n' +
-              'data: {"type":"finish","finishReason":"stop"}\n\n',
+            'data: {"type":"conversation-started","conversationId":"conv-1","title":"Hello"}\n\nda',
+          ),
+        );
+        for (const byte of encoder.encode(`ta: ${JSON.stringify(tool)}\r`)) {
+          controller.enqueue(Uint8Array.of(byte));
+        }
+        controller.enqueue(
+          encoder.encode(
+            `\n\r\n:ping\n\ndata: ${JSON.stringify(finish)}\n\ndata: {"type":"unfinished"}`,
           ),
         );
         controller.close();
@@ -619,30 +629,27 @@ describe('chatRuntimeStream', () => {
 
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({
-        ok: true,
-        body,
-      })) as any,
+      vi.fn(async () => new Response(body)),
     );
-
     const onConversationStarted = vi.fn();
-    const onStreamEvent = vi.fn(() => ({
-      currentTextChunk: '',
-      contentParts: [],
-      pendingApprovals: new Map(),
-      reasoningChunks: [],
-      currentReasoningChunk: undefined,
-    }));
+    const events: unknown[] = [];
 
     const result = await streamConversationTurn({
       agentSlug: 'default',
       content: 'hello',
       onConversationStarted,
-      onStreamEvent,
+      onStreamEvent(event, state) {
+        events.push(event);
+        return state;
+      },
       apiBase: 'http://example.test',
     });
 
-    expect(result.conversationId).toBe('conv-1');
+    expect(result).toMatchObject({
+      conversationId: 'conv-1',
+      finishReason: 'stop',
+    });
+    expect(events).toEqual([tool, finish]);
     expect(onConversationStarted).toHaveBeenCalledWith('conv-1', 'Hello');
   });
 

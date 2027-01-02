@@ -1,0 +1,9 @@
+{
+  "revision": "be3a494fa99b1eb261872dc94b8175bc93930197",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Checked the Windows push guard against the landing range, classifier, floor and verdict in windows-pr-verification.yml and the executable reporting test. Dependency audit evidence, security analysis, iOS and the one-day hold are unchanged.","inputs":[".github/workflows/main-health.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the Windows push guard against the landing range, classifier, floor and verdict in windows-pr-verification.yml and the executable reporting test. Dependency audit evidence, security analysis, iOS and the one-day hold are unchanged.","inputs":[".github/workflows/main-health.yml"]}
+  ]
+}

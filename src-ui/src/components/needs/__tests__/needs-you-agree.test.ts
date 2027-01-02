@@ -2,7 +2,9 @@
 import {
   type AttentionItem,
   isNeedsYouAttentionItem,
+  isTaskWaiting,
   needsYou,
+  type SessionFailedAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { expect, test } from 'vitest';
 import { countNeeds, inboxLists } from '../../notifications/inbox-lists';
@@ -142,6 +144,62 @@ test.each<[string, AttentionItem[], UnsentMessage[], number]>([
     });
   },
 );
+
+test('an engine sign-in counts for Station alone, alongside a failed chat and a Task question', () => {
+  const failed = (sessionId: string): SessionFailedAttentionItem => ({
+    kind: 'session-failed',
+    id: `session-failed:${sessionId}`,
+    title: sessionId,
+    projectSlug: 'shop',
+    sessionId,
+    source: { threadId: sessionId },
+    createdAt: time,
+    updatedAt: time,
+    openHref: '/',
+  });
+  const items: AttentionItem[] = [
+    { ...failed('first'), conversationId: 'menu' },
+    entry('needs_input', 'second', {
+      conversationId: 'menu',
+      projectSlug: 'shop',
+    }),
+    { ...failed('later'), snoozedUntil: '2026-12-24T12:00:00Z' },
+    { ...failed('old'), earlier: true },
+    { ...failed('signin'), signInNeeded: true, engine: 'codex' },
+    {
+      kind: 'task-question',
+      id: 'task-question:prices',
+      title: 'Which prices?',
+      source: { taskId: 'prices', key: 'currency', version: 1 },
+      projectSlug: 'shop',
+      createdAt: time,
+      updatedAt: time,
+      openHref: '/',
+    },
+  ];
+  const inbox = inboxLists(items, [], true, []);
+  const home = collectNeeds({
+    lanes: { needsYou: [], snoozed: [], now: Date.parse(time) },
+    attention: items,
+    projectNames: new Map(),
+  });
+  const counts = needsYouOnThisDevice({ items }, []);
+  expect(needsYouHere({ items }, [])).toBe(3);
+  expect(countNeeds(inbox.needsYou)).toBe(3);
+  expect(needsCount(home)).toBe(3);
+  expect(counts.requestsByProject.get('shop')).toBe(2);
+  expect(counts.chats).toBe(2);
+  expect(counts.chatsOf(['menu', 'later', 'old', 'signin'])).toBe(1);
+  expect(inbox.snoozedItems.map((item) => item.sessionId)).toEqual(['later']);
+  expect(inbox.earlier.map((row) => row.id)).toEqual(['session-failed:old']);
+  const waiting = (id: string) =>
+    isTaskWaiting('blocked', {
+      requests: counts.requestsOf([id]),
+      running: false,
+    });
+  expect(waiting('prices')).toBe(false);
+  expect(waiting('another')).toBe(true);
+});
 
 test('the messages of one chat are one request beside its questions, and each is told once', () => {
   const items = [

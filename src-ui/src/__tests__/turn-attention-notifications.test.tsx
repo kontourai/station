@@ -286,7 +286,7 @@ describe('end-of-turn toasts', () => {
     expect(toastCards()).toHaveLength(0);
   });
 
-  test('opening the chat takes its toast away, and leaves another chat’s', () => {
+  function finishBothChats() {
     navigationStore.setDockState(false);
     for (const threadId of [BG, FG]) {
       emit({ method: 'turn.started', turnId: 'turn-1', threadId, prompt: 'x' });
@@ -297,6 +297,39 @@ describe('end-of-turn toasts', () => {
         outputText: 'Done.',
       });
     }
+  }
+
+  test('snoozing a chat while a dialog holds the group leaves only the other answer', async () => {
+    const dialog = document.createElement('div');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    let release = () => {};
+    try {
+      finishBothChats();
+      expect(toastStore.getSnapshot().map(({ message }) => message)).toEqual([
+        '2 chats finished',
+      ]);
+      expect(toastCards()).toHaveLength(0);
+      act(() => {
+        release = publishSnoozedChats(new Map([[FG, Date.now() + 60_000]]));
+      });
+      await act(async () => {
+        dialog.remove();
+      });
+      act(() => vi.advanceTimersByTime(200));
+      expect(toastCards()).toHaveLength(1);
+      expect(toastCards()[0].textContent).toContain('Refactor auth');
+      expect(toastCards()[0].textContent).not.toContain('Other chat');
+      fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+      expect(navigationStore.getSnapshot().activeChat).toBe(BG);
+    } finally {
+      dialog.remove();
+      release();
+    }
+  });
+
+  test('opening the chat takes its toast away, and leaves another chat’s', () => {
+    finishBothChats();
     expect(toastCards()).toHaveLength(1);
     expect(screen.getByText('2 chats finished')).toBeTruthy();
     act(() => {

@@ -1,0 +1,11 @@
+{
+  "revision": "b67de0dc85b65c2b3b63aa60c9885087a55698d0",
+
+  "notes": [
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed native-shell-verification, testing and native-recovery claims against explicit safe.directory git args under isolatedRunnerEnv; lane isolation and revision capture unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed native-shell-verification, testing and native-recovery claims against explicit safe.directory git args under isolatedRunnerEnv; lane isolation and revision capture unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed native-shell-verification, testing and native-recovery claims against explicit safe.directory git args under isolatedRunnerEnv; lane isolation and revision capture unchanged.","inputs":["scripts/run-tauri-shell-e2e.mjs"]}
+  ]
+}

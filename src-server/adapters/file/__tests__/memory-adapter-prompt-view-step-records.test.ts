@@ -112,10 +112,14 @@ describe('latestMessageVersions', () => {
   });
 
   test('a settled tool result is never replaced by a different one', () => {
-    const call = (output: string): UIMessage => ({
+    const call = (
+      output: unknown,
+      ...before: UIMessage['parts']
+    ): UIMessage => ({
       id: 'answer',
       role: 'assistant',
       parts: [
+        ...before,
         {
           type: 'tool-probe',
           toolCallId: 'call',
@@ -141,6 +145,21 @@ describe('latestMessageVersions', () => {
     expect(latestMessageVersions([call('A'), call('B')])).toEqual([
       call('A'),
       call('B'),
+    ]);
+
+    // Extended reasoning and an inserted part may precede the same result.
+    // Even a change in the result's key order prevents an exact match.
+    const thought = { type: 'reasoning' as const, text: 'check both' };
+    const first = call({ a: 1, b: 2 }, { type: 'reasoning', text: 'check' });
+    const next = call({ a: 1, b: 2 }, thought, {
+      type: 'text',
+      text: 'checking',
+    });
+    expect(latestMessageVersions([first, next])).toEqual([next]);
+    const reordered = call({ b: 2, a: 1 }, thought);
+    expect(latestMessageVersions([first, reordered])).toEqual([
+      first,
+      reordered,
     ]);
   });
 

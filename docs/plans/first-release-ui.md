@@ -12,7 +12,7 @@ When you edit the screens, update the area counts and the corresponding delivery
 - A change marked "backend check first" is settled before the slice builds. If the answer changes the design, the design record is amended in the same pull request with the reason.
 - A slice that changes a recorded decision, a glossary term or another design record amends that record in the same pull request.
 - A slice lands only after the slices it depends on. Sizes: S is a sitting, M a day or two, L is large and kept whole for a stated reason.
-- Each area lands complete, with no feature preview, except the sidebar change: it sits behind one preview until Phase 1 is whole.
+- Each area lands complete, with no feature preview, except the sidebar change and the #7153 journeys. The sidebar preview lasts through Phase 1. Use a Feature Preview for saved views and the cutover under #7162.
 - A defect or gap found while delivering a slice becomes a slice of this plan in the same pull request that files its issue, in the phase that owns the area, with the slice it came from under After. No follow-up issue exists outside this plan.
 
 ## Phase 0 · Defects that need no redesign
@@ -161,7 +161,7 @@ Done when: Every v1 screen is delivered and the preview list is the agreed one.
 | 5.9 | #5462 | Show an app's detail and an honest install review | `apps-04` 1, 2, 3, 4, 5, 6; `apps-05` 1, 2, 3; `apps-12` 1, 2, 3 | M | 1.4 |
 | 5.10 | #5463 | Put installed apps in the sidebar with a row menu | `apps-02` 3; `apps-06` 1, 4; `apps-07` 1, 2, 3, 4 | M | 1.12, 5.9 |
 | 5.11 | #5464 | Add Apps › Library and Updates | `apps-11` 1, 2, 3 | M | 1.4 |
-| 5.12 | #5465 | Rename Boards to arranged apps and offer two ways to make your own | `apps-10` 1, 2, 3 | M | 1.12 |
+| 5.12 | #5465 | Keep custom app creation. [#7155 supersedes the rename](../decisions/personal-boards.md). Coordinate private views with #7159 and retirement with #7162 | `apps-10` 1, 2, 3 | M | 1.12 |
 | 5.13 | #5466 | Show automations with the next seven days and recent outcomes | `automations-inbox-01` 1, 2, 3, 4; `automations-inbox-02` 1, 2, 3, 4, 5, 6, 7, 8, 9 | M | 0.18 |
 | 5.14 | #5467 | Give each automation its own page, including when it paused itself | `automations-inbox-03` 1, 2, 3, 4, 5, 6, 7, 8, 9, 10; `automations-inbox-05` 1, 2, 3, 4, 5; `automations-inbox-07` 1, 2, 3 | M | 5.13 |
 | 5.15 | #5468 | Rebuild the automation form around what it should do | `automations-inbox-04` 1, 2, 3, 4, 5, 6, 7 | M | 5.13, 0.18 |

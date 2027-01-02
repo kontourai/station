@@ -1,0 +1,17 @@
+{
+  "revision": "fb8dce7c6aebc1d61dea1b2219136eedf263a19b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Details heading and output confirmation against the Task room, starter and shared document walkthrough. The heading uses Station’s heading scale and the saved-output confirmation uses the success ink. Neither selector appears in the Plan capture or alters connection ownership, starter steps or room collaboration.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the Details heading and output confirmation against the Task room, starter and shared document walkthrough. The heading uses Station’s heading scale and the saved-output confirmation uses the success ink. Neither selector appears in the Plan capture or alters connection ownership, starter steps or room collaboration.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Details heading and output confirmation against the Task room, starter and shared document walkthrough. The heading uses Station’s heading scale and the saved-output confirmation uses the success ink. Neither selector appears in the Plan capture or alters connection ownership, starter steps or room collaboration.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the Details heading and output confirmation against the Task room, starter and shared document walkthrough. The heading uses Station’s heading scale and the saved-output confirmation uses the success ink. Neither selector appears in the Plan capture or alters connection ownership, starter steps or room collaboration.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the Details heading and output confirmation against the Task room, starter and shared document walkthrough. The heading uses Station’s heading scale and the saved-output confirmation uses the success ink. Neither selector appears in the Plan capture or alters connection ownership, starter steps or room collaboration.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the Details heading and output confirmation against the Task room, starter and shared document walkthrough. The heading uses Station’s heading scale and the saved-output confirmation uses the success ink. Neither selector appears in the Plan capture or alters connection ownership, starter steps or room collaboration.","inputs":["src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}

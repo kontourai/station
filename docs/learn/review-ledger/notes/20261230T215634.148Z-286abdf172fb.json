@@ -1,0 +1,23 @@
+{
+  "revision": "d77d94734e7b86e286c67d5974dfa5dfd54e3494",
+
+  "notes": [
+    {"path":"docs/decisions/agent-authored-tracker-updates.md","note":"Reviewed #7168 against the updated Task brief and the separate reviewed write path. A link or draft confers no approval. Shell access remains subject to engine and host controls.","inputs":["docs/decisions/agent-authored-tracker-updates.md","docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/decisions/index.md","note":"Regenerated the decision index and checked the changed subject against the tracker update decision. Corpus validated all 37 decisions.","inputs":["docs/decisions/index.md"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Traced dispatch, the first engine turn, handoff refresh, retained snapshots and get_task_brief. The renderer keeps the quotation, memory, privacy and authority rules and removes both posting instructions and the embedded guide. The Task write-back route still checks a separate review.","inputs":["docs/design/tracker-backed-tasks.md","src-server/services/projects/task-brief.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the 16,000-character budget, mandatory reviewed Project context, omission counts and refresh paths. Removing linked-item editorial text changes available space without changing these limits or proving model savings.","inputs":["docs/guides/agent-efficiency.md","src-server/services/projects/task-brief.ts"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Checked the linked GitHub review section and the request path. Individual review, provider identity and attempt records are independent of the brief. No provider contract changed.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the GitHub write-back route against the new read-only fixture. An account without push or triage gets a blocked status preview. Confirming that revision records a skipped attempt without a provider mutation. The existing response description covers this case.","inputs":["docs/reference/api.md","src-server/services/work-item-providers/__tests__/github-delivery.test.ts"]},
+
+    {"path":"docs/user/skills.md","note":"Traced Markdown import, local editing and removal, Use, Preview instructions and Start chat. Exercised both files through the Skill routes and preview substitution with synthetic facts. No live engine or paid chat was used.","inputs":["docs/user/skills.md"]},
+
+    {"path":"examples/task-updates/kontour-milestone.md","note":"Read the draft-only instructions and exercised the Markdown import and preview with an outcome, evidence and remaining work. Only the supplied facts appear in the four-line draft. Generated answers remain unverified.","inputs":["examples/task-updates/kontour-milestone.md","src-server/routes/agents/__tests__/task-update-skills.test.ts"]},
+
+    {"path":"examples/task-updates/private-handoff.md","note":"Read the separate private handoff and imported it through the same route. The preview puts the next check first, with the observation and evidence supplied by the user. No live model or delivery was exercised.","inputs":["examples/task-updates/private-handoff.md","src-server/routes/agents/__tests__/task-update-skills.test.ts"]}
+  ]
+}

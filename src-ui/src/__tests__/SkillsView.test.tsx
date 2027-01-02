@@ -697,7 +697,7 @@ describe('SkillsView', () => {
     expect(chips).toEqual([
       'This workspace',
       'This machine',
-      'Built in',
+      'Package',
       'Source unrecorded',
     ]);
     const headers = Array.from(
@@ -706,7 +706,7 @@ describe('SkillsView', () => {
     expect(headers).toEqual([
       'This workspace',
       'This machine',
-      'Built in',
+      'Package',
       'Source unrecorded',
     ]);
     // The rows themselves moved with their bands — the built-in row that was
@@ -741,6 +741,34 @@ describe('SkillsView', () => {
 
     expect(screen.queryByText('Workspace-authored skill')).toBeNull();
     expect(screen.getAllByText('This machine').length).toBeGreaterThan(0);
+  });
+
+  test('a portable Skill identifies its package, declared author and removal impact', () => {
+    selectionState.selectedId = 'research';
+    localSkillsMock = [
+      {
+        name: 'research',
+        origin: 'plugin',
+        source: 'agent-plugin:field-notes',
+        installedPluginName: 'field-notes',
+        pluginAuthor: 'North Studio',
+        version: '1.2.3',
+        installed: true,
+        writable: false,
+      },
+    ];
+    editableSkillMock = { name: 'research', body: 'Check sources.' };
+    renderEditor();
+    expect(screen.getByText('field-notes')).toBeTruthy();
+    expect(
+      screen.getByText('North Studio').parentElement?.textContent,
+    ).toContain('Listed author');
+    expect(screen.getByText('1.2.3').parentElement?.textContent).toContain(
+      'Version',
+    );
+    expect(
+      screen.getByText(/Removing the app removes its skills/),
+    ).toBeTruthy();
   });
 
   // A skill added from a catalogue names where it came from in the

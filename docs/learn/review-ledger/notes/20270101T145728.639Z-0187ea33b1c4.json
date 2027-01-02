@@ -1,0 +1,17 @@
+{
+  "revision": "7ff5d1ac15909398c89f33c76d5ba7f644bd6070",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked the standard and minimal distribution profiles. The optional review pin supplies a question and a ranking without changing the layout catalog, installing the plugin or granting a role.","inputs":["docs/decisions/removable-station-defaults.md","packages/contracts/src/distribution.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Compared owner admission, offline replacement and comparison tests with the view precedence cases after integrating private drafts. Manual choices still outrank profile defaults. These fixtures do not prove packaged launch.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","src-ui/src/views/work-follow-up/__tests__/WorkReview.test.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the application integration links to the SDK, API and contracts. The new review read uses the existing SDK client and does not add a separate integration path.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked inspection of closed review trees and manifest bytes against no-code review instructions. Manifest-only packages keep the tree hash format and file size guard. No review Skill is automatically assigned.","inputs":["docs/reference/agent-plugins.md","packages/shared/src/agent-plugin-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked getWorkReviewSelection in the SDK client against the route, response checks and explicit order precedence. A legacy Work map response is incompatible. Personal Layout metadata remains independent of profile selection.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Verified the reference documents the client export and consuming comparison contract. Both are public subpaths and neither requires importing application internals.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

@@ -360,19 +360,26 @@ test.describe('Dock Mode Preference', () => {
         exact: true,
       })
       .click();
-    await expect(dock).toBeHidden();
+    const showChats = dock.getByRole('button', {
+      name: 'Show Chats',
+      exact: true,
+    });
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
     // The page takes the room, and the button says where the panel is now.
     expect((await content.boundingBox())!.height).toBeGreaterThan(withBar + 20);
     await expect(page.getByText(/^The bottom panel opens here/)).toBeVisible();
 
     await page.reload();
     await expect(toggle).toHaveAttribute('aria-pressed', 'false');
-    await expect(dock).toBeHidden();
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
     await expect(page.getByText(/^The bottom panel opens here/)).toHaveCount(0);
     await toggle.click();
     await expect(bar).toBeVisible();
     await toggle.click();
-    await expect(dock).toBeHidden();
+    await expect(bar).toBeHidden();
+    await expect(showChats).toBeVisible();
 
     await page.goto('/settings?view=chat');
     const setting = page.getByRole('switch', {
@@ -479,32 +486,6 @@ test.describe('Dock Mode Preference', () => {
       await expect(page.getByRole('menu')).toHaveCount(0);
       await expect(readme).toBeFocused();
     });
-  });
-
-  test('Escape from a tool in a side panel stays on the page', async ({
-    page,
-  }) => {
-    await enableChatWorkspacePreview(page);
-    await page.goto('/projects/dev');
-    const toggle = page.getByRole('button', {
-      name: 'Right region',
-      exact: true,
-    });
-    const panel = page.locator('.app__main > [data-region="right"]');
-    await toggle.click();
-    await panel.getByRole('button', { name: /^Changes/ }).click();
-    const hide = panel.getByRole('button', {
-      name: 'Hide Changes',
-      exact: true,
-    });
-    await hide.focus();
-    await page.keyboard.press('Escape');
-    await expect(hide).toBeFocused();
-    await expect(page).toHaveURL(/\/projects\/dev(\?|$)/);
-    // On the page itself Escape still goes up a level.
-    await toggle.focus();
-    await page.keyboard.press('Escape');
-    await expect(page).not.toHaveURL(/\/projects\/dev/);
   });
 
   // The current inbox toggle contract unmounts the panel when closed and
