@@ -34,7 +34,6 @@ const probe = vi.hoisted(() => ({
   host: undefined as PaneSkillExperienceHost | undefined,
   entries: [] as ResolvedWorkspacePaneCatalogEntry[],
   current: true,
-  adaptive: true,
   sessionView: undefined as SkillExperienceSessionViewV1 | undefined,
 }));
 const transport = vi.hoisted(() => ({
@@ -50,8 +49,7 @@ const scope = {
   isCurrent: () => probe.current,
 };
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () =>
-    new Set(probe.adaptive ? ['adaptive-skill-questions'] : []),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => scope,
@@ -281,7 +279,6 @@ function host() {
 beforeEach(() => {
   vi.clearAllMocks();
   probe.current = true;
-  probe.adaptive = true;
   probe.host = undefined;
   probe.entries = [catalogEntry()];
   probe.sessionView = view;
@@ -659,7 +656,7 @@ describe('native visual skill rounds', () => {
     expect(transport.answer).toHaveBeenCalledTimes(1);
   });
 
-  test('keeps the ordinary form for unrelated turns, private or unsupported questions and disabled previews', () => {
+  test('keeps the ordinary form for unrelated turns and private or unsupported questions', () => {
     probe.sessionView = { ...view, current: stage };
     const ui = render(workspace(opened));
     expect(screen.getByRole('form').dataset.guided).toBe('true');
@@ -733,9 +730,6 @@ describe('native visual skill rounds', () => {
         snapshot: { ...stage.snapshot, questionnaireDelivery: 'chat-fallback' },
       },
     };
-    ordinary(opened);
-    probe.sessionView = { ...view, current: stage };
-    probe.adaptive = false;
     ordinary(opened);
     expect(transport.answer).not.toHaveBeenCalled();
   });

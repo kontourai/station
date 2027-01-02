@@ -1,0 +1,9 @@
+{
+  "revision": "b0fb9a202a1857e24c549f52008745dd79ff01f3",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed the count loading state in Project settings. The shared one-row skeleton announces the pending read before the count appears. Eligibility, confirmation, deletion progress and retention guidance are unchanged.","inputs":["src-ui/src/views/project-settings/CopiedChatsRow.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the count loading state in Project settings. The shared one-row skeleton announces the pending read before the count appears. Eligibility, confirmation, deletion progress and retention guidance are unchanged.","inputs":["src-ui/src/views/project-settings/CopiedChatsRow.tsx"]}
+  ]
+}

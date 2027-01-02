@@ -5,7 +5,7 @@ import { subscribeToNotificationOpen } from '../lib/notificationOpen';
 import { requestNotificationOpen } from '../lib/notificationStationOpen';
 import { subscribeToTrayNavigation } from '../lib/trayNavigation';
 import { isMainDesktopWindow } from '../platform/native/mainWindow';
-import { NativeShellPreviews } from '../platform/native/NativeShellPreviews';
+import { NativeShellStatus } from '../platform/native/NativeShellStatus';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import {
   AgentActivityLaunchRoutes,
@@ -55,7 +55,7 @@ export default function NativeAppListeners() {
       <TrayNavigationListener />
       <NotificationOpenListener />
       <AgentActivityRefresher />
-      <NativeShellPreviews />
+      <NativeShellStatus />
       <AgentActivityLaunchRoutes />
     </>
   );

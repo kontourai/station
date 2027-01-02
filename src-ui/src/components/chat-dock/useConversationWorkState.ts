@@ -2,10 +2,12 @@ import {
   createContext,
   createElement,
   type ReactNode,
+  Suspense,
   useContext,
   useMemo,
   useState,
 } from 'react';
+import { AfterFirstView } from '../../app-shell/AfterFirstView';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -55,6 +57,7 @@ export interface WorkState {
   };
   taskInboxScope?: string;
   supported: boolean;
+  canReview?: boolean;
   settled: Readonly<Record<string, string>>;
   /**
    * #5105: when each chat was settled because its pull requests merged. A
@@ -107,14 +110,13 @@ export function ConversationWorkStateProvider({
   const scope = useHostRequestAuthorityScope();
   const { namespace } = useAuthorityPersistence();
   const [snapshot, publish] = useState<WorkState & { activation: string }>();
-  const activation =
-    flags.has('conversation-resolution') && scope?.isCurrent()
-      ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
-      : null;
+  const activation = scope?.isCurrent()
+    ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
+    : null;
   // Loading or switching the preview never suspends or remounts the app.
   const value = snapshot?.activation === activation ? snapshot : inactive;
   const taskInboxScope =
-    flags.has('task-inbox-actions') && namespace && scope?.isCurrent()
+    namespace && scope?.isCurrent()
       ? JSON.stringify([scope.apiBase, scope.authorityKey, namespace])
       : undefined;
   const state = useMemo(
@@ -125,16 +127,27 @@ export function ConversationWorkStateProvider({
     WorkStateContext.Provider,
     { value: state },
     children,
+    // Open and Settled graduated (2026-12-21), so every Station reads its
+    // work state. It is not needed for the first view: reading it after
+    // keeps cold Home to its own requests and chunks.
     activation &&
       scope &&
-      createElement(LiveWorkState, {
-        key: activation,
-        activation,
-        scope,
-        namespace,
-        settlePreview: flags.has('settle-when-done'),
-        publish,
-      }),
+      createElement(
+        AfterFirstView,
+        null,
+        createElement(
+          Suspense,
+          { fallback: null },
+          createElement(LiveWorkState, {
+            key: activation,
+            activation,
+            scope,
+            namespace,
+            settlePreview: flags.has('settle-when-done'),
+            publish,
+          }),
+        ),
+      ),
   );
 }
 export function useConversationWorkState(): WorkState {

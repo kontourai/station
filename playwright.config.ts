@@ -33,7 +33,11 @@ export default defineConfig({
     actionTimeout: 15_000,
     headless: true,
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
+    // Main publishes only counts. Keep traces where a failed run can use them.
+    trace:
+      process.env.GITHUB_WORKFLOW === 'Main: Browser journeys'
+        ? 'off'
+        : 'retain-on-failure',
     // A home with no saved theme follows the device (#4407). Specs and
     // captures were written against the dark default; a spec that needs light
     // still saves it or emulates `prefers-color-scheme: light` itself.

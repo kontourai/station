@@ -45,9 +45,7 @@ vi.mock('../../../platform/native/accountSharingConsent', () => ({
   accountSharingConsentReviewMode: () => review.mode(),
 }));
 const previews = vi.hoisted(() => ({
-  data: [{ id: 'project-sharing-setting', enabled: true }] as
-    | Array<{ id: string; enabled: boolean }>
-    | undefined,
+  data: [] as Array<{ id: string; enabled: boolean }> | undefined,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({ data: previews.data }),
@@ -60,7 +58,6 @@ beforeEach(() => {
   review.show.mockReset().mockResolvedValue(undefined);
   review.close.mockReset();
   review.mode.mockReturnValue('browser');
-  previews.data = [{ id: 'project-sharing-setting', enabled: true }];
   setClientCredentialResolver(() => ({
     origin: host.apiBase,
     requestAuthority: { ...host, isCurrent: () => true },
@@ -69,6 +66,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  host.apiBase = 'https://station.example.test';
   host.namespace = 'device-one';
   host.authorityKey = 'operator-one';
   onlineManager.setOnline(true);
@@ -547,7 +545,7 @@ test('leaving Settings before the request arrives does not open a native dialog 
   expect(review.show).not.toHaveBeenCalled();
 });
 
-test('returning to an interrupted app review restores only the draft for the same operator', async () => {
+test('returning to an interrupted app review restores only the draft for the same operator and Station', async () => {
   vi.useFakeTimers();
   review.mode.mockReturnValue('native');
   review.show
@@ -577,6 +575,13 @@ test('returning to an interrupted app review restores only the draft for the sam
   expect(screen.getByText('Off')).toBeTruthy();
   other.unmount();
   host.namespace = 'device-one';
+  const originalStation = host.apiBase;
+  host.apiBase = 'https://other.example.test';
+  const otherStation = mount();
+  await act(() => vi.advanceTimersByTimeAsync(2));
+  expect(screen.getByText('Off')).toBeTruthy();
+  otherStation.unmount();
+  host.apiBase = originalStation;
   host.authorityKey = 'new-native-session';
   const returned = mount();
   await act(() => vi.advanceTimersByTimeAsync(2));
@@ -596,6 +601,40 @@ test('returning to an interrupted app review restores only the draft for the sam
   await act(() => vi.advanceTimersByTimeAsync(2));
   expect(screen.getByText('Off')).toBeTruthy();
 });
+
+test.each(['expired', 'address removed'] as const)(
+  'an interrupted native review cannot restore a stale draft on return (%s)',
+  async (reason) => {
+    vi.useFakeTimers();
+    review.mode.mockReturnValue('native');
+    review.show.mockImplementationOnce(() => new Promise(() => {}));
+    let current = off;
+    let writes = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method !== 'PUT') return reply(current);
+        writes++;
+        return confirmationReply(Date.now() + 3_000);
+      }),
+    );
+    const page = mount();
+    await startChange();
+    expect(review.show).toHaveBeenCalledOnce();
+    page.unmount();
+    if (reason === 'expired') {
+      await act(() => vi.advanceTimersByTimeAsync(3_000));
+    } else {
+      current = { ...off, origins: [off.origins[2]] };
+    }
+    mount();
+    await act(() => vi.advanceTimersByTimeAsync(2));
+    expect(screen.getByText('Off')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+    expect(writes).toBe(1);
+    expect(review.show).toHaveBeenCalledOnce();
+  },
+);
 
 test.each([
   [
@@ -1002,6 +1041,40 @@ test('closing the app during the refresh after denial does not restore a rejecte
   expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
   finish(reply(off));
   await act(() => vi.advanceTimersByTimeAsync(1));
+});
+
+test('a native denial arriving after the deadline clears the restored turn-off draft', async () => {
+  vi.useFakeTimers();
+  review.mode.mockReturnValue('native');
+  review.show.mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 4_000));
+    return 'denied';
+  });
+  let writes = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== 'PUT') return reply(on);
+      writes++;
+      return confirmationReply(Date.now() + 3_000);
+    }),
+  );
+  const page = mount();
+  await startChange();
+  expect(review.show).toHaveBeenCalledOnce();
+  await act(() => vi.advanceTimersByTimeAsync(3_000));
+  expect(screen.getByText('Checking')).toBeTruthy();
+  await act(() => vi.advanceTimersByTimeAsync(1_000));
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(screen.getByRole('switch').getAttribute('aria-checked')).toBe('true');
+  expect(screen.queryByText('Unsaved')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Review change' })).toBeNull();
+  page.unmount();
+  mount();
+  await act(() => vi.advanceTimersByTimeAsync(2));
+  expect(screen.getByText('On')).toBeTruthy();
+  expect(review.show).toHaveBeenCalledOnce();
+  expect(writes).toBe(1);
 });
 
 test('a confirmed native cancellation stops watching without changing the stored choice', async () => {
@@ -1675,24 +1748,6 @@ test('a caller that is not the operator is told so, and an uncertain apply is ch
   );
   fireEvent.click(screen.getByRole('button', { name: 'Review change' }));
   expect(await screen.findByText('Checking')).toBeTruthy();
-});
-
-test('the section is absent until its Feature Preview is on, and asks for nothing', async () => {
-  const fetch = vi.fn(async () => reply(off));
-  vi.stubGlobal('fetch', fetch);
-  for (const data of [
-    undefined,
-    [],
-    [{ id: 'project-sharing-setting', enabled: false }],
-  ]) {
-    previews.data = data;
-    const rendered = mount();
-    expect(
-      screen.queryByText('Project sharing with local accounts'),
-    ).toBeNull();
-    rendered.unmount();
-  }
-  expect(fetch).not.toHaveBeenCalled();
 });
 
 test('a server that refuses the preview says where to turn it on', async () => {

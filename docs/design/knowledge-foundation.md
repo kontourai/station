@@ -27,7 +27,7 @@ setup caller. Historical dependency pins and milestone statements below are
 dated records, not the installed version or new live-provider evidence. The
 [repository-graph guide](../guides/repository-knowledge-graph.md) records the
 separate, bounded Kit consumer dogfood.
-The [Scoped recall preview](../guides/knowledge.md#scoped-recall-preview)
+[Scoped recall](../guides/knowledge.md#scoped-recall-preview)
 also reads eligible file roots directly and can combine those matches
 with the derived index. The dated K5 search description below covers
 only the original indexed path.

@@ -7,7 +7,7 @@ import {
 import { useSurfaceVisibility } from '../../hooks/useSurfaceVisibilityFlags';
 import { markBuiltInSpeech } from './speechChoice';
 
-/** Reconcile the registration with live server previews and the selected Station. */
+/** Register Station (local) while the selected Station lists Local speech (only a personal host serves it). */
 export function useLocalSpeechProvider(disconnect?: () => void) {
   const { flags, previewsLoading } = useSurfaceVisibility();
   const enabled = flags.has('local-speech');
@@ -40,14 +40,11 @@ export function useLocalSpeechProvider(disconnect?: () => void) {
       dispose?.();
     };
   }, [enabled, apiBase, connectionId, scope]);
-  const preview = flags.has('station-voice');
-  // biome-ignore lint/correctness/useExhaustiveDependencies: A live speech endpoint belongs to exactly one Station and preview lifetime.
-  useLayoutEffect(
-    () => disconnect,
-    [disconnect, connectionId, apiBase, preview],
-  );
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A live speech endpoint belongs to exactly one Station.
+  useLayoutEffect(() => disconnect, [disconnect, connectionId, apiBase]);
   return {
-    stationVoice: preview,
+    // Station Voice graduated on 2026-12-21: every Station serves it.
+    stationVoice: true,
     localSpeech: enabled
       ? ('on' as const)
       : previewsLoading

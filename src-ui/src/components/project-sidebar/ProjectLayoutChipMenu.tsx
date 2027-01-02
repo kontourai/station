@@ -36,17 +36,19 @@ import { useSidebarPillRegions } from './pill-region-open';
 export function ProjectLayoutChipMenu({
   label,
   surfaceId,
+  onDockOpen,
   onClose,
 }: {
   /** The menu's accessible name; its rows read bare beneath it. */
   label: string;
   /** The Layout this chip names, as `layout:<projectId>/<layoutId>`. */
   surfaceId: string;
+  onDockOpen?: () => void;
   onClose: () => void;
 }) {
   // Read HERE rather than taken as a prop: the strip that mounts this is
   // eager, and the device read belongs with the rows it decides.
-  const { regions, openInRegion } = useSidebarPillRegions();
+  const { regions, openInRegion } = useSidebarPillRegions(onDockOpen);
   // Always open: this component only exists while the menu is.
   const menuRef = useMenuFocus<HTMLDivElement>(true, onClose);
 

@@ -1,4 +1,7 @@
-import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
+import {
+  pullRequestListWording,
+  pullRequestWording,
+} from '@kontourai/station-contracts/conversation-pull-request-links';
 import type {
   PullRequest,
   PullRequestCheck,
@@ -32,7 +35,6 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
 import { openExternalLink } from '../../platform/openExternalLink';
 import { plural } from '../../utils/plural';
@@ -93,18 +95,14 @@ type Intent =
       autoMerge: boolean;
     };
 
-const LEGACY_REVIEW_TABS = [
-  { key: 'review', label: 'Review' },
-  { key: 'guide', label: 'Guide' },
-] as const;
-const PREVIEW_REVIEW_TABS = [
+const REVIEW_TABS = [
   { key: 'review', label: 'Conversation' },
   { key: 'files', label: 'Files' },
   { key: 'checks', label: 'Checks' },
   { key: 'guide', label: 'Guide' },
   { key: 'head-review', label: 'Head review' },
 ] as const;
-type ReviewTab = (typeof PREVIEW_REVIEW_TABS)[number]['key'];
+type ReviewTab = (typeof REVIEW_TABS)[number]['key'];
 
 const MERGEABILITY_COPY: Record<PullRequest['mergeability'], string> = {
   mergeable: 'Merges cleanly into',
@@ -164,7 +162,7 @@ function readiness(data: PullRequestReviewSnapshot) {
       (landing.position !== undefined
         ? ` · Position ${landing.position}`
         : '') +
-      ' · Checks below cover the PR head'
+      ` · Checks below cover the ${pullRequestWording(pr).abbreviation} head`
     );
   if (pr.reviewDecision === 'changes_requested') return 'Changes requested';
   if (jobs.some((c) => c.blockedBy?.length)) return 'Checks blocked';
@@ -514,6 +512,7 @@ function ReviewOwner({
   const { getDraft, setDraft, updateChat } = useActiveChatActions();
   // A GitLab target is merge request `!42`; every label names it that way.
   const wording = pullRequestWording(target);
+  const backLabel = `Back to ${pullRequestListWording([target]).plural}`;
   const reference = `${target.owner}/${target.repository} ${wording.reference}`;
   const {
     text: body,
@@ -567,26 +566,20 @@ function ReviewOwner({
     ];
   };
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const redesigned = useSurfaceVisibilityFlags().has('pull-request-workspace');
   const [selectedTab, setReviewTab] = useState<ReviewTab>(
-    redesigned && initialChecks ? 'checks' : 'review',
+    initialChecks ? 'checks' : 'review',
   );
   const panel = useRef<HTMLElement>(null);
   const [visible, setVisible] = useState(true);
   const scroll = useRef(new Map<ReviewTab, number>());
   useEffect(() => {
-    if (
-      !redesigned ||
-      !panel.current ||
-      typeof IntersectionObserver === 'undefined'
-    )
-      return;
+    if (!panel.current || typeof IntersectionObserver === 'undefined') return;
     const observer = new IntersectionObserver(([entry]) =>
       setVisible(!!entry?.isIntersecting),
     );
     observer.observe(panel.current);
     return () => observer.disconnect();
-  }, [redesigned]);
+  }, []);
   const [method, setMethod] = useState<PullRequestMergeMethod>('merge');
   const { guard, DiscardModal } = useUnsavedGuard(
     Boolean(body) || pending,
@@ -620,34 +613,31 @@ function ReviewOwner({
   const sentChecks = feedback.byPullRequest.data?.sentChecks;
   // Head review is a tab only where Station's head review is offered: with
   // agent feedback or its head review off, the tab could only say so.
-  const tabs = !redesigned
-    ? LEGACY_REVIEW_TABS
-    : feedback.chat.headReview
-      ? PREVIEW_REVIEW_TABS
-      : PREVIEW_REVIEW_TABS.filter((tab) => tab.key !== 'head-review');
+  const tabs = feedback.chat.headReview
+    ? REVIEW_TABS
+    : REVIEW_TABS.filter((tab) => tab.key !== 'head-review');
   const reviewTab = tabs.some((tab) => tab.key === selectedTab)
     ? selectedTab
     : 'review';
   const review = useQuery({
-    queryKey: ['pull-request-review', identity, redesigned ? 'checks' : 'full'],
+    queryKey: ['pull-request-review', identity, 'checks'],
     queryFn: ({ signal }) =>
       getPullRequestReview(
         scope!.apiBase,
         target,
         { signal, requestScope: scope! },
-        redesigned ? 'checks' : undefined,
+        'checks',
       ),
-    enabled: !!scope?.isCurrent() && (!redesigned || visible),
-    refetchOnWindowFocus: !redesigned || visible,
+    enabled: !!scope?.isCurrent() && visible,
+    refetchOnWindowFocus: visible,
     retry: false,
-    staleTime: redesigned ? 15_000 : 0,
-    gcTime: redesigned ? 120_000 : 0,
-    refetchOnMount: redesigned ? true : 'always',
+    staleTime: 15_000,
+    gcTime: 120_000,
+    refetchOnMount: true,
     refetchIntervalInBackground: false,
     refetchInterval: (query) => {
       const value = query.state.data?.data;
       if (
-        !redesigned ||
         !visible ||
         !scope?.isCurrent() ||
         value?.part !== 'checks' ||
@@ -667,7 +657,7 @@ function ReviewOwner({
       : reviewTab === 'review'
         ? 'conversation'
         : undefined;
-  const loadSection = redesigned && summary?.part === 'checks' && !!section;
+  const loadSection = summary?.part === 'checks' && !!section;
   const detail = useQuery({
     queryKey: [
       'pull-request-review',
@@ -729,9 +719,9 @@ function ReviewOwner({
   };
   const sectionReady = !loadSection || !!matches;
   useLayoutEffect(() => {
-    if (redesigned && panel.current && sectionReady)
+    if (panel.current && sectionReady)
       panel.current.scrollTop = scroll.current.get(reviewTab) ?? 0;
-  }, [redesigned, reviewTab, sectionReady]);
+  }, [reviewTab, sectionReady]);
   const caps = review.data?.effectiveCapabilities;
   const writable =
     !!scope?.isCurrent() &&
@@ -976,18 +966,18 @@ function ReviewOwner({
   return (
     <section
       ref={panel}
-      className={`pull-request-review${redesigned ? ' pull-request-review--preview' : ''}`}
+      className="pull-request-review pull-request-review--preview"
       aria-label={`${wording.headingNoun} review`}
     >
       <fieldset
         className="pull-request-review__bar"
-        aria-label="Pull request tools"
+        aria-label={`${wording.headingNoun} tools`}
       >
         {onBack && (
           <IconButton
             className="pull-request-review__icon"
-            aria-label="Back to pull requests"
-            title="Back to pull requests"
+            aria-label={backLabel}
+            title={backLabel}
             onClick={() => guard(onBack)}
           >
             <ArrowLeftGlyph />
@@ -1050,7 +1040,7 @@ function ReviewOwner({
         />
       ) : review.isPending ? (
         <SkeletonBlock label={`Reading ${wording.noun} review`} />
-      ) : review.error && (!redesigned || !data) ? (
+      ) : review.error && !data ? (
         <ErrorState
           variant="compact"
           title="Review unavailable"
@@ -1077,32 +1067,24 @@ function ReviewOwner({
             headSha={data.headSha}
             observedAt={data.observedAt}
           />
-          {redesigned && (
-            <div className="pull-request-review__readiness">
-              {stackContext && (
-                <p className="pull-request-review__muted">{stackContext}</p>
-              )}
-              <StatusSummary title={readiness(data)} />
-              {reviewTab !== 'checks' && (
-                <Button onClick={() => selectTab('checks')}>View checks</Button>
-              )}
-            </div>
-          )}
+          <div className="pull-request-review__readiness">
+            {stackContext && (
+              <p className="pull-request-review__muted">{stackContext}</p>
+            )}
+            <StatusSummary title={readiness(data)} />
+            {reviewTab !== 'checks' && (
+              <Button onClick={() => selectTab('checks')}>View checks</Button>
+            )}
+          </div>
           <PullRequestFeedbackStrip strip={feedback} reference={reference} />
-          {redesigned && linkedGroups && linkedGroups.length > 0 && (
+          {linkedGroups && linkedGroups.length > 0 && (
             <div className="pull-request-review__meta">
               {linkedGroups.map((group) => (
                 <PullRequestChip key={group} label={group} tone="neutral" />
               ))}
             </div>
           )}
-          {redesigned ? (
-            !data.part || reviewTab === 'files' ? (
-              decisions
-            ) : null
-          ) : (
-            <PullRequestHeadReviewSection strip={feedback} />
-          )}
+          {!data.part || reviewTab === 'files' ? decisions : null}
           <p
             className="pull-request-review__status pull-request-review__status--live"
             role="status"
@@ -1161,7 +1143,7 @@ function ReviewOwner({
               />
             ) : (
               <>
-                {(!redesigned || reviewTab === 'checks') && (
+                {reviewTab === 'checks' && (
                   <PageSection
                     className="page-section--embedded"
                     headingAs="h3"
@@ -1178,11 +1160,7 @@ function ReviewOwner({
                     </p>
                     <PullRequestChecks
                       key={data.headSha}
-                      source={
-                        redesigned
-                          ? { target, headSha: data.headSha }
-                          : undefined
-                      }
+                      source={{ target, headSha: data.headSha }}
                       checks={data.checks}
                       siteName={siteName}
                       onAddToChat={activeChat ? addCheckToChat : undefined}
@@ -1195,8 +1173,7 @@ function ReviewOwner({
                     />
                   </PageSection>
                 )}
-                {(!redesigned || reviewTab === 'review') &&
-                data.pullRequest.body?.trim() ? (
+                {reviewTab === 'review' && data.pullRequest.body?.trim() ? (
                   <PageSection
                     className="page-section--embedded"
                     headingAs="h3"
@@ -1209,7 +1186,7 @@ function ReviewOwner({
                     </div>
                   </PageSection>
                 ) : null}
-                {(!redesigned || reviewTab === 'files') && (
+                {reviewTab === 'files' && (
                   <PageSection
                     className="page-section--embedded"
                     headingAs="h3"
@@ -1269,7 +1246,7 @@ function ReviewOwner({
                     />
                   </PageSection>
                 )}
-                {(!redesigned || reviewTab === 'review') && (
+                {reviewTab === 'review' && (
                   <PageSection
                     className="page-section--embedded"
                     headingAs="h3"
@@ -1335,7 +1312,6 @@ function ReviewOwner({
                     </ResponsiveSurfaceActions>
                   </PageSection>
                 )}
-                {!redesigned && decisions}
               </>
             )}
           </div>

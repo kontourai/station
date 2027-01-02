@@ -1,0 +1,13 @@
+{
+  "revision": "430e41b5ca3c3eb75ea0cdb58603af95a5952395",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Text search, not a full read: searched this page for Station safety configuration, command-not-granted and STATION_SAFETY_KEYS. No passage lists the operator-only config fields, so the API reference's fuller list leaves it accurate.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Text search, not a full read: searched this page for Station safety configuration, command-not-granted and STATION_SAFETY_KEYS. No passage lists the operator-only config fields, so the API reference's fuller list leaves it accurate.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Text search, not a full read: searched this page for Station safety configuration, command-not-granted and STATION_SAFETY_KEYS. No passage lists the operator-only config fields, so the API reference's fuller list leaves it accurate.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/reference/api.md","note":"Read Station safety configuration: it now lists all 31 operator-only fields, grouped, including desktopNearbyDiscovery and conversationRetention, and says anyone else (an agent or a Member) gets 403 command-not-granted with persisted false. Checked the list key by key against STATION_SAFETY_KEYS in src-server/routes/system/config.ts and the isOperatorInPersonNotAgent check beside it.","inputs":["docs/reference/api.md"]}
+  ]
+}

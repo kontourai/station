@@ -26,7 +26,6 @@ import {
 } from '../../components/state';
 import { TimeField } from '../../components/TimeField';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import {
   describeFailedAction,
   describeReadFailure,
@@ -64,28 +63,24 @@ function browserTimeZone(): string | undefined {
 }
 
 /**
- * Agent delivery is the Station default. The preview also applies it to
- * agent pop-ups. Keep the device filter independent of Station reads and
- * writes, including while a saved document is unavailable.
+ * The Station default also applies to agent pop-ups. Keep the device filter
+ * available even when Station preferences cannot be read or saved.
  */
 export default function NotificationDeliverySettings() {
   const { namespace } = useAuthorityPersistence();
-  const inbox = useSurfaceVisibilityFlags().has('notification-inbox');
   return (
     <>
       <fieldset className="settings__notification-sounds">
-        <legend>
-          {inbox ? 'Pop-ups and phone alerts' : 'Notification delivery'}
-        </legend>
-        <NotificationDeliveryPreferences inbox={inbox} />
-        {inbox && <ToastSettings />}
+        <legend>Pop-ups and phone alerts</legend>
+        <NotificationDeliveryPreferences />
+        <ToastSettings />
       </fieldset>
       {namespace && <HiddenWarnings />}
     </>
   );
 }
 
-function NotificationDeliveryPreferences({ inbox }: { inbox: boolean }) {
+function NotificationDeliveryPreferences() {
   const id = useId();
   const [devicesOpen, setDevicesOpen] = useState(false);
   const preferences = useNotificationPreferencesQuery();
@@ -220,10 +215,7 @@ function NotificationDeliveryPreferences({ inbox }: { inbox: boolean }) {
         >
           {current.agentNotifications === 'off'
             ? 'Off mutes agent alerts by default but keeps notices in your Inbox. Chats and automations can still alert you.'
-            : inbox
-              ? 'The default for agent pop-ups, phone alerts and desktop notifications.'
-              : 'The default for agent alerts on phones and desktops.'}
-          {!inbox && ' In-app pop-ups are separate.'}
+            : 'The default for agent pop-ups, phone alerts and desktop notifications.'}
           {hasOverrides &&
             ' Station checks the agent’s setting first, then the Project’s, then this default.'}
         </p>

@@ -12,12 +12,16 @@ import type {
   PullRequestLinkIdentity,
 } from './conversation-pull-request-links.js';
 
-/** The Feature Preview every part of this feature is behind. */
+/**
+ * The retired preview's catalog entry, which reads as the
+ * `pullRequestAgentFeedback` setting (graduated 2026-12-21). A client checks
+ * the chat's Station entry: an older Station lists its preview choice.
+ */
 export const PULL_REQUEST_FEEDBACK_PREVIEW_ID = 'pull-request-agent-feedback';
 
 /**
- * Station's independent review of each new head: behind this preview as
- * well as `pull-request-agent-feedback`.
+ * Station's independent review of each new head. Its entry reads as the
+ * same setting; an older Station lists its own preview choice.
  */
 export const PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID = 'pull-request-head-review';
 

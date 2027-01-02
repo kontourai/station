@@ -41,6 +41,8 @@ export async function enableChatWorkspacePreview(page: Page) {
 
 /** Explicit optional shell reads; keep each envelope aligned with its route owner. */
 const READS: Readonly<Record<string, unknown>> = {
+  // Read just after the first view since Open and Settled graduated.
+  '/api/conversations/work-state': { success: true, data: { settled: {} } },
   '/api/me/preferences': {
     success: true,
     data: {

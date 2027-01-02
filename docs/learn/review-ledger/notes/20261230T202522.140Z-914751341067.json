@@ -1,0 +1,17 @@
+{
+  "revision": "1f967c36bc61423dcdae59d058fb5cedc2d93a1c",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked selection across folding and reopening, including the current child and a chat with an unsent draft, against the shared phone list and action tray. The change does not alter touch targets or list geometry.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the phone list from selection into the action tray. It now drops hidden rows before paint. The retained reader, Back, New chat, authority, scope, filters and Task navigation in the composer, placement, responsive UI and getting started guides keep their existing owners.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the phone list from selection into the action tray. It now drops hidden rows before paint. The retained reader, Back, New chat, authority, scope, filters and Task navigation in the composer, placement, responsive UI and getting started guides keep their existing owners.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Traced the phone list from selection into the action tray. It now drops hidden rows before paint. The retained reader, Back, New chat, authority, scope, filters and Task navigation in the composer, placement, responsive UI and getting started guides keep their existing owners.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the phone list from selection into the action tray. It now drops hidden rows before paint. The retained reader, Back, New chat, authority, scope, filters and Task navigation in the composer, placement, responsive UI and getting started guides keep their existing owners.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the family summary and selection against the rows actually shown and the bell’s open request count. The getting started steps still reach the same Task, chat and approval controls.","inputs":["src-ui/src/components/chat-dock/InboxGroupList.tsx"]}
+  ]
+}

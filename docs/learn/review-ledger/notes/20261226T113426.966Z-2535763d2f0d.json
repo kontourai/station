@@ -1,0 +1,7 @@
+{
+  "revision": "de7461a77d67d54c3fa3b832125c2cb45b4411d8",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"Checked the domain map rows that cite destination-registry.ts and station-connection-chat.spec.ts: #6913 only drops retired preview gates there (Chats destination, paired chats spec); the owners and routes the rows name are unchanged.","inputs":["CONTEXT-MAP.md","src-ui/src/app-shell/destination-registry.ts","tests/station-connection-chat.spec.ts"]}
+  ]
+}

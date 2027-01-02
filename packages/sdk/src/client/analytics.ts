@@ -49,9 +49,9 @@ export interface UsageRollupQuery {
   modelConnectionId?: string;
   /**
    * #5068: only this Project's Sessions. Requires `localOnly`, since Projects
-   * are per Station. Send it only while the host offers the
-   * `project-coordination` preview: an older host ignores it and answers
-   * unfiltered totals.
+   * are per Station. Send it only while the host's catalog lists
+   * `project-coordination` as on (current hosts list it as graduated): an
+   * older host ignores it and answers unfiltered totals.
    */
   projectSlug?: string;
   localOnly?: boolean;

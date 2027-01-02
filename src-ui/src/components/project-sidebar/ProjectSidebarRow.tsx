@@ -199,6 +199,7 @@ export function ProjectSidebarRow({
               ? waitingOnYou
               : undefined,
           current: isActive && activeLayout === layout.slug,
+          onDockOpen: onNavigate,
           dockSurfaceId: sidebarLayoutPaneId({
             kind: 'project',
             projectId: project.id,

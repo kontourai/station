@@ -31,7 +31,8 @@ export function visibleCatalogIds(options: {
       return options.experimentalStationRoutesEnabled === true;
     if (entry.conditional === 'chat-workspace')
       return options.chatWorkspaceEnabled === true;
-    if (entry.conditional === 'project-sharing-setting')
+    // Shown only with a host authority (AccountSharingSection).
+    if (entry.id === 'project-sharing')
       return options.projectSharingSettingEnabled === true;
     if (entry.conditional === 'operator') return options.isOperator === true;
     return true;

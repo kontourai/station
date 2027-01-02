@@ -27,6 +27,8 @@ export class TerminalOutputSanitizer {
       this.surrogate = input.slice(-1);
       input = input.slice(0, -1);
     }
+    if (this.state === 'text' && !/[^\t\n\r\x20-\x7e]/.test(input))
+      return input;
     let output = '';
     for (const char of input) {
       const point = char.charCodeAt(0);

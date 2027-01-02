@@ -83,7 +83,7 @@ implements it. No existing enrollment behavior changes in this design PR.
 | [HTTP MCP route](../../src-server/routes/mcp/station-control-mcp-route.ts) | Internal HTTP MCP has loopback and per-session token checks. Do not widen this route or reuse its credentials. Add a separate inbound router. |
 | [Request authority](../../src-server/security/station-control-request-authority.ts) and [caller](../../src-server/runtime/mcp/station-control-caller.ts) | Existing callers derive ownership and Project from Station-started Session records. Add an explicit grant-derived caller variant; never invent an engine Session to obtain authority. |
 | [Conversation discovery](../../src-server/routes/chat/conversation-work-search.ts), [conversation admission](../../src-server/routes/chat/conversation-reference-read.ts), [activity](../../src-server/routes/orchestration/session-project-activity.ts) | Discovery already filters by caller and admission before returning content. Extend those admission paths to grant callers, preserving partial/unavailable results. A `projectSlug` filter is not authority. |
-| [Conversation message reader](../../src-server/routes/chat/conversation-message-reader.ts), [message/list routes](../../src-server/routes/chat/conversations.ts) and [agent tools](../../src-server/tools/station-control-agent-tools.ts) | `get_conversation_messages` reaches `/:slug/conversations/:conversationId/messages`; `list_conversations` reaches `/:slug/conversations`. The reader's `storeReadable` checks only owner for recognized principal-scoped agents and admits unrecognized callers; listing merges owner-scoped file/native history without a grant Project check. R4c must add stable-Project admission before either source is read/counts are projected, including every lineage Session. |
+| [Conversation message reader](../../src-server/routes/chat/conversation-message-reader.ts), [message/list routes](../../src-server/routes/chat/conversations.ts) and [agent tools](../../src-server/tools/station-control-agent-tools.ts) | `get_conversation_messages` reaches `/:slug/conversations/:conversationId/messages`; `list_conversations` reaches [the paged inventory](../../src-server/routes/chat/conversation-discovery.ts) at `/api/conversations?view=discovery`. The reader's `storeReadable` checks only owner for recognized principal-scoped agents and admits unrecognized callers; listing merges owner-scoped file/native history without a grant Project check. R4c must add stable-Project admission before either source is read/counts are projected, including every lineage Session. |
 | [Request-authority predicate](../../src-server/security/station-control-request-authority.ts) and [reference-read admission](../../src-server/routes/chat/conversation-reference-read.ts) | `isPrincipalScopedAgentRequest` recognizes only existing internal caller kinds; the reference route passes no caller to admission for other kinds. Make the outside-caller variant exhaustive in the predicate and reference admission; unknown/missing outside authority refuses, never falls through to a person/operator read. Preserve existing authenticated person/server paths. |
 | [Engine OAuth proxy](../../src-server/routes/mcp/engine-oauth-proxy-route.ts) | Station is an OAuth client/proxy for outbound tool access here. The proposed issuer, store, credentials and audience are separate. |
 | [Connections guide](../guides/connections.md) and [module map](../architecture/module-map.md) | Add an Outside clients section within the existing Connections surface during implementation. Do not present inbound grants as outbound Engine accounts. |
@@ -166,7 +166,7 @@ and approval. Do not silently retarget tokens or redirect bearer requests.
 
 `C` is the trusted approval HTTPS origin, provided by the legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` setting or the enabled
-[dynamic publication preview](station-routes.md#dynamic-https-publications-preview).
+[dynamic publication setting](station-routes.md#dynamic-https-publications-preview).
 It reaches only the consent listener. It may share O's DNS name on a different
 port, as in S3/S4; it must remain a different origin. Operator cookies reaching
 both ports do not authorize ceremonies on O. Browser approval on C requires
@@ -878,9 +878,9 @@ and continuation capabilities to grant/family/version/scope. Preserve discovery'
 R4c must explicitly cover `conversation-message-reader.ts`'s owner-only
 `storeReadable` branch, both the file and native fallback/lineage paths, and
 `conversations.ts`'s `/:slug/conversations/:conversationId/messages` and
-`/:slug/conversations` list route. These back `get_conversation_messages` and
-`list_conversations`; neither owner equality nor a missing adapter proves
-Project admission. Extend `isPrincipalScopedAgentRequest` exhaustively for the
+`/:slug/conversations` list route. Check `list_conversations` at
+`/api/conversations?view=discovery` as well. Owner equality and adapter
+availability do not establish Project admission. Extend `isPrincipalScopedAgentRequest` exhaustively for the
 outside-caller variant and refuse unknown/missing outside authority before
 these reads. Also extend `conversation-reference-read.ts`'s caller selection
 and admission: an outside variant must never become `undefined` and take the

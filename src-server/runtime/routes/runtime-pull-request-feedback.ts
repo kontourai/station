@@ -17,6 +17,8 @@ import type {
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
+  PULL_REQUEST_FEEDBACK_PREVIEW_ID,
+  PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID,
   pullRequestFeedbackActive,
   pullRequestFeedbackKey,
   pullRequestFeedbackSends,
@@ -168,7 +170,13 @@ export interface PullRequestFeedbackRuntimeDeps {
     DelegationResultDelivery,
     'startPullRequestWatch' | 'watchedPullRequests' | 'observePullRequest'
   >;
-  featurePreviews: FeaturePreviewRegistry;
+  /**
+   * The `pullRequestAgentFeedback` setting, read now. Throws when the app
+   * config cannot be read, which reads as off.
+   */
+  agentFeedbackEnabled(): boolean;
+  /** Keeps the retired previews' entries for clients from before 2026-12-21. */
+  featurePreviews: Pick<FeaturePreviewRegistry, 'keepGraduated'>;
   eventStore: EventStore | undefined;
   inbox: ThreadInboxDelivery | undefined;
   /**
@@ -579,25 +587,34 @@ export function composePullRequestFeedbackRuntime(
 ): PullRequestFeedbackRuntime | undefined {
   const { eventStore, inbox } = deps;
   if (deps.hosted || !eventStore || !inbox) return undefined;
-  const preview = deps.featurePreviews.bind({
-    // A literal, as docs:feature-previews:check reads it.
-    id: 'pull-request-agent-feedback',
+  const enabled = () => {
+    try {
+      return deps.agentFeedbackEnabled();
+    } catch {
+      // A setting that cannot be read must never start polling or messages.
+      return false;
+    }
+  };
+  // Head review is offered wherever agent feedback is on; each pull request
+  // still needs a person's "Review each new head".
+  const headReviewEnabled = enabled;
+  // Graduated 2026-12-21 into the `pullRequestAgentFeedback` setting. Clients
+  // from before then show agent feedback and head review only while these
+  // entries read as on, so they follow the setting.
+  deps.featurePreviews.keepGraduated({
+    id: PULL_REQUEST_FEEDBACK_PREVIEW_ID,
     label: 'Pull request agent feedback',
     description:
-      "Send a chat's agent its pull request's failing checks, review comments and merge conflicts. Uses the host gh login.",
+      'Now a Station setting in Settings → Agent runs. This switch can no longer be changed.',
+    enabled,
   });
-  const enabled = () =>
-    preview.select({ enabled: () => true, disabled: () => false });
-  const headReviewPreview = deps.featurePreviews.bind({
-    // A literal, as docs:feature-previews:check reads it.
-    id: 'pull-request-head-review',
+  deps.featurePreviews.keepGraduated({
+    id: PULL_REQUEST_HEAD_REVIEW_PREVIEW_ID,
     label: 'Pull request head review',
     description:
-      "Run Station's independent review on each new head of a pull request a chat owns, and send its required findings to the agent. Needs Pull request agent feedback. Pull requests already set to review resume when you turn this on.",
+      'Now part of Pull request agent feedback in Settings → Agent runs. This switch can no longer be changed.',
+    enabled,
   });
-  const headReviewEnabled = () =>
-    enabled() &&
-    headReviewPreview.select({ enabled: () => true, disabled: () => false });
   const holder = new PullRequestFeedbackStoreHolder(() =>
     pullRequestFeedbackStorePath(deps.homeDir),
   );

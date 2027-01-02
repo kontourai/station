@@ -48,7 +48,6 @@ import { NativeContextMenuGuard } from './components/NativeContextMenuGuard';
 import { ConnectionBannerSource } from './components/notifications/ConnectionBannerSource';
 import { DataFolderBannerSource } from './components/notifications/DataFolderBannerSource';
 import { HomeRecoveryBannerSource } from './components/notifications/HomeRecoveryBannerSource';
-import { HiddenWarningsPreviewContext } from './components/notifications/hidden-warnings';
 import {
   SetupReturnNotice,
   StationDetailsHost,
@@ -241,7 +240,6 @@ function App({
   const workspaceRoot = useRef<HTMLDivElement>(null);
   const visibility = useSurfaceVisibility();
   const chatWorkspaceEnabled = visibility.flags.has('chat-workspace');
-  const showNavigationHistory = visibility.flags.has('navigation-history');
   const measureChatWorkspace = chatWorkspaceEnabled && !isMobileViewport;
   const [geometry, setGeometry] = useState<ChatWorkspacePreview>();
   const mainRef = useRef<HTMLDivElement>(null);
@@ -814,7 +812,7 @@ function App({
       routedView
     );
 
-  const shell = (
+  return (
     <PushNotificationsProvider value={pushNotifications}>
       <ProjectsProvider>
         <TaskShapingHost />
@@ -892,7 +890,6 @@ function App({
                     <Header
                       currentView={displayCurrentView}
                       onNavigate={navigateToView}
-                      showNavigationHistory={showNavigationHistory}
                     />
                   )}
                   <AfterFirstView>
@@ -1028,13 +1025,6 @@ function App({
         </LayoutChatPlacementContext.Provider>
       </ProjectsProvider>
     </PushNotificationsProvider>
-  );
-  return (
-    <HiddenWarningsPreviewContext.Provider
-      value={visibility.flags.has('hidden-warnings')}
-    >
-      {shell}
-    </HiddenWarningsPreviewContext.Provider>
   );
 }
 

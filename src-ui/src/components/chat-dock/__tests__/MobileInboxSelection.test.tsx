@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import {
   act,
   fireEvent,
@@ -82,6 +83,12 @@ function row(id: string): HomeWorkItem {
     modelLabel: 'Codex',
     lifecycleLabel: 'Recent',
     updatedAt: 1000,
+  };
+}
+function file(id: string): HomeWorkItem {
+  return {
+    ...row(savedFileChatId({ agentSlug: agentId('writer'), id })),
+    conversationId: undefined,
   };
 }
 /** Only rows of chats kept as a file, and those named `kept…`. */
@@ -201,6 +208,35 @@ it('stops a batch when its Station selection disappears during the first write',
   await act(async () => finish());
   expect(mutate).toHaveBeenCalledTimes(1);
 });
+it('does not reselect a hidden row for retry after the first settlement', async () => {
+  const onChange = vi.fn();
+  const first = row('one');
+  mutate.mockResolvedValueOnce(undefined);
+  const view = render(tray([first, row('two')], onChange));
+  fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+  expect(mutate).toHaveBeenCalledTimes(1);
+  // Update the selected rows before the first write resumes after await.
+  view.rerender(tray([first], onChange));
+  await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+  expect(mutate).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith(null);
+});
+
+it('skips chats dropped from the selection while a confirmed batch is in progress', async () => {
+  const onChange = vi.fn();
+  const first = file('one');
+  removeChat.mockResolvedValueOnce(undefined);
+  const view = render(tray([first, file('two')], onChange));
+  choose('Delete…');
+  fireEvent.click(screen.getByRole('button', { name: 'Delete chats' }));
+  expect(removeChat).toHaveBeenCalledTimes(1);
+  // Update the selected rows before the first write resumes after await.
+  view.rerender(tray([first], onChange));
+  await waitFor(() => expect(onChange).toHaveBeenCalledOnce());
+  expect(removeChat).toHaveBeenCalledTimes(1);
+  expect(onChange).toHaveBeenCalledWith(null);
+});
+
 it('keeps a selection holding a row already done from Mark done', () => {
   work.settled = { two: '2026-11-01T00:00:00.000Z' };
   render(
@@ -297,10 +333,6 @@ it('copies the one selected row’s chat ID without leaving selection', async ()
 
 it('deletes the selected file chats after one question, and keeps what failed', async () => {
   const onChange = vi.fn();
-  const file = (id: string) => ({
-    ...row(savedFileChatId({ agentSlug: 'writer', id } as never)),
-    conversationId: undefined,
-  });
   removeChat
     .mockResolvedValueOnce(undefined)
     .mockRejectedValueOnce(new Error('refused'));
@@ -330,8 +362,7 @@ it('deletes the selected file chats after one question, and keeps what failed', 
 
 it('names three of the chats it would delete, and says how many more', () => {
   const files = ['one', 'two', 'three', 'four', 'five'].map((id) => ({
-    ...row(savedFileChatId({ agentSlug: 'writer', id } as never)),
-    conversationId: undefined,
+    ...file(id),
     title: `Chat ${id}`,
   }));
   render(tray(files));

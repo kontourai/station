@@ -174,18 +174,16 @@ completion. Later native transcript reads include both the copied parent rows
 and new runtime turns. This is an independent Conversation, with explicit parent
 provenance, rather than another child Session in the parent's lineage.
 
-A fork may be recorded as a side chat of its source (`relation: 'side-chat'`,
-behind the `side-chats` Feature Preview). It is an ordinary fork with a marker:
+A fork may be recorded as a side chat of its source (`relation: 'side-chat'`).
+It is an ordinary fork with a marker:
 its saved context, first send and delivery are those of any fork. The fork is
 recorded on the side chat alone, so the source conversation gains no event and
 keeps its history time and archive state; a source that was archived stays
 archived, and still lists its side chats. The side chat is saved under an
 ordinary fork's title, and it never wrote a fact to its source, so deleting an
-unsent one leaves none there. `read_conversation` does not return the marker. With
-the preview on or off it names a side chat's parent and branch turn as it does
-any fork's, and carries no `sourceSessionId` for it. With the preview off the
-conversation list and point reads carry no fork facts for a side chat, and its
-source's `forkedTo` does not list it.
+unsent one leaves none there. `read_conversation` does not return the marker. It
+names a side chat's parent and branch turn as it does any fork's, and carries no
+`sourceSessionId` for it.
 
 An authorized fork with no provider Session opens as `fork-ready`, with
 `transcript.owner: 'fork-context'`. First send creates the real provider Session;
@@ -1147,7 +1145,7 @@ retained across credential recovery for that session.
 
 ### Send a staged Agent change
 
-With **Stage chat Agent changes** enabled, submit the first message with
+Submit the first message with
 `POST /api/orchestration/conversations/:conversationId/staged-handoff`. Supply
 the ordinary handoff target and idempotency key, `target.expectedEngine`, and
 `stagedHandoff: { expectedCurrentSessionId, contextPolicy: "continue-from-history" }`.
@@ -2418,9 +2416,37 @@ It records no decision, completion time or failure. The generic
 `GET /api/runs?source=orchestration` and `GET /api/runs/:runId` readers
 use the same status and carry the observation in `metadata.answerability`.
 
+### Other writers in the same folder
+
+`GET /api/orchestration/sessions/read-model` can include
+`data[].workspaceWriters` on a Project chat with live work. This optional
+field is for a current personal Station reader with a person's credential
+and access to folder information. Hosted requests, Station Control Agents,
+requests forwarded by a paired Station, readers restricted to Project
+roles and requests with `limit` omit it.
+
+The [Session summary](../../packages/contracts/src/orchestration.ts) lists
+up to five distinct entries for other work in the same folder.
+
+| Entry | Fields |
+| --- | --- |
+| Readable chat | `kind: "chat"`, Conversation `id` and display `name` |
+| Readable Task | `kind: "task"`, Task `id` and display `name` |
+| One or more hidden writers | Only `kind: "anonymous"` |
+
+The single-line name comes from the Agent’s display name or slug, with
+`Another agent` as a fallback. Station never substitutes the chat’s title.
+A named entry can include `waitingFor` (`"approval"` or `"answer"`).
+Only a wait on a Session whose recorded owner matches the reader can
+include `yours: true`. Opening the target and responding to a request each
+require their usual authorization.
+
+Use the latest list response. Drop earlier entries if the field disappears.
+Older hosts can omit it entirely. A missing list gives no assurance that a
+folder is idle, and sharing a folder says nothing about which files changed.
+
 ### Parallel worktree changes
 
-Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.
 `GET /api/orchestration/sessions/:threadId?view=workspace-collisions-v1`
 returns `data.workspaceFileCollisions`, a list of `{otherSessionId, paths}`
 for overlaps with readable active Sessions in separate worktrees of the
@@ -3114,6 +3140,30 @@ request state before making an explicit decision. Send `respondToRequest` with
 completing; the diagnostic deliberately does not answer it for you.
 
 
+## Review personal chats
+
+The **Open and Settled inbox** exposes `canReview` on
+`GET /api/conversations/work-state` for the personal owner. Station Control
+callers cannot use personal review. Page eligible open chat metadata with
+`GET /api/conversations?view=review&limit=40` and the returned `nextCursor`
+as `cursor`. Before copying text, the work-state read with repeated `share`
+IDs and a `destination` checks that every chat is still private and owned.
+Its `data.allowed` grants no transcript access. Reads still require their own permission.
+
+Repeat the `review` query parameter on the work-state read for up to ten
+conversation IDs. Include the active conversation as `currentChat` when
+present. Use `requirePullRequest=1` or `requireWorktree=1` to skip chats
+without that evidence. Each entry in `data.review` has an ID and either
+a reason or a revision with verified counts. The check reads recorded
+evidence without contacting a forge or changing a checkout.
+
+After the person confirms, `PUT /api/conversations/:id/work-state` with
+`{ settled: true, review: { currentChat, requirePullRequest, requireWorktree }, revision }`
+rechecks ownership, activity, evidence and the revision. Use null for
+no active chat and booleans for both requirements. Send the returned
+`data.at` in `{ settled: false, undoAt }` to reopen an unchanged settlement.
+A stale review or undo returns 409. Each chat has its own result.
+
 ## Review work in the attention inbox
 
 `GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
@@ -3154,8 +3204,8 @@ The optional `failure` carries the terminal error's classified `kind` and any
 provider-supplied ISO `retryAfter` instant. The readable reason stays in
 `body`. Older hosts can omit all three new fields.
 
-With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
-Feature previews**:
+Attention snooze (formerly the `attention-snooze` Feature Preview) adds two
+routes. A projection composed without a snooze store answers both with 404.
 
 - `POST /api/attention/:id/snooze` accepts `{until: string}` and returns
   `{success: true, data: {snoozedUntil: string}}` with status 200. `until` must
@@ -3181,10 +3231,13 @@ woken since is not put back. No source decision or activity is deleted.
 Both mutations use the same `orchestration:operate` pairing scope as `/ack`.
 Like `/ack`, they emit no event; SDK mutations invalidate the attention cache
 and the attention query polls every 10 seconds. Expiry is observed on the next
-read, without a background timer. Disabling the preview refuses mutations with
-404 and `code: 'feature_preview_disabled'`, and omits snooze decoration while
-off; saved unexpired snoozes apply again if enabled for the same source version.
-This preview adds local file writes and no provider calls or background jobs.
+read, without a background timer. A Station released before December 21, 2026
+with its Attention snooze preview off refuses mutations with 404 and
+`code: 'feature_preview_disabled'` and omits snooze decoration; saved unexpired
+snoozes apply again once it is on, for the same source version. Snoozes add
+local file writes and no provider calls or background jobs. This record is
+separate from a chat's snooze in `conversation-work-state.json`: snoozing a chat
+on Home or in Chats leaves its attention item counted.
 
 Implementation and evidence: [routes](../../src-server/routes/orchestration/attention.ts),
 [projection](../../src-server/services/projects/attention-projection.ts),

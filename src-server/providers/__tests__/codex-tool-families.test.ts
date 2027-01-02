@@ -1,6 +1,6 @@
 /**
  * #2376 slice 3: Codex gets Station Control as tool families only when the
- * `codex-tool-families` preview is on, the installed Codex is at least the
+ * tool families are enabled, the installed Codex is at least the
  * qualified version, and station-control travels on the header-token path.
  *
  * These drive the session resolver, the real `CodexAdapter`, the runtime's

@@ -41,6 +41,13 @@
   gap: var(--k-space-1);
 }
 
+.appearance .segmented--choice:not([data-preview]) > .segmented__option {
+  height: auto;
+  min-height: max(var(--touch-target-min, 0px), var(--st-control-h) - 6px);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* ── Theme gallery ── */
 .appearance-theme__grid {
   display: grid;

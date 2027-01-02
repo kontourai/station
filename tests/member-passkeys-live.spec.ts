@@ -239,19 +239,17 @@ test.describe
         await expect(
           guest.getByRole('button', { name: 'Sign in with a passkey' }),
         ).toHaveCount(0);
-        const enabledPreview = await fetch(
-          `${live.api}/api/feature-previews/member-passkeys`,
-          {
-            method: 'PUT',
-            headers: {
-              Authorization: `Bearer ${operatorCredential}`,
-              'Content-Type': 'application/json',
-              Origin: live.ui,
-            },
-            body: JSON.stringify({ enabled: true }),
+        // The default-off memberPasskeys setting (was a Feature Preview).
+        const enabledSetting = await fetch(`${live.api}/config/app`, {
+          method: 'PUT',
+          headers: {
+            Authorization: `Bearer ${operatorCredential}`,
+            'Content-Type': 'application/json',
+            Origin: live.ui,
           },
-        );
-        expect(enabledPreview.status, await enabledPreview.clone().text()).toBe(
+          body: JSON.stringify({ memberPasskeys: true }),
+        });
+        expect(enabledSetting.status, await enabledSetting.clone().text()).toBe(
           200,
         );
 

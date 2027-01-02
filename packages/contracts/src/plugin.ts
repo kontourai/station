@@ -496,8 +496,9 @@ export interface PluginComponent {
   skippable?: boolean;
   /**
    * #5995: present on an Agent whose definition names no engine and that has
-   * no engine choice recorded yet, while the `plugin-agent-engine-choice`
-   * Feature Preview is on. The install gives the Agent `defaultConnectionId`
+   * no engine choice recorded yet (on a host from before 2026-12-21, only
+   * while its `plugin-agent-engine-choice` Feature Preview is on). The
+   * install gives the Agent `defaultConnectionId`
    * (the engine Station's default Agent uses; `null` keeps Station's own
    * engine) unless the install request's `agentEngines` names another.
    */

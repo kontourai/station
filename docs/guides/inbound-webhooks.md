@@ -11,12 +11,12 @@ repository webhook settings, use the HTTPS endpoint with the source id,
 JSON content type and that secret. Select only the events you need from
 workflow runs, check suites, pull requests and issues. A push subscription
 alone does not deliver these events.
-Keep GitHub automation observations enabled. The managed webhook policy
+Keep **GitHub automation observations** on in Settings → Agent runs. The managed webhook policy
 also applies here. GitHub signs the raw body in `X-Hub-Signature-256`.
 An accepted delivery records an observation. A matching watch can place
-a message in its registering conversation when GitHub automation Tasks
-are enabled. The response does not confirm that a model started.
-See [GitHub automation previews](../design/automations.md#observe-only-github-preview).
+a message in its registering conversation while **GitHub automation
+Tasks** is on. The response does not confirm that a model started.
+See [GitHub automations](../design/automations.md#observe-only-github-preview).
 
 ## Named inbound tokens
 

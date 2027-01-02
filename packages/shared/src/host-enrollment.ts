@@ -15,6 +15,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { join } from 'node:path';
+import { lengthPrefixed } from './host-proof-field.js';
 
 /** How long a request file, and the challenge reserved from it, may be used. */
 export const HOST_ENROLLMENT_REQUEST_LIFETIME_MS = 60_000;
@@ -35,14 +36,17 @@ export const HOST_ENROLLMENT_COMPLETE_DOMAIN =
  * which may approve on the person's behalf; `cli` is the CLI's, which may
  * not. `browser` asks for no credential at all: it is how `station open`
  * gets a single-use browser sign-in link, the pinned replacement for the
- * per-boot secret's `pairing/mint-ui-bootstrap` exchange.
+ * per-boot secret's `pairing/mint-ui-bootstrap` exchange. `api-docs` is the
+ * same for the API docs launcher page, in a slot of its own so neither link
+ * spends the other (#1259).
  */
-export type HostEnrollmentPurpose = 'desktop' | 'cli' | 'browser';
+export type HostEnrollmentPurpose = 'desktop' | 'cli' | 'browser' | 'api-docs';
 
 export const HOST_ENROLLMENT_PURPOSES: readonly HostEnrollmentPurpose[] = [
   'desktop',
   'cli',
   'browser',
+  'api-docs',
 ];
 
 /** What both proofs cover, in this order. */
@@ -109,13 +113,6 @@ export function parseHostTlsEndpoint(value: unknown): HostTlsEndpoint | null {
     return null;
   }
   return { schemaVersion: 1, tlsPort, ownerPid };
-}
-
-function lengthPrefixed(field: string): Buffer {
-  const bytes = Buffer.from(field, 'utf8');
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(bytes.byteLength);
-  return Buffer.concat([length, bytes]);
 }
 
 function transcriptFields(

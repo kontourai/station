@@ -1,0 +1,7 @@
+{
+  "revision": "82e54ed85679aef6f1c96b68a8157377d2c7cccd",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the citing page: analytics.ts only reorders one import and answers the landing-tax route with the pullRequestAgentFeedback setting refusal (404 setting_disabled) instead of the retired preview refusal; api.md's analytics rows stay accurate.","inputs":["src-server/routes/operations/analytics.ts"]}
+  ]
+}

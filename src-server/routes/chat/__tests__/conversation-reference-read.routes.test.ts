@@ -358,9 +358,8 @@ describe('read_conversation admission', () => {
       expect(body.code).toBe('conversation_out_of_scope');
       expect(body.reason).toBe(reason);
       expect(body.error).not.toContain('outside your session');
-      expect(body.error).toContain(
-        'Ask the person to reference the conversation in a message to you.',
-      );
+      expect(body.error).toContain('@ Chats');
+      expect(body.error).toContain('Inbox → Review chats');
     },
   );
 

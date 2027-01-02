@@ -638,8 +638,8 @@ The server-held peer ceremony is composed by
 [PeerEnrollmentService](../../src-server/services/peers/peer-enrollment-service.ts)
 and the [peer routes](../../src-server/routes/environments/peer-credential-routes.ts).
 The sender submits a stable UUID, exact origin and expected environment
-identity. The operator can start directly. The **Local task connections**
-preview lets a local launcher or desktop sign-in request a separate
+identity. The operator can start directly. On a personal Station, a local
+launcher or desktop sign-in can request a separate
 [review](../../src-server/routes/environments/peer-enrollment-review.ts)
 before the sender requests task access from the receiver. Only that sign-in or the operator
 can continue the resulting exchange. Proofs and exchanged bearers stay in
@@ -765,12 +765,13 @@ code card shows the QR, the manual code, a countdown, **Copy link** and
 **Copy code**; an expired code offers **New code**. The scan target, app channel,
 browser link and access sit under **More options**. If no HTTPS route exists or
 the code cannot be created, the panel says why and opens the address and access
-form. With the `host-reachability` Feature Preview on, a missing HTTPS route
-instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
+form. On a host that serves `GET /api/pairing/reachability`, a missing HTTPS
+route instead shows the host's diagnosis (`GET /api/pairing/reachability`) and one
 fix, such as **Make reachable on my tailnet**, which publishes the Station with
-Tailscale Serve and opens the code on the new origin; the address form moves
+Tailscale Serve and opens the code on the new origin and shows only when the
+host app passes `developerTools` (Developer tools on); the address form moves
 under **Use another address**, and **More options → Stop sharing on my
-tailnet** undoes a published origin. A change that may have left the address
+tailnet**, shown whenever the Station shares an origin, undoes it. A change that may have left the address
 shared keeps it on screen with **Stop sharing** and the command that removes it
 by hand
 ([Connections](../guides/connections.md#make-this-station-reachable-from-connect-a-device)). The existing client and the phone both connect
@@ -977,7 +978,7 @@ A device explicitly granted `access:approve` can list and decide pending request
 device tied to a person only while that person's Station group is Admin); that
 does not grant device-inventory or offer-management access. A device tied to a
 person approves only by binding the requester's verified identity (otherwise
-`403 approval_requires_operator`), and never beyond its own scope. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.
+`403 approval_requires_operator`), and never beyond its own scope. The native desktop's local grant, minted using proof of Station-home possession, can manage pairing within its current scope. With the `pinnedLocalHost` setting on, the desktop's `desktop-host` credential can do the same only on requests carrying a device proof; after a home's cutover the local grant no longer authenticates ([device proofs](api.md#device-proofs-and-local-host-administration-preview)). A host-browser `ui-bootstrap` grant has only the exact Device-administration leaves described above; it does not gain the native desktop consent broker's `local-grant` authority.
 
 The host-managed `station environment credential rotate` path replaces the
 operator credential, preserves the environment ID and paired-device registry,
@@ -1376,8 +1377,9 @@ the panel shows with that status; macOS desktop names System Settings ›
 Privacy & Security › Local Network for denied access.
 
 Trusted Windows and macOS Tauri shells register the native DNS-SD provider and separately
-check the selected authorized controller's default-off `desktop-nearby` Feature
-Preview before preparation and browsing. The provider's `available()` check asks
+check the selected authorized controller's default-off `desktopNearbyDiscovery`
+setting (formerly the `desktop-nearby` Feature Preview) through its admission
+route before preparation and browsing. The provider's `available()` check asks
 the same admission when a hosting surface opens or the selected Station changes;
 the Nearby entry point stays hidden until it answers yes.
 The browse window is five seconds with up to 1.5 seconds for confirmed shutdown;

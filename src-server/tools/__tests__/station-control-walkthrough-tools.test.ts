@@ -313,8 +313,6 @@ test('get_walkthrough and list_walkthroughs preserve live preview refusals throu
       }
     };
     await refused();
-    await previews.setEnabled('local-speech', true);
-    await refused();
     await previews.setEnabled('walkthroughs', true);
     expect(
       (await read()).content.filter((c) => c.type === 'image'),

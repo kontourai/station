@@ -19,6 +19,12 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
+import {
+  expectPhoneDestination,
+  openPhoneDrawer,
+  PhoneDestination,
+} from './helpers/sidebar-phone-destination';
+
 const showSurfaceStub = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurfaceStub,
@@ -170,9 +176,10 @@ vi.mock('../contexts/ApiBaseContext', () => ({
  * chip has placement rows at all (#2158 D4), so it stays REAL and the cases
  * below drive it through `window.innerWidth`, the input it reads.
  */
+const viewport = vi.hoisted(() => ({ isMobile: false }));
 vi.mock('../hooks/useIsMobile', async (importActual) => ({
   ...(await importActual<typeof import('../hooks/useIsMobile')>()),
-  useIsMobile: () => false,
+  useIsMobile: () => viewport.isMobile,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useCoreUpdateStatusQuery: () => ({ data: undefined }),
@@ -284,6 +291,7 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     setProject.mockClear();
     setLayout.mockClear();
     openSurfaceInRegion.mockClear();
+    viewport.isMobile = false;
     setViewportWidth(DESKTOP_WIDTH);
     window.localStorage.clear();
     deviceSettingsStore.reloadFromStorage();
@@ -601,9 +609,17 @@ describe('project layout chips in the real sidebar (#2063)', () => {
      * press: a coarse pointer delivers `contextmenu`, and what it reaches is
      * this one row.
      */
-    test('a device with one dock region offers exactly that region', async () => {
-      setViewportWidth(500);
-      renderSidebar(<ProjectSidebar />);
+    test('a phone offers only Bottom and reveals the selected Project view', async () => {
+      setViewportWidth(390);
+      viewport.isMobile = true;
+      renderSidebar(
+        <>
+          <ProjectSidebar />
+          <PhoneDestination open={openSurfaceInRegion} />
+        </>,
+      );
+      openPhoneDrawer();
+      await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
       await openChipMenu('Notes');
       const surface = menu();
@@ -618,10 +634,8 @@ describe('project layout chips in the real sidebar (#2063)', () => {
           screen.getByRole('menuitem', { name: 'Open in Bottom' }),
         );
       });
-      expect(openSurfaceInRegion).toHaveBeenCalledWith(
-        `layout:${DEMO_PROJECT_ID}/${NOTES_LAYOUT_ID}`,
-        { region: 'bottom' },
-      );
+      expectPhoneDestination(`layout:${DEMO_PROJECT_ID}/${NOTES_LAYOUT_ID}`);
+      expect(setLayout).not.toHaveBeenCalled();
     });
 
     /**

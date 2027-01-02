@@ -4,24 +4,10 @@ import { expect, type Page } from '@playwright/test';
 // a read-only browser, the Commenter can participate. Never set either
 // person's presence through the operator API.
 export async function checkGuestPresence(
-  api: string,
-  operatorHeaders: Record<string, string>,
   guest: Page,
   viewer: Page,
   capture: (name: string, page: Page) => Promise<void>,
 ) {
-  const toggle = async (enabled: boolean) => {
-    const response = await fetch(
-      `${api}/api/feature-previews/shared-task-presence`,
-      {
-        method: 'PUT',
-        headers: operatorHeaders,
-        body: JSON.stringify({ enabled }),
-      },
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ success: true });
-  };
   const opener = guest.getByRole('button', {
     name: 'Show me here',
     exact: true,
@@ -32,8 +18,6 @@ export async function checkGuestPresence(
   });
   const sheet = (page: Page) => page.getByRole('dialog', { name: 'Here now' });
   const reply = guest.getByRole('textbox', { name: 'Reply to this Task' });
-  await expect(opener).toHaveCount(0);
-  await toggle(true);
   await Promise.all([guest.reload(), viewer.reload()]);
   await expect(opener).toBeVisible({ timeout: 15000 });
   await expect(viewer.getByRole('tab', { name: 'Plan' })).toBeVisible();
@@ -160,7 +144,9 @@ export async function checkGuestPresence(
     .getByRole('button', { name: 'Visible here', exact: true })
     .click();
   await expect(shareTyping).toBeChecked();
-  await toggle(false);
+  await own.getByRole('button', { name: 'Hide me' }).click();
+  await expect(own.getByText('Hidden', { exact: true })).toBeVisible();
+  await guest.keyboard.press('Escape');
   await expect(own).toHaveCount(0, { timeout: 15000 });
   await expect(observed).toHaveCount(0, { timeout: 15000 });
   await expect(guest.getByRole('button', { name: 'Visible here' })).toHaveCount(

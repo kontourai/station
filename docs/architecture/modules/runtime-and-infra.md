@@ -31,9 +31,16 @@ and [missing saved connections](../../user/native-recovery.md#missing-saved-conn
 
 **Identity and reveal.** [Tauri composition](../../../src-desktop/src/lib.rs) owns
 the current ticket, the single configured profile bound to the exact channel
-home, that home's owner-only local grant secret and the loopback
-startup-proof pairing request that checks instance, boot and environment
-IDs. That profile may have no credential reference yet.
+home, and one of two startup proofs, chosen before anything is sent. When
+the current sidecar generation's readiness line names a pinned listener
+(#6019), the [pinned proof](../../../src-desktop/src/pinned_sidecar.rs) is a
+handshake pinned to the home's identity key on the port that child
+reported, and the Station must name the profile's environment. Otherwise
+the home's owner-only local grant secret and the loopback startup-proof
+pairing request check instance, boot and environment IDs; a home that took
+the local-host cutover has no secret, so startup refuses with a recovery
+step instead. Neither proof falls back to the other. That profile may have
+no credential reference yet.
 It rereads profile binding after network I/O and the supervisor ticket before
 commit. Renderer-selected profiles and historical `setupSource` do not authorize
 this bundled-startup proof. Native page/ticket callbacks request the proof;
@@ -488,8 +495,7 @@ input item of the next `turn/start`. Both adapters also publish a
 `runtime.warning` the transcript shows at once. Orchestration's first-turn composition adds the
 Project brief recorded at Session start
 ([`project-session-context-source.ts`](../../../src-server/services/projects/project-session-context-source.ts),
-with a receipt on `turn.started` for every engine). The `project-coordination`
-preview adds the memory index only when the chat belongs to the Station
+with a receipt on `turn.started` for every engine). Station adds the memory index only when the chat belongs to the Station
 owner, nobody else sent the start and nobody else can read the answers.
 The first turn also includes the
 budget statement for adapters declaring `workloadScope: 'engine-process'`

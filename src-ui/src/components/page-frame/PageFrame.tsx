@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useUiLabels } from '../../i18n/UiMessages';
 import './page-frame.css';
 import {
   PageFrameContext,
@@ -140,13 +141,18 @@ function FramedPage({
   // On a computer the top bar shows the way, with the page's own name last.
   const isMobile = useIsMobile();
   const trailInTopBar = useTrailInTopBar() && !isMobile;
+  // Only the registry owns these strings. A view may publish a person's
+  // project name or a React node as an override.
+  const text = useUiLabels();
+  const slot = (value: ReactNode) =>
+    typeof value === 'string' ? text(value) : value;
   const eyebrow = trailInTopBar
     ? undefined
-    : (override?.eyebrow ?? spec.eyebrow);
+    : (override?.eyebrow ?? slot(spec.eyebrow));
   const headingRef = useRef<HTMLHeadingElement>(null);
   usePublishPageName(headingRef);
-  const title = override?.title ?? spec.title;
-  const subtitle = override?.subtitle ?? spec.subtitle;
+  const title = override?.title ?? slot(spec.title);
+  const subtitle = override?.subtitle ?? slot(spec.subtitle);
 
   const width = spec.width ?? 'full';
   const body = spec.body ?? 'flow';

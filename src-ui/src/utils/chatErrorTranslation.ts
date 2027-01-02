@@ -1,4 +1,5 @@
 import { CLAUDE_PROXY_VERSION_FAILURE } from '@kontourai/station-contracts/connection';
+import { connectionFailureKind } from '@kontourai/station-contracts/connection-recovery';
 import {
   AGENTS_REFRESHING_CODE,
   CONTINUATION_WORKSPACE_REFUSAL_CODES,
@@ -43,6 +44,7 @@ import {
 } from '@kontourai/station-contracts/provider-failure';
 import { SESSION_ENDED_REJECTION_CODE } from '@kontourai/station-contracts/session-lifecycle';
 import { modelInMessage } from '@kontourai/station-shared/model-label';
+import { modelRouteFailureLabel } from './modelRouteFailure';
 
 /**
  * Client-side translation layer for chat/provider-connection failures — archive#191
@@ -90,6 +92,8 @@ export interface ChatErrorTranslation {
   retryable?: boolean;
   /** The engine refused its login: signing in to it is the next step. */
   signIn?: boolean;
+  /** A current failure can be dismissed at the composer without erasing its record. */
+  incident?: 'provider' | 'engine' | 'tool';
   /**
    * Set when a separate copy is what could not be made. It replaces `hint`
    * where the caller can start the same message in the folder itself: only
@@ -141,6 +145,7 @@ interface ChatErrorInput {
   code?: string;
   /** What the person calls the engine, when the caller knows it. */
   engineName?: string;
+  engineId?: string;
   /** What the person calls the provider that went away, when known. */
   providerName?: string;
 }
@@ -184,7 +189,7 @@ const ABORTED_PATTERN = /\bStream aborted by client\b/i;
 const STALLED_PATTERN = /stalled — no response for \d+s/i;
 
 const CREDENTIALS_PATTERN =
-  /credential|accessKeyId|secretAccessKey|UnrecognizedClientException|InvalidSignatureException|ExpiredToken/i;
+  /accessKeyId|secretAccessKey|UnrecognizedClientException|InvalidSignatureException|ExpiredToken/i;
 
 /**
  * Host CLI/OAuth expiry observed live on a paired phone: the engine code is
@@ -860,6 +865,65 @@ export function translateChatError(
     };
   }
 
+  const openCode =
+    input.engineId === 'opencode' || /^The OpenCode turn failed:/i.test(text);
+  // Station's own refusal (sign-in, a rate limit) is never the provider's.
+  const stationRefused =
+    /^Station refused the request\b/.test(text) ||
+    /(?:^|_)(?:re)?authentication_required$/.test(code ?? '');
+  const kind = stationRefused
+    ? 'unknown'
+    : connectionFailureKind({
+        message: text,
+        code: status === 401 || status === 429 ? String(status) : code,
+      });
+  if (
+    (code === ENGINE_TURN_FAILED_CODE ||
+      !code ||
+      /^(?:429|usage_limit_reached|rate_limit_error|rate_limited|too_many_requests|insufficient_quota)$/i.test(
+        code,
+      ) ||
+      (openCode && code !== MCP_SIGN_IN_REQUIRED_CODE)) &&
+    !STATION_AGENT_CLASSIFIED_REASON.test(text.trim())
+  ) {
+    if (kind === 'quota' || kind === 'rate-limit')
+      return {
+        title: modelRouteFailureLabel('limit'),
+        body: 'The provider could not serve this model.',
+        hint: 'Wait for the limit to reset or choose another model, then try again.',
+        callerHints: { noNewChat: true },
+        disclosureRaw: true,
+        incident: 'provider',
+      };
+    if (openCode && kind === 'transport')
+      return {
+        title: 'OpenCode connection failed',
+        body: 'Station could not reach the OpenCode server or the server refused the request.',
+        hint: 'Ask the operator to check the OpenCode server, then try again.',
+        callerHints: { noNewChat: true },
+        disclosureRaw: true,
+        incident: 'engine',
+      };
+    if (
+      kind === 'authentication' &&
+      (openCode ||
+        (/(?:api[ _-]?key|model provider)/i.test(text) &&
+          code === ENGINE_TURN_FAILED_CODE))
+    )
+      return {
+        title: modelRouteFailureLabel('authentication'),
+        body: openCode
+          ? 'OpenCode manages this model’s provider.'
+          : 'The provider refused access to this model.',
+        hint: openCode
+          ? 'Ask its administrator to check provider access in OpenCode, then try again.'
+          : 'Ask the operator to check provider access, then try again.',
+        callerHints: { noNewChat: true },
+        disclosureRaw: true,
+        incident: 'provider',
+      };
+  }
+
   if (code === ENGINE_TURN_FAILED_CODE) {
     if (text === CLAUDE_PROXY_VERSION_FAILURE) {
       return {
@@ -867,7 +931,7 @@ export function translateChatError(
         body: text,
       };
     }
-    const auth = engineAuthTranslation(text, engineName);
+    const auth = openCode ? null : engineAuthTranslation(text, engineName);
     if (auth) return auth;
     return {
       title: 'This turn did not complete',
@@ -918,6 +982,7 @@ export function translateChatError(
   if (code === MCP_SIGN_IN_REQUIRED_CODE)
     return {
       title: 'Sign in to this tool integration',
+      incident: 'tool',
       body: text,
       // "→" matches the server's own sign-in body this hint sits under.
       hint: 'Open Customize › Tools, sign in to the integration, then try again.',
@@ -1052,7 +1117,11 @@ export function translateChatError(
     };
   }
 
-  if (status === 401 || CREDENTIALS_PATTERN.test(text)) {
+  if (
+    status === 401 ||
+    kind === 'authentication' ||
+    CREDENTIALS_PATTERN.test(text)
+  ) {
     return {
       title: 'Provider credentials were rejected',
       body: 'The credentials for this Provider are invalid or have expired.',

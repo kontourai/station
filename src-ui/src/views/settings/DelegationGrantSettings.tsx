@@ -2,10 +2,11 @@ import './DelegationGrantSettings.css';
 import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { Empty, Field, Input, Textarea } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
 import { InfoTip } from '../../components/InfoTip';
+import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
@@ -48,6 +49,22 @@ export function useDelegationStatus(canRead: boolean) {
   return count === 1 ? '1 active grant' : `${count} active grants`;
 }
 
+/**
+ * Whether this Station has a delegation grant, so the Safety status lists
+ * Delegation (2026-12-24). Grants give a Station's own child agents extra
+ * checkout, network or full host access, so they matter on one Station too;
+ * with none, Permissions offers one quiet line instead
+ * ({@link DelegationGrantSettings}). Reads the same cached grant list as
+ * {@link useDelegationStatus}.
+ */
+export function useDelegationGrantsShown(canRead: boolean): boolean {
+  const authority = useGrantAuthority();
+  const grants = useQuery(
+    grantListQuery<GrantRow>('delegation', canRead ? authority : undefined),
+  );
+  return (grants.data?.data.length ?? 0) > 0;
+}
+
 export function DelegationGrantSettings() {
   const authority = useGrantAuthority();
   return authority ? (
@@ -58,8 +75,17 @@ export function DelegationGrantSettings() {
   ) : null;
 }
 
+/**
+ * Delegation grants in Permissions. With none, one quiet line offers Add a
+ * grant, which opens this section's add form; once a grant exists the full
+ * section shows (2026-12-24). Developer tools play no part. The line stays
+ * until Release 03's in-question access offer lands; then it can go.
+ */
 function GrantControls({ authority }: { authority: GrantAuthority }) {
   const id = useId();
+  const accessId = `${id}-access`;
+  const [adding, setAdding] = useState(false);
+  const addForm = useRef<HTMLDetailsElement>(null);
   const [invalidPaths, setInvalidPaths] = useState(false);
   const [access, setAccess] = useState('confined');
   const [scope, setScope] = useState('project');
@@ -72,6 +98,13 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
     ...list,
     refetchInterval: 10_000,
   });
+  // Add a grant on the quiet line opens the form and moves focus into it.
+  useEffect(() => {
+    const disclosure = addForm.current;
+    if (!adding || !disclosure) return;
+    disclosure.open = true;
+    disclosure.ownerDocument.getElementById(accessId)?.focus();
+  }, [adding, accessId]);
   const save = useMutation({
     mutationFn: async (
       change:
@@ -109,6 +142,21 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
     onSuccess: () => client.invalidateQueries({ queryKey: list.queryKey }),
   });
 
+  // Nothing flashes in while the list loads: the line or the section follows.
+  if (grants.isPending) return null;
+  if (!adding && grants.data?.data.length === 0 && !grants.data.ignoredEntries)
+    return (
+      <PageRow
+        label="Delegation"
+        description="Give a delegated agent extra checkout, network or host access."
+        control={
+          <Button size="sm" onClick={() => setAdding(true)}>
+            Add a grant
+          </Button>
+        }
+      />
+    );
+
   return (
     <PageSection
       headingAs="h5"
@@ -124,7 +172,6 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         </>
       }
     >
-      {grants.isPending && <SkeletonBlock />}
       {grants.isError && (
         <ErrorState
           title="Couldn't load delegation grants"
@@ -210,7 +257,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
         </section>
       ))}
       {grants.isSuccess && (
-        <details className="settings__subsection">
+        <details ref={addForm} className="settings__subsection">
           <summary>Add a grant</summary>
           <form
             onSubmit={(event) => {
@@ -252,7 +299,7 @@ function GrantControls({ authority }: { authority: GrantAuthority }) {
               disabled={save.isPending}
             >
               <GrantChoice
-                fieldId={`${id}-access`}
+                fieldId={accessId}
                 name="access"
                 label="Access"
                 value={access}

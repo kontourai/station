@@ -48,9 +48,9 @@ import {
 import type { SharedAutomationLedger } from './automation-ledger.js';
 import type { AutomationStore } from './automation-store.js';
 import {
-  GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL,
-  githubAutomationObservationsPreviewEnabled,
-  githubNewItemsPreviewEnabled,
+  GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL,
+  githubAutomationObservationsEnabled,
+  githubNewItemsEnabled,
 } from './github-poll.js';
 
 const SOURCE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
@@ -78,7 +78,7 @@ export type GitHubWebhookIntakeResult =
       retryable: boolean;
       retryAfterSeconds?: number;
       error?: string;
-      previewId?: string;
+      setting?: string;
       settingsPath?: string;
     }>;
 
@@ -86,9 +86,9 @@ export interface GitHubWebhookIntakeOptions {
   store: Pick<AutomationStore, 'read' | 'actionableRules'>;
   ledger: Pick<SharedAutomationLedger, 'get'>;
   logger: Pick<Logger, 'warn'>;
-  /** Live `github-automation-observations` Feature Preview selector. */
+  /** The default-off `githubAutomationObservations` setting, read live. */
   preview?: FeaturePreviewSelector | undefined;
-  /** Live `github-automation-new-items` Feature Preview selector. */
+  /** New issue and pull request triggers: the same observations setting. */
   newItemsPreview?: FeaturePreviewSelector | undefined;
   clock?: Clock;
   replay?: ReplayLedger;
@@ -270,7 +270,7 @@ export class GitHubWebhookIntake {
     if (
       !isGitHubNewItemEventType(stationType) ||
       !this.options.newItemsPreview ||
-      githubNewItemsPreviewEnabled(this.options.newItemsPreview)
+      githubNewItemsEnabled(this.options.newItemsPreview)
     ) {
       const rules = this.options.store.actionableRules(sourceId);
       intake = recordAutomationEvent({
@@ -308,17 +308,16 @@ export class GitHubWebhookIntake {
   ): Promise<GitHubWebhookIntakeResult> {
     if (
       this.options.preview &&
-      !githubAutomationObservationsPreviewEnabled(this.options.preview)
+      !githubAutomationObservationsEnabled(this.options.preview)
     ) {
       return {
         accepted: false,
         status: 404,
-        reason: GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.code,
+        reason: GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL.code,
         retryable: false,
-        error: GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.error,
-        previewId: GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.previewId,
-        settingsPath:
-          GITHUB_AUTOMATION_OBSERVATIONS_PREVIEW_REFUSAL.settingsPath,
+        error: GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL.error,
+        setting: GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL.setting,
+        settingsPath: GITHUB_AUTOMATION_OBSERVATIONS_REFUSAL.settingsPath,
       };
     }
     const now = this.clock.now();

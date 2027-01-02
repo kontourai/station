@@ -28,12 +28,12 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
 
 ## Delivery sequence and release evidence
 
-1. **Source scope and first answer.** The Scoped recall preview covers
+1. **Source scope and first answer.** Scoped recall covers
    registered file records and the agent store boundary. Start with no
    embedding connection. Create a personal source, save a unique phrase, read
    it back with the correct ID, then repeat in two Projects with conflicting
    answers. Verify empty selections, inaccessible roots, a reused slug, stale
-   registrations, expiry, cancelled reads and preview off. Repeat through
+   registrations, expiry, cancelled reads and disconnects. Repeat through
    real Station, Claude Code, Codex and supported ACP turns. Record citations,
    time to first correct answer and whether a second prompt was needed.
    Target a first cited answer in under a minute. A successful tool response
@@ -79,7 +79,7 @@ partial results in both themes at 390px and 1440px, plus narrow desktop panes.
    time spent reviewing, unnecessary recalls and token use. Retain negative
    cases where memory should stay silent.
 
-## What the previews cover
+## What Station supports
 
 The [source picker](../../src-ui/src/views/KnowledgeSearchPanel.tsx) can
 search across file registrations by text or combine their text and index
@@ -102,8 +102,8 @@ drawing conclusions about answer quality or competing products.
 | --- | --- |
 | [Snapshot integration](../../scripts/__tests__/knowledge-snapshot-integration.test.ts) | CLI through a local HTTP fixture, real registry, search, citation read and disconnect. External credentials and service availability require separate checks. |
 | [Retrieval scorer](../../scripts/__tests__/knowledge-retrieval-bench.test.ts) | Real folder reads plus controls for forged evidence, changed question order and missing cases. |
-| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and preview toggle. The live folder journey checks an ordinary vault note, a change on disk and disconnect separately from the writable Kit connection. |
-| [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision, live folder reads, Project and Task room restrictions, binding a Standing Agent during a read, preview disable and disconnect. No model reasoning. |
+| [Onboarding smoke](../../tests/knowledge-onboarding-smoke.spec.ts) | Browser and isolated host, personal Markdown copy, direct record lookup, source picker, citation IDs, empty result and search after reload. The live folder journey checks an ordinary vault note, a change on disk and disconnect separately from the writable Kit connection. |
+| [Mounted routes](../../src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts) | Caller and Project checks through the local server. Native MCP search before and after publishing a Task decision, live folder reads, Project and Task room restrictions, binding a Standing Agent during a read and disconnect. No model reasoning. |
 | [Source and inspector browser](../../src-ui/src/__tests__/memory-sources.browser.test.tsx) | Production picker, search and Standing Agent note controls with fixture data, hit testing and keyboard focus in both themes. |
 | [Index route](../../src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts) | Pinned and ordinary search over the same SQLite index with a deterministic embedding fixture. |
 | [Project settings browser](../../src-ui/src/__tests__/project-coordination-settings.browser.test.tsx) | Production controls, routed API fixtures, draft protection and layout. |

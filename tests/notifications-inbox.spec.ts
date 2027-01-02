@@ -163,7 +163,7 @@ async function fixture(
     return route.fulfill({
       json: {
         success: true,
-        data: [{ id: 'attention-snooze', label: 'Snooze', enabled: true }],
+        data: [],
       },
     });
   });

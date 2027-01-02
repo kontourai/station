@@ -25,6 +25,8 @@ export interface ConversationHistoryPage {
 }
 
 interface HistoryInput {
+  /** Discovery merges two sources and must resume after the last returned row. */
+  onPosition?: (item: ConversationListItem, cursor: string) => void;
   includeExecutionFlags?: boolean;
   authority: SessionReadAuthority;
   limit: number;
@@ -124,7 +126,9 @@ export class ConversationHistoryReadService {
       ...(input.agentSlug ? { agentSlug: input.agentSlug } : {}),
       ...(input.authority.mode === 'hosted' ? { requireBound: true } : {}),
       limit: input.limit,
-      ...(input.cursor ? { cursor: decodeCursor(input.cursor) } : {}),
+      ...(input.cursor
+        ? { cursor: decodeConversationHistoryCursor(input.cursor) }
+        : {}),
     };
   }
 
@@ -371,6 +375,13 @@ export class ConversationHistoryReadService {
         item.hasActiveTurn = activity.openTurn !== undefined;
       } else if (summary.hasActiveTurn !== undefined)
         item.hasActiveTurn = summary.hasActiveTurn;
+      input.onPosition?.(
+        item,
+        encodeCursor({
+          threadId: record.threadId,
+          updatedAt: record.updatedAt,
+        }),
+      );
       sessionItems.push({ threadId: record.threadId, item });
     }
     const items = deduplicateConversationItems(
@@ -394,7 +405,9 @@ function encodeCursor(cursor: ConversationHistoryCursor): string {
   return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
 }
 
-function decodeCursor(value: string): ConversationHistoryCursor {
+export function decodeConversationHistoryCursor(
+  value: string,
+): ConversationHistoryCursor {
   try {
     const parsed = JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
     if (

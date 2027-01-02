@@ -22,7 +22,7 @@ For full field reference see [docs/reference/config.md](../reference/config.md).
 | `execution.agentConnectionId` | Saved engine connection binding; absence selects Station's engine |
 | `execution.modelConnectionId` | Provider selection for Station's engine; separate from the engine binding |
 | `execution.modelId` | Explicit model preference on that execution binding |
-| `execution.sharedTurns` | Exact models approved for the [Shared Task agents preview](#inspect-shared-task-models) |
+| `execution.sharedTurns` | Exact models approved for [Shared Task agents](#inspect-shared-task-models) |
 | `tools` | MCP server IDs, allow-list, auto-approve list |
 | `tools.stationInstructions` | Include Station-written guidance on supported engines with Station Control. Defaults to on. See [orchestration instructions](self-configuring-agent.md#orchestration-instructions). |
 | `tools.stationDefaults` | Whether this Agent has the **Station tools** server, [Station's default tools](self-configuring-agent.md#station-tools-in-your-own-chats). Absent means Station's default, which is attached; `false` removes it; `true` adds it back. Its tool selection is `station-orchestration_<tool>` entries in `tools.available`. It never grants anything beyond that set. |
@@ -124,8 +124,9 @@ models** repeats the reason. A list that works for at least one model isn't
 marked. No message doesn't mean ready: Station checks the installed model and
 the person's access when someone asks.
 
-To try a shared answer on a personal Station, enable **Settings → Advanced
-→ Feature previews → Shared Task agents**. Use a dedicated Project Agent
+Shared answers work on a personal Station and are set up in **Project
+settings → Agents** (they graduated from the Shared Task agents Feature
+Preview on 2026-12-21). Use a dedicated Project Agent
 with instructions safe for the whole audience. An answer can reflect those
 instructions. Keep secrets out of them.
 
@@ -160,8 +161,8 @@ This works even when Ollama is offline. It is final for that Agent: to share
 again, use **Set up** to create a new one. The Agent, its personal model,
 audience and past answers stay in place. Either change invalidates waiting
 requests. Work that has started may continue. If the last model goes
-offline or is removed, eligible Contributors can open **Past answers**
-while the preview stays enabled. They can still use **Reply**.
+offline or is removed, eligible Contributors can still open **Past answers**
+and use **Reply**.
 
 After you turn sharing off, the settings page links to the retained Agent
 for the rest of this visit. **Set up** creates a new Agent and suggests an
@@ -195,7 +196,7 @@ your connection ID and the exact model tag.
 The editor displays the selection even when the Agent is ineligible.
 If the list changed elsewhere, reload before saving. Older configurations
 may need to be saved through Station to establish the Agent and provider
-versions. The preview excludes plugin Agents, external engines, custom
+versions. Shared answers exclude plugin Agents, external engines, custom
 endpoints, provider credentials, model options and runtime options.
 Changes to a selection require a fresh thread. See the
 [access checks](../plans/multiplayer-access-control.md#release-conditions-for-shared-agent-work).
@@ -203,8 +204,7 @@ Changes to a selection require a fresh thread. See the
 ### Comment on a shared answer
 
 On a personal Station, [set up a shared Agent](#inspect-shared-task-models)
-and enable **Task review** alongside **Shared Task agents** in **Settings →
-Advanced → Feature previews**. Publish the Task and invite a **Contributor**.
+and publish the Task and invite a **Contributor**.
 In **Devices → Change access**, allow **Participate in shared Projects** on
 their approved browser. This choice applies across that browser's Projects.
 Viewers and Commenters cannot read shared answers or their comments.
@@ -276,7 +276,7 @@ missing.
 
 Station Control is provided by Station, never attached: in full to Station
 Assistant and explicitly designated coordinator sessions, and, with the
-**Station tools in chats** Feature Preview on (off by default), as a small set
+**Station tools in chats** setting on (off by default), as a small set
 (find, read, fork and settle chats, and delegate work) to each chat a person
 starts, on any Agent. Ordinary Agents and Project tool defaults cannot attach
 it. The reason was not recorded with the rule; the
@@ -304,7 +304,7 @@ how the tools reach this Agent's engine and shows the exact guidance Station
 adds for the tools chosen, which changes as you choose. When a new chat on
 this Agent would not get the tools, the row stays, and its status and one line
 give the reason: **Off** when **Station tools in chats** is off for this
-Station (with a link to Feature previews), **Needs update** when the engine
+Station (with a link to the setting), **Needs update** when the engine
 needs an update, **No tools** when no tool is chosen, and **Unavailable** when
 the engine cannot take them or the Station is hosted. Station Assistant's row
 reads **Already included**: it already has every Station tool. Each chat's
@@ -342,14 +342,13 @@ and restrictive choices. Set any foreground or unattended grants again on
 the copy.
 
 For a Task, the default-off **Task capabilities** Feature Preview adds
-**Overview → Inspect Project tools**. It searches this same Project catalog
+**Details → Inspect Project tools**. It searches this same Project catalog
 without changing an Agent's selection or approval rules. See the
 [Task journey](starter-work.md#start-your-first-task) for the work and evidence path.
 
 ### Shared Projects
 
-With **Task collaboration** on, [room avatars](../user/settings.md#agent-profiles-in-rooms)
-open the current profile for the Agent ID on a published channel request or
+[Room avatars](../user/settings.md#agent-profiles-in-rooms) open the current profile for the Agent ID on a published channel request or
 the dispatched request for a Task answer's Session. A personal Project chat
 uses the Agent ID recorded for the individual answer. Changing the default engine
 preserves that ID. The profile shows the description, default engine, approval
@@ -469,12 +468,11 @@ engine startup; the conversation stays recoverable after the cause is fixed.
 Project's Station browser in process, except in a session whose network
 Station restricts ([`confinedNetwork`](../reference/config.md#optional-fields)):
 the browser runs outside that session's sandbox, so it is not offered there. Codex can use the same browser through
-the default-off **Codex browser and device tools** Feature Preview, which also
-moves a new Codex Session's Station Control onto that bound channel; ACP remains
-unavailable. The editor's engine status may not reflect that preview. Browser
-access is independent of attaching MCP sources. A turn sent or steered from a
-device paired with limited access gets no browser or Computer access, and the
-refusal says why. [Computer access](computer-access.md)
+the default-off **Codex browser and device tools** setting (**Settings →
+General → Agent runs**), which also moves a new Codex Session's Station
+Control onto that bound channel; ACP remains unavailable. The editor's engine
+status may not reflect that setting. Browser
+access is independent of attaching MCP sources. [Computer access](computer-access.md)
 is not an editor setting: the operator approves one window per Session in
 Settings, and the same bound channel carries its tools. See the [bound-channel decision](../decisions/browser-agent-actions-and-bound-channel.md)
 and the [broader capability proposal](../design/agent-interaction-capabilities.md).
@@ -550,8 +548,7 @@ after **Unlock**, and the next update of the plugin replaces it, as the lock
 banner says. To keep such changes, duplicate the Agent as your own. See
 [the overrides](../../src-server/domain/plugin-agent-operator-overrides.ts).
 
-With the `plugin-agent-engine-choice` Feature Preview on, installing a plugin
-records this choice for each of its Agents whose definition names no engine:
+Installing a plugin records this choice for each of its Agents whose definition names no engine:
 the engine Station's own Agent uses, or another one picked in the install
 preview. Installs from a source (Plugins) and from a registry (Apps › Discover)
 both show the picker. A plugin update gives that default to each Agent the new
@@ -667,7 +664,13 @@ and the transcript people read are unchanged. The conversation list's message
 count and the Agent's message statistics count each response once. The read is
 [`memory-adapter-prompt-view.ts`](../../src-server/adapters/file/memory-adapter-prompt-view.ts).
 
-The **Crash-durable Station Agent** Feature Preview is off by default. When on,
+The **Crash-durable Station Agent** setting (`durableStationAgent`, in
+**Settings → Agent runs**) is off by default and replaced a Feature Preview of
+the same name on 2026-12-21; a home whose saved preview choice was on starts
+with it on. Only the operator in person can change it. Every step is written
+to private storage, which adds latency (measured on 2026-12-23: a median of
+1.44× per step, up to 1.5 s more); a resumed turn can spend
+credits by itself. When on,
 Station's VoltAgent and Strands adapters record text turns in the private
 `data/agent-runtime/steps.sqlite` journal through `@kontourai/agent-runtime`.
 Client disconnect transfers delivery and cleanup to the durable owner; explicit
@@ -676,7 +679,7 @@ current Session access and a proven-dead prior owner. A pending approval keeps
 its identity and absolute deadline and needs an explicit answer. New durable waits default to ten minutes. Operators can set `STATION_DURABLE_APPROVAL_TIMEOUT_MS` (1000–86400000 ms) for new waits; restarting or changing the setting preserves the deadline already recorded. Interrupted
 unsafe tools return an indeterminate result; only declared safe tools retry.
 A model request that might have been dispatched is never automatically resent.
-The preview refuses unsupported non-text inputs. External engines keep their
+With the setting on, unsupported non-text inputs are refused. External engines keep their
 existing lifecycle. See the [runtime contract](../../packages/agent-runtime/README.md).
 
 Read health through the Agent health endpoint. This guide does not promise a
@@ -895,7 +898,7 @@ approve or reject; only an approved plan replaces the
 Session's plan. Station doesn't resume the engine after approval: send a
 message to continue. A plan too long to show whole lists its todos as a count,
 and only as a last resort is cut with a note saying how much was left out. ACP reports no other escalation signal. Codex, Muse and the
-GitHub Copilot (SDK) preview engine do not honour `autoApprove`. Station reads why Claude Code asks from the engine's
+GitHub Copilot (SDK) engine do not honour `autoApprove`. Station reads why Claude Code asks from the engine's
 own request, and a request it cannot read counts as an escalation, so a
 pattern never answers one. A pattern such as `Bash` covers chained commands
 too, and the engine does not report what their parts raise. So the first

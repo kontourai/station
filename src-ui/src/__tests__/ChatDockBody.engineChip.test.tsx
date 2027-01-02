@@ -124,10 +124,14 @@ vi.mock('../components/chat/QueuedMessages', () => ({
   QueuedMessages: () => null,
 }));
 
-import type { ConversationOpenResolution } from '@kontourai/station-contracts/orchestration';
+import type {
+  ConversationOpenResolution,
+  OrchestrationSessionSummary,
+} from '@kontourai/station-contracts/orchestration';
 import { ChatDockActiveIdentity } from '../components/chat-dock/ChatDockActiveIdentity';
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
 import { conversationOpenPatch } from '../components/chat-dock/conversationOpenController';
+import { openChatsStore } from '../contexts/open-chats-store';
 import { PreviewProvider } from '../contexts/PreviewContext';
 import type { ChatSession } from '../types';
 import { chatExecutionBinding } from '../utils/engine';
@@ -235,6 +239,7 @@ function renderDock(
   session: ChatSession,
   agentConnection: { id: string; name: string },
   extraAgents: unknown[] = [],
+  activeOrchestrationSession?: OrchestrationSessionSummary,
 ) {
   // The Agent as `/api/agents` enriches it NOW: repointed at a connection.
   agentsMock.current = [agentOn(agentConnection), ...extraAgents];
@@ -242,11 +247,12 @@ function renderDock(
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  const dock = (row?: OrchestrationSessionSummary) => (
     <QueryClientProvider client={queryClient}>
       <PreviewProvider>
         <DockWithInput
           activeSession={session}
+          activeOrchestrationSession={row}
           chatFontSize={14}
           dockHeight={400}
           modelSupportsAttachments={false}
@@ -254,8 +260,13 @@ function renderDock(
           availableModels={[]}
         />
       </PreviewProvider>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(dock(activeOrchestrationSession));
+  return {
+    ...view,
+    refresh: (row?: OrchestrationSessionSummary) => view.rerender(dock(row)),
+  };
 }
 
 async function engineChip() {
@@ -712,4 +723,79 @@ describe('ChatDockBody composer engine chip', () => {
       expect(header).toBeNull();
     });
   });
+});
+
+test('a live folder notice links the other chat and a waiting Task without disabling the draft', async () => {
+  const open = vi
+    .spyOn(openChatsStore, 'openConversation')
+    .mockResolvedValue(true);
+  try {
+    const chat = buildSession(observed('codex', 'codex'));
+    const session: OrchestrationSessionSummary = {
+      threadId: chat.currentSessionId!,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:00:01Z',
+      status: 'running',
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 2,
+      provider: 'codex',
+      controlMode: 'station-owned',
+      lifecycleState: 'running',
+      answerability: { answerable: true },
+      workspaceWriters: [
+        { kind: 'chat', name: 'Writer', id: 'other' },
+        {
+          kind: 'task',
+          name: 'Checker',
+          id: 'task-2',
+          waitingFor: 'approval',
+          yours: true,
+        },
+        { kind: 'anonymous' },
+      ],
+    };
+    const view = renderDock(chat, { id: 'codex', name: 'Codex' }, [], session);
+    const writer = await screen.findByRole('button', { name: 'Writer' });
+    expect(writer.parentElement?.textContent).toBe(
+      'Writer and 2 more are working in this folder.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: '2 more' }));
+    expect(
+      screen.getByText('Somebody else is working in this folder.'),
+    ).toBeTruthy();
+    expect(document.querySelector('textarea')?.disabled).toBe(false);
+    const checker = screen.getByRole('button', { name: 'Checker' });
+    expect(checker.parentElement?.textContent).toBe(
+      'Checker is waiting for your yes in this folder.',
+    );
+    fireEvent.click(checker);
+    expect(navigateSpy).toHaveBeenCalledWith('/tasks/task-2');
+    fireEvent.click(writer);
+    expect(open).toHaveBeenCalledWith('other');
+
+    fireEvent.click(screen.getByRole('button', { name: '2 more' }));
+    expect(
+      screen.getByRole('dialog', { name: 'Working in this folder' }),
+    ).toBeTruthy();
+    view.refresh({ ...session, workspaceWriters: [{ kind: 'anonymous' }] });
+    const notice = await screen.findByText(
+      'Somebody else is working in this folder.',
+    );
+    expect(notice.querySelector('a,button')).toBeNull();
+    expect(screen.queryByText('Checker')).toBeNull();
+    view.refresh(session);
+    expect(screen.getByRole('button', { name: '2 more' })).toBeTruthy();
+    expect(
+      screen.queryByRole('dialog', { name: 'Working in this folder' }),
+    ).toBeNull();
+    view.refresh({ ...session, threadId: 'previous-session' });
+    expect(screen.queryByText('Writer')).toBeNull();
+    view.refresh(session);
+    expect(screen.getByText('Writer')).toBeTruthy();
+    view.refresh();
+    expect(screen.queryByText('Writer')).toBeNull();
+  } finally {
+    open.mockRestore();
+  }
 });

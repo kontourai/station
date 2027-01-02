@@ -1,5 +1,4 @@
 import { describe, expect, test, vi } from 'vitest';
-import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
 import {
   PULL_REQUEST_REFERENCE_RECENT_LIMIT,
   PULL_REQUEST_REFERENCE_SEARCH_LIMIT,
@@ -53,7 +52,6 @@ const pullRequest = (ref: string, title: string, extra = {}) => ({
 
 function harness(
   options: {
-    enabled?: boolean;
     current?: () => boolean;
     resolution?: unknown;
     search?: boolean;
@@ -61,10 +59,6 @@ function harness(
   } = {},
 ) {
   let now = 1_000;
-  let enabled = options.enabled ?? true;
-  const preview: FeaturePreviewSelector = {
-    select: (branches) => (enabled ? branches.enabled() : branches.disabled()),
-  };
   const provider: any = {
     id: 'github',
     displayName: 'GitHub',
@@ -117,7 +111,7 @@ function harness(
     {
       operatorIdentityForRequest: () => 'operator',
       isRequestPrincipalCurrent: () => options.current?.() ?? true,
-      references: { preview, reads },
+      references: { reads },
     },
   );
   const get = async (query = '') => {
@@ -133,36 +127,10 @@ function harness(
     advance: (ms: number) => {
       now += ms;
     },
-    setEnabled: (value: boolean) => {
-      enabled = value;
-    },
   };
 }
 
 describe('GET /api/pull-requests/references', () => {
-  test('refuses with the typed preview refusal while off, before any read', async () => {
-    const h = harness({ enabled: false });
-    const response = await h.get();
-    expect(response).toEqual({
-      status: 404,
-      body: {
-        success: false,
-        error:
-          'Enable Pull request references in Settings → Advanced → Feature previews.',
-        code: 'feature_preview_disabled',
-        previewId: 'pull-request-references',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      },
-    });
-    expect(h.context).not.toHaveBeenCalled();
-    expect(h.provider.listPullRequestReferences).not.toHaveBeenCalled();
-
-    // A choice change after composition takes effect on the next request.
-    h.setEnabled(true);
-    expect((await h.get()).status).toBe(200);
-  });
-
   test('refuses a caller whose access is no longer current', async () => {
     const h = harness({ current: () => false });
     expect(await h.get()).toEqual({

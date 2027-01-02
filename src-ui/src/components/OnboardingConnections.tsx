@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-connect';
 import type { ManagedPolicySummary } from '@kontourai/station-contracts/managed-policy-status';
 import { authenticatedFetch } from '@kontourai/station-sdk';
+import { useDeviceSettings } from '../contexts/DeviceSettingsContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { useConnectionLabel } from '../hooks/useActiveStationName';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
@@ -15,9 +16,13 @@ import { LazyBoundary } from './LazyBoundary';
 import { ManagedRemoteClientsNote } from './managed/ManagedRemoteClientsNote';
 
 /** Only a desktop Reconnect action needs the native provisioning command. */
-async function reconnectLocalService() {
+async function reconnectLocalStation(
+  connection: Parameters<
+    typeof import('../platform/native/localServiceReconnect').reconnectLocalStation
+  >[0],
+) {
   const service = await import('../platform/native/localServiceReconnect');
-  return service.reconnectLocalService();
+  return service.reconnectLocalStation(connection);
 }
 
 const loadStationExtensionsAccess = () =>
@@ -58,11 +63,14 @@ export default function OnboardingConnections({
   const { activeConnection } = useConnections();
   const profile = usePlatformProfile();
   const connectionLabel = useConnectionLabel();
+  // Make reachable on my tailnet is one of the Developer tools (2026-12-24).
+  const { developerToolsEnabled } = useDeviceSettings();
   return (
     <ConnectionManagerModal
       {...props}
       isOpen
       connectionLabel={connectionLabel}
+      developerTools={developerToolsEnabled}
       checkHealth={checkServerHealthDetailed}
       guardConnectionChange={(proceed) =>
         navigationStore.runNavigationGuards(proceed)
@@ -100,7 +108,9 @@ export default function OnboardingConnections({
       allowManualCredentials={!profile.isDesktop}
       authenticatedRequest={profile.isDesktop ? authenticatedFetch : undefined}
       onReconnectLocalService={
-        profile.isDesktop ? reconnectLocalService : undefined
+        profile.isDesktop
+          ? () => reconnectLocalStation(activeConnection)
+          : undefined
       }
     />
   );

@@ -3,14 +3,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { ConversationWorkStateProvider } from '../components/chat-dock/useConversationWorkState';
 import { SettledConversationFooter } from '../components/conversation/SettledConversationNotes';
 
 /**
  * #5105 (review 4, finding 10): the settled footer's "when its pull requests
- * merged" follows the previews as they are now, through the real work-state
- * provider and the real footer. The host answers as the route does: it
- * carries `autoSettled` only while both previews are on.
+ * merged" follows the Settle when merged entry as it is now, through the real
+ * work-state provider and the real footer. The host answers as the route
+ * does: it carries `autoSettled` only while that entry reads as on (Open and
+ * Settled inbox graduated on 2026-12-21).
  */
 const host = vi.hoisted(() => ({
   previews: new Set<string>(),
@@ -29,17 +31,15 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   getConversationWorkState: vi.fn(async () => {
     host.reads += 1;
-    return host.previews.has('conversation-resolution')
-      ? {
-          settled: { 'chat-1': host.settledAt },
-          hidden: {},
-          ...(host.previews.has('settle-when-done')
-            ? {
-                autoSettled: host.marked ? { 'chat-1': host.settledAt } : {},
-              }
-            : {}),
-        }
-      : null;
+    return {
+      settled: { 'chat-1': host.settledAt },
+      hidden: {},
+      ...(host.previews.has('settle-when-done')
+        ? {
+            autoSettled: host.marked ? { 'chat-1': host.settledAt } : {},
+          }
+        : {}),
+    };
   }),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
@@ -75,22 +75,23 @@ const AUTOMATIC = 'Settled 2h ago when its pull requests merged·Reopen';
 const BY_HAND = 'Settled 2h ago·Reopen';
 
 beforeEach(() => {
-  host.previews = new Set(['conversation-resolution', 'settle-when-done']);
+  markHomeStartPainted();
+  host.previews = new Set(['settle-when-done']);
   host.settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
   host.marked = true;
   host.reads = 0;
 });
 afterEach(cleanup);
 
-describe('the settled footer follows the previews as they are now', () => {
-  it('with both previews on, a chat the Station settled says so', async () => {
+describe('the settled footer follows Settle when merged as it is now', () => {
+  it('with Settle when merged on, a chat the Station settled says so', async () => {
     const view = mount();
     await waitFor(() => expect(view.footer()).toBe(AUTOMATIC));
   });
 
   // Review 6: a chat settled by hand has no automatic mark on the Station,
   // whatever its settled time is.
-  it('with both previews on, a chat the read carries no automatic mark for has the ordinary footer', async () => {
+  it('with Settle when merged on, a chat the read carries no automatic mark for has the ordinary footer', async () => {
     host.marked = false;
     const view = mount();
     await waitFor(() => expect(view.footer()).toBe(BY_HAND));
@@ -101,7 +102,7 @@ describe('the settled footer follows the previews as they are now', () => {
     await waitFor(() => expect(view.footer()).toBe(AUTOMATIC));
     const reads = host.reads;
 
-    host.previews = new Set(['conversation-resolution']);
+    host.previews = new Set();
     view.previewsChanged();
     // The cached read still carries the mark; the footer does not show it.
     expect(view.footer()).toBe(BY_HAND);
@@ -111,12 +112,12 @@ describe('the settled footer follows the previews as they are now', () => {
   });
 
   it('switched on again: the work state is read again and the wording returns', async () => {
-    host.previews = new Set(['conversation-resolution']);
+    host.previews = new Set();
     const view = mount();
     await waitFor(() => expect(view.footer()).toBe(BY_HAND));
     const reads = host.reads;
 
-    host.previews = new Set(['conversation-resolution', 'settle-when-done']);
+    host.previews = new Set(['settle-when-done']);
     view.previewsChanged();
     await waitFor(() => expect(host.reads).toBe(reads + 1));
     await waitFor(() => expect(view.footer()).toBe(AUTOMATIC));

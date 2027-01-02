@@ -21,7 +21,10 @@ import {
 import { boardPath } from '../app-shell/board-route';
 import { showChatPageOrDock } from '../app-shell/chat-placement';
 import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
-import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
+import {
+  APP_DESTINATION_REGISTRY,
+  SECOND_STATION_FLAG,
+} from '../app-shell/destination-registry';
 import { skillDetailPath } from '../app-shell/skill-routes';
 import {
   useApiBase,
@@ -48,6 +51,7 @@ import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useFleetVisible } from '../hooks/useSecondStation';
 import { useIsStationMember } from '../hooks/useStationPolicyReadOnly';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
@@ -271,7 +275,16 @@ export default function CommandPalette({
 
   // archive#3313: previewFlag-gated destinations (Developer, enabled previews)
   // appear here iff their flag is on — same set the sidebar filters with.
-  const surfaceVisibilityFlags = useSurfaceVisibilityFlags();
+  const surfaceFlags = useSurfaceVisibilityFlags();
+  const fleetVisible = useFleetVisible();
+  // Fleet is offered once a second Station exists, as in the Station page.
+  const surfaceVisibilityFlags = useMemo(
+    () =>
+      fleetVisible
+        ? new Set([...surfaceFlags, SECOND_STATION_FLAG])
+        : surfaceFlags,
+    [surfaceFlags, fleetVisible],
+  );
   const initialProject = request?.projectId;
   const messagesOnly = request?.messagesOnly ?? false;
 
@@ -290,7 +303,7 @@ export default function CommandPalette({
   const { isMobile, isDesktop } = platformProfile;
   const offersConnectDevice = hasLocalStationForProfile(platformProfile);
   const stationName = useActiveStationName();
-  const { locale } = useLocale();
+  const locale = useLocale();
 
   useEffect(() => {
     // The initial palette list stays its inexpensive shell projection. Load
@@ -344,9 +357,6 @@ export default function CommandPalette({
           experimentalTrustEnabled: developerFeatures.trust,
           experimentalStationRoutesEnabled: stationRoutesEnabled,
           chatWorkspaceEnabled: chatWorkspace,
-          projectSharingSettingEnabled: surfaceVisibilityFlags.has(
-            'project-sharing-setting',
-          ),
         },
         locale,
         navigate,
@@ -363,7 +373,6 @@ export default function CommandPalette({
       developerFeatures.trust,
       stationRoutesEnabled,
       chatWorkspace,
-      surfaceVisibilityFlags,
     ],
   );
   useEffect(() => {
@@ -1294,11 +1303,7 @@ export default function CommandPalette({
   );
 
   if (!open) return null;
-  if (
-    surfaceVisibilityFlags.has('global-find') &&
-    !connectedSearch &&
-    !messagesOnly
-  )
+  if (!connectedSearch && !messagesOnly)
     return (
       <WorkspaceSearchBoundary
         key={JSON.stringify([

@@ -5,12 +5,12 @@ import type {
 } from '@kontourai/station-contracts/orchestration';
 import { orchestrationLifecycleLabel } from '@kontourai/station-contracts/session-attention';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import { type Context, Hono, type MiddlewareHandler } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod/v3';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   conversationAcknowledgementKey,
   type IsOwnerDevice,
+  PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY,
 } from '../../services/orchestration/conversation-acknowledgement-store.js';
 import {
   type ConversationWorkStateStore,
@@ -22,7 +22,24 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 
+const checks = z
+  .object({
+    currentChat: z.string().min(1).max(512).nullable(),
+    requireWorktree: z.boolean(),
+    requirePullRequest: z.boolean(),
+  })
+  .strict();
 const change = z.union([
+  z
+    .object({
+      settled: z.literal(true),
+      review: checks,
+      revision: z.string().length(64),
+    })
+    .strict(),
+  z
+    .object({ settled: z.literal(false), undoAt: z.string().datetime() })
+    .strict(),
   z.object({ settled: z.boolean() }).strict(),
   z
     .object({
@@ -43,6 +60,25 @@ const change = z.union([
     .strict(),
 ]);
 const hiding = z.object({ hidden: z.boolean() }).strict();
+
+type SettlementScope = Pick<
+  Parameters<typeof createConversationWorkStateRoutes>[0],
+  'defaultToolsCaller' | 'delegatedBy'
+>;
+
+export function inSettlementScope(
+  scope: SettlementScope,
+  request: Request,
+  id: string,
+) {
+  const caller = scope.defaultToolsCaller?.(request);
+  return (
+    !caller ||
+    id === caller.conversationId ||
+    id === caller.sessionId ||
+    scope.delegatedBy?.(id, caller) === true
+  );
+}
 
 interface WorkTask {
   id: string;
@@ -133,7 +169,6 @@ export function createConversationWorkStateRoutes(deps: {
     | 'setHidden'
     | 'readAutoSettled'
   >;
-  preview: FeaturePreviewSelector;
   authorityFor(request: Request): SessionReadAuthority;
   isOwnerDevice: IsOwnerDevice;
   canRead(
@@ -164,6 +199,13 @@ export function createConversationWorkStateRoutes(deps: {
     caller: { sessionId: string; conversationId?: string },
   ): boolean;
   current(request: Request): boolean;
+  canReview?(request: Request): boolean;
+  canReviewChat?(id: string, authority: SessionReadAuthority): boolean;
+  review?(
+    id: string,
+    options: z.infer<typeof checks>,
+    authority: SessionReadAuthority,
+  ): { reason: string } | { revision: string; merged: number; removed: number };
   /**
    * The Tasks this request may read, so a Task can be snoozed and pinned like
    * a chat. A Task with a chat of its own shares that chat's snooze, not its
@@ -180,26 +222,7 @@ export function createConversationWorkStateRoutes(deps: {
   autoSettled?(): boolean;
 }) {
   const app = new Hono();
-  const enabled = () =>
-    deps.preview.select({
-      enabled: () => true,
-      disabled: () => false,
-    });
-  const disabled = (c: Context) =>
-    c.json(
-      {
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'conversation-resolution',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-        error:
-          'Enable Open and Settled inbox in Settings → Advanced → Feature previews.',
-      },
-      404,
-    );
   const guard: MiddlewareHandler = async (c, next) => {
-    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw))
       return c.json(
         { success: false, error: 'Request authority expired' },
@@ -215,6 +238,25 @@ export function createConversationWorkStateRoutes(deps: {
       deps.authorityFor(request),
       deps.isOwnerDevice,
     );
+  const reviewEnabled = (request: Request, key: string) =>
+    key === PERSONAL_OWNER_ACKNOWLEDGEMENT_KEY &&
+    deps.canReview?.(request) === true &&
+    !!deps.review &&
+    deps.current(request) &&
+    !request.signal.aborted;
+  function checkedReview(
+    id: string,
+    options: z.infer<typeof checks>,
+    authority: SessionReadAuthority,
+  ) {
+    try {
+      if (deps.review && deps.canReviewChat?.(id, authority))
+        return deps.review(id, options, authority);
+    } catch {
+      // Missing proof for one chat must not admit it or discard the other results.
+    }
+    return { reason: 'Station could not verify this chat.' };
+  }
   app.get('/work-state', (c) => {
     const key = person(c.req.raw);
     if (!key)
@@ -223,6 +265,54 @@ export function createConversationWorkStateRoutes(deps: {
         403,
       );
     c.header('Cache-Control', 'private, no-store');
+    const canReview = reviewEnabled(c.req.raw, key);
+    const share = c.req.queries('share');
+    if (share) {
+      const target = c.req.query('destination');
+      if (
+        !canReview ||
+        !target ||
+        target.length > 512 ||
+        share.length > 10 ||
+        share.some((id) => !id || id.length > 512 || id === target)
+      )
+        return c.json({ success: false, error: 'Sharing unavailable' }, 403);
+      const authority = deps.authorityFor(c.req.raw);
+      const allowed = [target, ...share].every((id) =>
+        deps.canReviewChat?.(id, authority),
+      );
+      return c.json({ success: true, data: { allowed } });
+    }
+    const selection = c.req.queries('review');
+    if (selection) {
+      if (!canReview || !deps.review)
+        return c.json({ success: false, error: 'Review unavailable' }, 403);
+      const query = z
+        .object({
+          ids: z.array(z.string().min(1).max(512)).min(1).max(10),
+          currentChat: z.string().min(1).max(512).optional(),
+          requireWorktree: z.literal('1').optional(),
+          requirePullRequest: z.literal('1').optional(),
+        })
+        .safeParse({ ...c.req.query(), ids: selection });
+      if (!query.success)
+        return c.json({ success: false, error: 'Invalid chat selection' }, 400);
+      const options = {
+        currentChat: query.data.currentChat ?? null,
+        requireWorktree: !!query.data.requireWorktree,
+        requirePullRequest: !!query.data.requirePullRequest,
+      };
+      const settled = deps.store.read(key);
+      const authority = deps.authorityFor(c.req.raw);
+      const review = [];
+      for (const id of new Set(query.data.ids)) {
+        const status = Object.hasOwn(settled, id)
+          ? { reason: 'Already marked done.' }
+          : checkedReview(id, options, authority);
+        review.push({ id, ...status });
+      }
+      return c.json({ success: true, data: { review } });
+    }
     const kept = deps.store.readSnoozes(key);
     const snoozes: Record<string, { until: number | null; revision: number }> =
       {};
@@ -241,6 +331,7 @@ export function createConversationWorkStateRoutes(deps: {
       success: true,
       data: {
         settled: deps.store.read(key),
+        ...(canReview ? { canReview: true as const } : {}),
         hidden: deps.store.readHidden(key),
         snoozes,
         snoozeSnapshot: deps.store.snoozeSnapshot(),
@@ -277,13 +368,7 @@ export function createConversationWorkStateRoutes(deps: {
         : undefined;
     if (!task && !(await deps.canRead(id, deps.authorityFor(c.req.raw))))
       return c.json({ success: false, error: 'Conversation not found' }, 404);
-    const defaultTools = deps.defaultToolsCaller?.(c.req.raw);
-    if (
-      defaultTools &&
-      id !== defaultTools.conversationId &&
-      id !== defaultTools.sessionId &&
-      deps.delegatedBy?.(id, defaultTools) !== true
-    )
+    if (!inSettlementScope(deps, c.req.raw, id))
       return c.json(
         stationControlRefusalBody(
           stationControlOutOfScopeRefusal('default-tools-conversation'),
@@ -304,13 +389,47 @@ export function createConversationWorkStateRoutes(deps: {
         },
         409,
       );
-    // The preview may have been turned off while the body and access read.
-    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw) || c.req.raw.signal.aborted)
       return c.json(
         { success: false, error: 'Request authority expired' },
         403,
       );
+    if ('review' in parsed.data || 'undoAt' in parsed.data) {
+      if (!reviewEnabled(c.req.raw, key) || !deps.review)
+        return c.json({ success: false, error: 'Review unavailable' }, 403);
+      const previous = deps.store.read(key);
+      if ('undoAt' in parsed.data) {
+        if (
+          !deps.canReviewChat?.(id, deps.authorityFor(c.req.raw)) ||
+          previous[id] !== parsed.data.undoAt
+        )
+          return c.json(
+            { success: false, error: 'This chat has changed.' },
+            409,
+          );
+      } else {
+        const result = checkedReview(
+          id,
+          parsed.data.review,
+          deps.authorityFor(c.req.raw),
+        );
+        if (
+          Object.hasOwn(previous, id) ||
+          !('revision' in result) ||
+          result.revision !== parsed.data.revision
+        )
+          return c.json(
+            {
+              success: false,
+              error: 'This chat has changed. Review it again.',
+            },
+            409,
+          );
+      }
+      const at = new Date().toISOString();
+      deps.store.set(key, id, parsed.data.settled, at);
+      return c.json({ success: true, data: { at } });
+    }
     if ('snoozeUntil' in parsed.data) {
       if (
         !deps.store.setSnooze(
@@ -350,7 +469,6 @@ export function createConversationWorkStateRoutes(deps: {
       return c.json({ success: false, error: 'hidden must be a boolean' }, 400);
     if (!deps.canReadSession(id, deps.authorityFor(c.req.raw)))
       return c.json({ success: false, error: 'Session not found' }, 404);
-    if (!enabled()) return disabled(c);
     if (!deps.current(c.req.raw) || c.req.raw.signal.aborted)
       return c.json(
         { success: false, error: 'Request authority expired' },

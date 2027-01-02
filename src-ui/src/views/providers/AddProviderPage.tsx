@@ -1032,7 +1032,7 @@ function VerifiedStep({
                 <PageRow
                   title="OpenCode"
                   status={<StatusChip tone="neutral">Not offered</StatusChip>}
-                  description="OpenCode keeps its own provider setup. Add it in OpenCode itself."
+                  description="OpenCode manages its providers. Ask its administrator to make changes there."
                 />
               </>
             )}

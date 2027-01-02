@@ -1,0 +1,7 @@
+{
+  "revision": "8601c4c704178859c2f566ab145b5aba2e40ac5d",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"The plugin guide edit covers opening saved app views in Library. The audit's linked sections on SDK integration, slots, recovery, MCP tools, provider interfaces, server modules and operational sources are unchanged.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]}
+  ]
+}

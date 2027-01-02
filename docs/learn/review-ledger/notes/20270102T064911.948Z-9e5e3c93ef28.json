@@ -1,0 +1,7 @@
+{
+  "revision": "cb8aae3f00b16a10e76b816410d8aaaf90501f9c",
+
+  "notes": [
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Home question against the two possible receivers. Each language now names the recipients in a complete sentence. When one already receives reports, the other is named in the no-send statement. The existing choice, close behavior and submitted receiver list are unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/components/UsageNumbersCard.tsx"]}
+  ]
+}

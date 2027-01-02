@@ -175,7 +175,7 @@ async function reviewInvitation(
       ).toBeVisible();
       await expectEndAction(
         inviteDialog.getByRole('button', {
-          name: 'Feature previews',
+          name: 'Sign-in address',
           exact: true,
         }),
       );
@@ -329,15 +329,6 @@ test.describe
         'Content-Type': 'application/json',
         Origin: live.ui,
       };
-      const preview = await fetch(
-        `${live.api}/api/feature-previews/task-collaboration`,
-        {
-          method: 'PUT',
-          headers: operatorHeaders,
-          body: JSON.stringify({ enabled: true }),
-        },
-      );
-      expect(preview.ok).toBe(true);
       const createTask = async (projectId: string, title: string) => {
         const response = await fetch(`${live.api}/api/tasks`, {
           method: 'POST',
@@ -683,7 +674,7 @@ test.describe
         );
         await expectEndAction(
           sharing.getByRole('button', {
-            name: 'Feature previews',
+            name: 'Sign-in address',
             exact: true,
           }),
         );
@@ -1159,13 +1150,7 @@ test.describe
             device.id !== admittedDeviceId,
         );
         expect(newDevices).toHaveLength(1);
-        await checkGuestPresence(
-          live.api,
-          operatorHeaders,
-          guest,
-          viewer,
-          capture,
-        );
+        await checkGuestPresence(guest, viewer, capture);
 
         // Grant both browsers participation. Only Project membership should now differ.
         const grant = await fetch(

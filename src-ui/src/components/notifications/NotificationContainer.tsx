@@ -21,7 +21,6 @@ import {
   PRESENCE_FALLBACK_MS,
   usePresenceList,
 } from '../../hooks/usePresenceList';
-import { useSurfaceVisibility } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeToDismiss } from '../../hooks/useSwipeToDismiss';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
@@ -549,15 +548,6 @@ function ToastCard({
 }
 
 export default function ConnectedNotificationContainer() {
-  const { flags, previewsLoading } = useSurfaceVisibility();
-  return flags.has('notification-inbox') ? (
-    <PreviewContainer />
-  ) : (
-    <NotificationContainer deferAlerts={previewsLoading} />
-  );
-}
-
-function PreviewContainer() {
   const { featureSettings } = useDeviceSettings();
   const preferences = useNotificationPreferencesQuery(undefined, {
     refetchOnMount: true,
@@ -579,9 +569,7 @@ function PreviewContainer() {
 
 export function NotificationContainer({
   preview,
-  deferAlerts,
 }: {
-  deferAlerts?: boolean;
   preview?: ToastPreferences;
 }) {
   const history = useNotificationHistory();
@@ -614,7 +602,7 @@ export function NotificationContainer({
     };
   }, [turnsHeld, heldTurns]);
   const transientNotifications = activeNotifications.filter(
-    (item) => (!deferAlerts || item.undo) && !(turnsHeld && item.turns),
+    (item) => !(turnsHeld && item.turns),
   );
   const {
     cards: stackedTransients,

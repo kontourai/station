@@ -376,7 +376,11 @@ describe('Browser pane: network diagnostics', () => {
       h.setNetworkPreview(false);
       const disabled = await h.browser('POST', path, { body });
       expect(disabled.status).toBe(404);
-      expect((await disabled.json()).code).toBe('feature_preview_disabled');
+      expect(await disabled.json()).toEqual({
+        success: false,
+        error:
+          'Browser recording and network diagnostics are not available here.',
+      });
       h.setNetworkPreview(true);
       expect(
         (await h.browser('POST', path, { agent: true, body })).status,

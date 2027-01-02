@@ -24,7 +24,7 @@ import { keepMeridiem } from '../../utils/runTime';
 import { RunNowOutcome } from './AutomationActions';
 import {
   automationAgentSlug,
-  automationCreatedOn,
+  automationCreationLabels,
   automationDestination,
   automationFlag,
   automationStatus,
@@ -133,6 +133,7 @@ export function ScheduleAutomationList({
   const isCreated = (job: SchedulerJob) =>
     justCreated?.provider === job.provider && justCreated.name === job.name;
   const createdRow = jobs.find(isCreated);
+  const creationLabels = automationCreationLabels(jobs, now);
   // The new row comes into view, wherever the list had been scrolled to, once
   // the dialog that made it has closed and given focus back.
   useScrollIntoViewWhenSettled(
@@ -144,7 +145,7 @@ export function ScheduleAutomationList({
         <AutomationRow
           key={`${job.provider}:${job.name}`}
           job={job}
-          jobs={jobs}
+          createdOn={creationLabels.get(job)}
           agents={agents}
           projectName={projectName}
           onOpen={onOpen}
@@ -172,7 +173,7 @@ export function ScheduleAutomationList({
  */
 function AutomationRow({
   job,
-  jobs,
+  createdOn,
   agents,
   projectName,
   onOpen,
@@ -186,7 +187,7 @@ function AutomationRow({
   readerZone,
 }: {
   job: SchedulerJob;
-  jobs: readonly SchedulerJob[];
+  createdOn: string | undefined;
   agents: readonly AgentData[];
   projectName: (id: string) => string | undefined;
   onOpen: (job: SchedulerJob) => void;
@@ -221,8 +222,6 @@ function AutomationRow({
   // A flagged row ("Last run didn't work") already says its last run: one
   // statement of one fact, not the flag, the red cell and "Last run failed".
   const lastOutcome = flag ? null : lastOutcomeText(job);
-  // Automations that share a name are told apart by when they were made.
-  const createdOn = automationCreatedOn(job, jobs, jobLabel, now);
   const runOutcome = Boolean(runNow.ranFailed) || runNow.state.kind !== 'idle';
   // The new row says so in its status track, before its state, and keeps saying
   // so until the person leaves the page.

@@ -1,6 +1,6 @@
 /**
  * The remote task engine routes over the real service: every entry point is
- * refused with the preview off, with the managed policy not naming the
+ * refused with the managed policy not naming the
  * vendor, without the per-connection acknowledgement, and for a request that
  * may be an agent's, and each refusal sends nothing to the vendor. Two
  * connections never see each other's credential.
@@ -171,38 +171,6 @@ describe('remote task engine routes', () => {
       (await resumed.json()) as { data: { events: Array<{ text: string }> } }
     ).data.events.map((e) => e.text);
     expect(resumedTexts).toEqual(['Done']);
-  });
-
-  test('with the preview off every feature route answers 404 feature_preview_disabled and sends nothing', async () => {
-    const s = setup();
-    const id = await readyConnection(s);
-    const before = s.vendorRequests();
-    s.h.switches.preview = false;
-    for (const [method, path, body] of featureRoutes(
-      id,
-      'devin-000000000001',
-    )) {
-      const answer = await s.call(method, path, body);
-      expect(answer.status, `${method} ${path}`).toBe(404);
-      expect(answer.body, `${method} ${path}`).toMatchObject({
-        success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'remote-task-engines',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-      });
-    }
-    expect(s.vendorRequests()).toBe(before);
-    // Retained maintenance: withdrawing and removing still work.
-    expect(
-      (await s.call('DELETE', `/connections/${id}/acknowledgement`)).status,
-    ).toBe(200);
-    expect(
-      (await s.call('DELETE', `/connections/${id}/credential`)).status,
-    ).toBe(200);
-    expect((await s.call('DELETE', `/connections/${id}`)).status).toBe(200);
-    s.h.switches.preview = true;
-    expect((await s.call('GET', '/connections')).body.data).toEqual([]);
   });
 
   test('a managed policy that does not name the vendor refuses every route that would use it', async () => {

@@ -52,7 +52,7 @@ const pluginBoundaryMock = vi.hoisted(() => vi.fn());
  *  unplaced-Review case; hoisted because the SDK mock factory closes over it. */
 
 vi.mock('../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['browser-experience']),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 
 vi.mock('../../../../packages/sdk/src/hooks', async (original) => ({

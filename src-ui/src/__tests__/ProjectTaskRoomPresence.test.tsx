@@ -83,12 +83,8 @@ beforeEach(() => {
 });
 
 describe('ProjectTaskRoomPresence', () => {
-  test('shows the member avatar in the compact stack only with collaboration enabled', () => {
-    const view = render(<ProjectTaskRoomPresence taskId="task-1" compact />);
-    expect(screen.queryByText('Participant peer')).toBeNull();
-    view.rerender(
-      <ProjectTaskRoomPresence taskId="task-1" compact showMembers />,
-    );
+  test('shows the member avatar in the compact stack', () => {
+    render(<ProjectTaskRoomPresence taskId="task-1" compact />);
     expect(screen.getByText('Participant peer')).toBeTruthy();
   });
   test('marks the actual published participant layout with server actor identities', async () => {

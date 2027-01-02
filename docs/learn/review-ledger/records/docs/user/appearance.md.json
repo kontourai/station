@@ -84,7 +84,13 @@
 
     "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx",
 
-    "src-ui/src/__tests__/appearance-page-keyboard.test.ts"
+    "src-ui/src/__tests__/appearance-page-keyboard.test.ts",
+
+    "src-ui/src/views/settings/LanguageSetting.tsx",
+
+    "src-ui/src/i18n/language.ts",
+
+    "src-ui/src/i18n/LocaleContext.tsx"
   ],
 
   "checks": [

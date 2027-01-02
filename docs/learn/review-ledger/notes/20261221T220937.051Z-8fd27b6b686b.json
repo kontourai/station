@@ -1,0 +1,101 @@
+{
+  "revision": "b9fc9093e9dc54c7c80a08d2866d584c055c89e8",
+
+  "notes": [
+    {"path":"README.md","note":"Retire-previews lane (2026-12-21). Only the guest presence section changed: Shared Task presence graduated and its guest steps moved here. Citing docs reference unrelated sign-in guidance.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retire-previews lane (2026-12-21). Only the guest presence section changed: Shared Task presence graduated and its guest steps moved here. Citing docs reference unrelated sign-in guidance.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retire-previews lane (2026-12-21). Only the guest presence section changed: Shared Task presence graduated and its guest steps moved here. Citing docs reference unrelated sign-in guidance.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"README.md","note":"Retire-previews lane (2026-12-21). Connected app data and Plugin updates no longer need preview steps; the plugin authoring and install guidance citing docs rely on is unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Retire-previews lane (2026-12-21). Connected app data and Plugin updates no longer need preview steps; the plugin authoring and install guidance citing docs rely on is unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retire-previews lane (2026-12-21). Connected app data and Plugin updates no longer need preview steps; the plugin authoring and install guidance citing docs rely on is unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Retire-previews lane (2026-12-21). Connected app data and Plugin updates no longer need preview steps; the plugin authoring and install guidance citing docs rely on is unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"README.md","note":"Retire-previews lane (2026-12-21). Only the station open recovery steps changed (pinnedLocalHost in config/app.json, Host options); other CLI reference is unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Retire-previews lane (2026-12-21). Only the station open recovery steps changed (pinnedLocalHost in config/app.json, Host options); other CLI reference is unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Retire-previews lane (2026-12-21). Only the station open recovery steps changed (pinnedLocalHost in config/app.json, Host options); other CLI reference is unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retire-previews lane (2026-12-21). Only the station open recovery steps changed (pinnedLocalHost in config/app.json, Host options); other CLI reference is unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Retire-previews lane (2026-12-21). Only the station open recovery steps changed (pinnedLocalHost in config/app.json, Host options); other CLI reference is unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Retire-previews lane (2026-12-21). One sentence: the native local service lane seeds a saved pinned-local-host on choice that startup lifts into pinnedLocalHost. Lanes and commands unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Retire-previews lane (2026-12-21). One sentence: the native local service lane seeds a saved pinned-local-host on choice that startup lifts into pinnedLocalHost. Lanes and commands unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Retire-previews lane (2026-12-21). One sentence: the native local service lane seeds a saved pinned-local-host on choice that startup lifts into pinnedLocalHost. Lanes and commands unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Retire-previews lane (2026-12-21). One sentence: the native local service lane seeds a saved pinned-local-host on choice that startup lifts into pinnedLocalHost. Lanes and commands unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Retire-previews lane (2026-12-21). One sentence: the native local service lane seeds a saved pinned-local-host on choice that startup lifts into pinnedLocalHost. Lanes and commands unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"Retire-previews lane (2026-12-21). One sentence: the native local service lane seeds a saved pinned-local-host on choice that startup lifts into pinnedLocalHost. Lanes and commands unchanged.","inputs":["docs/guides/native-shell-verification.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Retire-previews lane (2026-12-21). Added the pinnedLocalHost row and updated the host enrollment anchor; other config keys unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Retire-previews lane (2026-12-21). Added the pinnedLocalHost row and updated the host enrollment anchor; other config keys unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Retire-previews lane (2026-12-21). Added the pinnedLocalHost row and updated the host enrollment anchor; other config keys unchanged.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/automations.md","note":"Retire-previews lane (2026-12-21). The pinned listener section now names the default-off, owner-only pinnedLocalHost setting; Local task connections graduated with the same review and approval. Other threats unchanged.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Retire-previews lane (2026-12-21). Only the Content trust settings row changed (graduated).","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Retire-previews lane (2026-12-21). Only the Content trust settings row changed (graduated).","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retire-previews lane (2026-12-21). Graduated routes no longer require previews and older-host refusals are described; pinnedLocalHost joins the owner-only settings. Other routes unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Retire-previews lane (2026-12-21). Graduated routes no longer require previews and older-host refusals are described; pinnedLocalHost joins the owner-only settings. Other routes unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retire-previews lane (2026-12-21). Graduated routes no longer require previews and older-host refusals are described; pinnedLocalHost joins the owner-only settings. Other routes unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Retire-previews lane (2026-12-21). Removed 15 retired preview rows, reworded the Open Factory sections and added Private connection for the Station app under Host options. Other settings unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Retire-previews lane (2026-12-21). Removed 15 retired preview rows, reworded the Open Factory sections and added Private connection for the Station app under Host options. Other settings unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Retire-previews lane (2026-12-21). Removed 15 retired preview rows, reworded the Open Factory sections and added Private connection for the Station app under Host options. Other settings unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/glossary.md","note":"Retire-previews lane (2026-12-21). Local task connections graduated on personal Stations; peer enrollment contract unchanged.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/glossary.md","note":"Retire-previews lane (2026-12-21). Open Factory catalog ids described as graduated entries; module list unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retire-previews lane (2026-12-21). Open Factory catalog ids described as graduated entries; module list unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Retire-previews lane (2026-12-21). Open Factory catalog ids described as graduated entries; module list unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Retire-previews lane (2026-12-21). Connected app data, linked history, peer enrollment and pull request references are no longer preview-gated; the SDK keeps older-host states. Exports unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Retire-previews lane (2026-12-21). Connected app data, linked history, peer enrollment and pull request references are no longer preview-gated; the SDK keeps older-host states. Exports unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/decisions/agent-authored-tracker-updates.md","note":"Retire-previews lane (2026-12-21). Jira and Linear and GitHub Task updates graduated on personal Stations; the tracker design is unchanged.","inputs":["docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Retire-previews lane (2026-12-21). Jira and Linear and GitHub Task updates graduated on personal Stations; the tracker design is unchanged.","inputs":["docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Retire-previews lane (2026-12-21). The Shared Task presence example is rewritten as history of a graduated preview; the lifecycle rules are unchanged.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retire-previews lane (2026-12-21). The Shared Task presence example is rewritten as history of a graduated preview; the lifecycle rules are unchanged.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Retire-previews lane (2026-12-21). The Shared Task presence example is rewritten as history of a graduated preview; the lifecycle rules are unchanged.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"packages/supervisor/README.md","note":"Retire-previews lane (2026-12-21). One bullet: the pinned listener sits behind the pinnedLocalHost setting. The decision is unchanged.","inputs":["docs/decisions/process-supervisor.md"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retire-previews lane (2026-12-21). Fixture only: the featurePreviews stub gains keepGraduated for setup-time graduated entries.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retire-previews lane (2026-12-21). Fixture only: the featurePreviews stub gains keepGraduated for setup-time graduated entries.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Retire-previews lane (2026-12-21). Fixture only: the featurePreviews stub gains keepGraduated for setup-time graduated entries.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Retire-previews lane (2026-12-21). Fixture only: the featurePreviews stub gains keepGraduated for setup-time graduated entries.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Retire-previews lane (2026-12-21). Fixture only: the featurePreviews stub gains keepGraduated for setup-time graduated entries.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Retire-previews lane (2026-12-21). Fixture only: the featurePreviews stub gains keepGraduated for setup-time graduated entries.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]}
+  ]
+}

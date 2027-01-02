@@ -22,7 +22,7 @@ authority.
   operator sign-in.
 - Provide a trusted HTTPS origin that reaches the consent listener, as described in
   [Reaching the consent origin over HTTPS](deployment.md#reaching-the-consent-origin-over-https).
-  With the default-off **Dynamic HTTPS routes** preview enabled, Station can
+  With the default-off **Dynamic HTTPS routes** setting on, Station can
   discover an existing, separate Tailscale Serve approval mapping, or the local
   operator can save **Approval HTTPS origin** in Routes settings without restarting.
   Otherwise, set `STATION_TRUSTED_CONSENT_ORIGIN` before starting Station.

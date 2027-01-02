@@ -1,0 +1,7 @@
+{
+  "revision": "15f403f711f4ae510e52daff607a945ff1a4d815",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Read the Private connection section: it opens with the early-version note (removing the app under Devices with access means connecting again from scratch). Dropped citations of preview records that the retirement removed.","inputs":["docs/user/settings.md","config/feature-previews/adaptive-skill-questions.json","config/feature-previews/github-task-updates.json","config/feature-previews/installation-analytics.json","config/feature-previews/linked-conversation-history.json","config/feature-previews/linux-tray-actions.json","config/feature-previews/native-attention-badge.json","config/feature-previews/native-project-browser.json","config/feature-previews/owner-task-connections.json","config/feature-previews/plugin-updates.json","config/feature-previews/shared-task-agents.json","config/feature-previews/shared-task-presence.json","config/feature-previews/task-inbox-actions.json"]}
+  ]
+}

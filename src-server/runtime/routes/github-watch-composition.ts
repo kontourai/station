@@ -29,7 +29,7 @@ export function configureGitHubWatches(
   const reactiveWatches = !isHostedTenantExecutionRequired()
     ? new ReactiveWatchService({
         dbPath: join(automationHome, 'automation', 'reactive-watches.sqlite'),
-        preview: options.automationActionsPreview,
+        preview: options.automationTasksSetting,
         observePullRequest: (input) =>
           observeGitHubWatch(options.pullRequestProviders?.() ?? [], input),
         // Station reads GitHub with its owner's sign-in, so only their own
@@ -108,8 +108,8 @@ export function configureGitHubWatches(
         store: automationStore,
         ledger: automationLedger,
         logger: context.logger,
-        preview: options.automationObservationsPreview,
-        newItemsPreview: options.automationNewItemsPreview,
+        preview: options.automationObservationsSetting,
+        newItemsPreview: options.automationNewItemsSetting,
         onEvent: async (event) => {
           await reactiveWatches?.handleEvent(event);
           tickActions?.();

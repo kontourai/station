@@ -26,6 +26,7 @@ import {
 } from './DeviceSettingsContext';
 
 export interface VoiceProviderContextValue {
+  /** Station Voice graduated on 2026-12-21: always true. */
   stationVoice: boolean;
   connectionId?: string;
   connectSpeech: (dispose: () => void) => void;
@@ -90,7 +91,7 @@ export function VoiceProviderContext({ children }: { children: ReactNode }) {
   const { setDeviceSetting } = useDeviceSettingsActions();
   const value = useMemo(
     (): VoiceProviderContextValue => ({
-      stationVoice: false,
+      stationVoice: true,
       connectSpeech: (dispose) => dispose(),
       disconnectSpeech() {},
       availableSTT: [],

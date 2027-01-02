@@ -202,7 +202,7 @@ for (const mode of [
       owner,
       adapter,
       orchestration: service,
-      preview: { select: (branches) => branches.enabled() },
+      enabled: () => true,
       approvalRegistry: approvals,
       agentSpecs: new Map([
         ['assistant', { name: 'Assistant', prompt: 'Answer.' }],

@@ -1765,9 +1765,9 @@ Three Ubuntu groups run the product suite, two split the extended suite
 by estimated duration, and one runs the remaining public suites. Each
 extended group uses its own Station and one worker. At most three Ubuntu
 groups run at once. Waiting pull requests and merge groups have priority.
-A final macOS group runs
-the font swaps with Arial and Task review with installed Chrome and a
-private walkthrough output directory. This does not qualify Windows fonts.
+The final macOS group checks font swaps with Arial and runs Task review
+with installed Chrome and a private walkthrough output directory. This
+does not qualify Windows fonts.
 
 The smoke group runs the Brief autosave check and requires the reference
 host mismatch receipt. The Windows benchmark belongs to **Tool: Interactive
@@ -1775,7 +1775,16 @@ workspace performance**. The live Claude reply requires a separate signed-in
 run and remains unqualified. Both are outside the public case selection.
 Each group has 45 minutes for tests. Missing results, blocked cases and
 failed groups turn the run red. The public report omits test titles,
-errors, traces and machine names.
+errors, traces and machine names. This workflow uploads only counts and
+spec identifiers, so it skips Playwright trace recording. Use **Tool:
+Browser specs** or a local run to retain a trace on failure.
+
+To locate a failure, open the group's `counts.json` artifact. Each row's
+`index` is the zero-based manifest position on the tested commit.
+`failedCases` lists one-based positions in that file's Playwright plan
+after selection, including skipped cases in the numbering. Match them to
+the same commit and filters. Completion order and retries do not change
+the positions. The issue summary still reports counts and known failures.
 
 Set `BROWSER_HEALTH_ISSUE` to the number of the issue named
 `Browser journeys: nightly runs`. Each run has one comment, updated on a
@@ -2844,8 +2853,7 @@ it again after reload. It visits each registered route, opens a skill by
 touch and keyboard, changes Text size, reloads and resets it. Cleanup
 restores the Station switches. Device settings stay in the temporary browser.
 
-The weekly search journey reads a historical message with Global find off
-and on. It checks the highlighted excerpt, page navigation and focus, then
+The weekly search journey reads a historical message in Global find. It checks the highlighted excerpt, page navigation and focus, then
 returns to the selected result after a desktop-to-phone resize. To run it
 alone, use `npm run test:e2e:product -- --spec=tests/workspace-search-exact-message.spec.ts`.
 

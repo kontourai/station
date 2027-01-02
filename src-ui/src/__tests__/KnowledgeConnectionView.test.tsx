@@ -6,6 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { navigationStore } from '../contexts/navigation-store';
@@ -14,7 +15,6 @@ let connectionsQueryData: unknown[] = [];
 let connectionsQueryState: Record<string, unknown> = {};
 let knowledgeStatusQueryState: Record<string, unknown> = {};
 let projectsData: Array<{ slug: string; name: string }> = [];
-let scopedRecall = false;
 let rootsQuery: Record<string, unknown> = {};
 
 vi.mock('../contexts/ApiBaseContext', () => ({
@@ -24,9 +24,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   }),
 }));
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'scoped-recall', enabled: scopedRecall }],
-  }),
   useKnowledgeRootsQuery: () => rootsQuery,
   useKnowledgeSourceCapabilitiesQuery: () => ({
     data: { canManageSources: false },
@@ -128,7 +125,6 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     connectionsQueryState = {};
     knowledgeStatusQueryState = {};
     projectsData = [];
-    scopedRecall = false;
     rootsQuery = {};
   });
 
@@ -147,9 +143,8 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    const heading = screen.getByRole('heading', {
-      name: /Agents can search your files/,
-    });
+    // With a verified Station, scoped recall (always on) names it Agent index.
+    const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('On')).toBeTruthy();
     expect(screen.queryByText('Off')).toBeNull();
   });
@@ -165,15 +160,13 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    const heading = screen.getByRole('heading', {
-      name: /Agents can search your files/,
-    });
+    // With a verified Station, scoped recall (always on) names it Agent index.
+    const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('Off')).toBeTruthy();
     fireEvent.click(
       screen.getByRole('button', { name: 'Choose a search model' }),
     );
     expect(window.location.pathname).toBe('/customize/providers');
-    expect(screen.getByText('If search is off')).toBeTruthy();
   });
 
   // A model that can make embeddings but has no server URL is not "never
@@ -198,14 +191,11 @@ describe('KnowledgeConnectionView (customize-14)', () => {
 
     render(<KnowledgeConnectionView />);
 
-    const heading = screen.getByRole('heading', {
-      name: /Agents can search your files/,
-    });
+    // With a verified Station, scoped recall (always on) names it Agent index.
+    const heading = screen.getByRole('heading', { name: /Agent index/ });
     expect(within(heading).getByText('Off')).toBeTruthy();
     expect(
-      screen.getByText(
-        "No search model is ready, so search is off. Office embeddings can't be used until it's fixed.",
-      ),
+      screen.getByText('Check the connection for Office embeddings.'),
     ).toBeTruthy();
     expect(
       screen.getByText('Search model').nextElementSibling?.textContent,
@@ -303,7 +293,6 @@ describe('KnowledgeConnectionView (customize-14)', () => {
   });
 
   it('offers one setup link once the first search has no eligible sources', () => {
-    scopedRecall = true;
     knowledgeStatusQueryState = searchOnStatus();
     rootsQuery = { isPending: true };
     const { rerender } = render(<KnowledgeConnectionView />);
@@ -326,39 +315,6 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     expect(window.location.pathname + window.location.search).toBe(
       '/settings?view=knowledge&highlight=personal-knowledge-store',
     );
-  });
-
-  it('links to each project and Your knowledge without setup actions when Scoped recall is off', () => {
-    connectionsQueryData = [ollamaEmbedding];
-    knowledgeStatusQueryState = searchOnStatus();
-    projectsData = [
-      { slug: 'acme-web', name: 'Acme Web' },
-      { slug: 'notes-api', name: 'Notes API' },
-    ];
-
-    render(<KnowledgeConnectionView />);
-
-    const group = screen.getByRole('region', { name: 'What gets searched' });
-    expect(
-      within(group)
-        .getByRole('link', { name: 'Acme Web' })
-        .getAttribute('href'),
-    ).toBe('/projects/acme-web/settings?section=knowledge');
-    expect(
-      within(group)
-        .getByRole('link', { name: 'Notes API' })
-        .getAttribute('href'),
-    ).toBe('/projects/notes-api/settings?section=knowledge');
-    expect(
-      within(group)
-        .getByRole('link', { name: 'Open in Settings' })
-        .getAttribute('href'),
-    ).toBe('/settings?view=knowledge&highlight=personal-knowledge-store');
-
-    expect(screen.queryByRole('button', { name: /^Add\b/ })).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Search sources' })).toBeNull();
-    expect(screen.queryByText(/Add a knowledge source/)).toBeNull();
-    expect(screen.queryByText(/Knowledge infrastructure/)).toBeNull();
   });
 
   // The thirteenth project and every one after it has a link too: the rest are
@@ -483,7 +439,28 @@ describe('KnowledgeConnectionView (customize-14)', () => {
   it('a dirty data-directory edit intercepts navigation with the discard confirmation instead of silently navigating away', () => {
     connectionsQueryData = [ollamaEmbedding, builtInStore];
     knowledgeStatusQueryState = searchOnStatus();
-    render(<KnowledgeConnectionView />);
+    // A connected source, so Your knowledge links to Settings.
+    rootsQuery = {
+      data: [
+        {
+          id: 'notes',
+          adapterId: 'kit-obsidian-store',
+          registrationId: 'notes',
+          displayName: 'Notes',
+          scope: { kind: 'personal' },
+        },
+      ],
+    };
+    // The connected source brings its search panel, which reads queries.
+    render(
+      <QueryClientProvider
+        client={
+          new QueryClient({ defaultOptions: { queries: { retry: false } } })
+        }
+      >
+        <KnowledgeConnectionView />
+      </QueryClientProvider>,
+    );
     fireEvent.click(screen.getByRole('button', { name: /^Advanced/ }));
 
     fireEvent.change(screen.getByLabelText('Data directory'), {

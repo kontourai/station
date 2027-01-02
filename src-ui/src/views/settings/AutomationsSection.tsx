@@ -66,6 +66,8 @@ type Read<T> = {
   refetch: () => unknown;
 };
 
+// A current host refuses with the setting; an older one with its preview.
+const SETTING_DISABLED = 'setting_disabled';
 const PREVIEW_DISABLED = 'feature_preview_disabled';
 
 function errorCode(error: unknown): string | undefined {
@@ -278,9 +280,10 @@ export function AutomationsSection() {
     }, AUTOMATION_STREAM_REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [newItems, refetchDeliveries]);
-  const previewOff = reads.some(
-    (read) => read.isError && errorCode(read.error) === PREVIEW_DISABLED,
-  );
+  const offCode = reads
+    .map((read) => (read.isError ? errorCode(read.error) : undefined))
+    .find((code) => code === SETTING_DISABLED || code === PREVIEW_DISABLED);
+  const previewOff = offCode !== undefined;
 
   return (
     <SettingsSection
@@ -293,7 +296,11 @@ export function AutomationsSection() {
           <Empty
             variant="compact"
             label="GitHub automation observations are off"
-            description="Turn them on in Feature previews to see sources, rules and deliveries."
+            description={
+              offCode === SETTING_DISABLED
+                ? 'Turn them on in Settings → Agent runs to see sources, rules and deliveries.'
+                : 'Turn them on in Feature previews to see sources, rules and deliveries.'
+            }
           />
         ) : (
           <>

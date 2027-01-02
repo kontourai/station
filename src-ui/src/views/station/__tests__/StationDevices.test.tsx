@@ -13,6 +13,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -37,16 +38,16 @@ const state = vi.hoisted(() => ({
   fetch: vi.fn(),
   isMobile: false,
   hostLocal: true,
-  preview: false,
   managedLimit: undefined as unknown,
 }));
 
-function useInventory() {
+function useInventory(view?: 'inventory') {
   const inventory = useQuery({
     queryKey: [
       'paired-devices',
       'https://studio.example.test:3141',
       state.authorityKey,
+      ...(view ? [view] : []),
     ],
     queryFn: state.readInventory ?? state.retryDevices,
     enabled: !!state.readInventory,
@@ -70,22 +71,28 @@ vi.mock('../../../contexts/NavigationContext', async (importOriginal) => ({
   useNavigation: () => ({ navigate: state.navigate }),
 }));
 
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
+  useConnections: () => ({ connections: [] }),
+}));
+vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => new Set(),
+}));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk')>()
   ).StationHttpError,
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'conversation-mcp', enabled: state.preview }],
-  }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useAttentionQuery: () => ({
     ...state.attentionRead,
     data: state.attentionRead.isLoading
       ? undefined
       : { items: state.attentionItems, pendingCount: 0 },
   }),
-  usePairedDevicesQuery: useInventory,
+  usePeerCredentialsQuery: () => ({ isSuccess: false }),
+  usePairedDevicesQuery: () => useInventory(),
   usePairedDeviceInventoryQuery: () => {
-    const query = useInventory();
+    const query = useInventory('inventory');
     return {
       ...query,
       data: {
@@ -158,6 +165,9 @@ vi.mock('../NearbyDiscovery', () => ({
     <div data-testid="nearby-discovery">{stationName}</div>
   ),
 }));
+vi.mock('../OldSignInRetirement', () => ({
+  OldSignInRetirement: () => <div data-testid="old-sign-in-retirement" />,
+}));
 vi.mock('../../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isMobile: false, isTauri: false }),
 }));
@@ -178,6 +188,7 @@ import { signedInOwnerDevice } from '../../../../../tests/helpers/account-replie
 import { BrowserSessionRemoved } from '../../../contexts/BrowserSessionContext';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
+import { StationNav } from '../StationNav';
 
 const READ_ONLY = PAIRING_SCOPE_PRESETS['read-only'].join(' ');
 const STANDARD = PAIRING_SCOPE_PRESETS.standard.join(' ');
@@ -213,11 +224,12 @@ function person(group: 'admin' | 'member', deviceId = 'd1', scope = STANDARD) {
   };
 }
 
-function renderDevices() {
+function renderDevices({ withNav = false } = {}) {
   const client = new QueryClient();
   const page = () => (
     <QueryClientProvider client={client}>
       <BrowserSessionRemoved.Provider value={state.removed}>
+        {withNav && <StationNav section="devices" />}
         <StationDevices />
       </BrowserSessionRemoved.Provider>
     </QueryClientProvider>
@@ -268,7 +280,6 @@ beforeEach(() => {
   state.authorityKey = 'a';
   state.current = true;
   state.hostLocal = true;
-  state.preview = false;
   state.managedLimit = undefined;
   state.peopleReadable = true;
   state.readPeople = undefined;
@@ -954,7 +965,10 @@ describe('Devices with access', () => {
           requester: { provider: 'tailscale-serve', login: 'sam@example.test' },
         },
       ];
-      renderDevices();
+      renderDevices({ withNav: true });
+      expect(
+        screen.getByRole('link', { name: 'Devices with access 1' }),
+      ).toBeTruthy();
       const table = within(screen.getByRole('table'));
       expect(screen.getAllByText('Code phone')).toHaveLength(1);
       expect(table.queryByText('Code phone')).toBeNull();
@@ -964,7 +978,10 @@ describe('Devices with access', () => {
 
     it('with only a waiting phone the page says that nothing has access yet', () => {
       state.devices = [{ ...phone, ...waiting }];
-      renderDevices();
+      renderDevices({ withNav: true });
+      expect(
+        screen.getByRole('link', { name: 'Devices with access 0' }),
+      ).toBeTruthy();
       expect(screen.queryByRole('table')).toBeNull();
       expect(
         screen.getByText('Devices appear here once you answer for them'),
@@ -972,10 +989,20 @@ describe('Devices with access', () => {
     });
 
     it('confirms the selected phone, clears its question and lists it', async () => {
-      state.devices = [device({}), { ...phone, ...waiting }];
+      state.devices = [
+        device({}),
+        { ...phone, ...waiting, effectiveScope: STANDARD },
+      ];
       state.readInventory = async () => [device({}), phone];
       state.fetch.mockResolvedValueOnce(ok({ device: phone }));
-      renderDevices();
+      renderDevices({ withNav: true });
+      expect(
+        screen.getByRole('link', { name: 'Devices with access 1' }),
+      ).toBeTruthy();
+      expect(screen.getAllByText(phone.name)).toHaveLength(1);
+      expect(
+        within(screen.getByRole('table')).queryByText(phone.name),
+      ).toBeNull();
       const question = screen.getByRole('region', {
         name: 'Whose is Code phone?',
       });
@@ -1017,6 +1044,34 @@ describe('Devices with access', () => {
       expect(
         within(screen.getByRole('table')).getByText(phone.name),
       ).toBeTruthy();
+      expect(
+        await screen.findByRole('link', { name: 'Devices with access 2' }),
+      ).toBeTruthy();
+    });
+
+    it('keeps a device under review listed and counted under its existing sign-in', () => {
+      state.devices = [
+        device({}),
+        {
+          ...phone,
+          ownerConfirmation: 'self-binding-review',
+          principalBinding: {
+            provider: 'tailscale-serve',
+            subject: 'sam@example.test',
+          },
+          viewerCanAnswerOwner: false,
+        },
+      ];
+      state.people = [person('member', phone.id)];
+      renderDevices({ withNav: true });
+      expect(
+        screen.getByRole('link', { name: 'Devices with access 2' }),
+      ).toBeTruthy();
+      const row = within(screen.getByText(phone.name).closest('tr')!);
+      expect(row.getByText('Sam')).toBeTruthy();
+      expect(row.getByText(/still acts as the signed-in person/i)).toBeTruthy();
+      expect(screen.queryByText('Waiting for the owner’s answer')).toBeNull();
+      expect(screen.queryByRole('region', { name: /Whose is/ })).toBeNull();
     });
 
     it('answers once from a second computer for both devices on one login and leaves the code phone waiting', async () => {
@@ -1095,17 +1150,17 @@ describe('Devices with access', () => {
           device({ scope: READ_ONLY }),
           { ...phone, ...waiting, viewerCanAnswerOwner },
         ];
-        renderDevices();
-        expect(screen.getAllByText(phone.name).length).toBeGreaterThan(0);
+        renderDevices({ withNav: true });
+        expect(
+          screen.getByRole('link', { name: 'Devices with access 1' }),
+        ).toBeTruthy();
+        const card = within(screen.getByText(phone.name).closest('li')!);
+        expect(card.getByText('Waiting for the owner’s answer')).toBeTruthy();
+        expect(card.getByText(/on Station’s computer/)).toBeTruthy();
+        expect(screen.queryByRole('region', { name: /Whose is/ })).toBeNull();
         expect(
           screen.queryByRole('button', { name: 'This is my device' }),
         ).toBeNull();
-        // Says where it can be done instead of nothing.
-        expect(
-          screen.getByText(
-            `“${phone.name}” isn’t confirmed yet. If it’s the Station owner’s, they can confirm it on Station’s computer.`,
-          ),
-        ).toBeTruthy();
       },
     );
   });
@@ -1245,12 +1300,9 @@ describe('Devices with access', () => {
     });
   });
 
-  it('opens MCP setup from Devices only when the preview and device access are enabled', async () => {
+  it('opens MCP setup from Devices, and only with device access', async () => {
     const { refresh } = renderDevices();
     const setup = { name: /Use Station in another app/ };
-    expect(screen.queryByRole('button', setup)).toBeNull();
-    state.preview = true;
-    refresh();
     fireEvent.click(await screen.findByRole('button', setup));
     expect(await screen.findByLabelText('Connection name')).toBeTruthy();
     state.managedLimit = true;
@@ -1260,7 +1312,6 @@ describe('Devices with access', () => {
   });
 
   it('puts MCP setup last, where loading late moves nothing', async () => {
-    state.preview = true;
     renderDevices();
     const setup = await screen.findByRole('button', {
       name: /Use Station in another app/,
@@ -1302,6 +1353,13 @@ describe('Devices with access', () => {
     const table = screen.getByRole('table');
     const addresses = screen.getByTestId('allowed-addresses');
     const nearby = screen.getByTestId('nearby-discovery');
+    // #6019: retiring the old sign-in comes last; it renders only for a
+    // pinned connection, which its own tests cover.
+    expect(
+      nearby.compareDocumentPosition(
+        screen.getByTestId('old-sign-in-retirement'),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(addresses.textContent).toBe('Studio Mac');
     expect(nearby.textContent).toBe('Studio Mac');
     expect(
@@ -1369,8 +1427,10 @@ describe('Devices with access', () => {
       ...state.devices,
       device({ id: 'd3', name: 'Old laptop', revokedAt: Date.now() }),
     ];
-    // The page reads through `useDevicesWithAccess`, which drops revoked records.
-    renderDevices();
+    renderDevices({ withNav: true });
+    expect(
+      screen.getByRole('link', { name: 'Devices with access 2' }),
+    ).toBeTruthy();
     expect(screen.queryByText('Old laptop')).toBeNull();
   });
 
@@ -2059,6 +2119,225 @@ describe('Devices with access', () => {
     });
   });
 
+  it.each([false, true])(
+    'opens a read-only permission summary without starting an edit (phone %s)',
+    (mobile) => {
+      state.isMobile = mobile;
+      state.devices = [device({ effectiveScope: READ_ONLY })];
+      state.people = [person('member')];
+      const { refresh } = renderDevices();
+      const button = () =>
+        screen.getByRole('button', {
+          name: 'Permissions for Windows · Chrome',
+        });
+      expect(button().getAttribute('aria-expanded')).toBe('false');
+      fireEvent.click(button());
+      const summary = screen.getByRole('region', {
+        name: 'Permissions for Windows · Chrome',
+      });
+      expect(summary.id).toBe(button().getAttribute('aria-controls'));
+      expect(summary.textContent).toContain('Current permissions');
+      expect(summary.textContent).toContain('Read');
+      expect(summary.textContent).not.toContain('Terminal');
+      expect(screen.queryByRole('radio')).toBeNull();
+      state.isMobile = !mobile;
+      refresh();
+      expect(button().getAttribute('aria-expanded')).toBe('true');
+      fireEvent.click(button());
+      expect(
+        screen.queryByRole('region', {
+          name: 'Permissions for Windows · Chrome',
+        }),
+      ).toBeNull();
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([false, true])(
+    'lets a viewer inspect an incoming Station with Enter and Space without gaining edit controls (phone %s)',
+    async (mobile) => {
+      const user = userEvent.setup();
+      state.isMobile = mobile;
+      state.peopleReadable = false;
+      state.devices = [
+        device({
+          name: 'Studio',
+          kind: 'delegation',
+          viewerCanRename: false,
+          viewerCanRevoke: false,
+          effectiveScope: READ_ONLY,
+        }),
+      ];
+      renderDevices();
+      const name = 'Permissions for Studio';
+      const toggle = screen.getByRole('button', { name });
+      act(() => toggle.focus());
+      await user.keyboard('{Enter}');
+      const details = screen.getByRole('region', { name });
+      expect(toggle.getAttribute('aria-expanded')).toBe('true');
+      expect(toggle.getAttribute('aria-controls')).toBe(details.id);
+      expect(document.activeElement).toBe(toggle);
+      expect(details.textContent).toContain('Read');
+      expect(details.textContent).not.toContain('Terminal');
+      expect(
+        screen.queryByRole('button', {
+          name: /^(Change access for|Rename|Revoke access for) Studio$/,
+        }),
+      ).toBeNull();
+      expect(screen.queryByRole('radio')).toBeNull();
+      await user.keyboard(' ');
+      expect(toggle.getAttribute('aria-expanded')).toBe('false');
+      expect(toggle.hasAttribute('aria-controls')).toBe(false);
+      expect(screen.queryByRole('region', { name })).toBeNull();
+      expect(document.activeElement).toBe(toggle);
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('keeps only still-readable permissions open when a device leaves and returns', () => {
+    const { refresh } = renderDevices();
+    const laptop = 'Permissions for Windows · Chrome';
+    const phone = 'Permissions for Phone · Safari';
+    for (const name of [laptop, phone]) {
+      fireEvent.click(screen.getByRole('button', { name }));
+      expect(screen.getByRole('region', { name })).toBeTruthy();
+    }
+    const both = state.devices;
+    state.devices = both.slice(1);
+    refresh();
+    expect(screen.queryByRole('button', { name: laptop })).toBeNull();
+    expect(screen.getByRole('region', { name: phone })).toBeTruthy();
+    state.devices = both;
+    refresh();
+    expect(
+      screen
+        .getByRole('button', { name: laptop })
+        .getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(screen.getByRole('region', { name: phone })).toBeTruthy();
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it('closes the disclosure when the device inventory becomes restricted', () => {
+    const { refresh } = renderDevices();
+    const name = 'Permissions for Windows · Chrome';
+    fireEvent.click(screen.getByRole('button', { name }));
+    expect(screen.getByRole('region', { name })).toBeTruthy();
+    expect(
+      screen.queryByRole('region', { name: 'Permissions for Phone · Safari' }),
+    ).toBeNull();
+
+    state.devicesError = new StationHttpError(403, 'Forbidden');
+    refresh();
+    expect(screen.getByText('Device list restricted')).toBeTruthy();
+    expect(screen.queryByRole('region', { name })).toBeNull();
+    expect(screen.queryByRole('button', { name })).toBeNull();
+
+    state.devicesError = null;
+    refresh();
+    expect(
+      screen.getByRole('button', { name }).getAttribute('aria-expanded'),
+    ).toBe('false');
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it('drops expanded permissions and the draft when the same device ID appears under another account', () => {
+    state.devices = [
+      device({
+        scope: STANDARD,
+        principalBinding: { kind: 'account', displayName: 'Sam' },
+      }),
+    ];
+    const { refresh } = renderDevices({ withNav: true });
+    const button = () =>
+      screen.getByRole('button', { name: 'Permissions for Windows · Chrome' });
+    fireEvent.click(button());
+    const summary = screen.getByRole('region', {
+      name: 'Permissions for Windows · Chrome',
+    });
+    expect(summary.textContent).toContain('Saved permissions');
+    expect(summary.textContent).toContain('This person can’t open a terminal.');
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Change access for Windows · Chrome',
+      }),
+    );
+    expect(screen.getByRole('button', { name: 'Save access' })).toBeTruthy();
+    state.authorityKey = 'another';
+    state.devices = [device({ scope: READ_ONLY, effectiveScope: READ_ONLY })];
+    refresh();
+    expect(button().getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('button', { name: 'Save access' })).toBeNull();
+    expect(screen.queryByText(/Account: Sam/)).toBeNull();
+    fireEvent.click(button());
+    expect(
+      screen.getByRole('region', { name: 'Permissions for Windows · Chrome' })
+        .textContent,
+    ).not.toContain('Terminal');
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it('keeps suspended devices manageable and shows only their saved permissions', () => {
+    state.devices = [
+      device({
+        suspended: { by: 'managed-policy', organization: 'Studio' },
+        effectiveScope: READ_ONLY,
+      }),
+    ];
+    renderDevices({ withNav: true });
+    expect(
+      screen.getByRole('link', { name: 'Devices with access 0' }),
+    ).toBeTruthy();
+    expect(screen.getByText('Suspended by policy')).toBeTruthy();
+    const name = 'Permissions for Windows · Chrome';
+    fireEvent.click(screen.getByRole('button', { name }));
+    const details = screen.getByRole('region', { name });
+    expect(details.textContent).toContain('Suspended by Studio’s policy.');
+    expect(details.textContent).toContain('Saved permissions');
+    expect(details.textContent).toContain('Terminal');
+    expect(screen.queryByText(/caps this device/)).toBeNull();
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['', 'No permissions'],
+    ['future:grant', 'Permission details unavailable'],
+  ])(
+    'distinguishes an empty effective grant from an unknown grant (%s)',
+    (effectiveScope, label) => {
+      state.devices = [device({ effectiveScope })];
+      renderDevices();
+      expect(screen.getByText(label)).toBeTruthy();
+      const name = 'Permissions for Windows · Chrome';
+      fireEvent.click(screen.getByRole('button', { name }));
+      const details = screen.getByRole('region', { name });
+      expect(details.textContent).toContain(label);
+      expect(details.textContent).not.toContain('Terminal');
+      expect(document.body.textContent).not.toContain('future:grant');
+      expect(!!screen.queryByText(/caps this device/)).toBe(
+        effectiveScope === '',
+      );
+      expect(state.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('does not advertise a waiting device’s saved grant as current permissions', () => {
+    state.devices = [
+      device({
+        ownerConfirmation: 'unconfirmed',
+        viewerCanAnswerOwner: false,
+        effectiveScope: STANDARD,
+      }),
+    ];
+    renderDevices();
+    expect(
+      screen.queryByRole('button', {
+        name: 'Permissions for Windows · Chrome',
+      }),
+    ).toBeNull();
+    expect(screen.getByText('Waiting for the owner’s answer')).toBeTruthy();
+  });
+
   describe('access is shown as the Station applies it, and its limits are visible', () => {
     it('shows what the device may use now, and says so when a role holds it below what it was granted', () => {
       state.devices = [device({ scope: STANDARD, effectiveScope: READ_ONLY })];
@@ -2093,9 +2372,10 @@ describe('Devices with access', () => {
           name: 'Change access for Windows · Chrome',
         }),
       );
-      const editor = document.querySelector(
-        '.station-access-editor',
-      ) as HTMLElement;
+      // The device's own editor: the MCP access section shares the class.
+      const editor = screen
+        .getByRole('radio', { name: /Delegation/ })
+        .closest('.station-access-editor') as HTMLElement;
       expect(editor.textContent).toContain(
         'role caps this device to Read-only',
       );

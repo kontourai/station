@@ -61,7 +61,6 @@ import { expandTilde } from '../../utils/paths.js';
 import { errorMessage, param } from '../schemas/schemas.js';
 
 interface KnowledgeStoreRouteDeps {
-  scopedRecallEnabled?: () => boolean;
   store: KnowledgeStoreProvider;
   mayReadRoot?: (
     request: Request,
@@ -171,9 +170,7 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
         .filter(
           (a) =>
             a.id !== CONVERSATION_STORE_ADAPTER_ID &&
-            a.id !== MEMORY_ADAPTER_ID &&
-            (a.id !== MARKDOWN_FOLDER_ADAPTER_ID ||
-              deps.scopedRecallEnabled?.()),
+            a.id !== MEMORY_ADAPTER_ID,
         )
         .map((a) => ({ id: a.id, displayName: a.displayName }));
       return c.json({ success: true, data: adapters });
@@ -204,7 +201,7 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
       }
       const adapterId = body.adapterId;
       const folder = adapterId === MARKDOWN_FOLDER_ADAPTER_ID;
-      if (folder && (!deps.scopedRecallEnabled?.() || !body.storeRoot))
+      if (folder && !body.storeRoot)
         return c.json(
           {
             success: false,
@@ -311,9 +308,7 @@ export function createKnowledgeStoreRoutes(deps: KnowledgeStoreRouteDeps) {
       const folderIdentity = folder ? validation.folderIdentity : undefined;
       if (
         folder &&
-        (!folderIdentity ||
-          !deps.scopedRecallEnabled?.() ||
-          body.expectedFolderIdentity !== folderIdentity)
+        (!folderIdentity || body.expectedFolderIdentity !== folderIdentity)
       )
         return c.json(
           { success: false, error: 'Folder changed. Check the folder again.' },

@@ -1,0 +1,11 @@
+{
+  "revision": "7ca8b8a70b73f884920873b5ec919ee3a4e29790",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"glossary.md, integrating-station.md and packages/contracts/AGENTS.md cite the contracts reference as a whole (where to read contract shapes and how to call Station). The only change adds the engine_not_offered row to the failure-kind table, which none of them describes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"glossary.md, integrating-station.md and packages/contracts/AGENTS.md cite the contracts reference as a whole (where to read contract shapes and how to call Station). The only change adds the engine_not_offered row to the failure-kind table, which none of them describes.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"glossary.md, integrating-station.md and packages/contracts/AGENTS.md cite the contracts reference as a whole (where to read contract shapes and how to call Station). The only change adds the engine_not_offered row to the failure-kind table, which none of them describes.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

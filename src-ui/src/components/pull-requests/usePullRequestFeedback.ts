@@ -44,7 +44,7 @@ export type PullRequestFeedbackSwitches = {
   fixFailingChecks: boolean;
   addressReviewComments: boolean;
   /**
-   * Absent while the head review preview is off: the server then keeps what
+   * Absent while head review is not offered: the server then keeps what
    * the chat stored.
    */
   reviewEachHead?: boolean;
@@ -53,7 +53,9 @@ export type PullRequestFeedbackSwitches = {
 /**
  * A chat's pull request agent feedback: what Station sent for each linked
  * pull request, and the switches. Off (and never read) unless the
- * `pull-request-agent-feedback` preview is on and the host serves it.
+ * `pull-request-agent-feedback` catalog entry reads as on: the
+ * `pullRequestAgentFeedback` setting on a current host, or the preview
+ * choice on an older one, and the host serves it.
  */
 export function usePullRequestFeedback(conversationId: string) {
   const scope = useHostRequestAuthorityScope();
@@ -143,7 +145,7 @@ export function usePullRequestFeedback(conversationId: string) {
       !feedback.isError &&
       !feedback.isFetching &&
       feedback.data?.viewerMayChange === true,
-    /** Station's review of each head is offered (its preview is on). */
+    /** Station's review of each head is offered (its entry reads as on). */
     headReview,
     feedback,
     viewFor: (identity: PullRequestLinkIdentity) =>
@@ -211,7 +213,7 @@ export function usePullRequestFeedback(conversationId: string) {
 
 /**
  * One pull request's feedback, whichever chat is open (the pull request
- * panel's strip and its check rows). Never read unless the preview is on
+ * panel's strip and its check rows). Never read unless agent feedback is on
  * and the host serves it; re-read every 30 s while mounted.
  */
 export function usePullRequestFeedbackByPullRequest(

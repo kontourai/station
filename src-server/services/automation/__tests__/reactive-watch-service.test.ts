@@ -7,9 +7,8 @@ import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createReactiveWatchRoutes } from '../../../routes/orchestration/reactive-watches.js';
 import { createInboundWebhookRoutes } from '../../../routes/webhooks/inbound-webhooks.js';
-import { bindGitHubAutomationActionsPreview } from '../../../runtime/automation-actions-runtime.js';
 import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewSelector } from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { ThreadInboxDelivery } from '../../orchestration/thread-inbox.js';
@@ -23,7 +22,6 @@ import {
   SharedAutomationLedger,
 } from '../automation-ledger.js';
 import { AutomationStore } from '../automation-store.js';
-import { bindGitHubAutomationObservationsPreview } from '../github-poll.js';
 import { GitHubWebhookIntake } from '../github-webhook-intake.js';
 import {
   observeGitHubWatch,
@@ -32,6 +30,13 @@ import {
   type ReactiveWatchWakeDeliveryResult,
   type ReactiveWatchWakePayload,
 } from '../reactive-watch-service.js';
+
+/** A boolean setting read live, as `booleanSettingSwitch` reads one. */
+function settingSwitch(state: { on: boolean }): FeaturePreviewSelector {
+  return {
+    select: (branches) => (state.on ? branches.enabled() : branches.disabled()),
+  };
+}
 
 const NOW = Date.parse('2026-12-25T18:00:00.000Z');
 const SHA = 'c'.repeat(40);
@@ -475,19 +480,17 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
     expect(svc.listWatches('conv-2')[0]!.state).toBe('terminal');
   });
 
-  test('REST routes enforce internal-only, verified caller, feature preview gating, and bind watch to caller conversation', async () => {
-    const home = makeHome('station-rw-routes-');
-    const registry = new FeaturePreviewRegistry(home, {
-      info: () => undefined,
-      warn: () => undefined,
-    } as never);
-    const preview = bindGitHubAutomationActionsPreview(registry, false)!;
+  test('REST routes enforce internal-only, verified caller, the githubAutomationTasks setting, and bind watch to caller conversation', async () => {
+    const tasks = { on: false };
+    const observations = { on: true };
+    const preview = settingSwitch(tasks);
     const svc = makeService({ preview });
     const routes = createReactiveWatchRoutes({
       isInternalRequest: (req) => req.headers.get('x-internal') === '1',
       scope: undefined,
       watches: svc,
       preview,
+      observations: settingSwitch(observations),
     });
 
     // External caller -> 404
@@ -541,25 +544,37 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
       return req;
     };
 
-    // Feature preview OFF -> typed 404 feature_preview_disabled refusal, zero watches registered!
+    // Setting OFF -> typed 404 setting_disabled refusal, zero watches registered!
     const disabled = await routes.request(makeVerifiedRequest());
     expect(disabled.status).toBe(404);
     const disabledBody = (await disabled.json()) as {
       success: boolean;
       code: string;
-      previewId: string;
+      setting: string;
       settingsPath: string;
     };
     expect(disabledBody.success).toBe(false);
-    expect(disabledBody.code).toBe('feature_preview_disabled');
-    expect(disabledBody.previewId).toBe('github-automation-actions');
-    expect(disabledBody.settingsPath).toContain(
-      '/settings?view=feature-previews',
+    expect(disabledBody.code).toBe('setting_disabled');
+    expect(disabledBody.setting).toBe('githubAutomationTasks');
+    expect(disabledBody.settingsPath).toBe(
+      '/settings?view=agent-runs&highlight=github-automation-tasks',
     );
     expect(svc.listWatches('conv-verified')).toHaveLength(0);
 
-    // Feature preview ON -> succeeds and binds strictly to caller's own conversationId
-    await registry.setEnabled('github-automation-actions', true);
+    // Tasks on but observations off: no signed delivery could ever wake the
+    // watch, so it is refused with the observations sentence, and none is set.
+    tasks.on = true;
+    observations.on = false;
+    const unwakeable = await routes.request(makeVerifiedRequest());
+    expect(unwakeable.status).toBe(404);
+    expect(await unwakeable.json()).toMatchObject({
+      code: 'setting_disabled',
+      setting: 'githubAutomationObservations',
+    });
+    expect(svc.listWatches('conv-verified')).toHaveLength(0);
+    observations.on = true;
+
+    // Both settings ON -> succeeds and binds strictly to caller's own conversationId
     const ok = await routes.request(makeVerifiedRequest());
     expect(ok.status).toBe(200);
     const body = (await ok.json()) as {
@@ -636,29 +651,20 @@ describe('ReactiveWatchService + routes (watch_pull_request & watch_workflow_run
       expect(svc.listWatches(sessionId)).toEqual([]);
     }
 
-    // Turning preview OFF again blocks handleEvent and placementRefusal
-    await registry.setEnabled('github-automation-actions', false);
+    // Turning the setting OFF again blocks handleEvent and placementRefusal
+    tasks.on = false;
     expect(
       svc.placementRefusal({
         conversationId: 'conv-verified',
         clientTurnId: 'reactive-watch:rw_1:evt_1',
       })?.reasonCode,
-    ).toBe('feature_preview_disabled');
+    ).toBe('setting_disabled');
   });
 
   test('isolated end-to-end: signed GitHub webhook -> ReactiveWatchService -> real ThreadInboxDelivery with capacity + restart recovery + counterexamples', async () => {
     const home = makeHome('station-rw-e2e-');
-    const registry = new FeaturePreviewRegistry(home, {
-      info: () => undefined,
-      warn: () => undefined,
-    } as never);
-    const obsPreview = bindGitHubAutomationObservationsPreview(
-      registry,
-      false,
-    )!;
-    const actionsPreview = bindGitHubAutomationActionsPreview(registry, false)!;
-    await registry.setEnabled('github-automation-observations', true);
-    await registry.setEnabled('github-automation-actions', true);
+    const obsPreview = settingSwitch({ on: true });
+    const actionsPreview = settingSwitch({ on: true });
 
     const store = new AutomationStore(home);
     const createdSource = await store.createSource({

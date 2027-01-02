@@ -396,8 +396,8 @@ export function verifyStationControlMcpTokenEntry(
  * it. A credential minted with `toolFamilies` keeps disclosure for its whole
  * life: the engine re-lists only on `list_changed`, which a later switch-off
  * could not send, so withdrawing it would strand an engine on an index whose
- * tools no longer answer. The `codex-tool-families` preview decides only
- * which credentials are minted that way.
+ * tools no longer answer. Codex tool-family admission decides only which
+ * credentials are minted that way.
  */
 export function stationControlDisclosureForToken(
   candidate: string,

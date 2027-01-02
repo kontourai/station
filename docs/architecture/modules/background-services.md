@@ -154,8 +154,9 @@ principals; launch facts are injected at bootstrap.
 Remote task engines ([the decision](../../decisions/remote-task-engines.md)) send
 work to cloud coding agents.
 [`services/remote-task-engines/service.ts`](../../../src-server/services/remote-task-engines/service.ts)
-owns connections, the vendor-naming acknowledgement, the gate (Feature Preview,
-`limits.engines.remoteTasks`, acknowledgement, credential, capability) and every
+owns connections, the vendor-naming acknowledgement, the gate
+(`limits.engines.remoteTasks`, acknowledgement, credential, capability; the
+Feature Preview graduated on 2026-12-21) and every
 vendor call. The credential sits in the engine host-auth vault, one bucket per
 `remote-task-` connection
 ([`credentials.ts`](../../../src-server/services/remote-task-engines/credentials.ts)).
@@ -580,10 +581,9 @@ stops if a turn is still running or the held revision changed. Station lists
 the schedules before removing that revision and deletes them by provider and
 job ID only after removal succeeds. A missing Project keeps any remaining
 schedules on hold across restarts. Their history goes with
-[the rest of the cleanup](work-and-projects.md#projectdeletioncleanup). Pause and Project schedules have
-separate previews (`project-pause-archive` and
-`project-schedules`). Archive and restoring a held Project remain available
-with those previews off.
+[the rest of the cleanup](work-and-projects.md#projectdeletioncleanup). Project
+schedules run only while the default-off `projectSchedules` setting is on.
+Pause, Archive and restoring a held Project remain available with it off.
 
 **Conversation targets (Automations).** A job with a `target` never uses the
 scheduled-turn adapter. [ScheduledConversationRuns](../../../src-server/services/scheduling/scheduled-conversation-runs.ts)
@@ -658,10 +658,11 @@ the next cursor from Telltale's `githubPollStep`, and records each run through t
 [normalizer](../../../src-server/services/automation/github-workflow-run.ts) (over
 Telltale's `normalizeGitHubWorkflowRun`) and
 [intake](../../../src-server/services/automation/automation-intake.ts) as matched,
-no-match, refused or duplicate, opening and closing episodes. With the GitHub
-new issue and pull request preview on, the same poll also reads each armed new
-item stream through Telltale's listers and keeps that stream's cursor in the
-ledger ([new issues and pull requests](../../design/automations.md#new-issues-and-pull-requests)).
+no-match, refused or duplicate, opening and closing episodes. With the
+`githubAutomationObservations` setting on (it absorbed the new issue and pull
+request triggers preview on 2026-12-21), the same poll also reads each armed
+new item stream through Telltale's listers and keeps that stream's cursor in
+the ledger ([new issues and pull requests](../../design/automations.md#new-issues-and-pull-requests)).
 Observation alone starts nothing. Each rule has a mode: `off`, `observe` or `live`.
 Only a `live` rule opens an episode or retains an intent. For every matched rule,
 intake also records a per-rule decision with a bounded action snapshot. An
@@ -676,8 +677,8 @@ a reason on its Session and Task ([policy changes](../../design/automations.md#p
 The [operator routes](../../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../../design/automations.md#operator-surface)).
 
-Behind the `automation-steps` preview a native Task action may run in ordered
-steps. The intent waits in the ledger between steps. Only a recorded answer
+While the default-off `githubAutomationTasks` setting is on, a native Task
+action may run in ordered steps. The intent waits in the ledger between steps. Only a recorded answer
 naming that wait can admit another step in the same Session
 ([steps](../../design/automations.md#steps)). The
 [route proofs](../../../src-server/routes/operations/automation-operator-proof.ts)
@@ -700,8 +701,8 @@ provider effect just to obtain a clean log.
 consumes only `isolated-repair` intents. The native
 [Automation action runtime](../../../src-server/runtime/automation-actions-runtime.ts)
 continues to own `dispatch-task`; Docker execution never fabricates its native
-Session/inbox contracts. Runtime support binds one default-off preview and
-scheduler consumer. [Operator routes](../../../src-server/routes/operations/repairs.ts)
+Session/inbox contracts. Runtime support binds one default-off setting
+(`isolatedGitHubRepairs`) and scheduler consumer. [Operator routes](../../../src-server/routes/operations/repairs.ts)
 are unavailable when hosted and require current in-person operator authority;
 MCP/unattended and paired-device authority cannot grant publication.
 
@@ -722,9 +723,9 @@ checkpoints with file-lock CAS. The [publisher](../../../src-server/services/aut
 uses GitHub REST APIs, including Git Data APIs for blobs/trees/commits/refs, after
 separate reviewed-grant consumption and
 worker-stop checks; App keys never enter the worker. A grant is usable only
-under the preview choice it was given in: turning the preview off and on
-again refuses it, and each tick revokes an unconsumed grant the current
-choice no longer covers, returning the run to review. Only draft PR publication
+under the `isolatedGitHubRepairs` setting generation it was given in: turning
+the setting off and on again refuses it, and each tick revokes an unconsumed
+grant the current generation no longer covers, returning the run to review. Only draft PR publication
 is authorized. Operation ids/process identities fence concurrent and late
 callbacks. Unknown effects never replay. Explicit operator resolution releases
 ledger admission before recording its release receipt, preserving the unknown

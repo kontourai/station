@@ -1,7 +1,6 @@
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import './project-access.css';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
   StationHttpError,
@@ -22,6 +21,7 @@ import {
 } from '../../components/AccountIdentityConflict';
 import { Button } from '../../components/Button';
 import { PageSection } from '../../components/PageSection';
+import { useInvitationRoutes } from '../../components/people/InvitationRoutes';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -72,28 +72,7 @@ export function AccessSection({
 
 function useSharingSetup() {
   const { navigate } = useNavigationActions();
-  const authority = useHostRequestAuthorityScope();
-  const previews = useFeaturePreviewsQuery(
-    authority?.apiBase,
-    undefined,
-    authority,
-  );
-  const needsPreview =
-    Array.isArray(previews.data) &&
-    previews.data.some(
-      (item) => item.id === 'project-sharing-setting' && !item.enabled,
-    );
-  return {
-    pending: previews.isPending,
-    needsPreview,
-    open: () =>
-      navigate(
-        '/settings',
-        needsPreview
-          ? { view: 'feature-previews', highlight: 'feature-previews' }
-          : { view: 'system' },
-      ),
-  };
+  return { open: () => navigate('/settings', { view: 'system' }) };
 }
 
 export function SharingAddressAction() {
@@ -102,19 +81,10 @@ export function SharingAddressAction() {
     <div className="project-access__local">
       <div>
         <strong>{`${currentDeviceNoun().stationComputerStart} only`}</strong>
-        <p>
-          {setup.needsPreview
-            ? 'Enable Project sharing setting to change the sign-in address.'
-            : 'Change the sign-in address for remote guests.'}
-        </p>
+        <p>Change the sign-in address for remote guests.</p>
       </div>
-      <Button
-        variant="ghost"
-        tone="link"
-        disabled={setup.pending}
-        onClick={setup.open}
-      >
-        {setup.needsPreview ? 'Feature previews' : 'Sign-in address'}
+      <Button variant="ghost" tone="link" onClick={setup.open}>
+        Sign-in address
       </Button>
     </div>
   );
@@ -125,13 +95,8 @@ function StationSharingActions({ refresh }: { refresh?: ReactNode }) {
   const setup = useSharingSetup();
   return (
     <ResponsiveSurfaceActions className="project-access__setup-actions">
-      <Button
-        variant="ghost"
-        tone="link"
-        disabled={setup.pending}
-        onClick={setup.open}
-      >
-        {setup.needsPreview ? 'Feature previews' : 'Sharing setup'}
+      <Button variant="ghost" tone="link" onClick={setup.open}>
+        Sharing setup
       </Button>
       {refresh ?? (
         <Button onClick={() => navigate(INBOX_PATH)}>Browser requests</Button>
@@ -171,6 +136,13 @@ function AccessPanel({
   onSharingEnabled?: () => void;
 }) {
   const { query, mutation, change } = useProjectAccess(slug, authority);
+  const routes = useInvitationRoutes(
+    authority,
+    query.data?.scope.stationId,
+    writeDisabledReason === undefined && !onSharingEnabled
+      ? query.data?.invitationOrigin
+      : undefined,
+  );
   const busy = mutation.isPending || query.isFetching;
   const [enableError, setEnableError] = useState<string>();
   const [review, setReview] = useState<ProjectSharingStepUp>();
@@ -444,6 +416,7 @@ function AccessPanel({
   return (
     <AccessPanelView
       view={query.data}
+      routes={routes}
       busy={busy}
       apply={apply}
       invitationShareId={invitationShareId}

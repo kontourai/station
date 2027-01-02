@@ -1,30 +1,14 @@
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
-/** Appearance controls follow the Station and signed-in authority that owns the view. */
+/**
+ * Appearance controls follow the Station and signed-in authority that owns
+ * the view. The Appearance studio graduated on 2026-12-21, so it is on for
+ * the current authority.
+ */
 export function useAppearancePreviews(
   scope: (ApiRequestScope & { isCurrent(): boolean }) | null | undefined,
 ) {
-  const query = useFeaturePreviewsQuery(
-    scope?.apiBase,
-    {
-      enabled: !!scope && scope.isCurrent(),
-      refetchOnMount: 'always',
-      refetchInterval: 15000,
-      retry: false,
-    },
-    scope ?? undefined,
-  );
-  const enabled = (id: string) =>
-    !!scope &&
-    scope.isCurrent() &&
-    !query.isError &&
-    query.data?.some((preview) => preview.id === id && preview.enabled) ===
-      true;
-  return {
-    studioEnabled: enabled('appearance-studio'),
-    notificationInboxEnabled: enabled('notification-inbox'),
-  };
+  return { studioEnabled: !!scope && scope.isCurrent() };
 }
 
 export function useAppearanceStudioEnabled(

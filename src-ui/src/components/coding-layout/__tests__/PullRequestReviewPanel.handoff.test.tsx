@@ -241,6 +241,8 @@ describe('review handoffs to the open chat', () => {
 
   test('a check row adds that check — name, state and link — to the chat', async () => {
     mount();
+    // Checks have their own tab now that the pull request workspace graduated.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Checks' }));
     const row = (await screen.findByText('Windows PR portable floor')).closest(
       'li',
     ) as HTMLElement;
@@ -437,6 +439,12 @@ describe('a GitLab merge request', () => {
     const review = await screen.findByRole('region', {
       name: 'Merge request review',
     });
+    const tools = within(review).getByRole('group', {
+      name: 'Merge request tools',
+    });
+    expect(
+      within(tools).getByRole('button', { name: 'Back to merge requests' }),
+    ).toBeTruthy();
     expect(
       await within(review).findByRole('tablist', {
         name: 'Merge request views',
@@ -446,6 +454,7 @@ describe('a GitLab merge request', () => {
     expect(drafts.get('agent:123')).toBe(
       `Review kontourai/station !2049 at ${HEAD}: ${MR_URL}`,
     );
+    fireEvent.click(within(review).getByRole('tab', { name: 'Checks' }));
     const row = (await screen.findByText('Windows PR portable floor')).closest(
       'li',
     ) as HTMLElement;

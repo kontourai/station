@@ -2,7 +2,7 @@
  * #5995: installing a plugin gives each of its Agents that names no engine
  * the engine Station's default Agent uses, or the one picked in the install
  * preview, recorded as the person's engine choice (#5996) so an update keeps
- * it. Behind the `plugin-agent-engine-choice` Feature Preview.
+ * it.
  *
  * Real pieces: the preview and install routes, the real install transaction
  * and plugin Agent synchronization, and a real `ConfigLoader` reading what
@@ -15,28 +15,14 @@ import { expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
-import type { FeaturePreviewSelector } from '../../../services/feature-previews/feature-preview-registry.js';
 import { registerPluginInstallRoutes } from '../plugin-install-routes.js';
 
 const makeTempDir = trackTempDirs();
 
-function fixture(options: {
-  previewOn?: boolean;
-  defaultConnectionId?: string | null;
-}) {
+function fixture(options: { defaultConnectionId?: string | null }) {
   const home = makeTempDir('station-plugin-agent-engine-');
   mkdirSync(join(home, 'plugins'), { recursive: true });
   mkdirSync(join(home, 'agents'), { recursive: true });
-  const state = { previewOn: options.previewOn ?? true };
-  const preview = {
-    select: ({
-      enabled,
-      disabled,
-    }: {
-      enabled: () => unknown;
-      disabled: () => unknown;
-    }) => (state.previewOn ? enabled() : disabled()),
-  } as unknown as FeaturePreviewSelector;
   const routes = new Hono();
   registerPluginInstallRoutes(routes, {
     projectVisiblePlugins: () => (installed) => installed,
@@ -50,7 +36,6 @@ function fixture(options: {
     pluginsDir: join(home, 'plugins'),
     projectHomeDir: home,
     agentEngineChoice: {
-      preview,
       describe: async () => ({
         defaultConnectionId:
           options.defaultConnectionId === undefined
@@ -120,7 +105,7 @@ function fixture(options: {
   const loader = new ConfigLoader({ projectHomeDir: home, watchFiles: false });
   const engineOf = async (slug: string) =>
     (await loader.loadAgent(slug)).execution?.agentConnectionId;
-  return { home, state, source, previewOf, install, engineOf };
+  return { home, source, previewOf, install, engineOf };
 }
 
 const agentRow = (preview: any, slug: string) =>
@@ -135,10 +120,6 @@ test("the preview offers the default Agent's engine only for an Agent that names
     defaultConnectionId: 'claude',
   });
   expect(agentRow(preview, 'pinned').engine).toBeUndefined();
-  f.state.previewOn = false;
-  expect(agentRow(await f.previewOf(f.source()), 'drops').engine).toBe(
-    undefined,
-  );
 });
 
 test("an install puts an Agent that names no engine on the default Agent's engine, and an update keeps it", async () => {
@@ -183,12 +164,4 @@ test('with no engine to offer, the Agent stays on Station engine as before', asy
   expect((await f.install(f.source())).status).toBe(200);
   expect(await f.engineOf('drops')).toBeUndefined();
   expect(existsSync(join(f.home, 'plugin-agent-overrides.json'))).toBe(false);
-});
-
-test('with the preview off, nothing is chosen or recorded', async () => {
-  const f = fixture({ previewOn: false });
-  expect(
-    (await f.install(f.source(), { agentEngines: { drops: 'codex' } })).status,
-  ).toBe(200);
-  expect(await f.engineOf('drops')).toBeUndefined();
 });

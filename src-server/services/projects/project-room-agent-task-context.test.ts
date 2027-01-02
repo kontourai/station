@@ -242,7 +242,6 @@ it.each(['Release change', 'Research source'])(
     cleanup.push(() => opened.close());
     const dispatch = vi.fn();
     const coordinator = new ProjectRoomCoordinator(opened.store, {
-      enabled: () => true,
       settings: () => ({
         maxConcurrentTasks: 2,
         startWithoutAsking: true,
@@ -295,7 +294,6 @@ it.each(['Release change', 'Research source'])(
           return operation(f.authority);
         },
         coordinator: {
-          enabled: () => true,
           service: coordinator,
           personalWork: () => (owner ? work : undefined),
           roomId: () => roomId,
@@ -305,12 +303,10 @@ it.each(['Release change', 'Research source'])(
     );
     // A Station with membership serves explicit shares and has no room coordinator.
     const shared = new Hono();
-    let enabled = true;
     let limitedReader = false;
     shared.route(
       '/api/projects',
       createProjectSharedTaskRoutes({
-        factsEnabled: () => enabled,
         mayOpenPublication: (_request, _slug, id) =>
           !limitedReader || id === f.task.id,
         service: f.shared,
@@ -405,11 +401,6 @@ it.each(['Release change', 'Research source'])(
     limitedReader = true;
     const limited = await getProjectWorkFacts(client, project, { limit: 1 });
     limitedReader = false;
-    enabled = false;
-    await expect(getProjectWorkFacts(client, project)).rejects.toMatchObject({
-      status: 404,
-    });
-    enabled = true;
     expect(limited.coverage).toBe('complete');
     expect(limited.nextCursor).toBeUndefined();
     expect(limited.tasks.map((task) => task.taskId)).toEqual([f.task.id]);

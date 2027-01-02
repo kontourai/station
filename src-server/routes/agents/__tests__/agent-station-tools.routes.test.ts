@@ -209,7 +209,7 @@ describe('reading it', () => {
     expect(view.unavailable).toEqual({
       reason: 'switch-off',
       message: 'Station tools in chats is off for this Station.',
-      action: { kind: 'feature-previews', label: 'Open Feature previews' },
+      action: { kind: 'station-tools-setting', label: 'Open the setting' },
     });
     expect(view.catalog).toHaveLength(SET.length);
   });

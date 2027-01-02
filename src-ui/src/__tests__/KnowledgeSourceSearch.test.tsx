@@ -31,7 +31,6 @@ function SearchPanel({ indexReady }: { indexReady: boolean }) {
 
 const state = vi.hoisted(() => ({
   authorityKey: 'owner',
-  enabled: true,
   search: vi.fn(),
   save: vi.fn(),
   roots: vi.fn(),
@@ -46,9 +45,6 @@ vi.mock('../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useKnowledgeRootsQuery: state.roots,
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'scoped-recall', enabled: state.enabled }],
-  }),
 }));
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
@@ -100,7 +96,6 @@ const hit = {
   excerpt: 'Original text',
 };
 beforeEach(() => {
-  state.enabled = true;
   state.authorityKey = 'owner';
   state.search.mockReset().mockResolvedValue({
     index: { mode: 'local', skippedRoots: [] },
@@ -174,9 +169,6 @@ test('search clears evidence on a changed query, source, or authority and never 
   });
   expect(screen.queryByRole('button', { name: 'Add note' })).toBeNull();
   expect(screen.getByRole('searchbox')).toBeTruthy();
-  state.enabled = false;
-  update();
-  expect(screen.queryByRole('searchbox')).toBeNull();
 });
 
 test('saving after a hybrid search on an empty index reads the new note through Text before an index rebuild', async () => {

@@ -51,7 +51,6 @@ import { isStationReadAccessRefusal } from '../../lib/queryDefaults';
 import { browserStarterWorkOperationStore } from '../../lib/starter-work-operation-store';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
-import { STATION_FLEET_PREVIEW } from '../station/station-sections';
 import { FlowFleetDispatch } from './FlowFleetDispatch';
 import { GitHubIssueImport } from './GitHubIssueImport';
 import { IssueTrackerButton } from './IssueTrackerButton';
@@ -619,6 +618,7 @@ export function ProjectTasksSection({
   }
 
   const { namespace } = useAuthorityPersistence();
+  // The host lists this graduated entry only where it serves issue import.
   const canImport =
     active && hasLocalWorkspace && flags.has('github-issue-import');
   const importScope = JSON.stringify([
@@ -714,16 +714,13 @@ export function ProjectTasksSection({
           }}
         />
       )}
-      {active &&
-        projectId &&
-        hasLocalWorkspace &&
-        flags.has(STATION_FLEET_PREVIEW) && (
-          <FlowFleetDispatch
-            slug={slug}
-            localProjectId={projectId}
-            items={providerItems}
-          />
-        )}
+      {active && projectId && hasLocalWorkspace && (
+        <FlowFleetDispatch
+          slug={slug}
+          localProjectId={projectId}
+          items={providerItems}
+        />
+      )}
       {showPullRequestRollup && (
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
       )}

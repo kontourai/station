@@ -27,6 +27,7 @@ function renderer({ reduced = false, channel = 'stable' } = {}) {
   const times: number[] = [];
   const listeners = new Map<string, () => void>();
   const observers: { callback: () => void; disconnected: boolean }[] = [];
+  const requests: string[] = [];
   const images: ImageFixture[] = [];
   const context = new Proxy(
     {
@@ -79,7 +80,14 @@ function renderer({ reduced = false, channel = 'stable' } = {}) {
     }
   }
   class ImageFixture {
-    src = '';
+    private url = '';
+    get src() {
+      return this.url;
+    }
+    set src(value: string) {
+      this.url = value;
+      requests.push(value);
+    }
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
     constructor() {
@@ -173,7 +181,7 @@ function renderer({ reduced = false, channel = 'stable' } = {}) {
     document,
     listeners,
     observers,
-    images,
+    requests,
     frames,
     times,
     paints: () => paints,
@@ -222,12 +230,18 @@ test.each([false, true])(
 );
 
 test.each(['stable', 'dev', 'nightly'])(
-  'canvas keeps the %s channel artwork',
+  'canvas requests the %s artwork only when the channel changes',
   (channel) => {
     const scene = renderer({ channel });
-    expect(scene.images.at(-1)?.src).toBe(
+    scene.observers[0].callback();
+    expect(scene.requests).toEqual([
       channel === 'stable' ? '/favicon.png' : `/favicon-${channel}.png`,
-    );
+    ]);
+    if (channel === 'stable') {
+      scene.document.documentElement.dataset.appChannel = 'nightly';
+      scene.observers[0].callback();
+      expect(scene.requests).toEqual(['/favicon.png', '/favicon-nightly.png']);
+    }
     scene.release();
   },
 );

@@ -13,9 +13,6 @@
 export const PROJECT_CHECKOUT_FRESHNESS_VERSION =
   'station.project-checkout-freshness/v1';
 
-/** The Feature Preview that gates the read and every surface showing it. */
-export const PROJECT_CHECKOUT_FRESHNESS_PREVIEW_ID = 'stale-project-checkout';
-
 export const PROJECT_CHECKOUT_STALE_THRESHOLDS = Object.freeze({
   commits: 50,
   days: 3,

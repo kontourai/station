@@ -18,11 +18,6 @@ import {
   CONSENT_TRANSACTION_TTL_MS,
   ConsentCommitRefusedError,
 } from '../../services/consent/consent-transactions.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { offeredAccountSharingOrigin } from '../../services/identity/account-sharing-origins.js';
 import {
   AccountSharingPublishedWriteError,
@@ -46,8 +41,6 @@ export interface AccountSharingRouteDependencies {
   /** The existing operator check (`projectMembershipAuthority(...).operator()`). */
   requireOperator: (request: Request) => Promise<void>;
   state: () => AccountSharingRuntimeState;
-  /** The `project-sharing-setting` Feature Preview; off refuses both routes. */
-  preview: FeaturePreviewSelector;
   origins: (context: Context) => Promise<AccountSharingOriginOption[]>;
   supervised: () => boolean;
   requestHandoff: () => Promise<HandoffRequestOutcome>;
@@ -57,7 +50,6 @@ export interface AccountSharingRouteDependencies {
   };
 }
 
-export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
 const MAX_BODY_BYTES = 4096;
 const choiceSchema = z.discriminatedUnion('enabled', [
   z.object({ enabled: z.literal(false) }).strict(),
@@ -112,21 +104,6 @@ export function createAccountSharingRoutes(
       return false;
     }
   };
-  /** The preview refusal, or undefined when the preview is on. */
-  const previewRefusal = (c: Context) => {
-    try {
-      requireFeaturePreview(
-        deps.preview,
-        ACCOUNT_SHARING_PREVIEW_ID,
-        'Project sharing setting',
-      );
-      return undefined;
-    } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
-      throw error;
-    }
-  };
   const operatorRequired = (c: Context) =>
     refuse(
       c,
@@ -137,8 +114,6 @@ export function createAccountSharingRoutes(
 
   app.get('/', async (c) => {
     if (!(await authorize(c))) return operatorRequired(c);
-    const refused = previewRefusal(c);
-    if (refused) return refused;
     const state = deps.state();
     const locked = state.lockedBy.length > 0;
     const view: AccountSharingSettingView = {
@@ -165,8 +140,6 @@ export function createAccountSharingRoutes(
 
   app.put('/', async (c) => {
     if (!(await authorize(c))) return operatorRequired(c);
-    const refused = previewRefusal(c);
-    if (refused) return refused;
     let choice: AccountSharingChoice;
     try {
       const text = await c.req.text();
@@ -411,15 +384,6 @@ export function createAccountSharingRoutes(
       revalidateTarget: async () => {
         if (!(await operatorCurrent(c.req.raw)) || !deps.supervised())
           return null;
-        try {
-          requireFeaturePreview(
-            deps.preview,
-            ACCOUNT_SHARING_PREVIEW_ID,
-            'Project sharing setting',
-          );
-        } catch {
-          return null;
-        }
         if (
           choice.enabled &&
           !offeredAccountSharingOrigin(

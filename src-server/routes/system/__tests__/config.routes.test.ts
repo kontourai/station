@@ -1,6 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import os from 'node:os';
 import { join } from 'node:path';
+import { DOCKER_REPAIRS_ON_WINDOWS } from '@kontourai/station-contracts/isolated-repair';
 import { pluginTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { Hono } from 'hono';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -86,7 +88,87 @@ const mockLogger = {
 };
 
 describe('Config Routes', () => {
-  test('provider failover config requires a human operator, an enabled preview, and Model Connections', async () => {
+  test.each(['win32', 'linux'] as const)(
+    'isolated repair changes follow the Station platform (%s), including mixed saves',
+    async (platform) => {
+      const connect = (initial: Record<string, unknown>) => {
+        const loader = createMockConfigLoader(initial);
+        const host = vi.spyOn(os, 'platform').mockReturnValue(platform);
+        try {
+          const routes = createConfigRoutes(loader as never, mockLogger);
+          const app = withOperatorPrincipal(routes);
+          const agent = new Hono();
+          agent.use('*', async (c, next) => {
+            setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+              kind: 'internal',
+              credential: 'internal-test',
+              authority: 'operator-credential',
+              source: 'bearer',
+            });
+            await next();
+          });
+          agent.route('/', routes);
+          return {
+            loader,
+            read: async () => (await json(await app.request('/app'))).data,
+            write: (enabled: boolean, asAgent = false) =>
+              (asAgent ? agent : app).request('/app', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  isolatedGitHubRepairs: enabled,
+                  isolatedGitHubRepairsUnavailable: 'client supplied',
+                  terminalHistoryMaxAgeDays: 11,
+                }),
+              }),
+          };
+        } finally {
+          host.mockRestore();
+        }
+      };
+      const fresh = connect({});
+      const before = await fresh.read();
+      expect(before.isolatedGitHubRepairsUnavailable).toBe(
+        platform === 'win32' ? DOCKER_REPAIRS_ON_WINDOWS : undefined,
+      );
+      const denied = await fresh.write(true, true);
+      expect(denied.status).toBe(403);
+      expect(await json(denied)).toMatchObject({
+        code: 'command-not-granted',
+        persisted: false,
+      });
+      expect(fresh.loader.updateAppConfig).not.toHaveBeenCalled();
+      const result = await fresh.write(true);
+      if (platform === 'win32') {
+        expect(result.status).toBe(409);
+        expect(await json(result)).toMatchObject({
+          code: 'docker_repairs_on_windows',
+          error: DOCKER_REPAIRS_ON_WINDOWS,
+          persisted: false,
+        });
+        expect(fresh.loader.updateAppConfig).not.toHaveBeenCalled();
+        expect(await fresh.loader.loadAppConfig()).toEqual({});
+      } else {
+        expect(result.status).toBe(200);
+        expect(await fresh.loader.loadAppConfig()).toMatchObject({
+          isolatedGitHubRepairs: true,
+          terminalHistoryMaxAgeDays: 11,
+        });
+      }
+      const saved = connect({ isolatedGitHubRepairs: true });
+      const echo = await saved.write(true);
+      expect(echo.status).toBe(200);
+      expect((await json(echo)).data.isolatedGitHubRepairsUnavailable).toBe(
+        before.isolatedGitHubRepairsUnavailable,
+      );
+      expect((await saved.write(false)).status).toBe(200);
+      expect((await saved.read()).isolatedGitHubRepairs).toBe(false);
+      expect(await saved.loader.loadAppConfig()).not.toHaveProperty(
+        'isolatedGitHubRepairsUnavailable',
+      );
+    },
+  );
+  test('provider failover config requires a human operator, a Station that serves it, and Model Connections', async () => {
     const saved = { primary: ['fallback'] };
     const loader = createMockConfigLoader({ modelConnectionFallbacks: saved });
     let enabled = false;
@@ -127,8 +209,8 @@ describe('Config Routes', () => {
     const disabled = await write(operator, reordered);
     expect(disabled.status).toBe(404);
     expect(await json(disabled)).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'provider-failover',
+      success: false,
+      error: 'Provider failover is not available on this Station.',
     });
     expect(loader.updateAppConfig).not.toHaveBeenCalled();
     expect((await write(operator, saved)).status).toBe(200);
@@ -328,7 +410,7 @@ describe('Config Routes', () => {
     expect(invalid.status).toBe(400);
   });
 
-  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the preview and the managed policy decide first', async () => {
+  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the managed policy decides first', async () => {
     const loader = createMockConfigLoader();
     const wifi = (gatewayMac: string) => ({
       kind: 'usable' as const,
@@ -345,8 +427,6 @@ describe('Config Routes', () => {
       network: async () => network,
       intervalMs: 25,
     });
-    let previewOn = false;
-    listeners.setPreview(() => previewOn);
     // A loopback API listener; each Wi-Fi listener binds an ephemeral
     // loopback port in its place, since this test cannot own the address.
     const primary = createServer();
@@ -444,20 +524,6 @@ describe('Config Routes', () => {
     };
 
     try {
-      // Preview off: no status, and turning it on is the typed refusal.
-      expect(
-        (await json(await as('operator').request('/app'))).data,
-      ).not.toHaveProperty('lanListenerStatus');
-      const offPreview = await put('operator', true);
-      expect(offPreview.status).toBe(404);
-      expect(await json(offPreview)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'lan-listener',
-      });
-      expect((await confirmNetwork('operator')).status).toBe(404);
-      expect(loader.updateAppConfig).not.toHaveBeenCalled();
-
-      previewOn = true;
       // The owner's own device and an agent with home possession are
       // refused; nothing is saved and no network is recorded.
       for (const who of ['ownerDevice', 'agent', 'visitor'] as const) {
@@ -514,16 +580,13 @@ describe('Config Routes', () => {
       expect(recordedNetwork().gatewayMac).toBe('aa:bb:cc:00:00:01');
 
       // A device that is not the owner's cannot turn it off; the owner's
-      // own device can, with the preview off too, and the network is
-      // forgotten.
+      // own device can, and the network is forgotten.
       const visitorOff = await put('visitor', false);
       expect(visitorOff.status).toBe(403);
       expect((await json(visitorOff)).error).toBe(
         'Only this Station’s operator can change Wi-Fi connections.',
       );
-      previewOn = false;
       expect((await put('ownerDevice', false)).status).toBe(200);
-      previewOn = true;
       expect((await status()).state).toBe('disabled');
       expect(listeners.servers().size).toBe(0);
       expect(recordedNetwork()).toBeUndefined();
@@ -1044,6 +1107,48 @@ describe('Config Routes', () => {
     expect(response.status).toBe(400);
     await expect(json(response)).resolves.toMatchObject({ success: false });
   });
+
+  // Operator-only (2026-12-24): one opens local-network discovery, the other
+  // moves people's data.
+  test.each([['desktopNearbyDiscovery'], ['conversationRetention']] as const)(
+    'an agent cannot turn on %s; the operator can',
+    async (key) => {
+      const loader = createMockConfigLoader();
+      const app = new Hono();
+      let agent = true;
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(
+          c.req.raw,
+          agent
+            ? {
+                kind: 'internal',
+                credential: 'internal-test',
+                authority: 'operator-credential',
+                source: 'bearer',
+              }
+            : {
+                kind: 'credential',
+                credential: 'operator-test',
+                authority: 'operator-credential',
+                source: 'bearer',
+              },
+        );
+        await next();
+      });
+      app.route('/', createConfigRoutes(loader as any, mockLogger));
+      const turnOn = () =>
+        app.request('/app', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ [key]: true }),
+        });
+      expect((await turnOn()).status).toBe(403);
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+      agent = false;
+      expect((await turnOn()).status).toBe(200);
+      expect(loader.updateAppConfig).toHaveBeenCalled();
+    },
+  );
 
   describe('#3994: terminal history retention', () => {
     const put = async (body: object, initial?: Record<string, unknown>) => {
@@ -1729,7 +1834,7 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
-  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the preview', async () => {
+  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the setting', async () => {
     const home = makeTempDir('station-config-approval-origin-');
     const loader = new ConfigLoader({
       projectHomeDir: home,
@@ -1737,11 +1842,11 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     });
     const SAVED = 'https://approvals.example.test';
     const LEGACY = 'https://legacy.example.test';
-    let previewOn = true;
+    let settingOn = true;
     let operator = true;
     const args: Parameters<typeof createConfigRoutes> = [loader, mockLogger];
     args[8] = () => operator;
-    args[13] = () => previewOn;
+    args[13] = () => settingOn;
     const app = withOperatorPrincipal(createConfigRoutes(...args));
     const put = (body: object) =>
       app.request('/app', {
@@ -1756,7 +1861,7 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     const publications = new RoutePublications({
       appPorts: [5284],
       consentPort: 3285,
-      enabled: () => previewOn,
+      enabled: () => settingOn,
       configuredOrigin: async () =>
         (await loader.loadAppConfig()).trustedConsentOrigin,
       legacyOrigin: LEGACY,
@@ -1773,38 +1878,38 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
       expect((await publications.resolve()).consentOrigin).toBe(SAVED);
 
-      previewOn = false;
-      // Saving a different origin still needs the preview.
+      settingOn = false;
+      // Saving a different origin still needs the setting.
       const changed = await put({
         trustedConsentOrigin: 'https://other.example.test',
       });
       expect(changed.status).toBe(404);
       expect(await json(changed)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'dynamic-route-publications',
+        code: 'setting_disabled',
+        setting: 'dynamicRoutePublications',
       });
       // Clearing it is still the operator's alone.
       operator = false;
       expect((await put({ trustedConsentOrigin: null })).status).toBe(403);
       expect(stored()).toBe(SAVED);
       operator = true;
-      // Reset Station settings clears it with its other keys, preview off.
+      // Reset Station settings clears it with its other keys, setting off.
       const reset = await put({
         trustedConsentOrigin: null,
         lanDiscoveryEnabled: null,
       });
       expect(reset.status).toBe(200);
       expect(stored()).toBeUndefined();
-      // Turning the preview back on uses the legacy startup origin, not the
+      // Turning the setting back on uses the legacy startup origin, not the
       // origin that was cleared.
-      previewOn = true;
+      settingOn = true;
       expect(await publications.resolve()).toMatchObject({
         consentOrigin: LEGACY,
         source: 'configured',
         status: 'ready',
       });
 
-      // With the preview on, clearing works the same way.
+      // With the setting on, clearing works the same way.
       expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
       expect((await publications.resolve()).consentOrigin).toBe(SAVED);
       expect((await put({ trustedConsentOrigin: null })).status).toBe(200);

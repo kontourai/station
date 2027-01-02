@@ -177,11 +177,11 @@ export interface AutomationProposalCompositionDeps {
   proposingTurn(sessionId: string): string | undefined;
   untrustedContent(conversationId: string): Promise<boolean>;
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
-  /** #5869: whether the `automation-steps` preview is on; absent means off. */
+  /** #5869: whether the `githubAutomationTasks` setting is on; absent means off. */
   stepsEnabled?(): boolean;
-  observationsPreview?: AutomationProposalRoutesDeps['observationsPreview'];
-  actionsPreview?: AutomationProposalRoutesDeps['actionsPreview'];
-  newItemsPreview?: AutomationProposalRoutesDeps['newItemsPreview'];
+  newItemsSetting?: AutomationProposalRoutesDeps['newItemsSetting'];
+  observationsSetting?: AutomationProposalRoutesDeps['observationsSetting'];
+  tasksSetting?: AutomationProposalRoutesDeps['tasksSetting'];
   conversationSessionIds?: AutomationProposalRoutesDeps['conversationSessionIds'];
   ruleChatRefusal?: AutomationProposalRoutesDeps['ruleChatRefusal'];
   /** #5869: whether a rule's Agent runs on an engine that may run steps. */
@@ -682,9 +682,9 @@ export function composeAgentSchedule(
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
-    observationsPreview: proposals?.observationsPreview,
-    actionsPreview: proposals?.actionsPreview,
-    newItemsPreview: proposals?.newItemsPreview,
+    newItemsSetting: proposals?.newItemsSetting,
+    observationsSetting: proposals?.observationsSetting,
+    tasksSetting: proposals?.tasksSetting,
     ...(proposals?.conversationSessionIds
       ? { conversationSessionIds: proposals.conversationSessionIds }
       : {}),

@@ -1,0 +1,11 @@
+{
+  "revision": "eefc8f5359483bb5a3054041af7eca054e2ef743",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the phone header checks against Chat scope, the mobile composer journey and its coverage owners. The tests now measure the title hit area separately from navigation and preserve drag behavior. The documented controls, suite ownership, visual assistance and Freefall setup are unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the phone header checks against Chat scope, the mobile composer journey and its coverage owners. The tests now measure the title hit area separately from navigation and preserve drag behavior. The documented controls, suite ownership, visual assistance and Freefall setup are unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the phone header checks against Chat scope, the mobile composer journey and its coverage owners. The tests now measure the title hit area separately from navigation and preserve drag behavior. The documented controls, suite ownership, visual assistance and Freefall setup are unchanged.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

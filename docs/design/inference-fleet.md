@@ -1789,7 +1789,8 @@ BLOCKED and is recorded as such rather than approximated.*
   so a revoked credential takes effect immediately, and a per-call probe cache
   would have been empty on every look: an endless stream of completions that
   never upgraded a single candidate.
-- **Opt-in, default off** (Settings → Feature previews → Fleet consumer probes). A probe
+- **Opt-in, default off** (Settings → General → Agent runs → Check fleet models
+  before use, the `fleetConsumerProbes` setting). A probe
   spends a real completion on hardware the operator does not own; a Station
   that started doing that on upgrade would be making that decision for them.
   §10 OQ-6's "the consumer's own smoke counts against budget" only means

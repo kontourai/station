@@ -1151,9 +1151,9 @@ const taskFixture = `
         : <div style={{width:350}}><ChatDockInboxPanel {...props} items={items} maxWidth={350} /></div>}
     </>;
   }
-  window.mountTasks = ({mobile,enabled=true,at=createdAt,namespace='home',count=2}) => {
+  window.mountTasks = ({mobile,servesReview=true,at=createdAt,namespace='home',count=2}) => {
     window.fixtureRequestScope = {apiBase:location.origin, authorityKey:namespace, isCurrent:()=>true};
-    client.setQueryData(['feature-previews','default'], [{id:'task-inbox-actions',enabled},{id:'task-review',enabled}]);
+    client.setQueryData(['feature-previews','default'], servesReview ? [{id:'task-review',enabled:true,graduated:true}] : []);
     root.render(<QueryClientProvider client={client}><NavigationProvider><KeyboardShortcutsProvider>
       <AuthorityPersistenceContext.Provider value={{namespace,status:'verified'}}>
         <ConversationWorkStateProvider><Inbox mobile={mobile} at={at} count={count}/></ConversationWorkStateProvider>
@@ -1187,7 +1187,7 @@ test.each([false, true])(
       });
       const mountTasks = (
         props: {
-          enabled?: boolean;
+          servesReview?: boolean;
           namespace?: string;
           at?: string;
           count?: number | null;
@@ -1284,19 +1284,19 @@ test.each([false, true])(
       const heading = page
         .getByTestId('work-group-label')
         .filter({ hasText: 'Needs you' });
-      await mountTasks({ count: null });
+      await mountTasks({ count: null, servesReview: false });
+      await expectBrowser(button('View reviews')).toHaveCount(0);
+      await expectBrowser(button('Review')).toBeVisible();
       await expectBrowser(
         page.getByText('Some Task questions may be missing'),
       ).toHaveCount(1);
       await expectBrowser(button('Mark reviewed')).toBeVisible();
       await expectBrowser(heading).toHaveText('Needs you · 2');
-      await mountTasks({ enabled: false });
+      await mountTasks();
       await expectBrowser(
         page.getByText('Some Task questions may be missing'),
       ).toHaveCount(0);
-      await expectBrowser(button('2 open questions')).toBeVisible();
-      await expectBrowser(button('Mark reviewed')).toHaveCount(0);
-      await mountTasks();
+      await expectBrowser(button('Mark reviewed')).toBeVisible();
       await expectBrowser(button('View questions')).toBeVisible();
       await expectBrowser(heading).toHaveText('Needs you · 3');
       expect(reads).toBe(0);
@@ -1374,6 +1374,7 @@ test.each([false, true])(
         JSON.stringify(['2026-12-12T00:00:00Z', 'budget', 3]),
       );
       await expectBrowser(heading).toHaveText('Needs you · 3');
+      await expectBrowser(button('View reviews')).toBeVisible();
       await button('View reviews').press('Enter');
       await expectBrowser(
         page.getByText('Check the release date'),
@@ -1392,11 +1393,9 @@ test.each([false, true])(
       await button('Mark reviewed').press('Enter');
       await expectBrowser(heading).toHaveText('Needs you · 2');
       await expectBrowser(button('Mark reviewed')).toHaveCount(0);
-      await mountTasks({ enabled: false });
-      await expectBrowser(heading).toHaveText('Needs you · 3');
       await mountTasks();
       await expectBrowser(heading).toHaveText('Needs you · 2');
-      await button('View questions').click();
+      // Re-rendering the same Station keeps the open questions in view.
       await expectBrowser(page.getByText('Ship the CLI?')).toBeVisible();
       await mountTasks({ namespace: 'away' });
       await expectBrowser(page.getByText('Ship the CLI?')).toHaveCount(0);

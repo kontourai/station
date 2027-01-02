@@ -1,0 +1,37 @@
+{
+  "revision": "8ed14fdce7db5600047662361ae1f4fdb67d0421",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The Personal Work map section is main's text again: the routes in routes/orchestration/work-follow-up.ts refuse with 404 feature_preview_disabled while the work-follow-up preview is off and with 403 for anyone but the personal Station owner. The saved-off carry this branch described is reverted with the code.","inputs":["docs/reference/api.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","src-server/routes/orchestration/work-follow-up.ts","src-server/runtime/routes/runtime-work-follow-up.ts","src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Restored 'The personal Work map preview' from main, since Work map stays a Feature Preview until Release 01's All work page.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Restored main's Work map paragraph: enable Work map in Feature previews on a personal Station. The rest of the paragraph (Project Overview, Open room, Plan, Back to list) is unchanged and matches the Work map views.","inputs":["docs/user/getting-started.md"]},
+
+    {"path":"docs/plans/feature-preview-review.md","note":"Removed work-follow-up from the December 21 retirement table, corrected the count to 127 switches, and added the postponed note: Work map stays a preview until Release 01's All work page at /tasks, for the layout, status and naming problems Release 01 found. docs:feature-previews:check reports 2 of 15 offered.","inputs":["docs/plans/feature-preview-review.md"]},
+
+    {"path":"docs/reference/api.md","note":"Restored main's preview gate: a 404 feature_preview_disabled refusal before the owner check. api.md now states exactly that; settings.md's Feature previews row covers turning it on.","inputs":["src-server/routes/orchestration/work-follow-up.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Restored main's binding: the work-follow-up preview is bound and WorkFollowUp reads enabled() from it; the graduated catalog entry, the notice hold and the retired-choice settle are gone. api.md and settings.md describe it as a preview again.","inputs":["src-server/runtime/routes/runtime-work-follow-up.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Restored main's binding: the work-follow-up preview is bound and WorkFollowUp reads enabled() from it; the graduated catalog entry, the notice hold and the retired-choice settle are gone. api.md and settings.md describe it as a preview again.","inputs":["src-server/runtime/routes/runtime-work-follow-up.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Restored main's service: enabled() gates reads, writes and scheduled notices; pauseNoticesForRetiredPreview and the noticesHeld port are removed. api.md and settings.md no longer mention the carry.","inputs":["src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Restored main's service: enabled() gates reads, writes and scheduled notices; pauseNoticesForRetiredPreview and the noticesHeld port are removed. api.md and settings.md no longer mention the carry.","inputs":["src-server/services/projects/work-follow-up.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Restored main's route test, which covers the preview-off 404 again. api.md's description of the refusal matches it.","inputs":["src-server/routes/orchestration/__tests__/work-follow-up.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"terminal.md cites the terminal socket transport, integrating-station.md the Project S3 sources and the reference as a whole, and shared-task-channels.md the Shared Task agent requests decision. Only the Personal Work map section changed, back to main's wording; none of the citing passages describes it.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"terminal.md cites the terminal socket transport, integrating-station.md the Project S3 sources and the reference as a whole, and shared-task-channels.md the Shared Task agent requests decision. Only the Personal Work map section changed, back to main's wording; none of the citing passages describes it.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"terminal.md cites the terminal socket transport, integrating-station.md the Project S3 sources and the reference as a whole, and shared-task-channels.md the Shared Task agent requests decision. Only the Personal Work map section changed, back to main's wording; none of the citing passages describes it.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"shared-task-channels.md (Coordinator in #general), agent-efficiency.md (default-off controls) and feature-previews.md (scope table and settings-table step) cite settings.md. The change restores Work map's Feature previews row and drops it from the saved-off carry list; feature-previews.md's statement that the table lists the offered previews holds with two rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"shared-task-channels.md (Coordinator in #general), agent-efficiency.md (default-off controls) and feature-previews.md (scope table and settings-table step) cite settings.md. The change restores Work map's Feature previews row and drops it from the saved-off carry list; feature-previews.md's statement that the table lists the offered previews holds with two rows.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"shared-task-channels.md (Coordinator in #general), agent-efficiency.md (default-off controls) and feature-previews.md (scope table and settings-table step) cite settings.md. The change restores Work map's Feature previews row and drops it from the saved-off carry list; feature-previews.md's statement that the table lists the offered previews holds with two rows.","inputs":["docs/user/settings.md"]}
+  ]
+}

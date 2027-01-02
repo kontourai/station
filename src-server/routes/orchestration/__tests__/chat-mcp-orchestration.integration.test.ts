@@ -79,7 +79,7 @@ test('paired chat MCP delegates, observes, and cancels a child only while author
   app.get('/api/feature-previews', (c) =>
     c.json({
       success: true,
-      data: [{ id: 'conversation-mcp', enabled: true }],
+      data: [],
     }),
   );
   app.get('/api/conversations/parent', (c) =>

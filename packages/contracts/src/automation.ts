@@ -547,7 +547,7 @@ export type AutomationAction =
       /** Operator instructions; event data is appended separately as untrusted. */
       instructions: string;
       /**
-       * Ordered steps (#5869, the `automation-steps` preview). Absent: the
+       * Ordered steps (#5869, the `githubAutomationTasks` setting). Absent: the
        * action is one prompt, as before. Present: `instructions` opens the
        * first turn, followed by the first step's own; each later step is
        * sent only after a person chose `continue` at the step before it.
@@ -647,7 +647,10 @@ export const AUTOMATION_REVOCATION_CAUSES = [
   'project-unavailable',
   'team-access-changed',
   'team-policy-unavailable',
-  /** The `automation-steps` preview was turned off under a stepped run. */
+  /**
+   * The `githubAutomationTasks` setting (formerly the `automation-steps`
+   * preview) was turned off under a stepped run.
+   */
   'steps-preview-disabled',
 ] as const;
 
@@ -910,7 +913,7 @@ export type AutomationEpisodePolicy = Readonly<{
  *   never as active work: the limits do not model what the rule would be
  *   running had it been `live`.
  * - `live`: the rule acts, subject to the source grant, the
- *   `github-automation-actions` / `isolated-github-repairs` previews and the
+ *   `githubAutomationTasks` / `isolatedGitHubRepairs` settings and the
  *   other admission checks.
  *
  * Switching a rule from `observe` to `live` acts only on events that arrive
@@ -1687,7 +1690,7 @@ export type AutomationRuleProposalInput = Readonly<{
          */
         approvalMode?: 'ask';
         budget: AutomationBudget;
-        /** Ordered steps (#5869); needs the `automation-steps` preview. */
+        /** Ordered steps (#5869); needs the `githubAutomationTasks` setting. */
         steps?: readonly AutomationStep[];
       }>
     | Readonly<{
@@ -1715,14 +1718,14 @@ export type AutomationProposalDescription = Readonly<{
   /**
    * #5869: for a rule in steps, Station's sentence about the steps and the
    * wait, kept apart from `opens` so a surface shows it only while the
-   * `automation-steps` preview is on. `opens` alone is what the same rule
+   * `githubAutomationTasks` setting is on. `opens` alone is what the same rule
    * without steps would say.
    */
   opensSteps?: string;
   /**
    * #5869: for a rule in steps, what its runs may do (they answer in text
    * and have no approval mode), shown in place of `authority` only while
-   * the `automation-steps` preview is on. `authority` alone is what the
+   * the `githubAutomationTasks` setting is on. `authority` alone is what the
    * same rule without steps would say.
    */
   authoritySteps?: string;

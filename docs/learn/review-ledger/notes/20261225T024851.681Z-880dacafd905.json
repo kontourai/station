@@ -1,0 +1,7 @@
+{
+  "revision": "0f1894bd3dae5b4375f332053abcace2e4179e11",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the pages citing this source after #6913's merge with main and its follow-ups: retired previews stay retired (no preview wording returns), Fleet and Manage fleet show once a second Station exists, the Done question says only what is kept, Back/Forward and the usage capsule load just after the first view, servedOn moved to useSurfaceVisibilityFlags. The pages' claims about it still hold.","inputs":["src-ui/src/components/chat-start/StartMenus.tsx"]}
+  ]
+}

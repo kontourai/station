@@ -240,7 +240,11 @@ function MobileInboxPanelImpl({
       showMap &&
       mapSource?.inventory?.data?.unavailable.some((item) => item.offline)
     );
-  const sources = useChatListSources({ open, onOpenSession });
+  const sources = useChatListSources({
+    open,
+    onOpenSession,
+    activeChatSessionId,
+  });
 
   const selectionKey = JSON.stringify([
     controller.stateKey,
@@ -512,6 +516,7 @@ function MobileInboxPanelImpl({
             groups={groups}
             actionsOnHold
             searching={Boolean(controller.query.trim())}
+            onSelectionPruned={writeSelected}
             onSelectRow={choose}
             onHoldRow={
               showMap

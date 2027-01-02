@@ -224,17 +224,15 @@ const CONSUMED_FLAGS: Record<
         }),
         current: () => true,
         owner: () => true,
-        preview: hosted
-          ? undefined
-          : { select: (branches) => branches.enabled() },
+        served: !hosted,
       });
       return (await app.request('/receiver/chat-connection')).status === 200;
     } finally {
       fetch.mockRestore();
     }
   },
-  // The source half of a cross-Station handoff serves only where the paired
-  // chat preview is bound, which hosted deployments never bind.
+  // The source half of a cross-Station handoff serves only where paired
+  // chats are served, which hosted deployments never are.
   conversationStationHandoff: async ({ hosted }) => {
     const peer = {
       environmentId: 'receiver',
@@ -285,9 +283,7 @@ const CONSUMED_FLAGS: Record<
         }),
         current: () => true,
         owner: () => true,
-        preview: hosted
-          ? undefined
-          : { select: (branches) => branches.enabled() },
+        served: !hosted,
         handoff: {
           readSource: async () => ({
             isCurrent: () => true,
@@ -333,9 +329,7 @@ const CONSUMED_FLAGS: Record<
       }),
       current: () => true,
       owner: () => true,
-      preview: hosted
-        ? undefined
-        : { select: (branches) => branches.enabled() },
+      served: !hosted,
       handoff: {
         readSource: async () => ({
           agentSlug: 'helper',
@@ -350,7 +344,6 @@ const CONSUMED_FLAGS: Record<
             checkpoint: [{ sessionId: 's1', sequence: 2 }],
           },
         }),
-        patchPreview: { select: (branches) => branches.enabled() },
         readPatch: async () => ({
           patch,
           revision: 'a'.repeat(64),
@@ -733,7 +726,6 @@ const CONSUMED_FLAGS: Record<
           ? {}
           : {
               coordinator: {
-                enabled: () => true,
                 service: {
                   view: () => ({
                     projectSlug: 'project',
@@ -956,7 +948,7 @@ const CONSUMED_FLAGS: Record<
             mayMutate: () => true,
           }),
           dispatchActor: () => ({ userId: 'owner' }),
-          preview: { select: (branches) => branches.enabled() },
+          setting: { select: (branches) => branches.enabled() },
         }),
       );
       const response = await routes.request('/api/orchestration/coordinator');
@@ -966,8 +958,8 @@ const CONSUMED_FLAGS: Record<
     }
   },
   // #4554: GET /api/tasks/:taskId/resume answers only where the runtime
-  // mounts it, from the same predicate as the flag (personal mode), with the
-  // `task-resume` preview on and a permitted person.
+  // mounts it, from the same predicate as the flag (personal mode), for a
+  // permitted person.
   taskResume: async (deployment) => {
     const task = {
       id: 'task-1',
@@ -989,7 +981,6 @@ const CONSUMED_FLAGS: Record<
         '/api/tasks',
         createTaskResumeRoutes({
           service: { readTaskView: () => task } as never,
-          enabled: () => true,
           inPersonPrincipal: () => 'owner',
           authorizeTask: () => true,
           isTaskSessionTurnActive: () => false,
@@ -1031,11 +1022,8 @@ const CONSUMED_FLAGS: Record<
     const runtime = composePullRequestFeedbackRuntime({
       homeDir: makeTempDir('pr-feedback-flag-'),
       hosted,
-      featurePreviews: {
-        bind: () => ({
-          select: (branches: { enabled: () => unknown }) => branches.enabled(),
-        }),
-      } as never,
+      agentFeedbackEnabled: () => true,
+      featurePreviews: { keepGraduated: () => {} },
       eventStore: world.store,
       inbox: world.inbox,
       orchestration: world.service,
@@ -1280,7 +1268,6 @@ const CONSUMED_FLAGS: Record<
       projectIdForSlug: () => undefined,
       personMayView: () => true,
       personViewsEveryProject: () => true,
-      preview: { select: (branches) => branches.enabled() },
     });
     return (await routes.request('/activity')).status === 200;
   },
@@ -1343,9 +1330,6 @@ const CONSUMED_FLAGS: Record<
       pluginsDir: join(home, 'plugins'),
       projectHomeDir: home,
       agentEngineChoice: {
-        preview: {
-          select: ({ enabled }: { enabled: () => unknown }) => enabled(),
-        } as never,
         describe: async () => ({
           defaultConnectionId: null,
           connectionIds: ['codex'],

@@ -4,7 +4,7 @@ Status: implemented. The epic
 [#4003](https://github.com/kontourai/station/issues/4003) closed on 2026-10-23
 when the `task/issue-tasks` branch merged (#4018). This document is the
 specification that work was built against, and later sections describe
-additions behind the Feature Previews they name. The [glossary](../glossary.md)
+additions behind the Feature Previews or settings they name. The [glossary](../glossary.md)
 owns current vocabulary; source and tests own shipped behavior.
 
 ## Thesis
@@ -30,16 +30,18 @@ can propose a mapped move for the owner to confirm. For GitHub, Station
 re-reads the linked item when
 a person opens the Task, when a Session is dispatched, and when a Session asks
 for its brief with `get_task_brief`. The owner approved
-[bounded, preview-gated follow-up polling](../decisions/task-tracker-followups.md).
+[bounded follow-up polling](../decisions/task-tracker-followups.md), now behind a
+default-off setting.
 With it on, Station records follow-ups, shows them in the Task brief and
 wakes the lead Session on members' comments and failing checks (see
-[Tracker follow-ups](#tracker-follow-ups)). With the preview off, nothing
+[Tracker follow-ups](#tracker-follow-ups)). With it off, nothing
 polls and nothing wakes.
 
 ## Tracker follow-ups
 
-With the **Task tracker follow-ups** Feature Preview on (off by default; not
-offered in hosted mode), the built-in scheduler's minute tick reads the
+With the `taskTrackerFollowUps` setting (**Task tracker follow-ups**) on (off
+by default; not offered in hosted mode; it replaced a Feature Preview on
+2026-12-21), the built-in scheduler's minute tick reads the
 followed GitHub items of each eligible Task, at most once every five minutes
 per Task and ten Tasks per tick, oldest poll first. There is no timer, daemon
 or webhook of its own. The tick starts the follow-up poll on its own single
@@ -56,7 +58,7 @@ and backs off for 15 minutes (a restart tries again).
   into the ended status and never moved by an edit. A Task that ended before
   Station recorded end times has none; for it alone `updatedAt` stands in, so
   an edit after its end can extend following, never shorten it. Polling never
-  changes a Task's status. With the `task-resume` preview on, the Station
+  changes a Task's status. On a personal Station, the Station
   operator in person can resume a `done` Task after reading its follow-ups
   ([Resuming ended Tasks](ended-task-resume.md)).
 - **Followed items.** The primary work item and each github.com pull request
@@ -123,7 +125,7 @@ and backs off for 15 minutes (a restart tries again).
     the items and wakes no one; a blocked Task is not woken by failing
     checks.
   - The lead's owner's access to the Task is re-checked before the entry is
-    written and again when the inbox places it, as are the preview, the
+    written and again when the inbox places it, as are the setting, the
     Task incarnation and the lead conversation.
 
 ## Task ↔ tracker item cardinality
@@ -274,11 +276,10 @@ order:
 7. what was left out, each line naming the call that fetches it;
 8. rules for quoted data, Task memory and safe handling of linked items.
 
-With the **Task answer handoff** preview enabled, a person can
-select **Include this answer in new Task sessions** when answering a question.
-The question and answer then compete for space alongside standing decisions.
-With the preview on, a Task conversation switching engines reads the current
-brief for its new session’s first turn. An explicit Task-context refresh uses
+A person can select **Include this answer in new Task sessions**
+when answering a question. The question and answer then compete for space
+alongside standing decisions. A Task conversation switching engines reads the
+current brief for its new session’s first turn. An explicit Task-context refresh uses
 its own retained snapshot. The optional Task room message attachment contains
 the Task document.
 Other answered questions, retired records and ordinary `on_topic` records
@@ -379,7 +380,7 @@ above:
 - **Only Project-verified refs are read.** The host's login reads a Task's ref
   only when `TaskRecord.workItemProvenance` is `project-board`, which Start
   Task and a `POST /api/tasks` whose `github:` ref the Project's board
-  offered record. The GitHub issue import preview also checks the open
+  offered record. GitHub issue import also checks the open
   issue against the Project’s GitHub origin before recording that provenance.
   Any other ref is shown in the brief and the header but
   never read (`linked item not re-read: not-read`, or `unsupported` in the
@@ -564,11 +565,10 @@ then be written into the store before anyone reviewed it.
 
 ## Starting a Task from a tracker item
 
-The personal GitHub issue import preview offers open issues from the
+GitHub issue import on a personal Station offers open issues from the
 Project’s GitHub origin independently of the Flow Agents ready queue.
-Both direct import and approved chat proposals recheck the exact issue,
-operator and current preview. These Tasks retain their verified source when
-the preview is turned off. The separate follow-up preview governs polling.
+Both direct import and approved chat proposals recheck the exact issue
+and operator. The separate follow-up setting governs polling.
 The first person-authored prompt can identify the original issue across
 turns. If the proposal omits or changes it, the operator decides whether
 to use the original or leave the Task unlinked. The brief still matches
@@ -600,7 +600,7 @@ may have its own access to the host login. Station's reviewed update path
 does not intercept arbitrary shell commands. See the
 [agent-authored tracker updates decision](../decisions/agent-authored-tracker-updates.md).
 
-The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+[Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
 binds the published Flow Agents adapters to the personal operator and Project.
 The [account service](../../src-server/services/projects/tracker-account.ts)
 stores credentials in the OS keyring and rechecks actor and board.
@@ -617,7 +617,7 @@ The observer cannot merge a pull request or update the tracker.
 
 ## Reviewing a GitHub update
 
-The separate **GitHub Task updates** preview uses the operator’s GitHub CLI
+The separate **GitHub Task updates** use the operator’s GitHub CLI
 login. The operator reviews one action on a verified GitHub Task. The
 published Flow Agents observer checks the open issue in the Project origin.
 The mutation renderer supplies the comment or status label change. Review
@@ -648,5 +648,5 @@ lands separately, so that a red result points to one owner.
   kontourai/flow-agents#1508).
 - A separate Epic entity, or copying issue hierarchy into Station.
 - Webhooks or new standing daemons for freshness. The owner approved the
-  bounded, preview-gated polling exception in the
+  bounded polling exception, now behind a default-off setting, in the
   [follow-up decision](../decisions/task-tracker-followups.md).

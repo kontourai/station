@@ -69,11 +69,15 @@ loopback mint route refreshes its one current server-held capability.
 1. Resolve the running instance (registry + `GET /api/system/instance` probe).
 2. Read `<home>/runtime/local-grant.secret` and `POST …/mint-ui-bootstrap`
    directly on loopback → receive the one-time token. When the home has an
-   identity key (the `pinned-local-host` preview has been on), the CLI
+   identity key (the `pinnedLocalHost` setting has been on), the CLI
    instead mints the token through host enrollment's `browser` purpose on the
    pinned local listener and never reads the secret
    ([local host trust](local-host-trust.md#what-is-built)). Both write the
-   same launcher slot, so step 3 is unchanged.
+   same launcher slot, so step 3 is unchanged. After that home's
+   [cutover](local-host-trust.md#migration-local-grantsecret-station-open-and-the-sidecar)
+   the secret is gone and `mint-ui-bootstrap` answers `410
+   local_access_retired` with an update remedy; only the pinned path
+   mints.
 3. Open `http://<host>:<ui-port>#station-ui-bootstrap=<token>`. `<host>` is the
    host the instance recorded in the registry at start (loopback for
    `--watch`), or `localhost` for a wildcard bind or a missing host. The

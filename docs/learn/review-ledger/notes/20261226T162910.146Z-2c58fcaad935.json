@@ -1,0 +1,11 @@
+{
+  "revision": "782ca38df2bfe02d8cd00264fce792f62c0cca03",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked every citing page: only the GitHub automation entries changed; no citing page quotes them.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked every citing page: only the GitHub automation entries changed; no citing page quotes them.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked every citing page: only the GitHub automation entries changed; no citing page quotes them.","inputs":["docs/user/settings.md"]}
+  ]
+}

@@ -1516,7 +1516,7 @@ export interface StationCapabilityFlags {
   conversationStationCheckpoint?: boolean;
   /** Child steering and its separately paged instruction history. */
   childWorkSteering?: boolean;
-  /** The personal Station supports the Session groups preview API. The operator controls whether it is enabled. */
+  /** The personal Station serves the Session groups API. */
   cliSessionGroups?: boolean;
   /** Consented private terminal outcome reads. */
   privateOperationalOutcomes?: boolean;
@@ -1549,7 +1549,7 @@ export interface StationCapabilityFlags {
   /**
    * Review, recall and briefing for private memory
    * (`/api/knowledge/memory/queue|recall|brief|measurement`). The routes also
-   * need the `private-memory` preview; absent on hosted deployments, which
+   * need the default-off `privateMemory` setting; absent on hosted deployments, which
    * never serve private memory.
    */
   privateMemoryReview?: boolean;
@@ -1743,10 +1743,10 @@ export interface StationCapabilityFlags {
    * #3427: this build serves the person-facing Session reads under
    * `/api/orchestration/session-reads` (a Session wait that reports a turn a
    * restart cut off, a Session digest, and the Project activity list) for a
-   * person's own credential. A STATIC protocol fact: whether they answer is
-   * the `session-cli-reads` Feature Preview's, refused with
-   * `feature_preview_disabled`. A client gates the reads on this flag so an
-   * older host is told apart from a Session that is not found.
+   * person's own credential. A host from before 2026-12-21 can still refuse
+   * them with `feature_preview_disabled` while its `session-cli-reads`
+   * preview is off. A client gates the reads on this flag so an older host
+   * is told apart from a Session that is not found.
    */
   sessionPersonReads?: boolean;
   /**

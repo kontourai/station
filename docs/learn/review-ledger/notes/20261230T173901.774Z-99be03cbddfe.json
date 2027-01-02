@@ -1,0 +1,25 @@
+{
+  "revision": "b518d462fadbb4e935493e6c18560070308cd20d",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Confirmed the December 22 versions against the historical entry. Mermaid 13 replaces the earlier renderer and the workspace lock no longer contains es-toolkit. This does not change any dependency exception or lifecycle permission.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"The sole manifest edit changes the pinned learning guide renderer from Mermaid 12.4.1 to 13.0.0 in devDependencies. The AI SDK, Conduit, engine selectors, provider runtime and harness contracts are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"The sole manifest edit changes the pinned learning guide renderer from Mermaid 12.4.1 to 13.0.0 in devDependencies. The AI SDK, Conduit, engine selectors, provider runtime and harness contracts are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"The sole manifest edit changes the pinned learning guide renderer from Mermaid 12.4.1 to 13.0.0 in devDependencies. The AI SDK, Conduit, engine selectors, provider runtime and harness contracts are unchanged.","inputs":["package.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the reviewed Mermaid 13 family against the combined dependency update and removed packages without remaining callers. All changes belong to the development graph. Neither the OTLP path nor mobile collection, recipient or permission declarations change.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked the reviewed Mermaid 13 family against the combined dependency update and removed packages without remaining callers. All changes belong to the development graph. Neither the OTLP path nor mobile collection, recipient or permission declarations change.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Checked the reviewed Mermaid 13 family against the combined dependency update and removed packages without remaining callers. All changes belong to the development graph. Neither the OTLP path nor mobile collection, recipient or permission declarations change.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The learning guide bundles Mermaid locally through docs/learn/diagrams.js. Compared production closures across all 14 importers. No production resolution, telemetry receiver, mobile data category or external rendering request was introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"The learning guide bundles Mermaid locally through docs/learn/diagrams.js. Compared production closures across all 14 importers. No production resolution, telemetry receiver, mobile data category or external rendering request was introduced.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"The learning guide bundles Mermaid locally through docs/learn/diagrams.js. Compared production closures across all 14 importers. No production resolution, telemetry receiver, mobile data category or external rendering request was introduced.","inputs":["pnpm-lock.yaml#/snapshots"]}
+  ]
+}

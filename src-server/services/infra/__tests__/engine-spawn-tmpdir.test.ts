@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   rmSync,
   statSync,
+  symlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -69,6 +70,42 @@ describe('engine-spawn-tmpdir (station#1908)', () => {
     expect(existsSync(freshFile)).toBe(true);
     // The root directory itself persists for reuse by the next spawn.
     expect(existsSync(dir)).toBe(true);
+  });
+
+  test('reapEngineSpawnTmpDir clears dead downloads from a folder that keeps receiving new ones', () => {
+    const home = makeHome();
+    const dir = ensureEngineSpawnTmpDir(home);
+    const now = Date.now();
+    const maxAge = 30 * 60_000;
+    const write = (path: string, ageMs: number) => {
+      writeFileSync(path, 'x');
+      utimesSync(path, new Date(now - ageMs), new Date(now - ageMs));
+      return path;
+    };
+    const updates = join(dir, 'kiro-cli-updates-501');
+    const outside = join(home, 'outside');
+    mkdirSync(updates);
+    mkdirSync(outside);
+    const staged = 'kiro-installer-staged.tar.gz';
+    const dead = [1, 2, 3].map((n) =>
+      write(join(updates, `${staged}.${n}.part`), maxAge + n),
+    );
+    const kept = [
+      // Still downloading.
+      write(join(updates, `${staged}.4.part`), 1_000),
+      // An old file a running engine may still read.
+      write(join(updates, 'session.output'), maxAge * 10),
+      // Reached only through a link, so not Station's to delete.
+      write(join(outside, 'mine.part'), maxAge * 10),
+    ];
+    const canLink = process.platform !== 'win32';
+    if (canLink) symlinkSync(outside, join(dir, 'linked'));
+    for (const folder of [updates, outside])
+      utimesSync(folder, new Date(now), new Date(now));
+
+    expect(reapEngineSpawnTmpDir(dir, maxAge, now)).toBe(dead.length);
+    expect(dead.filter((path) => existsSync(path))).toEqual([]);
+    expect(kept.filter((path) => !existsSync(path))).toEqual([]);
   });
 
   test('reapEngineSpawnTmpDir on a missing directory is a safe no-op', () => {

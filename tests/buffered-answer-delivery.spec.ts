@@ -1,6 +1,8 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page } from '@playwright/test';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { resolveE2EApiBase } from './helpers/e2e-target';
@@ -10,6 +12,7 @@ import {
   installMockOrchestrationConversationEventWindow,
   installMockOrchestrationEventWindow,
   installMockOrchestrationSse,
+  mockConversationEvents,
   openAnswerDelivery,
   openChatRegion,
   seedActiveChats,
@@ -37,16 +40,23 @@ async function emit(
   method: string,
   extra: Record<string, unknown> = {},
 ) {
-  await emitMockOrchestrationEvent(page, 'orchestration:event', {
-    event: {
-      provider: 'codex',
-      threadId: SESSION_ID,
-      turnId: 'turn-buffered-1',
-      createdAt: '2026-09-20T12:00:00.000Z',
-      method,
-      ...extra,
+  const sequence =
+    mockConversationEvents(page, CONVERSATION_ID, [SESSION_ID]).length + 1;
+  await emitMockOrchestrationEvent(
+    page,
+    'orchestration:event',
+    {
+      event: {
+        provider: 'codex',
+        threadId: SESSION_ID,
+        turnId: 'turn-buffered-1',
+        createdAt: '2026-09-20T12:00:00.000Z',
+        method,
+        ...extra,
+      },
     },
-  });
+    { sequence },
+  );
 }
 
 async function settleBrowserFrames(page: Page): Promise<void> {
@@ -60,12 +70,13 @@ async function settleBrowserFrames(page: Page): Promise<void> {
 
 test.describe('buffered answer delivery (#585)', () => {
   test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-09-20T12:00:05.000Z'));
     await seedActiveChats(page, [
       {
         sessionId: SESSION_ID,
         conversationId: CONVERSATION_ID,
         agentSlug: 'dev-agent',
-        model: 'claude-sonnet',
+        model: 'gpt-5',
         provider: 'codex',
         projectSlug: 'dev',
         orchestrationSessionStarted: true,
@@ -74,7 +85,17 @@ test.describe('buffered answer delivery (#585)', () => {
       },
     ]);
     await installMockOrchestrationSse(page);
-    await seedOrchestrationRoutes(page);
+    await seedOrchestrationRoutes(page, {
+      executionBySession: {
+        [SESSION_ID]: {
+          sessionId: SESSION_ID,
+          agentId: agentId('dev-agent'),
+          provider: 'codex',
+          engineConnectionId: 'codex',
+          model: 'gpt-5',
+        },
+      },
+    });
     const preferences: AccountPreferencesView = {
       schemaVersion: 1,
       values: { customizePins: [] },
@@ -198,11 +219,17 @@ test.describe('buffered answer delivery (#585)', () => {
       0,
     );
     await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      page.getByRole('button', { name: 'Full screen chat', exact: true }),
+    ).toBeVisible();
+    await expect(transcript).toContainText('Buffer this answer.');
+    await expect(transcript).not.toContainText('Visible at tool boundary.');
     const heldMobilePath = testInfo.outputPath(
       'buffered-answer-held-mobile.png',
     );
     await page.screenshot({
       path: testInfo.outputPath('buffered-answer-held-mobile.png'),
+      animations: 'disabled',
       fullPage: true,
     });
     await emit(page, 'tool.started', {
@@ -217,6 +244,7 @@ test.describe('buffered answer delivery (#585)', () => {
     );
     await page.screenshot({
       path: testInfo.outputPath('buffered-answer-tool-boundary-mobile.png'),
+      animations: 'disabled',
       fullPage: true,
     });
     await emit(page, 'content.text-delta', {
@@ -227,8 +255,7 @@ test.describe('buffered answer delivery (#585)', () => {
     await expect(transcript).not.toContainText('Visible at approval boundary.');
     await page.setViewportSize({ width: 1280, height: 720 });
     // The saved Coding link opens Chat in the Project dock, which stays the
-    // only Chat across the resize. Its desktop header has settled once Hide
-    // Chat replaces the phone's Collapse chat.
+    // only Chat across the resize. Hide Chat marks the desktop header.
     const dock = page.getByRole('region', { name: 'Dock', exact: true });
     await expect(
       dock.getByRole('button', { name: 'Hide Chat', exact: true }),
@@ -244,16 +271,21 @@ test.describe('buffered answer delivery (#585)', () => {
     await expect(transcript).not.toContainText('Visible at approval boundary.');
     await emit(page, 'request.opened', {
       requestId: 'approval-1',
-      requestType: 'tool-approval',
+      requestType: 'approval',
+      allowedDecisions: approvalDecisions({ singleCallApproval: true }),
       title: 'Approve tool use',
-      payload: { toolName: 'read_file' },
+      payload: {
+        toolName: 'read_file',
+        toolCallId: 'call-1',
+        toolInput: { path: 'README.md' },
+      },
     });
     await expect(transcript).toContainText('Visible at approval boundary.');
-    const waiting = page.getByRole('button', {
-      name: 'Details — Waiting',
+    const allowOnce = page.getByRole('button', {
+      name: 'Allow once',
       exact: true,
     });
-    await expect(waiting).toBeVisible();
+    await expect(allowOnce).toBeVisible();
 
     await emit(page, 'content.text-delta', {
       itemId: 'answer-1',
@@ -271,7 +303,7 @@ test.describe('buffered answer delivery (#585)', () => {
       requestId: 'approval-1',
       status: 'approved',
     });
-    await expect(waiting).toBeHidden();
+    await expect(allowOnce).toBeHidden();
     await expect(
       transcript.locator('p').filter({ hasText: /^Visible at / }),
     ).toHaveText([
@@ -311,6 +343,7 @@ test.describe('buffered answer delivery (#585)', () => {
     );
     await page.screenshot({
       path: testInfo.outputPath('buffered-answer-delivery.png'),
+      animations: 'disabled',
       fullPage: true,
     });
     await writeFile(

@@ -9,6 +9,7 @@ import { usePendingRouteSurfaceId } from '../../app-shell/useRoutePending';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useShowSurfacePage } from '../../contexts/useShowSurface';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { NavRow } from '../NavRow';
 import { SIDEBAR_ICONS } from './nav-items';
 
@@ -49,6 +50,7 @@ export function ProjectSidebarNav({
   onOpenDockChats,
   dockChats,
 }: ProjectSidebarNavProps) {
+  const text = useUiLabels();
   const regionModel = useRegionModelOptional();
   const showSurfacePage = useShowSurfacePage();
   const activeDestination = APP_DESTINATION_REGISTRY.getDestinationForView(
@@ -62,16 +64,25 @@ export function ProjectSidebarNav({
   const pendingSurfaceId = usePendingRouteSurfaceId();
 
   const renderRow = (destination: DestinationDefinition) => {
-    const label = destination.label();
+    const label = text(destination.label());
     const isChats = destination.id === 'chats';
     const needYou = isChats ? chatsNeedYou : 0;
     // Chats keeps its row without its page: it opens the dock instead, and
     // says so, because every other row here opens a page.
     const opensDock = isChats && !flags.has('chat-workspace');
-    const accessibleLabel =
-      label +
-      (needYou ? `, ${needYou} need${needYou === 1 ? 's' : ''} you` : '') +
-      (opensDock ? `, opens the ${dockChats}` : '');
+    const accessibleLabel = [
+      label,
+      needYou > 0 &&
+        (needYou === 1
+          ? text`${needYou} needs you`
+          : text`${needYou} need you`),
+      opensDock &&
+        (dockChats === 'dock'
+          ? text('opens the dock')
+          : text('opens the list in the dock')),
+    ]
+      .filter(Boolean)
+      .join(', ');
     const warm = opensDock ? undefined : () => warmRoute(destination.route);
     // A row backed by a `regionSurface` is a PLACE, like Home: pressing it
     // opens the surface as the page (`useShowSurfacePage` puts it in `main`

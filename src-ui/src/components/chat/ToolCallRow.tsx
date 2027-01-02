@@ -234,8 +234,20 @@ export function ToolCallRow({
         server,
         sessionTitle,
         title: toolTitle,
+        result,
+        refusal,
       }),
-    [kind, toolName, args, phase, server, sessionTitle, toolTitle],
+    [
+      kind,
+      toolName,
+      args,
+      phase,
+      server,
+      sessionTitle,
+      toolTitle,
+      result,
+      refusal,
+    ],
   );
   const describedCommand = describedCommandParts(kind, args, label);
   // The server tag needs a name that cannot be a path: Claude's `mcp__`

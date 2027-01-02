@@ -8,7 +8,6 @@ import type { GitHubWorkItemObserver } from '../../services/work-item-providers/
 
 export interface GitHubIssueImport {
   firstPrompt?: (sessionId: string) => string | undefined;
-  enabled: () => boolean;
   operator: (request: Request) => boolean;
   repository: (
     projectId: string,
@@ -23,7 +22,7 @@ export function shapingIssueRef(
   request: Request,
   sessionId: string,
 ) {
-  if (!source?.enabled() || !source.operator(request)) return;
+  if (!source?.operator(request)) return;
   const prompt = source.firstPrompt?.(sessionId);
   const url = prompt?.match(
     /^Help me turn (\S+) into a Station backlog Task\.(?:\r?\n|$)/,
@@ -45,20 +44,15 @@ export async function readProjectIssues(
       { success: false, error: 'Only the Station operator can import issues.' },
       403,
     );
-  const disabled = () =>
-    c.json(
+  // Hosted Stations have no host GitHub login to read with.
+  if (!source)
+    return c.json(
       {
         success: false,
-        code: 'feature_preview_disabled',
-        previewId: 'github-issue-import',
-        settingsPath:
-          '/settings?view=feature-previews&highlight=feature-previews',
-        error:
-          'Enable GitHub issue import in Settings → Advanced → Feature previews.',
+        error: 'GitHub issue import is not available on this Station.',
       },
       404,
     );
-  if (!source?.enabled()) return disabled();
   if (!source.operator(c.req.raw)) return denied();
   if (query.length > 160 || !Number.isInteger(page) || page < 1 || page > 50)
     return c.json(
@@ -95,7 +89,6 @@ export async function readProjectIssues(
       },
       422,
     );
-  if (!source.enabled()) return disabled();
   if (!source.operator(c.req.raw)) return denied();
   const signal = c.req.raw.signal;
   try {
@@ -106,11 +99,9 @@ export async function readProjectIssues(
         page,
         signal,
       );
-      if (!source.enabled()) return disabled();
       return source.operator(c.req.raw) ? result : denied();
     }
     const read = await source.reader.observeWorkItem(ref, { signal });
-    if (!source.enabled()) return disabled();
     if (!source.operator(c.req.raw)) return denied();
     if (read.status !== 'observed')
       return c.json(

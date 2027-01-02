@@ -56,6 +56,7 @@ export interface ProjectSidebarView {
    * menu with nothing in it.
    */
   dockSurfaceId?: string | null;
+  onDockOpen?: () => void;
 }
 
 /** Project views share one tab stop; Up/Down move within the vertical list. */
@@ -300,6 +301,7 @@ export function ProjectSidebarViewRows({
           componentProps={{
             label: `${menuChip.name} actions`,
             surfaceId: menuChip.dockSurfaceId,
+            onDockOpen: menuChip.onDockOpen,
             onClose: closeMenu,
           }}
           pending={null}

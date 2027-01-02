@@ -3,7 +3,6 @@ import type { NavigationView } from '../types';
 import {
   STATION_FLEET_LABEL,
   STATION_FLEET_PATH,
-  STATION_FLEET_PREVIEW,
 } from '../views/station/station-sections';
 
 type ManagementDestinationId =
@@ -50,11 +49,18 @@ export type DestinationIconId =
  *
  * The `device:` prefix is what keeps those two sources from sharing a flat
  * namespace: server preview ids are bare slugs registered in-process
- * (`fleet-consumer-probes`), so an operator enabling a preview cannot
+ * (`chat-workspace`), so an operator enabling a preview cannot
  * accidentally satisfy a device-scoped gate, whatever a future preview is
  * called. Pinned in `useSurfaceVisibilityFlags`'s tests.
  */
 export const DEVELOPER_TOOLS_FLAG = 'device:developer-tools';
+
+/**
+ * Gates Fleet's palette entry: present once a second Station exists
+ * (`useFleetVisible`). The command palette adds it to the flags it passes;
+ * the route itself stays reachable.
+ */
+export const SECOND_STATION_FLAG = 'device:second-station';
 
 interface DestinationBadgeContext {
   attentionCount: number;
@@ -536,8 +542,8 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
     route: STATION_FLEET_PATH,
     label: () => STATION_FLEET_LABEL,
     keywords: ['fleet', 'station', 'execution hosts'],
-    previewFlag: STATION_FLEET_PREVIEW,
     hiddenFromNav: true,
+    previewFlag: SECOND_STATION_FLAG,
     palette: { order: 57 },
     view: { type: 'station', section: 'fleet' },
   },

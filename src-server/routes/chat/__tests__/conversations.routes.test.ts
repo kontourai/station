@@ -156,8 +156,8 @@ function prepareForkAdapter(adapter: InstanceType<typeof FileMemoryAdapter>) {
   });
 }
 
-/** `mayStartInProject`, the last of `createConversationRoutes`' parameters. */
-const MAY_START_IN_PROJECT = 31;
+/** The options argument of `createConversationRoutes`. */
+const ROUTE_OPTIONS = 25;
 function createForkConversationRoutes(
   ...args: Parameters<typeof createConversationRoutes>
 ) {
@@ -2117,7 +2117,15 @@ describe('Conversation Routes', () => {
         expect(adapter.deleteConversation).toHaveBeenCalledWith('c1');
         if (index === 'is in use') throw new Error('in use');
       });
-      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      const args: Parameters<typeof createConversationRoutes> = [
+        new Map([
+          [
+            'default',
+            adapter as unknown as InstanceType<typeof FileMemoryAdapter>,
+          ],
+        ]),
+        mockLogger,
+      ];
       args[9] = () => 'delete-user';
       const summaryStays = index === 'goes though the summary stays';
       args[17] = {
@@ -2127,10 +2135,8 @@ describe('Conversation Routes', () => {
           if (summaryStays) throw new Error('disk full');
         }),
       };
-      args[30] = forgetInKnowledge;
-      const app = createConversationRoutes(
-        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
-      );
+      args[ROUTE_OPTIONS] = { forgetInKnowledge };
+      const app = createConversationRoutes(...args);
       const response = await app.request('/station/conversations/c1', {
         method: 'DELETE',
       });
@@ -2157,13 +2163,19 @@ describe('Conversation Routes', () => {
       if (fails)
         adapter.deleteConversation.mockRejectedValue(new Error('disk full'));
       const forgetInKnowledge = vi.fn(async () => {});
-      const args = [new Map([['default', adapter]]), mockLogger] as unknown[];
+      const args: Parameters<typeof createConversationRoutes> = [
+        new Map([
+          [
+            'default',
+            adapter as unknown as InstanceType<typeof FileMemoryAdapter>,
+          ],
+        ]),
+        mockLogger,
+      ];
       args[9] = () => 'index-user';
       args[17] = { read: vi.fn(), write: vi.fn(), dismiss: vi.fn() };
-      args[30] = forgetInKnowledge;
-      const app = createConversationRoutes(
-        ...(Array.from(args) as Parameters<typeof createConversationRoutes>),
-      );
+      args[ROUTE_OPTIONS] = { forgetInKnowledge };
+      const app = createConversationRoutes(...args);
       const response = await (['clear-history', 'add-system-message'].includes(
         what,
       )
@@ -3947,7 +3959,7 @@ describe('Global Conversation Routes', () => {
       },
     ] as never[];
     const inventoryWith = (
-      owners: Parameters<typeof createGlobalConversationRoutes>[15],
+      owners: Parameters<typeof createGlobalConversationRoutes>[14],
     ) =>
       createGlobalConversationRoutes(
         new Map(),
@@ -3962,7 +3974,6 @@ describe('Global Conversation Routes', () => {
             .mockResolvedValue({ items, hasMore: false }),
         },
         () => 'bound-user',
-        undefined,
         undefined,
         undefined,
         undefined,
@@ -5637,13 +5648,15 @@ describe('Conversation export route (station#1999 S2)', () => {
         },
       ];
       if (role !== undefined)
-        args[MAY_START_IN_PROJECT] = ((
-          principalId: string,
-          projectSlug: string,
-        ) => {
-          expect([principalId, projectSlug]).toEqual(['user', 'owned-project']);
-          return role;
-        }) as never;
+        args[ROUTE_OPTIONS] = {
+          mayStartInProject(principalId, projectSlug) {
+            expect([principalId, projectSlug]).toEqual([
+              'user',
+              'owned-project',
+            ]);
+            return role;
+          },
+        };
       const app = createForkConversationRoutes(...args);
       const response = await app.request('/codex/conversations/c1/fork', {
         method: 'POST',
@@ -5908,11 +5921,7 @@ describe('a chat an automation rule started (#5869)', () => {
       undefined,
       undefined,
       () => true,
-      { select: ({ enabled }: { enabled: () => boolean }) => enabled() } as any,
-      undefined,
-      // No checkpoint preview; the held chat reader is last.
-      undefined,
-      hold,
+      { automationChatHold: hold },
     );
     return { app, eventStore, createTargetConversation, source };
   }

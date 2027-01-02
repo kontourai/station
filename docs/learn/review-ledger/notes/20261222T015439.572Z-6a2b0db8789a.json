@@ -1,0 +1,11 @@
+{
+  "revision": "cc220d3c3102747f3a7936575368d9571a68eafb",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the Settings link and the Coordinator in #general section on saving proposed work. Changing the desktop trust link leaves the personal coordinator and the separate shared Task handoff unchanged.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Feature previews heading and entries for Codex tool families, tool folding and isolated repairs. The corrected decision link concerns the desktop host only and changes no preview permissions.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Compared the Settings section with the desktop preview descriptions and the L9 decision. Settings still describes the app-only build and the per-device preview separately from Station-wide features. The GitHub link now leads outside the public site to the decision.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

@@ -34,6 +34,10 @@ import {
   MEDIA_UPLOAD_POLICIES,
   mediaUploadPolicy,
 } from '@kontourai/station-contracts/walkthrough';
+import {
+  HOST_DEVICE_PROOF_HEADER,
+  HOST_DEVICE_PROOF_MAX_BODY_BYTES,
+} from '@kontourai/station-shared/host-device-proof';
 import { UploadBodyLimitError } from '@kontourai/station-shared/http-upload';
 import { KNOWLEDGE_ROOT_IDENTITY_HEADER } from '@kontourai/station-shared/knowledge-root-identity';
 import {
@@ -78,6 +82,8 @@ import {
 } from '../../security/peer-principal-compat.js';
 import {
   isHostEnrolledMintKind,
+  markHostDeviceProven,
+  pinnedHostScopePin,
   transferPinnedHostRequest,
 } from '../../security/pinned-host-scope.js';
 import {
@@ -414,6 +420,16 @@ export function configureRuntimeHttp({
     if (err instanceof PrincipalUnresolvedError) {
       return c.json({ success: false, error: { code: 'forbidden' } }, 403);
     }
+    // Hono 5 wraps foreign throws and copies a thrown string into the error
+    // message. Keep that text out of auth classification and durable logs.
+    const cause = Object.getOwnPropertyDescriptor(err, 'cause');
+    if (
+      cause &&
+      'value' in cause &&
+      !(cause.value instanceof Error) &&
+      err.message === (typeof cause.value === 'string' ? cause.value : '')
+    )
+      return unexpectedRuntimeErrorResponse(c, logger, cause.value);
     const authMessage = allowlistedAuthClientMessage(err);
     if (authMessage) {
       return c.json({ success: false, error: authMessage }, 401);
@@ -421,9 +437,7 @@ export function configureRuntimeHttp({
     return unexpectedRuntimeErrorResponse(c, logger, err);
   });
 
-  // Register before every other runtime middleware and all later route mounts.
-  // Hono's `onError` only accepts `Error`, but JavaScript permits throwing any
-  // value. This is the outermost containment boundary for those foreign throws.
+  // Last resort if a downstream error handler itself throws.
   app.use('*', async (c, next) => {
     try {
       await next();
@@ -1783,12 +1797,41 @@ function configureRuntimeSecurity(
       });
       return c.json({ error: { code: 'origin_required' } }, 403);
     }
+    // #6019: a device proof is checked before the credential is admitted,
+    // because whether it holds decides what that credential may do here. A
+    // proof that does not hold refuses the request outright; its nonce is
+    // spent either way.
+    const proofHeader = c.req.header(HOST_DEVICE_PROOF_HEADER);
+    let deviceProven = false;
+    if (proofHeader !== undefined) {
+      const body =
+        bearerCredential !== undefined && pinnedHostScopePin() !== undefined
+          ? await readBoundedRequestBodyBytes(
+              c.req.raw.clone(),
+              HOST_DEVICE_PROOF_MAX_BODY_BYTES,
+            )
+          : undefined;
+      const url = new URL(c.req.url);
+      deviceProven =
+        body !== undefined &&
+        (body.status === 'ok' || body.status === 'no-body') &&
+        security.verifyHostDeviceProof?.(bearerCredential!, {
+          header: proofHeader,
+          method: c.req.method,
+          target: `${url.pathname}${url.search}`,
+          body: body.status === 'ok' ? body.bytes : new Uint8Array(),
+        }) === true;
+      if (!deviceProven) {
+        return c.json({ error: { code: 'device_proof_invalid' } }, 401);
+      }
+    }
     const valid =
       credential !== undefined &&
       (await security.verifyCredential(credential, {
         method: c.req.method,
         path: c.req.path,
         tenant: getTenantRequestContext(c.req.raw),
+        ...(deviceProven ? { deviceProven: true } : {}),
         activity: (() => {
           const runtimeRequest = {
             environment: c.env,
@@ -1846,6 +1889,7 @@ function configureRuntimeSecurity(
             ? { standing: 'narrowed' as const }
             : {}),
       });
+      if (deviceProven) markHostDeviceProven(c.req.raw, credential!);
       bindRuntimeLocalOperator(c.req.raw);
       if (authority !== undefined) {
         (c as unknown as { set: (key: string, value: unknown) => void }).set(

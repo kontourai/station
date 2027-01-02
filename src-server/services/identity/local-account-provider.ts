@@ -23,6 +23,7 @@ import {
   raceWithSignal,
 } from '../../utils/bounded-async.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import { settingDisabledRefusal } from '../feature-previews/retired-preview-choices.js';
 import { localAccountSignOutOrigin } from './account-signout-origins.js';
 import { LocalAccountAdministration } from './local-account-administration.js';
 import {
@@ -32,7 +33,6 @@ import {
 import {
   createMemberPasskeys,
   MEMBER_PASSKEY_ENDPOINTS,
-  MEMBER_PASSKEYS_PREVIEW_ID,
 } from './local-account-passkeys.js';
 
 export interface LocalAccountEmail {
@@ -759,7 +759,7 @@ export async function createLocalAccountProvider(
       }
       return resolveSession(current);
     }
-    /** Member passkeys, refused while their Feature Preview is off. */
+    /** Member passkeys, refused while the `memberPasskeys` setting is off. */
     async function handleMemberPasskey(
       passkeys: NonNullable<typeof memberPasskeys>,
       path: string,
@@ -767,15 +767,9 @@ export async function createLocalAccountProvider(
     ): Promise<Response> {
       if (!features.memberPasskeys?.())
         return Response.json(
-          {
-            success: false,
-            error:
-              'Enable Member passkeys in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: MEMBER_PASSKEYS_PREVIEW_ID,
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
-          },
+          settingDisabledRefusal('memberPasskeys', 'Member passkeys', {
+            section: 'Advanced → Host options',
+          }),
           { status: 404 },
         );
       return passkeys.handle(path, request, {
@@ -1138,6 +1132,12 @@ export async function createLocalAccountProvider(
           (provider) => path === `/oidc/${provider.id}/begin`,
         );
         if (external) {
+          // The callback and its browser state belong to the sign-in origin.
+          if (request.headers.get('Origin') !== host.publicOrigin)
+            return Response.json(
+              { error: { code: 'origin_forbidden' } },
+              { status: 403 },
+            );
           if (!availableOidc.has(external.id))
             return Response.json(
               { error: { code: 'oidc_provider_unavailable' } },
@@ -1159,6 +1159,12 @@ export async function createLocalAccountProvider(
           const headers = new Headers(request.headers);
           headers.delete('Content-Length');
           headers.set('Content-Type', 'application/json');
+          // The tab keeps the destination. Only a correlation ID comes back
+          // through the provider library's Station-owned return address.
+          const signInReturn = invitation ? undefined : randomUUID();
+          const account = new URL('/account', host.publicOrigin);
+          if (signInReturn)
+            account.searchParams.set('signInReturn', signInReturn);
           const response = await auth.handler(
             new Request(`${host.publicOrigin}${host.basePath}/sign-in/social`, {
               method: 'POST',
@@ -1166,8 +1172,8 @@ export async function createLocalAccountProvider(
               signal: request.signal,
               body: JSON.stringify({
                 provider: external.id,
-                callbackURL: `${host.publicOrigin}/account`,
-                errorCallbackURL: `${host.publicOrigin}/account`,
+                callbackURL: account.href,
+                errorCallbackURL: account.href,
                 requestSignUp: !!invitation,
                 disableRedirect: true,
               }),
@@ -1200,7 +1206,7 @@ export async function createLocalAccountProvider(
           const outgoing = new Headers(response.headers);
           outgoing.delete('Content-Length');
           return new Response(
-            JSON.stringify({ data: { url: parsed.data.url } }),
+            JSON.stringify({ data: { url: parsed.data.url, signInReturn } }),
             { status: 200, headers: outgoing },
           );
         }

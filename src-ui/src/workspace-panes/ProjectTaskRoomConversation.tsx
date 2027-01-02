@@ -54,7 +54,6 @@ import { LiveStatusGlyph } from '../components/status/LiveStatusGlyph';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { openChatsStore } from '../contexts/open-chats-store';
 import { useOnline } from '../hooks/useOnline';
-import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { whenSendingAllowed } from '../lib/accessDoubt';
@@ -249,8 +248,6 @@ export function ProjectTaskRoomConversation({
   };
 }) {
   const scope = useHostRequestAuthorityScope();
-  const collaborationEnabled =
-    useSurfaceVisibilityFlags().has('task-collaboration');
   const shared = useProjectTaskRoomContext(taskId);
   const { capabilities, history, readable, connecting, unavailable, refresh } =
     useTaskRoomHistory(taskId, scope);
@@ -583,12 +580,7 @@ export function ProjectTaskRoomConversation({
   // Task actor IDs identify participants, not catalog entries. The request
   // binds the published session to the chosen profile, even on another engine.
   const profiles = new Map<string, string>();
-  if (
-    collaborationEnabled &&
-    readable &&
-    !requests.isError &&
-    shared?.stream !== 'terminal'
-  )
+  if (readable && !requests.isError && shared?.stream !== 'terminal')
     for (const request of requests.data?.records ?? [])
       if (request.state === 'dispatched')
         profiles.set(request.sessionId, request.agentId);
@@ -681,10 +673,7 @@ export function ProjectTaskRoomConversation({
           </>
         ),
       };
-    const authorLabel =
-      record.actor.standing === 'member' && !collaborationEnabled
-        ? 'Teammate'
-        : record.actor.label;
+    const authorLabel = record.actor.label;
     const execution = record.execution;
     const agentId = execution && profiles.get(execution.sessionId);
     const replies = execution

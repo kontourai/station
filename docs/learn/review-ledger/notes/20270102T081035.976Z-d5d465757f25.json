@@ -1,0 +1,13 @@
+{
+  "revision": "de26479e2e81e94d080c75a7febe6001caecc90c",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"The shared request status points to Devices with access only after a successful refresh. Operator-only review and the passkey handoff still use the same decisions.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The existing request status now covers the end of a code review too. The instructions for approving on the passkey page and returning to the requesting phone still apply.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the status against the request list response. Only a successful list can end the visible review. An absent request gives no proof of approval or completion and no endpoint changed.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Both focused and code-based reviews use the existing status above other requests. The host still sends the phone to complete pairing and does not infer successful connection from the list.","inputs":["docs/reference/connect.md","packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

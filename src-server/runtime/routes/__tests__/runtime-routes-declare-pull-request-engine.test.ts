@@ -481,6 +481,12 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       level: 'error',
     });
     const featurePreviews = new FeaturePreviewRegistry(homeDir, logger);
+    /** The stored app config the runtime reads synchronously. */
+    const appSettings: {
+      pullRequestAgentFeedback?: boolean;
+      githubAutomationObservations?: boolean;
+      githubAutomationTasks?: boolean;
+    } = {};
     if (options.search) orchestration.initialize();
     const runtimeSearch = options.search
       ? createRuntimeSearch({
@@ -510,6 +516,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => appSettings,
       },
       logger,
       activeAgents: new Map(),
@@ -702,6 +709,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       mintOwner,
       asCredential,
       featurePreviews,
+      appSettings,
       tool,
       asVisitor,
       setSessionCwd,
@@ -728,7 +736,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
   test('another person’s chat cannot wait for GitHub, which Station reads with its owner’s sign-in', async () => {
     const e = await setup({ owner: 'human:deployment:mira' });
-    await e.featurePreviews.setEnabled('github-automation-actions', true);
+    e.appSettings.githubAutomationTasks = true;
     for (const [name, args] of [
       ['watch_workflow_run', { repository: 'someone/private' }],
       [
@@ -748,8 +756,8 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     const args = { repository: repo, runId: '9103', oneShot: true };
     const disabled = await e.tool('watch_workflow_run', args);
     expect(disabled.isError, disabled.text).toBe(true);
-    await e.featurePreviews.setEnabled('github-automation-observations', true);
-    await e.featurePreviews.setEnabled('github-automation-actions', true);
+    e.appSettings.githubAutomationObservations = true;
+    e.appSettings.githubAutomationTasks = true;
     const store = new AutomationStore(e.homeDir);
     const { source, secret } = await store.createSource({
       kind: 'github-webhook',
@@ -837,7 +845,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
       state: 'restricted',
       results: [],
     });
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     const response = await search();
     expect(response.status).toBe(200);
     expect(response.json.data).toMatchObject({
@@ -861,7 +869,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
   test('Search batches stored titles, ignores stale ones and does not schedule forge refreshes', async () => {
     const e = await setup({ search: true, agent: 'codex' });
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     const links = new ConversationPullRequestLinkStore(e.homeDir);
     const store = new PullRequestFeedbackStore(
       pullRequestFeedbackStorePath(e.homeDir),
@@ -1062,7 +1070,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     const path = '/api/analytics/landing-tax?days=7';
     const owner = e.mintOwner();
     expect((await e.asCredential(owner, 'GET', path)).status).toBe(404);
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     const opened = Date.now() - 60_000;
     const observedAt = new Date().toISOString();
     const store = new PullRequestFeedbackStore(
@@ -1127,7 +1135,7 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     expect(JSON.stringify(response.json)).not.toContain('Private title');
     expect((await e.asOperator('GET', path)).status).toBe(403);
     expect((await e.asReader('GET', path)).status).toBe(403);
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', false);
+    e.appSettings.pullRequestAgentFeedback = false;
     expect((await e.asCredential(owner, 'GET', path)).status).toBe(404);
   });
 
@@ -1402,20 +1410,15 @@ describe('an external engine declares a pull request: the Task shows it, a merge
 
   /**
    * An idle chat of the operator's with two linked pull requests, both
-   * claimed for agent feedback so the poller reads them, and the previews
-   * as given. Nothing here asks a forge for anything but the poller's tick.
+   * claimed for agent feedback so the poller reads them, and the
+   * `pullRequestAgentFeedback` setting and Open and Settled inbox on. Nothing here asks a forge for anything but the poller's tick.
    */
-  async function linkedChat(
-    options: { settlePreview?: boolean; idle?: boolean; owner?: string } = {},
-  ) {
+  async function linkedChat(options: { idle?: boolean; owner?: string } = {}) {
     const e = await setup({
       agent: 'codex',
       ...(options.owner ? { owner: options.owner } : {}),
     });
-    await e.featurePreviews.setEnabled('conversation-resolution', true);
-    await e.featurePreviews.setEnabled('pull-request-agent-feedback', true);
-    if (options.settlePreview !== false)
-      await e.featurePreviews.setEnabled('settle-when-done', true);
+    e.appSettings.pullRequestAgentFeedback = true;
     e.states['kontourai/station#7'] = 'OPEN';
     e.states['kontourai/station#8'] = 'OPEN';
     // Linked by the person, as the link route's own store writes it.
@@ -1499,7 +1502,6 @@ describe('an external engine declares a pull request: the Task shows it, a merge
   });
 
   test.each([
-    ['the settle preview off', { settlePreview: false }],
     ['a turn still running', { idle: false }],
     [
       'the chat recorded to another person',
@@ -1516,26 +1518,18 @@ describe('an external engine declares a pull request: the Task shows it, a merge
     expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
       false,
     );
-    // Turned on afterwards, those merges are not seen a second time.
-    await e.featurePreviews.setEnabled('settle-when-done', true);
-    await e.tick(2);
-    expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
-      false,
-    );
   });
 
-  test('with Open and Settled inbox off nothing settles and the read is refused as before', async () => {
+  test('with the agent feedback setting turned off, the same merges settle nothing', async () => {
     const e = await linkedChat();
     await e.tick(2);
-    await e.featurePreviews.setEnabled('conversation-resolution', false);
+    e.appSettings.pullRequestAgentFeedback = false;
     e.states['kontourai/station#7'] = 'MERGED';
     e.states['kontourai/station#8'] = 'MERGED';
-    await e.tick(2);
+    // Off: the poller reads nothing, so it sees no merge.
+    await e.tick(0);
     expect(existsSync(join(e.homeDir, 'conversation-work-state.json'))).toBe(
       false,
     );
-    const read = await e.asOperator('GET', '/api/conversations/work-state');
-    expect(read.status).toBe(404);
-    expect(read.json.code).toBe('feature_preview_disabled');
   });
 });

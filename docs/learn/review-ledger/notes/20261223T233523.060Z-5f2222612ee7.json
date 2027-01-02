@@ -1,0 +1,17 @@
+{
+  "revision": "9b054dcf7b1d1a1f663c28e3063bec29b93b33e8",
+
+  "notes": [
+    {"path":"docs/decisions/device-agent-control.md","note":"Read the input lease paragraph naming device_record_to_task. The cited device-agent-capture test regained its walkthroughPreview stub for the restored Walkthroughs gate; the lease rules the page states are unchanged.","inputs":["docs/decisions/device-agent-control.md","src-server/routes/__tests__/device-agent-capture.test.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"Read the structured-output row citing invoke-global.ts and the strands call-site list citing invoke.ts line 193. Restoring the Visual assistance gate leaves the strands check at line 193 of invoke.ts and the format-pass behavior of invoke-global.ts unchanged.","inputs":["docs/design/ai-sdk-engine.md","src-server/routes/agents/invoke-global.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Read the tool approval bullet citing invoke.ts: POST /tool-approval/:approvalId with { approved } is unchanged by restoring the visual-assistance preview gate on visual questions.","inputs":["docs/design/shell-plugins-distributions.md","src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Read the Task review row: its seeded Task clip coverage still holds; the cited task-review spec enables the Walkthroughs preview again before reading clips, matching the restored gate.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/task-review.spec.ts"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Read the qualification scope sentence requiring walkthrough player and Timeline images. The cited task-review spec now turns Walkthroughs on before the capture step, so the requirement stays accurate.","inputs":["docs/strategy/daily-driver-qualification.md","tests/task-review.spec.ts"]},
+
+    {"path":"examples/README.md","note":"Read the Freefall guidance row; it describes the example, not Station's Visual assistance preview, whose restored wording lives in examples/freefall/README.md.","inputs":["examples/README.md","examples/freefall/README.md"]}
+  ]
+}

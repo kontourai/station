@@ -1,0 +1,49 @@
+{
+  "revision": "73515dcf4ec6aed3f5525dbd826f052a782b06c6",
+
+  "notes": [
+    {"path":"README.md","note":"The phone entry is still Connect a device. The new number step follows that code. A read-only guest can copy an existing draft while the Task remains readable, and sending still needs participation and a writable room.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/modules/identity-and-access.md","note":"The device disclosure reads saved or effective permissions. It leaves device administration, person binding and the separate pairing completion owner intact.","inputs":["docs/architecture/modules/identity-and-access.md","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked GuestTaskReply against the typing and presence description. The read-only draft has no send or typing callback. Only the editable composer signals activity.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/account/GuestTaskReply.tsx"]},
+
+    {"path":"docs/decisions/removable-station-defaults.md","note":"The SDK reference adds an optional People read scope. This leaves the decision on distribution defaults, owner projections and the shared reader’s Task boundary unchanged.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"The Connections edit covers phone pairing and device permissions. It leaves the registry source and untrusted content policy described here unchanged.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The code step now follows its own offer. Operator-only decisions still disable approval, and a passkey challenge keeps its separate consent page and action-specific review.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the browser handoff against OpenStationForm and the direct pairing panel. The target origin opens in a new tab for device-only requests. The app and peer path retain their existing choices. Reviewed code matching, passkey prompts, effective permissions, suspended grants and the count of active devices.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Documented the read-only draft after a room loses reply permission. The Task must remain readable, the account and publication stay scoped, and a fresh room check still decides whether a reply can be sent.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Overview now counts usable device records. The tray still owns its connected-client count and opens the same Devices with access destination.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/station/StationOverview.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The SDK now accepts an optional request scope for People. Browser handoff and read-only drafts keep account authentication and Project participation separate. The public integration routes are unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The visible count filters the current inventory. Pairing, device management, approval rights and peer access still use independent grants and server checks.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-ui/src/views/station/useStationData.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The pair screen keeps number entry on the passkey page when required. A pending action still waits for confirmation. The read-only permissions panel and group explanation add no authority.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx","src-ui/src/views/settings/PeopleSection.tsx","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Changing account or connection resets the pairing panel. Push enrollment, Device audience checks and notification delivery remain separate.","inputs":["docs/guides/web-push-notifications.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Group limits and saved grants remain distinct in device management. Losing reply permission retains the local text only in a readable Task, and the draft does not grant conversation access.","inputs":["docs/plans/multiplayer-access-control.md","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/station/StationDevices.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The pairing UI selects by offer ID, source, kind and pending or confirmed status. The existing request, confirmation, phone completion and owner decision routes retain their payloads and permission checks.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked that the browser uses the existing own-address rule before switching. The QR bitmap scales without changing the payload or error correction. The selected offer and request list affect the display, with no change to the SDK’s pairing or completion contract.","inputs":["docs/reference/connect.md","packages/connect/src/react/ConnectionManagerModalContent.tsx","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional request scope binds the People URL, authenticated fetch and cache key to the selected Station and authority. Scoped reads disable previous data. Unscoped callers keep their existing key and the write path still distinguishes pending review.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/stationPeople.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"This dated focus review keeps its original evidence. Resetting pairing on an authority change leaves the sidebar entry and manager layout outside that panel unchanged.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"The recorded manager and row editor views refer to a fixed revision. The new pairing panel key changes the lifetime of an offer and makes no new claim about those captures.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The guide still routes guests to shared Tasks and phone users to Connect a device. Copying a draft while read-only creates no new route or reply permission.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"packages/connect/README.md","note":"The connection manager resets its pairing view when the active connection or credential changes. Its package exports, stored profile format and recovery entry points stay the same.","inputs":["packages/connect/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The canonical SDK reference covers the new optional People read scope. The existing public exports and package map are unchanged, and device management exercises the scoped caller.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

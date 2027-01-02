@@ -1,8 +1,8 @@
 # Settings deep links
 
 On phones, the **Settings section** picker lists topics; computers show the
-same topics in a navigation rail. Both stay within Settings. General is the
-default. The **Settings overview** Feature Preview opens Overview first.
+same topics in a navigation rail. Both stay within Settings. Overview is the
+default, and an unknown `view` opens it too.
 Customize opens management destinations from its labelled row above
 Settings at the bottom of the sidebar, which is an icon on the collapsed rail
 and sits at the bottom of the phone drawer. Route changes still use the
@@ -96,6 +96,8 @@ Moves so far:
 
 - Chat font size, answer delivery and dock behavior are in `chat`. Open a diff
   to change **Split view** and **Wrap lines**. Neither has a Settings deep link.
+- `/settings?view=appearance&highlight=experimental-language` focuses
+  **Language**. This device setting is available with Developer tools off.
 - Color themes: the theme and accent controls moved to the Appearance page
   (`/appearance`, opened from the command palette and these rows). The `theme` and `accent-color` rows
   stay in `appearance` with their ids, as links to that page (Theme also keeps
@@ -116,7 +118,7 @@ Advanced → Developer tools reveals independent, default-off device opt-ins:
 `experimental-linked-pull-requests`.
 `surface-trust` is visible only with the Trust preview enabled, and the
 Devices page's `station-routes` section with either the Station routes device
-preview or the Station-wide Dynamic HTTPS routes preview. Search and the
+preview or the Station-wide Dynamic HTTPS routes setting. Search and the
 command palette omit hidden preview settings. A deep link to an opted-out
 control announces that the tool is off rather than waiting for a missing row.
 The registry remains a build-wide inventory; its presence does not mean a row
@@ -208,16 +210,17 @@ Station for everybody using it.
 
 ## Answer delivery
 
-The device-scoped **Answer delivery** control offers three display modes. “Show
-text as it arrives” applies each canonical text delta immediately. “Reveal text
-at a steady pace” smooths paint cadence. “Show text at action boundaries” holds
-text and reasoning only in this device's chat projection, then reveals it before
-the next tool event, approval request or resolution, terminal event, or error.
-Once its lazy-loaded buffer is ready, it spills before accepting a delta
-that would take one thread past 24,000 JavaScript string units (UTF-16 code
-units), or after 4,096 held events. A larger single delta passes through.
+**Answer delivery** controls how this device displays live answers. Your choice
+follows your account on this Station. “Show text as it arrives” displays each
+piece of text immediately. “Reveal text at a steady pace” smooths the pace of
+updates. “Show text at action boundaries” holds text and reasoning in the
+active chat and its session transcript until the next non-text event, such as
+a tool call, approval request, resolution, end of turn, or error.
+
+Buffering starts with the first live delta after you select this mode. The
+device reveals held text before another delta would take a thread past 24,000
+UTF-16 code units or 4,096 events. A larger single delta passes through.
 The buffer also caps held threads at 64 and total text at 96,000 string units.
-Events arriving while that module loads pass through immediately.
 
 Leaving buffered mode flushes held text. A transient stream interruption
 schedules a flush; a terminal authority interruption drops the held projection.

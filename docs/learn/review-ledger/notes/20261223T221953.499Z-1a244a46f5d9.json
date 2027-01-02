@@ -1,0 +1,7 @@
+{
+  "revision": "ca3ee755a39871ff1259db6699bc5744b9c1cf66",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The four Open Factory previews stay previews. Restored main's prose: the Factory section and Factory runs appear with their previews on, turning Factory runs off stops new checks, grants, launches, answers and resumes while existing runs stay readable, and Open Factory benchmarks and benchmark runs are turned on in Feature previews. Restored the four Feature previews rows from main. Checked each against its lifecycle record, the restored binds in runtime-routes.ts and the feature_preview_disabled refusals in the Open Factory and benchmark routes.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx","src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx","config/feature-previews/open-factory-inspection.json","config/feature-previews/open-factory-runs.json","config/feature-previews/open-factory-benchmarks.json","config/feature-previews/open-factory-benchmark-runs.json"]}
+  ]
+}

@@ -1,6 +1,5 @@
 import { agentHoldMessage } from '@kontourai/station-contracts/agent-stewardship';
 import type { ApiRequestScope } from '@kontourai/station-sdk';
-import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { Button } from '../Button';
 import { PageSection } from '../PageSection';
 import { StatusChip } from '../StatusChip';
@@ -11,8 +10,7 @@ import './RoomAgentProfile.css';
 
 /**
  * The Project's own Agents, who maintains each, and any that need an answer.
- * Hidden while there is nothing to say. With the preview off it still shows an
- * Agent someone already maintains or suspended, so a hold can be lifted.
+ * An empty roster stays hidden unless the person asked to see it.
  */
 export default function ProjectAgentRoster({
   scope,
@@ -24,16 +22,13 @@ export default function ProjectAgentRoster({
   /** The person asked to see it, so an empty answer is shown too. */
   requested?: boolean;
 }) {
-  const preview = useSurfaceVisibilityFlags().has('task-collaboration');
-  const enabled = preview || requested;
   const { supported, unread, pending, query, refresh } = useAgentStewardship(
     scope,
     projectSlug,
   );
   const failed = unread || query.isError;
-  const rows = query.data?.filter(
-    ({ stewardship }) => enabled || stewardship.revision > 0,
-  );
+  // Task collaboration graduated: every visible Agent is listed.
+  const rows = query.data;
   if (requested && supported === false)
     return <p role="status">Update this Station to see its Project agents.</p>;
   if (requested && pending)
@@ -45,7 +40,7 @@ export default function ProjectAgentRoster({
         label="There are no visible agents in this Project."
       />
     );
-  if (supported === false || (failed ? !enabled : !rows?.length)) return null;
+  if (supported === false || (!failed && !rows?.length)) return null;
   return (
     <PageSection title="Project agents">
       {failed ? (

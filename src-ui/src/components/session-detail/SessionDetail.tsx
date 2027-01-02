@@ -2,7 +2,6 @@ import {
   type AdoptedSessionResult,
   type OrchestrationSessionSummary,
   OrchestrationSessionsContext,
-  useFeaturePreviewsQuery,
 } from '@kontourai/station-sdk';
 import {
   type ApiRequestScope,
@@ -506,11 +505,6 @@ function WorkspaceCollisionNotice({
   scope: ApiRequestScope;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const previews = useFeaturePreviewsQuery(apiBase, undefined, scope);
-  const enabled =
-    previews.data?.some(
-      (preview) => preview.id === 'parallel-worktree' && preview.enabled,
-    ) === true;
   const collisions = useQuery({
     queryKey: [
       'session-workspace-file-collisions',
@@ -518,7 +512,6 @@ function WorkspaceCollisionNotice({
       scope.authorityKey,
       threadId,
     ],
-    enabled,
     queryFn: ({ signal }) =>
       readSessionWorkspaceCollisions(apiBase, threadId, {
         requestScope: scope,
@@ -526,7 +519,6 @@ function WorkspaceCollisionNotice({
         redirect: 'error',
       }),
   });
-  if (!enabled) return null;
   if (collisions.isError)
     return (
       <ErrorState

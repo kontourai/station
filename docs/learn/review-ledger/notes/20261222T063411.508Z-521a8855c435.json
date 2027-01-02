@@ -1,0 +1,7 @@
+{
+  "revision": "7ac2e19cb71031ade89acf1beac8efeecb3b4586",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Settings overview graduated on 2026-12-21: checked the default-view sentence against SettingsView.tsx (useSectionNavigation default 'overview', unknown view falls back and strips itself) and the completeness test's view tests.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

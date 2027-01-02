@@ -2,18 +2,27 @@
 
 import type { ProjectMetadata } from '@kontourai/station-contracts/project';
 import * as ruleSupport from '@kontourai/station-contracts/tool-rule-support';
+import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Suspense } from 'react';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../../../components/badges/ApprovalModeChip';
 import { NavigationProvider } from '../../../contexts/NavigationContext';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
-  preview: true,
+  authority: undefined as
+    | undefined
+    | { apiBase: string; authorityKey: string; isCurrent: () => boolean },
+  deviceQuery: vi.fn(() => ({ data: [] as unknown[] })),
+  delegationGrants: [] as unknown[],
   codexPreview: false,
   chatLogRequests: undefined as
+    | undefined
+    | { id: string; enabled: boolean; graduated?: boolean },
+  stationTools: undefined as
     | undefined
     | { id: string; enabled: boolean; graduated?: boolean },
   projectRefetch: vi.fn(),
@@ -71,18 +80,39 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
   useEngineConnectionsQuery: () => ({ data: fixture.engines }),
   useFeaturePreviewsQuery: () => ({
     data: [
-      { id: 'permissions-preview', enabled: fixture.preview },
+      // A host that serves the grant routes lists the graduated entry as on.
+      { id: 'delegation-grants', enabled: true, graduated: true },
       { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
       ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
+      ...(fixture.stationTools ? [fixture.stationTools] : []),
     ],
   }),
-  usePairedDevicesQuery: () => ({ data: [] }),
+  usePairedDevicesQuery: fixture.deviceQuery,
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', async (load) => ({
   ...(await load<typeof import('../../../contexts/ApiBaseContext')>()),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => fixture.authority,
 }));
+
+// Grant lists come from the host; every other read keeps the real client.
+vi.mock('@kontourai/station-sdk/client', async (load) => {
+  const actual = await load<typeof import('@kontourai/station-sdk/client')>();
+  return {
+    ...actual,
+    // A grant write; each test that adds one says what it answers.
+    authenticatedFetch: vi.fn(async () => {
+      throw new Error('No grant write expected.');
+    }),
+    getJson: vi.fn(async (url: string, init?: object) =>
+      String(url).endsWith('/config/delegation-grants')
+        ? Response.json({ success: true, data: fixture.delegationGrants })
+        : String(url).endsWith('/config/autopilot-grants')
+          ? Response.json({ success: true, data: [] })
+          : actual.getJson(url, init as never),
+    ),
+  };
+});
 
 vi.mock('../../../contexts/ProjectsContext', async (load) => ({
   ...(await load<typeof import('../../../contexts/ProjectsContext')>()),
@@ -142,12 +172,50 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 }
 
 beforeEach(() => {
-  fixture.preview = true;
+  fixture.authority = undefined;
+  fixture.delegationGrants = [];
+  vi.mocked(authenticatedFetch).mockImplementation(async () => {
+    throw new Error('No grant write expected.');
+  });
+  deviceSettingsStore.importEnvelope({ version: 1, values: {} });
+  fixture.deviceQuery.mockReturnValue({ data: [] });
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
+  fixture.stationTools = undefined;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
+});
+
+test('the device total uses this account and counts an active login review but never a waiting or revoked device', async () => {
+  fixture.authority = {
+    apiBase: 'https://station.example.test',
+    authorityKey: 'another',
+    isCurrent: () => true,
+  };
+  fixture.deviceQuery.mockReturnValue({
+    data: [
+      { revokedAt: null, ownerConfirmation: 'unconfirmed' },
+      { revokedAt: null, ownerConfirmation: 'self-binding-review' },
+      {
+        revokedAt: null,
+        suspended: { by: 'managed-policy', organization: 'Studio' },
+      },
+      { revokedAt: 1 },
+    ],
+  });
+  await setup();
+  expect(fixture.deviceQuery).toHaveBeenCalledWith(
+    fixture.authority.apiBase,
+    expect.objectContaining({
+      requestScope: fixture.authority,
+      requireRequestScope: true,
+      enabled: true,
+      keepPreviousData: false,
+    }),
+  );
+  const link = screen.getByRole('link', { name: 'Devices with access' });
+  expect(link.closest('dt')?.nextElementSibling?.textContent).toBe('1');
 });
 
 test('the composer shares the four Settings modes and explains the selected mode for Codex', async () => {
@@ -204,7 +272,6 @@ test('Preview only changes the example and resolves a Project exception ahead of
       'Autopilot',
       'Automatically approves routine requests for a limited time. Workspace and policy limits still apply.',
     ],
-    ['Delegation', 'Grants specify what delegated work can do'],
   ]) {
     const button = screen.getByRole('button', { name: `More about ${label}` });
     fireEvent.click(button);
@@ -284,11 +351,7 @@ test('a failed Project read leaves the Preview unresolved and retryable', async 
 });
 
 test('agent rule coverage follows the bound adapter, including custom connection ids', async () => {
-  fixture.preview = false;
   await setup();
-  expect(
-    screen.queryByRole('combobox', { name: 'Preview project' }),
-  ).toBeNull();
   expect(fixture.projectRead).not.toHaveBeenCalled();
   const rules = screen.getByText('Rules by agent').closest('details')!;
   rules.open = true;
@@ -343,13 +406,127 @@ test.each([false, true])(
   },
 );
 
+// Delegation grants give this Station's own child agents extra access, so
+// they matter on one Station too. With none, one quiet line offers Add a
+// grant; once one exists the full section shows (2026-12-24).
+const QUIET_LINE =
+  'Give a delegated agent extra checkout, network or host access.';
+const operator = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+const GRANT = {
+  id: 'grant-1',
+  scope: { kind: 'project' },
+  access: 'confined',
+  agents: ['writer'],
+  models: ['local'],
+  projects: ['demo'],
+  network: { mode: 'default' },
+  expiry: { kind: 'parent-session' },
+  extraGitWritePaths: {},
+  createdBy: 'operator',
+  createdAt: 1,
+  children: [],
+  ownWorktree: true,
+};
+
+test('with no delegation grant, one quiet line stands in for the section, and Add a grant makes the first one', async () => {
+  fixture.authority = operator;
+  vi.mocked(authenticatedFetch).mockImplementation(async (url, init) => {
+    expect(String(url)).toBe('http://station.test/config/delegation-grants');
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(String(init?.body))).toMatchObject({
+      access: 'confined',
+      scope: { kind: 'project' },
+      agents: ['writer'],
+      models: ['local'],
+      projects: ['demo'],
+    });
+    fixture.delegationGrants = [GRANT];
+    return Response.json({ success: true });
+  });
+  await setup();
+  expect(await screen.findByText(QUIET_LINE)).toBeTruthy();
+  // No section, no status row and no form until the person asks.
+  expect(screen.queryByRole('heading', { name: /Delegation/ })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'More about Delegation' }),
+  ).toBeNull();
+  expect(screen.queryByRole('group', { name: 'Add a grant' })).toBeNull();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Add a grant' }));
+
+  const form = await screen.findByRole('group', { name: 'Add a grant' });
+  expect(form.closest('details')?.open).toBe(true);
+  expect(document.activeElement).toBe(
+    within(form).getByRole('button', { name: 'Access, Confined coding' }),
+  );
+  expect(screen.queryByText(QUIET_LINE)).toBeNull();
+  for (const [label, value] of [
+    ['Agents', 'writer'],
+    ['Models', 'local'],
+    ['Projects', 'demo'],
+  ] as const)
+    fireEvent.change(within(form).getByLabelText(new RegExp(label)), {
+      target: { value },
+    });
+  fireEvent.click(within(form).getByRole('button', { name: 'Add grant' }));
+
+  expect(
+    await screen.findByRole('heading', { name: 'Confined coding · project' }),
+  ).toBeTruthy();
+  expect(vi.mocked(authenticatedFetch)).toHaveBeenCalledTimes(1);
+  expect(
+    await within(screen.getByLabelText('Safety status')).findByText(
+      '1 active grant',
+    ),
+  ).toBeTruthy();
+});
+
+test('a delegation grant shows the full Delegation section and status row', async () => {
+  fixture.authority = operator;
+  fixture.delegationGrants = [GRANT];
+  await setup();
+  expect(
+    await within(screen.getByLabelText('Safety status')).findByText(
+      '1 active grant',
+    ),
+  ).toBeTruthy();
+  // The summary's tip; the section's own heading has another.
+  const [button] = screen.getAllByRole('button', {
+    name: 'More about Delegation',
+  });
+  if (!button) throw new Error('Missing the Delegation tip');
+  fireEvent.click(button);
+  expect(screen.getByRole('tooltip').textContent).toContain(
+    'Grants specify what delegated work can do',
+  );
+  expect(
+    await screen.findByRole('heading', { name: /Delegation/ }),
+  ).toBeTruthy();
+  expect(screen.queryByText(QUIET_LINE)).toBeNull();
+});
+
+test('Developer tools do not change it: with no grant the quiet line still stands in', async () => {
+  fixture.authority = operator;
+  deviceSettingsStore.importEnvelope({
+    version: 1,
+    values: { developerToolsEnabled: true },
+  });
+  await setup();
+  expect(await screen.findByText(QUIET_LINE)).toBeTruthy();
+  expect(screen.queryByRole('heading', { name: /Delegation/ })).toBeNull();
+});
+
 test('a Member with previews off sees no empty grant headings', async () => {
-  fixture.preview = false;
   await setup({ readOnly: true });
   const safety = within(screen.getByLabelText('Safety status'));
   expect(safety.getByText('Approval guardian')).toBeTruthy();
   expect(safety.getByText('Off')).toBeTruthy();
-  expect(safety.getAllByText('Owner only')).toHaveLength(2);
+  // Autopilot only: Delegation shows once a grant exists (2026-12-24).
+  expect(safety.getAllByText('Owner only')).toHaveLength(1);
   const change = within(
     screen.getByRole('region', { name: 'Change settings' }),
   );
@@ -387,6 +564,36 @@ test.each([
     ).toBeTruthy();
     expect(
       screen.queryByRole('switch', { name: 'Log requests in chat' }) !== null,
+    ).toBe(shown);
+  },
+);
+
+test.each([
+  {
+    host: 'a personal Station, which lists the graduated entry',
+    entry: { id: 'station-default-tools', enabled: false, graduated: true },
+    shown: true,
+  },
+  {
+    host: 'a hosted Station, which lists no entry',
+    entry: undefined,
+    shown: false,
+  },
+  {
+    host: 'a Station from before the setting, which offers the old preview',
+    entry: { id: 'station-default-tools', enabled: false },
+    shown: false,
+  },
+])(
+  'Station tools in chats is offered on $host: $shown',
+  async ({ entry, shown }) => {
+    fixture.stationTools = entry;
+    await setup();
+    expect(
+      screen.getByRole('switch', { name: 'Approval guardian' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('switch', { name: 'Station tools in chats' }) !== null,
     ).toBe(shown);
   },
 );

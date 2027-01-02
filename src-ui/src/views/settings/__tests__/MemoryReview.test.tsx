@@ -281,8 +281,14 @@ test('retrying Remember after a lost reply reuses the key until the choice chang
     expect(attempts).toBe(attempt);
     fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
   }
-  fireEvent.click(screen.getByRole('button', { name: 'Don’t save' }));
-  await toasted('Saved.');
+  fireEvent.click(
+    screen.getByRole('button', {
+      name: 'Don’t save',
+      description: /Don’t save.*keeps the text in Decided.*Delete/,
+    }),
+  );
+  await toasted('Not remembered. You can delete the text in Decided.');
+  expect(calls.some(({ method }) => method === 'DELETE')).toBe(false);
   const writes = calls.filter(({ url }) => url.endsWith('/decision'));
   expect(writes).toHaveLength(3);
   expect(writes[0]?.body).toEqual({
@@ -363,6 +369,12 @@ test('a correction is sent as the value the person typed, from the overflow menu
   mount();
   fireEvent.click(await screen.findByRole('button', { name: 'Review' }));
   await screen.findByRole('button', { name: /More ways to decide/ });
+  expect(
+    screen.getByRole('button', {
+      name: 'Keep current',
+      description: /Keep current.*keeps the text in Decided.*Delete/,
+    }),
+  ).toBeTruthy();
   // A right-click on the card starts with its two decisions.
   expect(
     (

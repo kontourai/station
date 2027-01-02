@@ -10,13 +10,13 @@
  * enrollment is accepted.
  *
  * The listener serves the same app as the API listener, so the same routes
- * and the same authorization. It exists only while the `pinned-local-host`
- * Feature Preview is on: the identity key is created, and the port bound,
- * the first time the preview is found on. Turning the preview off closes
- * the listener.
+ * and the same authorization. It exists only while the `pinnedLocalHost`
+ * setting is on (it replaced the `pinned-local-host` Feature Preview): the
+ * identity key is created, and the port bound, the first time the setting is
+ * found on. Turning it off closes the listener.
  */
 
-import { constants as cryptoConstants } from 'node:crypto';
+import { constants as cryptoConstants, randomUUID } from 'node:crypto';
 import { mkdirSync, rmSync } from 'node:fs';
 import type { Server as HttpServer } from 'node:http';
 import { createServer as createHttpsServer } from 'node:https';
@@ -37,6 +37,7 @@ import {
   hardenWindowsPathsTrusted,
   runWindowsTrustCommand,
 } from '@kontourai/station-shared/windows-path-trust';
+import { HostDeviceProofNonces } from '../../security/host-device-proof.js';
 import { HostEnrollmentRequests } from '../../security/host-enrollment-requests.js';
 import {
   HOST_LISTENER_CERTIFICATE_LIFETIME_MS,
@@ -59,14 +60,26 @@ import type {
   TerminalUpgradeSource,
 } from '../terminal/terminal-gateway.js';
 
-export const PINNED_LOCAL_HOST_PREVIEW = {
-  id: 'pinned-local-host',
-  label: 'Private connection for the Station app',
+/**
+ * The refusal while the private connection is off. Station app and CLI
+ * releases from before the `pinned-local-host` Feature Preview became the
+ * `pinnedLocalHost` setting (2026-12-21) recognize only this code and
+ * explain how to turn it back on, so the wire code stays.
+ */
+export const PINNED_LOCAL_HOST_OFF = {
+  success: false,
+  code: 'feature_preview_disabled',
+  settingsPath:
+    '/settings?view=host-runtime&highlight=private-local-connection',
+  previewId: 'pinned-local-host',
+  setting: 'pinnedLocalHost',
+  error:
+    'Private connection for the Station app is off. Turn it on in Settings → Host options.',
 } as const;
 
 // The address the listener certificate names; a client checks it.
 const LISTEN_ADDRESS = HOST_LISTENER_ADDRESS;
-/** How often the listener rechecks the preview. */
+/** How often the listener rechecks its switch. */
 const CHECK_INTERVAL_MS = 5000;
 /** A listener certificate is replaced once it has this long left. */
 const RENEW_BEFORE_MS = HOST_LISTENER_CERTIFICATE_LIFETIME_MS / 2;
@@ -128,7 +141,7 @@ const controllers = new WeakMap<object, PinnedHostListener>();
 
 /**
  * One controller per runtime, shared by the server provider, the routes and
- * the composition that binds the preview. The owner is the configuration
+ * the composition that sets its switch. The owner is the configuration
  * loader, which knows the Station home.
  */
 export function pinnedHostListenerFor(
@@ -165,12 +178,21 @@ function carriesRefusedHeader(has: (name: string) => boolean): boolean {
 /** The voice socket path the pinned listener serves (#6019). */
 const PINNED_VOICE_SOCKET_PATH = '/api/voice/socket';
 
+/** A replacement approved for an identity this home no longer has. */
+export class PinnedHostIdentityChangedError extends Error {
+  constructor() {
+    super('The Station identity changed before the replacement ran.');
+    this.name = 'PinnedHostIdentityChangedError';
+  }
+}
+
 export class PinnedHostListener {
-  private previewSelected: () => boolean = () => false;
+  private switchSelected: () => boolean = () => false;
   private voiceUpgrade?: TerminalUpgradeListener;
   private app?: PinnedHostApp;
   private identity?: HostIdentity;
   private requests?: HostEnrollmentRequests;
+  private nonces?: HostDeviceProofNonces;
   private server?: HttpServer;
   private unmount?: () => void;
   private notAfter = 0;
@@ -179,7 +201,7 @@ export class PinnedHostListener {
   private lastSweep = 0;
   private queue: Promise<void> = Promise.resolve();
   private failure?: string;
-  /** When the last try failed; choosing the preview anew forgets it. */
+  /** When the last try failed; turning the setting back on forgets it. */
   private failedAt?: number;
   private environmentId: () => string = () => '';
   private warn?: (message: string, detail?: Record<string, unknown>) => void;
@@ -198,7 +220,6 @@ export class PinnedHostListener {
     this.warn = warn;
   }
 
-  /** The preview's selector, read at every check and every request. */
   /**
    * Serves voice upgrades at {@link PINNED_VOICE_SOCKET_PATH}, so the Station
    * app reaches voice over this listener too. Without one, that path is 404.
@@ -207,20 +228,21 @@ export class PinnedHostListener {
     this.voiceUpgrade = upgrade;
   }
 
-  setPreview(selected: () => boolean): void {
-    this.previewSelected = selected;
+  /** The setting's current value, read at every check and every request. */
+  setSwitch(selected: () => boolean): void {
+    this.switchSelected = selected;
     void this.reconcile();
   }
 
-  previewEnabled(): boolean {
+  switchedOn(): boolean {
     try {
-      return this.previewSelected();
+      return this.switchSelected();
     } catch {
       return false;
     }
   }
 
-  /** The identity pin, once the preview has been on. */
+  /** The identity pin, once the listener has been on. */
   pin(): string | undefined {
     return this.identity?.pin;
   }
@@ -238,12 +260,22 @@ export class PinnedHostListener {
     return this.failure;
   }
 
-  /** Host enrollment's request state, while the preview is on. */
+  /** Host enrollment's request state, while the listener is switched on. */
   enrollment(): HostEnrollmentRequests | undefined {
-    return this.previewEnabled() ? this.requests : undefined;
+    return this.switchedOn() ? this.requests : undefined;
   }
 
-  /** Starts following the preview for the API server provider's app. */
+  /**
+   * The device-proof nonces this opening of the listener issued. A restart,
+   * a new identity or turning off the private connection discards them all.
+   */
+  deviceProofNonces(): HostDeviceProofNonces | undefined {
+    return this.switchedOn() && this.server?.listening
+      ? this.nonces
+      : undefined;
+  }
+
+  /** Starts following the switch for the API server provider's app. */
   attach(app: PinnedHostApp): Promise<void> {
     this.app = app;
     clearInterval(this.timer);
@@ -263,7 +295,55 @@ export class PinnedHostListener {
     return this.reconcile();
   }
 
-  /** Applies the current preview choice now. Resolves when it has settled. */
+  /**
+   * #6019: replaces this home's identity (`host-identity-rotation.ts`) in
+   * the queue every reconcile runs in, so nothing reads the key midway and
+   * two replacements never overlap.
+   *
+   * It is approved for one identity: in the queue, before anything changes,
+   * the setting must be on and both the identity this listener serves and
+   * the key on disk (`onDiskPin`) must still be `expectedPin`. Otherwise it
+   * throws {@link PinnedHostIdentityChangedError} having done nothing.
+   *
+   * Then the listener closes and its connections end at once; the pending
+   * challenges, device-proof nonces, leaf key and identity it held are
+   * discarded; `replace` runs; and the listener opens again under whatever
+   * identity the home now holds, even when `replace` threw.
+   */
+  replaceIdentity<T>(
+    expectedPin: string,
+    onDiskPin: () => string | undefined,
+    replace: () => T,
+  ): Promise<T> {
+    const run = this.queue.then(async () => {
+      if (
+        !this.app ||
+        !this.switchedOn() ||
+        this.identity?.pin !== expectedPin ||
+        onDiskPin() !== expectedPin
+      ) {
+        throw new PinnedHostIdentityChangedError();
+      }
+      this.close();
+      // No grace: a request on an open connection is served under the pin
+      // its connection was opened with.
+      for (const socket of this.sockets) socket.destroy();
+      this.identity = undefined;
+      this.requests = undefined;
+      try {
+        return replace();
+      } finally {
+        await this.reconcileNow();
+      }
+    });
+    this.queue = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  /** Applies the current setting now. Resolves when it has settled. */
   reconcile(): Promise<void> {
     const run = this.queue.then(() => this.reconcileNow());
     this.queue = run.catch(() => undefined);
@@ -286,7 +366,7 @@ export class PinnedHostListener {
 
   private async reconcileNow(): Promise<void> {
     const app = this.app;
-    if (!app || !this.previewEnabled()) {
+    if (!app || !this.switchedOn()) {
       this.failedAt = undefined;
       this.close();
       return;
@@ -364,26 +444,31 @@ export class PinnedHostListener {
     identity: HostIdentity,
   ): Promise<void> {
     const pin = identity.pin;
+    // Names this opening: what it issues is not honored by the next one.
+    const generation = randomUUID();
     const server = createAdaptorServer({
       fetch: (request: Request, env: unknown) => {
-        if (!this.previewEnabled()) {
-          return refusal(404, 'feature_preview_disabled', {
-            previewId: PINNED_LOCAL_HOST_PREVIEW.id,
-          });
+        if (!this.switchedOn()) {
+          const { code, previewId, setting } = PINNED_LOCAL_HOST_OFF;
+          return refusal(404, code, { code, previewId, setting });
         }
         if (carriesRefusedHeader((name) => request.headers.has(name))) {
           return refusal(400, 'direct_connection_required');
         }
         // The scope ends with the connection that carried the request, so
         // nothing created while handling it stays pinned afterwards.
-        const pinned = openPinnedHostScope(pin);
-        markPinnedHostRequest(request, pin);
+        const pinned = openPinnedHostScope(pin, generation);
+        markPinnedHostRequest(request, pin, generation);
         const outgoing = (
           env as { outgoing?: { once(event: 'close', end: () => void): void } }
         ).outgoing;
         if (!outgoing) {
           // No response object to follow: pinned for the handler alone.
-          return runInPinnedHostScope(pin, () => app.fetch(request, env));
+          return runInPinnedHostScope(
+            pin,
+            () => app.fetch(request, env),
+            generation,
+          );
         }
         outgoing.once('close', pinned.end);
         return pinned.run(() => app.fetch(request, env));
@@ -410,6 +495,7 @@ export class PinnedHostListener {
       await app.listen(server, { port: 0, host: LISTEN_ADDRESS });
     }
     this.server = server;
+    this.nonces = new HostDeviceProofNonces({ now: () => this.now() });
     if (app.mount) {
       // Terminal upgrades pass the same checks as requests before they
       // reach the gateway, and run in the same scope.
@@ -420,13 +506,13 @@ export class PinnedHostListener {
       });
       const onUpgrade: TerminalUpgradeListener = (request, socket, head) => {
         if (
-          !this.previewEnabled() ||
+          !this.switchedOn() ||
           carriesRefusedHeader((name) => request.headers[name] !== undefined)
         ) {
           socket.end('HTTP/1.1 400 Bad Request\r\nConnection: close\r\n\r\n');
           return;
         }
-        const pinned = openPinnedHostScope(pin);
+        const pinned = openPinnedHostScope(pin, generation);
         socket.once('close', pinned.end);
         const path = new URL(request.url ?? '/', 'https://127.0.0.1').pathname;
         const voice = this.voiceUpgrade;
@@ -457,6 +543,8 @@ export class PinnedHostListener {
     this.unmount?.();
     this.unmount = undefined;
     this.requests?.clear();
+    this.nonces?.clear();
+    this.nonces = undefined;
     if (!server) return;
     this.unpublish();
     if (!server.listening) return;

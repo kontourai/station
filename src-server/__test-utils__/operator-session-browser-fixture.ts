@@ -124,7 +124,11 @@ async function start() {
     c.json(await security.getPublicHandshake()),
   );
   api.post('/.well-known/station/v1/proof', async (c) =>
-    c.json(await security.createPublicProof((await c.req.json()).nonce)),
+    c.json(
+      await security.createPublicProof(
+        (await c.req.json<{ nonce: string }>()).nonce,
+      ),
+    ),
   );
   configureDevicePairingPublicRoutes(api as never, pairing, {
     allowedOrigins: [appOrigin],

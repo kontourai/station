@@ -2,7 +2,8 @@
  * The CLI's side of the pinned local listener (#6019,
  * `docs/design/local-host-trust.md`).
  *
- * A Station whose `pinned-local-host` Feature Preview has been on owns an
+ * A Station whose `pinnedLocalHost` setting (formerly the `pinned-local-host`
+ * Feature Preview) has been on owns an
  * identity key in its home and serves a TLS listener whose certificate
  * chains to it, at the port it publishes in `<home>/runtime/host-tls.json`.
  * For such a home the CLI enrolls over that listener (purpose `cli`) and
@@ -24,7 +25,7 @@ type ClientAuthenticatedTransport = NonNullable<ClientCredential['transport']>;
 
 /**
  * Whether the Station home has a host identity, which it has once a Station
- * serving it ran with the preview on. Anything at the path counts, so a link
+ * serving it ran with the private connection on. Anything at the path counts, so a link
  * or an unreadable file sends the CLI to the pinned path, which refuses it,
  * and never back to the per-boot secret exchange.
  */
@@ -39,8 +40,8 @@ export function homeHasHostIdentity(home: string): boolean {
 }
 
 const RESTORE_PRIVATE_CONNECTION =
-  'If you turned off Private connection for the Station app, turn it back on in Settings → Advanced → Feature previews. ' +
-  'Signed out? Stop Station. In this home’s config/feature-previews.json, set only the existing pinned-local-host entry’s enabled value to true. ' +
+  'If you turned off Private connection for the Station app, turn it back on in Settings → Host options. ' +
+  'Signed out? Stop Station. In this home’s config/app.json, set "pinnedLocalHost": true. ' +
   'Start Station with the same home and retry. Keep the identity files intact.';
 
 /** A refusal names the state and the recovery available to the caller. */

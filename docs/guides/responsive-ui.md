@@ -446,8 +446,12 @@ terminal/editor caller instead of assuming a CSS declaration proves this.
 A browser tab keeps pinch zoom. The installed app (the native iOS or Android
 shell, or a home-screen web app) locks page zoom through
 `platform/installedAppZoom.ts`. Transient toasts dismiss with a sideways touch
-swipe. With the Notification inbox preview, swiping an Undo notice minimizes
-it for the rest of the Undo window.
+swipe. Swiping an Undo notice minimizes it for the rest of the Undo window. An approval card in the approval queue
+also dismisses with a sideways swipe, or its ×, while no decision on it is in
+flight; the request stays open in its chat. Its body opens that chat: when the
+phone Chats list covers the chat it names, the list closes and the request's
+card is brought into view. A tap on the queue's own trigger still opens the
+queue while the chat is covered.
 
 With Swipe actions enabled, swiping left on a phone Inbox update reveals
 its available controls. **Snooze** opens the time choices. **Mark done**
@@ -654,7 +658,7 @@ and expands inline to edit effort and speed or check the context window.
 Controls wrap when labels need more room. New chats use [ComposerRunControl](../../src-ui/src/components/ComposerRunControl.tsx).
 On phones, replies put attachments and draft actions in `+`, with the Agent
 mark and Mic beside the text; Send takes Mic's place once there is a draft, and
-Stop shows during a turn. With Station Voice on, that one mic opens a Voice
+Stop shows during a turn. That one mic opens a Voice
 menu (**Dictate**, and **Talk with** the agent's name) instead of standing
 beside a separate Talk control. The bar sits a small inset in from the screen edges. During a turn, typing moves Stop beside
 Queue or Steer above the draft. Without the Chat workspace preview, a Project chat offers **Open in Chats**, which opens that chat on the Chats page: the desktop header keeps a button for it, and a phone's chat menu lists it. With the preview on it is not offered; a plugin layout that owns the chat keeps its own entry.
@@ -1004,8 +1008,7 @@ tab teardown, stopping work, or deleting a draft. Chats search reveals matching
 items marked done, under Marked done, with Reopen. Lifecycle changes use the existing debounce; running
 progress does not restore a dismissed row. Hidden Third-party sessions stay
 hidden through external updates and return to normal status handling when
-adopted into Station. With Open and Settled inbox on, Mark done settles an
-eligible owned chat; an owned chat that cannot be settled yet is put away on
+adopted into Station. Mark done settles an eligible owned chat; an owned chat that cannot be settled yet is put away on
 this list instead. A settled chat offers Reopen.
 Hide records a third-party Session on the host for the person.
 The actions are available in the row, swipe tray and Details.
@@ -1060,7 +1063,10 @@ The controls' space is kept, so nothing moves when they arrive.
 
 Chats floats **New chat** above the list. At narrow widths the Chats menu also
 holds Search and Filter. Filters combine Station, Project and status. Hold a conversation or
-choose **Select conversations** to select rows. The tray offers Snooze,
+choose **Select conversations** to select rows. Folding a section or a chat
+removes hidden rows from the selection. Rows that stay visible keep their
+selection. Reopening the group does not select those hidden rows again.
+The tray offers Snooze,
 Mark done and Pin; More holds Details, the IDs and Delete…. Mark done settles or dismisses each row as a single row would, and
 its notice offers one Undo (and ⌘Z) for them all.
 Starting or ending a selection moves no row
@@ -1070,9 +1076,9 @@ the finger that started it is still on the list.
 The answer's **⋯** sheet lists the answer's actions itself (Provenance,
 Reasoning, Add to Task) below its summary row, instead of a second **⋯** whose
 popup covered the sheet title. Notifications open as a bottom sheet over a
-dimmed page, exposed as a dialog; desktop keeps the anchored popover. A phone
-Chats row's second line reads the engine mark, the engine's name and then the
-project, from the start of the row.
+dimmed page, exposed as a dialog; desktop keeps the anchored popover. Phone
+Chats rows keep the title visible. The Project can share a line with
+status, time and an optional Agent mark. Without a Project the title can move up.
 
 A short window with a fine pointer (a desktop browser emulating a phone held
 sideways) keeps the desktop shell, as `MOBILE_MEDIA_QUERY` decides. Its open

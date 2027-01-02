@@ -101,6 +101,10 @@ function fixture() {
       const url = new URL(input);
       const body = init?.body ? JSON.parse(String(init.body)) : undefined;
       const ok = (data: unknown) => Response.json({ success: true, data });
+      if (
+        url.pathname === '/api/home-authority/project-rooms/setup/team/project'
+      )
+        return ok({ phase: 'choose', peers: [], devices: [] });
       if (url.pathname === '/api/agents')
         return ok([
           {
@@ -1249,7 +1253,9 @@ test('an unprovisioned room requires an explicit open and keeps failed initializ
     screen.queryByRole('textbox', { name: 'Message the project' }),
   ).toBeNull();
   fireEvent.click(open);
-  await screen.findByRole('alert');
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'Opening was not confirmed',
+  );
   expect(initializationBodies).toEqual([{ expectedProjectId: 'project' }]);
   fireEvent.click(screen.getByRole('button', { name: 'Open room' }));
   await screen.findByRole('textbox', { name: 'Message the project' });

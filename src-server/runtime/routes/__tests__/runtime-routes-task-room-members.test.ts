@@ -167,7 +167,6 @@ async function fixture(
     level: 'error',
   });
   const featurePreviews = new FeaturePreviewRegistry(home, logger);
-  await featurePreviews.setEnabled('task-review', true);
   const checkout = join(root, 'checkout');
   mkdirSync(checkout);
   const git = async (...args: string[]) =>
@@ -674,7 +673,6 @@ const taskCalls = (task: { id: string; createdAt: string }) => {
     '/graph',
     '/claim',
     '/work-item',
-    '/resume',
     '/basis',
     '/turn-references',
     '/tool-result-references',
@@ -760,6 +758,7 @@ const taskCalls = (task: { id: string; createdAt: string }) => {
   ] as const;
   return {
     reads,
+    resumeView: ['GET', `${at}/resume`] as const,
     writes: writes.map(
       ([method, leaf, body]) => [method, `${at}${leaf}`, body] as const,
     ),
@@ -831,16 +830,32 @@ test('a person signed in on the owner’s browser reaches no Task they couldn’
   const onTheirDevice: Send = (path, init) => f.request(person, path, init);
   const onOwnersBrowser: Send = (path, init) =>
     f.requestOnOwnersDevice(person, path, init);
-  const ownersDevice = f.pairOwnDevice();
-  const asOwner: Send = (path, init) =>
-    f.app.request(`${origin}${path}`, {
-      ...init,
-      headers: {
-        ...init.headers,
-        Authorization: `Bearer ${ownersDevice.credential}`,
-        Origin: origin,
-      },
-    });
+  const asDevice =
+    (credential: string): Send =>
+    (path, init) =>
+      f.app.request(`${origin}${path}`, {
+        ...init,
+        headers: {
+          ...init.headers,
+          Authorization: `Bearer ${credential}`,
+          Origin: origin,
+        },
+      });
+  const asOwner = asDevice(f.pairOwnDevice().credential);
+  const pairing = f.security.devicePairing;
+  const browser = pairing.mintDeviceSession({
+    endpoint: origin,
+    deviceName: 'Host browser',
+    locality: 'home-possession',
+    mintKind: 'ui-bootstrap',
+  });
+  const phone = f.pairOwnDevice();
+  pairing.setDeviceScope(
+    phone.device.id,
+    ['orchestration:read', 'orchestration:operate', 'terminal:operate'],
+    { kind: 'presented-credential' },
+  );
+  expect(pairing.credentialHasOwnerStanding(phone.credential)).toBe(true);
 
   const stored = () => JSON.stringify(f.graph.listTasks());
   const before = stored();
@@ -861,8 +876,9 @@ test('a person signed in on the owner’s browser reaches no Task they couldn’
     return { own, there };
   };
   for (const [where, task] of Object.entries(tasks)) {
-    const { reads, writes } = taskCalls(task);
-    for (const call of [...reads, ...writes]) await compare(call, where);
+    const { reads, resumeView, writes } = taskCalls(task);
+    for (const call of [...reads, resumeView, ...writes])
+      await compare(call, where);
   }
   expect(reached).toEqual([]);
   expect(stored()).toBe(before);
@@ -901,7 +917,21 @@ test('a person signed in on the owner’s browser reaches no Task they couldn’
   // The same browser without the account is the owner's, as before.
   const refused: string[] = [];
   for (const [where, task] of Object.entries(tasks)) {
-    const { reads, writes } = taskCalls(task);
+    const { reads, resumeView, writes } = taskCalls(task);
+    // Even viewing Resume requires the operator in person and a live Project.
+    const paired = await ask(asOwner, resumeView);
+    expect(paired.status, where).toBe(403);
+    expect(JSON.parse(paired.text).code).toBe('task_resume_not_permitted');
+    for (const credential of [browser.credential, phone.credential]) {
+      const view = await ask(asDevice(credential), resumeView);
+      if (task === tasks['without a Project']) {
+        expect(view.status, where).toBe(403);
+        expect(JSON.parse(view.text).code).toBe('task_resume_not_permitted');
+      } else {
+        expect(view.status, where).toBe(200);
+        expect(JSON.parse(view.text).data.taskId).toBe(task.id);
+      }
+    }
     for (const call of reads) {
       const { status } = await ask(asOwner, call);
       if (status === 401 || status === 403)
@@ -1390,7 +1420,6 @@ test('a Project member sees their own chat worktree and no cleanup suggestions f
 
 test('an account contributor with current shared Task access cannot resume it (#4554)', async () => {
   const f = await fixture();
-  await f.featurePreviews.setEnabled('task-resume', true);
   const { task } = await f.graph.createTaskForWorkItem(
     {
       projectId: f.task.projectId,
@@ -2437,14 +2466,7 @@ test('two paired contributors publish and refine an approved agent answer throug
     expect(payload).toMatchObject({ success: true });
     return payload.data;
   };
-  const disabled = await f.request(alice, capabilities);
-  expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'shared-task-agents',
-  });
   expect(transport).not.toHaveBeenCalled();
-  await f.featurePreviews.setEnabled('shared-task-agents', true);
   // No eligible model and no prior publication. No history to offer.
   expect((await f.request(alice, capabilities)).status).toBe(404);
   installed = true;
@@ -2601,14 +2623,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     },
   });
   const review = reviewPath(first);
-  await f.featurePreviews.setEnabled('task-review', false);
-  const disabledComments = await f.request(bob, review, options(bob));
-  expect(disabledComments.status).toBe(404);
-  expect(await disabledComments.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: 'task-review',
-  });
-  await f.featurePreviews.setEnabled('task-review', true);
   expect(await read(bob, review, options(bob))).toEqual({
     reference: first,
     threads: [],
@@ -2654,12 +2668,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     },
   });
   expect(await read(bob, review, options(bob, comment))).toEqual(opened);
-  // Even an admitted response must not escape after a preview cycle.
-  const held = await f.request(bob, review, options(bob));
-  expect(held.status).toBe(200);
-  await f.featurePreviews.setEnabled('task-review', false);
-  await f.featurePreviews.setEnabled('task-review', true);
-  await expect(held.text()).rejects.toThrow(/authorization ended/);
   const thread = reviewPath(first, opened.thread.threadId);
   const reply = {
     kind: 'reply',
@@ -2774,11 +2782,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     expect((await f.request(alice, requests, post(candidate))).status).toBe(
       404,
     );
-  await f.featurePreviews.setEnabled('task-review', false);
-  expect((await f.request(alice, requests, post(requestReview))).status).toBe(
-    404,
-  );
-  await f.featurePreviews.setEnabled('task-review', true);
   expect(sent).toHaveLength(2);
   // A lost acceptance followed by a same-key retry can produce only one reply.
   const lost = await f.request(alice, requests, post(requestReview));
@@ -2861,12 +2864,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     { role: 'admin', status: 'active' },
     authority,
   );
-  const heldDecisions = await f.request(bob, decisions);
-  expect(heldDecisions.status).toBe(200);
-  await f.featurePreviews.setEnabled('task-review', false);
-  expect((await approve(addressed)).status).toBe(404);
-  await f.featurePreviews.setEnabled('task-review', true);
-  await expect(heldDecisions.text()).rejects.toThrow(/authorization ended/);
   expect((await approve(first)).status).toBe(404);
   expect((await approve(revised)).status).toBe(404);
   expect(
@@ -2936,10 +2933,6 @@ test('two paired contributors publish and refine an approved agent answer throug
     ).status,
   ).toBe(404);
   expect(transport).toHaveBeenCalledTimes(calls);
-  await f.featurePreviews.setEnabled('shared-task-agents', false);
-  for (const path of [capabilities, publications, result(first)])
-    expect((await f.request(bob, path)).status).toBe(404);
-  await f.featurePreviews.setEnabled('shared-task-agents', true);
   const delayed = await f.request(bob, review, options(bob));
   expect(delayed.status).toBe(200);
   await f.membership.service.changeMember(
@@ -3160,7 +3153,6 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   const [alice, bob] = f.people;
   if (!alice || !bob) throw new Error('Expected two signed-in people');
   const path = `/api/projects/${f.project.slug}/shared-work/${f.task.id}/presence?share=${f.publication.shareId}`;
-  const preview = 'shared-task-presence';
   const presence = (person: typeof alice, command?: object) =>
     f.request(person, path, {
       method: command ? 'POST' : 'GET',
@@ -3190,13 +3182,6 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
     expect(data.shareId).toBe(f.publication.shareId);
     return data;
   };
-  const disabled = await presence(alice);
-  expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: preview,
-  });
-  await f.featurePreviews.setEnabled(preview, true);
   const first = await read(alice);
   expect(first).toMatchObject({ canPublish: true, people: [] });
   expect((await read(bob)).people).toEqual([]);
@@ -3233,17 +3218,6 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
   expect((await read(bob)).people).toEqual([]);
   await read(alice, { ...show, visitId: crypto.randomUUID() });
-  expect((await read(bob)).people).toHaveLength(1);
-  await f.featurePreviews.setEnabled(preview, false);
-  expect((await presence(bob)).status).toBe(404);
-  await f.featurePreviews.setEnabled(preview, true);
-  expect((await read(bob)).people).toEqual([]);
-  expect((await presence(alice, show)).status).toBe(404);
-  await read(alice, {
-    ...show,
-    generation: (await read(alice)).generation,
-    visitId: crypto.randomUUID(),
-  });
   expect((await read(bob)).people).toHaveLength(1);
   await f.membership.service.changeMember(
     f.scope,

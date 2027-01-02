@@ -6,7 +6,6 @@ import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runti
 import { createSessionGoalRoutes } from '../session-goals.js';
 
 function fixture() {
-  let enabled = true;
   let current = true;
   let owner = true;
   let writes = true;
@@ -24,10 +23,6 @@ function fixture() {
       canUserReadSession: () => owner,
       canUserMutateSession: () => owner && writes,
       canUserEndSession: () => owner,
-    },
-    preview: {
-      select: (branches) =>
-        enabled ? branches.enabled() : branches.disabled(),
     },
     authority: () =>
       sessionReadAuthorityFromRequest('human:test:owner', undefined, undefined),
@@ -50,9 +45,6 @@ function fixture() {
     app,
     read,
     control,
-    disable: () => {
-      enabled = false;
-    },
     revoke: () => {
       current = false;
     },
@@ -79,23 +71,6 @@ const post = (app: ReturnType<typeof fixture>['app'], body: unknown) =>
   });
 
 describe('Session Goal HTTP admission', () => {
-  test('disabled direct reads and commands perform no owner work', async () => {
-    const f = fixture();
-    f.disable();
-    for (const response of [
-      await f.app.request('/sessions/exact/goal'),
-      await post(f.app, { operation: 'pause' }),
-    ]) {
-      expect(response.status).toBe(404);
-      expect(await response.json()).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'session-goals',
-      });
-    }
-    expect(f.read).not.toHaveBeenCalled();
-    expect(f.control).not.toHaveBeenCalled();
-  });
-
   test('an unreadable Session never reaches the adapter', async () => {
     const f = fixture();
     f.disown();
@@ -133,15 +108,13 @@ describe('Session Goal HTTP admission', () => {
     expect(f.read).toHaveBeenCalledWith('exact');
   });
 
-  test('withholds a read when authority or the preview changes during owner I/O', async () => {
-    for (const change of ['revoke', 'disable'] as const) {
-      const f = fixture();
-      f.read.mockImplementationOnce(async () => {
-        f[change]();
-        return { state: 'unsupported' };
-      });
-      expect((await f.app.request('/sessions/exact/goal')).status).toBe(404);
-    }
+  test('withholds a read when authority changes during owner I/O', async () => {
+    const f = fixture();
+    f.read.mockImplementationOnce(async () => {
+      f.revoke();
+      return { state: 'unsupported' };
+    });
+    expect((await f.app.request('/sessions/exact/goal')).status).toBe(404);
   });
 
   test.each([

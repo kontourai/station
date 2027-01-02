@@ -91,7 +91,6 @@ import {
   FOREGROUND_MESSAGE_INDETERMINATE_CODE,
   type OrchestrationQuoteSource,
   QUOTE_SOURCE_MAX_BYTES,
-  STAGED_CONVERSATION_HANDOFF_PREVIEW,
   TURN_START_BUSY_CODE,
 } from '@kontourai/station-contracts/orchestration';
 import {
@@ -195,7 +194,6 @@ import {
   stationControlRequestCurrent,
 } from '../../security/station-control-request-authority.js';
 import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   approvalEventForViewer,
   approvalMessagesForViewer,
@@ -2690,8 +2688,6 @@ export function createOrchestrationRoutes(
       references: readonly StagedAttachmentReference[],
       binding: AttachmentTurnBinding,
     ) => void;
-    stagedHandoffEnabled?: () => boolean;
-    startWorkspaceChoice?: FeaturePreviewSelector;
     handoffConversation?: (
       input: ConversationHandoffRequest,
     ) => Promise<unknown>;
@@ -2905,7 +2901,7 @@ export function createOrchestrationRoutes(
     /** Bounded caller-bound MCP App occurrences for session inventory. */
     sessionInventoryAppRead?: SessionInventoryAppReadModule;
     callerBindingForRequest?: (request: Request) => string | undefined;
-    cliSessionGroups?: { home: string; preview: FeaturePreviewSelector };
+    cliSessionGroups?: { home: string };
     /**
      * Immutable deployment registry supplied by runtime wiring. Its presence,
      * rather than any request field, selects hosted authorization semantics.
@@ -2934,6 +2930,7 @@ export function createOrchestrationRoutes(
      * intact one.
      */
     listThreadCheckpoints?: (threadId: string) => Promise<unknown[]>;
+    mayReadWriterTask?: (request: Request, taskId: string) => boolean;
     workspaceCollisionWarnings?: OrchestrationService['readWorkspaceFileCollisionWarnings'];
     turnPatchComments?: {
       store: TurnPatchComments;
@@ -3539,10 +3536,27 @@ export function createOrchestrationRoutes(
         ...(limitText === undefined ? {} : { newestLimit: Number(limitText) }),
       });
       const mayRename = mayReachRenameRoute(c);
+      // Folder membership is a fact about this host. Even an anonymous
+      // notice can reveal work outside a tenant or a forwarded request.
+      const writers =
+        limitText === undefined &&
+        authority.mode === 'personal' &&
+        deps.heldToProjects &&
+        !heldReaders.has(c.req.raw) &&
+        deps.mayReadWriterTask &&
+        deps.isRequestPrincipalCurrent?.(c.req.raw) === true &&
+        personCredentialRequest(c.req.raw, deps.resolveInboundDeviceKind?.(c))
+          ? orchestrationService.workspaceWritersForChats(
+              data,
+              authority,
+              (taskId) => deps.mayReadWriterTask?.(c.req.raw, taskId) === true,
+            )
+          : undefined;
       return c.json({
         success: true,
         data: data.map((session) => ({
           ...sessionFor(c, session),
+          workspaceWriters: writers?.get(session.threadId),
           canRename:
             mayRename &&
             orchestrationService.canUserRenameSession(
@@ -3840,20 +3854,6 @@ export function createOrchestrationRoutes(
         );
       const workspace = body.target.workspace;
       if (startWorkspaceMode) {
-        if (
-          !deps.startWorkspaceChoice?.select({
-            enabled: () => true,
-            disabled: () => false,
-          })
-        ) {
-          return c.json(
-            new FeaturePreviewDisabledError(
-              'start-workspace-choice',
-              'Chat workspace choice',
-            ).refusal,
-            404,
-          );
-        }
         if (
           !route.composer ||
           claimedDelegation ||
@@ -4847,10 +4847,6 @@ export function createOrchestrationRoutes(
   });
 
   const handleConversationHandoff = async (c: Context, staged: boolean) => {
-    if (staged && !deps.stagedHandoffEnabled?.()) {
-      const { id, label } = STAGED_CONVERSATION_HANDOFF_PREVIEW;
-      return c.json(new FeaturePreviewDisabledError(id, label).refusal, 404);
-    }
     if (!deps.handoffConversation) {
       return c.json(
         { success: false, error: 'Agent/engine handoff is unavailable' },
@@ -7015,12 +7011,6 @@ export function createOrchestrationRoutes(
   const groupConfiguration = deps.cliSessionGroups;
   if (groupConfiguration) {
     let groups: CliSessionGroups<z.infer<typeof groupTaskSchema>> | undefined;
-    const previewEnabled = () =>
-      groupConfiguration.preview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-
     function withoutSyncReceipt({
       contextSync: _receipt,
       ...view
@@ -7040,14 +7030,10 @@ export function createOrchestrationRoutes(
     ): Promise<Response> => {
       c.header('Cache-Control', 'private, no-store');
       try {
-        if (!previewEnabled())
-          return c.json({ success: false, code: 'group_unavailable' }, 404);
         const request = c.req.raw;
         const binding = deps.callerBindingForRequest?.(request);
         const { userId } = resolveActorPrincipal(deps, c);
         const assertStopCurrent = () => {
-          if (!previewEnabled())
-            throw new CliSessionGroupUnavailable('group_unavailable');
           if (
             !binding ||
             !userId ||

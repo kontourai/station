@@ -1,7 +1,5 @@
 import { Hono } from 'hono';
 import { requestMayBeAnAgent } from '../../security/coding-authority.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { PeerCredentialStore } from '../../services/peers/peer-credential-store.js';
 import type { PeerMachineLoadService } from '../../services/peers/peer-machine-load-service.js';
 
@@ -14,7 +12,6 @@ export function createPeerMachineLoadRoutes(deps: {
   store: Pick<PeerCredentialStore, 'get'>;
   load: Pick<PeerMachineLoadService, 'read'>;
   current: (request: Request) => boolean;
-  preview: FeaturePreviewSelector;
 }) {
   const app = new Hono();
   app.get('/machine-load', async (c) => {
@@ -22,14 +19,6 @@ export function createPeerMachineLoadRoutes(deps: {
     const refusal = () => {
       if (requestMayBeAnAgent(c.req.raw) || !deps.current(c.req.raw))
         return c.json({ success: false, error: 'Forbidden' }, 403);
-      if (!deps.preview.select({ enabled: () => true, disabled: () => false }))
-        return c.json(
-          new FeaturePreviewDisabledError(
-            'station-fleet-dashboard',
-            'Station Fleet',
-          ).refusal,
-          404,
-        );
     };
     const denied = refusal();
     if (denied) return denied;
@@ -47,7 +36,7 @@ export function createPeerMachineLoadRoutes(deps: {
     const peer = saved();
     if (!peer) return changed();
     const data = await deps.load.read(peer);
-    // The sign-in, the preview or the connection may have changed meanwhile.
+    // The sign-in or the connection may have changed meanwhile.
     const revoked = refusal();
     if (revoked) return revoked;
     if (saved()?.credential !== peer.credential) return changed();

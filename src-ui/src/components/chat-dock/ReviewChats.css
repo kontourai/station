@@ -1,0 +1,20 @@
+.review-chats__choice {
+  min-inline-size: 0;
+  padding-block: var(--k-space-2);
+  border-bottom: 1px solid var(--k-line);
+  overflow-wrap: anywhere;
+}
+.review-chats__choice > .cb {
+  inline-size: 100%;
+}
+.review-chats__detail {
+  display: block;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.review-chats__preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border-inline-start: 2px solid var(--k-action);
+  padding-inline-start: var(--k-space-2);
+}

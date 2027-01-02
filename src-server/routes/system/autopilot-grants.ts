@@ -1,4 +1,3 @@
-import { AUTOPILOT_PREVIEW_ID } from '@kontourai/station-contracts/autopilot';
 import { Hono } from 'hono';
 import {
   AutopilotAuditWriteError,
@@ -16,11 +15,6 @@ import {
   managedCeilingRefuses,
 } from '../../security/managed-approval-ceiling.js';
 import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
-import {
   type GrantMakerPorts,
   grantMakerView,
   recordGrantMaker,
@@ -37,16 +31,12 @@ const operatorRefusal = {
 /**
  * Operator-only routes for bounded Autopilot grants (`/config/autopilot-grants`).
  *
- * Retained maintenance policy (`docs/guides/feature-previews.md`):
- * - `POST /` (creating a new grant) requires the `autopilot-mode` Feature
- *   Preview to be enabled AND managed policy to permit `never`.
- * - `GET /`, `GET /sessions/:id`, `DELETE /:id`, and `DELETE /` remain
- *   available to the operator even after the preview is turned off so active
- *   grants can always be inspected and revoked.
+ * `POST /` (arming a new grant) requires managed policy to permit `never`.
+ * `GET /`, `GET /sessions/:id`, `DELETE /:id`, and `DELETE /` stay available
+ * to the operator so active grants can always be inspected and revoked.
  */
 export function createAutopilotGrantRoutes(
   store: AutopilotGrantStore,
-  preview: FeaturePreviewSelector,
   isRequestPrincipalCurrent: (request: Request) => boolean,
   ownerPrincipalId: string,
   postureOf?: (sessionId: string) => unknown,
@@ -63,11 +53,6 @@ export function createAutopilotGrantRoutes(
     }
   }
 
-  function assertCreateAllowed(request: Request) {
-    requireFeaturePreview(preview, AUTOPILOT_PREVIEW_ID, 'Autopilot mode');
-    assertOperator(request);
-  }
-
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
     assertOperator(c.req.raw);
@@ -75,9 +60,6 @@ export function createAutopilotGrantRoutes(
   });
 
   app.onError((error, c) => {
-    if (error instanceof FeaturePreviewDisabledError) {
-      return c.json(error.refusal, 404);
-    }
     if (error instanceof AutopilotGrantWriteRefused) {
       return c.json(operatorRefusal, 403);
     }
@@ -129,7 +111,7 @@ export function createAutopilotGrantRoutes(
   );
 
   app.post('/', async (c) => {
-    assertCreateAllowed(c.req.raw);
+    assertOperator(c.req.raw);
     if (managedCeilingRefuses('never')) {
       return c.json(managedApprovalCeilingRefusalBody(), 403);
     }
@@ -156,7 +138,7 @@ export function createAutopilotGrantRoutes(
       );
     }
     const data = await store.create(settings.data, ownerPrincipalId, () =>
-      assertCreateAllowed(c.req.raw),
+      assertOperator(c.req.raw),
     );
     recordGrantMaker(makers, c.req.raw, data.id);
     return c.json({ success: true, data }, 201);

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import type { Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import type { ConsentDecisionCredentialResolver } from '../../security/pairing-route-scopes.js';
@@ -150,7 +151,9 @@ export function registerOperatorSignInRoutes(
     guarded(c, async () => {
       const who = gate(c, true);
       if (who instanceof Response) return who;
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req
+        .json<{ nonce?: unknown } | null>()
+        .catch(() => null);
       if (typeof body?.nonce !== 'string')
         return c.json({ error: 'invalid_request' }, 400);
       return c.json(await deps.service.options(body.nonce, who));
@@ -160,7 +163,12 @@ export function registerOperatorSignInRoutes(
     guarded(c, async () => {
       const who = gate(c, true);
       if (who instanceof Response) return who;
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req
+        .json<{
+          ceremonyId?: unknown;
+          response?: AuthenticationResponseJSON;
+        } | null>()
+        .catch(() => null);
       if (
         typeof body?.ceremonyId !== 'string' ||
         typeof body?.response?.id !== 'string' ||
@@ -183,7 +191,9 @@ export function registerOperatorSignInRoutes(
     guarded(c, async () => {
       const who = gate(c, true);
       if (who instanceof Response) return who;
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req
+        .json<{ nonce?: unknown } | null>()
+        .catch(() => null);
       if (typeof body?.nonce !== 'string')
         return c.json({ error: 'invalid_request' }, 400);
       // Consume a render nonce under the same binding and origin gates as sign-in.

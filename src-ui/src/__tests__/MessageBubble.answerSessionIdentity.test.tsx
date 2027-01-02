@@ -105,7 +105,6 @@ vi.mock('../contexts/ProjectsContext', () => ({
 }));
 
 const voice = vi.hoisted(() => ({
-  stationVoice: false,
   activeTTS: {
     isSupported: true,
     speaking: false,
@@ -168,15 +167,8 @@ describe('MessageBubble answer Session identity', () => {
     ).toBeTruthy();
   }
 
-  test('offers follow-up without playback when Station Voice is off', async () => {
-    await openFollowUpAnswer();
-    expect(screen.queryByRole('menuitem', { name: 'Read aloud' })).toBeNull();
-  });
-
   test('reads the selected historical answer only on request alongside follow-up', async () => {
-    voice.stationVoice = true;
     onTestFinished(() => {
-      voice.stationVoice = false;
       voice.activeTTS.speak.mockClear();
     });
     await openFollowUpAnswer();

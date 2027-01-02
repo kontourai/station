@@ -3,8 +3,8 @@
  *
  * After boot, interrupted-turn recovery settles each turn the restart
  * interrupted (`InterruptedTurnRecovery.recoveredTurns`: banner written,
- * boundary resolved). Behind the `continue-unattended-after-restart`
- * preview, this hands one continuation turn for each such turn whose
+ * boundary resolved). While the default-off `continueUnattendedAfterRestart`
+ * setting is on, this hands one continuation turn for each such turn whose
  * recorded origin (`turn.started.dispatchOrigin`) is `task-dispatch` or
  * `delegation` to the conversation's inbox, oldest Task first.
  *
@@ -200,7 +200,7 @@ export class RestartContinuation {
     return outcomes;
   }
 
-  /** Capacity waits can outlive the Task, the interruption or the preview. */
+  /** Capacity waits can outlive the Task, the interruption or the setting. */
   placementRefusal({
     conversationId,
     clientTurnId,

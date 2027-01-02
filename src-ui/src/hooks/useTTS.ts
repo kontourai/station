@@ -27,7 +27,7 @@ export function agentVoiceKey(connectionId?: string, agent?: string) {
 }
 
 export function useTTS(agent?: string, token?: symbol): UseTTSResult {
-  const { activeTTS, stationVoice, connectionId } = useVoiceProviderContext();
+  const { activeTTS, connectionId } = useVoiceProviderContext();
   const { settings } = useFeatureSettings();
 
   const available = useAudioAvailable(token);
@@ -56,7 +56,7 @@ export function useTTS(agent?: string, token?: symbol): UseTTSResult {
     speak: (text, opts) => {
       if (!ownsAudio(token) || !activeTTS?.isSupported) return;
       const playback =
-        stationVoice && activeTTS.id === 'webspeech'
+        activeTTS.id === 'webspeech'
           ? {
               voiceURI:
                 (key && settings.agentVoices?.[key]) || settings.speechVoice,

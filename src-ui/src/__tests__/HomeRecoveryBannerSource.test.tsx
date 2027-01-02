@@ -10,7 +10,6 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { HomeRecoveryBannerSource } from '../components/notifications/HomeRecoveryBannerSource';
-import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
 import {
   StationDetailsHost,
   WorkspaceStationState,
@@ -22,7 +21,6 @@ import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 const state = vi.hoisted(() => ({
   apiBase: 'https://source.example.test',
   fetched: true,
-  preview: false,
   recovery: undefined as HomeRecoveryDisclosure | undefined,
 }));
 vi.mock('@kontourai/station-connect', async (importOriginal) => ({
@@ -41,25 +39,22 @@ afterEach(() => {
   act(() => bannerStore.reset());
   state.apiBase = 'https://source.example.test';
   state.fetched = true;
-  state.preview = false;
   state.recovery = undefined;
   window.localStorage.clear();
 });
 const view = () => (
-  <HiddenWarningsPreviewContext.Provider value={state.preview}>
-    <AuthorityPersistenceContext.Provider
-      value={{
-        status: 'verified',
-        namespace: 'home-recovery-warning-test',
-        observation: null,
-      }}
-    >
-      <HomeRecoveryBannerSource />
-      <WorkspaceStationState />
-      <StationDetailsHost />
-      <HiddenWarnings />
-    </AuthorityPersistenceContext.Provider>
-  </HiddenWarningsPreviewContext.Provider>
+  <AuthorityPersistenceContext.Provider
+    value={{
+      status: 'verified',
+      namespace: 'home-recovery-warning-test',
+      observation: null,
+    }}
+  >
+    <HomeRecoveryBannerSource />
+    <WorkspaceStationState />
+    <StationDetailsHost />
+    <HiddenWarnings />
+  </AuthorityPersistenceContext.Provider>
 );
 const recovered: HomeRecoveryDisclosure = {
   kind: 'recovered-from-copy',
@@ -132,7 +127,6 @@ test('withdraws prior-host recovery on selection change and explains unavailable
 });
 
 test('a different recovered copy brings the warning back', () => {
-  state.preview = true;
   state.recovery = recovered;
   const mounted = render(view());
   fireEvent.click(screen.getByRole('button', { name: 'Review Station' }));
@@ -153,7 +147,6 @@ test('a different recovered copy brings the warning back', () => {
 });
 
 test('a different recovery-read reason brings the warning back', () => {
-  state.preview = true;
   state.recovery = { kind: 'unavailable', reason: 'invalid-record' };
   const mounted = render(view());
   fireEvent.click(screen.getByRole('button', { name: 'Review Station' }));

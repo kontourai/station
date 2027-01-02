@@ -1,27 +1,23 @@
 # Local speech and media tools
 
-**Local speech** and **Walkthroughs** are Station-wide **Feature Previews, off by
-default**. The operator enables them in **Settings → Advanced → Feature previews**
-(`/settings?view=feature-previews&highlight=feature-previews`). **Local speech**
-gates `POST /api/transcription` and the **Station (local)** speech-to-text provider.
-**Walkthroughs** gates recording imports and reads; see the [import guide](walkthroughs.md).
-The runtime owns both previews and their shared services in
-[local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts).
-Choices persist and apply immediately without a restart.
+**Local speech** (`POST /api/transcription` and the **Station (local)**
+speech-to-text provider) works on a personal Station; it was a Feature Preview
+until 2026-12-21. **Walkthroughs** (recording imports and reads; see the
+[import guide](walkthroughs.md)) is still a Station-wide **Feature Preview, off
+by default**: the operator enables it in **Settings → Advanced → Feature
+previews**. A hosted Station serves neither. Their shared services are composed
+in [local-media-runtime.ts](../../src-server/runtime/bootstrap/local-media-runtime.ts).
+A personal host lists `local-speech` in the preview catalog as a read-only
+graduated entry that reads on; the app registers **Station (local)** only for a
+Station that lists Local speech.
 
-The operator-only `/api/media-tools/status` and `/api/media-tools/download` routes
-are available when **either** preview is enabled. With both off they return
-HTTP 404, `success:false`, `code:'feature_preview_disabled'`,
-`previewId:'walkthroughs'`, and the Settings path above; the explanation offers
-either switch. Transcription uses the same refusal with `previewId:'local-speech'`.
-The CLI preserves the server explanation and exits nonzero. A preview grants
-neither operator authority nor download consent. No automatic download occurs.
+The operator-only `/api/media-tools/status` and `/api/media-tools/download`
+routes serve both. Neither grants operator authority or download consent. No
+automatic download occurs.
 
-Existing device decoding may use host-installed or already downloaded ffmpeg
-with both previews off. It never downloads. The decoder's consent remedy leads
-to the gated media-tools routes, so the operator must enable either preview and
-consent before acquiring missing tools. Disabling hides access to the download
-routes without removing installed executables or breaking existing decoding.
+Existing device decoding may use host-installed or already downloaded ffmpeg.
+It never downloads. The decoder's consent remedy leads to the media-tools
+routes, where the operator consents before acquiring missing tools.
 
 Station acquires optional ffmpeg/ffprobe, sherpa-onnx and the English Parakeet
 TDT 110M int8 model only after operator consent. Nothing is fetched by status
@@ -86,7 +82,7 @@ Services are grouped by where processing happens:
 
 | Group | Who receives the recording |
 | --- | --- |
-| On this Station | The named Station. Needs **Local speech**. English only. |
+| On this Station | The named Station. Only a personal Station offers it. English only. |
 | Browser service, may go online | The browser's speech service, which may process audio online. |
 | Direct from this device | A Speaches server you connected, until reload. |
 | Chosen by an extension | The extension decides. Station does not claim it is local. |
@@ -108,9 +104,8 @@ connection.
 After choosing, press **Record**. Finishing setup or a download never starts
 the microphone. Press the microphone again to stop. The words join your draft
 once, after anything you typed, and are never sent. **Discard recording**
-releases the microphone and uploads nothing. On a phone with **Station
-Voice** on, the microphone opens a menu first: choose **Dictate**, which also
-says who hears you. Station uploads the clip and transcribes it on the host.
+releases the microphone and uploads nothing. On a phone, the microphone opens
+a menu first: choose **Dictate**, which also says who hears you. Station uploads the clip and transcribes it on the host.
 The microphone is released before upload; the control shows **Cancel
 transcription** while waiting. This is batch dictation, with no interim text.
 It needs MediaRecorder, microphone permission, and HTTPS or loopback.
@@ -119,8 +114,8 @@ If the Station lacks speech tools, setup and Voice settings show its name,
 the model and the missing size. The operator can choose **Download**, which
 requests only the missing components. **Speech components** lists versions
 and sizes. **Customize → Providers → Speech services** shows the same status
-in detail and needs only **Local speech**. Direct servers there still need
-**Station Voice**. Closing the page does not stop an admitted download, and
+in detail, beside any direct servers. Closing the page does not stop an
+admitted download, and
 reopening shows its progress. A failed download waits for **Retry**. The CLI
 commands above work too.
 
@@ -136,12 +131,8 @@ failures show a remedy beside the composer. It stays
 until the next attempt. Nothing retries or downloads automatically. The client bounds recording to 60 minutes
 and 32 MiB; the server also validates the uploaded clip.
 
-The UI follows the same live preview query as destination visibility. Disabling
-removes the provider and cancels its capture/upload when that choice is observed;
-changing Station, choosing a service (even the same one), leaving the chat or
-closing the owning composer also discards pending dictation. The server preview switch itself does not cancel recognition already admitted.
-A toggle made in another client is observed on the existing query’s next
-refresh; the route still rechecks persisted preview state on every request.
+Changing Station, choosing a service (even the same one), leaving the chat or
+closing the owning composer discards pending dictation.
 
 ## Test the microphone and transcription
 
@@ -163,10 +154,10 @@ microphone test offers playback but no level.
 
 ## Talk in an existing chat
 
-Enable **Station Voice** under **Settings → Advanced → Feature previews**.
-This adds controls without asking for microphone access or installing models.
-**Local speech** is a separate choice, needed only for Station transcription.
-For a first call, open **Settings → Voice**. Choose input and
+Talk needs no setup step: it asks for no microphone access and installs no
+models until you start a call. **Local speech** is a separate choice, needed
+only for Station transcription. For a first call, open **Settings → Voice**.
+Choose input and
 playback services. With browser playback you can preview an installed voice
 and change its speed. Select **Manage speech services** to open **Customize →
 Providers**. Use Back to return to your saved playback settings.
@@ -254,7 +245,7 @@ Disconnect before removing a model. These controls manage Speaches only.
 Select input, playback or both. For playback, enter a voice name supported
 by the model. **Use selected models** connects this tab. The service receives
 recordings for input and reply text for playback. Reloading, changing
-Stations or disabling the preview disconnects it. Select an available
+Stations disconnects it. Select an available
 service again in **Settings → Voice** to resume. Station never silently
 switches a saved service to a different provider.
 
@@ -291,15 +282,11 @@ bytes rather than a caller-selected host path. It checks streamed as well as
 declared size (32 MiB), limits upload reading to 60 seconds, and checks current
 authentication before upload, transcription and response. It is independent of
 a Project. The composed body budget passes a lazy bounded stream, so the
-preview and current-principal checks precede reading. Refusals close the upload
+current-principal check precedes reading. Refusals close the upload
 connection. The built-UI proxy uses a 60-second media receive-idle window and
 a 16-minute transcription response window after upload, preserving the
 recognizer deadline through that entry point. The media-tools routes require the operator because they install
-executables into the instance home. Both route families mount on personal hosts. Selectors are read for each request
-and again before download/recognition after reading its body. Disabling does not
-cancel a download or recognition already started. A missing or unreadable preview
-store selects off. The preview owner requires real human speech accuracy,
-platform loading, resource and operator usability evidence before promotion.
+executables into the instance home. Both route families mount on personal hosts.
 See [API](../reference/api.md#local-speech-and-media-tools),
 [SDK](../reference/sdk.md#local-speech-and-media-tools) and
 [CLI](../reference/cli.md#local-speech-and-media-tools).

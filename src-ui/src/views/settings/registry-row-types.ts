@@ -19,6 +19,7 @@ export interface RegistryRowComponentProps {
   definition: SettingDefinition;
   value: unknown;
   readOnly?: boolean;
+  unavailable?: string;
   provenance?: SettingProvenanceEntry;
   onChange: (value: unknown) => void;
   /**

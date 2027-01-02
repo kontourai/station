@@ -8,7 +8,6 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
-  inbox: false,
   toastMode: undefined as 'all' | 'important' | 'quiet' | undefined,
   updateLocal: vi.fn(),
   preferences: {
@@ -40,9 +39,6 @@ vi.mock('../../../contexts/NavigationContext', async (load) => ({
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
-  useFeaturePreviewsQuery: () => ({
-    data: [{ id: 'notification-inbox', enabled: state.inbox }],
-  }),
   useNotificationPreferencesQuery: () => state.preferences,
   usePairedDevicesQuery: () => ({
     data: state.deviceError ? undefined : state.devices,
@@ -78,7 +74,6 @@ function patched(): Record<string, unknown> {
 }
 
 beforeEach(() => {
-  state.inbox = false;
   state.toastMode = undefined;
   state.updateLocal.mockReset();
   state.mutate.mockReset();
@@ -127,12 +122,17 @@ describe('NotificationDeliverySettings', () => {
     };
     rerender(<NotificationDeliverySettings />);
     expect(screen.queryByText(description)).toBeNull();
+    expect(
+      screen.getByRole('combobox', {
+        name: 'Agent notifications',
+        description: /agent pop-ups, phone alerts and desktop notifications/,
+      }),
+    ).toHaveProperty('value', 'all');
     expect(state.patch).not.toHaveBeenCalled();
     expect(state.mutate).not.toHaveBeenCalled();
   });
 
   test('the shared default keeps a saved Off and the separate limits after reload', () => {
-    state.inbox = true;
     state.toastMode = 'quiet';
     state.preferences.data = {
       ...defaultNotificationPreferences(),
@@ -223,12 +223,9 @@ describe('NotificationDeliverySettings', () => {
     expect(state.mutate).not.toHaveBeenCalled();
   });
 
-  test('the local limit stays usable when Station settings fail, and hidden outside the preview', () => {
+  test('the local limit stays usable when Station settings fail', () => {
     state.preferences.error = new Error('Offline');
-    const view = render(<NotificationDeliverySettings />);
-    expect(screen.queryByLabelText('Show alerts')).toBeNull();
-    state.inbox = true;
-    view.rerender(<NotificationDeliverySettings />);
+    render(<NotificationDeliverySettings />);
     const local = screen.getByLabelText('Show alerts');
     expect(local).toHaveProperty('value', 'all');
     fireEvent.change(local, { target: { value: 'important' } });

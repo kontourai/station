@@ -44,6 +44,7 @@ import { useScopedProjectQuery } from '../contexts/ProjectsContext';
 import { useConfirmedWrite } from '../hooks/useConfirmedWrite';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useProjectSettingsCapabilities } from '../hooks/useProjectSettingsCapabilities';
+import { useSecondStation } from '../hooks/useSecondStation';
 import { useSectionNavigation } from '../hooks/useSectionNavigation';
 import { useSurfaceVisibility } from '../hooks/useSurfaceVisibilityFlags';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
@@ -51,8 +52,8 @@ import { isProjectShared } from '../lib/project-sharing';
 import { visibleProjectViews } from '../lib/project-views';
 import { workspaceModeCopy } from '../lib/workspace-mode-copy';
 import { CustomizeDetailTitle } from './customize/CustomizeDetailTitle';
+import { CopiedChatsRow } from './project-settings/CopiedChatsRow';
 import { ProjectSettingsPhoneNav } from './project-settings/ProjectSettingsPhoneNav';
-import { PROJECT_COORDINATION_PREVIEW_ID } from './project-settings/projectCoordinationPreview';
 import {
   type AgentFeedbackSwitches,
   useAgentFeedbackDefaults,
@@ -63,10 +64,7 @@ import {
   buildProjectForm,
   buildProjectSavePayload,
 } from './project-settings/utils';
-import {
-  STATION_FLEET_PREVIEW,
-  stationSectionPath,
-} from './station/station-sections';
+import { stationSectionPath } from './station/station-sections';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
 
@@ -108,20 +106,30 @@ const ALIASES = {
   'agent-feedback': 'pull-requests',
 };
 const PREVIEWS = {
-  memory: [PROJECT_COORDINATION_PREVIEW_ID, 'Project memory, models and usage'],
-  usage: [PROJECT_COORDINATION_PREVIEW_ID, 'Project memory, models and usage'],
   coordinator: [
     PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
     'Project Room coordinator',
   ],
   schedules: ['project-schedules', 'Project schedules'],
-  'task-connections': [STATION_FLEET_PREVIEW, 'Station Fleet'],
   'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
   'open-factory-runs': [
     OPEN_FACTORY_RUNS_PREVIEW_ID,
     'The Factory runs preview',
   ],
 } as const;
+/**
+ * Sections whose preview has retired. A current host lists a graduated
+ * entry for each, read as on; an older host still lists its own choice.
+ * They are ordinary sections, not grouped under Previews.
+ */
+const RETIRED_PREVIEW_SECTIONS: ReadonlySet<string> = new Set([
+  'coordinator',
+  'schedules',
+]);
+/** Sections whose retired preview became a Station setting, and where it is. */
+const SETTING_SECTIONS: Readonly<Record<string, string>> = {
+  schedules: '/settings?view=agent-runs&highlight=project-schedules',
+};
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');
 const loadSharedTaskAgent = () =>
@@ -264,7 +272,7 @@ function ProjectSettingsEditor({
   const { navigate } = useNavigation();
   const mobile = useIsMobile();
   const { flags, previewsLoading } = useSurfaceVisibility();
-  const coordinationOn = flags.has(PROJECT_COORDINATION_PREVIEW_ID);
+  const secondStation = useSecondStation({ ask: true });
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),
   );
@@ -508,7 +516,7 @@ function ProjectSettingsEditor({
     )
       return;
     const options = {
-      projectCoordination: coordinationOn,
+      projectCoordination: true,
       agentInstructions: graduated,
       views: !viewsOutdated,
     };
@@ -539,6 +547,10 @@ function ProjectSettingsEditor({
   const previewAllowed = (id: keyof typeof PREVIEWS) =>
     flags.has(PREVIEWS[id][0]) &&
     (id !== 'coordinator' || coordinator.data === true);
+  // Task connections need another Station to connect to; with one, the
+  // section is not listed (its route stays and says why).
+  const needsSecondStation =
+    activeSection === 'task-connections' && !secondStation;
   const values: Record<string, string | undefined> = {
     general: form.name,
     workspace: [
@@ -562,11 +574,15 @@ function ProjectSettingsEditor({
       ? repository.isError || !!forge
       : id === 'people'
         ? people
-        : id in PREVIEWS
-          ? previewAllowed(id as keyof typeof PREVIEWS)
-          : true,
+        : id === 'task-connections'
+          ? secondStation
+          : id in PREVIEWS
+            ? previewAllowed(id as keyof typeof PREVIEWS)
+            : true,
   );
-  const firstPreview = visible.find(([id]) => id in PREVIEWS)?.[0];
+  const firstPreview = visible.find(
+    ([id]) => id in PREVIEWS && !RETIRED_PREVIEW_SECTIONS.has(id),
+  )?.[0];
   const navigation = {
     label: 'Project settings sections',
     items: visible.map(([key, label]) => ({
@@ -584,7 +600,19 @@ function ProjectSettingsEditor({
   const title = SECTIONS.find(([id]) => id === activeSection)?.[1] ?? 'General';
 
   let unavailable: React.ReactNode;
-  if (
+  if (needsSecondStation) {
+    unavailable = (
+      <Empty
+        label="Task connections need another Station"
+        description="Save another Station on this device or pair it with this Station."
+        action={
+          <Button onClick={() => navigate(stationSectionPath('stations'))}>
+            Add a Station
+          </Button>
+        }
+      />
+    );
+  } else if (
     previewSection &&
     !previewAllowed(activeSection as keyof typeof PREVIEWS)
   ) {
@@ -595,16 +623,23 @@ function ProjectSettingsEditor({
       ) : (
         <Empty
           label={`${previewSection[1]} is off`}
-          description={`Turn it on in Settings › Feature previews to use ${title} here.`}
+          description={
+            SETTING_SECTIONS[activeSection]
+              ? `Turn it on in Settings › Agent runs to use ${title} here.`
+              : `Turn it on in Settings › Feature previews to use ${title} here.`
+          }
           action={
             <Button
               onClick={() =>
                 navigate(
-                  '/settings?view=feature-previews&highlight=feature-previews',
+                  SETTING_SECTIONS[activeSection] ??
+                    '/settings?view=feature-previews&highlight=feature-previews',
                 )
               }
             >
-              Enable it in Feature previews
+              {SETTING_SECTIONS[activeSection]
+                ? 'Open Agent runs'
+                : 'Enable it in Feature previews'}
             </Button>
           }
         />
@@ -697,7 +732,7 @@ function ProjectSettingsEditor({
           <>
             <LazyBoundary
               load={loadChat}
-              componentProps={{ ...fields, coordinationOn }}
+              componentProps={{ ...fields, coordinationOn: true }}
               pending={pending}
             />
             {fields.form.workingDirectory && (
@@ -707,6 +742,16 @@ function ProjectSettingsEditor({
                   checked={fields.form.copyEngineChats}
                   onChange={(checked) =>
                     fields.setField('copyEngineChats', checked)
+                  }
+                />
+                <CopiedChatsRow
+                  project={slug}
+                  projectName={savedForm.name}
+                  copying={savedForm.copyEngineChats}
+                  changing={
+                    write.pending ||
+                    fields.form.copyEngineChats !== savedForm.copyEngineChats ||
+                    fields.form.workingDirectory !== savedForm.workingDirectory
                   }
                 />
               </PageSection>
@@ -857,14 +902,10 @@ function ProjectSettingsEditor({
               savedForm,
               setForm,
               setField,
-              instructionsAvailable:
-                graduated || coordinationOn
-                  ? true
-                  : !capability.data || previewsLoading
-                    ? undefined
-                    : false,
+              // Only a confirmed lack of support should ask for an update.
+              instructionsAvailable: capability.data?.instructions,
               graduated,
-              pauseEnabled: flags.has('project-pause-archive'),
+              pauseEnabled: true,
             }}
             pending={pending}
           />

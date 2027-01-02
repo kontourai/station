@@ -1,0 +1,11 @@
+{
+  "revision": "a3f51c690e418f5b7c950848eeb5abdbd47d2faa",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked every citing page: api.md changed only in the landing-tax paragraph (the gate is the pullRequestAgentFeedback setting, not a preview); integrating-station.md doesn't describe that route.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked every citing page: api.md changed only in the landing-tax paragraph (the gate is the pullRequestAgentFeedback setting, not a preview); integrating-station.md doesn't describe that route.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked every citing page: api.md changed only in the landing-tax paragraph (the gate is the pullRequestAgentFeedback setting, not a preview); integrating-station.md doesn't describe that route.","inputs":["docs/reference/api.md"]}
+  ]
+}

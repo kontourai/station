@@ -97,7 +97,7 @@ export interface ChatDockWorkspaceControls {
 
 /**
  * Chat's OWN toolbar (#2046 2b). What belongs here is the chat on screen and
- * the dock's primary verbs: the identity (title, agent, engine, on one line),
+ * the dock's primary verbs: the title, Agent, engine and Project,
  * the inbox toggle, New chat, and one overflow menu
  * that holds everything else — the working chats, the chat's commands, and
  * the region's own commands when the region host offers them
@@ -117,6 +117,7 @@ interface ChatDockHeaderProps {
   chatIdentity?: React.ReactNode;
   /** Imported chats keep their origin visible when no composer owns that context. */
   retainIdentityInNamedPane?: boolean;
+  namedPaneScope?: React.ReactNode;
   /** Full-screen layout placement: no region bar, so this renders its own. */
   fullscreen?: boolean;
   /** #3309: tab-strip controls folded into this bar. Absent while collapsed. */
@@ -149,6 +150,7 @@ interface ChatDockHeaderProps {
 export function ChatDockHeader({
   chatIdentity,
   retainIdentityInNamedPane = false,
+  namedPaneScope,
   chatControls,
   fullscreen = false,
   workspaceControls,
@@ -359,7 +361,9 @@ export function ChatDockHeader({
         >
           {chatIdentity}
         </div>
-      ) : null}
+      ) : (
+        namedPaneScope
+      )}
       {/* The chip states the PARENT's activity; a subagent on screen is not
           that chat, so its header must not say "Done" over running work. */}
       {childCovered ? null : (sessionContextChip ?? null)}

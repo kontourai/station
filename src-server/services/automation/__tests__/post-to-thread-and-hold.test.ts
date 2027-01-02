@@ -5,7 +5,7 @@ import { pullRequestSemanticKey } from '@kontourai/telltale';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createAutomationActionsRuntime } from '../../../runtime/automation-actions-runtime.js';
-import type { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
+import type { FeaturePreviewSelector } from '../../feature-previews/feature-preview-registry.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../identity/principal-resolver.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
@@ -154,15 +154,13 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       message: string;
     }> = [];
     const recordedRuleStarts: unknown[] = [];
-    const previews = {
-      bind: () => ({
-        select: <T>({ enabled }: { enabled: () => T; disabled: () => T }) =>
-          enabled(),
-      }),
-    } as unknown as FeaturePreviewRegistry;
+    const settingOn: FeaturePreviewSelector = {
+      select: ({ enabled }) => enabled(),
+    };
     const runtime = createAutomationActionsRuntime({
       hosted: false,
-      featurePreviews: previews,
+      tasksSetting: settingOn,
+      stepsSetting: settingOn,
       store,
       projects: { listProjects: () => [{ id: 'proj-1', slug: 'station' }] },
       checkAgentStart: async () => undefined,
@@ -669,17 +667,15 @@ describe('post-to-thread action + closeOn + human-promoted hold lift', () => {
       ['thread-untrusted', []],
     ]);
 
-    const previews = {
-      bind: () => ({
-        select: <T>({ enabled }: { enabled: () => T; disabled: () => T }) =>
-          enabled(),
-      }),
-    } as unknown as FeaturePreviewRegistry;
+    const settingOn: FeaturePreviewSelector = {
+      select: ({ enabled }) => enabled(),
+    };
 
     const existingThreads = new Set(['thread-budget', 'thread-untrusted']);
     const runtime = createAutomationActionsRuntime({
       hosted: false,
-      featurePreviews: previews,
+      tasksSetting: settingOn,
+      stepsSetting: settingOn,
       untrustedMarks: () => ({
         mark: (id: string) => {
           markedUntrusted.push(id);

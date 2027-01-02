@@ -22,7 +22,21 @@
 
     "src-ui/src/hooks/useDeveloperFeatures.ts",
 
-    "src-ui/src/components/connections/useStationRoutes.ts"
+    "src-ui/src/components/connections/useStationRoutes.ts",
+
+    "src-ui/src/hooks/orchestration/eventHandlers.ts",
+
+    "src-ui/src/hooks/orchestration/semanticDeliveryBuffer.ts",
+
+    "src-ui/src/hooks/orchestration/sequencedLiveEvents.ts",
+
+    "src-ui/src/hooks/orchestration/useActiveChatTranscript.ts",
+
+    "src-ui/src/hooks/orchestration/useSessionTranscriptEvents.ts",
+
+    "src-ui/src/hooks/orchestration/useTranscriptLiveEvents.ts",
+
+    "tests/buffered-answer-delivery.spec.ts"
   ],
 
   "checks": [

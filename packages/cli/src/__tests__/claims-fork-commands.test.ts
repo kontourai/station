@@ -121,9 +121,11 @@ describe('station claims and conversation fork over HTTP', () => {
         body: {
           success: true,
           data: {
-            // C1 CSI (U+009B) passes the route's C0 check; it must not
-            // reach the terminal raw.
-            claims: [{ ...CLAIM, note: 'done \u009b31mRED' }],
+            // C1 CSI passes the route's C0 check. The astral format
+            // character must escape as two code units, unlike the emoji.
+            claims: [
+              { ...CLAIM, note: 'done \u009b31mRED\u2028\u2029\u{e0001}🚀' },
+            ],
           },
         },
       };
@@ -136,7 +138,9 @@ describe('station claims and conversation fork over HTTP', () => {
       expect(human).toContain(
         'Session session-1 in Project project-id-1, Task task-1; expires 2026-10-28T11:00:00.000Z',
       );
-      expect(human).toContain('done \\u009b31mRED');
+      expect(human).toContain(
+        'done \\u009b31mRED\\u2028\\u2029\\udb40\\udc01🚀',
+      );
       expect(human).not.toContain('\u009b');
     });
 

@@ -114,7 +114,7 @@ test('reads pull request references for a Project and Session with one query', a
   ).rejects.toThrow('Pull request references response is malformed');
 });
 
-test('keeps the preview refusal code for the composer to explain', async () => {
+test("keeps an older host's preview refusal code for the composer to explain", async () => {
   transport.getJson.mockResolvedValue(
     new Response(
       JSON.stringify({

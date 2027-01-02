@@ -770,6 +770,9 @@ describe('resolveRuntimeCorsOrigin', () => {
     app.get('/foreign-throw', () => {
       throw foreignThrow;
     });
+    app.get('/foreign-string', () => {
+      throw 'unauthorized';
+    });
 
     const response = await app.request('http://station.test/foreign-throw');
     const body = (await response.json()) as {
@@ -788,6 +791,17 @@ describe('resolveRuntimeCorsOrigin', () => {
       'Unhandled runtime HTTP non-Error throw',
       { correlationId: body.error.correlationId },
     );
+
+    // A string thrown by a provider must not acquire the meaning of an
+    // authentication error when the router wraps it in an Error.
+    const stringResponse = await app.request('/foreign-string');
+    expect(stringResponse.status).toBe(500);
+    expect(await stringResponse.json()).toMatchObject({
+      error: { code: 'internal_error' },
+    });
+    const logs = JSON.stringify(vi.mocked(logger.error).mock.calls);
+    expect(logs).not.toContain('secret-value');
+    expect(logs).not.toContain('unauthorized');
   });
 });
 

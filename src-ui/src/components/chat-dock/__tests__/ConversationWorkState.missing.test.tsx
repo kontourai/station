@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
+import { markHomeStartPainted } from '../../../app-shell/after-home-paint';
 
 const file = vi.hoisted(() => ({ missing: true }));
 // The real boundary, with a network in front of the part's own loader.
@@ -18,7 +19,7 @@ vi.mock('../LiveConversationWorkState', () => ({
   default: () => <p>Settled chats are here</p>,
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['conversation-resolution']),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -42,6 +43,7 @@ afterEach(() => {
 
 test('the app around it stays while the file for settled chats is lost, and it comes back by itself', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  markHomeStartPainted();
   vi.useFakeTimers({ shouldAdvanceTime: true });
   render(
     <ConversationWorkStateProvider>
