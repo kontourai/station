@@ -898,7 +898,9 @@
 
     "src-server/domain/migrations/personal-board-recovery.ts",
 
-    "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts"
+    "src-server/routes/me/__tests__/personal-layout-recovery.routes.test.ts",
+
+    "src-server/routes/knowledge/knowledge-cross-project.ts"
   ],
 
   "checks": [

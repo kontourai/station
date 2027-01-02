@@ -508,12 +508,48 @@ test.each([
         .getQueryCache()
         .getAll()
         .filter((query) => query.queryKey[0] === 'learning-review'))
-        expect(JSON.stringify(query.state.data)).not.toContain(
+        expect(JSON.stringify(query.state.data ?? null)).not.toContain(
           'Canonical source body',
         );
     });
   },
 );
+
+test('only opening an operator record shows its decision reason and loss of access clears it', async () => {
+  const context = fixture(true);
+  render(
+    <QueryClientProvider client={context.client}>
+      <LearningReviewPanel
+        slug="demo"
+        projectId="project-id"
+        authority={data.authority}
+      />
+    </QueryClientProvider>,
+  );
+  const row = await screen.findByRole('button', {
+    name: /Keep evidence · approved/,
+  });
+  expect(screen.queryByText('Reviewed')).toBeNull();
+  expect(context.requests).toHaveBeenCalledTimes(1);
+  fireEvent.click(row);
+  expect(await screen.findByText('Reviewed')).toBeTruthy();
+  expect(screen.getByText('Decision reason')).toBeTruthy();
+  expect(screen.getByText('Fewer lost receipts')).toBeTruthy();
+  expect(row.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(row);
+  expect(screen.queryByText('Reviewed')).toBeNull();
+  context.revoke();
+  fireEvent.click(row);
+  expect(screen.queryByText('Reviewed')).toBeNull();
+  expect(await screen.findByText('Learning access changed')).toBeTruthy();
+  expect(screen.queryByText('Reviewed')).toBeNull();
+  await waitFor(() => {
+    for (const query of context.client.getQueryCache().getAll())
+      expect(JSON.stringify(query.state.data ?? null)).not.toContain(
+        'Reviewed',
+      );
+  });
+});
 
 test.each(['decision', 'index', 'detail'] as const)(
   'an observed %s refusal clears protected owner rows and an open inspector until an authoritative read restores access',
@@ -528,9 +564,9 @@ test.each(['decision', 'index', 'detail'] as const)(
         />
       </QueryClientProvider>,
     );
-    fireEvent.change(await screen.findByLabelText('Learning'), {
-      target: { value: 'learning-one' },
-    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Keep evidence/ }),
+    );
     await screen.findByText('Proposed guidance');
     fireEvent.change(screen.getByLabelText('Action'), {
       target: { value: 'activate' },
@@ -578,18 +614,18 @@ test.each(['decision', 'index', 'detail'] as const)(
         .getQueryCache()
         .getAll()
         .filter((query) => query.queryKey[0] === 'learning-review'))
-        expect(JSON.stringify(query.state.data)).not.toContain(
+        expect(JSON.stringify(query.state.data ?? null)).not.toContain(
           'Canonical source body',
         );
     });
     expect(screen.queryByText('Proposed guidance')).toBeNull();
-    expect(screen.queryByLabelText('Learning')).toBeNull();
+    expect(screen.queryByRole('list', { name: 'Project learning' })).toBeNull();
     expect(context.apply).not.toHaveBeenCalled();
     context.restoreAccess();
     fireEvent.click(screen.getByRole('button', { name: 'Check access' }));
-    fireEvent.change(await screen.findByLabelText('Learning'), {
-      target: { value: 'learning-one' },
-    });
+    fireEvent.click(
+      await screen.findByRole('button', { name: /Keep evidence/ }),
+    );
     expect(await screen.findByText('Proposed guidance')).toBeTruthy();
   },
 );

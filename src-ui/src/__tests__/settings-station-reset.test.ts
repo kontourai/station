@@ -71,6 +71,13 @@ describe('buildStationResetPlan', () => {
     }
   });
 
+  test('withdraws outside permission without undoing an earlier opt-out', () => {
+    const plan = buildStationResetPlan(
+      fileProvenance('knowledgeStores', 'pastChatSearchDestination'),
+    );
+    expect(plan.delta).toEqual({ pastChatSearchDestination: null });
+  });
+
   test('never clears usage telemetry, whose default is the permissive state', () => {
     // A stored `telemetryEnabled` is almost always `false` — the artifact of
     // someone opting out — and the registry default is `true`. Clearing it
@@ -228,10 +235,8 @@ describe('buildStationResetPlan', () => {
       // Pairing: restore the Station's default-off LAN publication choice.
       'lanDiscoveryEnabled',
       'trustedConsentOrigin',
-      // Your knowledge: past conversations in Knowledge. Clearing it
-      // stops the next startup registering root:conversations; it does not
-      // remove a root that already exists.
-      'knowledgeStores',
+      // Reset withdraws permission to send chats to an outside provider.
+      'pastChatSearchDestination',
       // Private memory: clearing it stops collecting and the brief; saved
       // memories stay on disk.
       'privateMemory',

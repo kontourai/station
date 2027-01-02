@@ -20,7 +20,13 @@ import { PageGroup, PageGroupList } from '../components/PageGroup';
 import { PageRow } from '../components/PageRow';
 import { PageSection } from '../components/PageSection';
 import { StatusChip } from '../components/StatusChip';
-import { Empty, ErrorState, Skeleton } from '../components/state';
+import {
+  Empty,
+  ErrorState,
+  Skeleton,
+  SkeletonBlock,
+} from '../components/state';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { useScopedProjectsQuery } from '../contexts/ProjectsContext';
 import { useCloseShortcut } from '../hooks/useCloseShortcut';
@@ -58,6 +64,8 @@ function projectKnowledgePath(slug: string): string {
   return `${getPathForView({ type: 'project-edit', slug })}?section=knowledge`;
 }
 
+type Directory = { station: string; storeId: string; dataDir: string };
+
 export function KnowledgeConnectionView() {
   const { navigate } = useNavigation();
 
@@ -87,9 +95,16 @@ export function KnowledgeConnectionView() {
     embeddingProvider: fallbackEmbedding,
     blockedEmbedding,
   } = getKnowledgeInventory(connections);
-  const vectorDb =
-    findModelConnectionById(connections, status?.vectorDb?.id) ??
-    fallbackVectorDb;
+  // The status and connection list can refresh separately. Never substitute
+  // a different editable store for one the index explicitly named.
+  const selectedStore = status?.vectorDb
+    ? findModelConnectionById(connections, status.vectorDb.id)
+    : fallbackVectorDb;
+  const vectorDb = selectedStore?.capabilities.includes('vectordb')
+    ? selectedStore
+    : null;
+  const host = useHostRequestAuthorityScope();
+  const station = JSON.stringify([host?.apiBase, host?.authorityKey]);
   const embeddingProvider =
     findModelConnectionById(connections, status?.embedding?.id) ??
     fallbackEmbedding;
@@ -102,61 +117,63 @@ export function KnowledgeConnectionView() {
   const [moreFocused, setMoreFocused] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const advancedId = useId();
-  const [dataDir, setDataDir] = useState<string | null>(null);
+  // Save, test and their late replies belong to a store, even if the next
+  // connection has the same directory. Keep the edit until it is resolved.
+  const [draft, setDraft] = useState<Directory | null>(null);
+  const [justSaved, setJustSaved] = useState<
+    (Directory & { readAt: number }) | null
+  >(null);
+  const matchesStore = (value: Directory) =>
+    value.station === station && value.storeId === vectorDb?.id;
   // A finished save is the saved directory until the connections are read again.
-  const [justSaved, setJustSaved] = useState<{
-    dataDir: string;
-    readAt: number;
-  } | null>(null);
   const savedDataDir =
-    justSaved && justSaved.readAt === connectionsQuery.dataUpdatedAt
+    justSaved &&
+    matchesStore(justSaved) &&
+    justSaved.readAt === connectionsQuery.dataUpdatedAt
       ? justSaved.dataDir
       : ((vectorDb?.config.dataDir as string | undefined) ?? '');
-  const editingDataDir = dataDir ?? savedDataDir;
-  const dirty = editingDataDir !== savedDataDir;
+  const changedStore = draft !== null && !matchesStore(draft);
+  const editingDataDir = draft?.dataDir ?? savedDataDir;
+  const dirty = changedStore || editingDataDir !== savedDataDir;
 
-  // A test checks the saved directory, so its result describes only the
-  // directory that was saved when it ran.
-  const [testedDataDir, setTestedDataDir] = useState<string | null>(null);
-  const [testResult, setTestResult] = useState<{
-    healthy: boolean;
-  } | null>(null);
-  const [testError, setTestError] = useState<string | null>(null);
-  const testIsCurrent = !dirty && testedDataDir === savedDataDir;
+  const [tested, setTested] = useState<Directory | null>(null);
+  const testMutation = useTestVectorDbConnectionMutation();
+  const testIsCurrent =
+    !dirty &&
+    tested &&
+    matchesStore(tested) &&
+    tested.dataDir === savedDataDir &&
+    testMutation.variables === tested.storeId;
 
   // Set by the press itself. The mutation reports its own state a moment later,
   // when a second press or an edit could already have arrived.
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<Error | null>(null);
+  const submitted = useRef<Directory | null>(null);
   const saveMutation = useSaveModelConnectionMutation({
     onError: (error) => {
+      submitted.current = null;
       setSaving(false);
       setSaveError(error);
     },
-    onSuccess: (_saved, { connection }) => {
+    onSuccess: () => {
+      const saved = submitted.current;
+      submitted.current = null;
       setSaving(false);
-      const saved = connection.config.dataDir as string;
-      setJustSaved({
-        dataDir: saved,
-        readAt: connectionsQuery.dataUpdatedAt,
-      });
-      // Text typed while the save was running is a newer draft: keep it.
-      setDataDir((draft) => (draft === saved ? null : draft));
+      if (!saved) return;
+      setJustSaved({ ...saved, readAt: connectionsQuery.dataUpdatedAt });
+      // Keep any newer edit, even if its directory text matches another store.
+      setDraft((current) =>
+        current?.station === saved.station &&
+        current.storeId === saved.storeId &&
+        current.dataDir === saved.dataDir
+          ? null
+          : current,
+      );
     },
   });
 
-  const testMutation = useTestVectorDbConnectionMutation({
-    onSuccess: (data) => {
-      setTestResult(data ?? null);
-      setTestError(null);
-    },
-    onError: (err: Error) => {
-      setTestResult(null);
-      setTestError(describeStationFailure(err).body);
-    },
-  });
-
-  const { DiscardModal } = useUnsavedGuard(dirty);
+  const { guard, DiscardModal } = useUnsavedGuard(dirty);
   useCloseShortcut(() => navigate('/customize'));
 
   const searchOn = Boolean(status?.embedding?.enabled);
@@ -441,7 +458,43 @@ export function KnowledgeConnectionView() {
             </DisclosureToggle>
             {advancedOpen && (
               <div id={advancedId}>
-                {vectorDb ? (
+                {loading ? (
+                  <SkeletonBlock count={1} label="Loading index storage" />
+                ) : failed ? (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load index storage"
+                    description="Try the status check above again."
+                  />
+                ) : changedStore ? (
+                  <ErrorState
+                    variant="compact"
+                    title="The index store changed"
+                    description={
+                      draft.station === station ? (
+                        <>
+                          Your edit belongs to the previous store.{' '}
+                          <code>{draft.dataDir}</code>
+                        </>
+                      ) : (
+                        'Your edit belongs to a different Station connection.'
+                      )
+                    }
+                    action={
+                      <Button
+                        disabled={saving}
+                        onClick={() =>
+                          guard(() => {
+                            setDraft(null);
+                            setSaveError(null);
+                          })
+                        }
+                      >
+                        Discard edit
+                      </Button>
+                    }
+                  />
+                ) : vectorDb ? (
                   <div className="knowledge-view__card">
                     <PageRow
                       className="knowledge-view__card-header"
@@ -468,7 +521,12 @@ export function KnowledgeConnectionView() {
                         type="text"
                         value={editingDataDir}
                         onChange={(e) => {
-                          setDataDir(e.target.value);
+                          const dataDir = e.target.value;
+                          setDraft(
+                            !saving && dataDir === savedDataDir
+                              ? null
+                              : { station, storeId: vectorDb.id, dataDir },
+                          );
                           setSaveError(null);
                         }}
                       />
@@ -476,7 +534,14 @@ export function KnowledgeConnectionView() {
                     <div className="knowledge-view__actions">
                       <Button
                         onClick={() => {
-                          setTestedDataDir(null);
+                          if (
+                            !draft ||
+                            !matchesStore(draft) ||
+                            submitted.current
+                          )
+                            return;
+                          submitted.current = draft;
+                          setTested(null);
                           setSaveError(null);
                           setSaving(true);
                           saveMutation.mutate({
@@ -484,7 +549,7 @@ export function KnowledgeConnectionView() {
                               ...vectorDb,
                               config: {
                                 ...vectorDb.config,
-                                dataDir: editingDataDir,
+                                dataDir: draft.dataDir,
                               },
                             },
                             isNew: false,
@@ -499,9 +564,11 @@ export function KnowledgeConnectionView() {
                       <Button
                         variant="secondary"
                         onClick={() => {
-                          setTestedDataDir(savedDataDir);
-                          setTestResult(null);
-                          setTestError(null);
+                          setTested({
+                            station,
+                            storeId: vectorDb.id,
+                            dataDir: savedDataDir,
+                          });
                           testMutation.mutate(vectorDb.id);
                         }}
                         pending={testMutation.isPending}
@@ -514,15 +581,16 @@ export function KnowledgeConnectionView() {
                           <span className="knowledge-view__test-result knowledge-status__quiet">
                             Save to test this directory.
                           </span>
-                        ) : testIsCurrent && testError ? (
+                        ) : testIsCurrent && testMutation.error ? (
                           <span className="knowledge-view__test-result knowledge-view__test-result--fail">
-                            <CloseGlyph /> {testError}
+                            <CloseGlyph />{' '}
+                            {describeStationFailure(testMutation.error).body}
                           </span>
-                        ) : testIsCurrent && testResult ? (
+                        ) : testIsCurrent && testMutation.data ? (
                           <span
-                            className={`knowledge-view__test-result knowledge-view__test-result--${testResult.healthy ? 'ok' : 'fail'}`}
+                            className={`knowledge-view__test-result knowledge-view__test-result--${testMutation.data.healthy ? 'ok' : 'fail'}`}
                           >
-                            {testResult.healthy ? (
+                            {testMutation.data.healthy ? (
                               <>
                                 <CheckGlyph /> Healthy
                               </>
@@ -547,14 +615,13 @@ export function KnowledgeConnectionView() {
                     )}
                   </div>
                 ) : status?.vectorDb ? (
-                  /*
-                   * The built-in store is not a saved connection on a real
-                   * home, so this reads the status payload every other
-                   * surface reads. Read-only: no record sits behind it.
-                   */
                   <PageRow
                     title={status.vectorDb.name}
-                    description="Built-in vector store. Station manages it, so there is nothing to configure here."
+                    description={
+                      status.vectorDb.id === 'lancedb-builtin'
+                        ? 'Built-in vector store. Station manages it, so there is nothing to configure here.'
+                        : 'This store has no editable connection.'
+                    }
                     status={
                       <StatusChip
                         tone={status.vectorDb.enabled ? 'positive' : 'neutral'}

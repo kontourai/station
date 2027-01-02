@@ -178,31 +178,6 @@
   cursor: default;
 }
 
-.project-page__add-btn--danger {
-  color: var(--error-text);
-  border-color: var(--error-text);
-}
-
-.project-page__add-btn--danger:hover {
-  background: color-mix(in srgb, var(--error-text) 10%, transparent);
-  border-color: var(--error-text);
-  color: var(--error-text);
-}
-
-.project-page__add-btn--primary {
-  background: var(--accent-primary);
-  border-color: var(--accent-primary);
-  color: var(--text-on-accent);
-}
-
-.project-page__add-btn--primary:hover {
-  opacity: 0.9;
-  border-color: var(--accent-primary);
-  /* The rest state takes --text-on-accent; hover overrode it with `#fff`,
-     which is the wrong foreground for the dark theme's light brand fill. */
-  color: var(--text-on-accent);
-}
-
 /* ── Layout Cards ───────────────────────────────────────────────── */
 
 .project-page__layouts {
@@ -541,18 +516,8 @@
   margin-bottom: 2rem;
 }
 
-.project-page__knowledge-header {
-  margin-bottom: 14px;
-}
-
-.project-page__knowledge-title-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 4px;
-}
-
 .project-page__knowledge-actions {
+  margin-bottom: var(--k-space-2);
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
@@ -561,6 +526,7 @@
 }
 
 .project-page__knowledge-stats {
+  margin-bottom: var(--k-space-3);
   font-size: var(--st-body);
   color: var(--text-muted);
 }
@@ -689,15 +655,6 @@
   color: var(--text-muted);
   cursor: pointer;
   white-space: nowrap;
-}
-
-.project-page__scan-result {
-  font-size: var(--st-body);
-  color: var(--success-text, #22c55e);
-  margin-bottom: 10px;
-  padding: 6px 10px;
-  background: color-mix(in srgb, var(--success-text, #22c55e) 8%, transparent);
-  border-radius: 5px;
 }
 
 /* ── Clickable document rows ── */
@@ -954,78 +911,6 @@
 
 .project-page__doc-remove:hover {
   color: var(--error-text);
-}
-
-/* ── Scan confirmation dialog ───────────────────────────────────── */
-
-.project-page__scan-warning {
-  font-size: var(--st-body);
-  color: var(--text-secondary);
-  padding: 10px 14px;
-  background: color-mix(in srgb, var(--accent-yellow, #eab308) 8%, transparent);
-  border: 1px solid
-    color-mix(in srgb, var(--accent-yellow, #eab308) 25%, transparent);
-  border-radius: 6px;
-  margin-bottom: 12px;
-  line-height: 1.5;
-}
-
-.project-page__scan-path {
-  font-family: var(--font-mono);
-  font-size: var(--st-body);
-  color: var(--text-muted);
-  padding: 8px 12px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 6px;
-  margin-bottom: 14px;
-}
-
-.project-page__scan-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.project-page__scan-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--st-body);
-  font-weight: 500;
-  color: var(--text-secondary);
-}
-
-.project-page__scan-hint {
-  font-weight: 400;
-  font-size: var(--k-text-sm);
-  color: var(--text-muted);
-  /* A long example (a glob with several paths) wraps inside the dialog; at
-     phone width it used to run off the edge and clip. */
-  overflow-wrap: anywhere;
-}
-
-.project-page__scan-input {
-  padding: 6px 10px;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border-primary);
-  border-radius: 5px;
-  color: var(--text-primary);
-  font-size: var(--st-body);
-  font-family: var(--font-mono);
-  outline: none;
-  transition: border-color var(--motion-fast);
-}
-
-.project-page__scan-input:focus {
-  border-color: var(--accent-primary);
-}
-
-.project-page__scan-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
 }
 
 /* ── Recent Conversations ───────────────────────────────────────── */
@@ -1292,49 +1177,6 @@
 .project-page__live-work-actions {
   display: flex;
   gap: 8px;
-}
-
-/* ── Modals ─────────────────────────────────────────────────────── */
-
-.project-page__modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: var(--overlay-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: var(--layer-dialog);
-}
-
-.project-page__modal {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  padding: 24px;
-  width: 90%;
-  max-width: 480px;
-  max-height: 70vh;
-  overflow-y: auto;
-}
-
-.project-page__modal-title {
-  font-size: var(--st-heading);
-  font-weight: 600;
-  color: var(--text-primary);
-  margin: 0;
-}
-
-.project-page__modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.project-page__modal-cancel {
-  margin-top: 14px;
-  text-align: right;
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {

@@ -1,8 +1,29 @@
 .learning-review,
+.learning-review__detail,
 .learning-review form,
 .learning-review label:not(.cb) {
   display: grid;
   gap: var(--k-space-3);
+}
+.learning-review__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.learning-review__list > li {
+  border-top: 1px solid var(--k-line);
+  white-space: normal;
+}
+.learning-review__list > li > .disclosure-toggle {
+  width: 100%;
+}
+.learning-review__list > li > .disclosure-toggle .disclosure-toggle__label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.learning-review__detail {
+  padding-block: var(--k-space-2) var(--k-space-4);
 }
 .learning-review__heading,
 .learning-review__compare,

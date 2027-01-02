@@ -154,7 +154,7 @@ changed. No inventory item below is silently marked launch-hardened.
 | Read replies aloud (`tts-readback`) | Simplify / qualify | Only useful with a usable TTS provider; require stop/interruption/reconnect behavior. | [source](../../src-ui/src/hooks/useFeatureSettings.ts) |
 | Open last Station on launch (`open-last-station`) | Keep | Concrete mobile startup choice; unavailable/revoked last Station must be recoverable. | [source](../../src-ui/src/platform/PlatformProfileContext.tsx) |
 | My knowledge store (`personal-knowledge-store`) | Keep / qualify | Concrete root selection; path validation is not search/retrieval value proof for every adapter. | [source](../../src-ui/src/views/settings/KnowledgeStoreSection.tsx) |
-| Past conversations in Knowledge (`knowledge-conversation-history`) | Keep / qualify | Added 2026-11-10, after this inventory's baseline. Off by default; personal startup registers the read-only `root:conversations` root, and turning it off does not remove it. Search value over conversation history is not qualified here. | [source](../../src-server/knowledge-store/conversation-root-bootstrap.ts) |
+| Past conversations in Knowledge (`knowledge-conversation-history`) | Keep / qualify | Added 2026-11-10. Personal Stations respect a saved refusal. Local search needs no switch. Sending chats outside requires the owner’s agreement for that destination. | [Settings row](../../src-ui/src/views/settings/PastChats.tsx) |
 
 ## Nested controls outside the catalog count
 

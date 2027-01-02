@@ -1171,11 +1171,11 @@
     {
       "id": "knowledge-conversation-history",
       "label": "Past conversations in Knowledge",
-      "help": "After a restart, adds past conversations on this Station to Knowledge, searchable after a reindex; turning it off later does not remove them.",
+      "help": "Choose whether Station may also send past chats to an outside search model.",
       "scope": "station",
       "section": "knowledge",
       "route": "/settings?view=knowledge&highlight=knowledge-conversation-history",
-      "configKey": "knowledgeStores"
+      "configKey": "pastChatSearchDestination"
     },
     {
       "id": "private-memory",

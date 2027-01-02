@@ -94,6 +94,10 @@ export function useProjectLearningDetailQuery(
     {
       enabled: !!id && authority.isCurrent(),
       retry: false,
+      // An operator review can contain a private decision reason.
+      gcTime: 0,
+      staleTime: 0,
+      refetchOnMount: 'always',
     },
   );
   useLearningReadRefusal(query, slug, projectId, authority);

@@ -190,7 +190,9 @@
 
     "package.json#/dependencies/@voltagent~1core",
 
-    "package.json#/dependencies/@strands-agents~1sdk"
+    "package.json#/dependencies/@strands-agents~1sdk",
+
+    "src-server/knowledge-index/search-destination.ts"
   ],
 
   "checks": [

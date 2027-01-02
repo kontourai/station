@@ -436,6 +436,15 @@ describe('pairing-route-scopes: source-derived coverage (station#1098 R2)', () =
     );
   });
 
+  test('global Knowledge status is readable and searching requires operate', () => {
+    expect(requiredPairingScope('GET', '/api/knowledge/status')).toBe(
+      'orchestration:read',
+    );
+    expect(requiredPairingScope('POST', '/api/knowledge/search')).toBe(
+      'orchestration:operate',
+    );
+  });
+
   test('private chat memory requires the same grants as reading and sending the chat', () => {
     for (const path of [
       '/api/knowledge/memory/chat-modes',

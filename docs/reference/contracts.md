@@ -1962,7 +1962,9 @@ produces coverage; the SDK and existing dashboard consume it.
 
 `learning-review` is a read-only projection contract. Its available form links
 owner-issued source, candidate, evaluation, decision, activation, effect, and
-retirement records; its unavailable forms contain no protected owner identity.
+retirement records. Its unavailable forms contain no protected owner identity.
+An approved or rejected `LearningReviewDecision` can carry an optional
+`rationale` on the selected operator review. Absence leaves the reason unknown.
 Station does not turn feedback, an accepted request, or transport success into
 a promotion verdict. An empty effect-observation set means not observed, never
 successful.

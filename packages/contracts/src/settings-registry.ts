@@ -789,15 +789,21 @@ export const APP_SETTINGS_REGISTRY = [
   defineSetting({
     key: 'knowledgeStores',
     scope: 'station',
+    userFacing: false,
     descriptor: { kind: 'boolean' },
-    label: 'Past conversations in Knowledge',
-    help: 'After a restart, adds past conversations on this Station to Knowledge, searchable after a reindex; turning it off later does not remove them.',
-    // Read once at personal startup (ensureConversationKnowledgeRoot); hosted
-    // startup skips it. Indexing is a separate operator-run rebuild, and
-    // DELETE /api/knowledge/roots refuses this root, so off cannot remove it.
+    label: 'Saved past chat choice',
+    help: 'A saved off choice keeps past chats out of search.',
     description:
-      'Adds past conversations on this Station to Knowledge as a read-only source. They become searchable after a Knowledge reindex, which needs an embedding connection and the Station operator. Off by default because conversation history is personal. Applies after a restart. Turning it off does not remove the source. No effect on a hosted Station.',
-    defaultValue: false,
+      'An earlier choice to add conversations never authorizes an outside search model.',
+  }),
+  defineSetting({
+    key: 'pastChatSearchDestination',
+    scope: 'station',
+    descriptor: { kind: 'string', maxLength: 64 },
+    label: 'Past conversations in Knowledge',
+    help: 'Choose whether Station may also send past chats to an outside search model.',
+    description:
+      'Only an agreement for the current search destination enables outside processing.',
   }),
   defineSetting({
     key: 'workspaceCheckpoints',

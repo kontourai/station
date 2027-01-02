@@ -236,6 +236,7 @@ export function createProjectLearningReviewRoutes(deps: {
           access.scope,
           learningId,
           c.req.query('compareId'),
+          'operator-review',
         );
       } else {
         const body = await readBoundedRequestBody(c.req.raw, 65536);

@@ -122,6 +122,14 @@ test('lists every session with an active turn, ephemeral ones included', async (
   expect(readModel).not.toContain('webhook');
   expect(service.listActiveTurnThreadIds().sort()).toEqual(['chat', 'webhook']);
   expect(service.reserveIdleRestart()).toEqual({ turns: 2 });
+  expect(service.searchIndexActivity()).toBe('busy');
+  vi.spyOn(store, 'listOpenRequestIdsByThreads').mockReturnValue(
+    new Map([
+      ['chat', ['approval']],
+      ['webhook', ['question']],
+    ]),
+  );
+  expect(service.searchIndexActivity()).toBe('idle');
 });
 
 test('work in a folder is work inside it and around it too', async () => {

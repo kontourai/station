@@ -1,0 +1,7 @@
+{
+  "revision": "7fb8f19706c9a92d214a3e5af46ed9c75a352066",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"Checked the SDK reference and LearningReviewService against the decision table. The new Knowledge hook fields leave the Agent preset migration intact. Showing a reason in the selected operator review leaves promotion, activation and publication with the Knowledge lifecycle.","inputs":["docs/decisions/removable-station-defaults.md","src-server/services/learning-review/learning-review-service.ts","docs/reference/sdk.md"]}
+  ]
+}

@@ -1,18 +1,6 @@
 /**
- * Boot-time wiring for the `root:conversations` K2 root (archive#1879). Two
- * distinct actions, deliberately gated differently:
- *
- *   1. `provider.registerAdapter(...)` — ALWAYS runs, unconditionally. This is
- *      an in-memory `Map.set` (`KnowledgeAdapterRegistry.register`), zero I/O,
- *      so it costs nothing to register even when the root itself never gets
- *      created — mirrors `runtime-service-bootstrap.ts`'s own precedent for
- *      constructing `KnowledgeStoreProvider` unconditionally while its FLAG-
- *      gated behavior lives downstream.
- *   2. The root itself — gated on `AppConfig.knowledgeStores === true`, this
- *      flag's first real enforcement point (`runtime-service-bootstrap.ts`'s
- *      doc comment names exactly this: "whichever K3+ work adds a route/
- *      service that both checks the flag... and calls this provider"). This
- *      is also the ONLY durable write this module ever performs.
+ * Personal Stations register the adapter and its stable root once.
+ * Visibility and permission to embed are decided live, at each use.
  *
  * The root is created via a DIRECT `persistence.saveKnowledgeStoreRoot`
  * upsert, never `KnowledgeStoreProvider.createRoot` — `createRoot`'s
@@ -26,7 +14,6 @@
  * no-op once the root exists (idempotent, and never rewrites `createdAt`).
  */
 
-import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type {
   InternalSessionReadScope,
@@ -77,11 +64,6 @@ interface EnsureConversationKnowledgeRootDeps {
    * Settings/CLI listings; the adapter itself never reads this path (see
    * `conversation-store.ts`'s `createConversationStoreAdapterDescriptor` doc). */
   projectHomeDir: string;
-  /** `AppConfig.knowledgeStores` — read by the caller (may be `undefined`
-   * pre-boot), compared with `=== true` here so an absent/off flag behaves
-   * identically (byte-identical to today, per `AppConfig.knowledgeStores`'s
-   * own doc comment). */
-  knowledgeStoresEnabled: AppConfig['knowledgeStores'];
 }
 
 export async function ensureConversationKnowledgeRoot(
@@ -109,9 +91,6 @@ export async function ensureConversationKnowledgeRoot(
         : {}),
     }),
   );
-
-  // Action 2 — the flag's first real enforcement point.
-  if (deps.knowledgeStoresEnabled !== true) return;
 
   const existing = await deps.provider.getRoot(CONVERSATION_ROOT_ID);
   if (existing) return;
@@ -142,7 +121,7 @@ export async function registerRuntimeConversationKnowledgeRoot(deps: {
   /** The orchestration service, structurally. */
   sessions: Pick<
     ConversationSessionReader,
-    'listSessionReadModel' | 'sessionQueries'
+    'listSessionReadModel' | 'sessionQueries' | 'searchSessionMessages'
   > & {
     canUserReadConversation(
       conversationId: string,
@@ -153,7 +132,6 @@ export async function registerRuntimeConversationKnowledgeRoot(deps: {
   fileMemoryUserId: () => string | undefined;
   canReadFileOwner: (requesterId: string, ownerId: string) => boolean;
   projectHomeDir: string;
-  knowledgeStoresEnabled: AppConfig['knowledgeStores'];
 }): Promise<void> {
   await ensureConversationKnowledgeRoot({
     provider: deps.provider,
@@ -162,6 +140,9 @@ export async function registerRuntimeConversationKnowledgeRoot(deps: {
       listSessionReadModel: (scope, options) =>
         deps.sessions.listSessionReadModel(scope, options),
       sessionQueries: deps.sessions.sessionQueries,
+      searchSessionMessages: deps.sessions.searchSessionMessages?.bind(
+        deps.sessions,
+      ),
       // The cheap readability check the graph reads use (no transcript).
       canReadConversation: (conversationId, scope) =>
         deps.sessions.canUserReadConversation(conversationId, scope),
@@ -175,6 +156,5 @@ export async function registerRuntimeConversationKnowledgeRoot(deps: {
     isHeldFromRequest: (conversationId) =>
       currentRequestHoldFilter()?.(conversationId) ?? false,
     projectHomeDir: deps.projectHomeDir,
-    knowledgeStoresEnabled: deps.knowledgeStoresEnabled,
   });
 }

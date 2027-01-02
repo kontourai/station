@@ -95,7 +95,6 @@ describe('ensureConversationKnowledgeRoot session-leg authority', () => {
       },
       getUserId: () => 'os-alias',
       getReadAuthority: () => operator,
-      knowledgeStoresEnabled: false,
     });
     const descriptor = deps.provider
       .listAdapters()
@@ -117,14 +116,11 @@ describe('ensureConversationKnowledgeRoot (station#1879)', () => {
     }
   });
 
-  test('always registers the adapter, flag on or off', async () => {
+  test('always registers the adapter', async () => {
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: false,
-    });
+    await ensureConversationKnowledgeRoot(deps);
 
     expect(
       deps.provider
@@ -133,29 +129,12 @@ describe('ensureConversationKnowledgeRoot (station#1879)', () => {
     ).toBe(true);
   });
 
-  test('flag off -> adapter registered but zero durable writes', async () => {
-    const persistence = new FakeRootPersistence();
-    const deps = baseDeps(persistence);
-
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: false,
-    });
-
-    expect(persistence.saveCalls).toBe(0);
-    expect(persistence.listKnowledgeStoreRoots()).toEqual([]);
-    expect(await deps.provider.getRoot(CONVERSATION_ROOT_ID)).toBeNull();
-  });
-
   test('hosted mode suppresses the unbound conversation projection entirely', async () => {
     process.env[HOSTED_TENANT_REGISTRY_FILE_ENV] = '/deployment/tenants.json';
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
+    await ensureConversationKnowledgeRoot(deps);
 
     expect(persistence.saveCalls).toBe(0);
     expect(await deps.provider.getRoot(CONVERSATION_ROOT_ID)).toBeNull();
@@ -166,26 +145,20 @@ describe('ensureConversationKnowledgeRoot (station#1879)', () => {
     ).toBe(false);
   });
 
-  test('flag undefined behaves identically to flag off (default-off, byte-identical)', async () => {
+  test('a personal Station registers past conversations by default', async () => {
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: undefined,
-    });
+    await ensureConversationKnowledgeRoot(deps);
 
-    expect(persistence.saveCalls).toBe(0);
+    expect(persistence.saveCalls).toBe(1);
   });
 
-  test('flag on -> creates the root exactly once, at the stable id, personal scope', async () => {
+  test('creates the root exactly once, at the stable id, personal scope', async () => {
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
+    await ensureConversationKnowledgeRoot(deps);
 
     const root = await deps.provider.getRoot(CONVERSATION_ROOT_ID);
     expect(root).not.toBeNull();
@@ -195,18 +168,12 @@ describe('ensureConversationKnowledgeRoot (station#1879)', () => {
     expect(persistence.saveCalls).toBe(1);
   });
 
-  test('idempotency: calling ensure twice with the flag on still yields exactly one root and one write', async () => {
+  test('idempotency: calling ensure twice still yields exactly one root and one write', async () => {
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
+    await ensureConversationKnowledgeRoot(deps);
+    await ensureConversationKnowledgeRoot(deps);
 
     expect(
       persistence
@@ -222,19 +189,13 @@ describe('ensureConversationKnowledgeRoot (station#1879)', () => {
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
+    await ensureConversationKnowledgeRoot(deps);
     expect(await deps.provider.getRoot(CONVERSATION_ROOT_ID)).not.toBeNull();
 
     await deps.provider.removeRoot(CONVERSATION_ROOT_ID);
     expect(await deps.provider.getRoot(CONVERSATION_ROOT_ID)).toBeNull();
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
+    await ensureConversationKnowledgeRoot(deps);
     const recreated = await deps.provider.getRoot(CONVERSATION_ROOT_ID);
     expect(recreated).not.toBeNull();
     expect(recreated?.id).toBe(CONVERSATION_ROOT_ID);
@@ -245,10 +206,7 @@ describe('ensureConversationKnowledgeRoot (station#1879)', () => {
     const persistence = new FakeRootPersistence();
     const deps = baseDeps(persistence);
 
-    await ensureConversationKnowledgeRoot({
-      ...deps,
-      knowledgeStoresEnabled: true,
-    });
+    await ensureConversationKnowledgeRoot(deps);
 
     const root = await deps.provider.getRoot(CONVERSATION_ROOT_ID);
     expect(root?.storeRoot).toBe(

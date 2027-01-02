@@ -1,6 +1,7 @@
 import type { KnowledgeLearningReceipt } from '@kontourai/flow-agents/knowledge-learning-contract';
 import { expect, test, vi } from 'vitest';
 import {
+  activatedLearningProjection,
   evidence,
   proposal,
   scope,
@@ -187,6 +188,56 @@ test('proposal sources are resolved at the host seam, and restricted comparisons
   });
   expect(body).toHaveProperty('data.comparison', { state: 'restricted' });
 });
+
+test.each(['approved', 'rejected'] as const)(
+  'only a selected operator review returns the recorded %s reason with its matching receipt',
+  async (status) => {
+    const { app, owner, service } = fixture();
+    const record = activatedLearningProjection();
+    if (status === 'rejected') {
+      record.active = false;
+      delete record.record.activation;
+      record.record.revision = 3;
+      record.receipts = record.receipts.slice(0, 3);
+    }
+    const action = status === 'approved' ? 'approve' : 'reject';
+    const rationale = 'The reviewer checked the original decision.';
+    record.record.decision = { status, rationale, receiptId: 'decision' };
+    record.receipts[2] = { ...record.receipts[2]!, id: 'decision', action };
+    owner.get = async () => structuredClone(record);
+    owner.list = async () => ({ records: [record], coverage: 'complete' });
+    const read = (suffix: string) =>
+      app.request(`http://station.test/demo/learning${suffix}`, {
+        headers: { 'x-station-learning-project-id': scope.id },
+      });
+    const list = await read('');
+    expect(list.status).toBe(200);
+    const index = await list.json();
+    expect(index).toHaveProperty(
+      'data.items.0.projection.decision.value.status',
+      status,
+    );
+    expect(JSON.stringify(index)).not.toContain(rationale);
+    expect(
+      JSON.stringify(await service.get(scope, record.record.id)),
+    ).not.toContain(rationale);
+    const detail = await read('/learning-one');
+    expect(detail.status).toBe(200);
+    expect(await detail.json()).toHaveProperty(
+      'data.projection.decision.value.rationale',
+      rationale,
+    );
+    expect(await (await read('/different')).json()).toHaveProperty(
+      'data.state',
+      'corrupt',
+    );
+
+    record.receipts[2] = { ...record.receipts[2]!, action: 'evaluate' };
+    const mismatched = await read('/learning-one');
+    expect(mismatched.status).toBe(200);
+    expect(await mismatched.text()).not.toContain(rationale);
+  },
+);
 
 test('changed Project authority and corrupt activation proof cannot release source content', async () => {
   const fixtureState = fixture();

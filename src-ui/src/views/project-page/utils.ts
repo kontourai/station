@@ -17,25 +17,3 @@ export function splitKnowledgeDocs(docs: DocMeta[], selectedNs: string | null) {
     uploadDocs: filteredDocs.filter((doc) => doc.source !== 'directory-scan'),
   };
 }
-
-export function buildKnowledgeScanOptions(
-  scanInclude: string,
-  scanExclude: string,
-) {
-  const includePatterns = scanInclude
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const excludePatterns = scanExclude
-    .split(',')
-    .map((value) => value.trim())
-    .filter(Boolean);
-  const options: Record<string, string[]> = {};
-  if (includePatterns.length > 0) {
-    options.includePatterns = includePatterns;
-  }
-  if (excludePatterns.length > 0) {
-    options.excludePatterns = excludePatterns;
-  }
-  return options;
-}

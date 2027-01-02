@@ -148,14 +148,26 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
 
   // ── Root registry ────────────────────────────────────────────────────
 
+  private allowConversations = () => true;
+
+  setConversationSearchPermission(check: () => boolean) {
+    this.allowConversations = check;
+  }
+
+  private visible(root: KnowledgeStoreRoot) {
+    return root.adapterId !== 'conversation-store' || this.allowConversations();
+  }
+
   async listRoots(): Promise<KnowledgeStoreRoot[]> {
     observeRootOperation({ op: 'list' });
-    return this.persistence.listKnowledgeStoreRoots();
+    return this.persistence
+      .listKnowledgeStoreRoots()
+      .filter((root) => this.visible(root));
   }
 
   async getRoot(rootId: string): Promise<KnowledgeStoreRoot | null> {
     const roots = this.persistence.listKnowledgeStoreRoots();
-    return roots.find((r) => r.id === rootId) ?? null;
+    return roots.find((r) => r.id === rootId && this.visible(r)) ?? null;
   }
 
   async createRoot(
@@ -450,6 +462,7 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
       rawAdapter,
       rootId,
       root.adapterId,
+      rootKey,
     );
     this.adapterInstances.set(rootId, { rootKey, adapter: wrapped });
     return wrapped;
@@ -479,13 +492,32 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
   /**
    * Wrap an adapter so every successful Station-driven mutation call fires
    * `onRecordsChanged` and the `station.knowledge.record.operations` counter. Reads
-   * (`get`/`getLinks`/`listByCategory`/`listByType`) pass through unwrapped.
+   * of past chats must still be allowed when an outstanding read returns.
    */
   private wrapWithChangeEvents(
     adapter: KnowledgeStoreAdapter,
     rootId: string,
     adapterId: string,
+    rootKey: string,
   ): KnowledgeStoreAdapter {
+    // A caller can retain the adapter across an opt-out or root replacement.
+    const requireConversationRoot = () => {
+      const root = this.allowConversations()
+        ? this.persistence
+            .listKnowledgeStoreRoots()
+            .find((entry) => entry.id === rootId)
+        : undefined;
+      if (!root || knowledgeRootIncarnationKey(root) !== rootKey)
+        throw new Error(`Knowledge store root '${rootId}' not found`);
+    };
+    const read = async <T>(operation: () => Promise<T>) => {
+      if (adapterId !== 'conversation-store') return operation();
+      requireConversationRoot();
+      const result = await operation();
+      requireConversationRoot();
+      return result;
+    };
+    const readBatch = adapter.readRecordBatch?.bind(adapter);
     const notify = (recordIds: string[], op: string) => {
       try {
         knowledgeStoreRecordOps.add(1, { op, adapterId });
@@ -564,14 +596,17 @@ export class KnowledgeStoreProvider implements KnowledgeStoreProviderContract {
         await adapter.retire(id, targetStatus, evidence);
         notify([id], 'retire');
       },
-      get: (idOrHandle: string) => adapter.get(idOrHandle),
-      getLinks: (idOrHandle: string) => adapter.getLinks(idOrHandle),
+      get: (idOrHandle: string) => read(() => adapter.get(idOrHandle)),
+      getLinks: (idOrHandle: string) =>
+        read(() => adapter.getLinks(idOrHandle)),
       listByCategory: (category, options) =>
-        adapter.listByCategory(category, options),
-      ...(adapter.readRecordBatch && {
-        readRecordBatch: adapter.readRecordBatch.bind(adapter),
+        read(() => adapter.listByCategory(category, options)),
+      ...(readBatch && {
+        readRecordBatch: (limit, signal, query) =>
+          read(() => readBatch(limit, signal, query)),
       }),
-      listByType: (type, options) => adapter.listByType(type, options),
+      listByType: (type, options) =>
+        read(() => adapter.listByType(type, options)),
     };
   }
 }

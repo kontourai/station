@@ -1432,8 +1432,8 @@ const SETTINGS_CATALOG_SOURCE = [
     id: 'knowledge-conversation-history',
     title: 'Past conversations in Knowledge',
     section: 'knowledge',
-    keywords: ['chat history', 'search', 'root:conversations'],
-    configKeys: ['knowledgeStores'],
+    keywords: ['knowledge', 'chat history', 'search', 'root:conversations'],
+    configKeys: ['pastChatSearchDestination'],
   },
   {
     // Replaced the `private-memory` preview on 2026-12-24; off by default.

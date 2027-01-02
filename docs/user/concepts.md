@@ -220,8 +220,8 @@ people add and the files its Tasks keep, newest first. Filter it by **Added by
 people**, **Kept by Tasks**, or one Task; **Preview** opens text and PNG files
 inline and offers **Download** for the rest.
 
-- **Add files** or **Add a folder** uploads into the Project. A folder keeps its
-  layout; hidden files (such as `.git` or `.env`) and installed-package folders are
+- Choose **Add**, then **Files** or **A folder of files**. Station copies the
+  files into the Project and keeps the folder layout. Hidden files (such as `.git` or `.env`) and installed-package folders are
   skipped. Each file can be up to 25 MB, with up to 2,000 uploads and 2 GiB
   of uploaded data in each Project. If you lose access during an upload,
   Station stops sending the remaining files. Check the Library to see

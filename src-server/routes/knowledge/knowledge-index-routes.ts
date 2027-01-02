@@ -26,14 +26,15 @@ import {
 import { knowledgeRootIncarnationKey } from '@kontourai/station-shared/knowledge-root-identity';
 import { Hono } from 'hono';
 import { knowledgeEmbeddingIdentity } from '../../knowledge-index/embedding-identity.js';
+import { chunkIndexRecord } from '../../knowledge-index/index-chunks.js';
 import { RebuildInProgressError } from '../../knowledge-index/inflight-guard.js';
 import { migratePreIndexKnowledge } from '../../knowledge-index/migrate-pre-index-knowledge.js';
 import { isSafePathSegment } from '../../knowledge-index/path-safety.js';
+import { CONVERSATION_ROOT_ID } from '../../knowledge-store/adapters/conversation-store.js';
 import {
   knowledgeRootReadKind,
   SESSION_BACKED_BUILD_FORBIDDEN_ERROR,
 } from '../../knowledge-store/session-backed-roots.js';
-import { chunkKnowledgeText } from '../../services/knowledge/knowledge-storage.js';
 import {
   canReadDirectly,
   isCurrentKnowledgeRecord,
@@ -58,6 +59,8 @@ interface KnowledgeIndexRouteDeps {
   dataDir: string;
   /** Resolved fresh on every request — see module doc. */
   getEmbedder: () => IEmbeddingProvider | null;
+  /** The automatic path binds every outgoing chunk to live consent. */
+  automaticConversations?: { captureSearchPermission(): () => boolean };
   /**
    * Runs index building (rebuild, migration) as the Station's own background
    * reader, never as the caller. The index is shared: rebuilding a
@@ -92,6 +95,7 @@ interface KnowledgeIndexRouteDeps {
     request: Request,
     roots: readonly KnowledgeStoreRoot[],
     response: Response,
+    chatPermission?: () => boolean,
   ) => Promise<Response>;
 }
 
@@ -237,6 +241,17 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             { success: false, error: SESSION_BACKED_BUILD_FORBIDDEN_ERROR },
             403,
           );
+        if (
+          deps.automaticConversations &&
+          (kind === 'session-backed' || rootId === CONVERSATION_ROOT_ID)
+        ) {
+          if (requestedRootId)
+            return c.json(
+              { success: false, error: 'Past chats update automatically.' },
+              409,
+            );
+          continue;
+        }
         if (kind === 'author-private') {
           const root = await deps.store.getRoot(rootId);
           if (
@@ -453,6 +468,8 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
 
       if (rootIds?.some((id) => deps.previewDisabledForRoot?.(id)))
         return c.json(MEMORY_SETTING_DISABLED, 404);
+      const chatPermission =
+        deps.automaticConversations?.captureSearchPermission();
       const local = body.localRegistrationId !== undefined;
       const requestedHybrid = Array.isArray(body.indexedRegistrationId);
       const indexed =
@@ -504,6 +521,21 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       let folders: KnowledgeStoreRoot[] = [];
       const query = body.query;
       const visibleRoots = new Map<string, KnowledgeStoreRoot>();
+      const chatGrantEnded = () =>
+        visibleRoots.has(CONVERSATION_ROOT_ID) &&
+        chatPermission &&
+        !chatPermission();
+      const deliver = (response: Response) =>
+        deps.guardReadResponse
+          ? deps.guardReadResponse(
+              c.req.raw,
+              [...visibleRoots.values()],
+              response,
+              visibleRoots.has(CONVERSATION_ROOT_ID)
+                ? chatPermission
+                : undefined,
+            )
+          : response;
       const mayReadRoot = async (rootId: string): Promise<boolean> => {
         const root = visibleRoots.get(rootId);
         return !!root && root.adapterId !== MARKDOWN_FOLDER_ADAPTER_ID;
@@ -523,6 +555,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           topK,
           c.req.raw.signal,
         ).catch(() => null);
+        if (chatGrantEnded()) return emptySearch();
         if (
           !result ||
           ((folders.length || pinned) &&
@@ -540,9 +573,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           data: result.data,
           index: { ...result.index, ...report },
         });
-        return deps.guardReadResponse
-          ? deps.guardReadResponse(c.req.raw, roots, response)
-          : response;
+        return deliver(response);
       };
       const requested = rootIds ? new Set(rootIds) : undefined;
       for (const root of await deps.store.listRoots()) {
@@ -627,13 +658,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             scanLimitReached: false,
           },
         });
-        return deps.guardReadResponse
-          ? deps.guardReadResponse(
-              c.req.raw,
-              [...visibleRoots.values()],
-              response,
-            )
-          : response;
+        return deliver(response);
       }
       const embeddingIdentity = knowledgeEmbeddingIdentity(embedder);
       const staleRoots: KnowledgeSearchIndexReport['staleRoots'] = [];
@@ -665,6 +690,24 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
       )
         return direct({ staleRoots });
 
+      // The generation read can outlive a chat-search grant. Recheck before
+      // sending a query that includes chats, even in a mixed selection.
+      if (chatPermission && rootIds?.includes(CONVERSATION_ROOT_ID)) {
+        const root = visibleRoots.get(CONVERSATION_ROOT_ID);
+        if (
+          !root ||
+          (deps.mayReadHitRoot && !(await deps.mayReadHitRoot(c.req.raw, root)))
+        )
+          return emptySearch();
+        const current = await deps.store.getRoot(CONVERSATION_ROOT_ID);
+        if (
+          !current ||
+          knowledgeRootIncarnationKey(current) !==
+            knowledgeRootIncarnationKey(root) ||
+          !chatPermission()
+        )
+          return emptySearch();
+      }
       c.req.raw.signal.throwIfAborted();
       let vector: number[];
       try {
@@ -726,7 +769,10 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
           if (current === undefined) {
             const record = await adapter.get(hit.recordId);
             current = record
-              ? { record, chunks: new Set(chunkKnowledgeText(record.body)) }
+              ? {
+                  record,
+                  chunks: new Set(chunkIndexRecord(hit.rootId, record.body)),
+                }
               : null;
             currentRecords.set(recordKey, current);
           }
@@ -796,6 +842,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             : mergeRecallHits(results, batch.data, topK);
         }
       }
+      if (chatGrantEnded()) return emptySearch();
       const response = c.json({
         success: true,
         data,
@@ -804,13 +851,7 @@ export function createKnowledgeIndexRoutes(deps: KnowledgeIndexRouteDeps) {
             ? { ...index, mode: hybrid ? 'hybrid' : 'indexed' }
             : index,
       });
-      return deps.guardReadResponse
-        ? deps.guardReadResponse(
-            c.req.raw,
-            [...visibleRoots.values()],
-            response,
-          )
-        : response;
+      return deliver(response);
     } catch (e: unknown) {
       return c.json({ success: false, error: errorMessage(e) }, 500);
     }

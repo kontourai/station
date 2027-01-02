@@ -108,7 +108,17 @@
 
     "src-server/routes/walkthroughs.ts",
 
-    "src-server/tools/station-control-walkthrough-tools.ts"
+    "src-server/tools/station-control-walkthrough-tools.ts",
+
+    "src-server/knowledge-index/automatic-index.ts",
+
+    "src-server/services/learning-review/learning-review-service.ts",
+
+    "src-server/knowledge-index/index-chunks.ts",
+
+    "src-server/knowledge-index/__tests__/conversation-root-index.test.ts",
+
+    "src-server/knowledge-store/__tests__/memory-deletion.test.ts"
   ],
 
   "checks": []

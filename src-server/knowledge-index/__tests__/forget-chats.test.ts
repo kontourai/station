@@ -86,7 +86,6 @@ async function setup() {
     fileStores: new Map(),
     getUserId: () => 'owner',
     projectHomeDir: folder,
-    knowledgeStoresEnabled: true,
   });
   const index = new SqliteVecIndexProvider({ dbPath });
   opened.push(index);

@@ -11,8 +11,6 @@ const SUMMARIES: Readonly<Record<string, string>> = {
     'New chats work in the Project’s folder, or each in a separate copy with Git.',
   noProjectChatFolder:
     'Each new chat gets a private folder of its own, or works in your home folder.',
-  knowledgeStores:
-    'Searchable after a Knowledge reindex; applies after a restart. Turning it off later does not remove them.',
   workspaceCheckpoints:
     'Keep a snapshot of the folder at each step, for 90 days. Uses disk space; applies after a restart.',
   usageLimitAutoResume:

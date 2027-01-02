@@ -65,6 +65,14 @@ import { guardProjectResponse } from '../../services/projects/project-response-g
 import { errorMessage } from '../schemas/schemas.js';
 
 interface Neo4jGraphRouteDeps {
+  removeConversation?: (
+    id: string,
+    connection: Neo4jGraphViewConnectionConfig,
+  ) => void;
+  beforeConversationSync?: (connection: Neo4jGraphViewConnectionConfig) => void;
+  afterConversationSync?: (
+    connection: Neo4jGraphViewConnectionConfig,
+  ) => Promise<void>;
   store: KnowledgeStoreProvider;
   mayUseRoot?: (
     request: Request,
@@ -273,13 +281,22 @@ export function createNeo4jGraphRoutes(deps: Neo4jGraphRouteDeps) {
           403,
         );
       const driver = driverResult.driver;
+      const sessionRoot =
+        (await knowledgeRootReadKind(deps.store, rootId)) === 'session-backed';
+      if (sessionRoot) deps.beforeConversationSync?.(config);
       const stats = await runAsIndexer(() =>
         syncRootToNeo4j({
           rootId,
           store: deps.store,
           driver,
           database: config.database,
+          current: sessionRoot ? current : undefined,
+          removed: sessionRoot
+            ? (id) => deps.removeConversation?.(id, config)
+            : undefined,
         }),
+      ).finally(() =>
+        sessionRoot ? deps.afterConversationSync?.(config) : undefined,
       );
       return c.json({ success: true, data: stats });
     } catch (e: unknown) {

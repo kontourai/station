@@ -2277,9 +2277,10 @@ reason under its title.
 
 To browse the Project's folder, open its **Files** tab and choose **Browse
 files**. Station opens the Files pane in **Chats** for that Project. On personal
-Stations, **Add files** or **Add a folder** puts files in the Project's
-[Library](concepts.md#library), alongside files kept by its Tasks. To index
-searchable material, use **Knowledge** on the Files tab.
+Stations, open the [Library](concepts.md#library) on that tab and choose
+**Add**, then **Files** or **A folder of files**. Station keeps the copies
+alongside files kept by Tasks. To index searchable material, use **Knowledge**
+on the Files tab.
 
 In a project chat, type `@` followed by part of a file or folder path, then
 choose a result. A message can contain up to 64 file or folder mentions.

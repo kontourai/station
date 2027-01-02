@@ -1,8 +1,6 @@
 import type { KnowledgeNamespaceConfig } from '@kontourai/station-contracts/knowledge';
 import { type Context, Hono } from 'hono';
 import { ProjectNotFoundError } from '../../domain/project-file-transactions.js';
-import type { IStorageAdapter } from '../../domain/storage-adapter.js';
-import type { ProviderService } from '../../services/connections/provider-service.js';
 import type { KnowledgeService } from '../../services/knowledge/knowledge-service.js';
 import {
   errorMessage,
@@ -12,7 +10,6 @@ import {
   param,
   validate,
 } from '../schemas/schemas.js';
-import { createCrossProjectKnowledgeRoutes as createCrossProjectKnowledgeRouteHandlers } from './knowledge-cross-project.js';
 import { createKnowledgeDocumentRoutes } from './knowledge-document-routes.js';
 
 function namespaceError(c: Context, error: unknown) {
@@ -105,16 +102,4 @@ export function createKnowledgeRoutes(knowledgeService: KnowledgeService) {
   return app;
 }
 
-// ── Cross-project knowledge routes (mounted at /api/knowledge) ──
-
-export function createCrossProjectKnowledgeRoutes(
-  knowledgeService: KnowledgeService,
-  storageAdapter: IStorageAdapter,
-  providerService: ProviderService,
-) {
-  return createCrossProjectKnowledgeRouteHandlers(
-    knowledgeService,
-    storageAdapter,
-    providerService,
-  );
-}
+export { createCrossProjectKnowledgeRoutes } from './knowledge-cross-project.js';

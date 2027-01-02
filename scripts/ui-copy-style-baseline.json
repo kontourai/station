@@ -1049,12 +1049,6 @@
       "ascii-ellipsis": 1,
       "title-case": 1
     },
-    "src-ui/src/views/project-page/ProjectKnowledgeScanModal.tsx": {
-      "title-case": 2
-    },
-    "src-ui/src/views/project-page/ProjectKnowledgeSection.tsx": {
-      "title-case": 3
-    },
     "src-ui/src/views/project-page/ProjectKnowledgeStores.tsx": {
       "load-variant": 2,
       "title-case": 1
@@ -1063,7 +1057,7 @@
       "load-variant": 1
     },
     "src-ui/src/views/project-page/ProjectLibrarySection.tsx": {
-      "title-case": 4
+      "title-case": 3
     },
     "src-ui/src/views/project-page/ProjectRoom.tsx": {
       "title-case": 15,

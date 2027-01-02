@@ -33,12 +33,23 @@ import {
 } from '../query-core';
 
 export interface GlobalKnowledgeStatus {
+  automaticSearch?: {
+    destination?: string;
+    notice?: string;
+    added?: number;
+    paused?: boolean;
+    canChange: boolean;
+    enabled: boolean;
+  };
   vectorDb: { id: string; name: string; type: string; enabled: boolean } | null;
   embedding: {
     id: string;
     name: string;
     type: string;
     enabled: boolean;
+    /** Text given to it stays on Station's computer. Absent: not known. */
+    runsHere?: boolean;
+    destinationLabel?: string;
   } | null;
   stats: {
     totalDocuments: number;

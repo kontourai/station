@@ -29,6 +29,7 @@ export function canReadDirectly(root: KnowledgeStoreRoot) {
       MARKDOWN_FOLDER_ADAPTER_ID,
       'kit-default-store',
       'kit-obsidian-store',
+      'conversation-store',
     ].includes(root.adapterId)
   );
 }
@@ -50,9 +51,11 @@ function localRanking(query: string, singleSource: boolean) {
     const current = records.filter(isCurrentKnowledgeRecord);
     count += current.length;
     for (const record of current) characters += record.body.length;
-    const indexed = singleSource
-      ? recallPostings(adapter, current, plan)
-      : undefined;
+    const indexed =
+      singleSource &&
+      !records.some((record) => record.category === 'conversation')
+        ? recallPostings(adapter, current, plan)
+        : undefined;
     candidates.push(...matchRootRecords(rootId, current, plan, indexed));
   }
   function hits(topK: number) {

@@ -11,9 +11,10 @@ for the implementation contract.
 Add **Station Knowledge** in an agent’s Tools tab to read and capture records.
 The Station role includes it by default. This small MCP contains
 `list_knowledge_roots`, `list_knowledge_records`, `get_knowledge_record`,
-`add_knowledge_record`, and `search_knowledge`. Search normally needs an embedding
-connection. [Scoped recall](#scoped-recall-preview) also offers direct text search.
-Listing and reading records work without embeddings.
+`add_knowledge_record`, and `search_knowledge`. On personal Stations without a search
+model, agents can search ordinary notes and eligible past chats by word.
+[Scoped recall](#scoped-recall-preview) also supports connected Markdown
+folders. Listing and reading records work without embeddings.
 The default-off [S3 feature](#experimental-read-only-s3-prefixes) adds
 `list_project_s3_sources`, `list_project_s3_objects` and `read_project_s3_object`
 when enabled.
@@ -315,8 +316,8 @@ update/link operations for an intentional change, not another create request.
 vectors, chunk text, metadata, and references to source records. It is a copy
 for retrieval, not the authority for record content. Search resolves each hit
 through the owning adapter before returning it. It returns the indexed excerpt
-only while the re-read record still contains it; an excerpt from an edited
-record is withheld until the next rebuild.
+only while the current record still contains it. When an edit removes the
+excerpt, Station withholds it until the index catches up.
 
 Station also retains the older per-Project document/namespace API through
 `KnowledgeService`. That service uses configured embedding and vector
@@ -351,8 +352,15 @@ the scan counts it as already there. The result counts files added, refreshed,
 unchanged and skipped, and what the walk left out, in exact numbers. A file
 removed from the folder stays in the namespace until it is removed there.
 
-Because indexed files reach that Project's chat turns, check what a scan
-picks up. "Index directory" follows the `.gitignore` files at and below the
+On the Project’s **Files** tab, **Knowledge → Previously indexed files** keeps
+documents from earlier directory scans available to open or remove. Changing
+the Project folder does not change where those documents came from. To copy
+files into the **Library**, choose **Add** and then **Files** or **A folder of
+files**. This copies the selected files without starting a Knowledge scan.
+
+Directory scans remain available through the API. Because indexed files can
+reach Project chats, check what a scan picks up. The scanner follows the
+`.gitignore` files at and below the
 scanned folder, in git's order (the last matching rule wins, a deeper file
 overrides a shallower one, `!` brings a path back unless a folder above it is
 left out). It supports blank lines, `#` comments, `!`, a trailing `/` for
@@ -386,10 +394,9 @@ refused ("Station can't scan that folder") and nothing is listed or stored. It h
 you chose while it reads: each file is opened once and checked against what
 the walk saw, and its real location must still lie inside the chosen folder, so
 a path swapped for a link after the walk is not read; a file that grows past
-the size bound while it is read is cut off and skipped. To narrow the scan, use
-the include or exclude patterns in the scan dialog under **Files → Knowledge**.
-The scan API and `useKnowledgeScanMutation` accept `includePatterns` and
-`excludePatterns` too.
+the size bound while it is read is cut off and skipped. To narrow a scan, pass
+`includePatterns` or `excludePatterns` to the scan API or
+`useKnowledgeScanMutation`.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
@@ -403,7 +410,10 @@ resolves the older API's providers through injected functions.
 
 ```mermaid
 flowchart LR
-  Roots["Registered file and conversation roots"] -->|"explicit rebuild reads records"| Build["Embed and replace a root partition"]
+  Roots["Eligible file stores"] -->|"manual rebuild"| Build["Embed and replace a root partition"]
+  Chats["Past chats on a personal Station"] -->|"check permission and changed text"| Auto["Embed changed pieces automatically"]
+  Auto --> Index
+  Chats --> Resolve
   Build --> Index["Derived sqlite-vec index"]
   Search["Search request and query embedding"] --> Index
   Index -->|"current-generation record IDs and excerpts"| Resolve["Check access and re-read source records"]
@@ -415,8 +425,9 @@ flowchart LR
   OldFiles["Older document and vector files"] -->|"explicit migration"| Roots
 ```
 
-The arrows show data flow. They do not imply automatic indexing or that every
-caller may read or rebuild every root.
+The diagram shows indexed search. Each read still requires access. For
+[past chats](#rootconversations-past-conversations-as-a-knowledge-root),
+an outside search model also requires the Station owner’s permission.
 
 <a id="private-memory-preview"></a>
 
@@ -777,11 +788,33 @@ directory**. **Test connection** checks the saved directory, so save an edit
 before testing it. Saving clears the earlier result. If a save fails, your edit
 stays in the field so you can choose **Save** again.
 
+If the index switches stores while you edit, Station keeps the edit separate.
+Choose **Discard edit** and confirm to work with the current store. A connection
+test applies only to the store and directory you tested.
+
 ## `./station knowledge reindex` — (re)build the index
 
-Run this any time you want the semantic-search index brought up to date with what's currently in
-your knowledge stores — after a bulk import, after editing store files directly outside Station, or
-just because you deleted the index file and want it back.
+When past chat indexing is allowed, a personal Station with a search model
+checks for new or changed chats, newest first. It pauses on battery and
+while the same local server is answering. During other active turns it makes at most one request
+a minute. A turn waiting for approval does not slow it down.
+
+When idle it sends up to 32 changed pieces every two seconds, one at a
+time for models that take only one piece. Each running Station limits
+background indexing with an outside service to two million characters in
+a rolling hour. Station retries temporary failures. If the model refuses a single
+piece, Station checks whether it accepts the word “Search” before trying
+that piece again and setting it aside. **Settings → Your knowledge** shows progress and
+whether a graph needs reconnecting for cleanup.
+
+For searches by meaning, Station sends the text of notes, documents and
+files you add to Projects, and what people and agents search for, to the
+configured search model. In a Project with indexed documents, that includes
+messages people send in its chats. Station can't take back text already sent.
+The provider decides what it keeps.
+
+The CLI can also rebuild eligible file stores on demand. Chat history
+updates automatically and is excluded from manual rebuilds.
 
 ```bash
 ./station knowledge reindex
@@ -826,15 +859,16 @@ result rather than erroring or double-counting.
 Use `reindex` to rebuild from the registered roots with the currently selected
 embedder. The provider reads and embeds a root before replacing that root's
 rows, so an embedding failure does not first erase the existing partition.
-Later write failures can still leave an incomplete rebuild; inspect each
-root's result. A multi-root request can return HTTP 200 with some failed roots,
+When Station stops during a read or while waiting for the model, the last
+completed index stays in place. A late answer cannot reopen or replace it.
+A write failure can still leave a rebuild incomplete. Inspect each root's result.
+A multi-root request can return HTTP 200 with some failed roots,
 and the CLI prints their failures alongside successful counts. The CLI does
 not set a failure exit code solely because some roots failed; inspect the
 per-root report rather than treating exit zero as an all-roots success.
 
 The index is rebuildable when its source records and an appropriate embedder
-are available. This does not mean it repairs itself automatically: rebuild and
-migration are explicit requests, not startup jobs. Do not remove an open
+are available. Migration still requires an explicit request. Do not remove an open
 SQLite file from a running Station. If corruption prevents a rebuild, stop the
 processes using that runtime home before an operator archives the derived database and its
 sidecars; preserve the source stores. `STATION_HOME` alone does not retarget a
@@ -858,7 +892,7 @@ that names the root and the reindex command.
 A rebuild is per root. After a model change, rebuilding one root makes that
 root searchable again while the others stay reported until you rebuild them, so
 two embedding spaces are never ranked together. Run `./station knowledge
-reindex` without `--root` to rebuild every root at once.
+reindex` without `--root` to rebuild eligible file stores at once.
 
 A write with a different vector width still drops and recreates the shared
 vector table, emptying every root's partition and clearing their rebuild
@@ -868,7 +902,8 @@ wrong width fails rather than rebuilding automatically.
 An index written by a Station release from before generations were recorded
 has no generation for any chunk. Search reports each of its roots as
 `unknown-generation` and returns nothing from them. The first rebuild replaces
-the old table, so rebuild every root after upgrading. A third-party embedder
+the old table. After upgrading, rebuild eligible file stores. Past chats
+update automatically when allowed. A third-party embedder
 that does not declare `embeddingIdentity()` is identified by its provider id
 and width alone, so its model changes are not detected; every built-in Station
 embedder declares its model.
@@ -960,19 +995,19 @@ The vector table partitions entries by root ID. A scoped query restricts that
 partition, but authorization is a separate boundary. Conversation-backed reads
 recheck the caller's Session access. Agent-originated searches also check
 whether the Session owner may read the root before resolving its records.
-Rebuilding conversation-backed roots is restricted to the local operator and
-runs through the Station indexer; an ordinary partial reader must not replace
-the shared index with only their own visible subset.
+On a personal Station, the background indexer updates eligible past chats.
+A manual rebuild skips them. An explicit request to rebuild
+`root:conversations` is refused.
 
 ## Searching: `./station knowledge search`
 
-Once a root is indexed (via `reindex`, above), search it from the CLI:
+Search from the CLI with the same access you have on the connected Station.
 
 ```bash
 ./station knowledge search "release pipeline failure" --top-k=5
 ```
 
-Scope it to one root with `--root`, same flag as `reindex`:
+Use `--root` to search one source. For example, to search eligible past chats, run
 
 ```bash
 ./station knowledge search "release pipeline failure" --root=root:conversations
@@ -1007,29 +1042,45 @@ only results.
 
 ## `root:conversations`: past conversations as a knowledge root
 
-Station's own conversation history — everything under `station runs`/the chat history, both
-native-SDK (Claude/Codex) sessions and managed-runtime chats — is itself registered as a read-only
-knowledge store root, `root:conversations`, when the `knowledgeStores` setting is on in a personal-host runtime. Hosted
-tenant runtimes suppress this root. Turn it on in **Settings → Your knowledge → Past conversations in
-Knowledge** (off by default) and restart Station. Then run a reindex (below), which needs an embedding
-connection and the Station operator. Turning the setting off does not remove the root, and it cannot be
-deleted. This means
-`./station knowledge search`/`search_knowledge` and the K3 index cover past conversations the same
-way they cover any other root: no separate "search my chat history" surface to learn.
+On personal Stations, **Settings → Your knowledge → Past conversations in Knowledge**
+shows how agents find earlier chats you can open. Use ordinary Search (⌘K)
+to find a chat yourself. Hosted Stations skip this source. A saved
+`knowledgeStores: false` keeps past chats out of Knowledge, including local
+word search. It leaves ordinary workspace Search available. Importing or
+resetting other preferences preserves this choice.
 
-Three things make this root different from a personal or project store:
+Without a search model, Station checks up to 80 matching messages for up
+to 20 distinct chats and reads the current chat text. For older file-based
+chats, it searches a limited number of files directly. Station can index
+chats automatically with a local Ollama model. An Ollama cloud model or a
+server on another computer requires permission. Each search checks which
+chats the caller can open now. The source is read-only.
 
-- **Read-only.** `root:conversations` is a derived projection, not somewhere you write new records.
-  Every mutation (create/update/link/etc.) is rejected — the CLI/API surfaces this as an HTTP 405,
-  not a generic error.
-- **Freshness is explicit, same as any other root.** New or updated conversations do not
-  automatically appear in search results — run `./station knowledge reindex --root=root:conversations`
-  (or a plain `./station knowledge reindex`, which covers every root) after conversations you want to
-  find have happened.
-- **Deleting is not.** Deleting a chat, or clearing its history, also overwrites its title and words
-  in the index, whether the setting is on or off. If something else is using the index at that
-  moment, search no longer shows them, and Station removes them shortly after, or at its next start.
-  A connected Neo4j graph can still hold a copy.
+An outside search model requires the Station owner's permission. Other people
+can see the choice and destination. The old switch for adding conversations
+to Knowledge never grants that permission. Changing the connection, provider,
+address or region requires a new choice. Changing only the model at the same
+outside destination keeps the choice.
+
+To search past chats by meaning, Station sends the text of all messages in
+chats on this Station, and what people and agents search for, to the named
+provider. This includes system text and agent names in role headings.
+The chat index stays on the computer Station runs on. Turning this off stops
+new sends of past chats and removes them from the index. Station can't take
+back text already sent. The provider decides what it keeps. Deleting a chat
+removes its index entries too. If the file is busy, Station retries removal.
+Deleting or clearing a chat overwrites its indexed words and title even when
+search is off.
+
+When you sync a graph, Station sends titles, categories, IDs, record types,
+hashes, sync times and links with their labels to Neo4j. It doesn't send the
+text of messages or notes, but a chat's title can contain words from its first
+message. For deleted chats and when you turn off outside chat search, Station
+also asks Neo4j to remove the entries. Until the database confirms removal,
+entries stay there and Station withholds the chat graph. Station retries while
+connected to that database. After restarting Station, reconnect it for retries
+to resume. This cleanup covers chats only. Entries for deleted notes and
+documents stay in Neo4j.
 
 See [docs/design/knowledge-foundation.md](../design/knowledge-foundation.md)'s "Derived read-only
 roots" note for the implementation detail (canonical source, the `READ_ONLY` error code, and how
@@ -1556,11 +1607,14 @@ until the next refresh to appear. The
 [search route](../../src-server/routes/knowledge/knowledge-index-routes.ts)
 checks access independently.
 
-**Search without a model.** [Scoped recall](#scoped-recall-preview) returns
-direct matches from eligible file sources when no embedding connection is set.
-For semantic matches, run
-`./station knowledge reindex` after capturing, compiling or editing records.
-The index does not rebuild automatically.
+**Search without a model.** [Scoped recall](#scoped-recall-preview) can
+return direct matches from eligible file sources. Without a model, Station
+searches ordinary notes by word. On personal Stations, agents can also
+search past chats by word. They can only find chats you can open.
+To find your own chats, open **Search** with ⌘K on Mac or Ctrl+K on
+Windows and Linux. With a search model, Station updates past chats
+automatically when allowed. Run `./station knowledge reindex` after
+capturing, compiling or editing ordinary notes to update their semantic index.
 
 ## Where Knowledge Kit comes from
 
@@ -1660,14 +1714,16 @@ label injection. These reasons replace the former long source-header history;
 the parsing rules and regression references remain beside the code.
 
 Store mutation notifications cover operations through `KnowledgeStoreProvider`.
-They are not a filesystem watcher. A direct file edit is still read by search:
-an excerpt the edit removed is withheld, and new text is not searchable until
-an explicit index rebuild. New conversations likewise need a rebuild.
+Station checks the current file before returning an indexed excerpt and
+withholds text the edit removed. Rebuild the file index to include new text
+in semantic results. Direct word search can find it sooner. Eligible past
+chats update automatically on personal Stations.
 
 ## Code and evidence
 
 | Behavior | Implementation | Evidence |
 | --- | --- | --- |
+| Past chat permission and automatic updates | [Destination](../../src-server/knowledge-index/search-destination.ts), [automatic index](../../src-server/knowledge-index/automatic-index.ts) | [Consent and index tests](../../src-server/knowledge-index/__tests__/conversation-root-index.test.ts), [Settings tests](../../src-ui/src/__tests__/settings-catalog-completeness.test.tsx) |
 | Index partitions, vector width, and replacement | [sqlite-vec provider](../../src-server/knowledge-index/sqlite-vec-index-provider.ts) | [Provider tests](../../src-server/knowledge-index/__tests__/sqlite-vec-index-provider.test.ts), [partition tests](../../src-server/knowledge-index/__tests__/partition-scoping.test.ts), [rebuild tests](../../src-server/knowledge-index/__tests__/lossless-rebuild.test.ts) |
 | Migration reads and vector reuse | [Migration](../../src-server/knowledge-index/migrate-pre-index-knowledge.ts) | [Migration tests](../../src-server/knowledge-index/__tests__/migration.test.ts), [path-boundary tests](../../src-server/knowledge-index/__tests__/migration-path-traversal.test.ts) |
 | HTTP outcomes and caller-visible search | [Index routes](../../src-server/routes/knowledge/knowledge-index-routes.ts), [runtime composition](../../src-server/runtime/routes/runtime-routes.ts) | [Route tests](../../src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts) |
@@ -1708,8 +1764,14 @@ Members will see the title and instructions exactly as written. Remove any
 private text, including details copied from the original Task. Rated responses
 can only be used for operator guidance.
 
-In **Project Files → Folder and repositories → Learning review**, evaluate and approve the
-proposal. Choose **activate**, check the Project and audience again, then
+In **Project Files → Folder and repositories → Learning review**, expand a
+proposal to review its evidence. The list shows the decision for each item.
+For an approval or rejection, **Decision reason** shows the reviewer’s recorded
+words when available. The expected effect describes the goal of the proposal.
+Review reasons stay private to the operator, even for a published lesson.
+
+To use a proposal, evaluate and approve it. Choose **activate**, check the
+Project and audience again, then
 choose **Publish to Project members**. For operator guidance the button reads
 **Activate for Task briefs**. Publication grants no access. A member needs
 current access to the Project and the shared source Task.

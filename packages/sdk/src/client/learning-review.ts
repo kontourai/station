@@ -118,6 +118,7 @@ const projection = z.object({
         decisionRef: ref,
         receiptRef: ref,
         decidedAt: z.string(),
+        rationale: z.string().max(4096).optional(),
       }),
     ]),
   ),

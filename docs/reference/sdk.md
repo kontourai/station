@@ -2320,6 +2320,13 @@ engine connection. Both hooks share the core query cache.
 
 ### Knowledge Hooks
 
+`useGlobalKnowledgeStatusQuery` can return `automaticSearch` on a personal
+Station. Its `enabled` field reports whether past chats are searchable.
+Only offer the outside search choice when `canChange` is true and a
+`destination` is present. That opaque value identifies the current provider
+and address. Show the model’s `destinationLabel` before saving it. If
+`automaticSearch` is absent, the host has no such choice to offer.
+
 ### Scoped knowledge source management
 
 `createKnowledgeRoot` and its mutation hook require `expectedProjectId` for a
@@ -6698,15 +6705,17 @@ agentQueries.stats(agentSlug, conversationId)        // GET /agents/:slug/conver
 
 ### Search a registered file source
 
-Knowledge rebuild, migration and search reject with a `StationHttpError`
-whose `code` is `no_embedding_provider` when no usable embedding provider is
-available. Branch on that code, not on the message, which may be reworded.
+Without a usable embedding provider, Knowledge rebuild and migration reject
+with a `StationHttpError` whose `code` is `no_embedding_provider`. An ordinary
+search can still read eligible sources directly. A strict indexed search
+with a single `indexedRegistrationId` string requires a model and returns
+503 without one.
 
-With [Scoped recall](../guides/knowledge.md#scoped-recall-preview) enabled,
-`searchKnowledgeIndexWithReport` takes `localRegistrationId` together with one
-ID in `rootIds` for a direct record search. Check that the current Station offers
-and enables the preview before sending this option. Older hosts can ignore
-unknown options and use an embedding connection. A direct response reports
+For [Scoped recall](../guides/knowledge.md#scoped-recall-preview), pass
+`localRegistrationId` with the matching ID in `rootIds` to
+`searchKnowledgeIndexWithReport` for a direct record search. Check support
+on older hosts before using this option. They can ignore unknown options
+and use an embedding connection. A direct response reports
 `index.mode === 'local'`, `index.skippedRoots` and `index.scanLimitReached`.
 
 For a file graph, pass `expectedRegistrationId` and the active `requestScope`
@@ -9371,6 +9380,10 @@ prepare the source and review the available result. Pass its `ref` as
 for Task lessons as well as rated responses. Every options object carries `requestScope`
 and `projectId`; the latter is a currentness precondition. The response parser
 keeps stage gaps distinct and requires exact receipt references.
+On an approved or rejected decision, `fetchProjectLearningDetail` can return
+the operator’s recorded `projection.decision.value.rationale`. Older hosts may
+omit it. The list, comparison, mutation and published lesson responses omit
+this private text.
 
 Set `publishToProject: true` on both the standing Task proposal and the
 activation intent for member publication. Omit it on both for operator-only
@@ -9388,6 +9401,8 @@ revisions and clear their lessons on an access refusal.
 `@kontourai/station-sdk/learning-review-query` exposes the corresponding
 Project index, detail, proposal and intent hooks. Query identity includes host
 base, authority key, immutable Project, slug, learning id and comparison id.
+The selected operator detail rechecks access on opening and sets zero
+inactive cache retention. While checking, the panel hides the decision reason.
 Changed authority or a reused slug cannot display or mutate an older Project's
 cached learning. Classified parent/evidence/source read refusal clears protected
 scope queries, closes an open inspector or copied proposal, and requires a fresh

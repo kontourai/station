@@ -83,6 +83,7 @@ import {
   managedCapabilityRefusalBody,
   telemetryAllowedByManagedPolicy,
 } from '../../security/managed-capability-limits.js';
+import { isOperatorActingInPerson } from '../../security/narrowed-operator-device.js';
 import {
   grantedPairingScope,
   type PairingScopeContextStore,
@@ -724,6 +725,22 @@ export function createConfigRoutes(
         return managedSettingRefusal(c, managedCheck.refused);
       }
       const body = managedCheck.updates;
+      if (
+        (Object.hasOwn(body, 'pastChatSearchDestination') ||
+          Object.hasOwn(body, 'knowledgeStores')) &&
+        !isOperatorActingInPerson(c.req.raw)
+      ) {
+        logRefusal('past_chat_search_operator_required');
+        return c.json(
+          {
+            success: false,
+            code: COMMAND_NOT_GRANTED_CODE,
+            error:
+              'Only this Station’s owner can change where past chats are sent for search.',
+          },
+          403,
+        );
+      }
       if (Object.hasOwn(body, 'providerAllowanceReceipts')) {
         if (!isOperatorInPersonNotAgent(c.req.raw)) {
           logRefusal('provider_allowance_operator_required');

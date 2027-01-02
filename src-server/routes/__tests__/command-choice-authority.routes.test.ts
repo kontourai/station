@@ -183,8 +183,9 @@ async function fixture() {
     getProjectHomeDir: () => join(root, 'project-home'),
     loadAppConfig: vi.fn(async () => ({ terminalShell: '/bin/zsh' })),
     updateAppConfig,
-    mutateAppConfig: vi.fn(async (mutate: (c: object) => object) =>
-      updateAppConfig(mutate({ terminalShell: '/bin/zsh' })),
+    mutateAppConfig: vi.fn(
+      async (mutate: (c: object) => object | Promise<object>) =>
+        updateAppConfig(await mutate({ terminalShell: '/bin/zsh' })),
     ),
   };
 
@@ -887,6 +888,76 @@ describe.each(CODE_ROUTES)('$name (fetches and runs code)', (route) => {
     );
     expect(operator.body?.code).not.toBe(CODE);
   });
+});
+
+describe('sending past chats to an outside search model', () => {
+  const choice = { pastChatSearchDestination: 'a'.repeat(64) };
+  const mixed = { ...choice, defaultModel: 'also-changed' };
+  test('only the operator can save the choice, and no part of a refused update is written', async () => {
+    const f = await fixture();
+    const paired = f.pair('default-grant');
+    for (const update of [
+      choice,
+      mixed,
+      { pastChatSearchDestination: null },
+      { knowledgeStores: true },
+      { knowledgeStores: null },
+    ]) {
+      const response = await f.send(paired, 'PUT', '/config/app', update);
+      expect(response.status).toBe(403);
+      expect(response.body.error).toContain('Station’s owner');
+    }
+    expect(f.recorders.updateAppConfig).not.toHaveBeenCalled();
+    const response = await f.send(
+      f.operator.credential,
+      'PUT',
+      '/config/app',
+      choice,
+    );
+    expect(response.status).toBe(200);
+    expect(f.recorders.updateAppConfig).toHaveBeenCalledWith(
+      expect.objectContaining(choice),
+    );
+  });
+  test.each(['internal', 'credential'] as const)(
+    'refuses a non-owner or agent (%s) at the leaf',
+    async (kind) => {
+      const f = await fixture();
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(
+          c.req.raw,
+          kind === 'internal'
+            ? {
+                kind,
+                credential: 'internal',
+                authority: 'operator-credential',
+                source: 'bearer',
+              }
+            : {
+                kind,
+                credential: 'person-2',
+                authority: 'device-credential',
+                deviceKind: 'device',
+                deviceId: 'other-person',
+                source: 'session',
+              },
+        );
+        await next();
+      });
+      app.route('/config', f.configRoutes);
+      const response = await app.request('/config/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(mixed),
+      });
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: expect.stringContaining('Station’s owner'),
+      });
+      expect(f.recorders.updateAppConfig).not.toHaveBeenCalled();
+    },
+  );
 });
 
 describe('an agent changing operator settings (Station-internal principal)', () => {

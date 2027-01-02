@@ -31,8 +31,10 @@ import { USER_FACING_APP_SETTINGS_REGISTRY } from '@kontourai/station-contracts/
 import type { ReactNode } from 'react';
 import type { AppConfig } from '../../types';
 import { KeepAwakeNow } from './KeepAwakeNow';
+import { PastChats } from './PastChats';
 import { renderSettingRow } from './registry-row';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
+import { isManagedLock } from './SettingRowStatus';
 import { SettingsSection } from './SettingsSection';
 import type { SettingsSectionId } from './settings-catalog';
 
@@ -121,8 +123,7 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
   ],
   chat: ['defaultChatFontSize', 'titleModel', 'promptSuggestions'],
   // Embedded in the Your knowledge card, after the personal store row.
-  // Private memory replaced its preview (2026-12-24); off by default.
-  knowledge: ['knowledgeStores', 'privateMemory'],
+  knowledge: ['pastChatSearchDestination', 'privateMemory'],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 
 /** Agent runs opens with this one; the rest follow the card's own editors. */
@@ -289,6 +290,18 @@ export function StationConfigSection({
     if (key === 'mobileDeviceHubUrl' && !developerTools) return null;
     const definition = REGISTRY_BY_KEY.get(key);
     if (!definition) return null;
+    if (key === 'pastChatSearchDestination')
+      return (
+        <PastChats
+          key={key}
+          optedOut={config.knowledgeStores === false}
+          value={config[key]}
+          disabled={readOnly || isManagedLock(provenance?.[key])}
+          change={(value) =>
+            onChange({ ...config, [key]: value ?? null } as AppConfig)
+          }
+        />
+      );
     // A project may override only the keys the contract lists, and only
     // while one is selected. Everything else keeps writing the Station
     // draft even on a project-scoped view — a project has no opinion to

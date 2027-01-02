@@ -26,15 +26,16 @@ import type {
   KnowledgeStoreAdapter,
 } from '@kontourai/station-contracts/knowledge-store';
 import { getLoadablePath } from 'sqlite-vec';
-import { chunkKnowledgeText } from '../services/knowledge/knowledge-storage.js';
 import {
   knowledgeIndexOps,
   knowledgeIndexRebuildDuration,
 } from '../telemetry/metrics.js';
+import { raceWithSignal } from '../utils/bounded-async.js';
 import { emptyWriteAhead, overwriteDeletedText } from '../utils/erase-rows.js';
 import { resolveHomeDir } from '../utils/paths.js';
 import { applyWalJournalMode } from '../utils/sqlite-wal.js';
 import { knowledgeEmbeddingIdentity } from './embedding-identity.js';
+import { chunkIndexRecord } from './index-chunks.js';
 import { KeyedInFlightGuard } from './inflight-guard.js';
 
 const require = createRequire(import.meta.url);
@@ -150,6 +151,8 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
 
   private readonly dbPath: string;
   private db: Db | null = null;
+  private readonly rebuilds = new AbortController();
+  private closed = false;
   private readonly inFlight = new KeyedInFlightGuard();
   /** Records removed while their root is being rebuilt, which must not return. */
   private readonly removedMeanwhile = new Map<string, Set<string>>();
@@ -170,9 +173,15 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
       options.dbPath ?? join(resolveHomeDir(), 'knowledge-index', 'index.db');
   }
 
-  /** Release the underlying db handle. Not part of the `KnowledgeIndexProvider`
-   * contract — a test/lifecycle convenience so temp-dir fixtures can clean up. */
+  /** SQLite publication is synchronous. A rebuild waiting on a store or
+   * model must neither hold shutdown open nor reopen this file later. */
+  stopRebuilds(): void {
+    this.rebuilds.abort(new Error('Search index stopped.'));
+  }
+
   close(): void {
+    this.stopRebuilds();
+    this.closed = true;
     this.db?.close();
     this.db = null;
   }
@@ -180,6 +189,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
   // ── Db lifecycle ─────────────────────────────────────────────────────────
 
   private open(): Db {
+    if (this.closed) throw new Error('Search index closed.');
     if (this.db) return this.db;
     mkdirSync(dirname(this.dbPath), { recursive: true });
     // archive#3321: this file lives under a shared STATION_HOME, so a second
@@ -378,6 +388,50 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
 
   // ── KnowledgeIndexProvider ───────────────────────────────────────────────
 
+  /** Compare the exact chunks already stored, including entries from a
+   * previous process. Nothing in a second manifest can get out of sync. */
+  changedChunks(
+    rootId: string,
+    recordId: string,
+    texts: string[],
+    generation: string,
+  ): number[] {
+    const changed = new Set(texts.keys());
+    if (!this.tableExists(VEC_TABLE) || !this.hasCurrentSchema())
+      return [...changed];
+    const rows = this.open()
+      .prepare(
+        `SELECT chunkOrdinal, text, embeddingIdentity FROM ${VEC_TABLE} WHERE store = ? AND recordId = ?`,
+      )
+      .all(rootId, recordId) as {
+      chunkOrdinal: number;
+      text: string;
+      embeddingIdentity: string;
+    }[];
+    for (const row of rows) {
+      if (
+        row.embeddingIdentity === generation &&
+        texts[row.chunkOrdinal] === row.text
+      )
+        changed.delete(Number(row.chunkOrdinal));
+      else
+        this.open()
+          .prepare(
+            `DELETE FROM ${VEC_TABLE} WHERE store = ? AND recordId = ? AND chunkOrdinal = ?`,
+          )
+          .run(rootId, recordId, BigInt(row.chunkOrdinal));
+    }
+    return [...changed];
+  }
+
+  indexedIds(rootId: string) {
+    if (!this.tableExists(VEC_TABLE)) return [];
+    const rows = this.open()
+      .prepare(`SELECT DISTINCT recordId FROM ${VEC_TABLE} WHERE store = ?`)
+      .all(rootId) as { recordId: string }[];
+    return rows.map((row) => row.recordId);
+  }
+
   async upsert(entries: KnowledgeIndexEntry[]): Promise<void> {
     if (entries.length === 0) return;
     this.writeEntries(entries);
@@ -404,8 +458,11 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
   }
 
   async removeRoot(rootId: string): Promise<void> {
+    if (!this.db && !existsSync(this.dbPath)) return;
     this.deleteRootRows(rootId);
     this.clearLastRebuiltAt(rootId);
+    if (!emptyWriteAhead(this.open()))
+      throw new Error('Search index cleanup is waiting for other readers.');
     knowledgeIndexOps.add(1, { op: 'removeRoot', rootId });
   }
 
@@ -515,11 +572,16 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     rootId: string,
     deps: RebuildDeps,
   ): Promise<{ records: number; chunks: number }> {
+    const { signal } = this.rebuilds;
+    signal.throwIfAborted();
     return this.inFlight.run(rootId, async () => {
       const removed = new Set<string>();
       this.removedMeanwhile.set(rootId, removed);
       try {
-        return await this.rebuildRootUnguarded(rootId, deps, removed);
+        return await raceWithSignal(
+          this.rebuildRootUnguarded(rootId, deps, removed),
+          signal,
+        );
       } finally {
         this.removedMeanwhile.delete(rootId);
       }
@@ -540,6 +602,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
         throw new Error('This source only supports live text search.');
       const records: KitRecord[] = [];
       for (const type of ALL_KIT_RECORD_TYPES) {
+        this.rebuilds.signal.throwIfAborted();
         records.push(
           ...(await adapter.listByType(type, { includeRetired: true })),
         );
@@ -550,6 +613,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
       ? await deps.withRootRevision(readRecords)
       : await readRecords(await deps.store.adapterFor(rootId));
 
+    this.rebuilds.signal.throwIfAborted();
     const embeddingIdentity = knowledgeEmbeddingIdentity(deps.embedder);
     const pending: Array<{
       recordId: string;
@@ -558,7 +622,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
       metadata: Record<string, unknown>;
     }> = [];
     for (const record of records) {
-      const chunks = chunkKnowledgeText(record.body);
+      const chunks = chunkIndexRecord(rootId, record.body);
       chunks.forEach((text, chunkOrdinal) => {
         pending.push({
           recordId: record.id,
@@ -575,6 +639,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     }
 
     if (deps.withRootRevision) await deps.withRootRevision(async () => {});
+    this.rebuilds.signal.throwIfAborted();
     const vectors =
       pending.length > 0
         ? await deps.embedder.embed(pending.map((p) => p.text))
@@ -582,6 +647,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     // Checked here, BEFORE `publish` deletes the root's rows: an embedder
     // that resolves with the wrong shape is the same failure as one that
     // rejects, and must leave the existing partition alone in the same way.
+    this.rebuilds.signal.throwIfAborted();
     assertPublishableVectors(vectors, pending.length);
 
     // Drop the root's existing partition only after the (possibly-failing) embed
@@ -590,6 +656,7 @@ export class SqliteVecIndexProvider implements KnowledgeIndexProvider {
     const publish = async (adapter: KnowledgeStoreAdapter) => {
       // Embedding can take minutes. A record deleted meanwhile must not return.
       const still = new Set((await readRecords(adapter)).map(({ id }) => id));
+      this.rebuilds.signal.throwIfAborted();
       this.deleteRootRows(rootId);
       const entries = pending.flatMap((p, i): KnowledgeIndexEntry[] =>
         still.has(p.recordId) && !removed.has(p.recordId)

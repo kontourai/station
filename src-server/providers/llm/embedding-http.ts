@@ -41,6 +41,15 @@ async function errorBodySnippet(response: Response): Promise<string> {
   }
 }
 
+export class EmbeddingRequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * POSTs one embedding request and returns the parsed JSON body.
  *
@@ -62,13 +71,16 @@ export async function postEmbeddingRequest({
 }): Promise<unknown> {
   const response = await fetch(url, {
     method: 'POST',
+    // An agreed destination (including loopback) cannot forward text elsewhere.
+    redirect: 'error',
     headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(EMBEDDING_REQUEST_TIMEOUT_MS),
   });
   if (!response.ok) {
     const snippet = await errorBodySnippet(response);
-    throw new Error(
+    throw new EmbeddingRequestError(
+      response.status,
       `${providerName} embedding request failed with HTTP ${response.status}${
         snippet ? `: ${snippet}` : '.'
       }`,

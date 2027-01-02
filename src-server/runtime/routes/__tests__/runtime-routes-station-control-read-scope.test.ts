@@ -62,6 +62,10 @@ import { FileMemoryAdapter } from '../../../adapters/file/memory-adapter.js';
 import { NodePtyAdapter } from '../../../adapters/node-pty-adapter.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { AutomaticIndex } from '../../../knowledge-index/automatic-index.js';
+import { SqliteVecIndexProvider } from '../../../knowledge-index/sqlite-vec-index-provider.js';
+import { CONVERSATION_ROOT_ID } from '../../../knowledge-store/adapters/conversation-store.js';
+import { registerRuntimeConversationKnowledgeRoot } from '../../../knowledge-store/conversation-root-bootstrap.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
 import { STATION_CONTROL_MCP_PATH } from '../../../routes/mcp/station-control-mcp-route.js';
 import { UI_NAVIGATE_AUDIENCE_FIELD } from '../../../routes/projects/ui-commands.js';
@@ -98,6 +102,7 @@ import {
   INTERNAL_PROXY_CALLER_HEADER,
 } from '../../../utils/internal-api-token.js';
 import { createLogger } from '../../../utils/logger.js';
+import { shutdownRuntimeServices } from '../../bootstrap/runtime-shutdown.js';
 import { stationKnowledgeRuntimeIdentity } from '../../bootstrap/station-control-runtime-env.js';
 import { runWithAuthorizedTurnCorrelation } from '../../conversation/authorized-turn-correlation.js';
 import { RuntimeEventLog } from '../../conversation/runtime-event-log.js';
@@ -112,6 +117,7 @@ import {
   startNativeKnowledgeSession,
   stopNativeKnowledgeSession,
 } from '../../mcp/station-knowledge-native-tools.js';
+import { runAsStationKnowledgeIndexer } from '../../request-read-authority-context.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 /** The `privateMemory` setting (it replaced the private-memory preview). */
@@ -237,7 +243,7 @@ const LOG_SECRET = 'sk-live-abcdefghijklmnopqrstuvwxyz01';
 const NOW = new Date().toISOString();
 const TODAY = NOW.slice(0, 10);
 
-describe('configureRuntimeRoutes: station-control reads act for the calling session’s owner', () => {
+describe('configureRuntimeRoutes: station-control reads for the owner of the calling session', () => {
   const makeTempDir = trackTempDirs();
   const closers: Array<() => Promise<void> | void> = [];
 
@@ -263,6 +269,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     withoutEmbeddings = false,
     /** The production config store, so Settings writes reach the routes. */
     realAppConfig = false,
+    pastChats = false,
   ) {
     __resetStationServerSelfAttestationForTests();
     const home = makeTempDir('station-control-read-scope-');
@@ -337,8 +344,21 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       logger: { debug() {}, warn() {} },
     });
     orchestration.initialize();
+    const logger = { debug() {}, info() {}, warn() {}, error() {} };
+    let shutdown: Promise<void> | undefined;
+    const stopRuntime = () =>
+      (shutdown ??= shutdownRuntimeServices({
+        logger,
+        timers: [],
+        orchestrationService: orchestration,
+        mcpConfigs: new Map(),
+        activeAgents: new Map(),
+        acpBridge: { shutdown: async () => {} },
+        feedbackService: { stop() {} },
+        voiceService: { stop: async () => {} },
+      }));
     closers.push(async () => {
-      await orchestration.shutdown();
+      await stopRuntime();
       await expect.poll(() => store.close().kind).toBe('closed');
     });
     await awaitSessionAttachmentSettled(orchestration);
@@ -483,13 +503,23 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       });
     }
 
+    if (pastChats) {
+      await registerRuntimeConversationKnowledgeRoot({
+        provider: knowledge,
+        persistence: new FileStorageAdapter(home),
+        sessions: orchestration,
+        fileStores: new Map([['default', memory]]),
+        fileMemoryUserId: () => A,
+        canReadFileOwner: (reader, owner) => reader === owner,
+        projectHomeDir: home,
+      });
+    }
     const eventBus = new EventBus();
     const monitoringEvents = new EventEmitter();
     const app = new Hono();
     app.get('/.well-known/station/v1', (c) =>
       c.json({ environmentId: 'read-scope-test' }),
     );
-    const logger = { debug() {}, info() {}, warn() {}, error() {} };
     const catalog = observeAgentRead
       ? new ConfigLoader({ projectHomeDir: home })
       : undefined;
@@ -531,6 +561,9 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       ? new ConfigLoader({ projectHomeDir: home })
       : undefined;
     if (appConfig) closers.push(() => appConfig.dispose());
+    const embed = vi.fn(async (texts: string[]) =>
+      texts.map(() => [1, 0, 0, 0]),
+    );
     const context = deepStub({
       featurePreviews,
       ptyAdapter: new NodePtyAdapter(),
@@ -573,6 +606,19 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       agentStatus: new Map(),
       memoryAdapters: new Map([['default', memory]]),
       knowledgeStoreProvider: knowledge,
+      automaticKnowledgeIndex: pastChats,
+      ...(pastChats
+        ? {
+            knowledgeService: deepStub({
+              listDocuments: async () => [{ chunkCount: 1, createdAt: NOW }],
+              searchDocuments: async (slug: string) => [{ text: slug }],
+            }),
+            providerService: deepStub({
+              listProviderConnections: () => [],
+              onLaunchabilityChange: () => () => {},
+            }),
+          }
+        : {}),
       resolveEmbeddingProvider: () =>
         withoutEmbeddings
           ? null
@@ -580,7 +626,7 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
               id: 'stub-embedder',
               displayName: 'Stub embedder',
               dimensions: () => 4,
-              embed: async (texts: string[]) => texts.map(() => [1, 0, 0, 0]),
+              embed,
             },
       metricsLog: [],
       monitoringEvents,
@@ -644,6 +690,16 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       aProjectId: aProject.id,
       bProjectId: bProject.id,
     });
+    // Exercise the real permission observer without leaving a timer in this fixture.
+    let worker: AutomaticIndex | undefined;
+    const startup = pastChats
+      ? vi
+          .spyOn(AutomaticIndex.prototype, 'start')
+          .mockImplementationOnce(function (this: AutomaticIndex) {
+            worker = this;
+            void this.refresh();
+          })
+      : undefined;
     const result = configureRuntimeRoutes(
       context as unknown as Parameters<typeof configureRuntimeRoutes>[0],
     );
@@ -656,6 +712,27 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
           `Project/Task room runtime did not close: ${taskRoomClose.kind}`,
         );
     });
+    startup?.mockRestore();
+    if (pastChats) {
+      if (!worker) throw new Error('Automatic chat search did not start');
+      await worker.idle();
+      const index = new SqliteVecIndexProvider({
+        dbPath: join(home, 'knowledge-index', 'index.db'),
+      });
+      const embedder = context.resolveEmbeddingProvider();
+      if (!embedder) throw new Error('Missing fixture search model');
+      try {
+        await runAsStationKnowledgeIndexer(() =>
+          index.rebuildRoot(CONVERSATION_ROOT_ID, {
+            store: knowledge,
+            embedder,
+          }),
+        );
+        expect(index.indexedIds(CONVERSATION_ROOT_ID)).toContain('a-conv');
+      } finally {
+        index.close();
+      }
+    }
     await result.kitLifecycleReady;
     if (terminalProof) {
       const gateway = terminalGatewayFor(app);
@@ -669,6 +746,12 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
 
     return {
       app,
+      appConfig,
+      embed,
+      stopRuntime,
+      setSearchModel: (enabled: boolean) => {
+        withoutEmbeddings = !enabled;
+      },
       security: context.environmentSecurityService,
       base,
       terminalA,
@@ -1722,6 +1805,57 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     ]);
   });
 
+  test('the operator can read global Knowledge, but Station Control cannot call the UI routes', async () => {
+    const { base } = await setup(
+      false,
+      undefined,
+      undefined,
+      false,
+      true,
+      true,
+    );
+    const status = '/api/knowledge/status';
+    const search = '/api/knowledge/search';
+    const init = {
+      method: 'POST',
+      body: JSON.stringify({ query: 'fixture' }),
+    };
+    expect((await asOperatorUi(base, status)).data.stats.projectCount).toBe(2);
+    const response = await fetch(base + search, {
+      ...init,
+      headers: {
+        authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+        'content-type': 'application/json',
+      },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: expect.arrayContaining([
+        { projectSlug: 'a-project', results: [{ text: 'a-project' }] },
+        { projectSlug: 'b-project', results: [{ text: 'b-project' }] },
+      ]),
+    });
+    // The agent tool searches /index/search. Neither global UI address
+    // is mapped to a Station Control tool, even for the owner's agent.
+    for (const caller of [
+      ...Object.values(B_CALLERS),
+      C_BEARER,
+      BOUND_OPERATOR,
+    ]) {
+      for (const result of [
+        await asTool(caller, status),
+        await asTool(caller, search, init),
+      ]) {
+        expect(result).toMatchObject({
+          success: false,
+          code: 'station_control_route_unmapped',
+        });
+        expect(result).not.toHaveProperty('data');
+      }
+    }
+  });
+
   test('run locations (#3391): no station-control caller reaches them; the operator UI gets every Project’s, and boot carries none', async () => {
     const { base } = await setup();
     for (const caller of [
@@ -2512,14 +2646,10 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
   });
 
   test.each(['Task room', 'Project room', 'channel-bound Standing Agent'])(
-    'a %s only sees its recorded Project, even before Scoped recall is enabled',
+    'a %s only sees its recorded Project with and without a search model',
     async (kind) => {
-      const { base, store, aProject, aTask, home } = await setup(
-        false,
-        undefined,
-        undefined,
-        true,
-      );
+      const { base, store, aProject, aTask, appConfig, home, setSearchModel } =
+        await setup(false, undefined, undefined, false, true, true);
       vi.stubEnv('STATION_HOME', home);
       closers.push(() => {
         vi.unstubAllEnvs();
@@ -2590,11 +2720,47 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
       });
       const room = nativeKnowledgeCaller(base, sessionId, A);
       const direct = nativeKnowledgeCaller(base, 'a-agent', A);
-      privateMemorySetting = true;
+      if (!appConfig) throw new Error('Expected the Station config store');
+      await appConfig.updateAppConfig({ privateMemory: true });
       expect((await direct('list_knowledge_roots', {})).data).toContainEqual(
         expect.objectContaining({ displayName: 'OPERATOR-PERSONAL-NOTE' }),
       );
-      // Scoped recall graduated on 2026-12-21: the room sees only its Project.
+      const ref = { rootId: CONVERSATION_ROOT_ID, id: 'a-conv' };
+      setSearchModel(false);
+      expect(
+        (
+          await direct('search_knowledge', {
+            query: 'OPERATOR-PERSONAL-NOTE',
+          })
+        ).data,
+      ).toContainEqual(
+        expect.objectContaining({ title: 'OPERATOR-PERSONAL-NOTE' }),
+      );
+      for (const withModel of [false, true]) {
+        setSearchModel(withModel);
+        for (const rootIds of [undefined, [CONVERSATION_ROOT_ID]]) {
+          const query = { query: 'A-PRIVATE-TRANSCRIPT', rootIds };
+          const control = await direct('search_knowledge', query);
+          expect(control.success).toBe(true);
+          expect(control.data).toContainEqual(
+            expect.objectContaining({ rootId: ref.rootId, recordId: ref.id }),
+          );
+          const restricted = await room('search_knowledge', query);
+          expect(restricted.success).toBe(true);
+          expect(
+            restricted.data.some(
+              (hit: { rootId: string }) => hit.rootId === ref.rootId,
+            ),
+          ).toBe(false);
+          expect(JSON.stringify(restricted)).not.toContain(
+            'A-PRIVATE-TRANSCRIPT',
+          );
+        }
+        expect((await direct('get_knowledge_record', ref)).data.body).toContain(
+          'A-PRIVATE-TRANSCRIPT',
+        );
+        expect((await room('get_knowledge_record', ref)).success).toBe(false);
+      }
       expect(await room('list_knowledge_roots', {})).toMatchObject({
         success: true,
         data: [{ displayName: 'A-PROJECT-NOTE' }],
@@ -3161,6 +3327,68 @@ describe('configureRuntimeRoutes: station-control reads act for the calling sess
     expect(
       await (await knowledge.adapterFor(other.id)).listByType('raw'),
     ).toEqual(otherRecords);
+  });
+
+  test('shutdown stops a manual rebuild before a late model reply can replace the completed index', async () => {
+    const { base, home, knowledge, embed, stopRuntime } = await setup();
+    const root = (await knowledge.listRoots()).find(
+      (item) => item.displayName === 'A-PROJECT-NOTE',
+    )!;
+    const rebuild = () =>
+      fetch(base + '/api/knowledge/index/rebuild', {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer ' + OPERATOR_CREDENTIAL,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ rootId: root.id }),
+      });
+    const readIndex = async () => {
+      const index = new SqliteVecIndexProvider({
+        dbPath: join(home, 'knowledge-index', 'index.db'),
+      });
+      try {
+        return {
+          ids: index.indexedIds(root.id),
+          stats: await index.stats(root.id),
+        };
+      } finally {
+        index.close();
+      }
+    };
+    const first = await rebuild();
+    expect(first.status, await first.text()).toBe(200);
+    const completed = await readIndex();
+    expect(completed.ids).toHaveLength(1);
+    expect(completed.stats.lastRebuiltAt).toBeTruthy();
+    await (await knowledge.adapterFor(root.id)).create({
+      type: 'raw',
+      title: 'An addition',
+      body: 'This second record is still being embedded.',
+      category: 'reference',
+      provenance: { agent: 'read-scope-test' },
+    });
+    let release!: () => void;
+    const waiting = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    embed.mockClear().mockImplementationOnce(async (texts) => {
+      await waiting;
+      return texts.map(() => [1, 0, 0, 0]);
+    });
+    const second = rebuild();
+    try {
+      await expect.poll(() => embed.mock.calls.length).toBe(1);
+      expect(embed.mock.calls[0][0]).toHaveLength(2);
+      await stopRuntime();
+      const interrupted = await second;
+      expect(interrupted.status).toBe(500);
+      expect(await interrupted.text()).toContain('Search index stopped.');
+    } finally {
+      release();
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(await readIndex()).toEqual(completed);
   });
 
   test('search_knowledge: B’s agent finds only roots B may read; the personal store is the operator’s', async () => {
