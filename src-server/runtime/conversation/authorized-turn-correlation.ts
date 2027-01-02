@@ -42,6 +42,8 @@ export interface RelayAdmission {
   readonly deadline?: number;
   signal: AbortSignal;
   closed: boolean;
+  /** Private evidence of a physical Agent call, even before its stream opens. */
+  invoked?: boolean;
 }
 
 const relayHandoffs = new Map<

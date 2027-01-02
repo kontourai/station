@@ -19,6 +19,7 @@ import {
   Memory,
   type Tool,
   ToolDeniedError,
+  type ToolExecuteOptions,
 } from '@voltagent/core';
 import {
   jsonSchema,
@@ -849,6 +850,27 @@ const nativeVoltExecuteWrappers = new WeakMap<
 >();
 const purposeEnabledVoltTools = new WeakSet<object>();
 const durableVoltExecutors = new WeakSet<object>();
+
+// VoltAgent passes the same execution options to onToolStart and execute.
+// A stopped or replayed call must not leave a grant for the next invocation.
+const pendingApprovals = new WeakMap<ToolExecuteOptions, () => void>();
+
+function requireLiveTool(options?: ToolExecuteOptions) {
+  if (
+    options?.abortController?.signal.aborted ||
+    options?.toolContext?.abortSignal?.aborted
+  )
+    throw new DOMException('Tool call cancelled', 'AbortError');
+}
+
+function beginTool(options?: ToolExecuteOptions) {
+  requireLiveTool(options);
+  if (!options) return;
+  const record = pendingApprovals.get(options);
+  pendingApprovals.delete(options);
+  record?.();
+}
+
 function assertDurableVoltExecutor(tool: {
   name: string;
   execute?: unknown;
@@ -899,10 +921,8 @@ export function toVoltAgentTool(tool: ITool): Tool<any> {
     if (typeof original === 'function') {
       const existing = nativeVoltExecuteWrappers.get(t);
       if (!existing || existing.wrapped !== original) {
-        const wrapped = async (
-          input: unknown,
-          options: { toolContext?: { callId?: unknown } },
-        ) => {
+        const wrapped = async (input: unknown, options: ToolExecuteOptions) => {
+          requireLiveTool(options);
           return executeDurableTool(
             {
               name: t.name,
@@ -911,6 +931,7 @@ export function toVoltAgentTool(tool: ITool): Tool<any> {
               replay: t.replay,
             },
             async () => {
+              beginTool(options);
               if (t.name === NATIVE_OUTPUT_DECLARATION_TOOL) {
                 const declarationInput =
                   parseNativeOutputDeclarationInput(input);
@@ -963,10 +984,8 @@ export function toVoltAgentTool(tool: ITool): Tool<any> {
   const parameters = jsonSchema(purposeParameters as any) as never;
   const execute =
     typeof tool.execute === 'function'
-      ? async (
-          input: unknown,
-          options: { toolContext?: { callId?: unknown } },
-        ) => {
+      ? async (input: unknown, options: ToolExecuteOptions) => {
+          requireLiveTool(options);
           return executeDurableTool(
             {
               name: tool.name,
@@ -975,6 +994,7 @@ export function toVoltAgentTool(tool: ITool): Tool<any> {
               replay: tool.replay,
             },
             async () => {
+              beginTool(options);
               // VoltAgent's execute options are the sole trusted source here.
               // No argument, MCP, or SSE fallback may mint native provenance.
               if (tool.name === NATIVE_OUTPUT_DECLARATION_TOOL) {
@@ -1156,6 +1176,17 @@ export function createVoltAgentLifecycleHooks(
       // carries the real reason — surface it instead of the old hardcoded
       // delegated-child wording, which mislabelled every other denial.
       if (sharedHooks?.beforeToolCall) {
+        requireLiveTool(options);
+        invocation.abortSignal = context.abortController?.signal;
+        if (
+          options &&
+          typeof tool.execute === 'function' &&
+          durableVoltExecutors.has(tool.execute)
+        ) {
+          invocation.onToolDispatch = (record) => {
+            pendingApprovals.set(options, record);
+          };
+        }
         const approved = await sharedHooks.beforeToolCall(toolCall, invocation);
         if (approved !== true) {
           const denial: ToolCallDenial =
@@ -1187,6 +1218,7 @@ export function createVoltAgentLifecycleHooks(
           }
           throw deniedError;
         }
+        requireLiveTool(options);
       }
       if (sharedHooks?.afterToolCall) {
         const invocationToolCalls =

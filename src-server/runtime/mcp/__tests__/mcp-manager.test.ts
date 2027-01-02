@@ -502,6 +502,60 @@ describe('Station-owned MCP manager', () => {
     expect(
       tools.find((tool) => tool.name === 'stationControl_deviceScreenshot'),
     ).toMatchObject({ replay: 'unsafe' });
+    expect(args[6].get(listAgents!.name)?.provenance).toMatchObject({
+      integrationId: 'station-control',
+      serverId: 'station-control',
+      originalToolName: 'list_agents',
+    });
+    // The framework supplies the signal. Tool arguments never select it.
+    const native = await import('../station-control-native-tools.js');
+    const controller = new AbortController();
+    const dispatch = vi.spyOn(native, 'callNativeStationControlTool');
+    try {
+      await listAgents!.execute!(
+        { callId: 'from-arguments' },
+        {
+          abortController: controller,
+          toolContext: {
+            name: listAgents!.name,
+            callId: 'from-framework',
+            messages: [],
+          },
+        },
+      );
+      expect(dispatch).toHaveBeenCalledExactlyOnceWith(
+        'list_agents',
+        { callId: 'from-arguments' },
+        controller.signal,
+      );
+      const call = new AbortController();
+      const pending = listAgents!.execute!(
+        {},
+        {
+          abortController: controller,
+          toolContext: {
+            name: listAgents!.name,
+            callId: 'stopped',
+            messages: [],
+            abortSignal: call.signal,
+          },
+        },
+      );
+      const signal = dispatch.mock.calls.at(-1)?.[2];
+      expect(signal?.aborted).toBe(false);
+      call.abort();
+      expect(signal?.aborted).toBe(true);
+      expect(controller.signal.aborted).toBe(false);
+      await pending;
+      await listAgents!.execute!({ callId: 'from-arguments' });
+      expect(dispatch).toHaveBeenLastCalledWith(
+        'list_agents',
+        { callId: 'from-arguments' },
+        undefined,
+      );
+    } finally {
+      dispatch.mockRestore();
+    }
     // No authorized turn names a session: it acts for no one.
     const result = (await listAgents!.execute!({})) as {
       content: { text: string }[];
@@ -684,10 +738,22 @@ describe('Station-owned MCP manager', () => {
       description: 'Decide a review item.',
       _meta: { ui: { resourceUri: 'ui://review/panel' } },
     });
+    expect(toolNameMapping.get('review_decide')?.provenance).toMatchObject({
+      integrationId: 'review',
+      serverId: 'review',
+      originalToolName: 'decide',
+    });
     const controller = new AbortController();
     const execution = first[0].execute?.(
       { decision: 'accept' },
-      { abortController: controller },
+      {
+        abortController: controller,
+        toolContext: {
+          name: 'review_decide',
+          callId: 'external',
+          messages: [],
+        },
+      },
     );
     await vi.waitFor(() => expect(callTool).toHaveBeenCalledOnce());
     expect(callTool).toHaveBeenCalledWith(

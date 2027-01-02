@@ -705,6 +705,10 @@ export function createChatRoutes(ctx: ChatRuntimeContext) {
         dedupStore: new ChatTurnDedupStore(ctx.orchestrationEventStore),
         submissionDigest,
         turnCorrelation,
+        relayAdmission:
+          relayTurnId && relayTurnId === turnCorrelation?.turnId
+            ? admission
+            : undefined,
         relayTurnId:
           !turnCorrelation || relayTurnId === turnCorrelation.turnId
             ? relayTurnId

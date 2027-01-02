@@ -572,6 +572,14 @@ export interface OwnNativeSession {
   cwd?: string;
 }
 
+/** Private to the local HTTP relay. Never part of the persisted engine input. */
+export interface LocalRelayStart {
+  /** A handoff's displayed key differs from the internal deduplication key. */
+  clientTurnId?: string;
+  /** The early start has been attributed or released by orchestration. */
+  settled: Promise<void>;
+}
+
 export interface ProviderAdapterShape {
   /** This adapter can add coordinator tools to this Session without a successor. */
   readonly coordinatorToolsRefresh?: true;
@@ -656,7 +664,14 @@ export interface ProviderAdapterShape {
     threadId: string,
     modelOptions: Record<string, unknown> | undefined,
   ): boolean;
-  sendTurn(input: ProviderSendTurnInput): Promise<ProviderTurnStartResult>;
+  sendTurn(
+    input: ProviderSendTurnInput,
+    relayStart?: LocalRelayStart,
+  ): Promise<ProviderTurnStartResult>;
+  /** Private target for a local Agent call that can precede its stream header. */
+  localRelayTurn?(
+    threadId: string,
+  ): { turnId: string; clientTurnId?: string } | undefined;
   /** Only an exact dispatch still waiting before preparation can be cancelled here. */
   cancelPendingAdmission?(
     threadId: string,

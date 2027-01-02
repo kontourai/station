@@ -513,6 +513,10 @@ export type UnattendedPrincipal =
 export type UnattendedGrantResolution = boolean | 'store-unavailable';
 
 export interface InvocationContext {
+  /** Cancellation of this operation, independent of the foreground connection. */
+  abortSignal?: AbortSignal;
+  /** Wrapped tools commit a one-use approval only when execution begins. */
+  onToolDispatch?: (commit: () => void) => void;
   agentSlug: string;
   conversationId?: string;
   /** Exact Session/turn/principal exist only on an authorized orchestration relay. */

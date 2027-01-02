@@ -206,6 +206,15 @@ test("Station's engine calls station-control as its session's bound, owner-attri
       ).toBe(LOCAL_OPERATOR_PRINCIPAL_ID);
     });
 
+    const stop = new AbortController();
+    const initial = seen.length;
+    const pending = asTurn('operator-session', () =>
+      callNativeStationControlTool('list_agents', {}, stop.signal),
+    );
+    stop.abort('Stop');
+    await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
+    expect(seen).toHaveLength(initial);
+
     const read = await asTurn('operator-session', () =>
       callNativeStationControlTool('list_agents', {}),
     );
