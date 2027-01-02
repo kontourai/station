@@ -242,7 +242,6 @@ it.each(['Release change', 'Research source'])(
     cleanup.push(() => opened.close());
     const dispatch = vi.fn();
     const coordinator = new ProjectRoomCoordinator(opened.store, {
-      enabled: () => true,
       settings: () => ({
         maxConcurrentTasks: 2,
         startWithoutAsking: true,
@@ -295,7 +294,6 @@ it.each(['Release change', 'Research source'])(
           return operation(f.authority);
         },
         coordinator: {
-          enabled: () => true,
           service: coordinator,
           personalWork: () => (owner ? work : undefined),
           roomId: () => roomId,

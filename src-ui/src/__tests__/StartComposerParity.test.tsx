@@ -1133,6 +1133,7 @@ describe('a first chat with no engine here', () => {
       stationResolver.current = {
         ready: true,
         remoteEnabled: true,
+        savedStationCount: 1,
         scope: state.requestScope,
         otherStations: () => [],
         resolve: async () => ({ connection, release: () => {} }),

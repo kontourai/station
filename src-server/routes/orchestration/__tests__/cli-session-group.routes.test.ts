@@ -270,7 +270,6 @@ test.runIf(process.platform === 'win32')(
   'Windows creates a private session groups folder and keeps it for later requests',
   async () => {
     const f = fixture();
-    await f.setPreview(true);
     expect((await f.create()).status).toBe(200);
     verifyWindowsPrivateTree(f.root);
     expect((await f.create('second')).status).toBe(200);
@@ -281,7 +280,6 @@ test.runIf(process.platform === 'win32')(
   'Windows explains when a junction prevents private session group storage',
   async () => {
     const f = fixture();
-    await f.setPreview(true);
     const target = temporary('station-group-target-');
     mkdirSync(dirname(f.root), { recursive: true });
     symlinkSync(target, f.root, 'junction');
@@ -299,7 +297,6 @@ test.runIf(process.platform === 'win32')(
   'Windows finishes setting up an empty session groups folder',
   async () => {
     const f = fixture();
-    await f.setPreview(true);
     mkdirSync(f.root, { recursive: true });
     expect((await f.create()).status).toBe(200);
     verifyWindowsPrivateTree(f.root);
@@ -310,7 +307,6 @@ test.runIf(process.platform === 'win32')(
   'Windows preserves existing files when session group setup stops',
   async () => {
     const f = fixture();
-    await f.setPreview(true);
     mkdirSync(f.root, { recursive: true });
     const file = join(f.root, 'marker');
     writeFileSync(file, 'keep');

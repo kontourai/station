@@ -3,8 +3,7 @@
  *
  * `POST /api/tasks/:taskId/resume` moves a tracker-backed `done` Task back to
  * `ready` for the Station operator in person; `GET` answers what the
- * confirmation shows. Both answer `task_resume_unavailable` (404) unless the
- * `task-resume` Feature Preview is on, and neither is mounted in hosted mode.
+ * confirmation shows. Neither route is mounted in hosted mode.
  *
  * Authority is the composition's, read per request:
  * - `inPersonPrincipal` is the operator in person and not a request that may
@@ -225,7 +224,6 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
           request,
           principalId,
           ...(clientOrigin ? { clientOrigin } : {}),
-          available: () => deps.enabled(),
           authorize: (task) => deps.authorizeTask(c.req.raw, principalId, task),
           isTaskSessionTurnActive: (ids) => deps.isTaskSessionTurnActive(ids),
           leadOwnerOf: (sessionId) => deps.leadOwnerOf(sessionId),

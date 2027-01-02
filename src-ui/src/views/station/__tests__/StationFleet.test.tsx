@@ -572,7 +572,6 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
 
 test('a quick capacity save keeps the hint visible without flashing Saving', async () => {
   activateHostDevice();
-  state.enabled = true;
   let finish = () => {};
   const pending = new Promise<void>((resolve) => {
     finish = resolve;
@@ -614,7 +613,6 @@ test.each([true, false])(
   'a lost capacity answer across restart changes the limit once (saved before restart: %s)',
   async (landed) => {
     activateHostDevice();
-    state.enabled = true;
     const { apiBase } = state.scope;
     setStreamConnectionState(apiBase, 'caught-up');
     const readBootId = vi.fn(async () => 'after');
@@ -666,7 +664,6 @@ test.each([true, false])(
 
 test('a stale read after restart resends the original revision and changes capacity only once', async () => {
   activateHostDevice();
-  state.enabled = true;
   const { apiBase } = state.scope;
   setStreamConnectionState(apiBase, 'caught-up');
   const readBootId = vi.fn(async () => 'after');
@@ -717,7 +714,6 @@ test('a stale read after restart resends the original revision and changes capac
 
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
   activateHostDevice();
-  state.enabled = true;
   let current = capacity();
   state.capacity.mockImplementation(async (init: RequestInit) => {
     if (init.method === 'PUT') {

@@ -139,7 +139,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('a Task is put off under its own name, and shares the snooze of its chat', async () => {
     const h = setup();
-    h.enable();
     const owner = 'human:local:operator';
     const until = Date.now() + 60_000;
     const updatedAt = new Date(Date.now() - 60_000).toISOString();
@@ -166,7 +165,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test("a pin is the person's on each device, and the later choice stands", async () => {
     const h = setup();
-    h.enable();
     const owner = 'human:local:operator';
     const phone = 'human:device:phone';
     const pin = async (
@@ -214,7 +212,6 @@ describe('personal conversation resolution through its routes', () => {
   });
   test('a Task that only changed stays put off', async () => {
     const h = setup();
-    h.enable();
     const owner = 'human:local:operator';
     const until = Date.now() + 60_000;
     h.haveTasks([{ id: 't', updatedAt: new Date(0).toISOString() }]);

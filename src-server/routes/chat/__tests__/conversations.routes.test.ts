@@ -156,8 +156,8 @@ function prepareForkAdapter(adapter: InstanceType<typeof FileMemoryAdapter>) {
   });
 }
 
-/** `mayStartInProject`, the last of `createConversationRoutes`' parameters. */
-const MAY_START_IN_PROJECT = 31;
+/** The options argument of `createConversationRoutes`. */
+const ROUTE_OPTIONS = 25;
 function createForkConversationRoutes(
   ...args: Parameters<typeof createConversationRoutes>
 ) {
@@ -5636,13 +5636,15 @@ describe('Conversation export route (station#1999 S2)', () => {
         },
       ];
       if (role !== undefined)
-        args[MAY_START_IN_PROJECT] = ((
-          principalId: string,
-          projectSlug: string,
-        ) => {
-          expect([principalId, projectSlug]).toEqual(['user', 'owned-project']);
-          return role;
-        }) as never;
+        args[ROUTE_OPTIONS] = {
+          mayStartInProject(principalId, projectSlug) {
+            expect([principalId, projectSlug]).toEqual([
+              'user',
+              'owned-project',
+            ]);
+            return role;
+          },
+        };
       const app = createForkConversationRoutes(...args);
       const response = await app.request('/codex/conversations/c1/fork', {
         method: 'POST',

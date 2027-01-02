@@ -11331,8 +11331,7 @@ export function configureRuntimeRoutes(
           known(async () => {
             const slug =
               store.readConversationProjectScope(conversationId)?.projectSlug;
-            if (!slug || !context.projectCoordination?.enabled())
-              return undefined;
+            if (!slug || !context.projectCoordination) return undefined;
             const notes =
               await context.projectCoordination.memory.listNotes(slug);
             return notes.filter(
@@ -15979,7 +15978,7 @@ export function configureRuntimeRoutes(
         taskReadable: canonicalTaskSourceMayRead,
         coordinatorSlots: (request, project) => {
           if (
-            !roomCoordinator?.enabled() ||
+            !roomCoordinator ||
             !runtimeRequestPrincipalMayAccessHttpRoute(
               request,
               context.environmentSecurityService,

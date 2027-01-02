@@ -42,12 +42,11 @@ test('media tools routes authorize the operator before reading or downloading', 
   expect(tools.startDownload).not.toHaveBeenCalled();
 });
 test('a refused speech download never starts and a status read makes no write claim', async () => {
-  for (const [operator, enabled, status] of [
-    [false, true, 403],
-    [true, false, 404],
-    [true, true, 400],
+  for (const [operator, status] of [
+    [false, 403],
+    [true, 400],
   ] as const) {
-    const { app, tools } = await media(operator, enabled);
+    const { app, tools } = media(operator);
     const result = await app.request('/api/media-tools/download', {
       method: 'POST',
       body: '{"consent":false}',

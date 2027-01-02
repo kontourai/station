@@ -614,7 +614,6 @@ function subscriptionSource(station?: StationConnection, resolved = true) {
     scope,
     apiBase: scope.apiBase,
     poll: false,
-    cachePreview: false,
   });
   if (!source) throw new Error('Expected a chat usage source');
   return source;
