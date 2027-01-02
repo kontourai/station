@@ -88,7 +88,9 @@ export function createUsageTelemetryDisclosureRoutes(
         503,
       );
     const analytics = service.installationAnalytics;
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req
+      .json<Record<string, unknown> | null>()
+      .catch(() => null);
     const status = analytics?.status();
     if (!analytics || (!status?.enrolled && !status?.available))
       return c.json(

@@ -4230,7 +4230,10 @@ export function createGlobalConversationRoutes(
     }
     const body = await c.req.json().catch(() => null);
     const updatedAt =
-      body && typeof body === 'object' && typeof body.updatedAt === 'string'
+      body &&
+      typeof body === 'object' &&
+      'updatedAt' in body &&
+      typeof body.updatedAt === 'string'
         ? body.updatedAt
         : undefined;
     const parsedUpdatedAt = updatedAt ? Date.parse(updatedAt) : Number.NaN;

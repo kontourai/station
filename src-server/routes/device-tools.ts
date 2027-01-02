@@ -185,7 +185,7 @@ function targetOf(
 function queryIsClean(c: Context, allowed: readonly string[]): boolean {
   const queries = c.req.queries();
   return Object.entries(queries).every(
-    ([key, values]) => allowed.includes(key) && values.length === 1,
+    ([key, values]) => allowed.includes(key) && values?.length === 1,
   );
 }
 

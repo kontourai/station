@@ -476,7 +476,9 @@ export function registerPluginHomeRoleRoutes(
         503,
       );
     }
-    const body = await c.req.json().catch(() => null);
+    const body = await c.req
+      .json<Record<string, unknown> | null>()
+      .catch(() => null);
     const pluginName = body?.pluginName;
     const paneId = body?.paneId;
     if (typeof pluginName !== 'string' || typeof paneId !== 'string') {

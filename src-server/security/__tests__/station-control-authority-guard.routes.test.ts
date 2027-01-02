@@ -305,7 +305,7 @@ beforeAll(async () => {
   );
   app.post('/api/orchestration/delegations', async (c) => {
     hits.push('POST /api/orchestration/delegations');
-    dispatchBodies.push(await c.req.json());
+    dispatchBodies.push(await c.req.json<Record<string, unknown>>());
     return c.json({
       success: true,
       data: {

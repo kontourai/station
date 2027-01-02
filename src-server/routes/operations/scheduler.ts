@@ -43,6 +43,7 @@ import {
 } from '../../services/scheduling/scheduler-service.js';
 import { schedulerManagementOperations } from '../../telemetry/metrics.js';
 import { boundedIntQuery } from '../../utils/bounded-int-query.js';
+import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
 import {
   addJobSchema,
@@ -621,6 +622,11 @@ export function createSchedulerRoutes(
   app.post('/webhook', async (c) => {
     try {
       const event = await c.req.json();
+      if (!isRecord(event))
+        return c.json(
+          { success: false, error: 'Expected a scheduler event object.' },
+          400,
+        );
       logger.info('Scheduler webhook event', { event });
       schedulerService.broadcast(event);
       return c.json({ success: true });

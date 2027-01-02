@@ -48,6 +48,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { createAdaptorServer } from '@hono/node-server';
 import { pairingApprovalCopy } from '@kontourai/station-contracts/pairing-copy';
+import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
 import { type Context, Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -529,15 +530,22 @@ export function registerConsentRoutes(
         'application/json'
       )
         return c.json({ error: 'invalid_request' }, 400);
-      const body = await c.req.json().catch(() => null);
+      const body = await c.req
+        .json<{
+          decision?: unknown;
+          nonce?: unknown;
+          matchNumber?: unknown;
+          response?: AuthenticationResponseJSON;
+        } | null>()
+        .catch(() => null);
       const actor = stepUpSession(c.req.header('cookie'));
       if (!actor || transaction.operatorSessionId !== actor.session.sessionId)
         return c.json({ error: 'not_found' }, 404);
       const denied = body?.decision === 'deny';
+      const assertion = denied ? undefined : body?.response;
       if (
         typeof body?.nonce !== 'string' ||
-        (!denied &&
-          (typeof body?.response?.id !== 'string' || !body.response.response))
+        (!denied && (typeof assertion?.id !== 'string' || !assertion.response))
       )
         return c.json({ error: 'assertion_required' }, 403);
       const result = await store.decide(
@@ -551,13 +559,15 @@ export function registerConsentRoutes(
           ...(!denied && Object.hasOwn(body, 'matchNumber')
             ? { matchNumber: body.matchNumber }
             : {}),
-          verify: (challenge) =>
-            deps.sessions!.verifyStepUp(
-              actor.secret,
-              actor.credential,
-              body.response,
-              challenge,
-            ),
+          verify: assertion
+            ? (challenge) =>
+                deps.sessions!.verifyStepUp(
+                  actor.secret,
+                  actor.credential,
+                  assertion,
+                  challenge,
+                )
+            : undefined,
         },
       );
       deps.logger?.info('Operator step-up decision', {
