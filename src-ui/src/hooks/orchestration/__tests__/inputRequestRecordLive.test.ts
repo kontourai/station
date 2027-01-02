@@ -98,10 +98,14 @@ const shellRecords = () =>
     .filter((part) => part.type === 'input-request')
     .map((part) => part.inputRequestRecord);
 
-function opened(requestId: string, payload: Record<string, unknown>) {
+function opened(
+  requestId: string,
+  payload: Record<string, unknown>,
+  provider = 'codex',
+) {
   return {
     eventId: `evt-${requestId}`,
-    provider: 'codex',
+    provider,
     threadId: 'thread-1',
     turnId: 'turn-1',
     createdAt: '2026-10-05T00:00:00.000Z',
@@ -178,6 +182,41 @@ describe('#3390 live input request record', () => {
       'accepted',
     ]);
   });
+
+  test.each([
+    ['station-agent', 'expired', 'mcp-form-hour-elapsed', true],
+    ['station-agent', 'expired', 'turn-interrupted', undefined],
+    ['station-agent', 'cancelled', 'mcp-form-hour-elapsed', undefined],
+    ['codex', 'expired', 'mcp-form-hour-elapsed', undefined],
+  ] as const)(
+    'settles a live form from the full event (%s, %s, %s)',
+    (provider, status, reason, expiredAfterHour) => {
+      handleRequestOpenedEvent(
+        'http://localhost:0',
+        opened('details', { inputRequest: form }, provider),
+      );
+      expect(shellRecords()).toMatchObject([
+        { requestId: 'details', kind: 'form', outcome: 'pending' },
+      ]);
+      handleRequestResolvedEvent({
+        eventId: 'res-details',
+        provider,
+        threadId: 'thread-1',
+        method: 'request.resolved',
+        requestId: 'details',
+        createdAt: '2026-10-05T01:00:00.000Z',
+        status,
+        response: { reason },
+      });
+      expect(shellRecords()).toMatchObject([
+        { requestId: 'details', outcome: status },
+      ]);
+      expect(shellRecords()[0]?.formExpiredAfterHour).toBe(expiredAfterHour);
+      expect(
+        activeChatsStore.getSnapshot()['thread-1']?.pendingApprovals,
+      ).toEqual([]);
+    },
+  );
 
   test('a link opens pending as a link, raises no one-click toast, and records opened', () => {
     vi.mocked(toastStore.showToolApproval).mockClear();
