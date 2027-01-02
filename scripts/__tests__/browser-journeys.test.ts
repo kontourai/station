@@ -185,8 +185,15 @@ it('runs each eligible public file once with no more than three concurrent group
       'chromium interactive-workspace-performance-bridge.spec.ts Interactive workspace reference host gate (#577) reports NOT_VERIFIED without provisioning a Station or launching a browser',
     ),
   ).toBe(true);
-  for (const group of groups.slice(0, 3))
-    expect(suiteCommands(manifest, group)[0].length).toBeGreaterThan(1);
+  const linuxSuites = workflow.jobs.run.strategy.matrix.buckets.flatMap(
+    (group) => suiteCommands(manifest, group).map(([suite]) => suite),
+  );
+  expect(
+    linuxSuites.filter((suite) => suite === '--suite=product'),
+  ).toHaveLength(3);
+  expect(
+    linuxSuites.filter((suite) => suite === '--suite=extended'),
+  ).toHaveLength(2);
   expect(manifest.map((m) => m.path)).toEqual(e2eManifest.map((m) => m.path));
   const result = verdict(manifest, files, complete(), sha, true);
   expect(result.green).toBe(true);
@@ -368,7 +375,9 @@ it('writes one history entry across attempts and never joins an earlier attempt 
   expect(core.setFailed).toHaveBeenCalledOnce();
   expect(api.createComment).toHaveBeenCalledOnce();
   expect(api.updateComment).toHaveBeenCalledOnce();
-  expect(comments[0].body).toContain('Missing or invalid group');
+  expect(comments[0].body).toContain(
+    `Missing or invalid group ${groups.length}`,
+  );
   expect(comments[0].body).toContain('files run elsewhere');
 
   const forged = complete()[0];
