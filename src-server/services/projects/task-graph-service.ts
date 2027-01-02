@@ -2766,10 +2766,10 @@ export class TaskGraphService {
   }
 
   listTasks(projectId?: string): TaskRecord[] {
-    const tasks = this.readStore().tasks;
-    return tasks
-      .filter((task) => !projectId || task.projectId === projectId)
-      .sort(mostRecentlyUpdatedFirst);
+    const selected = this.loadStoreForRead(({ tasks }) =>
+      projectId ? tasks.filter((task) => task.projectId === projectId) : tasks,
+    );
+    return selected.sort(mostRecentlyUpdatedFirst);
   }
 
   /**
@@ -2831,26 +2831,20 @@ export class TaskGraphService {
 
   /** Cache derived roots only after the owner has read and validated current bytes. */
   listWorkspaceRoots(): readonly string[] {
-    const data = this.readStore();
+    const paths = this.loadStoreForRead(({ tasks }) => {
+      if (this.readCache?.workspaceRoots) return [];
+      return tasks.flatMap(({ workspaceBinding }) =>
+        [
+          workspaceBinding?.workingDirectory,
+          workspaceBinding?.repoRoot,
+          workspaceBinding?.worktreePath,
+        ]
+          .filter((path): path is string => typeof path === 'string')
+          .map((path) => resolve(expandTilde(path))),
+      );
+    });
     if (this.readCache?.workspaceRoots) return this.readCache.workspaceRoots;
-    const roots = Object.freeze([
-      ...new Set(
-        data.tasks.flatMap((task) => {
-          const binding = task.workspaceBinding;
-          return [
-            typeof binding?.workingDirectory === 'string'
-              ? resolve(expandTilde(binding.workingDirectory))
-              : undefined,
-            typeof binding?.repoRoot === 'string'
-              ? resolve(expandTilde(binding.repoRoot))
-              : undefined,
-            typeof binding?.worktreePath === 'string'
-              ? resolve(expandTilde(binding.worktreePath))
-              : undefined,
-          ].filter((path): path is string => typeof path === 'string');
-        }),
-      ),
-    ]);
+    const roots = Object.freeze([...new Set(paths)]);
     if (this.readCache) this.readCache.workspaceRoots = roots;
     return roots;
   }
@@ -2911,7 +2905,7 @@ export class TaskGraphService {
   }
 
   async readTaskForOpen(taskId: string): Promise<TaskRecord | null> {
-    const stored = this.readStore().tasks.find((item) => item.id === taskId);
+    const stored = this.readTask(taskId);
     if (!stored) return null;
     const { dispatchReservation, ...task } = stored;
     const status = dispatchReservation ? { statusLocked: true as const } : {};
