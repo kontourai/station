@@ -15,6 +15,7 @@
  */
 import { createHmac } from 'node:crypto';
 import { join } from 'node:path';
+import { lengthPrefixed } from './host-proof-field.js';
 
 /** How long a request file, and the challenge reserved from it, may be used. */
 export const HOST_ENROLLMENT_REQUEST_LIFETIME_MS = 60_000;
@@ -112,13 +113,6 @@ export function parseHostTlsEndpoint(value: unknown): HostTlsEndpoint | null {
     return null;
   }
   return { schemaVersion: 1, tlsPort, ownerPid };
-}
-
-function lengthPrefixed(field: string): Buffer {
-  const bytes = Buffer.from(field, 'utf8');
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(bytes.byteLength);
-  return Buffer.concat([length, bytes]);
 }
 
 function transcriptFields(

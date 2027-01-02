@@ -15,6 +15,7 @@
  * byte. The desktop app implements the same in Rust.
  */
 import { createHash, type KeyObject, sign } from 'node:crypto';
+import { lengthPrefixed } from './host-proof-field.js';
 
 /** Where a `desktop-host` credential asks for a nonce (POST, empty body). */
 export const HOST_DEVICE_PROOF_NONCE_PATH =
@@ -44,13 +45,6 @@ export interface HostDeviceProofRequest {
   readonly nonce: string;
   /** The exact request body bytes; empty when there is none. */
   readonly body: Uint8Array;
-}
-
-function lengthPrefixed(field: string): Buffer {
-  const bytes = Buffer.from(field, 'utf8');
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(bytes.byteLength);
-  return Buffer.concat([length, bytes]);
 }
 
 /**
