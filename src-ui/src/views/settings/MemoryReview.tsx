@@ -212,8 +212,8 @@ function QueueCard({
       )}
       {open && !decided && (
         <p id={retentionId} className="memory-review__note">
-          If you choose “{rejectLabel}”, Station keeps the text in Decided.
-          Choose Delete to remove it.
+          If you choose “{rejectLabel}”, Station keeps the text in Decided. To
+          remove it, choose Delete.
         </p>
       )}
       {open && !decided && (

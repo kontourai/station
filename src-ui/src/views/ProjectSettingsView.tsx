@@ -602,8 +602,8 @@ function ProjectSettingsEditor({
   if (needsSecondStation) {
     unavailable = (
       <Empty
-        label="No other Station yet"
-        description="Task connections appear once this Station is paired with another."
+        label="Task connections need another Station"
+        description="Save another Station on this device or pair it with this Station."
         action={
           <Button onClick={() => navigate(stationSectionPath('stations'))}>
             Add a Station

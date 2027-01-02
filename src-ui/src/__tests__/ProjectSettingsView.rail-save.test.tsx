@@ -284,10 +284,11 @@ test('previews off: exactly General, Workspace, Chat defaults, Tools, Views, Mem
 });
 
 test('with one Station, Task connections is not listed and its address says why', async () => {
-  fixture.previews.add('station-fleet-dashboard');
   settings('task-connections');
   expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
-  expect(await screen.findByText('No other Station yet')).toBeTruthy();
+  expect(
+    await screen.findByText('Task connections need another Station'),
+  ).toBeTruthy();
   expect(screen.getByRole('button', { name: 'Add a Station' })).toBeTruthy();
   expect(screen.queryByText('Owner access required')).toBeNull();
 });
@@ -298,7 +299,6 @@ test('Task connections and Factory retain their own gated controls in project se
   expect(screen.queryByText('Owner access required')).toBeNull();
   off.unmount();
 
-  fixture.previews.add('station-fleet-dashboard');
   fixture.previews.add('open-factory-inspection');
   // A second Station brings it.
   fixture.secondStation = true;
