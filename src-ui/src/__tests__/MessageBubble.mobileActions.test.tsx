@@ -226,6 +226,10 @@ describe('MessageBubble phone copy and details actions', () => {
     const { onCopy } = renderRow({
       role: 'assistant',
       content: 'Here is the answer.',
+      contentParts: [
+        { type: 'reasoning', content: 'Compare both options.' },
+        { type: 'text', content: 'Here is the answer.' },
+      ],
       turnId: 'turn-7',
       answerEligible: true,
       provenance: envelope,
@@ -246,6 +250,9 @@ describe('MessageBubble phone copy and details actions', () => {
     // popup clipped the sheet title, and no row repeating that title.
     expect(
       await within(sheet).findByRole('button', { name: 'Provenance' }),
+    ).toBeTruthy();
+    expect(
+      within(sheet).getByRole('button', { name: 'Reasoning (3 words)' }),
     ).toBeTruthy();
     expect(
       within(sheet).queryByRole('button', { name: 'More answer actions' }),
