@@ -1643,6 +1643,11 @@ and its menu offers **Open in Left / Open in Right / Open in Bottom**. The pill
 stays a destination — a plain click still navigates, and a `contextmenu` never
 does.
 
+On a phone, choosing **Open beside chat** for an app or **Open in Bottom**
+for a Board or Project view closes the drawer once the panel opens. If the
+placement is refused, the drawer stays open. Dismissing the menu alone
+leaves the drawer open too.
+
 **The drag is #2175.** The owner asked for both routes and this sequences them.
 The menu is the route every device gets, and the only one a keyboard or a
 screen reader has; the drag needs `usePlacementDrag`/`DockPlacementTargets`
