@@ -490,7 +490,7 @@ already saved, review it in **Other Stations**. Starting setup again keeps
 the saved connection, even if another request finishes during approval.
 Check the receiving Station and revoke any unused grant before trying again.
 
-With the preview, choose **Review in the desktop app** or **Review in a new tab**.
+Choose **Review in the desktop app** or **Review in a new tab**.
 Check the sending Station, the receiving Station and its address. Choose
 **Request task access** and return to setup. Only then does the sender ask the
 receiver. After a reload or a Station switch, use the same sign-in and
@@ -1287,8 +1287,7 @@ chats on it run on Station's `opencode` engine instead (the **OpenCode native
 engine** Feature Preview graduated on 2026-12-21). That
 engine drives OpenCode 2 through its own local server (`opencode serve`) when
 Station has verified that version's API, and over the Agent Client Protocol
-otherwise. A chat keeps the engine it started with. The connection's engine
-reads `opencode` only while the preview is on. OpenCode 2.x supports host
+otherwise. A chat keeps the engine it started with. OpenCode 2.x supports host
 Never ask on both transports. Native chats can change models between turns;
 ACP fallback needs a new chat for another model. See
 [the decision](../decisions/opencode-native-transport.md).
@@ -2679,9 +2678,8 @@ is asked once more without it.
 It returns no token, credential source path or inactive account. On hosts that do
 not report authentication details, sign-in stays **Not confirmed**. Missing account
 or scope fields remain **Not reported**; malformed or unsupported CLI output is
-unavailable, even if its JSON-mode process exited zero. Turning the preview off
-prevents new metadata probes and withholds waiting responses; an already launched
-read remains bounded by its original deadline.
+unavailable, even if its JSON-mode process exited zero. An in-flight read remains
+bounded by its original deadline.
 
 The account/scopes describe this Station’s `gh`, not a verified repository grant.
 Git may use another SSH key or credential helper. Other providers’ authentication
@@ -3513,8 +3511,8 @@ across a Tailscale network.
 The desktop [native browser](../../src-desktop/plugins/station-discovery/src/desktop.rs)
 uses the existing [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
 and shared candidate registry. [Selected-controller admission](../../src-desktop/src/desktop_discovery.rs)
-checks the existing [Feature Preview registry](../../src-server/routes/system/feature-previews.ts);
-it does not reuse an advertisement as credential authority.
+checks the [Desktop nearby discovery setting](../../src-server/routes/system/feature-previews.ts).
+An advertisement alone grants no access.
 
 On Android 17 and later, Station asks for local-network access before it starts
 browsing. Answer the system permission prompt, return to Station, and choose
@@ -3561,7 +3559,7 @@ to a minute to show. While there is no address (no mapping, or no usable
 Tailscale), it is asked every 30 seconds. When
 Tailscale answers that the address changed, the advertisement is replaced, and
 when it answers that the address is gone (mapping removed, Funnel turned on,
-several addresses, or the preview turned off), the advertisement is withdrawn. A
+several addresses, or **Dynamic HTTPS routes** turned off), the advertisement is withdrawn. A
 check that cannot answer (the CLI fails or times out, or Tailscale is offline,
 as just after waking) keeps the current advertisement until one can. The advertisement makes this node's MagicDNS name visible on the
 local network; devices that are not on the tailnet see it but cannot connect.
