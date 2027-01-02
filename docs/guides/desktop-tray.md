@@ -53,7 +53,10 @@ When the desktop attaches to its verified local service, it records its current
 executable and process birth identity in an owner-only
 `runtime/desktop-companion.json` file in that service's home. The service's
 existing supervisor checks that registration after proving its own backend is
-still alive. It restores a missing tray with `--tray-only`, using that exact
+still alive. The first registration in a home needs proof that its runtime
+directory is this user's alone: in a home with a host identity, a private,
+valid identity certificate and an owner-only runtime directory; otherwise the
+owner-only per-boot secret. It restores a missing tray with `--tray-only`, using that exact
 executable, Station root, and runtime home. It does not scan installed apps,
 select another channel, or create a second backend. Startup retries back off
 from 30 seconds to five minutes; a tray failure does not tear down the service.
@@ -78,6 +81,36 @@ companion supervision, but does not close a desktop app the user may be using.
 Native process birth and the private registration must be verifiable before
 restoration: a reused PID is not treated as the original tray, while ambiguous
 liveness does not justify launching a duplicate.
+
+## Station lifetime (preview)
+
+The app-only build can keep its local Station running after the app closes
+([desktop host lifecycle](../decisions/desktop-host-lifecycle.md) L3, L6).
+Turn on **Background Station preview on this device** in Settings to see
+the lifetime choice. The preview is off on every channel. Background mode
+itself is offered only when every gate holds, including the #6019 trust
+qualification. That qualification is not yet given, so today no one can
+choose background mode, and **Stop Station** and **Start Station** never
+appear. The tray reads the lifetime setting from the app's native state,
+the same state Settings and Updates use. First-run local setup stays
+app-only.
+
+With a verified local host and the preview on, the tray adds a status line
+under its status row, for example **Station is running · 2 active agents**.
+The count comes from the server's running turns; when it cannot be read,
+the line says only that Station is running. In background mode the next
+row is **Stop Station**, which asks first while turns are running, or when
+the count is unknown. After a stop it becomes **Start Station**. On macOS a
+stop unregisters the background agent. **Start Station**, or the next time
+you open the app, registers it again through `station service install`,
+which checks the home claim and every gate again. On Windows and Linux the
+rows run `station service stop` and `start` from the verified host.
+
+In app-only mode with the preview on, every quit says first that Station
+stops with the app. That covers the tray, the macOS menu and **⌘Q**, and the
+window's Quit command, and a second quit request while the prompt is open
+does not open another. Closing the window hides it and keeps the tray. With
+the preview off, the tray and quit behave as before.
 
 ## Health states
 
@@ -123,6 +156,13 @@ shown on the requesting device to approve. The tray dialog also offers
 **Deny** and **Not now**. If the request is gone when you choose **Review**, the
 tray tells you it expired or was already handled.
 
+For a Station home with a host identity, the tray lists and denies requests
+only over the pinned listener, with the app's enrolled credential for that
+exact home and a device proof signed for each request. It never reads the
+per-boot secret there. Without such a connection the tray shows no requests,
+and **Deny** says to connect the Station in the app. Approving still happens
+in **Devices with access**.
+
 ## Menu and endpoint actions
 
 | Choose | Destination |
@@ -164,7 +204,10 @@ as successful. Normal indicator clicks remain available.
 All endpoint actions are derived from the same exact Desktop ownership snapshot
 as health and service controls. API docs accept only an exact loopback origin,
 and that validated origin is also the menu item's enabled-state source; the
-renderer cannot supply a URL, port, or path. Attached-service destinations are
+renderer cannot supply a URL, port, or path. The single-use sign-in has its
+own slot, so opening the docs never spends a pending `station open` link. For
+a home with a host identity it comes only from the pinned listener's
+`api-docs` enrollment purpose; a refusal opens the launcher without a link. Attached-service destinations are
 disabled while the endpoint is stopped or not installed.
 
 Built-in navigation is enabled only after the hidden main window has completed

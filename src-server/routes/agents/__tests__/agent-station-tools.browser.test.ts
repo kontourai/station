@@ -313,7 +313,7 @@ test.each(SIZES)(
       expect(await tools.count()).toBe(11);
       expect(await tools.first().textContent()).toContain('list_conversations');
       expect(await tools.first().textContent()).toContain(
-        'List your chats with one Agent.',
+        'List visible chat titles and access, optionally by agent.',
       );
       expect(
         await row(page, 'delegate_task')

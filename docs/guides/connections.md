@@ -421,7 +421,10 @@ Project access administration still requires Project IAM. See the
 ## Saved Station addresses
 
 Open **Stations you can open** on the Station page and add one with **Open
-another Station**. In the Stations dialog, **Connect to another computer** groups
+another Station**. In a browser, if you only want to use the other Station from
+this device, **Open that address** opens its page in a new tab so you can ask
+there. Use a pairing code to add it to the current page’s saved Stations.
+In the Stations dialog, **Connect to another computer** groups
 **Connect a Station**, **Scan a QR code** and **Enter a pairing code**. To invite
 another device or review existing devices, use the access section headed with
 the Station’s name. A phone with no saved Station also offers **Enter Station address** on its welcome screen, beside
@@ -1838,8 +1841,9 @@ only if it answers that engine's own format: Claude Code speaks Anthropic's
 Messages format and Codex speaks OpenAI's Responses format. Station asks for it
 instead of assuming. A proxy's page lists **Engines that can use it**, each with
 the format it needs and whether the proxy answered it, and offers **Route Claude
-Code here** (or **Route Codex here**) only once it did. OpenCode keeps its own
-provider setup, and its row says Station cannot route it. On the engine's page the
+Code here** (or **Route Codex here**) only once it did. OpenCode manages its own
+providers. Only someone authorized to administer OpenCode should change them.
+Keep those keys in OpenCode. On the engine's page the
 **Provider** list groups the proxies it can use apart from a disabled **Can't be
 used by Claude Code** group, and each one there says why: the address does not
 answer the format, the format could not be confirmed, it has no key, it has no
@@ -1879,6 +1883,24 @@ engine's proxy route and names the live command, `station config set
 agentConnections <json>` without `--offline`. An older Station that has no format
 check says so, and says to update it; there, a keyed, healthy proxy you added can
 still be chosen and saved as it could before formats were checked.
+
+**Provider limit reached** means the model provider reported a quota or rate
+limit, even if the error says all credentials are cooling down. Wait for the
+reset or choose another model, then select **Send again**. Dismissing the
+notice leaves the failure in the chat. Dismissing or reopening it sends nothing.
+[Opted-in automatic recovery](#continue-a-usage-limited-conversation-on-another-account)
+has its own controls for engines that report a reset.
+
+For OpenCode, **Provider access rejected** means the provider refused access
+to the model. Ask the OpenCode administrator to check that provider. For an
+OpenCode server connection failure, ask the Station operator to check the
+server. A tool sign-in belongs in **Customize → Tools**.
+
+When Station has recorded the connection and provider/model, **Engines** shows
+the latest affected model. **Agents** and the model picker warn about the
+affected choice. A successful reply on that connection and model clears the
+warning. A reply on a different model leaves it in place. A working chat
+doesn't show another chat's sign-in request.
 
 A proxy's HTTP 429 or rate-limit cooldown does not mean its key is invalid and
 does not create a retained sign-in failure. Wait for the provider's reset or
@@ -3740,6 +3762,19 @@ top to bottom:
   Camera app**, or **Station app: Scan a QR code**, which shows the raw payload
   for Station's own scanner) and **Station app on your phone** (Station or
   Station Nightly, with that channel's download links).
+
+When a phone asks with the displayed code, its request replaces the code.
+Check the number on that phone before approving. **Other access requests**
+lets you review a different phone without replacing the code. Approval still
+leaves the phone to finish connecting.
+
+Under **Manage Station → Devices with access**, expand a device to see its
+permissions without making changes. **Current permissions** reflect the
+Station’s reported limits. **Saved permissions** describe the grant when the
+Station has not reported effective access or a policy suspends the device.
+Use **Change access** to edit the grant. Suspended devices and devices waiting
+for owner confirmation stay on the management page and out of the count.
+A device that can still act as a signed-in person during review stays in the count.
 
 On the phone, the Camera app opens the Station app, which shows the offer and
 asks to confirm. A phone already in Station chooses **Scan a QR code**; one

@@ -8,11 +8,11 @@ import type {
   CredentialRecoveryPolicy,
 } from '@kontourai/station-contracts/connection-recovery';
 import {
+  connectionFailureKind,
   isAutomaticCredentialRecoveryEnabled,
   resolveCredentialProfileApplicationCapability,
 } from '@kontourai/station-contracts/connection-recovery';
 import { credentialProfilesRouteAlike } from '../../providers/app-home/credential-profile-env.js';
-import { isRuntimeAuthenticationFailure } from './runtime-auth-health-monitor.js';
 
 /** Recovery remains a short-lived continuity aid, never a long-term scheduler. */
 export const MAX_RECOVERY_HORIZON_MS = 24 * 60 * 60 * 1_000;
@@ -132,10 +132,14 @@ export function selectCredentialRecoveryCandidate(input: {
 export function classifyConnectionFailure(error: {
   message: string;
   code?: string;
+  kind?: string;
   details?: Record<string, unknown>;
 }): ClassifiedConnectionFailure {
-  if (isRuntimeAuthenticationFailure(error)) {
-    return { kind: 'authentication', scope: 'unknown', timing: {} };
+  const kind = connectionFailureKind(error);
+  if (kind === 'transport')
+    return { kind: 'unknown', scope: 'unknown', timing: {} };
+  if (kind === 'authentication' || kind === 'unknown') {
+    return { kind, scope: 'unknown', timing: {} };
   }
   const code = error.code?.toLowerCase() ?? '';
   const message = error.message.toLowerCase();
@@ -160,32 +164,13 @@ export function classifyConnectionFailure(error: {
           : /account|quota|billing/.test(`${code} ${message}`)
             ? 'account'
             : 'unknown';
-  // #3157: an engine adapter's explicit usage-limit report (see
-  // `UsageLimitFailureDetails`). Read before the text patterns: provider
-  // usage-limit wording ("You've hit your limit") matches none of them.
-  if (details.usageLimit === true) {
-    return {
-      kind: 'rate-limit',
-      scope: classifiedScope,
-      timing: { resetAt, retryAfterMs },
-      usageLimit: true,
-    };
-  }
-  if (/rate.?limit|too_many_requests|429/.test(`${code} ${message}`)) {
-    return {
-      kind: 'rate-limit',
-      scope: classifiedScope,
-      timing: { resetAt, retryAfterMs },
-    };
-  }
-  if (/capacity|quota|overloaded|unavailable/.test(`${code} ${message}`)) {
-    return {
-      kind: 'capacity',
-      scope: classifiedScope,
-      timing: { resetAt, retryAfterMs },
-    };
-  }
-  return { kind: 'unknown', scope: 'unknown', timing: {} };
+  return {
+    kind: kind === 'quota' ? 'capacity' : kind,
+    scope: classifiedScope,
+    timing: { resetAt, retryAfterMs },
+    // Only an adapter's explicit signal participates in opted-in auto-resume.
+    ...(details.usageLimit === true ? { usageLimit: true } : {}),
+  };
 }
 
 export function resolveRecoveryDueAt(

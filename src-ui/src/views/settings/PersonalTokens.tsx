@@ -69,7 +69,7 @@ export function tokenAccessLabel(scope: string): string {
 }
 
 /** Whether two scopes grant the same permissions, whatever their order. */
-export function sameScope(left: string, right: string): boolean {
+function sameScope(left: string, right: string): boolean {
   const a = new Set(parsePairingScope(left) ?? left.split(' '));
   const b = new Set(parsePairingScope(right) ?? right.split(' '));
   return a.size === b.size && [...a].every((token) => b.has(token));

@@ -1,4 +1,5 @@
-export type IntlLocale = 'en-US' | 'en-XA';
+/** A BCP 47 tag, or `en-XA` for the development pseudo locale. */
+export type IntlLocale = string;
 
 type DateOptions = Intl.DateTimeFormatOptions;
 type NumberOptions = Intl.NumberFormatOptions;
@@ -8,7 +9,7 @@ const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 const numberFormatters = new Map<string, Intl.NumberFormat>();
 const collators = new Map<string, Intl.Collator>();
 
-function formatterLocale(locale: IntlLocale): 'en-US' {
+function formatterLocale(locale: IntlLocale): string {
   // en-XA is a presentation test locale, not a real CLDR data set. Its
   // numerals/dates intentionally retain English behavior.
   return locale === 'en-XA' ? 'en-US' : locale;

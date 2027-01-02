@@ -1,0 +1,7 @@
+{
+  "revision": "8601c4c704178859c2f566ab145b5aba2e40ac5d",
+
+  "notes": [
+    {"path":"docs/decisions/removable-station-defaults.md","note":"The SDK reference edit adds the optional workspaceWriters snapshot to the Session list. The decision's preset retirement and its SDK migration link are unaffected.","inputs":["docs/decisions/removable-station-defaults.md","docs/reference/sdk.md"]}
+  ]
+}

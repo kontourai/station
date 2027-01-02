@@ -1,6 +1,7 @@
 import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
 import type { AgentData } from '../contexts/AgentsContext';
+import { modelRouteFailureLabel } from '../utils/modelRouteFailure';
 import { waitLabel } from '../utils/readiness-wait';
 import { agentRunnability } from './agent-runnability';
 import { hostActionCopy } from './host-action/host-action-copy';
@@ -29,6 +30,7 @@ export type AgentFixRoute = 'models' | 'enable' | 'engines' | 'edit';
 
 export type ReadinessAgent = Pick<
   AgentData,
+  | 'routeFailures'
   | 'signInExpired'
   | 'readiness'
   | 'available'
@@ -37,7 +39,7 @@ export type ReadinessAgent = Pick<
   | 'enable'
   | 'engineDisplayName'
 > &
-  Partial<Pick<AgentData, 'name'>>;
+  Partial<Pick<AgentData, 'name' | 'model' | 'execution'>>;
 
 const SIGN_IN_EXPIRED_LABEL = 'Sign-in expired';
 
@@ -91,6 +93,14 @@ export function agentReadinessState(
   if (runnability.runnable) {
     if (agent.signInExpired)
       return { label: SIGN_IN_EXPIRED_LABEL, tone: 'caution' };
+    const model = agent.execution?.modelId ?? agent.model;
+    const failure = agent.routeFailures?.find((entry) => entry.model === model);
+    if (failure)
+      return {
+        label: modelRouteFailureLabel(failure.reason),
+        tone: 'caution',
+        reason: failure.model,
+      };
     const wait = waitLabel(agent);
     if (!wait) return { label: 'Ready', tone: 'positive' };
     return {
@@ -143,7 +153,9 @@ function agentReadinessCompactState(agent: ReadinessAgent): {
   className?: string;
 } {
   const state = agentReadinessState(agent);
-  return state.tone === 'caution' && state.label !== SIGN_IN_EXPIRED_LABEL
+  return state.tone === 'caution' &&
+    state.label !== SIGN_IN_EXPIRED_LABEL &&
+    !state.reason
     ? { label: 'Not set up', tone: 'caution' }
     : state;
 }

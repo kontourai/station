@@ -51,6 +51,13 @@ const FONT_DIRS = [
 
 /** Serve the web fonts the stylesheets name, so a family is the one drawn. */
 async function serveFonts(page: Page) {
+  // The single fixture module resolves the language picker's sheet beside it.
+  await page.route('**/fonts.css', (route) =>
+    route.fulfill({
+      contentType: 'text/css',
+      path: resolve(ROOT, 'src-ui/src/i18n/fonts.css'),
+    }),
+  );
   await page.route('**/*.woff2', (route) => {
     const name = new URL(route.request().url()).pathname.split('/').pop()!;
     const file = FONT_DIRS.map((dir) => resolve(ROOT, dir, name)).find(
@@ -778,6 +785,12 @@ for (const [width, viewport] of WIDTHS) {
 const RULES: RoleRule[] = [
   { role: 'placeholder', kind: 'placeholder' },
   { role: 'field text', kind: 'value' },
+  // A form picker shows its value at the field size, like a native select.
+  {
+    role: 'field text',
+    self: /choice-menu__value/,
+    within: /choice-trigger--field/,
+  },
   { role: 'glyph', text: /^[⋯+×›⌄→✓←‹…]$/ },
   { role: 'glyph', within: /brand-icon|room-avatar/ },
   { role: 'monospace/code', within: /(^| < )(code|pre|kbd|samp)\b/ },
@@ -979,7 +992,12 @@ test('every role draws at a known size, weight and face, and no text is under th
         findings.push(
           `${at}: ${mono ? 'the code face on text that is not code' : 'code in the interface face'}`,
         );
-      if ((sample.drawn === 'Hanken Grotesk') !== KIT_FACE.test(element))
+      // The field picker puts its selected value in a span inside the kit button.
+      const kitControl =
+        KIT_FACE.test(element) ||
+        (element === 'span.choice-menu__value' &&
+          /^button(?:\.[\w-]+)*\.button\b/.test(sample.path[1] ?? ''));
+      if ((sample.drawn === 'Hanken Grotesk') !== kitControl)
         findings.push(
           `${at}: the kit's face outside a kit control, or a kit control without it`,
         );

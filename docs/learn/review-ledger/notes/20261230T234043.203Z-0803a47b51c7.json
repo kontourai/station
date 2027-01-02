@@ -1,0 +1,7 @@
+{
+  "revision": "580b2734708eb383cd34c76e58a329a668fea68d",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Compared the paired row, inspector and workspace layouts and the phone captures at 320 and 390 pixels. A running receipt opens the local progress record and shows View only with the destination. Completed receipts omit this hint, writable tasks keep Stop, and remote engine names are never inferred from a local namesake. The placement guide matches those states.","inputs":["docs/design/placement.md","src-ui/src/workspace-panes/agents/ChildWorkRow.tsx"]}
+  ]
+}

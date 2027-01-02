@@ -160,6 +160,7 @@ export function ConnectionManagerModalContent({
     forgetConnection,
     sharedProfilesVisibleToCli,
     getConnectionCredential,
+    credentialAuthorityGeneration,
     commitEndpointCandidate,
     failEndpointCandidate,
     recordEndpointSuccess,
@@ -935,6 +936,7 @@ export function ConnectionManagerModalContent({
         >
           <h3 id="station-connect-open-title">Open another Station</h3>
           <OpenStationForm
+            packagedApp={Boolean(hostAppName)}
             name={newName}
             url={newUrl}
             onNameChange={setNewName}
@@ -1126,6 +1128,12 @@ export function ConnectionManagerModalContent({
 
       {panel === 'pair-host' && (pairingRefusal == null || focusRequestId) && (
         <HostDevicePairingPanel
+          key={JSON.stringify([
+            activeConnection?.id,
+            activeConnection?.url,
+            activeConnection &&
+              credentialAuthorityGeneration?.(activeConnection.id),
+          ])}
           quickPair={!focusRequestId}
           focusRequestId={focusRequestId}
           initialClientChannel={pairingClientChannel}

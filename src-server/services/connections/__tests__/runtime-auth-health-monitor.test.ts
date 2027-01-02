@@ -1,7 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
+import {
+  type CanonicalRuntimeEvent,
+  SERVER_EVENTS,
+} from '@kontourai/station-contracts/runtime-events';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   captureLoggerLines,
@@ -12,11 +15,13 @@ import { BedrockAdapter } from '../../../providers/adapters/bedrock-adapter.js';
 import { OllamaAdapter } from '../../../providers/adapters/ollama-adapter.js';
 import { usageCredentialAccountKey } from '../../../providers/app-home/app-home-profiles.js';
 import { EventBus } from '../../orchestration/event-bus.js';
+import { EventStore } from '../../orchestration/event-store.js';
 import {
   clearsRuntimeAuthHealth,
   isRuntimeAuthenticationFailure,
   RuntimeAuthHealthMonitor,
 } from '../runtime-auth-health-monitor.js';
+import { createConnectionServiceForTest } from './connection-service-test-helper.js';
 
 const PROXY_COOLDOWN_ERROR =
   "API Error: Request rejected (429) · All credentials for model claude-opus-5-5 are cooling down via provider claude (last error: rate_limit_error: This request would exceed your account's rate limit. Please try again later.)";
@@ -137,6 +142,126 @@ describe('runtime auth health monitor', () => {
 
   test('clearsRuntimeAuthHealth(undefined) is false', () => {
     expect(clearsRuntimeAuthHealth(undefined)).toBe(false);
+  });
+
+  test('only a proven answer on the refused OpenCode connection and model clears its warning across restart', async () => {
+    const home = makeTempDir('station-auth-health-');
+    const persistPath = join(home, 'health.json');
+    const store = new EventStore(join(home, 'orchestration.sqlite'));
+    const bus = new EventBus();
+    const options = {
+      persistPath,
+      routeOf: (thread: string, event: string) =>
+        store.readModelRouteAt(thread, event),
+    };
+    const observedAt = new Date().toISOString();
+    // A pre-update engine-wide record without route evidence must not return.
+    writeFileSync(
+      persistPath,
+      JSON.stringify({
+        providers: { opencode: { observedAt }, claude: { observedAt } },
+      }),
+    );
+    let sequence = 0;
+    type Outcome = Extract<
+      CanonicalRuntimeEvent,
+      { method: 'runtime.error' | 'turn.completed' | 'session.configured' }
+    >;
+    type Fields<T extends Outcome> = T extends Outcome
+      ? Omit<T, 'threadId' | 'provider' | 'createdAt' | 'eventId'>
+      : never;
+    const emit = (threadId: string, fields: Fields<Outcome>) => {
+      const event = {
+        ...fields,
+        threadId,
+        provider: 'opencode',
+        createdAt: observedAt,
+        eventId: `event-${++sequence}`,
+      };
+      store.appendEvent(event);
+      bus.emit(SERVER_EVENTS.ORCHESTRATION_EVENT, { event });
+    };
+    const failure = {
+      method: 'runtime.error',
+      severity: 'error',
+      code: 'engine-turn-failed',
+    } as const;
+    const answer = {
+      method: 'turn.completed',
+      turnId: 'turn',
+      finishReason: 'stop',
+    } as const;
+    let monitor = new RuntimeAuthHealthMonitor(bus, options);
+    try {
+      expect(monitor.getFailure('opencode')).toBeNull();
+      expect(monitor.getFailure('claude')).toMatchObject({ observedAt });
+      for (const [threadId, connectionId, model] of [
+        ['first', 'work', 'codex/example'],
+        ['different', 'work', 'zai/example'],
+        ['other', 'other', 'codex/example'],
+      ] as const) {
+        emit(threadId, {
+          method: 'session.configured',
+          sessionId: threadId,
+          metadata: { connectionId },
+        });
+        emit(threadId, {
+          method: 'session.configured',
+          sessionId: threadId,
+          model,
+        });
+      }
+      emit('first', {
+        ...failure,
+        turnId: 'limit',
+        message:
+          'The OpenCode turn failed: All credentials for model example are cooling down via provider codex (last error: usage_limit_reached: The usage limit has been reached)',
+      });
+      expect(monitor.getFailure('opencode')).toBeNull();
+      monitor.dispose();
+      expect(readFileSync(persistPath, 'utf8')).not.toContain('cooling down');
+      monitor = new RuntimeAuthHealthMonitor(bus, options);
+      emit('different', answer);
+      emit('other', answer);
+      emit('first', { ...answer, finishReason: 'cancelled' });
+      const service = createConnectionServiceForTest(
+        { listProviderConnections: () => [] },
+        () => [],
+        async () => [
+          { id: 'work', name: 'Work', command: 'opencode', enabled: true },
+        ],
+        () => ({ connections: [{ id: 'work', status: 'available' }] }),
+        async () => ({}),
+        vi.fn(),
+        monitor,
+      );
+      try {
+        const [connection] = await service.listRuntimeConnections();
+        expect(connection).toMatchObject({
+          status: 'ready',
+          routeFailures: [{ model: 'codex/example', reason: 'limit' }],
+        });
+        expect(connection?.config.signInRefused).toBeUndefined();
+        emit('first', {
+          ...failure,
+          turnId: 'key',
+          message: 'The OpenCode turn failed: Invalid API key',
+        });
+        expect(monitor.getFailure('opencode')).toBeNull();
+        expect(monitor.routeFailures('work')).toEqual([
+          { model: 'codex/example', reason: 'authentication' },
+        ]);
+        emit('first', { ...answer, turnId: 'retry' });
+      } finally {
+        service.dispose();
+      }
+      monitor.dispose();
+      monitor = new RuntimeAuthHealthMonitor(bus, options);
+      expect(monitor.routeFailures('work')).toEqual([]);
+    } finally {
+      monitor.dispose();
+      store.close();
+    }
   });
 
   test('a proxy cooldown does not persist an authentication block across restart', () => {

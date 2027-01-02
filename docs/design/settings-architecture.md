@@ -59,6 +59,11 @@ state owner. The record is bounded to 32 layouts and 32 sessions per layout;
 unknown pairs start closed. Updates read the fresh persisted record so a local
 interaction preserves another tab's latest layout choices.
 
+The **Language** control writes `experimentalLanguage` only on this device.
+The stored `off` value means English, and `auto` follows the device language
+list. The explicit choices are `es`, `ja` and `ar`. The key retains its original
+name for compatibility. It does not require Developer tools.
+
 The v3 device envelope removes the pre-release `codingPanels` preference.
 The owner chose to reset those old open-panel/size choices on 2026-10-21;
 there is no compatibility bucket or deferred Coding migration. Other preferences

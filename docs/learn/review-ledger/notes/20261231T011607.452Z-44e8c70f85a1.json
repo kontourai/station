@@ -1,0 +1,321 @@
+{
+  "revision": "da85e15dd1d75b34956820108e48560dc4d81643",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Explains named and hidden work, the count and continued typing. The existing Discard instructions still cover loss, unfinished cleanup and retry. A slow unrelated diff no longer delays a successful dismissal.","inputs":["docs/user/getting-started.md","src-server/services/orchestration/orchestration-service.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/FolderWriterNotice.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/chat-dock/useSessionWorktreeDiscard.ts","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Describes the optional full-list field, five-entry limit, per-reader access, anonymous shape and wait ownership. The separate parallel-worktree preview still covers file overlap and turn patches.","inputs":["docs/reference/session-api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts","packages/contracts/src/orchestration.ts","src-server/routes/orchestration/__tests__/read-model-coalescing.routes.test.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Places exact-folder grouping after coalescing. Session, Conversation and Task access are checked on delivery. Stored facts, stream snapshots, checkpoint selection and parallel-start policy are unchanged.","inputs":["docs/architecture/modules/orchestration.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/services/orchestration/__tests__/active-turn-thread-ids.test.ts","src-server/routes/orchestration/__tests__/read-model-coalescing.routes.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the notice and editable composer in both themes at 390 and 1440 pixels. The list restores focus on Escape and closes on withdrawal. The phone links received hits across their height and the reviewer opened the expected transcript. A pending unrelated diff did not block discard.","inputs":["docs/design/chat-composer.md","packages/contracts/src/orchestration.ts","src-server/routes/orchestration/orchestration.ts","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/chat/FolderWriterNotice.tsx","src-ui/src/components/control-surfaces.css","src-ui/src/__tests__/ChatDockBody.engineChip.test.tsx","src-ui/src/components/chat-dock/useSessionWorktreeDiscard.ts","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional writer list replaces earlier values on each successful read. Checked structural sharing, limit handling and unchanged discard arguments, request keys and deadlines.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/session-structural-sharing.test.tsx","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/orchestration/orchestration-service.ts","packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"All eight folder scenes and three adjacent screens passed in the shared gallery. Checked fixture cleanup, phone target hit testing, keyboard focus and the destination transcript. Existing selection and baseline guidance still applies.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts","tests/gallery-screen-sources.json","tests/helpers/runtime-conversation-fixture.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The only contract addition is an optional same-folder advisory on Session summaries. Existing consumers can omit it. No answerability, command, handoff, placement or event field changes.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Only eligible full list replies gain per-request writer hints. Limited reads and restricted callers omit the field. No new route, cursor, stream frame, command, settlement or recovery transition.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/computer-access.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Routes reuse canonical Task view authorization for the optional Session list advisory. No new authority, persistence, route registration, telemetry, provider call or device permission.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Local writer grouping reuses the active-work filter and resolves exact folders per read. Existing exclusion callers keep their original active set. The read creates no event, provider action, checkpoint, lifecycle outcome or stored link.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Only a present host execution matching the active chat can supply the notice. Replay, remote routes and stale results hide it. Transcript rendering, submission and connection selection are unchanged.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The optional status occupies the activity area. It adds no composer gate or draft mutation.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The optional status occupies the activity area. It adds no composer gate or draft mutation.","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the activity row on desktop and phone in both themes. Text wraps beside the links, leaving both 44-pixel targets usable. Existing theme, typography and responsive review guidance still applies.","inputs":["src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the activity row on desktop and phone in both themes. Text wraps beside the links, leaving both 44-pixel targets usable. Existing theme, typography and responsive review guidance still applies.","inputs":["src-ui/src/components/control-surfaces.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The deferred diff case checks dismissal after discard while an unrelated read remains pending. Appearance settings and theme selection are untouched.","inputs":["src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"The deferred diff case checks dismissal after discard while an unrelated read remains pending. Appearance settings and theme selection are untouched.","inputs":["src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The deferred diff case checks dismissal after discard while an unrelated read remains pending. Appearance settings and theme selection are untouched.","inputs":["src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Message count and route disposal are optional. Default fixtures retain their prior open payload and routes. The gallery supplies consistent current execution and turn identities.","inputs":["tests/helpers/runtime-conversation-fixture.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"Message count and route disposal are optional. Default fixtures retain their prior open payload and routes. The gallery supplies consistent current execution and turn identities.","inputs":["tests/helpers/runtime-conversation-fixture.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Adds eight explicit folder notice scenes with per-scene cleanup and interaction assertions. Existing fixture defaults, motion, theme selection, telemetry and gallery runner options are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Adds eight explicit folder notice scenes with per-scene cleanup and interaction assertions. Existing fixture defaults, motion, theme selection, telemetry and gallery runner options are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Adds eight explicit folder notice scenes with per-scene cleanup and interaction assertions. Existing fixture defaults, motion, theme selection, telemetry and gallery runner options are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds eight explicit folder notice scenes with per-scene cleanup and interaction assertions. Existing fixture defaults, motion, theme selection, telemetry and gallery runner options are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"The new paragraph describes a transient summary field after the shared read. No event content, spill, reference or recovery mechanics changed.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Only optional writer entries and their eligibility are added. Existing orchestration transport and spilled event semantics remain intact.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only optional writer entries and their eligibility are added. Existing orchestration transport and spilled event semantics remain intact.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"An optional field on existing Session list responses adds no SDK entry point, export, dependency, protocol requirement or new fetch.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"An optional field on existing Session list responses adds no SDK entry point, export, dependency, protocol requirement or new fetch.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped architecture topic from the reviewed orchestration page and checked it against the Station Docs reference. The optional Session list advisory changes no tool name, search behavior, transport, launch option or access grant. Bundle, server and search tests passed on Linux with Darwin-specific cases skipped.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

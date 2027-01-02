@@ -328,6 +328,7 @@ const PUBLISHED_SCOPE_BY_ID: Readonly<Record<string, string>> = {
   'closed-panel-bar': 'device',
   'chat-dock-auto-hide': 'account',
   'chat-auto-float-browser': 'device',
+  'experimental-language': 'device',
   theme: 'account',
   'text-size': 'device',
   'haptic-feedback': 'device',

@@ -62,6 +62,11 @@ fn write(home: &Path, registration: &Registration) -> Result<(), String> {
     if path.exists() {
         crate::service_state::read_owner_only_file(&path, "desktop companion")
             .map_err(|error| error.to_string())?;
+    } else if crate::pinned_host::has_identity(home) {
+        // #6019: a home with a host identity is recognized by that identity,
+        // never by the per-boot secret. The runtime directory must still be
+        // this user's alone before anything is created in it.
+        verify_identified_runtime(home, &directory)?;
     } else {
         crate::service_state::read_owner_only_file(
             &home.join("runtime/local-grant.secret"),
@@ -101,6 +106,37 @@ fn write(home: &Path, registration: &Registration) -> Result<(), String> {
         let _ = std::fs::remove_file(temporary);
     }
     result
+}
+
+/// The first registration in a home with a host identity: the identity
+/// certificate is private to this user and is one Station wrote, and the
+/// runtime directory is a real directory private to this user, the same
+/// ownership the per-boot secret's read checks for a home without one.
+fn verify_identified_runtime(home: &Path, runtime: &Path) -> Result<(), String> {
+    let pem = crate::service_state::read_owner_only_file(
+        &crate::pinned_host::identity_certificate_path(home),
+        "Station host identity",
+    )
+    .map_err(|error| error.to_string())?;
+    crate::pinned_host::identity_from_pem(&pem).ok_or("Station host identity is not valid")?;
+    let metadata = std::fs::symlink_metadata(runtime).map_err(|error| error.to_string())?;
+    if !metadata.file_type().is_dir() {
+        return Err("Station runtime directory must be a directory, not a symlink".into());
+    }
+    crate::windows_path_trust::verify(&[(
+        crate::windows_path_trust::TrustKind::Directory,
+        runtime,
+    )])?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        if metadata.mode() & 0o077 != 0 || metadata.uid() != unsafe { libc::geteuid() } {
+            return Err(
+                "Station runtime directory must be current-user owned and owner-only".into(),
+            );
+        }
+    }
+    Ok(())
 }
 
 fn service_birth<R: tauri::Runtime>(
@@ -299,7 +335,7 @@ pub(crate) fn with_desktop_menu<R: tauri::Runtime>(
         .menu(move |app| desktop_menu(app, custom_frontend))
         .on_menu_event(|app, event| {
             if event.id().as_ref() == QUIT_MENU_ID {
-                let _ = request_quit_or_dialog(app);
+                let _ = request_quit_with_notice(app);
             } else {
                 crate::custom_frontend::on_menu_event(app, event.id().as_ref());
             }
@@ -322,7 +358,7 @@ pub(crate) async fn station_desktop_quit<R: tauri::Runtime>(
     if !desktop_window_action_allowed(webview.label()) {
         return Err("Quit is unavailable in this view".into());
     }
-    tauri::async_runtime::spawn_blocking(move || request_quit_or_dialog(webview.app_handle()))
+    tauri::async_runtime::spawn_blocking(move || request_quit_with_notice(webview.app_handle()))
         .await
         .map_err(|error| error.to_string())?
 }
@@ -343,6 +379,22 @@ fn request_quit<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
     pause(app).inspect_err(|error| log::error!("Could not pause desktop companion: {error}"))?;
     app.exit(0);
     Ok(())
+}
+
+/// Every person-initiated quit (the tray, the app menu and Cmd+Q, the
+/// window's Quit button) comes here once. In app-only mode with the
+/// background preview on, it first says that Station stops with the app
+/// (#6022 L6); otherwise it quits as before.
+pub(crate) fn request_quit_with_notice<R: tauri::Runtime>(
+    app: &AppHandle<R>,
+) -> Result<(), String> {
+    #[cfg(all(not(mobile), feature = "managed-host"))]
+    if !crate::host_lifecycle::app::quit_or_confirm(app, |app| {
+        let _ = request_quit_or_dialog(app);
+    }) {
+        return Ok(());
+    }
+    request_quit_or_dialog(app)
 }
 
 pub(crate) fn request_quit_or_dialog<R: tauri::Runtime>(app: &AppHandle<R>) -> Result<(), String> {
@@ -522,7 +574,70 @@ mod tests {
         std::fs::write(&other, "untouched").unwrap();
         std::os::unix::fs::symlink(&other, &path).unwrap();
         assert!(write(home.path(), &registration).is_err());
-        assert_eq!(std::fs::read_to_string(other).unwrap(), "untouched");
+        assert_eq!(std::fs::read_to_string(&other).unwrap(), "untouched");
+
+        // Once anything is at the host identity path, the secret beside it
+        // no longer admits a first registration: an identity that cannot be
+        // read refuses it.
+        std::fs::remove_file(&path).unwrap();
+        assert!(secret.exists());
+        let security = home.path().join("security");
+        std::fs::create_dir(&security).unwrap();
+        std::fs::set_permissions(&security, std::fs::Permissions::from_mode(0o700)).unwrap();
+        std::os::unix::fs::symlink(
+            &other,
+            crate::pinned_host::identity_certificate_path(home.path()),
+        )
+        .unwrap();
+        assert!(write(home.path(), &registration).is_err());
+        assert!(!path.exists());
+    }
+
+    /// A home a real Station gave a host identity has no need of the
+    /// per-boot secret for the first registration; its identity and a
+    /// private runtime directory are what admit it.
+    #[cfg(unix)]
+    #[test]
+    fn a_home_with_a_host_identity_is_recognized_by_that_identity() {
+        use std::os::unix::fs::PermissionsExt;
+        let home = crate::pinned_host::tests::station_home();
+        crate::pinned_host::tests::Station::start(home.path()).stop();
+        let runtime = home.path().join("runtime");
+        std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let registration = Registration {
+            version: 1,
+            enabled: true,
+            executable: PathBuf::from("/test/app"),
+            pid: 42,
+            birth: "test-birth".into(),
+            paused_for_service: None,
+        };
+        let path = runtime.join("desktop-companion.json");
+        let refuses = |change: &dyn Fn()| {
+            change();
+            assert!(write(home.path(), &registration).is_err());
+            assert!(!path.exists());
+        };
+
+        // A runtime directory other users can enter.
+        refuses(&|| {
+            std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o755)).unwrap()
+        });
+        std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700)).unwrap();
+        // An identity other users can read.
+        let identity = crate::pinned_host::identity_certificate_path(home.path());
+        refuses(&|| {
+            std::fs::set_permissions(&identity, std::fs::Permissions::from_mode(0o644)).unwrap()
+        });
+        std::fs::set_permissions(&identity, std::fs::Permissions::from_mode(0o600)).unwrap();
+        // A file at the identity path that is not a certificate.
+        let pem = std::fs::read_to_string(&identity).unwrap();
+        refuses(&|| std::fs::write(&identity, "not a certificate").unwrap());
+        std::fs::write(&identity, &pem).unwrap();
+
+        write(home.path(), &registration).unwrap();
+        let raw = crate::service_state::read_owner_only_file(&path, "test companion").unwrap();
+        assert_eq!(serde_json::from_str::<Registration>(&raw).unwrap().pid, 42);
     }
 
     #[test]

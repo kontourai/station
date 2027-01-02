@@ -337,7 +337,7 @@ describe('HomeSurface composition', () => {
       screen.getByRole('heading', { name: 'Finished 1' }),
       screen.getByRole('heading', { name: 'Your projects' }),
       screen.getByRole('heading', { name: 'The last 14 days' }),
-      screen.getByRole('region', { name: 'Home card' }),
+      await screen.findByRole('region', { name: 'Home card' }),
       screen.getByRole('region', { name: 'Coordinator pin' }),
     ];
     for (const [index, part] of order.slice(1).entries())
@@ -518,7 +518,7 @@ describe('HomeSurface card slot', () => {
   test('a first visit puts the one card after what Station found', async () => {
     await renderHome({ firstSession: true, projects: [], workItems: [] });
     const found = screen.getByRole('region', { name: 'What Station found' });
-    const card = screen.getByRole('region', { name: 'Home card' });
+    const card = await screen.findByRole('region', { name: 'Home card' });
     expect(card.getAttribute('data-fresh')).toBe('true');
     expect(
       found.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -534,7 +534,7 @@ describe('HomeSurface card slot', () => {
       workItems: [item('a', 'Wire the verbs', 'Station', 2)],
     });
     const composer = screen.getByRole('form', { name: 'Start work' });
-    const card = screen.getByRole('region', { name: 'Home card' });
+    const card = await screen.findByRole('region', { name: 'Home card' });
     const recent = screen.getByText('Wire the verbs');
     expect(card.getAttribute('data-fresh')).toBe('false');
     expect(

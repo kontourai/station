@@ -1,4 +1,5 @@
 import { Tag } from '../../components/Tag';
+import { useUiLabels } from '../../i18n/UiMessages';
 
 const SCOPES = {
   account: {
@@ -18,9 +19,10 @@ export function SettingsScopeBadge({
   label?: string;
   description?: string;
 }) {
+  const text = useUiLabels();
   return (
-    <span title={description ?? SCOPES[scope].description}>
-      <Tag>{label ?? SCOPES[scope].label}</Tag>
+    <span title={description ?? text(SCOPES[scope].description)}>
+      <Tag>{label ?? text(SCOPES[scope].label)}</Tag>
     </span>
   );
 }

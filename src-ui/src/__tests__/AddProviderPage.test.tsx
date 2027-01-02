@@ -512,9 +512,7 @@ describe('Add provider: check first, save after', () => {
         "Claude Code needs a provider that answers in Anthropic's format, through a proxy.",
       ),
     ).toBeTruthy();
-    expect(
-      screen.getByText(/OpenCode keeps its own provider setup/),
-    ).toBeTruthy();
+    expect(screen.getByText(/OpenCode manages its providers/)).toBeTruthy();
   });
 
   test('a test message is named when one was sent', async () => {

@@ -198,7 +198,10 @@ async function main(): Promise<number> {
               ]
             : [],
         );
-        const grade = gradeSample(c.expect, calls);
+        const reply = response.content
+          .flatMap((block) => (block.type === 'text' ? [block.text] : []))
+          .join('\n');
+        const grade = gradeSample(c.expect, calls, reply);
         rows.push({
           caseId: c.id,
           model: values.model,

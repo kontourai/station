@@ -1,6 +1,7 @@
 import { useContext, useId } from 'react';
 import { StationRunLabel } from '../StationRunLabel';
 import type { ChatDockMobileHeaderProps } from './ChatDockMobileHeader';
+import { ChatScopeLine } from './ChatScopeLine';
 import { ChatsBackMark } from './ChatsBackMark';
 import { chatsBehind } from './inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
@@ -22,7 +23,7 @@ export function PendingMobileHeader({
   agentIdentity,
   automationLabel,
   automationHeldReason,
-  sessionProjectMismatchLabel,
+  scope,
   sentFromApp,
   dockToggle,
   extentToggle,
@@ -56,11 +57,24 @@ export function PendingMobileHeader({
     automationLabel && 'Automation',
     automationHeldReason && 'Automation chat',
     agentIdentity && (identityLine || agentIdentity.name),
-    sessionProjectMismatchLabel,
     sentFromApp && `Sent from ${sentFromApp}`,
   ]
     .filter(Boolean)
     .join(' · ');
+  const eyebrow =
+    task || stationName || under ? (
+      <span className="chat-dock__mobile-eyebrow">
+        {task ? (
+          <StationRunLabel peerTask label={task} />
+        ) : (
+          <>
+            {stationName && <StationRunLabel label={stationName} />}
+            {stationName && under && ' · '}
+            {under}
+          </>
+        )}
+      </span>
+    ) : null;
   // How many controls `dockChromeActions` gives this bar. Counted here because
   // this file loads with the page and that rule loads with the bar.
   const controls =
@@ -93,19 +107,14 @@ export function PendingMobileHeader({
           <span className="chat-dock__mobile-title chat-dock__mobile-title-text">
             {inboxActive ? 'Chats' : sessionTitle}
           </span>
-          {inChat && (task || stationName || under) && (
-            <span className="chat-dock__mobile-eyebrow">
-              {task ? (
-                <StationRunLabel peerTask label={task} />
-              ) : (
-                <>
-                  {stationName && <StationRunLabel label={stationName} />}
-                  {stationName && under && ' · '}
-                  {under}
-                </>
-              )}
-            </span>
-          )}
+          {inChat &&
+            (scope ? (
+              <ChatScopeLine scope={scope} labelOnly>
+                {eyebrow}
+              </ChatScopeLine>
+            ) : (
+              eyebrow
+            ))}
         </span>
       </div>
       <div

@@ -3197,11 +3197,24 @@ describe('settings catalog completeness', () => {
   );
 
   test.each([
+    ['日本語', 'experimental-language'],
+    ['العربية', 'experimental-language'],
+    ['español', 'experimental-language'],
     ['catppuccin', 'theme'],
     ['color theme', 'theme'],
     ['accent', 'accent-color'],
   ])('Settings search for "%s" still finds the %s row', (query, id) => {
     expect(matchingSettingsRows(query).map((entry) => entry.id)).toContain(id);
+  });
+
+  test('finds localized control labels while preserving operator restrictions', () => {
+    const rows = matchingSettingsRows('Idioma', {
+      text: () => 'Idioma',
+      isOperator: false,
+    });
+    expect(rows.map((entry) => entry.id)).toContain('experimental-language');
+    expect(rows.some((entry) => entry.conditional === 'operator')).toBe(false);
+    expect(rows.some((entry) => entry.requiresDeveloperTools)).toBe(false);
   });
 
   test('focuses a deep-linked editable field in the Agent runs section', async () => {

@@ -1,3 +1,5 @@
+import { MCP_SIGN_IN_REQUIRED_CODE } from './provider-failure.js';
+
 /**
  * Provider-neutral, non-secret connection-recovery contract. Recovery refers
  * back to the canonical `turn.started` event; it never contains the prompt,
@@ -8,6 +10,74 @@ export type ConnectionRecoveryFailureKind =
   | 'rate-limit'
   | 'capacity'
   | 'unknown';
+
+const AUTH_CODE_PATTERN =
+  /(?:^|_)(?:401|invalid_grant|unauthenticated|unauthorized|authentication_(?:error|failed|required)|sign_in_required|invalid_(?:api_key|token|credentials?))(?:$|_)/;
+const AUTH_MESSAGE_PATTERNS = [
+  /\b(?:401|unauthenticated|unauthorized)\b/i,
+  /\bplease\s+(?:log\s*in|login|sign\s*in)\b/i,
+  /\bnot\s+(?:logged|signed)\s+in\b/i,
+  /\b(?:authentication|credentials?)\b.{0,80}\b(?:failed|invalid|expired|required|missing|rejected|revoked)\b/i,
+  /\b(?:failed|invalid|expired|required|missing|rejected|revoked)\b.{0,80}\b(?:authentication|credentials?)\b/i,
+  /\b(?:invalid|expired|revoked|missing)\b.{0,40}\b(?:(?:x-)?api[\s-]*key|(?:oauth|access|refresh)\s+token)\b/i,
+  // Claude Code and Codex say a lapsed login this way.
+  /\b(?:oauth\s+session|login|sign-?in)\b.{0,60}\b(?:expired|has\s+ended|reached\s+its\s+time\s+limit|cannot\s+be\s+renewed|could\s+not\s+be\s+refreshed)\b/i,
+  /\b(?:oauth|refresh|access)\s+token\b.{0,100}\b(?:already\s+used|expired|invalid|revoked|could\s+not\s+be\s+refreshed|failed)\b/i,
+];
+const INTERRUPTION_CODE_PATTERN =
+  /(?:^|_)(?:abort(?:_?(?:err|error))?|aborted|cancelled|canceled|interrupted)(?:$|_)/;
+const INTERRUPTION_MESSAGE_PATTERN =
+  /\b(?:aborted|cancelled|canceled|interrupted)\b/i;
+
+/** A model selector on one engine connection. No provider error text or login data. */
+export interface ModelRouteFailure {
+  model: string;
+  reason: 'limit' | 'authentication';
+}
+
+/** A provider refusal is distinct from a tool login or a lost engine connection. */
+export function connectionFailureKind(error: {
+  code?: string;
+  kind?: string;
+  message: string;
+  details?: Record<string, unknown>;
+}): ConnectionRecoveryFailureKind | 'quota' | 'transport' {
+  const code =
+    error.code
+      ?.trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_') ?? '';
+  if (
+    code === MCP_SIGN_IN_REQUIRED_CODE ||
+    INTERRUPTION_CODE_PATTERN.test(code) ||
+    INTERRUPTION_MESSAGE_PATTERN.test(error.message)
+  )
+    return 'unknown';
+  if (AUTH_CODE_PATTERN.test(code) || error.kind === 'auth')
+    return 'authentication';
+  if (
+    /OpenCode (?:server|refused the prompt)|ECONNREFUSED|ECONNRESET/i.test(
+      error.message,
+    )
+  )
+    return 'transport';
+  // "The <engine> turn failed" says nothing about the credentials mentioned later.
+  const message = error.message.replace(/^The .{1,128}? turn failed:\s*/i, '');
+  const evidence = `${code} ${message}`;
+  if (
+    error.kind === 'rate_limited' ||
+    error.details?.usageLimit === true ||
+    /(?:^|\W|_)(?:429|(?:rate|usage)[\s_-]*limit(?:ed|s|ing)?|too[\s_-]+many[\s_-]+requests)(?=$|\W|_)/i.test(
+      evidence,
+    )
+  )
+    return 'rate-limit';
+  if (/(?:^|\W|_)quota(?:$|\W|_)/i.test(evidence)) return 'quota';
+  if (AUTH_MESSAGE_PATTERNS.some((pattern) => pattern.test(message)))
+    return 'authentication';
+  if (/capacity|overloaded|unavailable/i.test(evidence)) return 'capacity';
+  return 'unknown';
+}
 
 /** The owner of the exhausted capacity, never an account selector. */
 export type ConnectionRecoveryScope =

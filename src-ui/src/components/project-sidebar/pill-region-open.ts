@@ -52,7 +52,7 @@ const NO_REGIONS: readonly DockMode[] = [];
  *
  * The order is `availablePlacements`' own — Left, Right, Bottom.
  */
-export function useSidebarPillRegions(): {
+export function useSidebarPillRegions(onOpened?: () => void): {
   regions: readonly DockMode[];
   openInRegion: (surfaceId: string, region: DockMode) => void;
 } {
@@ -61,7 +61,10 @@ export function useSidebarPillRegions(): {
   return {
     regions: model ? available : NO_REGIONS,
     openInRegion: (surfaceId, region) => {
-      model?.openSurfaceInRegion(surfaceId, { region });
+      const opened = model?.openSurfaceInRegion(surfaceId, { region });
+      // The phone drawer keeps the destination inert until it closes.
+      // Keep the drawer available if the requested placement was refused.
+      if (opened?.ok) onOpened?.();
     },
   };
 }

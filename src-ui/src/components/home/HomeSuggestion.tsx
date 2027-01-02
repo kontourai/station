@@ -1,6 +1,7 @@
 import { useSkillsQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
+import { useUiLabels } from '../../i18n/UiMessages';
 import type { NavigationView } from '../../types';
 import { Button } from '../Button';
 import { hostLabel } from '../host-action/host-action-copy';
@@ -51,7 +52,7 @@ export default function HomeSuggestion({
 
 function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
   const [importing, setImporting] = useState(false);
-  const hostName = hostLabel(useDevicePresentation());
+  const hostName = hostLabel(useDevicePresentation(), useUiLabels());
   // Read ahead of the dialog, which plans names against what already exists.
   const skills = useSkillsQuery();
   return (
@@ -92,8 +93,7 @@ function CodexImportOffer({ onSettled }: { onSettled: () => void }) {
       }
     >
       <p>
-        Station found a Codex prompts folder on {hostName}. Nothing is imported
-        until you choose.
+        {`Station found a Codex prompts folder on ${hostName}. Nothing is imported until you choose.`}
       </p>
     </HomeCard>
   );

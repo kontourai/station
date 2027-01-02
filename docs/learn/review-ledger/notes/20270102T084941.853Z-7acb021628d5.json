@@ -1,0 +1,7 @@
+{
+  "revision": "5b8cae3f3e0cd336dfe399c106c6aa286a6f493a",
+
+  "notes": [
+    {"path":"docs/plans/memory-and-sources.md","note":"The cited mounted route evidence still covers the caller, Project and room checks listed here. Only its conversation listing case moved to the discovery route, with the same isolation assertions.","inputs":["docs/plans/memory-and-sources.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts"]}
+  ]
+}

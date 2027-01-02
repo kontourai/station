@@ -1,4 +1,5 @@
 import type { SettingDefinition } from '@kontourai/station-contracts/settings-registry';
+import { useUiLabels } from '../../i18n/UiMessages';
 import { SettingDetails } from './SettingDetails';
 
 const SUMMARIES: Readonly<Record<string, string>> = {
@@ -61,14 +62,15 @@ export function SettingDescription({
 }: {
   definition: SettingDefinition;
 }) {
+  const text = useUiLabels();
   const summary = SUMMARIES[definition.key];
-  if (!summary) return <>{definition.description}</>;
-  if (COMPLETE.has(definition.key)) return <>{summary}</>;
+  if (!summary) return <>{text(definition.description)}</>;
+  if (COMPLETE.has(definition.key)) return <>{text(summary)}</>;
   return (
     <>
-      {summary}
+      {text(summary)}
       <SettingDetails>
-        <p>{definition.description}</p>
+        <p>{text(definition.description)}</p>
       </SettingDetails>
     </>
   );

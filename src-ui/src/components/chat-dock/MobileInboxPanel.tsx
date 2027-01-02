@@ -240,7 +240,11 @@ function MobileInboxPanelImpl({
       showMap &&
       mapSource?.inventory?.data?.unavailable.some((item) => item.offline)
     );
-  const sources = useChatListSources({ open, onOpenSession });
+  const sources = useChatListSources({
+    open,
+    onOpenSession,
+    activeChatSessionId,
+  });
 
   const selectionKey = JSON.stringify([
     controller.stateKey,

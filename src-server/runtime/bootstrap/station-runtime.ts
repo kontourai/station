@@ -1770,8 +1770,9 @@ export class StationRuntime {
   readonly deploymentClientMetadataUrl = deploymentClientMetadataUrl(
     process.env,
   );
-  // A malformed STATION_TRUSTED_CONSENT_ORIGIN throws here, refusing startup.
+  private dynamicRoutesEnabled = () => false;
   private routePublications?: RoutePublications;
+  // A malformed STATION_TRUSTED_CONSENT_ORIGIN throws here, refusing startup.
   public readonly consentChannel = new ConsentChannelService({
     trustedOrigin: parseTrustedConsentOrigin(
       process.env[TRUSTED_CONSENT_ORIGIN_ENV],
@@ -2515,9 +2516,16 @@ export class StationRuntime {
           id: 'dynamic-route-publications',
           label: 'Dynamic HTTPS routes',
           description:
-            'Discover private Tailscale app and approval addresses live, configure an approval address without restarting, and include the app address in Nearby Stations discovery.',
+            'Discover private Tailscale app and approval addresses live, configure an approval address without restarting, include the app address in Nearby Stations discovery, and choose a configured HTTPS address for an invitation.',
         });
         const uiPort = Number(process.env.STATION_UI_PORT);
+        this.dynamicRoutesEnabled = () =>
+          publicationPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }) &&
+          lanDiscoveryFor(this.configLoader).managedPolicyRefusal() ===
+            undefined;
         this.routePublications = new RoutePublications({
           appPorts: [
             this.port,
@@ -2527,13 +2535,7 @@ export class StationRuntime {
             process.env.STATION_CONSENT_PORT === undefined
               ? this.port + 3
               : Number(process.env.STATION_CONSENT_PORT),
-          enabled: () =>
-            publicationPreview.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) &&
-            lanDiscoveryFor(this.configLoader).managedPolicyRefusal() ===
-              undefined,
+          enabled: this.dynamicRoutesEnabled,
           configuredOrigin: async () =>
             (await this.configLoader.loadAppConfig()).trustedConsentOrigin,
           legacyOrigin: this.consentChannel.trustedOrigin,
@@ -7145,6 +7147,7 @@ export class StationRuntime {
       localAccounts: this.localAccounts,
       accountSharing: () => this.accountSharingState(),
       accountSharingPreview: this.accountSharingSettingPreview,
+      dynamicRoutesEnabled: this.dynamicRoutesEnabled,
       ...(this.hostReachabilityPreview
         ? { hostReachabilityPreview: this.hostReachabilityPreview }
         : {}),

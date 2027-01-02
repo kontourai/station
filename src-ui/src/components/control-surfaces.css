@@ -2334,6 +2334,60 @@
   margin-inline-start: auto;
 }
 
+/* Keep the other writer beside the live status. At phone width the
+   sentence can take two lines inside the same 44px target. */
+.chat-input__writers {
+  min-width: 0;
+  max-height: max(44px, var(--chat-status-float-row, 54px));
+  overflow: auto;
+  pointer-events: auto;
+  background: var(--k-panel);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  border-radius: var(--k-radius-md);
+  padding-inline: var(--k-space-1);
+  line-height: 1.25;
+}
+.chat-input__writers > span {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+  min-height: 44px;
+}
+.chat-input .chat-input__writers button.inline-link {
+  min-height: 44px;
+  flex: none;
+  min-width: 44px;
+  max-width: min(16ch, 40%);
+  padding: 0;
+  border: 0;
+  box-shadow: none;
+  background: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: inherit;
+  color: var(--k-action);
+}
+
+.chat-input[data-phone-compact]
+  .chat-input__activity:has(> .chat-input__writers)
+  .chat-status-pill-host {
+  flex-shrink: 0;
+  max-width: 40%;
+}
+
+.chat-input[data-phone-compact] .chat-input__writers {
+  flex: 1;
+}
+/* Wrap the sentence beside the two controls. A second line beneath the
+   links would intercept the lower half of each phone target. */
+.chat-input[data-phone-compact]
+  .chat-input__writers
+  button.inline-link:has(+ button) {
+  max-width: min(16ch, 40%, 100% - 12em);
+}
+
 .chat-input__activity:has(.agent-schedule-notes) {
   flex: 1 1 100%;
   flex-wrap: wrap;
@@ -2413,6 +2467,7 @@
   .chat-input__activity:not(
     :has(
       .chat-status-pill__island[data-active],
+      .chat-input__writers,
       .chat-input__whisper-controls,
       .chat-input__autopilot-whisper,
       .agent-schedule-notes,
@@ -2480,6 +2535,7 @@ div.chat-input
     .chat-input__next-turn-notice,
     .chat-input__composer-notice,
     .chat-status-pill,
+    .chat-input__writers,
     .chat-input__whisper-controls,
     .chat-input__autopilot-whisper,
     .agent-schedule-notes,

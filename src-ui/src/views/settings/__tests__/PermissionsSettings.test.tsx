@@ -12,6 +12,10 @@ import { PermissionsSettings } from '../PermissionsSettings';
 
 const fixture = vi.hoisted(() => ({
   preview: true,
+  deviceScope: undefined as
+    | undefined
+    | { apiBase: string; authorityKey: string; isCurrent: () => boolean },
+  deviceQuery: vi.fn(() => ({ data: [] as unknown[] })),
   codexPreview: false,
   chatLogRequests: undefined as
     | undefined
@@ -76,12 +80,12 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
       ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
     ],
   }),
-  usePairedDevicesQuery: () => ({ data: [] }),
+  usePairedDevicesQuery: fixture.deviceQuery,
 }));
 
 vi.mock('../../../contexts/ApiBaseContext', async (load) => ({
   ...(await load<typeof import('../../../contexts/ApiBaseContext')>()),
-  useHostRequestAuthorityScope: () => undefined,
+  useHostRequestAuthorityScope: () => fixture.deviceScope,
 }));
 
 vi.mock('../../../contexts/ProjectsContext', async (load) => ({
@@ -143,11 +147,44 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 
 beforeEach(() => {
   fixture.preview = true;
+  fixture.deviceScope = undefined;
+  fixture.deviceQuery.mockReturnValue({ data: [] });
   fixture.codexPreview = false;
   fixture.chatLogRequests = undefined;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
+});
+
+test('the device total uses this account and counts an active login review but never a waiting or revoked device', async () => {
+  fixture.deviceScope = {
+    apiBase: 'https://station.example.test',
+    authorityKey: 'another',
+    isCurrent: () => true,
+  };
+  fixture.deviceQuery.mockReturnValue({
+    data: [
+      { revokedAt: null, ownerConfirmation: 'unconfirmed' },
+      { revokedAt: null, ownerConfirmation: 'self-binding-review' },
+      {
+        revokedAt: null,
+        suspended: { by: 'managed-policy', organization: 'Studio' },
+      },
+      { revokedAt: 1 },
+    ],
+  });
+  await setup();
+  expect(fixture.deviceQuery).toHaveBeenCalledWith(
+    fixture.deviceScope.apiBase,
+    expect.objectContaining({
+      requestScope: fixture.deviceScope,
+      requireRequestScope: true,
+      enabled: true,
+      keepPreviousData: false,
+    }),
+  );
+  const link = screen.getByRole('link', { name: 'Devices with access' });
+  expect(link.closest('dt')?.nextElementSibling?.textContent).toBe('1');
 });
 
 test('the composer shares the four Settings modes and explains the selected mode for Codex', async () => {

@@ -1,0 +1,45 @@
+{
+  "revision": "c7d6d5cf7492346ba0273ba3e1e4126bae4885a0",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the combined settings guide. The Dynamic HTTPS routes row explains the one-link choice for password invitations. The server restart progress instructions apply separately and the preview default is unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the address choice and restart progress text against the linked preview and collaboration guides. Neither changes shared work visibility, agent settings or the preview default.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the address choice and restart progress text against the linked preview and collaboration guides. Neither changes shared work visibility, agent settings or the preview default.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the address choice and restart progress text against the linked preview and collaboration guides. Neither changes shared work visibility, agent settings or the preview default.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the shared address menu in Project and Task invitations. Retry reads routes without sending an invitation. Use default keeps the role and email. The default-only examples still show the same steps.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Checked the shared address menu in Project and Task invitations. Retry reads routes without sending an invitation. Use default keeps the role and email. The default-only examples still show the same steps.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Checked the shared address menu in Project and Task invitations. Retry reads routes without sending an invitation. Use default keeps the role and email. The default-only examples still show the same steps.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Checked the shared address menu in Project and Task invitations. Retry reads routes without sending an invitation. Use default keeps the role and email. The default-only examples still show the same steps.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Checked the shared address menu in Project and Task invitations. Retry reads routes without sending an invitation. Use default keeps the role and email. The default-only examples still show the same steps.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked the shared address menu in Project and Task invitations. Retry reads routes without sending an invitation. Use default keeps the role and email. The default-only examples still show the same steps.","inputs":["src-ui/src/components/people/InviteFlow.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Compared the default address and the optional address menu. The menu uses the shared field style, with the password restriction beside the label. The dated default-only examples still show the correct controls.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Compared the default address and the optional address menu. The menu uses the shared field style, with the password restriction beside the label. The dated default-only examples still show the correct controls.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Compared the default address and the optional address menu. The menu uses the shared field style, with the password restriction beside the label. The dated default-only examples still show the correct controls.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Compared the default address and the optional address menu. The menu uses the shared field style, with the password restriction beside the label. The dated default-only examples still show the correct controls.","inputs":["src-ui/src/components/people/people.css"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the guide with the persistent instruction to reopen a lost shared link. The tab still retains a valid destination for ten minutes. Browser approval and access checks remain separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Compared the guide with the persistent instruction to reopen a lost shared link. The tab still retains a valid destination for ten minutes. Browser approval and access checks remain separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Compared the guide with the persistent instruction to reopen a lost shared link. The tab still retains a valid destination for ten minutes. Browser approval and access checks remain separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Compared the guide with the persistent instruction to reopen a lost shared link. The tab still retains a valid destination for ten minutes. Browser approval and access checks remain separate.","inputs":["src-ui/src/views/account/AccountEntryView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the rendered menu cases for Project and Task invitations. Retrying leaves the invitation unsent, and returning to the default restores focus and preserves the verified email. Operator passkey approval stays separate.","inputs":["src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the rendered menu cases for Project and Task invitations. Retrying leaves the invitation unsent, and returning to the default restores focus and preserves the verified email. Operator passkey approval stays separate.","inputs":["src-ui/src/views/project-settings/__tests__/AccessSection.test.tsx"]}
+  ]
+}

@@ -176,11 +176,14 @@ export function ChatListBar({
         }))
       : []),
     ...rowDetails,
-    ...sources.map((source, index) => ({
-      ...source,
-      heading: index === 0 ? 'Other chats' : undefined,
-      separatorBefore: index === 0,
-    })),
+    ...sources.filter((source) => source.key === 'review'),
+    ...sources
+      .filter((source) => source.key !== 'review')
+      .map((source, index) => ({
+        ...source,
+        heading: index === 0 ? 'Other chats' : undefined,
+        separatorBefore: index === 0,
+      })),
     ...(refresh
       ? [
           {

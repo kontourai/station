@@ -2631,6 +2631,7 @@ export class ConversationLineage {
   async listConversationHistoryPage(
     authority: SessionReadAuthority,
     options: {
+      onPosition?: (item: ConversationListItem, cursor: string) => void;
       includeExecutionFlags?: boolean;
       limit: number;
       cursor?: string;

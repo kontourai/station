@@ -217,6 +217,8 @@ function sessionsSection(
   has: (...n: string[]) => boolean,
 ): Section | undefined {
   const lines: string[] = [];
+  if (has('list_conversations'))
+    lines.push('Find chats via `list_conversations`. Report gaps.');
   if (has('send_to_session')) {
     lines.push(
       '`send_to_session` uses target settings. New `requestKey` per message. Retry only with that key. `session_busy` means unsent. `indeterminate` may have arrived.',
@@ -298,7 +300,7 @@ function browserSection(): Section {
     text: [
       '## Station browser',
       '',
-      'For requested browser work, use the visible Browser pane: `browser_status`, then `browser_open` if needed. Read with `browser_snapshot`; act by element refs, not coordinates. Never open it to check your edit unasked. Finish with `browser_close` for sessions you opened, unless the user uses them.',
+      'Browser pane on request only. Use `browser_status`, then `browser_open` if needed. Act by `browser_snapshot` refs only. Use `browser_close` on sessions you opened unless in use.',
     ].join('\n'),
   };
 }

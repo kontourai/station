@@ -5,7 +5,10 @@
  */
 import { mkdirSync, realpathSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { afterEach, expect, test, vi } from 'vitest';
 import {
   createGateTestRegistry,
@@ -53,7 +56,11 @@ function seed(
     createdAt: iso(0),
     method: 'session.started',
     sessionId: threadId,
-    metadata: { userId: LOCAL_OPERATOR_PRINCIPAL_ID, agentSlug: 'claude' },
+    metadata: {
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      agentSlug: 'claude',
+      projectSlug: 'demo',
+    },
   } as never);
   store.appendEvent({
     eventId: `${threadId}:turn`,
@@ -280,4 +287,94 @@ test('an idle restart waits for preparing work and refuses new starts and sends 
   } finally {
     await service.shutdown();
   }
+});
+
+test('running chats see each other in the same folder until one finishes, with no link for a hidden writer', async () => {
+  const home = makeTempDir('station-chat-writers-');
+  const store = new EventStore(join(home, 'orchestration.sqlite'));
+  stores.push(store);
+  const service = new OrchestrationService({
+    eventStore: store,
+    adoptionLedger: store.createAdoptionLedger(),
+    eventBus: new EventBus(),
+    adapterRegistry: { register() {}, get: () => undefined, list: () => [] },
+    logger: { debug() {}, warn() {} },
+  } as never);
+  for (const id of ['first', 'second', 'elsewhere'])
+    seed(store, id, {
+      cwd: id === 'elsewhere' ? join(home, 'separate') : home,
+    });
+  service.initialize();
+  const coordinator = Reflect.get(service, 'sessionExecutionCoordinator');
+  for (const threadId of ['first', 'second', 'elsewhere'])
+    coordinator.observe({
+      method: 'turn.started',
+      threadId,
+      turnId: `${threadId}:t1`,
+    });
+  const rows = await service.listSessionReadModel(INTERNAL_SESSION_READ_SCOPE, {
+    purpose: 'session-list',
+  });
+  const authority = sessionReadAuthorityFromRequest(
+    LOCAL_OPERATOR_PRINCIPAL_ID,
+    undefined,
+    undefined,
+  );
+  const read = (visible = rows) =>
+    service.workspaceWritersForChats(visible, authority, () => false);
+  expect(read().get('first')).toMatchObject([{ kind: 'chat', id: 'second' }]);
+  expect(read().get('second')).toMatchObject([{ kind: 'chat', id: 'first' }]);
+  expect(read().has('elsewhere')).toBe(false);
+  expect(
+    read(rows.filter((row) => row.threadId !== 'second')).get('first'),
+  ).toEqual([{ kind: 'anonymous' }]);
+  const untitled = rows.map((row) =>
+    row.threadId === 'second'
+      ? {
+          ...row,
+          assignedAgentSlug: undefined,
+          displayTitle: 'Private opening prompt',
+        }
+      : row,
+  );
+  expect(read(untitled).get('first')).toEqual([
+    { kind: 'chat', id: 'second', name: 'Another agent' },
+  ]);
+  const conversation = vi
+    .spyOn(service, 'canUserReadConversation')
+    .mockImplementation((id) => id !== 'second');
+  try {
+    expect(read().get('first')).toEqual([{ kind: 'anonymous' }]);
+  } finally {
+    conversation.mockRestore();
+  }
+  // Being able to read a Session does not grant access to its Task.
+  const binding = vi
+    .spyOn(service, 'readTaskRoomExecutionBinding')
+    .mockImplementation((id) =>
+      id === 'second'
+        ? { projectId: 'demo', taskId: 'private-task' }
+        : undefined,
+    );
+  try {
+    expect(read().get('first')).toEqual([{ kind: 'anonymous' }]);
+    const allowed = service.workspaceWritersForChats(
+      rows,
+      authority,
+      (id) => id === 'private-task',
+    );
+    expect(allowed.get('first')).toMatchObject([
+      { kind: 'task', id: 'private-task' },
+    ]);
+    expect(allowed.has('second')).toBe(false);
+    expect(read().get('first')).toEqual([{ kind: 'anonymous' }]);
+  } finally {
+    binding.mockRestore();
+  }
+  coordinator.observe({
+    method: 'turn.completed',
+    threadId: 'second',
+    turnId: 'second:t1',
+  });
+  expect(read().size).toBe(0);
 });

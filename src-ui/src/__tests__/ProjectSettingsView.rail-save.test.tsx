@@ -55,6 +55,7 @@ const fixture = vi.hoisted(() => {
     }[],
     update: vi.fn(),
     read: vi.fn(),
+    copies: vi.fn(),
     navigate: vi.fn(),
   };
 });
@@ -96,8 +97,12 @@ vi.mock('../contexts/NavigationContext', () => ({
   useNavigation: () => ({ navigate: fixture.navigate }),
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
-  useScopedProjectQuery: () => ({ data: fixture.project, refetch: vi.fn() }),
-  useScopedProjectsQuery: () => ({ data: [fixture.project] }),
+  useScopedProjectQuery: () => ({
+    data: fixture.project,
+    isSuccess: true,
+    refetch: vi.fn(),
+  }),
+  useScopedProjectsQuery: () => ({ data: [fixture.project], isSuccess: true }),
 }));
 vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibility: () => ({
@@ -141,6 +146,7 @@ vi.mock('@kontourai/station-sdk/client', async (original) => ({
           : 'Reference data',
       },
     }),
+  readCopiedProjectChats: (...args: unknown[]) => fixture.copies(...args),
   getProject: (...args: unknown[]) => fixture.read(...args),
   listProjectLayouts: (...args: unknown[]) => fixture.listViews(...args),
   applyProjectLayout: (...args: unknown[]) => fixture.applyView(...args),
@@ -204,6 +210,9 @@ beforeEach(() => {
   fixture.appsError = false;
   fixture.catalog = [];
   fixture.refetchApps.mockReset();
+  fixture.copies
+    .mockReset()
+    .mockResolvedValue({ deletable: 2, continued: 0, needed: 0, shared: 0 });
   fixture.applyView.mockReset();
   fixture.listViews.mockReset();
   fixture.capabilities
@@ -658,6 +667,7 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
     ),
   ).toBeTruthy();
   expect(screen.queryByText(/copies the full text/)).toBeNull();
+  expect(fixture.copies).not.toHaveBeenCalled();
   expect(screen.getByText('Unsaved changes')).toBeTruthy();
   fixture.read.mockResolvedValue({
     ...fixture.project,
@@ -668,6 +678,14 @@ test("Chat defaults shows whether other tools' chats are copied, and a no is sav
   expect(fixture.update).toHaveBeenCalledWith(
     expect.objectContaining({ copyEngineChats: false }),
   );
+  expect(await screen.findByText('2 copied chats')).toBeTruthy();
+  expect(fixture.copies).toHaveBeenCalledWith(
+    fixture.scope.apiBase,
+    'dispatch',
+    expect.objectContaining({ requestScope: fixture.scope }),
+  );
+  fireEvent.click(copyChats);
+  expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
 });
 
 test('copying turned on again is confirmed, though Station stores only the no', async () => {
@@ -919,7 +937,8 @@ test('the picker can retry a failed apps read', async () => {
   expect(fixture.refetchApps).toHaveBeenCalledOnce();
 });
 
-test('the reverse picker shows Added for a project that already has this view', async () => {
+test('the reverse picker opens the chosen existing view without adding or showing it', async () => {
+  const open = vi.fn();
   fixture.layouts = [
     {
       id: 'notes',
@@ -932,18 +951,30 @@ test('the reverse picker shows Added for a project that already has this view', 
   fixture.catalog = [
     { id: 'plugin:notes:docs', plugin: 'notes', enabled: true },
   ];
+  fixture.project.views = { hidden: ['docs'] };
+  fixture.listViews.mockResolvedValue([
+    ...fixture.layouts,
+    { ...fixture.layouts[0], slug: 'copy' },
+  ]);
   renderWithQuery(
     <AddAppToProjectMenu
       app={{ name: 'notes', displayName: 'Notes' }}
       presentation="sheet"
-      onAdded={vi.fn()}
+      onAdded={open}
       onClose={vi.fn()}
     />,
   );
   const dialog = await screen.findByRole('dialog', {
     name: 'Add Notes to a project',
   });
-  expect(await within(dialog).findByText('Added')).toBeTruthy();
+  const choices = await within(dialog).findAllByRole('button', {
+    name: 'Open',
+  });
+  expect(choices).toHaveLength(2);
+  expect(within(dialog).getByRole('button', { name: 'Show' })).toBeTruthy();
+  fireEvent.click(choices[1]);
+  expect(open).toHaveBeenCalledExactlyOnceWith('dispatch', 'copy');
+  expect(fixture.update).not.toHaveBeenCalled();
   expect(within(dialog).queryByRole('button', { name: 'Add' })).toBeNull();
   expect(fixture.applyView).not.toHaveBeenCalled();
 });
@@ -954,6 +985,7 @@ test('a lost Add view reply opens the chosen app from the project without adding
   ];
   fixture.applyView.mockRejectedValue(new TypeError('Lost reply'));
   fixture.listViews
+    .mockResolvedValueOnce([])
     .mockResolvedValueOnce([{ plugin: 'other', slug: 'wrong' }])
     .mockResolvedValue([{ plugin: 'notes', slug: 'docs' }]);
   const onAdded = vi.fn();

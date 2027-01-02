@@ -206,6 +206,29 @@ function ScopedReply({
       <>
         <DiscardModal />
         {discussion && <p role="status">This discussion is unavailable.</p>}
+        {draft.trim() &&
+          room.isSuccess &&
+          (room.data.kind === 'opened' || room.data.kind === 'existing') &&
+          room.data.scope.taskId === shared.task.id &&
+          room.data.capabilities.historyRead && (
+            <RoomComposer
+              id={id}
+              label="Read-only draft"
+              placeholder=""
+              value={draft}
+              onValueChange={() => {}}
+              onSend={() => {}}
+              canSend={false}
+              readOnly
+              sendOnEnter={false}
+              sendLabel="Send reply"
+              notice={{
+                text: 'You can copy your draft.',
+                tone: 'info',
+                lasting: true,
+              }}
+            />
+          )}
         <ReadOnlyReply
           role={role}
           checking={room.isFetching}

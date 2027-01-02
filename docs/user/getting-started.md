@@ -1312,6 +1312,11 @@ messages arrive.
 On desktop, Chats shows the inbox and open chat side by side. On phones, pick
 a chat from the list and use Back to return.
 
+Choose the project or **No project** in the expanded chat header to open
+**Chat scope**. It shows the Station, project, agent, provider, model and
+access when known. **Loading project…** means Station is still checking.
+**Project unavailable** means it could not confirm the project.
+
 Open **Details** for the chat. It opens short: when the chat started, its
 engine and model, its folder (with **Open in Chats** when the Chat workspace
 preview is off, and **Open files**), its branch and changed files, then one
@@ -1724,6 +1729,23 @@ while the toast is shown; a **Mark done** on several selected rows has one
 Undo for all of them. After the toast has gone, search the chat list for the
 conversation, find it under **Marked done** in the results, and choose
 **Reopen** from its menu.
+With **Open and Settled inbox** enabled on a personal Station, open the
+chat list menu and choose **Review chats**. Pick up to ten open chats across
+your projects. Your current chat is left out. Filter a page by title or
+project, or go to the next page.
+
+- **Preview text** shows titles, projects and dates. Choose excerpts to see
+  recent messages and include up to two short passages per chat. **Add to
+  draft** appends the displayed text to your open chat. Review it before
+  sending. The agent receives only what you send. Links in excerpts give
+  it no additional chat access.
+- **Review cleanup** checks whether each chat finished. You can require
+  evidence of a merged pull request or a removed worktree and branch.
+  Review what will stay open, then confirm the count, for example **Mark 2 done**. Work in progress,
+  unanswered questions, approvals, unfinished child tasks and missing
+  evidence keep a chat open. **Undo** reopens the chats this review
+  marked done if their status is unchanged. Nothing is sent or deleted.
+
 Without the Open and Settled inbox preview, Mark done is saved on this
 browser/device, like Snooze. A changed status, a
 changed attention kind, or newer activity outside a running turn brings the
@@ -2715,6 +2737,17 @@ about it; the chat's Details say **No project**. The label provides folder conte
 unchanged. A reopened delegated chat can show **CLI (reported)**
 when Station's accepted start receipt records a CLI caller.
 
+While you work in a Project chat, a notice above the message box can tell
+you that another chat or Task is working in the same folder. Choose the
+Agent's name to open that chat or Task. Choose **2 more**, for example,
+to see the other entries. **Somebody else** means Station has kept the
+details private. It can stand for several chats or Tasks.
+
+You can keep typing and send your message. If both Agents might change the
+same files, check the other work first. The notice clears when Station
+refreshes the list and there’s no other work to show. Even without a
+notice, another program could still be changing files.
+
 When a Project gives each chat a separate copy (a Git worktree), Station keeps
 that worktree and its branch until you discard them. Open the chat's details and choose
 **Discard** on the **Worktree** row. Station first says which files and commits
@@ -2872,11 +2905,19 @@ them out, turn off **Copy chats from other tools** in **Project settings →
 Chat defaults**, then **Save**. It covers the Project's folder and every worktree of
 its repository. Where one Project's folder lies inside another's, the inner
 Project decides; where two Projects share a folder, one that has it off is
-enough. What Station already copied stays, and Station has no way to delete a
-copied conversation. Turning it on again also brings in what was written
-meanwhile. You can still import a single conversation
-yourself under **Third-party history**. Turning it on takes the same permission
-as choosing the Project's folder.
+enough. Turning copying off keeps the chats Station already copied.
+
+After saving, the Station operator can choose **Delete…** below the switch
+when there are copies to remove. Check the Project and count before confirming.
+The originals stay in the other tools. Station keeps chats someone continued
+here, chats other work needs and chats from folders shared by several Projects.
+The page shows how many Station has deleted and whether any are waiting.
+You can leave the page. Station retries busy chats and resumes after a restart.
+
+Turning copying back on stops the remaining deletions. Station can copy the
+chats again, including what was written meanwhile. Turning copying on requires
+the same permission as choosing the Project's folder. You can still import a
+single conversation under **Third-party history**.
 
 While at least one Project has it off, Station reads a conversation outside
 your Projects only once it is sure where it belongs. Until then it waits and

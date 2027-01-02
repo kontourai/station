@@ -41,6 +41,14 @@ export interface SystemStatusDeps {
    * 404, matching the withdrawn `connectionRoutes` handshake flag.
    */
   resolveStationRoutes?: () => Promise<StationRoutesResponse>;
+  /** Optional operator projection. A route alone never establishes sign-in. */
+  invitationRoutes?: (request: Request) => Promise<
+    | {
+        defaultOrigin: string;
+        passwordOrigins: string[];
+      }
+    | undefined
+  >;
   getHomeRecovery?: () => HomeRecoveryDisclosure;
   /** Whether others on this computer get into the data folder. */
   dataFolder?: { disclosure(): DataFolderDisclosure | undefined };
