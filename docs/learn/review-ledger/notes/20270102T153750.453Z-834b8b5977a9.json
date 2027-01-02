@@ -1,0 +1,9 @@
+{
+  "revision": "ebce19ad4bdb2ef37b34e96ea6766b450f1c2030",
+
+  "notes": [
+    {"path":"tests/AGENTS.md","note":"The runtime fixture still requires explicit conversation-open authority and rejects unmodeled reads. The dock's independent side-chat lookup now returns the same conversation metadata as /open for the declared ID. All 17 transcript-load journeys passed with request auditing enabled.","inputs":["tests/helpers/runtime-conversation-fixture.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"The five-stream workload uses the shared runtime fixture for conversation lookup. Its five chats, stream cadence, keyboard probes and measurements are unchanged. The Chromium typing profile completed alongside the mobile transcript cases.","inputs":["tests/helpers/five-stream-typing.ts"]}
+  ]
+}
