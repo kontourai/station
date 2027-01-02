@@ -291,7 +291,7 @@ describe('Copied chats', () => {
   test('protected copies alone explain why there is no delete action', async () => {
     host.read.mockResolvedValue({ ...copies, deletable: 0 });
     render(row());
-    await screen.findByText('No copied chats to delete');
+    await screen.findByText('Why these copied chats stay');
     expect(screen.getByText(/2 chats stay because other work/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete…' })).toBeNull();
   });

@@ -204,7 +204,9 @@ export function CopiedChatsRow({
         !copying &&
         !seen &&
         count === 0 &&
-        kept && <PageRow label="No copied chats to delete" description={kept} />
+        kept && (
+          <PageRow label="Why these copied chats stay" description={kept} />
+        )
       )}
       {canDelete && (
         <PageRow
