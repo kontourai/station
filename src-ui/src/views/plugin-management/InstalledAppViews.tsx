@@ -1,6 +1,6 @@
 import { Button } from '../../components/Button';
 import { ChoiceMenu } from '../../components/ChoiceMenu';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import type { useProjectSettingsCapabilities } from '../../hooks/useProjectSettingsCapabilities';
 import type { useInstalledAppPlacements } from './useInstalledAppPlacements';
 
@@ -101,9 +101,10 @@ function ViewChoices({
         <ReadState read={layouts} thing={`views in ${target.name}`} />
       )}
       {layouts?.isSuccess && target && !hasViews && (
-        <span className="editor-hint">
-          No views for this app in {target.name}.
-        </span>
+        <Empty
+          variant="compact"
+          label={`No views for this app in ${target.name}.`}
+        />
       )}
     </>
   );
