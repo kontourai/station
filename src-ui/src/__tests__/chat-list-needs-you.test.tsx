@@ -195,15 +195,22 @@ describe.each([{ phone: false }, { phone: true }])(
 test.each(['pointerenter', 'pointermove'] as const)(
   'no row changes place under the mouse (%s)',
   (arrives) => {
-    const list = (needs: NeedsYou) => (
-      <List items={[ferry, museum]} needs={needs} />
-    );
-    const view = render(list(asking()));
+    const pier = chat('pier', 'Pier map', { updatedAt: NOW - 180_000 });
+    const items = [ferry, museum, pier];
+    const view = render(<List items={items} needs={asking()} />);
     mouse(arrives);
-    view.rerender(list(asking('museum')));
-    expect(sections()).toEqual(['Just finished · 2']);
+    const bus = chat('bus', 'Bus routes', { updatedAt: NOW });
+    view.rerender(
+      <List items={[bus, ...items]} needs={asking('museum', 'ferry')} />,
+    );
+    expect(sections()).toEqual(['Just finished · 4']);
+    expect(
+      under(/^Just finished/)
+        .getAllByText(/^(Bus routes|Ferry times|Museum hours|Pier map)$/)
+        .map((title) => title.textContent),
+    ).toEqual(['Bus routes', 'Ferry times', 'Museum hours', 'Pier map']);
     mouse('pointerleave');
-    expect(sections()).toEqual(['Needs you · 1', 'Just finished · 1']);
+    expect(sections()).toEqual(['Needs you · 2', 'Just finished · 2']);
   },
 );
 

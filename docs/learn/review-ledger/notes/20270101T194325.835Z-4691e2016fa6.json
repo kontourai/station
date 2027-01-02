@@ -1,0 +1,11 @@
+{
+  "revision": "6afe0377c1e1074d7b367a5dbd7843aff8472c15",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed Chat workspace Details and saved prompt recovery against ChatDetailsSetup and PortableDraftsMenu. Setup starts folded and each prompt has a separate Delete button. The five repaired Chromium cases now open Setup or target the restore action, preserving cross-tab, image, duplicate and no-send checks. The coverage map, UX campaign, getting started guide, visual assistance and Freefall examples still describe the same behaviors.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed Chat workspace Details and saved prompt recovery against ChatDetailsSetup and PortableDraftsMenu. Setup starts folded and each prompt has a separate Delete button. The five repaired Chromium cases now open Setup or target the restore action, preserving cross-tab, image, duplicate and no-send checks. The coverage map, UX campaign, getting started guide, visual assistance and Freefall examples still describe the same behaviors.","inputs":["tests/mobile-chat-composer.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Chat workspace Details and saved prompt recovery against ChatDetailsSetup and PortableDraftsMenu. Setup starts folded and each prompt has a separate Delete button. The five repaired Chromium cases now open Setup or target the restore action, preserving cross-tab, image, duplicate and no-send checks. The coverage map, UX campaign, getting started guide, visual assistance and Freefall examples still describe the same behaviors.","inputs":["tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

@@ -8,6 +8,7 @@ import {
   type SessionInventoryGroupState,
   type SessionInventoryProjection,
   type SessionInventoryScope,
+  type SessionInventoryV2Group,
   type SessionInventoryV2GroupId,
   type SessionInventoryV2GroupPage,
   type SessionInventoryV2Projection,
@@ -35,35 +36,48 @@ export function mergeSessionInventoryGroupPages(
   pages: readonly AnySessionInventoryGroupPage[],
   scope: SessionInventoryScope,
 ): AnySessionInventoryProjection | undefined {
-  if (!projection || JSON.stringify(projection.scope) !== JSON.stringify(scope))
-    return undefined;
+  const json = JSON.stringify;
+  const scopeKey = json(scope);
+  if (!projection || scopeKey !== json(projection.scope)) return undefined;
   let current: AnySessionInventoryProjection = projection;
+
+  const indexes = new Map<
+    SessionInventoryV2GroupId,
+    [SessionInventoryV2Row[], Map<string, SessionInventoryV2Row>]
+  >();
   for (const page of pages) {
-    if (
-      page.version !== current.version ||
-      JSON.stringify(page.scope) !== JSON.stringify(scope)
-    )
+    if (page.version !== projection.version || scopeKey !== json(page.scope))
       return undefined;
     if (
       scope.kind === 'current-answer' &&
-      (JSON.stringify(page.basis) !== JSON.stringify(current.basis) ||
-        JSON.stringify(page.basisBinding) !==
-          JSON.stringify(current.basisBinding))
+      (json(page.basis) !== json(projection.basis) ||
+        json(page.basisBinding) !== json(projection.basisBinding))
     )
       return undefined;
-    const existing = current.groups.find((group) => group.id === page.group.id);
+    const group = page.group;
+    const existing = projection.groups.find((item) => item.id === group.id);
     if (!existing) return undefined;
-    const rows = [...existing.items];
-    for (const row of page.group.items) {
-      const prior = rows.find((item) => item.key === row.key);
-      if (prior && JSON.stringify(prior) !== JSON.stringify(row))
-        return undefined;
-      if (!prior) rows.push(row);
+    // The preview stays in the original projection. Index only appended
+    // rows so retries retain the first occurrence and its object identity.
+    const [items, appended] = indexes.get(group.id) ?? [
+      [...existing.items],
+      new Map<string, SessionInventoryV2Row>(),
+    ];
+    indexes.set(group.id, [items, appended]);
+    for (const row of group.items) {
+      const prior =
+        appended.get(row.key) ??
+        existing.items.find((item) => item.key === row.key);
+      if (prior && json(prior) !== json(row)) return undefined;
+      if (!prior) {
+        items.push(row);
+        appended.set(row.key, row);
+      }
     }
     current = {
       ...current,
-      groups: current.groups.map((group) =>
-        group.id === page.group.id ? { ...page.group, items: rows } : group,
+      groups: current.groups.map((item) =>
+        item.id === group.id ? { ...group, items } : item,
       ),
     } as AnySessionInventoryProjection;
   }
@@ -287,12 +301,12 @@ export function buildSessionInventoryViewModel(
     (id) => !isV1 || id !== 'work-items',
   );
   const groups = groupIds.map((id) => {
-    const group = byId.get(id) ?? {
+    const group: Omit<SessionInventoryV2Group, 'id' | 'owner'> = byId.get(
       id,
-      owner: { owner: 'station', id: 'missing-owner' },
-      state: 'not-captured' as const,
+    ) ?? {
+      state: 'not-captured',
       items: [],
-      gaps: [{ kind: 'not-captured' as const }],
+      gaps: [{ kind: 'not-captured' }],
     };
     const copy = stateCopy(group, labels[id]);
     const items =

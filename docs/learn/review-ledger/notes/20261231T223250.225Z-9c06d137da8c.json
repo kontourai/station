@@ -1,0 +1,13 @@
+{
+  "revision": "2ce6b21a67602e54a8fa2037604db5a348352a33",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Recognized gh GitHub Actions unauthenticated stderr as repository_sign_in_required so GET /api/projects/repository-providers/github/account returns login:null instead of 503; module-map, connections, portable-project-identity and API reference claims remain accurate.","inputs":["src-server/services/projects/repository-provider-catalog.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Recognized gh GitHub Actions unauthenticated stderr as repository_sign_in_required so GET /api/projects/repository-providers/github/account returns login:null instead of 503; module-map, connections, portable-project-identity and API reference claims remain accurate.","inputs":["src-server/services/projects/repository-provider-catalog.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Recognized gh GitHub Actions unauthenticated stderr as repository_sign_in_required so GET /api/projects/repository-providers/github/account returns login:null instead of 503; module-map, connections, portable-project-identity and API reference claims remain accurate.","inputs":["src-server/services/projects/repository-provider-catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Recognized gh GitHub Actions unauthenticated stderr as repository_sign_in_required so GET /api/projects/repository-providers/github/account returns login:null instead of 503; module-map, connections, portable-project-identity and API reference claims remain accurate.","inputs":["src-server/services/projects/repository-provider-catalog.ts"]}
+  ]
+}

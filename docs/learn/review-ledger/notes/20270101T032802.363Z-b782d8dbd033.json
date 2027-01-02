@@ -1,0 +1,51 @@
+{
+  "revision": "917bf0b7895ce743c6272954c200dc1213350117",
+
+  "notes": [
+    {"path":"docs/design/README.md","note":"Regenerated the index from tracked design records and verified the inventory entry title and destination. The generated content matches docs:index:check.","inputs":["docs/design/README.md"]},
+
+    {"path":"docs/user/skills.md","note":"Verified that the public removal guidance points to the inventory at its repository URL. Reviewed app metadata and detachment guidance against the view. Public hygiene passes.","inputs":["docs/user/skills.md","src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the source detail component. It receives the selected Skill, uses the same origin label as the list and shows the app note only for plugin-owned Skills with an installed name. Entry, quick use and mutation checks are unchanged.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"Reviewed the source detail component. It receives the selected Skill, uses the same origin label as the list and shows the app note only for plugin-owned Skills with an installed name. Entry, quick use and mutation checks are unchanged.","inputs":["src-ui/src/views/SkillsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/modules/plugins.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/design/skill-package-inventory.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Only declaration order changed since the last review. Listing fields and existing install, discovery, command, activation, prompt and configuration behavior are identical to the reviewed implementation.","inputs":["src-server/services/agents/skill-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional manifest attribution field moved beside source in the Skill declaration without changing the shape, consumers, API semantics or generated runtime code.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The optional manifest attribution field moved beside source in the Skill declaration without changing the shape, consumers, API semantics or generated runtime code.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional manifest attribution field moved beside source in the Skill declaration without changing the shape, consumers, API semantics or generated runtime code.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional manifest attribution field moved beside source in the Skill declaration without changing the shape, consumers, API semantics or generated runtime code.","inputs":["packages/contracts/src/catalog.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The optional manifest attribution field moved beside source in the Skill declaration without changing the shape, consumers, API semantics or generated runtime code.","inputs":["packages/contracts/src/catalog.ts"]}
+  ]
+}

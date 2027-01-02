@@ -756,7 +756,7 @@ async function unfoldDetails(
     'Work',
   ],
 ) {
-  const dialog = await screen.findByRole('dialog', { name: 'Details' });
+  const { dialog } = await findDialogWithControl('Details', 'button', 'Setup');
   for (const name of sections) {
     const toggle = within(dialog).getByRole('button', { name });
     if (toggle.getAttribute('aria-expanded') === 'false')
@@ -2690,11 +2690,42 @@ describe('the Details gear and the lists it opens', () => {
     ).toBeNull();
   });
 
-  test('with a chat the gear opens its Details', async () => {
-    fixture.authority = AUTHORITY;
-    renderDock();
-    expect(await openDetails(false)).toBeTruthy();
-  });
+  test.each(['Escape', 'Close details'])(
+    'the gear opens folded Details and regains focus after %s',
+    async (dismiss) => {
+      fixture.authority = AUTHORITY;
+      deviceSettingsStore.reset('chatDetailsCollapsed');
+      renderDock();
+      const gear = await screen.findByRole('button', {
+        name: 'Open chat details',
+      });
+      gear.focus();
+      fireEvent.click(gear);
+      const { dialog } = await findDialogWithControl(
+        'Details',
+        'button',
+        'Setup',
+      );
+      for (const name of ['Setup', 'Usage', 'Work']) {
+        expect(
+          within(dialog)
+            .getByRole('button', { name })
+            .getAttribute('aria-expanded'),
+        ).toBe('false');
+      }
+      const close = within(dialog).getByRole('button', {
+        name: 'Close details',
+      });
+      close.focus();
+      expect(document.activeElement).toBe(close);
+      if (dismiss === 'Escape') fireEvent.keyDown(close, { key: 'Escape' });
+      else fireEvent.click(close);
+      await waitFor(() =>
+        expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
+      );
+      await waitFor(() => expect(document.activeElement).toBe(gear));
+    },
+  );
 
   test.each([false, true])(
     'Chat workspace %s: a linked pull request is listed once in Details',

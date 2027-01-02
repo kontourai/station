@@ -1,0 +1,39 @@
+{
+  "revision": "76aa24b08b4716ba44ae7a787795a6ae69f527b6",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the chat header, inspector and answer labels against the composer and responsive UI guides. The current Station provider supplies the model name. The existing rule to show the provider’s readable name still holds. Historical fallback, chat placement, navigation, integration boundaries, configuration and session authority are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed unavailable model rows and the dock’s session and layout bindings. A missing row now uses its own readable identifier. Availability, layout and connection selection stay unchanged.","inputs":["src-ui/src/components/chat-dock/useChatDockViewModel.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced Home and New chat through the start selection and model picker. Resolving the alias name and displayed effort within the selected connection follows the existing model naming rule. The requested identifier, defaults and run options stay unchanged.","inputs":["src-ui/src/utils/modelCapabilities.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the start regression against the getting started guide. Home and the dock share the same selection, and Start keeps the chosen alias. Setup, saved choices and send behavior are unchanged.","inputs":["src-ui/src/__tests__/useNewChatSelectionModel.revalidation.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The mounted Home, dock and reload assertions now expect the exact name GPT-5.4 supplied by the Agent. Reviewed the composer and getting started guides. Agent recall, destination and queued start behavior are unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The mounted Home, dock and reload assertions now expect the exact name GPT-5.4 supplied by the Agent. Reviewed the composer and getting started guides. Agent recall, destination and queued start behavior are unchanged.","inputs":["src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

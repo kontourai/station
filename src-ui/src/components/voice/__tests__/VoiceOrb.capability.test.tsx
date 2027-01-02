@@ -178,8 +178,10 @@ test('a device that can neither dictate nor call gives one reason, not two dead 
   expect(screen.queryByRole('button', { name: 'Voice' })).toBeNull();
   const mic = screen.getByRole('button', { name: 'Microphone unavailable' });
   expect(mic.getAttribute('aria-disabled')).toBe('true');
-  expect(mic.getAttribute('aria-haspopup')).toBeNull();
+  expect(mic.getAttribute('aria-haspopup')).toBe('dialog');
+  expect(mic.getAttribute('aria-expanded')).toBe('false');
   fireEvent.click(mic);
+  expect(mic.getAttribute('aria-expanded')).toBe('true');
   expect(screen.queryByRole('menu')).toBeNull();
   expect(
     screen.getByRole('dialog', { name: 'Microphone unavailable' }),

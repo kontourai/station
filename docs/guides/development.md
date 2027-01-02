@@ -1168,21 +1168,25 @@ gh api repos/kontourai/station/rules/branches/main
   (`gh pr create --draft`) and run
   `gh pr ready <n> --repo kontourai/station` when you intend to land it.
   With `STATION_PR_HEAVY_CHECKS=when-armed`, ready same-repository PRs
-  wait for arming or explicit opt-in before spending platform runners.
-  GitHub accepts skipped checks, so the source policy holds the head
-  until Windows succeeds and iOS succeeds or explicitly finds no native
-  inputs. In every-push mode, let the ready checks appear before arming.
-  The merge queue runs the Windows floor, and the iOS build when native inputs
-  changed, for every candidate either way; the Gallery capture runs on ready
-  PRs only. Pre-landing iOS builds
-  cover native inputs only; a change confined to the rest of `src-ui/` or
-  the bundled packages gets its iOS build from the main push, and a red one
-  opens a `Main pipeline red: PR: iOS build` tracker.
+  wait for arming or `full-checks` before spending CI or platform runners.
+  GitHub accepts skipped checks, so the source policy holds the head until
+  the slim Linux inner loop passes and both Windows and iOS either succeed
+  or explicitly confirm no Windows-specific / native inputs changed. In
+  every-push mode, let the ready checks appear before arming.
+  The merge queue and coalesced `main` pushes run the Windows floor, and the
+  iOS build when native inputs changed; the Gallery capture runs on armed or
+  `full-checks` ready PRs only. Pre-landing Windows and iOS builds cover
+  Windows-specific and native inputs only (unless `full-checks` is set);
+  ordinary changes get their post-merge Windows and iOS verification on the
+  coalesced `main` push, and a red one opens a `Main pipeline red` tracker.
 - **`Landing proof` is the evidence for landing without the merge queue.**
   The trusted publisher sets this status next to `Source verification policy`.
-  It turns green only when one run on the exact head ran every landing check
-  and Windows and iOS proved the same head. GitHub counts a skipped required
-  check as passed, so the ruleset must require this name before the queue goes.
+  It turns green only when one run on the exact head ran the slim PR inner
+  loop (and any outer-loop checks that were triggered, such as under
+  `full-checks`), and Windows and iOS either passed or confirmed no
+  platform-specific inputs changed on that head. GitHub counts a skipped
+  required check as passed, so the ruleset must require this name before the
+  queue goes.
   See [landing without the merge queue](testing.md#landing-without-the-merge-queue).
 - **A fork's change lands through a reviewed maintainer branch.** A fork's own
   run cannot produce the landing proof. After reviewing the exact fork commit,
@@ -1243,14 +1247,15 @@ gh api repos/kontourai/station/rules/branches/main
   PR: a green PR that nobody armed sits forever, which is the usual reason a
   ready PR has not landed.
 - **With `STATION_PR_HEAVY_CHECKS=when-armed`, arming starts the heavy
-  checks.** An unarmed push then runs only the cheap part of `PR: CI`, and
+  checks.** An unarmed push without `full-checks` is zero-compute (only
+  lightweight PR admission, PR title policy, and Secret Scan run), and
   `Source verification policy` stays pending with "heavy checks run once
   armed" until the run that arming starts (`PR armed`) passes on that head;
-  a push to an armed PR runs everything. Arm at your final push as before. For
-  a full run before arming, add the `full-checks` label and push or use
-  **Re-run all jobs** on CI and the platform workflows. Retrying only
-  failed jobs repeats the earlier CI admission decision.
-  Unset or `every-push` (the default), every push runs everything. See
+  a push to an armed PR runs the slim PR inner loop. Arm at your final push
+  as before. For a full outer-loop run before arming, add the `full-checks`
+  label and push or use **Re-run all jobs** on CI and the platform workflows.
+  Retrying only failed jobs repeats the earlier CI admission decision.
+  Unset or `every-push` (the default), every push runs the PR inner loop. See
   [heavy checks when armed](testing.md#heavy-checks-when-armed).
 - **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
   the strategy, and `gh pr merge --squash` is refused with `The merge strategy
@@ -1417,10 +1422,14 @@ tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
-Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
-`fast-checks-shard` jobs run the affected tests, and the `fast-checks-statics`
-matrix runs the fixed invariants and performance smoke alongside browser journeys. [Browser smoke](../testing/browser-smoke.md)
-enforces the entry CSS budget on runtime PRs and viable queue candidates.
+Hosted CI splits that work: `fast-checks-plan` selects once, zero to six
+planned `fast-checks-shard` jobs (up to sixteen on `full-checks`, `merge_group`,
+`push`, and `workflow_dispatch`) run the affected tests with Chromium installed
+only on slices that use Playwright, and `fast-checks-statics` runs the fixed
+invariants and workspace smoke without Chromium. Separate `fast-checks-journeys`
+runs [browser smoke](../testing/browser-smoke.md) and enforces the entry CSS
+budget on `merge_group`, `push: main`, `workflow_dispatch`, and `full-checks` PR
+runs.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1436,7 +1445,8 @@ locally merely because `main` moved.
 
 ### Cold Home first paint
 
-For a same-repository UI build change, check the **UI entry bundle delta
+For a same-repository UI build change carrying `full-checks` (or in the merge
+queue and on coalesced `push: main`), check the **UI entry bundle delta
 (report only)** summary in `PR: CI`. It also runs the cold Home probe on
 two builds, the PR's head and its merge base with `main`. Both are fixed
 commits, so the answer stays true while `main` moves. Growth that only the

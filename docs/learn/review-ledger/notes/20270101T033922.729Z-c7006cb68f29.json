@@ -1,0 +1,7 @@
+{
+  "revision": "b894647062925f22a80b155b8b8c3258c103f6ad",
+
+  "notes": [
+    {"path":"docs/guides/qualifying-station-defaults.md","note":"Matched the two saved Station names and the device-local credential boundary to the glossary and --station selector. The transfer commands are unchanged.","inputs":["docs/guides/qualifying-station-defaults.md"]}
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "revision": "74bd41f5ae23f97d6b16187084ba69a831bfb52c",
+
+  "notes": [
+    {"path":"docs/guides/nightly.md","note":"Compared the shared allocation step with the Apple silicon runner matrix and the documented single replacement rule. Both checks now use the selected label. The Intel pin, dry run, signing gate, archive contents, manifest versions, installer and Homebrew behavior are unchanged. Synthetic runner evidence does not prove hosted recovery or publication.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"packaging/manifest/README.md","note":"Compared the shared allocation step with the Apple silicon runner matrix and the documented single replacement rule. Both checks now use the selected label. The Intel pin, dry run, signing gate, archive contents, manifest versions, installer and Homebrew behavior are unchanged. Synthetic runner evidence does not prove hosted recovery or publication.","inputs":[".github/workflows/portable-nightly-publish.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked the release guide against the health observer and the complete delivery-validation workflow. Recovery still requires every family, including all five ordinary portable targets. The two Nightly-only Darwin replacements can be skipped during validation and cannot stand in for a build. The source, cadence and publication requirements are unchanged.","inputs":["scripts/qualification-health.mjs"]}
+  ]
+}

@@ -820,13 +820,61 @@ describe('qualification health through the GitHub API', () => {
     expect(result.healthy).toBe(true);
   });
 
-  it.each(['push only', 'skipped', 'partial', 'complete'])(
+  it.each([
+    'push only',
+    'skipped',
+    'partial',
+    'missing archive',
+    'skipped archive',
+    'unknown skip',
+    'failed replacement',
+    'complete',
+    'complete with dormant replacements',
+  ])(
     'tracks a delivery-validation failure through %s recovery evidence',
     async (recovery) => {
-      const checked = ['install', 'portable', 'native', 'desktop', 'ecosystem']
+      const checked = ['install', 'native', 'desktop', 'ecosystem']
         .filter((family) => recovery !== 'partial' || family !== 'install')
         .map((family) =>
           gate({ name: `delivery-validation / ${family} / check` }),
+        );
+      const prefix = 'delivery-validation / portable / ';
+      for (const target of [
+        'linux-x64',
+        'linux-arm64',
+        'win32-x64',
+        'darwin-arm64',
+        'darwin-x64',
+      ]) {
+        if (target === 'darwin-arm64' && recovery === 'missing archive')
+          continue;
+        checked.push(
+          gate({
+            name: `${prefix}Build and smoke ${target}`,
+            conclusion:
+              target === 'darwin-arm64' && recovery === 'skipped archive'
+                ? 'skipped'
+                : 'success',
+          }),
+        );
+      }
+      if (recovery !== 'complete') {
+        for (const target of ['darwin-arm64', 'darwin-x64']) {
+          checked.push(
+            gate({
+              name: `${prefix}Replace and smoke ${target}`,
+              conclusion:
+                recovery === 'failed replacement' ? 'failure' : 'skipped',
+            }),
+          );
+        }
+      }
+      if (recovery === 'unknown skip')
+        checked.push(
+          gate({
+            name: `${prefix}Replace and smoke other`,
+            conclusion: 'skipped',
+          }),
         );
       const followUp =
         recovery === 'push only' || recovery === 'skipped'
@@ -865,8 +913,11 @@ describe('qualification health through the GitHub API', () => {
           ],
         },
       });
-      expect(result.healthy).toBe(recovery === 'complete');
-      if (recovery === 'complete') {
+      const complete =
+        recovery === 'complete' ||
+        recovery === 'complete with dormant replacements';
+      expect(result.healthy).toBe(complete);
+      if (complete) {
         expect(writes[0].body).toMatchObject({ state: 'closed' });
       } else {
         expect(result.summary).toContain(

@@ -1,0 +1,151 @@
+{
+  "revision": "ef68cdf75550d1223f57f18b488c1a088d0cc1f9",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked global inventory and point reads against the route. Runtime cursors and optional workspace decoration are opt-in. Personal file pagination can exclude runtime shadows. Authorization still precedes access.","inputs":["docs/reference/api.md","src-server/routes/chat/conversations.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/conversation-mcp.test.ts","packages/cli/src/commands/conversation-mcp.ts","packages/cli/src/commands/chat-controls.ts","packages/cli/src/commands/chat-discovery-catalog.ts","packages/cli/src/commands/chat-discovery-inventory.ts","packages/cli/src/commands/chat-discovery.ts","packages/cli/src/commands/chat-inspection-activity.ts","packages/cli/src/commands/chat-inspection-lineage.ts","packages/cli/src/commands/chat-inspection-summary.ts","packages/cli/src/commands/chat-inspection-views.ts","packages/cli/src/commands/chat-inspection.ts","packages/cli/src/commands/chat-mcp-tools.ts","packages/cli/src/commands/chat-orchestration-transfer.ts","packages/cli/src/commands/chat-orchestration.ts","packages/cli/src/commands/chat-settings.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change.","inputs":["docs/reference/contracts.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the React-free inventory, resolution and rename calls, including the shared open parser, device options, null lookup and legacy mixed history behavior.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/conversations.ts","packages/sdk/src/conversation-open.ts","packages/sdk/src/query-domains/chatRuntimeConversations.ts","src-server/services/orchestration/orchestration-service.ts","packages/sdk/src/client/conversation-open-parser.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked the paired client setup and the new list, read and lineage examples against the CLI server. Device pairing, keyring setup and revocation continue to use the existing profile.","inputs":["packages/cli/README.md","docs/reference/cli.md","packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked global inventory and point reads against the route. Runtime cursors and optional workspace decoration are opt-in. Personal file pagination can exclude runtime shadows. Authorization still precedes access. References to the guide and existing commands still apply.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked global inventory and point reads against the route. Runtime cursors and optional workspace decoration are opt-in. Personal file pagination can exclude runtime shadows. Authorization still precedes access. References to the guide and existing commands still apply.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked global inventory and point reads against the route. Runtime cursors and optional workspace decoration are opt-in. Personal file pagination can exclude runtime shadows. Authorization still precedes access. References to the guide and existing commands still apply.","inputs":["docs/reference/api.md"]},
+
+    {"path":"README.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change. References to the guide and existing commands still apply.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change. References to the guide and existing commands still apply.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change. References to the guide and existing commands still apply.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the React-free inventory, resolution and rename calls, including the shared open parser, device options, null lookup and legacy mixed history behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the React-free inventory, resolution and rename calls, including the shared open parser, device options, null lookup and legacy mixed history behavior. References to the guide and existing commands still apply.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["packages/cli/src/__tests__/conversation-mcp.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Traced paired stdio discovery, chat views, controls and delegation to CLI registrations and SDK requests. Checked preview and device withdrawal, message keys, bounded coverage and source IDs. Simulated provider effects do not establish installed provider behavior.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked optional runtime inventory flags against the selected execution and retention read. No ownership, delegation authorization or termination rules change.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the React-free inventory, resolution and rename calls, including the shared open parser, device options, null lookup and legacy mixed history behavior.","inputs":["packages/sdk/src/client/conversations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the React-free inventory, resolution and rename calls, including the shared open parser, device options, null lookup and legacy mixed history behavior.","inputs":["packages/sdk/src/conversation-open.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the React-free inventory, resolution and rename calls, including the shared open parser, device options, null lookup and legacy mixed history behavior.","inputs":["packages/sdk/src/query-domains/chatRuntimeConversations.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked global inventory and point reads against the route. Runtime cursors and optional workspace decoration are opt-in. Personal file pagination can exclude runtime shadows. Authorization still precedes access.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked global inventory and point reads against the route. Runtime cursors and optional workspace decoration are opt-in. Personal file pagination can exclude runtime shadows. Authorization still precedes access.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-history-query.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-history-read-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/conversation-lineage.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the optional includeExecutionFlags input down the history read path. Only runtime inventory opts in to the retention and delegation fields. The ordinary summary, lifecycle, answerability, provider dispatch, and recorded request inspection surfaces are unchanged.","inputs":["src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

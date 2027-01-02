@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { AgentEditorForm } from '../views/AgentEditorForm';
+import { formFromAgent } from '../views/agent-editor/agentsViewUtils';
 import type { AgentFormData } from '../views/agent-editor/types';
 
 let agentConnections: any[] = [];
@@ -527,27 +528,27 @@ describe('AgentEditorForm', () => {
         status: 'ready',
       },
     ];
-    const form = createForm({
-      execution: {
-        agentConnectionId: 'claude',
-        modelConnectionId: '',
-        runtimeOptions: {},
-      },
-    });
-
-    render(
+    const agent = {
+      slug: 'writer',
+      name: 'Writer',
+      execution: { agentConnectionId: 'claude' },
+    };
+    const view = (form: AgentFormData) => (
       <NavigationProvider>
         <AgentEditorForm
           {...baseProps({ form, agentConnections, tab: 'skills' })}
         />
-      </NavigationProvider>,
+      </NavigationProvider>
     );
-
+    const { rerender } = render(view(formFromAgent(agent)));
     expect(screen.getByRole('button', { name: 'Add skill' })).toBeTruthy();
-    expect(screen.queryByRole('status')).toBeNull();
     expect(
-      screen.getByText('This engine connection supplies 2 default skills.'),
+      screen.getByText(/Inherits from the engine connection · a, b/),
     ).toBeTruthy();
+    expect(screen.queryByText('No skills attached')).toBeNull();
+    rerender(view(formFromAgent({ ...agent, skills: [] })));
+    expect(screen.queryByText(/Inherits from/)).toBeNull();
+    expect(screen.getByText('No skills attached')).toBeTruthy();
   });
 
   // DESIGN.md §3.2 Y2 — nothing on a CLI agent's page may contradict the

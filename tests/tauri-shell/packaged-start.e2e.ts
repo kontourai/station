@@ -115,29 +115,38 @@ function isAt(driver: DirectWebDriver, path: string) {
   return driver.execute((wanted) => location.pathname === wanted, path);
 }
 
-/** A real press on an entry of the navigation. */
-async function press(driver: DirectWebDriver, name: string) {
+async function press(
+  driver: DirectWebDriver,
+  name: string,
+  selector = 'nav a, nav button',
+) {
   let entry: string | undefined;
   await driver.waitUntil(
     async () => {
-      const marked = await driver.execute((wanted) => {
-        for (const old of document.querySelectorAll('[data-packaged-start]'))
-          old.removeAttribute('data-packaged-start');
-        const found = Array.from(
-          document.querySelectorAll<HTMLElement>('nav a, nav button'),
-        ).find(
-          (element) =>
-            element.getBoundingClientRect().width > 0 &&
-            (element.getAttribute('aria-label') === wanted ||
-              element.innerText.trim() === wanted),
-        );
-        found?.setAttribute('data-packaged-start', '');
-        return Boolean(found);
-      }, name);
+      const marked = await driver.execute(
+        (wanted, scope) => {
+          for (const old of document.querySelectorAll('[data-packaged-start]'))
+            old.removeAttribute('data-packaged-start');
+          const found = Array.from(
+            document.querySelectorAll<HTMLElement>(scope),
+          ).find(
+            (element) =>
+              element.getBoundingClientRect().width > 0 &&
+              (element.getAttribute('aria-label') === wanted ||
+                // A Project's visible initials also contribute to innerText.
+                element.title === `Open ${wanted}` ||
+                element.innerText.trim() === wanted),
+          );
+          found?.setAttribute('data-packaged-start', '');
+          return Boolean(found);
+        },
+        name,
+        selector,
+      );
       if (marked) entry = await driver.findElement('[data-packaged-start]');
       return Boolean(entry);
     },
-    { timeout: 30_000, timeoutMsg: `The navigation has no "${name}".` },
+    { timeout: 30_000, timeoutMsg: `The page has no "${name}".` },
   );
   await driver.clickElement(entry!);
 }
@@ -186,14 +195,39 @@ async function openLatePages(driver: DirectWebDriver, version: string) {
     const name = 'press' in page ? page.press : 'Files';
     const began = Date.now();
     if ('press' in page) await press(driver, page.press);
-    else await driver.navigateApp(page.open);
-    await waitFor(
-      driver,
-      name,
-      async (words) =>
+    else {
+      await driver.navigateApp(page.open);
+      await driver.waitUntil(() => isAt(driver, page.open), {
+        timeout: 30_000,
+        timeoutMsg: 'The WebView did not navigate to Files.',
+      });
+      await reportVisible(driver);
+      await press(
+        driver,
+        'Browse files',
+        'main section[aria-label="Files"] button',
+      );
+    }
+    await waitFor(driver, name, async (words) => {
+      // The file tree opens beside the page, outside its main landmark.
+      if ('open' in page) {
+        return driver.execute(
+          (file) =>
+            Array.from(
+              document.querySelectorAll('button.file-tree-row [title]'),
+            ).some(
+              (node) =>
+                node.getBoundingClientRect().width > 0 &&
+                node.textContent === file,
+            ),
+          page.shows,
+        );
+      }
+      return (
         words.includes(page.shows) &&
-        (!('at' in page) || (await isAt(driver, page.at))),
-    );
+        (!('at' in page) || (await isAt(driver, page.at)))
+      );
+    });
     result.pages.push({ version, page: name, afterMs: Date.now() - began });
     await photograph(
       driver,
@@ -223,6 +257,10 @@ function serverProcesses(port: number) {
  */
 async function openWhileCut(fixture: TauriShellFixture) {
   const { driver } = fixture;
+  assert.ok(
+    await driver.ownsSidecar(fixture.serverPort),
+    'the fixture does not own the server to pause',
+  );
   const pids = serverProcesses(fixture.serverPort);
   const seen = new Set<string>();
   let blank = 0;

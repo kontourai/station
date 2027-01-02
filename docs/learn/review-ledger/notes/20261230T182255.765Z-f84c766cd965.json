@@ -1,0 +1,7 @@
+{
+  "revision": "19cd73b93414001cb08e3be575f1d2111ef5a619",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the history worker and synchronous page reader against the ranking query and 287 passing history and EventStore tests. The recency prefix expands all owner- and tenant-scoped siblings before grouping by environment and conversation. The full fallback, cursor and agent filters, and live permission checks preserve the documented behavior.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/__tests__/conversation-history-read-service.test.ts","src-server/services/orchestration/conversation-history-query.ts"]}
+  ]
+}

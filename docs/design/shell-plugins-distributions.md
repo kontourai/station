@@ -37,7 +37,7 @@ third and always writes it with its qualifier.
 | Term | Meaning | State |
 | --- | --- | --- |
 | Release distribution | How Station binaries and hosts reach users: trains, channels as signed pointers, the installer ([ADR 0020](../adr/0020-distribution-two-trains-channels-as-pointers.md)) | accepted, being implemented |
-| **Distribution profile** | Layout-catalog policy in app configuration: which catalog entries are visible, preinstalled and enabled ([guide](../guides/distribution-profiles.md), [`DistributionProfile`](../../packages/contracts/src/distribution.ts)) | exists |
+| **Distribution profile** | App configuration for layout catalog visibility, installation defaults and an optional Work map review order ([guide](../guides/distribution-profiles.md), [`DistributionProfile`](../../packages/contracts/src/distribution.ts)) | exists |
 | **Distribution manifest** | A plugin package that names plugins with pinned versions and keys, and sets defaults, setup, branding and policy for a Station (this record) | designed, not built |
 
 A distribution manifest is a superset of a distribution profile. The
@@ -102,7 +102,8 @@ given; the engineering reading that follows them says where it adds rules.
    - Project policy decides whether members may attach personal layouts. The
      default is the project's own panes only; outside plugins need the project
      admin to allow them.
-   - Promotion is the sharing path, as it already is for Boards.
+   - Promotion moves the original into a Project and changes its audience.
+     Sharing a reusable definition is separate (#7161).
    - Add clone: project layout to personal copy.
 7. **Layout contract fields** that any layout may declare:
    - `primary: 'chat' | none`. The layout claims the centre for chat, the
@@ -637,8 +638,7 @@ behavior.
     when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
-  - The palette has no "New Board" entry; the Apps library's New Board button
-    asks for a name first.
+  - The palette and Apps library have no New Board entry. See [the cutover](../decisions/personal-boards.md).
   - Rename, delete and promote exist
     ([personal-layouts.ts](../../src-server/routes/me/personal-layouts.ts),
     [service](../../src-server/services/layouts/personal-layout-service.ts)).
@@ -1787,25 +1787,16 @@ record must round-trip.
 
 ### c. Board UX
 
-- The Boards section header and `+` are always visible, including with zero
-  Boards.
-- Add or arrange panes on a Board, from the D2-visible set, via the existing
-  `PUT /api/me/layouts/:slug`.
-- Reorder Boards.
-- "Save as my layout" (from slice b).
-- Instance-shared Boards: route and UI for their authors (OPEN-8), listed
-  after personal Boards and marked shared.
+[Retiring Personal Boards](../decisions/personal-boards.md) supersedes the
+always-visible Boards header, first-Board button and dedicated editor tests.
+Keep #2997 with the shell owner. From an empty library, save a private view,
+arrange permitted panes and reopen in order on a second device. Verify a
+Project clone leaves the shared source intact and another member cannot
+list or fetch the private copy. Recheck Project policy on save and read.
 
-Acceptance:
-
-- A new user with zero Boards sees the `+`.
-- Adding a pane persists across reload and a second device.
-- Reorder persists.
-- A principal without authorship cannot create or edit an instance Board
-  (403). A member sees it as read-only.
-
-Proof: a real-browser spec for the first-Board path and add-pane, and route
-tests for instance-Board authority. Hiding the `+` again must fail the first.
+Instance-wide publishing still needs a separate authorship decision (OPEN-8)
+and read-only member proof. Sharing a reusable definition grants no such
+rights. Slice i2 concerns the Console Board pane and retains its own migration.
 
 ### d1. Trust records, signer and digest pinning, migration [security]
 

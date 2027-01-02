@@ -117,8 +117,38 @@ test('named event reads seek their methods and keep history order', () => {
       store.listEventsByMethods(THREAD, methods).map((event) => event.method),
     ).toEqual(order);
   }, /SELECT id, provider, thread_id[\s\S]*method IN/);
-  for (const plans of [payloadPlans, eventPlans]) {
+  const usagePlans = eventReadPlans(() => {
+    // Both boundary events are also usage facts. Count each just once.
+    expect(
+      store.listUsageEventPayloads(THREAD).map((event) => event.method),
+    ).toEqual(order);
+  }, /FROM orchestration_events\b/);
+  for (const plans of [payloadPlans, eventPlans, usagePlans]) {
     expect(plans).toHaveLength(1);
     expect(plans[0]).toContain('(thread_id=? AND method=?');
   }
+});
+
+test('usage keeps a non-Station provider and the latest event outside the named methods', () => {
+  const threadId = 'relay';
+  for (const [eventId, provider] of [
+    ['leading', 'station-agent'],
+    ['engine', 'codex'],
+    ['middle', 'station-agent'],
+    ['latest', 'station-agent'],
+  ] as const) {
+    store.appendEvent({
+      threadId,
+      eventId,
+      provider,
+      createdAt: AT,
+      turnId: 'relay-turn',
+      itemId: 'answer',
+      method: 'content.text-delta',
+      delta: eventId,
+    });
+  }
+  expect(
+    store.listUsageEventPayloads(threadId).map((event) => event.eventId),
+  ).toEqual(['engine', 'latest']);
 });

@@ -151,7 +151,7 @@ describe('engine seeds read content stored out of line', () => {
     );
   });
 
-  test('a spilled reply over the seed budget is disclosed as omitted, not shortened to its preview', async () => {
+  test('a spilled reply over budget keeps both ends and discloses the cut', async () => {
     appendTurn(reply(200_000));
     const { lineage } = compose();
     const resolved = await lineage.resolveConversationContinuation(
@@ -159,6 +159,11 @@ describe('engine seeds read content stored out of line', () => {
       INTERNAL_SESSION_READ_SCOPE,
       { provider: 'codex' },
     );
+    expect(resolved.transcriptSeed).toContain('[reply:start]');
+    expect(resolved.transcriptSeed).toMatch(
+      /\[… \d+ characters omitted from the middle of this message …\]/,
+    );
+    expect(resolved.transcriptSeed).toContain('[reply:tail-beyond-preview]');
     expect(resolved.transcriptSeed).toContain(TRANSCRIPT_SEED_OMITTED_NOTICE);
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { memo, useEffect, useId, useRef, useState } from 'react';
 import { scaledPx } from '../../lib/font-preferences';
 import { countWords } from '../../utils/text-display';
 import { ArrowDownGlyph, ArrowRightGlyph, BrainGlyph } from '../icons/Glyph';
@@ -71,7 +71,7 @@ export function __resetReasoningDisclosureIntents(): void {
   EXPLICIT_INTENTS.clear();
 }
 
-export function ReasoningSection({
+export const ReasoningSection = memo(function ReasoningSection({
   content,
   fontSize,
   show,
@@ -167,7 +167,7 @@ export function ReasoningSection({
       )}
     </div>
   );
-}
+});
 
 /**
  * What the agent is thinking now, as one indented line (two at most) under a

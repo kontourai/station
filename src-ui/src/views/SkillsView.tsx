@@ -171,6 +171,42 @@ function skillMutationRefusal(error: unknown): SkillWriteRefusal | undefined {
   };
 }
 
+// Use the list chip's origin. Writability alone conflates machine and
+// workspace Skills (#1582).
+function SkillSourceDetails({ skill }: { skill: Skill }) {
+  const app = skill.origin === 'plugin' ? skill.installedPluginName : undefined;
+  return (
+    <>
+      <div className="skill-detail__meta">
+        <span>{skillSourceLabel(skill.origin)}</span>
+        {app && (
+          <>
+            <span>
+              <bdi>{app}</bdi>
+            </span>
+            {skill.version && (
+              <span>
+                Version <bdi>{skill.version}</bdi>
+              </span>
+            )}
+            {skill.pluginAuthor && (
+              <span>
+                Listed author <bdi>{skill.pluginAuthor}</bdi>
+              </span>
+            )}
+          </>
+        )}
+      </div>
+      {app && (
+        <p className="skill-detail__source-note">
+          Installed with this app. Removing the app removes its skills for all
+          agents.
+        </p>
+      )}
+    </>
+  );
+}
+
 const FILTERS: readonly { value: SkillFilter | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },
   { value: 'written', label: 'Written by you' },
@@ -734,13 +770,6 @@ export function SkillsView({
   // that did not state the decision has not granted it.
   const editableLocal =
     isCreating || (selected?.installed && selected.writable === true);
-  // Same derivation as the list chip. It used to read `source === 'local'` and
-  // print "Workspace-authored skill" for anything writable, which called a
-  // machine-scoped skill a workspace one — the conflation #1582 D6 names. The
-  // editability sentence below is a separate fact and keeps its own predicate.
-  const sourceLabel = selected
-    ? skillSourceLabel(selected.origin)
-    : 'Source unrecorded';
   const writeRefusal = mutationRefusal ?? selected?.writeRefusal;
   const statsSummary =
     selected && selectedSkillDetail
@@ -792,7 +821,7 @@ export function SkillsView({
         Use
       </Button>
     ) : null;
-  const attached = selected ? skillUsers(selected.name, agents) : [];
+  const attached = selected ? skillUsers(selected, agents) : [];
   const added = skillAddedAt(selected, selectedSkillDetail?.installedAt);
 
   return (
@@ -994,9 +1023,7 @@ export function SkillsView({
                 <>
                   {!isCreating && selected && (
                     <div className="agent-editor__section">
-                      <div className="skill-detail__meta">
-                        <span>{sourceLabel}</span>
-                      </div>
+                      <SkillSourceDetails skill={selected} />
                       {/* WHAT is wrong comes from the server verbatim; WHAT TO
                         DO is chosen by the reason code, because the remedies
                         genuinely differ — a plugin-served prompt has no registry

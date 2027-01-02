@@ -1,0 +1,19 @@
+{
+  "revision": "d00acdaac2ec06a191c5e0f041531d250d70d540",
+
+  "notes": [
+    {"path":".changeset/README.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":".veritas/README.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Verified against bounded-parallel wave scheduling in scripts/run-ci-fast.mjs: FAST_EARLY_COMMANDS, FAST_STATIC_COMMANDS, 15-minute budget, preconditions, heavy-stage isolation (#5884/#7124), and fail-closed exit/reporting contracts are unchanged; prose remains accurate.","inputs":["scripts/run-ci-fast.mjs"]}
+  ]
+}

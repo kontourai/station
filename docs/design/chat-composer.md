@@ -36,7 +36,7 @@ conversation's own actions are not yet available. The bar sits inset from the
 screen's side edges but not its bottom, so above the keyboard the draft keeps
 its two-line floor. An empty draft shows Mic. Typing or showing a suggested prompt replaces
 it with Send. No empty Send slot remains. Hints stay to one line (**Write a message…**,
-**Start typing…**, **Draft a follow-up…**), so the empty bar keeps one height as
+**Start typing…**, **Draft a follow-up…**, **Type a message…**), so the empty bar keeps one height as
 the hint changes. The field grows as text wraps and scrolls internally once it reaches
 30% of the available height, bounded between 88px and 160px. During a turn,
 typing moves Stop above the draft beside Queue or Steer and makes room for Send.
@@ -1060,13 +1060,6 @@ Settings. Project Overview uses the shared Start composer with the project
 fixed. A branch badge reports local Git status. Portable Project identity and
 per-Station resource bindings are separate from Git content synchronization.
 
-**Build with chat** on a Personal Board offers a removable composer draft in
-a new, explicitly projectless chat. Only one ambient pane on the captured
-Station may claim it; a Project-bound pane cannot reinterpret its scope.
-Choosing an Agent stages the text without sending it. The Agent uses the
-Personal Board proposal tools, and the person previews and applies the result
-in the Board. See [Personal Boards](../user/personal-boards.md).
-
 The Project page’s **New Task** action opens task shaping in the chat dock for
 that Project. **Make this a Task** sends a shaping request in the source
 conversation without consuming its unsent draft or staged files. If a turn
@@ -1275,8 +1268,10 @@ line of the composer, and the transcript keeps room at its end for it, so a
 status appearing, changing or leaving moves nothing and, at the end, covers no
 message. A phone composer's own frame reaches up around a floating status and
 draws back when it leaves, so an idle chat has nothing above its draft. The
-reply placeholder keeps to one line and never sets the draft's height; a phone
-shows **Write a message…** without the `@` and `/` hints. Anything that takes
+reply placeholder keeps to one line and never sets the draft's height. An idle
+phone composer shows **Write a message…** without the `@` and `/` hints.
+During a turn, the follow-up composer shows **Type a message…** when it can
+accept another message. Anything that takes
 room between the transcript and the composer (a
 notice card such as "Couldn't check this chat", the pending list, a banner),
 a shorter transcript, a next-turn or composer notice, scheduled notes or
@@ -2801,6 +2796,10 @@ bottom panels hold tools for the open chat's Project
 ([placement](placement.md#every-page-has-its-panels)). The sidebar has a
 **Chats** row and lists no chats; a Project's **⋯** menu starts a chat in it.
 On phones, pick a chat from the list and use Back to return to it.
+When the open chat has an attached Flow run, its header shows **Flow-gated**,
+**Flow ungated** or **Gate unknown**. A docked panel keeps that status beside
+its controls even when the tab already shows the chat title. Going back to
+the chat list hides the status.
 When you scroll back in the transcript, a draft that is out of focus takes
 one line. Focus the draft to expand it and resume editing at your selection.
 The editor and Send stay above the software keyboard as the visible viewport

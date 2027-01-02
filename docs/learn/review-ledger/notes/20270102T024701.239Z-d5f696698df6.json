@@ -1,0 +1,15 @@
+{
+  "revision": "b516867667fd3ab6d7294bc5592df26f762eff63",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked MessageBubble and ConnectedAnswerBasisAffordance. The same eligible turns get Basis on desktop and in the phone sheet. The chip and load retry still name the answer by its opening words or settle time. The mounted chip tests cover the 48-unit boundary and opening the selected turn.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"Traced compactTurnText through replay landmarks and the live rail. Both use the same whitespace scan now shared with Basis in text-display.ts. Their cut points and Turn N fallback are unchanged. ConversationTimeline and transcriptTurnLandmarks passed locally.","inputs":["docs/design/session-tape-replay.md","src-ui/src/hooks/orchestration/replay/timeline.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked MessageBubble’s device settings read and the customizable ReplySignature. The shorter scan supplies only the Basis accessible name. It leaves answer display preferences, their storage and the Developer tools trace link unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the answer menu and ReplySignature in MessageBubble. The same Chat workspace setting enables customization, and ReplySignature still reads the selected fields and formats its own settle time independently of the Basis label.","inputs":["docs/user/settings.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced MessageBubble’s rewind action and changed-files disclosure. The Basis label is computed inside its own eligibility check. Neither restore menu availability nor the checkpoint and turn identifiers used for file comparisons depend on that label.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

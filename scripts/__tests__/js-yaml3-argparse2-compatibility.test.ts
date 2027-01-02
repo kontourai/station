@@ -31,11 +31,11 @@ describe('installed legacy YAML consumer compatibility', () => {
     'retains %s stdout and exit without deprecated aliases',
     (flag) => {
       expect(JSON.parse(readFileSync(yamlManifest, 'utf8')).version).toBe(
-        '3.15.2',
+        '3.15.3',
       );
       const result = run([flag]);
       expect(result.status).toBe(0);
-      expect(result.stdout).toBe('3.15.2\n');
+      expect(result.stdout).toBe('3.15.3\n');
       expect(result.stderr).toBe('');
     },
   );

@@ -303,12 +303,22 @@ describe('classifyToolCallRun', () => {
       ['/usr/bin/zsh -l -c \'echo "a b"\'', 'Ran echo "a b"'],
       ["sh -c 'echo it'\\''s'", "Ran echo it's"],
       [heredoc, 'Ran python3 script (8 lines)'],
+      ['python3 <<-PY\n\u200B\n測定\n\tPY  ', 'Ran python3 script (1 line)'],
+      ['python3 <<PY\nprint(1)\n PY', 'Ran python3 <<PY (+2 lines)'],
       // Not exactly a wrapper and one script: shown as written.
       ["bash -c 'echo a' extra", "Ran bash -c 'echo a' extra"],
       ['bash script.sh', 'Ran bash script.sh'],
       ["bash -lc 'unterminated", "Ran bash -lc 'unterminated"],
     ])('a settled %s', (command, expected) => {
       expect(label({ command })).toBe(expected);
+    });
+
+    test('a pending wrapper keeps its first line and counts only visible lines', () => {
+      const command =
+        "bash -lc 'CI=1 echo\u0007ok\r\n \u202E\u200B\t\u2029測定\u2028end'";
+      expect(label({ command }, 'awaiting-approval', true)).toBe(
+        "Run bash -lc 'CI=1 echo ok (+2 lines)",
+      );
     });
 
     test('an argv wrapper is unwrapped too', () => {

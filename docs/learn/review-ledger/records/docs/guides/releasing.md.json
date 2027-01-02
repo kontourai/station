@@ -14,8 +14,6 @@
 
     ".github/workflows/full-regression.yml",
 
-    ".github/workflows/merge-queue-regression.yml",
-
     ".github/workflows/main-qualification.yml",
 
     ".github/workflows/qualification-repair.yml",

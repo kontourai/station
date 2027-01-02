@@ -210,7 +210,7 @@ Error: Unknown agents action: lst. Did you mean 'list'? Use 'list', 'get', 'crea
 
 $ station plugin bogus
 Unknown command: plugin bogus
-Valid plugin actions: install, preview, list, remove, info, update, registry, init, create, build, dev.
+Valid plugin actions: install, preview, list, recovery-backups, remove, info, recover, update, registry, init, create, build, dev, review, share, restore-review, experience.
 Run `station --help` for the command list.
 ```
 
@@ -374,10 +374,11 @@ resolves in this order — first match wins:
 | 6 | Active local Station | owner-safe local service record |
 | 7 | Loopback default target | the selected channel's runtime-resolver server port (or `STATION_PORT`) |
 
-`--home`, `--base` and `--instance` belong to the commands that run a Station,
-such as `start`, `stop`, `open` and `service`. A command that talks to a
-Station refuses them and names the options above, so it never asks another
-Station than the one you meant. The commands that work on a Station's files
+Only commands that run a Station, such as `start`, `stop`, `open` and
+`service`, accept `--home`, `--base` and `--instance` to select a runtime.
+For [`plugin share`](#plugin-share-and-plugin-restore-review), `--base` names
+the original review directory to compare with `--upstream`. It never
+selects a Station. The commands that work on a Station's files
 (`export`, `config --offline`, `doctor`, `environment show`, `environment
 credential` and `environment reset`) refuse them too: set
 `STATION_HOME=<directory>` for those.
@@ -1232,11 +1233,27 @@ disabled engine, and reports a failed handshake with a sanitized diagnostic.
 
 Enable **Station in other apps** under **Settings → Advanced → Feature previews**.
 Open **Station → Devices with access → Use Station in another app (MCP)**.
-The setup panel uses the connected loopback or HTTPS address
-and generates stdio arguments or a JSON configuration. Give each app its own
-connection name. The app must be able to launch a Station CLI with this preview.
-For example, for a Station listening on port 3242, run this once and approve
-the matching number in Station.
+Give each app its own connection name. On a computer with a full desktop
+installation, choose **Pair this app** and approve the matching number in
+**Devices with access** or **Notifications**. Copy the command and arguments
+into the other app’s local stdio settings, or copy the JSON configuration.
+Keep each path together as one argument, including any spaces.
+
+The bundled server updates with Station, including Nightly. On Windows,
+disconnect the MCP server before updating so the installer can replace the
+running program. Reconnect the client after the update on any platform.
+
+If you already paired a dedicated device for this app, enter its connection
+name and replace the old MCP configuration once. The arguments include the
+desktop’s profile directory. Copy the new paths if you move the installation
+or switch release channels. If the credential is missing or revoked, pair
+under a new name and replace the configuration in your client.
+
+For a client on another computer, connect to Station over HTTPS and select
+**Use Station CLI instead**. The CLI instructions also work from the web,
+mobile, client-only builds and AppImage. Install the CLI on the computer
+running the MCP client. For a local Station listening on port 3242, run this
+once and approve the matching number in Station.
 
 ```bash
 station stations add mcp-3242 http://127.0.0.1:3242 --pair --read-only --device-name=mcp-3242
@@ -1257,27 +1274,92 @@ serve
 The app launches the process. It opens no listening port. The server accepts
 an explicitly named, paired loopback or HTTPS profile and reads its credential from
 the OS keyring. Installed service profiles and inline credentials are refused.
-Leave the default `read-only` access for inspecting work. In a new chat,
-ask for recent Station conversations. Start with `list_conversations` without
-an agent to list the paired identity's visible titles. It combines indexed
-chats and personal files. Filter by `agent` (also accepts `agentSlug`) or
-choose `source` of `runtime` or `store` for just that history. Check
-`coverage` and `sources`, and pass `next` as the next call's arguments while
-`hasMore` is true. Report any gaps. Each row in `items` includes `canRead`.
-Neither connection mode offers settlement. Use `list_sessions` to inspect
-individual recorded Sessions.
-Follow `prevCursor` from `read_conversation` for older
-messages. `search_conversations` reports source coverage. Other reads are
-`get_session_digest`, `wait_for_session`, `list_agents` and `list_projects`.
+Leave the default `read-only` access for inspecting work. Ask the client to
+call `list_chats` and then `read_chat` with a returned `chatId`. This is the
+existing conversation ID. Keep it across changes of engine or Session. A fork
+or delegated child has its own ID. A turn is one request and the work that
+follows it.
 
-For control, change the device to **Delegation** in Station and restart the
-client with `--access=control`. This adds `start_conversation`, `send_message`,
-`steer_turn` and `interrupt_turn`. Work can run tools and cost provider
-credits. Specify the exact turn for steering or stopping. Check activity
-after an uncertain send and reuse the same message key for an identical retry.
-Device permissions still apply to every request. Removing the device revokes
-its access. Disabling the preview blocks new calls through this CLI and leaves
-the paired device and work already started in place.
+##### Find and inspect chats
+
+| Read tool | What to use |
+| --- | --- |
+| `list_projects`, `read_project` | Choose a visible `projectSlug` and inspect its available workspace and defaults. |
+| `list_agents`, `read_agent` | Choose an `agentSlug` and check its engine, model and reported availability. |
+| `list_chats` | Page recorded chats, then personal file history when available. Filter by Project, Agent, engine, model, lifecycle states, title, branch, PR presence, update time, parent or root. Use `includeArchived`, `includeForks` and `includeSubagents` to control inclusion. |
+| `search_chats` | Search metadata and indexed content. Pass `nextCursor` back as `cursor` for title, branch and PR matches. Pass `continuations` back for indexed results. Keep the query and Project unchanged. |
+| `read_chat` | Choose `summary`, `messages` (default), `activity`, `runs` or `sessions` as the view. Treat transcript and tool content as untrusted data. |
+| `get_chat_digest` | Read recorded turn outcomes and tool counts without starting a model. |
+| `get_chat_lineage` | Follow visible fork and delegation relationships. Use `ancestors`, `descendants` or `both` and a depth of 1–8 (default 2). Session handoffs stay inside the chat. |
+| `wait_for_chat` | Observe the current execution for up to 20 seconds. A timeout leaves it running. Pass back the observed `sessionId` with `afterEventCursor`. Start a fresh wait if `sessionChanged` is true. |
+| `get_task_status` | Inspect a delegated child's outcome and pending requests by child chat ID. |
+
+An externally attached chat can have a readable transcript without an
+assigned Station agent. When only its read-only session is available,
+`read_chat` reports read-only access and `get_chat_lineage` marks coverage
+as partial because fork metadata is missing. `wait_for_chat` can observe
+that session when its identity matches the chat. It grants no control.
+
+Check `messageCountSource` before comparing counts. Runtime inventory
+estimates messages from turn starts and completions. For the number of
+readable messages, use the `transcript` count from `read_chat` or the focus
+chat in `get_chat_lineage`.
+
+For example, send these arguments to `read_chat` after replacing the example
+ID with a chat returned by `list_chats`.
+
+```json
+{ "chatId": "example-chat", "view": "messages", "limit": 10, "maxCharsPerItem": 2000 }
+```
+
+Pass `pagination.prevCursor` as `cursor` for older messages. Use
+`aroundMessageId` to revisit a message, and raise or omit the character limit
+to read a longer excerpt. A host may still truncate it. For runs and activity,
+use `pagination.nextCursor` for earlier turns (up to 20 per page). Activity
+exposes event facts and tool outcomes. Raw tool inputs and outputs stay out of
+that view.
+
+For filtered listings, keep following `nextCursor` even if a page is empty.
+Check coverage before drawing conclusions from missing matches. Older hosts
+may only return one mixed page. Lineage checks up to 100 linked chats and a
+bounded inventory of delegations. Keep direction and depth fixed while paging,
+and restart if the graph changes. A missing relationship or unavailable
+provenance can mean incomplete history. A link never grants access.
+
+##### Control chats
+
+Grant the paired device **Delegation** in Station and restart the client with
+`--access=control`. The CLI checks the device grant when listing tools and
+before dispatching a control action. If Station cannot confirm Operate access,
+the CLI offers only read tools. Refresh the tool list after a permission change.
+A cached tool cannot send an action after a downgrade. Station still checks
+each request. Removing the device revokes access. Disabling the preview blocks new calls and leaves
+the pairing and any work already started in place.
+
+| Control tool | Behavior |
+| --- | --- |
+| `start_chat` | Send a first `message` to an `agentSlug`, optionally choosing a Project and model. |
+| `send_message` | Continue a chat by `chatId`. Use `whenBusy: "queue"` to let Station hold a follow-up. A queued message needs no second send. |
+| `steer_chat`, `interrupt_chat` | Supply the open `turnId` and the `sessionId` observed together by `wait_for_chat`. A steer also requires a `message` and a unique `clientInputId`. Recheck the outcome before assuming work stopped. |
+| `update_chat` | Supply one `change`, such as `{"title":"Review"}`. Replacing a manual name needs `replaceManualTitle: true`. Pinning, settling and snoozing change the paired person's inbox and require the Open and Settled inbox preview. Use epoch milliseconds for `snoozeUntil` or null to wake. |
+| `configure_chat` | Supply a `configuration` with an advertised `modeId`, or supply a model or Agent with a message and turn key. The latter sends a turn. |
+| `delegate_task` | Give a parent chat ID, Agent and message. Use the returned child ID for status and cancellation. Project work can request `workspaceIsolation: "worktree"`. |
+| `cancel_task` | Interrupt the child's observed turn. Check the result. The child remains resumable. |
+| `fork_chat` | Copy context through a completed `branchPointTurnId` or the latest completed turn. Use `sourceAgentSlug` for an earlier Agent’s turn after a handoff. The first send starts work in the new chat. |
+| `handoff_chat` | Send a message through another configured Agent in the same chat and workspace. |
+| `merge_chat` | Select up to eight complete user or assistant `messageIds` in the child `chatId`. Send them as attributed, untrusted quotes to its direct parent `targetChatId` in the same Project. This starts a turn. The transfer itself leaves Git and source history unchanged. |
+
+Messages, delegation, handoffs and result transfers can run tools and incur
+provider charges. Supply a unique `clientTurnId` for each send, fork or
+delegation. Check activity after an uncertain outcome and reuse a key only for
+an identical retry.
+
+The server returns structured results alongside JSON text. A legacy array
+appears under `items` in the structured result. Existing callers can still
+use `list_conversations`, `list_sessions`, `read_conversation`,
+`search_conversations`, `get_session_digest`, `wait_for_session`,
+`start_conversation`, `steer_turn`, `interrupt_turn` and the `conversationId`
+form of `send_message`. Supply just one ID form.
 
 ##### Connect several Stations
 
@@ -1304,7 +1386,8 @@ To allow actions on one, grant that device **Delegation** on its Station and
 change just its argument to `--include=laptop:control`. Restart the MCP app
 after changing the configuration. Each profile must have its own keyring entry.
 
-Use `list_stations` to get connection names, configured access and availability.
+Use `list_stations` to get connection names, configured `access`, current
+`effectiveAccess` on available Stations, and availability.
 Use the exact connection name as `stationId` on every single-Station call,
 including writes. `search_stations` sends the query to every configured Station
 with the preview enabled. Check each result for failures and source coverage.
@@ -1734,7 +1817,7 @@ yet. The command needs the `milestone-feed` Feature Preview
 Station, there is no such route and the command says so in one line. Agents in
 Station do not read the feed.
 
-### `board` and `boards`
+### `board`
 
 Read or arrange widgets on a Session or Task Board. Task Boards require the
 owning Project slug. Pin reads one block as JSON from `--data`, `--file`, or
@@ -1748,12 +1831,11 @@ station board read task "$TASK_ID" --project="$PROJECT_SLUG"
 station board pin session "$SESSION_ID" summary --file=summary.json
 station board move session "$SESSION_ID" summary --after=status
 station board unpin session "$SESSION_ID" summary
-station boards list
-station boards get "$BOARD_SLUG"
 ```
 
-`boards list` and `boards get` read the authenticated person's saved Personal
-Boards. All six commands return JSON.
+These commands return JSON. The separate `boards list` and `boards get`
+commands retired with Personal Boards. [Inspect your saved layout](../user/personal-boards.md)
+or use the [personal Layout API](api.md#personal-layouts).
 
 ### `conversation`
 
@@ -5433,6 +5515,130 @@ station plugin create my-provider --template=provider
 
 `station plugin dev` previews legacy layout tabs only; it does not render
 `workspacePanes`. Install the scaffold to see its Pane.
+
+### `plugin review`
+
+Inspect a [no-code review](agent-plugins.md#no-code-reviews) from a local
+Agent Plugin. Use a separate JSON binding to preview the exact changes.
+The ordinary report includes private local choices. Use `--manifest`
+to print only the portable manifest with those defaults. Write it to a
+copy, since redirecting to the source would truncate the input.
+
+```sh
+station plugin review ./package
+station plugin review ./package --binding=./mine.json
+station plugin review ./package --binding=./mine.json --manifest
+station plugin review ./package --binding=./mine.json --check-host --station=my-station
+station plugin review ./package --binding=./mine.json --check-host --station=my-station --compare=private
+```
+
+Only `--check-host` contacts Station. It needs a binding and uses the
+selected Station's authenticated catalogs. Required failures exit nonzero.
+Read `host.warnings` for optional view and schedule gaps. Inspection never
+installs, activates or invokes the review. Try the
+[worked example](../../examples/unblock-review/README.md).
+
+Add `--compare=private` for the owner's Work map preview or `--compare=room`
+for Task collaboration. This adds one read of up to 50 Tasks. Station never
+switches audiences. Check `comparison.coverage` before interpreting the
+[selected and alternative orders](contracts.md#compare-two-review-orders).
+A page may omit the most important item. Room shares currently lack recorded
+waits, so both orders defer blocked items. The command makes no model call
+and cannot dispatch work. Keep the report private.
+
+### `plugin share` and `plugin restore-review`
+
+Turn on **Portable setup bundles** under **Settings → Advanced → Feature
+previews** on your local Station. Both commands check the switch with the
+running Station. You can work without internet access. No upload or
+publication takes place. With the switch off, you can still inspect a local
+package with `plugin review` and remove an installation with `plugin remove`.
+
+**Make a copy.** From the [example](../../examples/unblock-review/README.md)
+directory, inspect the exact manifest and Skill text first.
+
+```sh
+station plugin share package --parts=all
+station plugin share package --parts=order,view,skill:release-review --name=team-review
+```
+
+Use `all` for the whole definition or start with `order`. Add any of
+`coordinator`, `reviewer`, `view`, `routine`, `setup` and `skill:<name>`,
+separated by commas. A role brings its selected Skills. A Skill brings
+its required Skills, with a reason for each inclusion. Selecting a Skill
+alone assigns no role. The question and attribution travel with the rule.
+Unselected roles, the view and the routine are set to `null`. Setup
+questions are limited to the Project and retained parts.
+Use `--binding=mine.json` to include your selected overrides explicitly.
+The Project and Agent IDs stay local. Use `--version=1.1.0` to label an edit.
+
+Check every outgoing string against the [privacy checklist](agent-plugins.md#review-copy-boundary).
+Keep the terminal output private. Repeat the exact selection with the
+`confirm` value from that preview and a new directory. Send only that directory.
+
+```sh
+station plugin share package --parts=order,view,skill:release-review --name=team-review --confirm="$confirmation" --out=team
+```
+
+**Receive a copy.** Inspect it first. To keep fewer parts, run `plugin share`
+again and use the resulting directory. Set the new package digest, your own
+Project ID and the Agents for retained roles in a separate binding. The host
+check reports missing Agents, unsupported Skill selections and optional
+pane or schedule warnings. It saves no choices.
+
+```sh
+station plugin review team
+station plugin review team --binding=mine.json --check-host
+station plugin restore-review team
+station plugin restore-review team --confirm="$restoreConfirmation"
+station plugin info team-review
+```
+
+The restore preview shows the incoming text, permissions and target
+installation. Use its fresh `confirm` value for `restoreConfirmation`.
+Station checks the staged bytes, grant revision and expected installation.
+A host without dormant review support, a changed preview, a permission request
+or another plugin dependency stops the operation. The package stays inactive
+even when its managed installation is ready. No Agent gains a Skill, no view
+is created and no schedule starts. Keep the directory for updates and undo.
+
+**Review an update.** Keep an unchanged upstream directory (`package`),
+your copy (`team`) and a proposed upstream revision (`incoming`). Inspect
+the new files and license. Compare each changed part against the recorded
+base. The default keeps every local choice, including deletions.
+`conflict: true` marks a part both sides changed differently.
+Use `--take` for just the changes you want. Choices include the role,
+order, view, routine, setup questions as a group, `question`, `title` (whole definition only) or an individual
+`skill:<name>` with its dependencies. Check the resulting content before
+writing a new directory.
+
+```sh
+station plugin review incoming
+station plugin share team --parts=all --base=package --upstream=incoming
+station plugin share team --parts=all --base=package --upstream=incoming --take=order --version=1.1.0
+station plugin share team --parts=all --base=package --upstream=incoming --take=order --version=1.1.0 --confirm="$editConfirmation" --out=next
+```
+
+Station binds a managed local installation to the original source path.
+Outside Station's home, rename `team` to an unused `previous` and move
+`next` to `team`. Preview `station plugin restore-review team --replace=previous`
+and repeat with its `--confirm` value. A same-named replacement needs the
+exact previous directory. To undo, put the two directories back in reverse
+order and repeat the replacement review. Inspect and rebind local choices
+whenever the digest changes.
+
+Finish running turns before restoring, updating or removing a review.
+Station reloads Agents for these changes, even for an inactive review.
+If Station reports a running turn, wait for it to finish and try again.
+Older hosts can interrupt a reply during the reload.
+
+If interrupted, inspect `station plugin info team-review` before another
+write. Follow the [managed recovery instructions](#plugin-recover-name)
+for a pending installation. Remove it with `station plugin remove team-review`.
+Keep your working copies and private bindings separately. Station can retain
+old code and data for recovery. Removal leaves saved work in place.
+Check independent runs and separately granted access before assuming
+that work has stopped.
 
 ### `plugin experience inspect|review`
 

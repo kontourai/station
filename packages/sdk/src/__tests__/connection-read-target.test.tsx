@@ -22,6 +22,8 @@ function useReads(readTarget: ConnectionReadTarget) {
     engines: useEngineConnectionsQuery({ readTarget }),
     sessions: useOrchestrationSessionsQuery({ readTarget }),
     inventory: useConversationInventoryQuery({ readTarget }),
+    history: useConversationInventoryQuery({ readTarget, source: 'history' }),
+    recorded: useConversationInventoryQuery({ readTarget, source: 'runtime' }),
     project: useProjectQuery('same', { readTarget }),
   };
 }
@@ -68,7 +70,13 @@ it('concurrent catalog, sessions, inventory and Project readers fetch and cache 
         if (url.includes('/api/conversations'))
           return Response.json({
             success: true,
-            data: { items: [], hasMore: false },
+            data: {
+              items: [
+                { id: url.includes('/peer/a/') ? 'A' : 'B', source: 'runtime' },
+              ],
+              hasMore: false,
+              fileHistoryAvailable: true,
+            },
           });
         if (url.endsWith('/api/projects/same'))
           return Response.json({
@@ -100,7 +108,14 @@ it('concurrent catalog, sessions, inventory and Project readers fetch and cache 
   for (const target of [a, b]) {
     expect(
       seen.filter((url) => url.startsWith(`${target.targetApiBase}/`)),
-    ).toHaveLength(5);
+    ).toHaveLength(7);
+    const { recorded, history } = hook.result.current[target === a ? 'a' : 'b'];
+    for (const query of [recorded, history]) {
+      expect(query.data).toMatchObject([{ id: target === a ? 'A' : 'B' }]);
+      expect(query.partial).toBe(false);
+    }
+    expect(recorded.hasMore).toBe(false);
+    expect(history.hasMore).toBe(true);
     expect(
       client.getQueryData([
         'projects',

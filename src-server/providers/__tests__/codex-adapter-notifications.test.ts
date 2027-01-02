@@ -112,6 +112,55 @@ describe('codex-adapter-notifications', () => {
   });
 
   test.each([
+    {
+      label: 'inline data in a short delta',
+      delta: 'ok data:image/png;base64,QUJD',
+      message: 'ok [inline image data omitted]',
+      reason: 'unsupported',
+      omittedBytesAtLeast: 0,
+    },
+    {
+      label: 'lone surrogates requiring JSON escapes',
+      delta: '\ud800'.repeat(1366),
+      message: '\ud800'.repeat(1365),
+      reason: 'bytes',
+      omittedBytesAtLeast: 3,
+    },
+    {
+      label: 'a leading pair with one byte to spare',
+      delta: `😀${'x'.repeat(8185)}`,
+      message: 'x'.repeat(8185),
+      reason: 'bytes',
+      omittedBytesAtLeast: 4,
+    },
+  ])(
+    'publishes the progress tail and receipt for $label',
+    ({ delta, message, reason, omittedBytesAtLeast }) => {
+      const events: unknown[] = [];
+      handleCodexNotification({
+        record: buildRecord(),
+        notification: {
+          method: 'item/commandExecution/outputDelta',
+          params: { turnId: 'turn-1', itemId: 'tool-1', delta },
+        },
+        nowIso: () => '2026-01-02T00:00:00.000Z',
+        publish: (event) => events.push(event),
+      });
+      expect(events).toMatchObject([
+        {
+          method: 'tool.progress',
+          message,
+          outputReceipt: {
+            reasons: [reason],
+            retainedBytes: Buffer.byteLength(JSON.stringify(message)),
+            omittedBytesAtLeast,
+          },
+        },
+      ]);
+    },
+  );
+
+  test.each([
     [
       'commandExecution',
       {
@@ -124,6 +173,8 @@ describe('codex-adapter-notifications', () => {
       'mcpToolCall',
       {
         result: {
+          // Escaping the summary consumes almost a third of the shared budget.
+          summary: '\u0000'.repeat(1360),
           content: Array.from({ length: 1000 }, () => ({
             type: 'text',
             text: 'large result'.repeat(10000),
@@ -147,7 +198,9 @@ describe('codex-adapter-notifications', () => {
       const store = new EventStore(join(directory, 'events.sqlite'));
       const record = buildRecord({ activeTurnId: 'turn-1' });
       const events: any[] = [];
+      let publishedOutput: unknown;
       const publish = (event: any) => {
+        if (event.method === 'tool.completed') publishedOutput = event.output;
         const projected = store.projectLiveEvent(event);
         store.appendEvent(projected);
         events.push(projected);
@@ -192,6 +245,14 @@ describe('codex-adapter-notifications', () => {
         if (type === 'commandExecution') {
           expect(completion.output.output).toMatch(/command tail$/);
           expect(completion.output.exitCode).toBe(0);
+        } else if (type === 'mcpToolCall') {
+          expect(publishedOutput).toMatchObject({
+            summary: '\u0000'.repeat(1360),
+            content: [{ type: 'text' }, { type: 'text' }],
+          });
+          expect(completion.outputReceipt.retainedBytes).toBeLessThanOrEqual(
+            24 * 1024,
+          );
         }
         expect(events.at(-1).method).toBe('turn.completed');
         for (const replay of [

@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, resolve } from 'node:path';
+import { basename, isAbsolute, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { stripVTControlCharacters } from 'node:util';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -49,6 +49,13 @@ const OUTPUT_LIMIT_BYTES = 2 * 1024 * 1024;
 const FAILURE_LOG_TAIL_BYTES = 16 * 1024;
 const SETTLEMENT_MS = 5_000;
 export const PROCESS_HEAVY_MAX_WORKERS = 2;
+/**
+ * Maximum number of failing test files a single corpus group may retry once in
+ * isolation when flake classification is enabled. Anything above this bound is
+ * treated immediately as a real regression without spending retry budget.
+ */
+export const MAX_FLAKY_RETRY_FILES = 5;
+export const RETRY_FLAKY_FILES_ENV = 'STATION_VITEST_RETRY_FLAKY_FILES';
 // Vitest's native hash partitioning is deterministic, but four slices left a
 // passing-only hosted slice alive past its 20-minute fence (#1156). Eight
 // slices preserve the exact same corpus while making every bounded terminal
@@ -300,6 +307,213 @@ export function reportQuarantineExclusions(
 }
 
 /**
+ * Resolve whether bounded single-retry flake classification is enabled for this
+ * invocation. Explicit env overrides win; otherwise qualification mode (a
+ * group manifest directory handed by `run-full-regression-phases.mjs`) turns
+ * it on while local/ad-hoc invocations remain deterministic single-attempt.
+ */
+export function resolveRetryFlakyFiles(
+  env = process.env,
+  { manifestDirectory } = {},
+) {
+  const raw = env[RETRY_FLAKY_FILES_ENV];
+  if (raw === undefined || raw === '') return Boolean(manifestDirectory);
+  if (raw === '1' || raw === 'true') return true;
+  if (raw === '0' || raw === 'false') return false;
+  throw new Error(
+    `invalid ${RETRY_FLAKY_FILES_ENV} value '${raw}'; expected 1, 0, true, or false`,
+  );
+}
+
+function isSafeRelativeTestFile(file) {
+  if (typeof file !== 'string' || file.length === 0 || isAbsolute(file))
+    return false;
+  const normalized = file.replaceAll('\\', '/');
+  const segments = normalized.split('/');
+  return !segments.includes('..') && !segments.includes('');
+}
+
+/**
+ * Build an isolated, single-worker Vitest command for retrying exactly one
+ * failing test file during flake classification.
+ */
+export function buildIsolatedRetryCommand(
+  file,
+  {
+    root = process.cwd(),
+    failureReportJson,
+    failureReport,
+    env = process.env,
+  } = {},
+) {
+  if (!isSafeRelativeTestFile(file))
+    throw new Error(`isolated flake retry requires a safe relative test path`);
+  const manifestReporters =
+    failureReportJson === undefined
+      ? []
+      : [
+          '--reporter=json',
+          `--outputFile.json=${failureReportJson}`,
+          `--reporter=${resolve(root, 'scripts/vitest-failure-reporter.mjs')}`,
+          ...(failureReport === undefined
+            ? []
+            : [`--outputFile.${FAILURE_REPORT_OUTPUT_KEY}=${failureReport}`]),
+        ];
+  return [
+    resolve(root, 'node_modules/vitest/vitest.mjs'),
+    'run',
+    '--maxWorkers=1',
+    '--no-file-parallelism',
+    '--reporter=default',
+    ...(env.GITHUB_ACTIONS === 'true' ? ['--reporter=github-actions'] : []),
+    ...manifestReporters,
+    file,
+  ];
+}
+
+/**
+ * Decide whether a failed group invocation is eligible for bounded isolated
+ * single-file retries. Fails closed on runner errors, cancellations, signals,
+ * unhandled errors, coverage runs, reporter count mismatches, or regressions
+ * exceeding `maxFiles`.
+ */
+export function flakyRetryCandidates(
+  result,
+  entry,
+  { maxFiles = MAX_FLAKY_RETRY_FILES, coverageDirectory } = {},
+) {
+  if (result?.passed)
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'group already passed',
+    };
+  if (coverageDirectory !== undefined)
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'coverage mode does not retry individual files',
+    };
+  if (
+    result?.cancelled ||
+    result?.error ||
+    result?.status !== 1 ||
+    result?.signal !== null
+  )
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'non-test or runner failure',
+    };
+  if (!entry || entry.runnerErrors.length > 0)
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'manifest recorded runner errors',
+    };
+  if (entry.counts.unhandledErrors !== 0)
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'unhandled errors present',
+    };
+  const files = [
+    ...new Set([
+      ...entry.failedTests.map((test) => test.file),
+      ...entry.failedFiles.map((file) => file.file),
+    ]),
+  ].sort();
+  if (files.length === 0)
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'no failing test files identified',
+    };
+  if (entry.counts.reporterFailedFiles !== files.length)
+    return {
+      eligible: false,
+      files: [],
+      skippedReason:
+        'reporter failed file count disagrees with identified files',
+    };
+  if (!files.every(isSafeRelativeTestFile))
+    return {
+      eligible: false,
+      files: [],
+      skippedReason: 'unsafe failing file path',
+    };
+  if (files.length > maxFiles)
+    return {
+      eligible: false,
+      files,
+      skippedReason: `${files.length} failing files exceed retry bound of ${maxFiles}`,
+    };
+  return { eligible: true, files, skippedReason: null };
+}
+
+/**
+ * Format structured log lines, GitHub warning annotations, and step-summary
+ * markdown for files classified as flakes (failed in corpus, passed on
+ * isolated single retry). Flakes are never hidden silently.
+ */
+export function flakeClassificationReport(runName, flakyFiles) {
+  if (!Array.isArray(flakyFiles) || flakyFiles.length === 0)
+    return { annotations: [], summary: [], lines: [] };
+  const describe = (entry) => {
+    const tests =
+      entry.initialFailedTests?.map((path) => path.join(' > ')) ?? [];
+    const fileReasons = entry.initialFailedFileReasons ?? [];
+    const parts = [
+      ...tests.slice(0, 5),
+      ...(tests.length > 5 ? [`+${tests.length - 5} more test(s)`] : []),
+      ...fileReasons.map((reason) => `${reason} failure`),
+    ];
+    return parts.length > 0 ? parts.join('; ') : 'test failure';
+  };
+  return {
+    annotations: flakyFiles.map(
+      (entry) =>
+        `::warning title=Flaky test passed on isolated retry::${escapeWorkflowCommandData(
+          `${entry.file} failed in ${runName} (${describe(entry)}) and passed on isolated retry — classified as flake.`,
+        )}`,
+    ),
+    summary: [
+      `### Flaky tests classified on isolated retry (\`${runName}\`)`,
+      ...flakyFiles.map(
+        (entry) =>
+          `- \`${entry.file}\` (\`${runName}\`): ${describe(entry)} — passed on isolated retry (classified as \`flake\`).`,
+      ),
+    ],
+    lines: [
+      ...flakyFiles.map(
+        (entry) =>
+          `[vitest-corpus] ${runName}: FLAKE ${entry.file} (failed in corpus, passed on isolated retry)`,
+      ),
+      `[vitest-corpus] flake-classification: ${JSON.stringify({
+        schemaVersion: 1,
+        group: runName,
+        flakes: flakyFiles,
+      })}`,
+    ],
+  };
+}
+
+/** Default flake reporter: structured lines + warnings to stdout, markdown to step summary. */
+export function reportFlakyFiles(
+  report,
+  {
+    env = process.env,
+    write = (text) => process.stdout.write(text),
+    append = appendFileSync,
+  } = {},
+) {
+  for (const line of report.lines) write(`${line}\n`);
+  for (const annotation of report.annotations) write(`${annotation}\n`);
+  if (env.GITHUB_STEP_SUMMARY && report.summary.length > 0)
+    append(env.GITHUB_STEP_SUMMARY, `${report.summary.join('\n')}\n`);
+}
+
+/**
  * Coverage arguments for one corpus slice. Each slice writes only istanbul
  * JSON into its own directory, and the configured thresholds are neutralised
  * here because one slice exercises a fraction of the code: they are enforced
@@ -531,6 +745,7 @@ async function runVitestGroupOnce(
     ordinaryExcludes,
     failureReportJson,
     failureReport,
+    commandArgs,
     extraEnv = {},
   } = {},
 ) {
@@ -541,13 +756,15 @@ async function runVitestGroupOnce(
       `Vitest corpus cancelled: ${signal.reason ?? 'aborted'}`,
     );
   }
-  const args = buildVitestCommand(group, files, {
-    root,
-    coverageDirectory,
-    failureReportJson,
-    failureReport,
-    ...(ordinaryExcludes ? { ordinaryExcludes } : {}),
-  });
+  const args =
+    commandArgs ??
+    buildVitestCommand(group, files, {
+      root,
+      coverageDirectory,
+      failureReportJson,
+      failureReport,
+      ...(ordinaryExcludes ? { ordinaryExcludes } : {}),
+    });
   const label = `Vitest corpus ${resultName}`;
   let execution;
   try {
@@ -802,14 +1019,89 @@ export function vitestGroupManifest(
   return group;
 }
 
+function isolatedRetryPassedCleanly(retryResult, retryEntry, retryJsonPath) {
+  if (
+    !retryResult.passed ||
+    !retryEntry.explained ||
+    retryEntry.exitStatus !== 0 ||
+    retryEntry.failedTests.length > 0 ||
+    retryEntry.failedFiles.length > 0 ||
+    retryEntry.runnerErrors.length > 0 ||
+    retryEntry.counts.unhandledErrors !== 0
+  )
+    return false;
+  const json = readReport(retryJsonPath);
+  const totalTests = json.value?.numTotalTests;
+  const passedTests = json.value?.numPassedTests;
+  return (
+    Number.isSafeInteger(totalTests) &&
+    totalTests > 0 &&
+    Number.isSafeInteger(passedTests) &&
+    passedTests > 0
+  );
+}
+
+function aggregatePersistentFailureManifest(groupName, persistentEntries) {
+  const failedTests = persistentEntries
+    .flatMap((entry) => entry.failedTests)
+    .slice(0, MANIFEST_BOUNDS.failedTestsPerGroup);
+  const failedFiles = persistentEntries
+    .flatMap((entry) => entry.failedFiles)
+    .slice(0, MANIFEST_BOUNDS.failedFilesPerGroup);
+  const runnerErrors = persistentEntries
+    .flatMap((entry) => entry.runnerErrors)
+    .slice(0, MANIFEST_BOUNDS.runnerErrorsPerGroup);
+  const sumOrNull = (values) =>
+    values.every((value) => Number.isSafeInteger(value) && value >= 0)
+      ? values.reduce((total, value) => total + value, 0)
+      : null;
+  const exitStatus =
+    persistentEntries.find((entry) => entry.exitStatus !== 0)?.exitStatus ?? 1;
+  const signal =
+    persistentEntries.find((entry) => entry.signal !== null)?.signal ?? null;
+  const group = {
+    group: clipText(groupName),
+    exitStatus,
+    signal,
+    failedTests,
+    failedFiles,
+    runnerErrors,
+    counts: {
+      reporterFailedTests: sumOrNull(
+        persistentEntries.map((entry) => entry.counts.reporterFailedTests),
+      ),
+      reporterFailedFiles: sumOrNull(
+        persistentEntries.map((entry) => entry.counts.reporterFailedFiles),
+      ),
+      unhandledErrors: sumOrNull(
+        persistentEntries.map((entry) => entry.counts.unhandledErrors),
+      ),
+    },
+    explained: false,
+  };
+  group.explained = groupExplained(group);
+  return group;
+}
+
 /**
- * Run one group, and when a manifest directory is given, write its manifest
- * entry there whatever happens. Vitest's reports go to a temporary directory
- * outside the workspace, so the phase driver's workspace check is unaffected.
+ * Run one group, and when a manifest directory or flake retry mode is given,
+ * collect structured failure reports in a temporary directory outside the
+ * workspace (so the phase driver's workspace check is unaffected). When
+ * `retryFlakyFiles` is enabled, up to `maxFlakyRetryFiles` failing files are
+ * retried once in isolation: files that pass on isolated retry are classified
+ * and reported explicitly as flakes while deterministic failures keep the run
+ * red.
  */
 export async function runVitestGroup(group, files, options = {}) {
-  const { manifestDirectory, ...rest } = options;
-  if (!manifestDirectory) return runVitestGroupOnce(group, files, rest);
+  const {
+    manifestDirectory,
+    retryFlakyFiles = false,
+    maxFlakyRetryFiles = MAX_FLAKY_RETRY_FILES,
+    reportFlakes = reportFlakyFiles,
+    ...rest
+  } = options;
+  if (!manifestDirectory && !retryFlakyFiles)
+    return runVitestGroupOnce(group, files, rest);
   // The manifest is evidence about a run and must never change one: if its
   // machinery fails, the group runs and reports exactly as it would without
   // it, and the missing or unexplained entry makes the job alert.
@@ -843,6 +1135,7 @@ export async function runVitestGroup(group, files, options = {}) {
     setupError = error instanceof Error ? error.message : String(error);
   }
   let result;
+  let finalEntry = null;
   try {
     result = setupError
       ? await runVitestGroupOnce(group, files, rest)
@@ -851,22 +1144,143 @@ export async function runVitestGroup(group, files, options = {}) {
           failureReportJson: jsonReport,
           failureReport,
         });
+    const initialEntry = vitestGroupManifest(result, {
+      failureReport,
+      jsonReport,
+      setupError,
+    });
+    finalEntry = initialEntry;
+    if (retryFlakyFiles && !setupError && !result.passed) {
+      const candidates = flakyRetryCandidates(result, initialEntry, {
+        maxFiles: maxFlakyRetryFiles,
+        coverageDirectory: rest.coverageDirectory,
+      });
+      if (!candidates.eligible) {
+        if (candidates.files.length > maxFlakyRetryFiles)
+          process.stdout.write(
+            `[vitest-corpus] ${result.name}: skipping flake retry (${candidates.skippedReason})\n`,
+          );
+        return result;
+      }
+      const flakyFiles = [];
+      const persistentEntries = [];
+      let abortedDuringRetry = false;
+      for (const [index, file] of candidates.files.entries()) {
+        if (rest.signal?.aborted) {
+          abortedDuringRetry = true;
+          break;
+        }
+        const retryDir = resolve(reports, `retry-${index}`);
+        mkdirSync(retryDir, { recursive: true });
+        const retryFailureReport = resolve(retryDir, 'failures.json');
+        const retryJsonReport = resolve(retryDir, 'vitest.json');
+        const retryCommand = buildIsolatedRetryCommand(file, {
+          root: rest.root ?? process.cwd(),
+          failureReportJson: retryJsonReport,
+          failureReport: retryFailureReport,
+        });
+        const retryResult = await runVitestGroupOnce(
+          {
+            name: group.name,
+            resultName: `${result.name}:flake-retry:${basename(file)}`,
+            maxWorkers: 1,
+            noFileParallelism: true,
+          },
+          [file],
+          {
+            ...rest,
+            commandArgs: retryCommand,
+            failureReportJson: retryJsonReport,
+            failureReport: retryFailureReport,
+          },
+        );
+        const retryEntry = vitestGroupManifest(retryResult, {
+          failureReport: retryFailureReport,
+          jsonReport: retryJsonReport,
+        });
+        if (
+          isolatedRetryPassedCleanly(retryResult, retryEntry, retryJsonReport)
+        ) {
+          flakyFiles.push({
+            file,
+            group: result.name,
+            classification: 'flake',
+            initialFailedTests: initialEntry.failedTests
+              .filter((test) => test.file === file)
+              .map((test) => test.titlePath),
+            initialFailedFileReasons: initialEntry.failedFiles
+              .filter((failedFile) => failedFile.file === file)
+              .map((failedFile) => failedFile.reason),
+          });
+        } else {
+          if (retryResult.passed && retryEntry.runnerErrors.length === 0) {
+            retryEntry.runnerErrors.push({
+              kind: 'flake-retry-vacuous',
+              message: clipText(
+                `${file} exited 0 without running passing tests on isolated retry`,
+              ),
+            });
+            retryEntry.explained = false;
+          }
+          persistentEntries.push(retryEntry);
+        }
+      }
+      if (flakyFiles.length > 0)
+        reportFlakes(flakeClassificationReport(result.name, flakyFiles));
+      if (
+        !abortedDuringRetry &&
+        persistentEntries.length === 0 &&
+        flakyFiles.length === candidates.files.length
+      ) {
+        finalEntry = {
+          group: initialEntry.group,
+          exitStatus: 0,
+          signal: null,
+          failedTests: [],
+          failedFiles: [],
+          runnerErrors: [],
+          counts: {
+            reporterFailedTests: 0,
+            reporterFailedFiles: 0,
+            unhandledErrors: 0,
+          },
+          explained: true,
+        };
+        result = {
+          ...result,
+          passed: true,
+          status: 0,
+          error: null,
+          flakyFiles,
+        };
+      } else if (!abortedDuringRetry && flakyFiles.length > 0) {
+        finalEntry = aggregatePersistentFailureManifest(
+          initialEntry.group,
+          persistentEntries,
+        );
+        result = { ...result, flakyFiles };
+      }
+    }
     return result;
   } catch (error) {
     result = terminalFailure(group.resultName ?? group.name, error);
     throw error;
   } finally {
     try {
-      const entry = vitestGroupManifest(result, {
-        failureReport,
-        jsonReport,
-        setupError,
-      });
-      mkdirSync(manifestDirectory, { recursive: true });
-      replaceManifestFile(
-        resolve(manifestDirectory, `${basename(entry.group)}.json`),
-        `${JSON.stringify(entry, null, 2)}\n`,
-      );
+      if (manifestDirectory) {
+        const entry =
+          finalEntry ??
+          vitestGroupManifest(result, {
+            failureReport,
+            jsonReport,
+            setupError,
+          });
+        mkdirSync(manifestDirectory, { recursive: true });
+        replaceManifestFile(
+          resolve(manifestDirectory, `${basename(entry.group)}.json`),
+          `${JSON.stringify(entry, null, 2)}\n`,
+        );
+      }
     } catch (error) {
       process.stderr.write(
         `[vitest-corpus] could not write the failure manifest: ${error instanceof Error ? error.message : String(error)}\n`,
@@ -903,6 +1317,27 @@ export function emitResult(result, { diagnosticDirectory } = {}) {
     );
   if (result.skipped)
     process.stdout.write(`[vitest-corpus] ${result.name}: ${result.skipped}\n`);
+  if (Array.isArray(result.flakyFiles) && result.flakyFiles.length > 0) {
+    process.stdout.write(
+      `[vitest-corpus] ${result.name}: ${result.flakyFiles.length} flaky file(s) passed on isolated retry: ${result.flakyFiles.map((entry) => entry.file).join(', ')}\n`,
+    );
+    if (diagnosticDirectory) {
+      mkdirSync(diagnosticDirectory, { recursive: true });
+      writeFileSync(
+        resolve(diagnosticDirectory, `flakes-${basename(result.name)}.json`),
+        `${JSON.stringify(
+          {
+            schemaVersion: 1,
+            group: result.name,
+            passed: result.passed,
+            flakyFiles: result.flakyFiles,
+          },
+          null,
+          2,
+        )}\n`,
+      );
+    }
+  }
   if (!result.passed) {
     process.stderr.write(
       `[vitest-corpus] ${result.name}: status=${result.status ?? 'null'}; signal=${result.signal ?? 'none'}\n`,
@@ -991,11 +1426,25 @@ export async function runVitestCorpus({
   // Where each group writes its qualification failure-manifest entry; unset
   // outside hosted qualification, where no manifest is written.
   manifestDirectory,
+  // Opt-in (and enabled automatically in hosted qualification mode via main):
+  // retry up to `maxFlakyRetryFiles` failing files once in isolation and
+  // classify files that pass on retry as explicit flakes.
+  retryFlakyFiles = false,
+  maxFlakyRetryFiles = MAX_FLAKY_RETRY_FILES,
+  reportFlakes = reportFlakyFiles,
 } = {}) {
   if (coverageRoot !== undefined && platform === 'win32')
     throw new Error('Vitest corpus coverage is not supported on Windows');
   if (!(Number.isFinite(timeoutScale) && timeoutScale >= 1))
     throw new Error('Vitest corpus timeoutScale must be a finite number >= 1');
+  if (
+    !Number.isSafeInteger(maxFlakyRetryFiles) ||
+    maxFlakyRetryFiles < 1 ||
+    maxFlakyRetryFiles > 20
+  )
+    throw new Error(
+      'Vitest corpus maxFlakyRetryFiles must be an integer between 1 and 20',
+    );
   if (signal?.aborted) {
     const result = terminalFailure(
       'vitest-corpus',
@@ -1115,6 +1564,9 @@ export async function runVitestCorpus({
               root,
               signal: groupController?.signal ?? signal,
               ...(manifestDirectory ? { manifestDirectory } : {}),
+              ...(retryFlakyFiles
+                ? { retryFlakyFiles: true, maxFlakyRetryFiles, reportFlakes }
+                : {}),
               ...(coverageRoot === undefined
                 ? {}
                 : {
@@ -1147,6 +1599,18 @@ export async function runVitestCorpus({
 }
 
 export function parseVitestCorpusArguments(args) {
+  if (args.includes('--retry-flaky-files')) {
+    if (
+      args.filter((argument) => argument === '--retry-flaky-files').length !== 1
+    )
+      throw new Error('usage: --retry-flaky-files may be supplied once');
+    return {
+      ...parseVitestCorpusArguments(
+        args.filter((argument) => argument !== '--retry-flaky-files'),
+      ),
+      retryFlakyFiles: true,
+    };
+  }
   if (args.includes('--exclude-quarantined')) {
     if (
       args.filter((argument) => argument === '--exclude-quarantined').length !==
@@ -1242,8 +1706,12 @@ async function main() {
   );
   try {
     const options = parseVitestCorpusArguments(process.argv.slice(2));
+    const retryFlakyFiles =
+      options.retryFlakyFiles ??
+      resolveRetryFlakyFiles(process.env, { manifestDirectory });
     const result = await runVitestCorpus({
       ...options,
+      retryFlakyFiles,
       signal: controller.signal,
       manifestDirectory,
       onResult: (group) =>
@@ -1278,6 +1746,7 @@ async function main() {
                 cancelled,
                 outputBytes,
                 cleanup,
+                flakyFiles,
               }) => ({
                 name,
                 passed,
@@ -1286,6 +1755,7 @@ async function main() {
                 cancelled,
                 outputBytes,
                 cleanup,
+                ...(flakyFiles?.length ? { flakyFiles } : {}),
               }),
             ),
           },

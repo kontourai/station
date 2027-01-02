@@ -696,9 +696,9 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  /* As large as it is drawn, so two never lie over each other. */
-  min-width: var(--k-space-6);
-  min-height: var(--k-space-6);
+  /* Reserve the whole touch target while keeping the visible frame compact. */
+  min-width: max(var(--k-space-6), var(--touch-target-min, 0px));
+  min-height: max(var(--k-space-6), var(--touch-target-min, 0px));
   padding: var(--k-space-1);
   color: var(--k-text-muted);
   opacity: 1;

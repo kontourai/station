@@ -43,6 +43,28 @@ describe('skill command offers', () => {
     ).toBe(false);
   });
 
+  test('a same-named replacement gets no command through an old assignment', () => {
+    const agent = {
+      slug: 'writer',
+      skills: ['deploy-notes'],
+      skillBindings: {
+        mode: 'selected' as const,
+        sources: { 'deploy-notes': 'original' },
+      },
+    };
+    const original = { ...attachedOnly, sourceId: 'original' };
+    expect(findMatchingSkillCommand([original], 'deploy-notes', agent)).toEqual(
+      original,
+    );
+    expect(
+      findMatchingSkillCommand(
+        [{ ...original, sourceId: 'other' }],
+        'deploy-notes',
+        agent,
+      ),
+    ).toBeUndefined();
+  });
+
   test('a skill nobody enabled is never a command, attached or not', () => {
     expect(
       isSkillCommandOfferedTo(notACommand, {

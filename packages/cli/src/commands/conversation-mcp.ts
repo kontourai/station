@@ -1,12 +1,10 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import {
-  continueExecutionMessage,
-  fetchAgentCatalog,
   getSessionDigest,
   interruptTurn,
-  listConversationDiscovery,
-  listProjectViews,
+  listAgentConversationPage,
+  listConversationInventory,
   listSessionActivity,
   readConversation,
   searchStation,
@@ -17,26 +15,25 @@ import {
 import { ProtocolError, Server, type Tool } from '@modelcontextprotocol/server';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import { z } from 'zod';
+import { registerControls } from './chat-controls.js';
+import { registerDiscovery } from './chat-discovery.js';
+import { registerInspection } from './chat-inspection.js';
+import {
+  chatRegistry,
+  cursor,
+  id,
+  limit,
+  message,
+  turnKey,
+} from './chat-mcp-tools.js';
+import { registerOrchestration } from './chat-orchestration.js';
 import {
   type ConversationTarget,
+  conversationAccess,
   conversationEnabled,
 } from './conversation-mcp-targets.js';
 import { cliRequestScope } from './core-api.js';
 
-const id = z
-  .string()
-  .trim()
-  .min(1)
-  .max(512)
-  .refine((value) => value !== '.' && value !== '..');
-const cursor = z.string().min(1).max(8192).optional();
-const limit = z.number().int().min(1).max(50).optional();
-const message = z.string().min(1).max(32000);
-const turnKey = z
-  .string()
-  .min(1)
-  .max(128)
-  .describe('A new unique key per message. Reuse only for an identical retry.');
 const disabled =
   'feature_preview_disabled: Enable Station in other apps (conversation-mcp) in Settings → Advanced → Feature previews.';
 const failure = (text: string) => ({
@@ -45,84 +42,64 @@ const failure = (text: string) => ({
 });
 
 function catalog({ base, access }: ConversationTarget) {
-  const tools = new Map<
-    string,
-    {
-      definition: Tool;
-      run: (args: unknown, signal: AbortSignal) => Promise<unknown>;
-    }
-  >();
-  function register<S extends z.ZodRawShape>(
-    name: string,
-    description: string,
-    shape: S,
-    run: (
-      input: z.output<z.ZodObject<S>>,
-      opts: {
-        signal: AbortSignal;
-        redirect: 'error';
-        maxResponseBytes: number;
-      },
-    ) => Promise<unknown>,
-    write = false,
-  ) {
-    if (write && access !== 'control') return;
-    const schema = z.strictObject(shape);
-    tools.set(name, {
-      definition: {
-        name,
-        description,
-        inputSchema: z.toJSONSchema(schema, {
-          io: 'input',
-        }) as Tool['inputSchema'],
-        annotations: { readOnlyHint: !write },
-      },
-      async run(args, signal) {
-        const result = schema.safeParse(args);
-        if (!result.success)
-          throw new ProtocolError(-32602, 'Invalid tool arguments');
-        return run(result.data, {
-          signal,
-          redirect: 'error',
-          maxResponseBytes: 2 * 1024 * 1024,
-        });
-      },
-    });
-  }
+  const { tools, register } = chatRegistry(access);
+  const records = z.array(z.looseObject({}));
+  const nextCursor = z.string().nullish();
+  registerDiscovery(register, base, access);
+  registerInspection(register, base, access);
+  registerControls(register, base);
+  registerOrchestration(register, base, access);
 
   register(
     'list_conversations',
-    'List visible chat titles. Start without an agent. Repeat with next. Report partial coverage. Use read_conversation by id for details. This connection cannot settle chats.',
+    'Compatibility view of recent conversations. Prefer list_chats for paginated history. Agent filters default to runtime and can omit unbound chats.',
     {
       limit,
       cursor,
-      agent: id.optional(),
       agentSlug: id.optional(),
       source: z.enum(['runtime', 'store']).optional(),
-      inboxState: z.enum(['open', 'settled']).optional(),
     },
-    async ({ agentSlug, agent = agentSlug, ...query }, opts) => {
-      if (agentSlug && agent !== agentSlug)
-        throw new ProtocolError(-32602, 'Pass one agent filter');
-      const page = await listConversationDiscovery(
-        base,
-        { agent, ...query },
-        opts,
-      );
+    async ({ agentSlug, source, ...query }, opts) => {
+      if (source && !agentSlug)
+        throw new ProtocolError(-32602, 'source requires agentSlug');
+      const page = agentSlug
+        ? await listAgentConversationPage(base, agentSlug, {
+            ...query,
+            source: source ?? 'runtime',
+            ...opts,
+          })
+        : await listConversationInventory(base, { ...query, ...opts });
       return {
-        ...page,
-        items: page.items.map((item) => ({ ...item, canSettle: false })),
-        ...(page.nextCursor
-          ? { next: { ...query, agent, cursor: page.nextCursor } }
-          : {}),
+        hasMore: page.hasMore,
+        nextCursor: page.nextCursor,
+        items: page.items.map((row) =>
+          z
+            .object({
+              id: z.string(),
+              title: z.string().nullish(),
+              agentSlug: z
+                .string()
+                .optional()
+                .transform((value) => value ?? agentSlug),
+              projectSlug: z.string().nullish(),
+              updatedAt: z.string().optional(),
+              source: z.string().optional(),
+              hasActiveTurn: z.boolean().optional(),
+            })
+            .parse(row),
+        ),
       };
     },
+    false,
+    { hasMore: z.boolean(), items: records, nextCursor },
   );
   register(
     'list_sessions',
     'Page through all visible recorded Sessions across Projects, including chats without an agent binding. Follow nextCursor until null. Use each distinct conversationId with read_conversation.',
     { limit, cursor, projectSlug: id.optional() },
     (query, opts) => listSessionActivity(base, query, opts),
+    false,
+    { sessions: records, nextCursor },
   );
   register(
     'read_conversation',
@@ -146,6 +123,13 @@ function catalog({ base, access }: ConversationTarget) {
         },
         opts,
       ),
+    false,
+    {
+      conversationId: z.string(),
+      messages: records,
+      prevCursor: nextCursor,
+      nextCursor,
+    },
   );
   register(
     'search_conversations',
@@ -172,6 +156,8 @@ function catalog({ base, access }: ConversationTarget) {
         },
         { ...opts, requestScope: cliRequestScope(base) },
       ),
+    false,
+    { state: z.string(), sources: records, results: records.optional() },
   );
   register(
     'get_session_digest',
@@ -183,6 +169,8 @@ function catalog({ base, access }: ConversationTarget) {
     },
     ({ sessionId, ...query }, opts) =>
       getSessionDigest(base, sessionId, query, opts),
+    false,
+    { session: z.looseObject({}), turns: records, nextCursor },
   );
   register(
     'wait_for_session',
@@ -199,31 +187,14 @@ function catalog({ base, access }: ConversationTarget) {
         { until: 'turn-settled', timeoutMs, afterEventCursor },
         { ...opts, timeoutMs: timeoutMs + 5000 },
       ),
-  );
-  register(
-    'list_projects',
-    'List visible Station Projects and their slugs.',
-    {},
-    async (_, opts) =>
-      (await listProjectViews(base, opts)).map(({ slug, name }) => ({
-        slug,
-        name,
-      })),
-  );
-  register(
-    'list_agents',
-    'List Station agents and their slugs.',
-    {},
-    async (_, opts) => {
-      const { agents, ...state } = await fetchAgentCatalog(base, opts);
-      return {
-        ...state,
-        agents: agents.map(({ slug, name, engineId }) => ({
-          slug,
-          name,
-          engineId,
-        })),
-      };
+    false,
+    {
+      sessionId: z.string(),
+      state: z.string(),
+      eventCursor: z.number(),
+      openTurnId: z.string().optional(),
+      timedOut: z.boolean(),
+      settled: z.boolean(),
     },
   );
   register(
@@ -250,14 +221,12 @@ function catalog({ base, access }: ConversationTarget) {
         opts,
       ),
     true,
-  );
-  register(
-    'send_message',
-    'Continue an existing conversation. Can run tools and incur provider charges.',
-    { conversationId: id, message, clientTurnId: turnKey },
-    ({ conversationId, ...input }, opts) =>
-      continueExecutionMessage(base, conversationId, input, opts),
-    true,
+    {
+      conversationId: z.string(),
+      sessionId: z.string(),
+      providerTurnId: z.string(),
+      clientTurnId: z.string(),
+    },
   );
   register(
     'steer_turn',
@@ -270,6 +239,7 @@ function catalog({ base, access }: ConversationTarget) {
         opts,
       ),
     true,
+    { outcome: z.string(), clientInputId: z.string() },
   );
   register(
     'interrupt_turn',
@@ -278,6 +248,7 @@ function catalog({ base, access }: ConversationTarget) {
     ({ sessionId, turnId }, opts) =>
       interruptTurn(base, { threadId: sessionId, turnId }, opts),
     true,
+    { outcome: z.string().optional() },
   );
 
   return tools;
@@ -289,30 +260,50 @@ function response(result: unknown) {
     return failure(
       'Station returned no usable result or too much data. Check activity before retrying a write. Use a smaller page for reads.',
     );
-  return { content: [{ type: 'text' as const, text }] };
+  // MCP requires structured results to be objects. Keep legacy arrays intact in text.
+  const structuredContent: Record<string, unknown> = Array.isArray(result)
+    ? { items: result }
+    : result !== null && typeof result === 'object'
+      ? (result as Record<string, unknown>)
+      : { result };
+  return { content: [{ type: 'text' as const, text }], structuredContent };
 }
 
 export async function serveConversationMcp(targets: ConversationTarget[]) {
+  // Cache the two static tool definitions, never a device's grant.
   const stations = targets.map((target) => ({
     ...target,
-    tools: catalog(target),
+    'read-only': catalog({ ...target, access: 'read-only' }),
+    control: target.access === 'control' ? catalog(target) : undefined,
   }));
+  async function liveStation(
+    station: (typeof stations)[number],
+    signal: AbortSignal,
+  ) {
+    if (!(await conversationEnabled(station.base, signal))) return;
+    const access = await conversationAccess(station, signal);
+    return {
+      stationId: station.stationId,
+      access,
+      tools: station[access] ?? station['read-only'],
+    };
+  }
   const multiple = stations.length > 1;
   const server = new Server(
-    { name: 'station-conversations', version: '1.0.0' },
+    { name: 'station-conversations', version: '2.0.0' },
     { capabilities: { tools: {} } },
   );
   async function available(signal: AbortSignal) {
     const live = await Promise.all(
       stations.map(async (station) => {
         try {
-          return await conversationEnabled(station.base, signal);
+          return await liveStation(station, signal);
         } catch {
-          return false;
+          return undefined;
         }
       }),
     );
-    return stations.filter((_, index) => live[index]);
+    return live.filter((station) => station !== undefined);
   }
   if (
     !multiple &&
@@ -333,11 +324,16 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
       {
         name: 'list_stations',
         description:
-          'List configured Station IDs, requested access and current availability. Station device permissions still apply.',
+          'List configured Station IDs, requested access, current effective access and availability. Station device permissions still apply.',
         inputSchema: {
           type: 'object',
           properties: {},
           additionalProperties: false,
+        },
+        outputSchema: {
+          type: 'object',
+          properties: { items: { type: 'array', items: { type: 'object' } } },
+          required: ['items'],
         },
         annotations: { readOnlyHint: true },
       },
@@ -348,6 +344,11 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         inputSchema: z.toJSONSchema(query, {
           io: 'input',
         }) as Tool['inputSchema'],
+        outputSchema: {
+          type: 'object',
+          properties: { items: { type: 'array', items: { type: 'object' } } },
+          required: ['items'],
+        },
         annotations: { readOnlyHint: true },
       },
     ];
@@ -386,11 +387,15 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         throw new ProtocolError(-32602, 'Invalid tool arguments');
       const live = await available(signal);
       return response(
-        stations.map((s) => ({
-          stationId: s.stationId,
-          access: s.access,
-          available: live.includes(s),
-        })),
+        stations.map(({ stationId, access }) => {
+          const current = live.find((s) => s.stationId === stationId);
+          return {
+            stationId,
+            access,
+            effectiveAccess: current?.access,
+            available: !!current,
+          };
+        }),
       );
     }
     if (multiple && name === 'search_stations') {
@@ -399,7 +404,7 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         throw new ProtocolError(-32602, 'Invalid tool arguments');
       return response(
         await Promise.all(
-          stations.map(async ({ stationId, base, tools }) => {
+          stations.map(async ({ stationId, base, 'read-only': tools }) => {
             try {
               if (await conversationEnabled(base, signal)) {
                 const result = await tools
@@ -436,23 +441,17 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
         -32602,
         'Choose a configured stationId from list_stations.',
       );
-    const tool = target.tools.get(name);
-    if (!tool) throw new ProtocolError(-32602, 'Unknown tool');
+    const configured = target[target.access]?.get(name);
+    if (!configured) throw new ProtocolError(-32602, 'Unknown tool');
     try {
-      if (!(await conversationEnabled(target.base, signal)))
-        return failure(disabled);
-      const result = await tool.run(multiple ? input : args, signal);
-      if (
-        multiple &&
-        name === 'list_conversations' &&
-        result &&
-        typeof result === 'object' &&
-        'next' in result &&
-        result.next &&
-        typeof result.next === 'object'
-      )
-        return response({ ...result, next: { ...result.next, stationId } });
-      return response(result);
+      const current = await liveStation(target, signal);
+      if (!current) return failure(disabled);
+      const tool = current.tools.get(name);
+      if (!tool)
+        return failure(
+          'Control is unavailable for this paired device. Check Delegation access and refresh the tool list. No action was sent.',
+        );
+      return response(await tool.run(multiple ? input : args, signal));
     } catch (error) {
       if (error instanceof ProtocolError) throw error;
       const status =
@@ -462,7 +461,7 @@ export async function serveConversationMcp(targets: ConversationTarget[]) {
           ? error.status
           : undefined;
       return failure(
-        `Station request failed${status ? ` (HTTP ${status})` : ''}. Check access and connection.${tool.definition.annotations?.readOnlyHint ? '' : ' The outcome may be unknown. Check activity before retrying.'}`,
+        `Station request failed${status ? ` (HTTP ${status})` : ''}. Check access and connection.${configured.definition.annotations?.readOnlyHint ? '' : ' The outcome may be unknown. Check activity before retrying.'}`,
       );
     }
   });

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/explicit-skill-packages.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for optional Skill author information and the change to automatic discovery.",
+
+  "limits": "Publication and downstream client compatibility are outside this note.",
+
+  "sources": [],
+
+  "checks": []
+}

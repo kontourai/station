@@ -632,8 +632,9 @@ function patchBody(a: Record<string, unknown>): string | undefined {
  */
 function fileCallTarget(args: unknown): string | null | undefined {
   if (typeof args === 'string') {
-    const line = safeName(firstLine(args));
-    return line ? withHiddenLines(truncate(line), args) : undefined;
+    const lines = displayLines(args);
+    const line = safeName(lines[0] ?? '');
+    return line ? withHiddenLines(truncate(line), lines) : undefined;
   }
   if (!args || typeof args !== 'object' || Array.isArray(args)) {
     return undefined;
@@ -795,19 +796,13 @@ function basename(path: string): string {
   return segments.length > 0 ? segments[segments.length - 1] : path;
 }
 
-/** The first line that shows anything, split the way every approval
- * surface splits (`displayLines`: LF, CR, CRLF, U+2028, U+2029). */
-function firstLine(value: string): string {
-  return displayLines(value)[0] ?? '';
-}
-
 /**
  * A row that shows only the first line of a multi-line value says how many
  * it does not show: "Run echo a (+1 line)". Without it, `echo a` followed by
  * `rm -rf /` read as a harmless `echo a` on an approval card.
  */
-function withHiddenLines(shown: string, value: string): string {
-  const marker = hiddenLinesMarker(displayLines(value).length - 1);
+function withHiddenLines(shown: string, lines: readonly string[]): string {
+  const marker = hiddenLinesMarker(lines.length - 1);
   return marker ? `${shown} ${marker}` : shown;
 }
 
@@ -849,12 +844,13 @@ function commandTarget(command: string, trimEnv: boolean): string {
   // and an interpreter fed a heredoc is named with its script's size. What a
   // user is asked to allow keeps the whole command (see above).
   if (trimEnv) {
-    const inner = unwrapShellCommand(command) ?? command;
-    const script = heredocScriptTarget(inner);
-    if (script) return script;
-    if (inner !== command) return commandTarget(inner, trimEnv);
+    const inner = unwrapShellCommand(command);
+    if (inner) return commandTarget(inner, trimEnv);
   }
-  return withHiddenLines(firstLineTarget(command, trimEnv), command);
+  const lines = displayLines(command.trim());
+  const script = trimEnv ? heredocScriptTarget(lines) : undefined;
+  if (script) return script;
+  return withHiddenLines(firstLineTarget(lines[0] ?? '', trimEnv), lines);
 }
 
 // Codex rollouts can store the source of an exec tool call as its argument.
@@ -978,8 +974,7 @@ const HEREDOC_INTERPRETER =
  * "python3 script (8 lines)" for an interpreter fed one heredoc and nothing
  * else: the first line names the program and the body is the script.
  */
-function heredocScriptTarget(command: string): string | undefined {
-  const lines = displayLines(command.trim());
+function heredocScriptTarget(lines: readonly string[]): string | undefined {
   const match = HEREDOC_INTERPRETER.exec(lines[0]?.trim() ?? '');
   if (!match) return undefined;
   const terminator = match[4]!;
@@ -1003,12 +998,12 @@ function commandDescription(args: unknown): string | undefined {
     return undefined;
   const description = (args as Record<string, unknown>).description;
   if (typeof description !== 'string') return undefined;
-  const line = firstLine(description).trim();
+  const line = displayLines(description)[0]?.trim();
   return line ? truncate(line) : undefined;
 }
 
-function firstLineTarget(command: string, trimEnv: boolean): string {
-  const line = firstLine(command).trim();
+function firstLineTarget(firstLine: string, trimEnv: boolean): string {
+  const line = firstLine.trim();
   if (!trimEnv) return truncate(line);
   let rest = line;
   for (;;) {
@@ -1036,9 +1031,9 @@ function extractTarget(
 ): string | null {
   if (typeof args === 'string') {
     if (!args.trim()) return null;
-    return kind === 'exec'
-      ? commandTarget(args, trimEnv)
-      : withHiddenLines(truncate(safeName(firstLine(args))), args);
+    if (kind === 'exec') return commandTarget(args, trimEnv);
+    const lines = displayLines(args);
+    return withHiddenLines(truncate(safeName(lines[0] ?? '')), lines);
   }
   if (!args || typeof args !== 'object') return null;
   const a = args as Record<string, unknown>;
@@ -1249,11 +1244,9 @@ export function callLabel(
   // env-trimmed for a command exactly like an argument would be.
   if (toolName.trim() && !isProgrammaticToolName(toolName)) {
     // A multi-line name keeps the same first line and count as a command.
-    return `${verb} ${
-      kind === 'exec'
-        ? commandTarget(toolName, trimEnv)
-        : withHiddenLines(truncate(firstLine(toolName)), toolName)
-    }`;
+    if (kind === 'exec') return `${verb} ${commandTarget(toolName, trimEnv)}`;
+    const lines = displayLines(toolName);
+    return `${verb} ${withHiddenLines(truncate(lines[0] ?? ''), lines)}`;
   }
   return `${verb} ${formatToolName(toolName)}`;
 }

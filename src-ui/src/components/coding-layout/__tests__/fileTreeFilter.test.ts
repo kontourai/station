@@ -56,6 +56,20 @@ describe('treeOfMatches', () => {
     expect(expanded).toEqual(new Set(['data', 'src', 'src/api']));
   });
 
+  test('orders names numerically and keeps tied paths in match order', () => {
+    const names = ['file10', 'filé2', 'File2', 'file2', 'file02'];
+    const { tree: out } = treeOfMatches(
+      names.map((name) => ({ name, path: name, type: 'file' })),
+    );
+    expect(out.map(({ name }) => name)).toEqual([
+      'file2',
+      'file02',
+      'File2',
+      'filé2',
+      'file10',
+    ]);
+  });
+
   test('a match both listed and found by the search stands once', () => {
     const env = { name: '.env', path: '.env', type: 'file' as const };
     expect(treeOfMatches([env, { ...env }]).tree).toEqual([env]);

@@ -490,7 +490,10 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         {childTrail && !compactInboxOpen ? (
           <div className="chat-workspace-header__child">{childTrail}</div>
         ) : model.panel || namesNothing ? (
-          scope && <ChatScopeLine scope={scope} />
+          <>
+            {model.panel && !folded && !compactInboxOpen && props.flowStatus}
+            {scope && <ChatScopeLine scope={scope} />}
+          </>
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title} {...titleGesture}>

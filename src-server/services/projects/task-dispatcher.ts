@@ -364,7 +364,10 @@ class TaskDispatcherImplementation implements TaskDispatcher {
     try {
       prepared = this.remoteSessions.prepare
         ? await awaitDispatchPhase(
-            this.remoteSessions.prepare(taskId, intent),
+            this.remoteSessions.prepare(
+              taskId,
+              signal ? { ...intent, signal } : intent,
+            ),
             signal,
             intent.timeoutMs,
           )

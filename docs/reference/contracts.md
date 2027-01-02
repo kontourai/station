@@ -34,6 +34,11 @@ and can show the provider as secondary detail. Selection uses the exact
 `ModelOption.id`. The catalog route describes an available choice. Turn and
 usage records carry their own serving evidence.
 
+An installed `Skill` listing in [catalog.ts](../../packages/contracts/src/catalog.ts)
+can carry `installedPluginName`, `version` and `pluginAuthor`. The author
+is optional manifest text. Only the acquisition record establishes source
+trust. Older hosts can omit attribution.
+
 Use `@kontourai/station-contracts/*` when you need stable API/domain shapes shared across `src-server`, `packages/sdk`, `packages/cli`, plugins, or tests. New code should import these modules directly instead of reaching through `@kontourai/station-shared`.
 
 [Plugin update settings](../../packages/contracts/src/plugin.ts) expose
@@ -225,6 +230,19 @@ recorded policy and the source turn/submission identifiers; these fields do not
 become client input or grant execution authority. Older turns without the field
 retain origin-based fallback, while an unrecognized present policy fails closed
 to background admission.
+
+### Chat identity across clients
+
+The durable conversation ID is the inventory row’s `id`, the API and SDK
+`conversationId`, and the paired MCP server’s `chatId`. A Session describes
+one execution of that chat. The current Session can change after a handoff.
+A fork or delegation creates a separate chat with its own ID. Keep the
+observed Session and turn together when steering or interrupting work.
+
+A runtime inventory request can return `ConversationListItem.archived` and
+`delegated` for the selected Session. An omitted field means unknown.
+Archival refers to retention storage. Delegation describes how work started
+and grants no authority to control it.
 
 ### Delegated execution ownership
 
@@ -638,9 +656,8 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/knowledge-store` | Registered roots, read-only Markdown folder identity and `KNOWLEDGE_SNAPSHOTS`, the CLI and Settings catalog for local text copies |
 | `@kontourai/station-contracts/knowledge-memory` | Optional `MemoryQueueItem.canDraftSkill` for a repeated, approved routine. Private chat modes (`ChatMemorySettings`), owner drafts (`MemoryDraftRequest`), review, recall, the session brief and the per-run measurement record (`station.memory-measurement/1`). Plain shapes only: the Knowledge Kit and Survey own what the words mean |
 | `@kontourai/station-contracts/learning-review` | Owner-neutral learning lifecycle projections and explicit access gaps |
-| `@kontourai/station-contracts/layout` | `layoutOwner` derives ownership and `layoutSubject` derives the optional Project subject. Project ownership implies its Project; principal ownership without a subject remains a Board or reusable template. Personal records never inherit Coding's implicit primary Chat claim. Layout definitions, tabs, skills, templates, and repository workspace binding (`workspaceBinding: 'repository'`); legacy Coding records retain their repository binding. The layout contract fields `primary`, `presentation` and `drillIns` (#2995): `parseLayoutPresentationDeclaration` refuses unknown values and unresolvable drill-ins with `InvalidLayoutDeclarationError`; `layoutPresentationDeclaration`, `layoutClaimsPrimaryChat`, `layoutPresentsAsStack` and `findPrimaryChatLayout` (built-in Coding first, then the lowest `id`) read a layout read's stated declaration (a withheld read declares nothing; a stored built-in Coding record that states nothing reads as `BUILTIN_CODING_LAYOUT`'s declaration until slice j). `LAYOUT_PRIMARY_CHAT_PERMISSION` names the plugin permission a contributed `primary: 'chat'` needs. A catalog contribution's optional, server-issued `lifecycleGeneration` is identity only, never a permission; a reinstall or an enablement change replaces it and it never repeats. `null` is history the server cannot vouch for, under which a host admits nothing |
+| `@kontourai/station-contracts/layout` | `layoutOwner` derives ownership and `layoutSubject` derives the optional Project subject. Project ownership implies its Project; a principal can own a standalone view or reusable template. The personal list marks layouts that cannot move to a Project with `personalOnly: true`. See the [withdrawn dashboard contract](sdk.md#personal-layouts). Personal records never inherit Coding's implicit primary Chat claim. Layout definitions, tabs, skills, templates, and repository workspace binding (`workspaceBinding: 'repository'`); legacy Coding records retain their repository binding. The layout contract fields `primary`, `presentation` and `drillIns` (#2995): `parseLayoutPresentationDeclaration` refuses unknown values and unresolvable drill-ins with `InvalidLayoutDeclarationError`; `layoutPresentationDeclaration`, `layoutClaimsPrimaryChat`, `layoutPresentsAsStack` and `findPrimaryChatLayout` (built-in Coding first, then the lowest `id`) read a layout read's stated declaration (a withheld read declares nothing; a stored built-in Coding record that states nothing reads as `BUILTIN_CODING_LAYOUT`'s declaration until slice j). `LAYOUT_PRIMARY_CHAT_PERMISSION` names the plugin permission a contributed `primary: 'chat'` needs. A catalog contribution's optional, server-issued `lifecycleGeneration` is identity only, never a permission; a reinstall or an enablement change replaces it and it never repeats. `null` is history the server cannot vouch for, under which a host admits nothing |
 | `@kontourai/station-contracts/board` | Session and Task Board references, tab and widget records, and the versioned `McpAppPreviewReference` pointing to a completion in its original Session. The reference admits bounded Session and event IDs. Station adds the widget provenance at pin time and rechecks source access on read. |
-| `@kontourai/station-contracts/personal-board` | Declarative dashboard sections, saved/proposed Board document and revisioned authoring inputs |
 | `@kontourai/station-contracts/custom-appearance` | A person's custom appearance (palette over `APPEARANCE_ROLE_PROPERTIES`, accent and CSS), its typed visual settings and bounded raster backgrounds, document, proposal and render report, saved library and strict portable theme packs; exact proposal references retained for inline chat; `parseCustomAppearance`, `createCustomAppearanceThemePack`, `parseCustomAppearanceThemePack`, the CSS text check (`customCssTextViolations`, `fetchingValueKind`), contrast rules rated with a caller-supplied ratio (`rateAppearancePalette`), the stable hook selectors (`APPEARANCE_HOOKS`) and the agent guide. See the [decision](../decisions/custom-appearance.md) |
 | `@kontourai/station-contracts/local-accounts` | Operator-only account projections, sign-in/session actions, one-time recovery results and the Project sharing setting |
 | `@kontourai/station-contracts/notification` | Notification payloads and actions |
@@ -704,6 +721,92 @@ Activity combines available timestamps with reminder history. It is a partial
 view of local evidence. An observed merge, a completed Task and acceptance of a
 particular revision are independent. The projection grants no access, publishes
 no transcript, and cannot assign, execute or accept work.
+
+[WorkReviewSelection](../../packages/contracts/src/work-review.ts) is an
+optional offer separate from work facts. It contains the package name,
+author, version, question, package digest and order. The
+[profile](../../packages/contracts/src/distribution.ts) pins the source
+(`bundled` or `local`), name and digest. A changed offer cannot invalidate
+a work cursor or authorize analysis.
+
+### Project work facts
+
+`ProjectWorkFacts` in the same subpath describes one Project and audience.
+The revision covers the disclosed inventory, claims and coordinator slots
+before paging. `observedAt` stamps the read. Each row identifies its Task
+incarnation, status, title and evidence route. A room row also identifies
+the publication. Only private rows can include Task update and outcome
+times, recorded repair or checks blockers, PR evidence and the last
+supervision observation. A checks blocker names a PR only when the stored
+watch label matches one disclosed PR with an explicit or Task-declared
+link. Ambiguous, potentially clipped and branch-only matches leave the
+identity unknown. The recorded blocker and the PR's current status are
+independent. An absent detail is unknown. A claim records a
+Session's statement and may name a Task ID without its creation time. It
+grants no lock. A null claim list or slot count means unavailable.
+
+`taskDependencies` is `unknown`. A parent describes hierarchy. A disclosed
+PR wait relates a chat to a PR. Neither establishes which other Tasks a
+change would unblock. A view looking for the missing source holding up the
+most research conclusions must report insufficient evidence if it has only
+these rows. A reader can separately offer oldest Task first using
+`taskCreatedAt`, which cannot establish time spent blocked.
+
+### Compare two review orders
+
+[`compareWorkReview`](../../packages/contracts/src/work-review.ts) in
+`@kontourai/station-contracts/work-review` takes one authorized page and
+the review package digest and effective order. It returns the selected
+and alternative orders for that page. Each includes ranked and deferred
+blocked Tasks. A null proposal means no candidate qualified for that rule.
+Preserve the coverage, audience, policy and revision alongside the result.
+Recheck access on open. Never reuse the snapshot in a different audience.
+
+`oldest-first` uses the time of a recorded blocker within the Task lifetime.
+`downstream-impact` counts distinct readable chats waiting on the open change
+named by a recorded checks blocker. It requires a unique direct match and an
+observed snapshot. The same change can appear on multiple Tasks. Never sum
+their counts. Missing evidence stays unknown. A zero count means no observed
+waits for that change. Room publications currently omit both kinds of evidence.
+
+### Private review drafts
+
+[WorkReviewDraft](../../packages/contracts/src/work-review.ts) describes
+choices for the Work map editor. Only `oldest-first` and `downstream-impact`
+are orders that `compareWorkReview` can use. Keep `customer-impact` and
+`undecided` unresolved. A filter or weekday is a request. A role names a
+suggested Skill, without binding it to an Agent. Presentation is local.
+The draft carries no package identity, live work, transcript or authority.
+
+Use [the private draft endpoint](api.md#personal-work-map) with
+`SaveWorkReviewDraft` and the revision from `WorkReviewDraftState`.
+A draft stays separate from the plugin manifest and local review binding.
+
+### Private review views
+
+The Work map preview composes Project pickers, an order, a filter, evidence
+and a Task action. The principal’s Layout stores references and settings in
+`config.workReview`. One Project also sets the Layout subject. Two Projects
+have separate observations and rankings, with no single Layout subject.
+The host checks each Project on every open and rechecks the Task on navigation.
+Keep observations, Task titles and proposed answers out of the saved definition.
+
+A custom visualization belongs in an installed pane package. Its host must
+check the app capability, installation, Layout admission and pane availability.
+Opening the app separately passes it no review data or additional authority.
+Task-specific destinations belong to #7169. Track installed pane identity
+and narrow layouts in #2995, app management in #5438, shell placement in
+#2993, operational layouts in #6047 and SDK host binding in #2780.
+Authored visual experiences (#3128 and #3136) are optional.
+
+### Orbit draft migration
+
+The [standing-agents contract](../../packages/contracts/src/standing-agents.ts)
+removed `STANDING_AGENT_STARTERS`, `StandingAgentStarter` and
+`standingAgentStarterDraft`. Use `standingAgentDraft(intent, agentSlug)` with
+reviewed text and a local Agent. It creates an editable proposal in memory.
+A saved copy remains independent of its source. No existing chat, routine,
+Agent, notes or host binding needs conversion.
 
 ## Integration status and Task write-back
 

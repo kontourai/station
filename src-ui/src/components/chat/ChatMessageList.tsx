@@ -137,7 +137,7 @@ import {
   transcriptChangeFacts,
 } from './transcriptChangeMarkers';
 import {
-  foldTranscriptChildren,
+  createTranscriptChildProjector,
   projectTranscriptChildRows,
 } from './transcriptChildProjection';
 import {
@@ -644,9 +644,11 @@ function ChatMessageListComponent({
       canAnswer,
     ],
   );
+  const liveSessionId = activeSession.currentSessionId ?? activeSession.id;
+  const projectChildren = useMemo(createTranscriptChildProjector, []);
   const transcriptChildren = useMemo(
-    () => foldTranscriptChildren(approvalEvents),
-    [approvalEvents],
+    () => projectChildren(liveSessionId, approvalEvents),
+    [projectChildren, liveSessionId, approvalEvents],
   );
   const sheetRequests = useMemo(
     () =>
@@ -1111,7 +1113,6 @@ function ChatMessageListComponent({
   );
   // A turn still streaming outside the rows: its pill shows from the model
   // its start asked for, so the answer does not move down when it ends.
-  const liveSessionId = activeSession.currentSessionId ?? activeSession.id;
   // Only what a started turn asked for: `model` can be a composer pick that
   // was never sent.
   const liveRequestedModel = activeSession.orchestrationModel;
@@ -1205,6 +1206,9 @@ function ChatMessageListComponent({
     return heldAtEndRef.current;
   }, [messagesContainerRef]);
   const currentReaderBookmark = useCallback(() => {
+    // Scroll to bottom keeps the reader marked away until the last frame.
+    // Leaving during that trip should reopen at the requested destination.
+    if (scrollAnimationRef.current) return;
     if (!isUserScrolledUpRef.current && !readerHoldRef.current) return;
     if (!isUserScrolledUpRef.current && holdingOnlyTheEnd()) return;
     const anchor = reopenedAnchorRef.current ?? visibleAnchorRef.current;

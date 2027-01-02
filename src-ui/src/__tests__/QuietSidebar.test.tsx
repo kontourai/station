@@ -144,10 +144,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useTasksQuery: () => ({ data: [] }),
   useReadMarkerSummaryQuery: () => ({ data: undefined }),
   usePersonalLayoutsQuery: () => ({ data: state.boards }),
-  useCreatePersonalLayoutMutation: () => ({
-    mutate: vi.fn(),
-    isPending: false,
-  }),
+  readMarkerQueries: { summary: () => ({ queryKey: ['summary'] }) },
   useUpdatePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   useDeletePersonalLayoutMutation: () => ({ mutate: vi.fn() }),
   usePersonalAppOrderCapability: () => ({ data: undefined }),
@@ -584,15 +581,20 @@ describe('the quiet sidebar', () => {
     expect(screen.queryByRole('button', { name: 'Your apps' })).toBeNull();
   });
 
-  test('closing Apps after New Board returns focus to the Your apps launcher', async () => {
+  test('closing Apps after editing details returns focus to the Your apps launcher', async () => {
     state.previews = [{ id: 'apps-library', enabled: true }];
+    state.boards = [{ id: 'b1', slug: 'desk', name: 'Desk' }];
     renderSidebar();
     const browse = await screen.findByRole('button', { name: 'Your apps' });
     (await settingsRow()).focus();
     fireEvent.click(browse);
     const library = await screen.findByRole('dialog', { name: 'Apps' });
-    fireEvent.click(within(library).getByRole('button', { name: 'New Board' }));
-    const editor = await screen.findByRole('dialog', { name: 'New Board' });
+    fireEvent.click(
+      within(library).getByRole('button', { name: 'Edit Desk details' }),
+    );
+    const editor = await screen.findByRole('dialog', {
+      name: 'Edit app details',
+    });
     fireEvent.keyDown(editor, { key: 'Escape' });
     fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Apps' }), {
       key: 'Escape',

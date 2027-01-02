@@ -1,0 +1,7 @@
+{
+  "revision": "bedff4b6527ec5601b3e7afc6e2ef91170ed7736",
+
+  "notes": [
+    {"path":"docs/guides/distribution-profiles.md","note":"Reviewed both example manifests and the private distribution reader. The route test now checks the complete copy under the temporary Station home before loading it. Both packages still contain only plugin.json, with no Skills, role, view or routine. The checks for disabled previews, removal, replacement and different rankings on the same facts remain in place. The guide remains accurate.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts"]}
+  ]
+}

@@ -2632,6 +2632,7 @@ export class ConversationLineage {
     authority: SessionReadAuthority,
     options: {
       onPosition?: (item: ConversationListItem, cursor: string) => void;
+      includeExecutionFlags?: boolean;
       limit: number;
       cursor?: string;
       agentSlug?: string;

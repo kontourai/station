@@ -9,14 +9,18 @@ const DAY_MS = 86_400_000;
  */
 const FORECAST_PER_DAY_CAP = 8;
 
-/** The calendar date `instant` falls on in `zone`, as `YYYY-MM-DD`. */
-function dateKeyIn(instant: number, zone: string): string {
-  const fields = new Intl.DateTimeFormat('en', {
+function dateFormatter(zone: string): Intl.DateTimeFormat {
+  return new Intl.DateTimeFormat('en', {
     timeZone: zone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(instant);
+  });
+}
+
+/** The calendar date in the reader's zone, as `YYYY-MM-DD`. */
+function dateKeyIn(instant: number, dates: Intl.DateTimeFormat): string {
+  const fields = dates.formatToParts(instant);
   const field = (name: string) =>
     fields.find((part) => part.type === name)?.value;
   return `${field('year')}-${field('month')}-${field('day')}`;
@@ -35,7 +39,7 @@ function addDays(key: string, days: number): string {
  * seven days span this week and, unless today is a Monday, the next one.
  */
 export function forecastWeekStarts(now: number, zone: string): string[] {
-  const today = dateKeyIn(now, zone);
+  const today = dateKeyIn(now, dateFormatter(zone));
   const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
   const monday = addDays(today, -((weekday + 6) % 7));
   return monday === today ? [monday] : [monday, addDays(monday, 7)];
@@ -80,7 +84,8 @@ export function nextSevenDays({
   zone: string;
 }): NextSevenDays {
   if (weeks.some((week) => week === undefined)) return { kind: 'unknown' };
-  const today = dateKeyIn(now, zone);
+  const dates = dateFormatter(zone);
+  const today = dateKeyIn(now, dates);
   const days: ForecastDay[] = Array.from({ length: 7 }, (_, index) => ({
     key: addDays(today, index),
     isToday: index === 0,
@@ -96,7 +101,7 @@ export function nextSevenDays({
       for (const time of job.weekOccurrences.times) {
         const at = Date.parse(time);
         if (!Number.isFinite(at)) continue;
-        const key = dateKeyIn(at, zone);
+        const key = dateKeyIn(at, dates);
         perDay.set(key, (perDay.get(key) ?? 0) + 1);
         const identity = `${job.provider}\u0000${job.name}\u0000${time}`;
         if (at < now || seen.has(identity)) continue;

@@ -1,8 +1,9 @@
-import { useContext } from 'react';
-import { ArrowLeftGlyph } from '../icons/Glyph';
+import { useContext, useId } from 'react';
 import { StationRunLabel } from '../StationRunLabel';
 import type { ChatDockMobileHeaderProps } from './ChatDockMobileHeader';
 import { ChatScopeLine } from './ChatScopeLine';
+import { ChatsBackMark } from './ChatsBackMark';
+import { chatsBehind } from './inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 
 /**
@@ -26,9 +27,20 @@ export function PendingMobileHeader({
   sentFromApp,
   dockToggle,
   extentToggle,
+  activeCount = 0,
+  activeChatWorking = false,
+  othersNeedYou = 0,
+  unreadCount = 0,
   onToggleInbox,
 }: Partial<ChatDockMobileHeaderProps>) {
   const leading = useContext(MobileDockHeaderLeadingContext);
+  const chatsStatusId = useId();
+  const behind = chatsBehind({
+    needsYou: othersNeedYou,
+    working: activeCount,
+    frontWorking: activeChatWorking,
+    unread: unreadCount,
+  });
   const collapsed = dockToggle?.state === 'collapsed';
   const inChat = !inboxActive && hasConversation;
   // A collapsed bar without a chat is the list's own label, centred.
@@ -76,17 +88,17 @@ export function PendingMobileHeader({
             type="button"
             className="app-toolbar__icon-btn chat-dock__mobile-header-icon chats-back"
             aria-label="Chats"
-            title="Back to chats"
+            aria-describedby={behind.label ? chatsStatusId : undefined}
+            title={
+              behind.label ? `Back to chats, ${behind.label}` : 'Back to chats'
+            }
             onClick={onToggleInbox}
           >
-            <span className="chats-back__glyph">
-              <ArrowLeftGlyph />
-            </span>
-            {/* `ChatsBackMark` keeps this place for its mark. */}
-            <span className="chats-back__behind">
-              <span className="working-mark" />
-              <span className="chats-back__unread" />
-            </span>
+            <ChatsBackMark
+              mark={behind.mark}
+              status={behind.label}
+              statusId={chatsStatusId}
+            />
           </button>
         )}
       </div>

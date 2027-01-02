@@ -1,0 +1,15 @@
+{
+  "path": "examples/search-before-building/skills/search-before-building/SKILL.md",
+
+  "kind": "fixture",
+
+  "state": "classified",
+
+  "summary": "An optional local research Skill asks for evidence of reuse before building.",
+
+  "limits": "The instructions convey intent. They cannot enforce access restrictions or grant tools.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "692a38d84fe5c2ddc225a32663a62faf42841af2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the Inbox shelves and search descriptions against useInboxPanelController and held-places.ts. The index only restores rows moving into or out of Needs you during interaction. Search bypasses the hold, snoozing still takes effect immediately, and the current sort still orders the other rows. The chat-list-needs-you panel tests cover insertion order, release and snoozing on the shared controller. No change to the guide or to saved shelf preferences. No physical device check.","inputs":["docs/design/chat-composer.md"]}
+  ]
+}

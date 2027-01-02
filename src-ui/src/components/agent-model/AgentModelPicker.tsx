@@ -37,6 +37,7 @@ import {
   effortLabel,
   modelIdentityLabel,
   modelListLabels,
+  resolvedModelLabel,
   type SelectableModel,
 } from '../../utils/modelCapabilities';
 import { agentUnavailableReason } from '../agent-runnability';
@@ -442,9 +443,18 @@ export function AgentModelPicker({
 
   const nameOf = modelListLabels(candidates);
   function renderRow(model: SelectableModel) {
-    const name = nameOf(model);
-    const key = modelChoiceKey(model);
     const owner = owners.get(model);
+    const option = nameOf(model);
+    // Keep the alias and its recommendation distinct from the concrete row.
+    const resolved = model.resolvedModel
+      ? resolvedModelLabel(
+          model,
+          entries.find((entry) => entry.slug === owner)?.models ?? [],
+        )
+      : undefined;
+    const name =
+      resolved && resolved !== option ? `${resolved} · ${option}` : option;
+    const key = modelChoiceKey(model);
     const selected = model === selectedModel;
     const badge = model.catalogRoute?.providerId ?? model.providerId;
     return (

@@ -581,14 +581,19 @@ it('gives the branch no secret, no write access and no cache', () => {
   );
 });
 
-it.skipIf(process.platform === 'win32')(
-  'lab builds without HOME trust only the two browser container checkouts',
-  () => {
+it
+  .skipIf(process.platform === 'win32')
+  .each(['browser-specs', 'browser-journeys'])(
+  '%s lab builds without HOME trust only the two browser container checkouts',
+  (name) => {
     const workflow = load(
-      readFileSync('.github/workflows/browser-specs.yml', 'utf8'),
+      readFileSync(`.github/workflows/${name}.yml`, 'utf8'),
     ) as {
       jobs: {
-        run: { container: { image: string }; steps: { run?: string }[] };
+        run: {
+          container: { image: string };
+          steps: { if?: string; run?: string }[];
+        };
       };
     };
     const { container, steps } = workflow.jobs.run;
@@ -600,6 +605,9 @@ it.skipIf(process.platform === 'win32')(
     expect(trust).toBeLessThan(
       steps.findIndex((step) => step.run === 'npm run dependencies:ci'),
     );
+    // The journeys workflow shares its steps with a native macOS job.
+    if (name === 'browser-journeys')
+      expect(steps[trust].if).toBe("runner.os == 'Linux'");
     const commands = steps[trust].run?.trim() ?? '';
     expect(commands).toBe(
       [
